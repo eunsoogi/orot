@@ -138,6 +138,8 @@ final class NavigationDockedKeyboard: NSObject {
         }
         switch evidence {
         case .hidden:
+            // Re-arm a guide-only open after this owned guide has cleared the dismissed keyboard.
+            if fullRoot(in: expected) != nil, (enabled ? guide : dockedGuide(in: expected)) == nil { evidence = .unknown }
             diagnostics.observe("frame", "hidden")
             return nil
         case let .screen(screenFrame):
