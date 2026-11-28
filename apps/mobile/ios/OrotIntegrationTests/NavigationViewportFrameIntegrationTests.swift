@@ -95,6 +95,22 @@ final class NavigationViewportFrameIntegrationTests: OrotFailFastTestCase {
         XCTAssertNil(snapshot?["dockedKeyboardFrame"], "A trailing undocked notification cannot revive the old guide")
         center.post(name: UIResponder.keyboardWillShowNotification, object: scene.screen, userInfo: frameInfo)
         XCTAssertEqual(snapshot?["dockedKeyboardFrame"] as? [String: Double], frame, "A fresh show may recover from the local guide")
+
+        // A settled hide cannot suppress the next real guide-only open indefinitely.
+        center.post(name: UIResponder.keyboardWillHideNotification, object: scene.screen,
+                    userInfo: [UIResponder.keyboardIsLocalUserInfoKey: true])
+        XCTAssertNil(snapshot?["dockedKeyboardFrame"], "The dismissal still beats its stale guide")
+        guide = CGRect(x: 0, y: window.bounds.maxY - bottom, width: 951, height: bottom)
+        sensor.setNeedsLayout()
+        sensor.layoutIfNeeded()
+        XCTAssertNil(snapshot?["dockedKeyboardFrame"], "A settled local hide is not docking")
+        guide = docked.offsetBy(dx: 0, dy: -35).union(docked)
+        sensor.setNeedsLayout()
+        sensor.layoutIfNeeded()
+        let reopened = try XCTUnwrap(snapshot?["dockedKeyboardFrame"] as? [String: Double])
+        XCTAssertEqual(reopened["y"], Double(docked.minY - 35))
+        XCTAssertEqual(snapshot?["viewportBounds"] as? [String: Double], unchangedViewport)
+
         let unrelated = UIWindow(windowScene: scene)
         XCTAssertNil(keyboard.frame(in: unrelated), "A foreign window cannot borrow guide evidence")
         sensor.removeFromSuperview()
