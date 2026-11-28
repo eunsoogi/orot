@@ -1,7 +1,6 @@
 import UIKit
 
-/// Publishes only the docked keyboard overlapping this exact key window. Frame
-/// notifications keep their normal timing; a local guide recovers missed opens.
+/// Publishes this key window's docked overlap and recovers missed opens from its local guide.
 @MainActor
 final class NavigationDockedKeyboard: NSObject {
     private enum Evidence {
@@ -139,7 +138,9 @@ final class NavigationDockedKeyboard: NSObject {
         switch evidence {
         case .hidden:
             // Re-arm a guide-only open after this owned guide has cleared the dismissed keyboard.
-            if fullRoot(in: expected) != nil, (enabled ? guide : dockedGuide(in: expected)) == nil { evidence = .unknown }
+            if fullRoot(in: expected) != nil, (enabled ? guide : dockedGuide(in: expected)) == nil {
+                evidence = .unknown
+            }
             diagnostics.observe("frame", "hidden")
             return nil
         case let .screen(screenFrame):
