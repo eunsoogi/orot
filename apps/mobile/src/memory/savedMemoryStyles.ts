@@ -32,8 +32,8 @@ export const savedMemoryStyles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', color: appColors.text },
   detailTitle: {
     color: appColors.text,
-    fontSize: 30,
-    lineHeight: 39,
+    fontSize: 28,
+    lineHeight: 36,
     fontWeight: '700',
   },
   description: { fontSize: 14, lineHeight: 20, color: appColors.secondary },

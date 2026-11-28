@@ -51,8 +51,8 @@ test.each([
     expect(body.props.allowFontScaling).not.toBe(false);
     expect(body.props.maxFontSizeMultiplier).toBeUndefined();
     expect(StyleSheet.flatten(body.props.style)).toMatchObject({
-      fontSize: 19,
-      lineHeight: 31,
+      fontSize: 16,
+      lineHeight: 24,
     });
     expect(
       screen.getByTestId('saved-memory-historical-context'),
@@ -105,7 +105,7 @@ test('the native detail shell keeps a centered bounded column and Records-like h
     name: t('savedMemory.detailTitle'),
   });
   expect(StyleSheet.flatten(title.props.style)).toMatchObject({
-    fontSize: 30,
-    lineHeight: 39,
+    fontSize: 28,
+    lineHeight: 36,
   });
 });

@@ -208,5 +208,12 @@ test('long selected memory stays selectable above quieter provenance', async () 
     true,
   );
   expect(screen.getByText(text.trim())).toBeTruthy();
+  expect(screen.getByTestId('saved-memory-verbatim')).toHaveStyle({
+    fontSize: 16,
+    lineHeight: 24,
+  });
+  expect(screen.getByTestId('saved-memory-content')).not.toHaveStyle({
+    borderRadius: 18,
+  });
   expect(screen.getByText('사용자 확인')).toBeTruthy();
 });

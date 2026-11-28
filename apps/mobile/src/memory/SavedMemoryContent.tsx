@@ -90,13 +90,9 @@ export function SavedMemoryContent({ memory }: { memory: AgentSavedMemory }) {
 }
 const styles = StyleSheet.create({
   content: {
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 16,
+    // The existing detail route already provides the shared reading insets.
+    gap: 12,
     minWidth: 0,
-    padding: 20,
   },
   context: {
     alignSelf: 'flex-start',
@@ -119,12 +115,11 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   // Unbounded text follows Dynamic Type and wraps in the native route's scroll lane.
-  body: { fontSize: 19, lineHeight: 31, color: appColors.text },
+  body: { fontSize: 16, lineHeight: 24, color: appColors.text },
   metadata: {
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
     gap: 12,
-    paddingHorizontal: 4,
     paddingTop: 16,
   },
   // Basis is a preferred lane, not a minimum: narrow split views still wrap.
