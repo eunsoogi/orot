@@ -1,0 +1,169 @@
+import { localQueryTimestampKey } from '@orot/storage';
+import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
+import type { readSelectedOverviewStepChange } from '../../routes/overview/selectedOverviewStepChange';
+import { fingerprint, stableJson } from './evidenceUtils';
+
+type Source = NonNullable<
+  Awaited<ReturnType<typeof readSelectedOverviewStepChange>>
+>;
+type Input = {
+  read(asOf: Date, signal: AbortSignal): Promise<Source | undefined>;
+  signal: AbortSignal;
+  owner: { current(): boolean; protectedDataAvailable(): Promise<boolean> };
+};
+
+type StepChangeReceipt = Readonly<{
+  kind: 'overview_steps_comparison';
+  version: 1;
+  asOf: string;
+  revision: string;
+}>;
+
+/** A comparison cannot replay a daily Steps receipt or a generic period. */
+export function decodeOverviewStepChangeReceipt(
+  value: unknown,
+): StepChangeReceipt | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const v = value as Record<string, unknown>;
+  if (
+    v.kind !== 'overview_steps_comparison' ||
+    v.version !== 1 ||
+    Object.keys(v).length !== 4 ||
+    typeof v.asOf !== 'string' ||
+    typeof v.revision !== 'string' ||
+    !/^sha256:[0-9a-f]{64}$/.test(v.revision)
+  )
+    return;
+  const asOf = new Date(v.asOf);
+  if (!Number.isFinite(asOf.getTime()) || asOf.toISOString() !== v.asOf) return;
+  return Object.freeze({
+    kind: 'overview_steps_comparison',
+    version: 1,
+    asOf: v.asOf,
+    revision: v.revision,
+  });
+}
+
+function comparisonMembers({ source }: Source) {
+  const { metric, matchedSeries, period } = source;
+  const change = metric.comparison;
+  if (!change) return;
+  const dates = new Set([...change.previousDates, ...change.recentDates]);
+  const days = period.days.filter(day => !day.partial && dates.has(day.date));
+  if (dates.size !== 14 || days.length !== 14) return;
+  const members = days.map(day => ({
+    date: day.date,
+    from: localQueryTimestampKey(day.fromInclusive),
+    to: localQueryTimestampKey(day.toExclusive),
+    records: [] as (typeof source.observations)[number][],
+  }));
+  for (const row of source.observations) {
+    const time = localQueryTimestampKey(row.record.effectiveAt);
+    members.find(day => day.from <= time && time < day.to)?.records.push(row);
+  }
+  // Daily membership must agree with the same selected chart series exactly,
+  // including missing days. Today and every other tracker are not parents.
+  if (
+    members.some(
+      day =>
+        day.records.length !==
+        (matchedSeries.days.find(seriesDay => seriesDay.date === day.date)
+          ?.samples ?? 0),
+    )
+  )
+    return;
+  const observations = members.flatMap(day => day.records);
+  if (
+    !observations.length ||
+    observations.length > 4096 ||
+    new Set(observations.map(row => row.record.id)).size !== observations.length
+  )
+    return;
+  return { members, observations };
+}
+
+/** Rebuild the same exact comparison under the current protected owner; rows
+ * and the rich source stay local. A witnessed loss permanently retires use. */
+export async function prepareOverviewStepChangeFact(
+  input: Input & { asOf: Date },
+) {
+  const { owner, signal, read } = input;
+  if (!Number.isFinite(input.asOf.getTime())) return;
+  const asOf = input.asOf.toISOString();
+  const current = (demand: AbortSignal) =>
+    !signal.aborted && !demand.aborted && owner.current() === true;
+  const protectedCurrent = async (demand: AbortSignal) =>
+    current(demand) &&
+    (await owner.protectedDataAvailable()) === true &&
+    current(demand);
+  const project = async (demand: AbortSignal) => {
+    try {
+      if (!(await protectedCurrent(demand))) return;
+      const projected = await read(new Date(asOf), demand);
+      if (
+        !projected ||
+        projected.source.period.window.toExclusive !== asOf ||
+        !(await protectedCurrent(demand))
+      )
+        return;
+      const membership = comparisonMembers(projected);
+      if (!membership) return;
+      const { source, fact } = projected;
+      const digest = await fingerprintConsentSnapshot(
+        stableJson({
+          asOf,
+          selectionWitness: source.selectionWitness,
+          timeZone: source.metric.timeZone,
+          tracker: source.matchedSeries.source,
+          days: membership.members.map(({ date, from, to, records }) => ({
+            date,
+            from,
+            to,
+            dependencies: records.map(row => ({
+              id: row.record.id,
+              revision: fingerprint(row.record),
+            })),
+          })),
+          fact,
+        }),
+      );
+      if (!(await protectedCurrent(demand))) return;
+      const retained = decodeOverviewStepChangeReceipt({
+        kind: 'overview_steps_comparison',
+        version: 1,
+        asOf,
+        revision: 'sha256:' + digest,
+      });
+      return (
+        retained && { retained, fact, observations: membership.observations }
+      );
+    } catch {
+      // Unknown protection, timestamp or source identity never becomes a fact.
+    }
+  };
+  const initial = await project(signal);
+  if (!initial) return;
+  let retired = false;
+  return {
+    ...initial,
+    async revalidate(demand: AbortSignal) {
+      if (retired) return false;
+      const fresh = await project(demand);
+      if (fresh?.retained.revision !== initial.retained.revision)
+        retired = true;
+      return !retired;
+    },
+  };
+}
+
+export async function restoreOverviewStepChangeFact(
+  value: unknown,
+  input: Input & { now?: () => number },
+) {
+  const receipt = decodeOverviewStepChangeReceipt(value);
+  if (!receipt) return;
+  const asOf = new Date(receipt.asOf);
+  if (asOf.getTime() > (input.now ?? Date.now)()) return;
+  const fresh = await prepareOverviewStepChangeFact({ ...input, asOf });
+  if (fresh?.retained.revision === receipt.revision) return fresh;
+}

@@ -1,3 +1,4 @@
+import type { OverviewStepChangeLocalData } from './overviewStepChangeEvidence';
 import { createProtectedNextAppointmentSource } from './conversationNextAppointment';
 import { createProtectedOverviewStepSource } from './protectedOverviewStepSource';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
@@ -26,7 +27,8 @@ import type { createConversationArtifactStorage } from '../../storage/conversati
 import type { createResearchArtifactStorage } from '../../storage/researchArtifactStorage';
 import type { createResearchArtifactDiscovery } from './researchArtifactDiscovery';
 export type { StaleEvidenceArtifact } from './transcriptInvalidations';
-export interface AiFeatureLocalData extends LocalEvidenceData {
+export interface AiFeatureLocalData
+  extends LocalEvidenceData, OverviewStepChangeLocalData {
   readonly restoreOverviewStepSource?: import('./overviewStepEvidence').RestoreOverviewStepSource;
   readonly readOverviewStepSource?: ReturnType<
     typeof createProtectedOverviewStepSource
@@ -131,6 +133,7 @@ async function openDefault(): Promise<AiFeatureLocalData> {
           database,
           isCurrentLocalAgentMemoryDatabase,
           readIsolatedOverview.readSteps,
+          readIsolatedOverview.readStepChange,
         )
       : {}),
     nextAppointmentSource: createProtectedNextAppointmentSource(current),
