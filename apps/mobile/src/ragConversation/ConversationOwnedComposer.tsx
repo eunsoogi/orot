@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Keyboard, Pressable, StyleSheet } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { getRagConversationCopy } from './copy';
@@ -58,7 +58,10 @@ export function ConversationOwnedComposer({
                 style={styles.action}
                 testID="conversation-composer-history"
                 onPress={() => {
-                  if (isEntryCurrent?.() !== false) onOpenHistory();
+                  if (isEntryCurrent?.() === false) return;
+                  // History uses its own navigation surface; leave the unsent draft in the store.
+                  Keyboard.dismiss();
+                  onOpenHistory();
                 }}
               >
                 <AppSymbol

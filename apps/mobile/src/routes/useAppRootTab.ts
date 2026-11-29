@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
 import type { AppRootTab } from '../navigation/rootTabs';
 
 export interface RecordsTabAuthority {
@@ -25,7 +26,11 @@ export function useAppRootTab() {
   const selectActiveTab = useCallback((target: AppRootTab) => {
     const tab = target === 'conversation' ? 'overview' : target;
     const previous = activeTabRef.current;
-    if (previous !== tab) revision.current += 1;
+    if (previous !== tab) {
+      // A retained Overview draft must not keep the keyboard open over the new tab's rail.
+      if (previous === 'overview') Keyboard.dismiss();
+      revision.current += 1;
+    }
     activeTabRef.current = tab;
     // Root intent is synchronous; a pre-commit scene can still finish a read.
     if ((previous === 'overview') !== (tab === 'overview'))
