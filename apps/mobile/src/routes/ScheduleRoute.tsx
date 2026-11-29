@@ -5,6 +5,7 @@ import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import CalendarLinkingScreen from '../calendar/CalendarLinkingScreen';
+import type { ScheduleTimelineCandidate } from '../calendar/ScheduleNativeTimelineCalendar';
 import type { CalendarBridge, CalendarRangeBridge } from '../calendar/types';
 import type { CalendarAutoSyncState } from '../calendar/calendarAutoSync';
 import { useNavigationLeaveStateRegistration } from '../navigation';
@@ -15,6 +16,7 @@ interface ScheduleRouteProps {
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly bridge: CalendarBridge & Partial<CalendarRangeBridge>;
   readonly calendarSync: CalendarAutoSyncState;
+  readonly nativeTimelineCandidate?: ScheduleTimelineCandidate;
   readonly onRetry: () => void;
   readonly onOpenAppointments: () => void;
   readonly onOpenMedicalAppointments: () => void;
@@ -27,6 +29,7 @@ export function ScheduleRoute({
   appointmentState,
   bridge,
   calendarSync,
+  nativeTimelineCandidate,
   onRetry,
   onOpenAppointments,
   onOpenMedicalAppointments,
@@ -53,6 +56,7 @@ export function ScheduleRoute({
         <CalendarLinkingScreen
           bridge={bridge}
           calendarSync={calendarSync}
+          nativeTimelineCandidate={nativeTimelineCandidate}
           continuousSchedule
           flatSchedulePresentation
           heading={t('schedule.title')}

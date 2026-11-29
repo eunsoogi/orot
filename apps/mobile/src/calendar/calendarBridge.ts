@@ -7,9 +7,19 @@ import type {
   UpcomingCalendarEvents,
   CalendarRangeBridge,
   CalendarRangeEvents,
+  ScheduleCalendarRangeEvents,
 } from './types';
 
 interface NativeCalendarModule {
+  areScheduleTimelineSourceReceiptsCurrent?: (
+    sourceOwner: string,
+    receipts: string[],
+  ) => Promise<boolean>;
+  listScheduleEventsInRange?: (
+    fromInclusive: string,
+    toExclusive: string,
+    sourceOwner: string,
+  ) => Promise<ScheduleCalendarRangeEvents>;
   listEventsInRange?: (
     fromInclusive: string,
     toExclusive: string,
@@ -36,7 +46,28 @@ export function createCalendarBridge(
     NativeCalendarModule | undefined = NativeModules.EventKitCalendarModule,
 ): EventKitCalendarBridge & CalendarRangeBridge {
   const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : null;
+  const reproveSchedule =
+    nativeModule?.areScheduleTimelineSourceReceiptsCurrent;
+  const listScheduleEventsInRange = nativeModule?.listScheduleEventsInRange;
   return {
+    ...(typeof reproveSchedule === 'function'
+      ? {
+          areScheduleTimelineSourceReceiptsCurrent: (
+            owner: string,
+            receipts: string[],
+          ) => reproveSchedule.call(nativeModule, owner, receipts),
+        }
+      : {}),
+    ...(typeof listScheduleEventsInRange === 'function'
+      ? {
+          listScheduleEventsInRange: (
+            from: string,
+            to: string,
+            sourceOwner: string,
+          ) =>
+            listScheduleEventsInRange.call(nativeModule, from, to, sourceOwner),
+        }
+      : {}),
     listEventsInRange: (fromInclusive, toExclusive) =>
       nativeModule?.listEventsInRange
         ? nativeModule.listEventsInRange(fromInclusive, toExclusive)

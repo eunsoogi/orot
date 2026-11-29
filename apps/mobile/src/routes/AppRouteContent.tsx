@@ -13,7 +13,7 @@ import { RouteLoadError } from './RouteLoadError';
 import OverviewRoute from './OverviewRoute';
 import { SavedRecordingsRoute } from './SavedRecordingsRoute';
 import { RecordsRoute } from './RecordsRoute';
-import { ScheduleRoute } from './ScheduleRoute';
+import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
 import { SettingsRoute } from './SettingsRoute';
 import { SettingsDetailsRoute } from './SettingsDetailsRoute';
 import { HealthRecordsRoute } from './HealthRecordsRoute';
@@ -122,7 +122,8 @@ export function AppRouteContent({
   switch (actions.route.name) {
     case 'schedule':
       return (
-        <ScheduleRoute
+        <ScheduleOwnedRoute
+          routeOwner={actions.ownership}
           appointmentRepository={appointmentRepository}
           appointmentState={appointmentState}
           bridge={calendarBridge}
@@ -130,7 +131,6 @@ export function AppRouteContent({
           onRetry={() => refreshAppointments()}
           onOpenAppointments={() => actions.push('appointments')}
           onOpenMedicalAppointments={() => actions.push('medical')}
-          onAppointmentsChanged={() => refreshAppointments()}
         />
       );
     case 'visit-day-questions':

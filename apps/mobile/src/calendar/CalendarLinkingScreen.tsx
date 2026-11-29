@@ -8,7 +8,6 @@ import type { AppointmentRepository } from '@orot/storage';
 import { t } from '../i18n';
 import { CalendarMonthView } from './CalendarMonthView';
 import { calendarQueryWindowFromCoverage } from './calendarMonth';
-import type { CalendarQueryWindow } from './calendarMonth';
 import { CalendarLinkingHeading } from './CalendarLinkingHeading';
 import { CalendarQuickActions } from './CalendarQuickActions';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
@@ -19,9 +18,9 @@ import type { CalendarAutoSyncState } from './calendarAutoSync';
 import { useCalendarLinking } from './useCalendarLinking';
 import { CalendarSelectionSummary } from './CalendarSelectionSummary';
 import { CalendarRouteActions } from './CalendarRouteActions';
-import { ScheduleContinuousCalendar } from './ScheduleContinuousCalendar';
+import { ScheduleTimelineScene } from './ScheduleTimelineScene';
+import type { ScheduleTimelineCandidate } from './ScheduleNativeTimelineCalendar';
 import { useCalendarNavigationLeaveState } from './useCalendarNavigationLeaveState';
-
 interface CalendarLinkingScreenProps {
   scrollHeader?: ReactNode;
   repository: AppointmentRepository;
@@ -31,6 +30,7 @@ interface CalendarLinkingScreenProps {
   embeddedInHubScroll?: boolean;
   flatSchedulePresentation?: boolean;
   continuousSchedule?: boolean;
+  nativeTimelineCandidate?: ScheduleTimelineCandidate;
   heading?: string;
   onOpenAppointments?: () => void;
   onOpenMedicalAppointments?: () => void;
@@ -38,7 +38,6 @@ interface CalendarLinkingScreenProps {
   onBack?: () => void;
   onOpenRecording?: () => void;
 }
-
 export default function CalendarLinkingScreen({
   scrollHeader,
   repository,
@@ -48,6 +47,7 @@ export default function CalendarLinkingScreen({
   embeddedInHubScroll = false,
   flatSchedulePresentation = false,
   continuousSchedule = false,
+  nativeTimelineCandidate,
   heading = t('calendar.title'),
   onOpenAppointments,
   onOpenMedicalAppointments,
@@ -62,9 +62,8 @@ export default function CalendarLinkingScreen({
     trailingPadding: 20,
   });
   const calendar = useCalendarLinking(repository, bridge, calendarSync);
-  const queryWindow: CalendarQueryWindow | null = calendarSync.query
-    ? calendarQueryWindowFromCoverage(calendarSync.query)
-    : null;
+  const coverage = calendarSync.query;
+  const queryWindow = coverage && calendarQueryWindowFromCoverage(coverage);
   const lastNotice = useRef('');
   const hasUnsavedSelection = useCalendarNavigationLeaveState({
     saving: calendar.saving,
@@ -97,9 +96,8 @@ export default function CalendarLinkingScreen({
     if (
       calendar.notice === t('calendar.confirmed') &&
       lastNotice.current !== calendar.notice
-    ) {
+    )
       onAppointmentsChanged?.();
-    }
     lastNotice.current = calendar.notice;
   }, [calendar.notice, onAppointmentsChanged]);
   const headingAndStatus = (
@@ -148,9 +146,9 @@ export default function CalendarLinkingScreen({
           {calendar.error}
         </Text>
       ) : null}
-      {calendar.notice ? (
+      {calendar.notice && (
         <Text accessibilityLiveRegion="polite">{calendar.notice}</Text>
-      ) : null}
+      )}
     </>
   );
   const content = (
@@ -158,7 +156,9 @@ export default function CalendarLinkingScreen({
       {!continuousSchedule && headingAndStatus}
       {continuousSchedule ? (
         <>
-          <ScheduleContinuousCalendar
+          <ScheduleTimelineScene
+            nativeCandidate={nativeTimelineCandidate}
+            sync={calendarSync}
             pinnedHeading={headingAndStatus}
             access={calendar.access}
             candidatesLoaded={
@@ -235,9 +235,9 @@ export default function CalendarLinkingScreen({
         {...edge.indicatorProps}
         testID="calendar-screen"
       >
-        {scrollHeader ? (
+        {scrollHeader && (
           <View style={styles.scrollHeader}>{scrollHeader}</View>
-        ) : null}
+        )}
         {content}
       </ScrollView>
       <CalendarRouteActions
