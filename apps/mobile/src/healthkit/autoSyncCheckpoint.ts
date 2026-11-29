@@ -1,3 +1,4 @@
+import { trySaveHealthKitRefreshStatus } from '../storage/workoutStepAnchorContract';
 import type { RecordRepository } from '@orot/storage';
 import {
   commonObservationFeatures,
@@ -63,6 +64,7 @@ export async function saveHealthKitAutoSyncStatus(
   status: HealthKitAutoSyncStatus,
   now: () => string,
 ): Promise<void> {
+  if (await trySaveHealthKitRefreshStatus(repository, status, now)) return;
   await repository.transaction(writer =>
     writer.putSyncCheckpoint({
       key: healthKitAutoSyncStatusCheckpointKey,

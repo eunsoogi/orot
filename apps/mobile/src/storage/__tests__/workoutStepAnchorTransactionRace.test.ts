@@ -8,6 +8,7 @@ import {
 } from '../protectedReadEpoch';
 import {
   bindProtectedLocalRepositories,
+  tryAdvanceEmptyWorkoutAnchor,
   tryAdvanceStepAnchor,
 } from '../workoutStepAnchorContract';
 
@@ -132,3 +133,48 @@ test.each(['queued-before-begin', 'arrived-during-proof'] as const)(
     }
   },
 );
+
+test('an observer retired after the metadata SQL rolls back before native commit', async () => {
+  const f = openOpSqliteFileQueue();
+  let current = true;
+  const owner = guardedNativeDatabase({
+    ...f.database,
+    transaction(callback: Parameters<typeof f.database.transaction>[0]) {
+      return f.database.transaction(tx =>
+        callback({
+          ...tx,
+          async execute(query, bindings) {
+            const result = await tx.execute(query, bindings);
+            if (query.includes('RETURNING 1 AS advanced')) current = false;
+            return result;
+          },
+        }),
+      );
+    },
+  });
+  try {
+    await runMigrations(owner);
+    const records = bindProtectedLocalRepositories(
+      createRecordRepository(owner),
+      owner,
+      () => true,
+    );
+    const witness = acquireWorkoutReadEpoch(owner);
+    const advance = tryAdvanceEmptyWorkoutAnchor(
+      records,
+      null,
+      'retired-workout-anchor',
+      () => '2035-01-01T00:00:00.000Z',
+      () => current,
+    )!;
+    await expect(advance()).rejects.toThrow('metadata owner expired');
+    expect(
+      await records.getSyncCheckpoint('healthkit:workouts:workouts'),
+    ).toBeNull();
+    expect(f.events.at(-1)?.event).toBe('ROLLBACK;');
+    expect(witness?.current()).toBe(true);
+    witness?.dispose();
+  } finally {
+    await f.close();
+  }
+});

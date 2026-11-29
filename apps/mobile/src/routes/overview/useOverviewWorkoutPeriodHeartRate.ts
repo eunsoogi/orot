@@ -31,7 +31,7 @@ import {
 } from '../../storage/localDataClearEvents';
 import {
   acquireWorkoutReadEpoch,
-  hasPendingStepAnchors,
+  hasPendingWorkoutMetadata,
   awaitIndependentReadSettlement,
 } from '../../storage/protectedReadEpoch';
 const unavailable = { status: 'unavailable' } as const;
@@ -173,7 +173,7 @@ export function useOverviewWorkoutPeriodHeartRate(
         while (usableResult && phase() === 'inactive') {
           if (!(await confirm(target))) return;
         }
-        while (admitted() && hasPendingStepAnchors(database)) {
+        while (admitted() && hasPendingWorkoutMetadata(database)) {
           if (!(await awaitWriter()) || !(await confirm(target))) return;
         }
         if (!admitted()) {

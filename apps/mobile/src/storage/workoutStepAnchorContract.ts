@@ -4,12 +4,19 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { bindTranscriptCorrectionVisibility } from './transcriptCorrectionVisibility';
-import { stepAnchorConnection } from './workoutStepAnchorSql';
+import {
+  stepAnchorConnection,
+  type WorkoutReadMetadataWrite,
+} from './workoutStepAnchorSql';
 
 const repositories = new WeakMap<
   object,
-  (previous: string | null, next: string, at: string) => Promise<boolean>
+  (
+    write: WorkoutReadMetadataWrite,
+    operationCurrent: () => boolean,
+  ) => Promise<boolean>
 >();
+const alwaysCurrent = () => true;
 
 /** Compare exact stock ownership; callers cannot select a different visible repository. */
 function bindKnownStepAnchorRepository<T extends RecordRepository>(
@@ -19,11 +26,12 @@ function bindKnownStepAnchorRepository<T extends RecordRepository>(
 ): T {
   const advance = stepAnchorConnection(database);
   if (advance)
-    repositories.set(repository, (before, next, at) =>
-      current()
-        ? advance(before, next, at, current)
-        : Promise.reject(new Error('Step cursor owner expired.')),
-    );
+    repositories.set(repository, (write, operationCurrent) => {
+      const ownsWrite = () => current() && operationCurrent();
+      return ownsWrite()
+        ? advance(write, ownsWrite)
+        : Promise.reject(new Error('HealthKit metadata owner expired.'));
+    });
   return repository;
 }
 
@@ -47,5 +55,37 @@ export function tryAdvanceStepAnchor(
   now: () => string,
 ) {
   const advance = repositories.get(repository);
-  return advance ? () => advance(previous, next, now()) : undefined;
+  return advance
+    ? () => advance({ kind: 'steps', previous, next, at: now() }, alwaysCurrent)
+    : undefined;
+}
+
+/** The caller has already rejected native pages containing additions or deletions. */
+export function tryAdvanceEmptyWorkoutAnchor(
+  repository: object,
+  previous: string | null,
+  next: string,
+  now: () => string,
+  operationCurrent = alwaysCurrent,
+) {
+  const advance = repositories.get(repository);
+  return advance
+    ? () =>
+        advance(
+          { kind: 'workouts', previous, next, at: now() },
+          operationCurrent,
+        )
+    : undefined;
+}
+
+export function trySaveHealthKitRefreshStatus(
+  repository: object,
+  status: 'complete' | 'retryable',
+  now: () => string,
+) {
+  const advance = repositories.get(repository);
+  return advance?.(
+    { kind: 'auto-sync-status', status, at: now() },
+    alwaysCurrent,
+  );
 }

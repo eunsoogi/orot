@@ -6,7 +6,7 @@ import {
   type GuardedMutationBoundary,
 } from './guardedMutationBoundary';
 import {
-  advanceExactStepAnchor,
+  writeExactWorkoutReadMetadata,
   proveStepAnchorTable,
   registerStepAnchorConnection,
 } from './workoutStepAnchorSql';
@@ -23,7 +23,7 @@ export {
   aliasProtectedReadEpoch,
   awaitIndependentReadSettlement,
   awaitIndependentReadSettlementResult,
-  hasPendingStepAnchors,
+  hasPendingWorkoutMetadata,
   independentReadMutation,
   protectedDatabaseOwnerIdentity,
 } from './protectedReadLease';
@@ -38,7 +38,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     active: 0,
     mutation: 0,
     workoutMutation: 0,
-    pendingStepAnchors: 0,
+    pendingWorkoutMetadata: 0,
     pending: 0,
     dirtyTransactions: 0,
   };
@@ -55,11 +55,11 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
   const track = <R>(
     call: () => R,
     trace?: GuardedMutationBoundary,
-    cursorOnly = false,
+    metadataOnly = false,
   ): R => {
     // Direct execute shares the native connection with tx.execute. Either can
     // make an admitted callback dirty, and op-sqlite commits after it returns.
-    if (cursorOnly) epoch.pendingStepAnchors++;
+    if (metadataOnly) epoch.pendingWorkoutMetadata++;
     else {
       for (const transaction of openTransactions) markDirty(transaction);
       epoch.workoutMutation++;
@@ -67,7 +67,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     epoch.mutation++;
     epoch.pending++;
     const finish = () => {
-      if (cursorOnly) epoch.pendingStepAnchors--;
+      if (metadataOnly) epoch.pendingWorkoutMetadata--;
       else epoch.workoutMutation++;
       epoch.pending--;
       epoch.mutation++;
@@ -169,20 +169,21 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
-  registerStepAnchorConnection(proxy, async (previous, next, at, current) => {
+  registerStepAnchorConnection(proxy, async (write, current) => {
     if (!current() || epoch.detached || epoch.unsettledFailure)
       throw new Error('Step cursor owner unavailable.');
     let advanced: boolean | undefined;
     let ownerLost = false;
     let dispatched = false;
     const scope = { dirty: false };
+    const revoked = new Error('HealthKit metadata owner expired.');
     await track(
       async () => {
         try {
           await native.transaction(async tx => {
             // Pinned op-sqlite serializes callbacks, not direct execute calls.
             openTransactions.add(scope);
-            if (epoch.pending > epoch.pendingStepAnchors) markDirty(scope);
+            if (epoch.pending > epoch.pendingWorkoutMetadata) markDirty(scope);
             if (!current()) {
               ownerLost = true;
               return;
@@ -194,12 +195,14 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
             }
             if (supported && !scope.dirty) {
               dispatched = true;
-              advanced = await advanceExactStepAnchor(tx, previous, next, at);
+              advanced = await writeExactWorkoutReadMetadata(tx, write);
+              // A backgrounded observer must not commit its cursor after losing ownership.
+              if (!current()) throw revoked;
             }
           });
         } catch (failure) {
           // Without an exact successful native settlement no scoped witness survives.
-          if (dispatched || scope.dirty) {
+          if ((dispatched && failure !== revoked) || scope.dirty) {
             epoch.unsettledFailure = true;
             epoch.workoutMutation++;
           }
