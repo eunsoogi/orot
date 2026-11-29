@@ -11,6 +11,7 @@ final class RecordsSnapshotShieldTests: XCTestCase {
                 .first { $0.activationState == .foregroundActive },
         )
         XCTAssertTrue(UIApplication.shared.isProtectedDataAvailable)
+        assertForegroundBoundsCategories()
         let window = UIWindow(windowScene: scene)
         let neighbor = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 402, height: 669)
@@ -101,6 +102,17 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         shield.conceal(in: window, scene: scene)
         XCTAssertTrue(window.subviews.isEmpty)
         try assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords()
+    }
+
+    @MainActor
+    private func assertForegroundBoundsCategories() {
+        let positive = CGRect(x: 0, y: 0, width: 402, height: 669)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(nil, attached: false), .missing)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(positive, attached: false), .detached)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(.zero, attached: true), .collapsed)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: 402, height: 0), attached: true), .collapsed)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 669), attached: true), .invalid)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(positive, attached: true), .positive)
     }
 
     @MainActor
