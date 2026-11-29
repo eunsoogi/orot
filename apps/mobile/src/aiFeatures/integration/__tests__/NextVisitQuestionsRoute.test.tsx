@@ -4,6 +4,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import {
+  NavigationContentFrameContext,
+  type NavigationContentFrame,
+} from '../../../navigation/navigationContentFrame';
 import type { EvidenceItem } from '@orot/agent-runtime';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import type { ProviderSelection } from '../../../providers/selection';
@@ -124,13 +129,60 @@ test('renders the visit route with selected AI, generation, source, and save act
     operations,
   };
 
-  await render(<NextVisitQuestionsRoute {...props} />);
+  const windowFrame = { x: 0, y: 0, width: 466, height: 678 };
+  const right: NavigationContentFrame = {
+    side: 'right',
+    windowFrame,
+    viewportFrame: windowFrame,
+    availableContentFrame: { ...windowFrame, width: 382 },
+    navigationFrame: { x: 406, y: 174, width: 48, height: 270 },
+    reservedRegions: [],
+  };
+  const route = (frame: NavigationContentFrame) => (
+    <NavigationContentFrameContext.Provider value={frame}>
+      <NextVisitQuestionsRoute {...props} />
+    </NavigationContentFrameContext.Provider>
+  );
+  const view = await render(route(right));
   await waitFor(() => expect(screen.getByText('합성 예약')).toBeTruthy());
   await waitFor(() =>
     expect(screen.getByTestId('next-visit-provider-select')).toHaveTextContent(
       /Apple Intelligence/u,
     ),
   );
+  const scroll = () => screen.getByTestId('next-visit-questions-scroll');
+  const layout = async (width: number) => {
+    const owner = screen.queryByTestId('next-visit-scroll-owner');
+    if (owner)
+      await fireEvent(owner, 'layout', {
+        persist: () => {},
+        nativeEvent: { layout: { x: 0, y: 0, width, height: 500 } },
+      });
+  };
+  const margin = () => StyleSheet.flatten(scroll().props.style).marginRight;
+  await layout(382);
+  expect(margin()).toBe(-84);
+  expect(
+    StyleSheet.flatten(scroll().props.contentContainerStyle),
+  ).toMatchObject({
+    paddingRight: 108,
+  });
+  expect(scroll().props.scrollIndicatorInsets.right).toBe(0);
+  expect(scroll().props.automaticallyAdjustKeyboardInsets).toBe(true);
+  expect(scroll().props.keyboardDismissMode).toBe('on-drag');
+  expect(scroll().props.keyboardShouldPersistTaps).toBe('handled');
+  await layout(340); // A narrower adaptive parent never claims the physical edge.
+  expect(margin()).toBeUndefined();
+  await layout(382);
+  await view.rerender(
+    route({ ...right, viewportFrame: { ...windowFrame, width: 422 } }),
+  );
+  expect(margin()).toBeUndefined(); // Clipped window viewport.
+  await view.rerender(route({ ...right, side: 'bottom' }));
+  expect(margin()).toBeUndefined();
+  await view.rerender(route(right));
+  expect(margin()).toBe(-84);
+
   await fireEvent.press(screen.getByTestId('next-visit-generate'));
   await waitFor(() =>
     expect(screen.getByTestId('next-visit-review-list')).toBeTruthy(),

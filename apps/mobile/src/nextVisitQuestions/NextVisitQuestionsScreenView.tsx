@@ -1,5 +1,6 @@
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
+import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -22,7 +23,7 @@ import {
 import { QuestionReviewSection } from './QuestionReviewSection';
 import { SavedQuestionsSection } from './SavedQuestionsSection';
 import { SourceEvidenceSheet } from './SourceEvidenceSheet';
-import { createNextVisitStyles } from './styles';
+import { createNextVisitStyles, nextVisitContentGutter } from './styles';
 import { savedVisitPresentation } from './savedVisitPresentation';
 import { useNextVisitPrimaryAction } from './useNextVisitPrimaryAction';
 import type {
@@ -40,6 +41,13 @@ export function NextVisitQuestionsScreenView<
   },
 ) {
   const navigationInset = useNavigationContentInset();
+  const [ownerWidth, setOwnerWidth] = useState(0);
+  // Measure the stationary keyboard host: the visual scroll lane may widen,
+  // but question rows, editor and actions still belong to the original lane.
+  const edge = useNavigationEdgeVerticalScroll({
+    ownerWidth,
+    trailingPadding: navigationInset.paddingRight ?? nextVisitContentGutter,
+  });
   const activeRoute = useContext(NavigationPrimaryActionContext) !== null;
   const styles = createNextVisitStyles(props.theme);
   const { controller } = props;
@@ -190,15 +198,22 @@ export function NextVisitQuestionsScreenView<
         // The shared shell already handles keyboard avoidance for integrated routes.
         enabled={!activeRoute}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        onLayout={event => setOwnerWidth(event.nativeEvent.layout.width)}
+        testID="next-visit-scroll-owner"
         style={styles.fill}
       >
         <ScrollView
           // Keep the edited list scrollable, and dismiss the keyboard on drag.
+          {...edge.indicatorProps}
           automaticallyAdjustKeyboardInsets
-          contentContainerStyle={[styles.container, navigationInset]}
+          contentContainerStyle={[
+            styles.container,
+            navigationInset,
+            edge.contentStyle,
+          ]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          style={styles.fill}
+          style={[styles.fill, edge.scrollViewStyle]}
           testID="next-visit-questions-scroll"
         >
           <AdaptiveColumns
