@@ -41,6 +41,17 @@ const result = (text: string) =>
     finishReason: 'complete' as const,
   });
 
+function messageText(message: unknown) {
+  if (
+    message &&
+    typeof message === 'object' &&
+    'content' in message &&
+    typeof message.content === 'string'
+  )
+    return message.content;
+  return undefined;
+}
+
 test.each(['opening', 'report'] as const)(
   'live Daily can show Read from the %s receipt before either output is visible',
   async first => {
@@ -54,28 +65,27 @@ test.each(['opening', 'report'] as const)(
         request: LanguageModelRequest,
         options?: LanguageModelExecutionOptions,
       ) => {
-        const system = request.messages.find(item => item.role === 'system');
-        if (typeof system?.content === 'string') {
+        const system = messageText(
+          request.messages.find(item => item.role === 'system'),
+        );
+        if (typeof system === 'string') {
           if (
-            system.content.startsWith(
-              'Write one brief natural Korean opening reply',
-            )
+            system.startsWith('Write one brief natural Korean opening reply')
           ) {
             receipts.opening = options?.onResponseStarted;
             await opening.done;
             return result(openingText);
           }
-          if (system.content.includes('If uncertain return DENY.')) {
+          if (system.includes('If uncertain return DENY.')) {
             reviewed();
             await review.done;
             return result('ALLOW');
           }
         }
-        const user = request.messages.find(item => item.role === 'user');
-        if (
-          typeof user?.content !== 'string' ||
-          !Array.isArray(JSON.parse(user.content).facts)
-        )
+        const user = messageText(
+          request.messages.find(item => item.role === 'user'),
+        );
+        if (typeof user !== 'string' || !Array.isArray(JSON.parse(user).facts))
           throw Error('Unrecognized synthetic provider route.');
         receipts.report = options?.onResponseStarted;
         await report.done;
