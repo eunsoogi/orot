@@ -211,7 +211,7 @@ export function NativeRouteStack<Name extends string>({
               }
             },
           })}
-          screenOptions={({ route }) => ({
+          screenOptions={{
             // UIKit reverses the horizontal push for Back and interactive pop; tab fades stay in the root scene.
             animation: reduceMotion ? 'none' : 'slide_from_right',
             animationDuration: 220,
@@ -219,12 +219,9 @@ export function NativeRouteStack<Name extends string>({
             contentStyle: styles.content,
             // Retained routes must receive inactive updates so their portal rails unmount.
             freezeOnBlur: false,
-            // Schedule owns horizontal swipes for month paging, including at the edge.
-            gestureEnabled:
-              routes.find(item => item.key === route.params?.routeKey)?.name !==
-              'schedule',
+            gestureEnabled: true,
             headerShown: false,
-          })}
+          }}
         >
           <Stack.Screen
             component={NativeRouteScreen}

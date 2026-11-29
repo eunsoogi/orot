@@ -33,6 +33,8 @@ interface ScheduleMonthGridProps {
   readonly onHorizontalCancel?: () => void;
   readonly density?: number;
   readonly onDensityChange?: (density: number) => void;
+  readonly weekHeight?: number;
+  readonly gridTestID?: string;
 }
 
 type OpenSheet = { date: string; eventKey?: string };
@@ -54,6 +56,8 @@ export function ScheduleMonthGrid({
   onHorizontalCancel,
   density: previewDensity,
   onDensityChange,
+  weekHeight,
+  gridTestID = 'calendar-date-grid',
 }: ScheduleMonthGridProps) {
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [gridWidth, setGridWidth] = useState(0);
@@ -67,12 +71,23 @@ export function ScheduleMonthGrid({
     () => onDensityChange?.(liveDensity),
     [liveDensity, onDensityChange],
   );
-  const expanded = (gridWidth || width) >= 700 || largeText;
-  const maxVisible = expanded ? 3 : density >= 3 ? 2 : 1;
+  const week = weekHeight !== undefined;
+  const expanded = (gridWidth || width) >= 700 || (!week && largeText);
+  const maxVisible = week
+    ? density >= 3
+      ? 2
+      : 1
+    : expanded
+      ? 3
+      : density >= 3
+        ? 2
+        : 1;
   // Scale layout dimensions, not the entire grid or text; Dynamic Type remains in control.
-  const barHeight = largeText
-    ? 44 + density * 2
-    : (expanded ? 28 : 22) + density * 3;
+  const barHeight = week
+    ? 18 + density
+    : largeText
+      ? 44 + density * 2
+      : (expanded ? 28 : 22) + density * 3;
   const cellSpacing = {
     minHeight: 48 + density * 12,
     paddingBottom: 3 + density,
@@ -85,20 +100,21 @@ export function ScheduleMonthGrid({
       ? calendarEventsEqual(selectedEvent, item.event)
       : item.isNextVisit;
   const close = () => setSheet(null);
-
   return (
     <>
-      {!largeText ? <CalendarWeekdayHeader flat /> : null}
+      {!week && !largeText ? <CalendarWeekdayHeader flat /> : null}
       <View
-        {...responders}
-        style={largeText ? undefined : calendarStyles.calendarGrid}
+        {...(!week ? responders : undefined)}
+        style={[
+          week || !largeText ? calendarStyles.calendarGrid : undefined,
+          week && { height: weekHeight },
+        ]}
         onLayout={event => setGridWidth(event.nativeEvent.layout.width)}
-        testID="calendar-date-grid"
+        testID={gridTestID}
       >
         {days.map(day => {
-          const date = day.dateKey;
+          const { dateKey: date } = day;
           const items = eventsForDay(date);
-          // Surface the chosen occurrence even when many events share this date.
           const active = items.find(isSelected);
           const visible = (
             active && items.indexOf(active) >= maxVisible
@@ -111,8 +127,8 @@ export function ScheduleMonthGrid({
               key={date}
               style={[
                 styles.cell,
-                cellSpacing,
-                largeText && styles.accessibleCell,
+                week ? styles.weekCell : cellSpacing,
+                !week && largeText && styles.accessibleCell,
               ]}
               testID={`schedule-date-events-${date}`}
             >
@@ -120,7 +136,7 @@ export function ScheduleMonthGrid({
                 flat
                 fillCell
                 hideEventMarkers
-                fullDate={largeText}
+                fullDate={largeText && !week}
                 day={day}
                 dayEvents={items}
                 label={calendarDayAccessibilityLabel(
@@ -156,12 +172,12 @@ export function ScheduleMonthGrid({
                     testID={`schedule-event-bar-${date}-${item.event.calendarEventIdentifier}`}
                   >
                     <Text
-                      numberOfLines={largeText ? undefined : 1}
+                      numberOfLines={!week && largeText ? undefined : 1}
                       style={[styles.title, selected && styles.selectedText]}
                     >
                       {title}
                     </Text>
-                    {expanded ? (
+                    {expanded && !week ? (
                       <Text
                         style={[styles.time, selected && styles.selectedText]}
                       >
@@ -215,6 +231,7 @@ const styles = StyleSheet.create({
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  weekCell: { height: '100%', overflow: 'hidden' },
   accessibleCell: { width: '100%', paddingHorizontal: 8, paddingBottom: 10 },
   bar: {
     minWidth: 0,
