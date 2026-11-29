@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { createOverviewForegroundRecovery } from './overviewForegroundReadPolicy';
@@ -39,6 +40,9 @@ export function useOverviewProtectedParentActivity(input: {
     reportUnavailable,
     setProtectedDataLocked,
   } = input;
+  const position = useNavigationRouteScrollPosition();
+  const presentationFocused = useRef(focused);
+  presentationFocused.current = focused;
   const locked = useRef(protectedDataLocked);
   locked.current = protectedDataLocked;
   useEffect(() => {
@@ -49,13 +53,42 @@ export function useOverviewProtectedParentActivity(input: {
     let wentToBackground = false;
     let phaseRevision = 0;
     let mounted = true;
+    let offset:
+      | {
+          generation: number;
+          restore: ReturnType<NonNullable<typeof position>['capture']>;
+        }
+      | undefined;
     const recovery = createOverviewForegroundRecovery();
     const foreground = () =>
       AppState.currentState === 'active' &&
       (native?.currentPhase?.() ?? 'active') === 'active';
+    const restoreOffset = (ownerCurrent: () => boolean) => {
+      const saved = offset;
+      offset = undefined;
+      const revision = phaseRevision;
+      if (!saved) return;
+      // The route can lose content height while inactive or awaiting protected
+      // re-admission. Restore only geometry, after the same owner has settled.
+      saved.restore(
+        () =>
+          mounted &&
+          presentationFocused.current &&
+          !sawLock &&
+          foreground() &&
+          revision === phaseRevision &&
+          saved.generation === loadGeneration.current &&
+          ownerCurrent(),
+      );
+    };
     const phaseChanged = (phase: string) => {
       if (!focused || sawLock) return;
       if (phase === 'inactive' || phase === 'background') {
+        if (!parked && !offset && position && heartReceipt.current?.revalidate)
+          offset = {
+            generation: loadGeneration.current,
+            restore: position.capture(true),
+          };
         resumed = false;
         if (phase === 'background') wentToBackground = true;
         recovery.pause();
@@ -71,6 +104,7 @@ export function useOverviewProtectedParentActivity(input: {
         wentToBackground = false;
         const workout = heartReceipt.current;
         if (deferredRead.current !== undefined) {
+          offset = undefined;
           recovery.clear();
           resumed = true;
           parked = false;
@@ -112,17 +146,25 @@ export function useOverviewProtectedParentActivity(input: {
             >,
           ) => {
             if (
-              verdict === 'unchanged' ||
               receipt !== heartReceipt.current ||
               !stillOwned() ||
               revision !== phaseRevision ||
               !foreground()
             )
               return;
+            if (verdict === 'unchanged') {
+              restoreOffset(
+                () =>
+                  receipt === heartReceipt.current &&
+                  receipt.recoveryOwnerCurrent?.() === true,
+              );
+              return;
+            }
             if (
               verdict !== 'unavailable' ||
               receipt.recoveryOwnerCurrent?.() !== true
             ) {
+              offset = undefined;
               clearSnapshot();
               if (verdict === 'changed') retry();
               return;
@@ -147,8 +189,11 @@ export function useOverviewProtectedParentActivity(input: {
                 return accepted;
               },
               reject: clearSnapshot,
-              accept: () => undefined,
-              reportUnavailable,
+              accept: () => restoreOffset(current),
+              reportUnavailable() {
+                offset = undefined;
+                reportUnavailable();
+              },
             });
           };
           receipt.revalidate!().then(finish, () => finish('unavailable'));
@@ -163,6 +208,7 @@ export function useOverviewProtectedParentActivity(input: {
           } else if (event.kind === 'protectedData') {
             if (!event.available) {
               sawLock = true;
+              offset = undefined;
               recovery.clear();
               loadGeneration.current++;
               clearSnapshot();
@@ -193,5 +239,6 @@ export function useOverviewProtectedParentActivity(input: {
     readOrdinary,
     reportUnavailable,
     setProtectedDataLocked,
+    position,
   ]);
 }
