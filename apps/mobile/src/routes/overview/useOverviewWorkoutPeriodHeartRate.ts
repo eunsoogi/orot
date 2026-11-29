@@ -1,3 +1,4 @@
+import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import {
   createOverviewWorkoutForeground,
   confirmProtection,
@@ -11,14 +12,13 @@ import {
 import { createRecordRepository } from '@orot/storage';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { subscribeWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
-import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
+import * as workoutTrace from '../../healthkit/workoutReadDiagnostics';
 import { createWorkoutProtectionProbe } from '../../healthkit/workoutProtectionProbe';
 import {
   readOverviewWorkoutChoicePeriod,
   overviewWorkoutStorage,
 } from './readOverviewWorkoutChoicePeriod';
 import type { WorkoutChoiceReceipt } from './earlyWorkoutChoice';
-import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import {
   canReacquireOverviewWorkoutSnapshot,
   overviewWorkoutReadWindow,
@@ -36,7 +36,8 @@ import {
 } from '../../storage/protectedReadEpoch';
 const unavailable = { status: 'unavailable' } as const;
 const loading = { status: 'loading' } as const;
-const trace = workoutReadDiagnostics('overview');
+type State = WorkoutPeriodResult | typeof loading;
+const trace = workoutTrace.workoutReadDiagnostics('overview');
 export function useOverviewWorkoutPeriodHeartRate(
   active: boolean,
   selectionEpoch?: number | null,
@@ -49,9 +50,7 @@ export function useOverviewWorkoutPeriodHeartRate(
     startupWorkoutChoice,
     selectionWitness,
   );
-  const [state, setState] = useState<WorkoutPeriodResult | typeof loading>(
-    unavailable,
-  );
+  const [state, setState] = useState<State>(unavailable);
   useLayoutEffect(() => {
     const native = active ? conversationExecutionNative() : null;
     if (!native?.bridgeAvailable) {
@@ -84,11 +83,13 @@ export function useOverviewWorkoutPeriodHeartRate(
     const probe = createWorkoutProtectionProbe();
     const confirm = confirmProtection(current, phase, probe, native);
     async function start(
+      cause: workoutTrace.WorkoutReadCause,
       retryInterrupted = true,
       previous?: OverviewWorkoutRecovery,
     ) {
       if (!mounted || task || phase() !== 'active' || !admission.mayStart())
         return;
+      trace.started(cause);
       const startup = admission.startup();
       const window = overviewWorkoutReadWindow(previous?.period);
       const { period, currentWindow } = window;
@@ -106,7 +107,7 @@ export function useOverviewWorkoutPeriodHeartRate(
       clearTimeout(boundary);
       boundary = setTimeout(() => {
         retire();
-        start();
+        start('periodBoundary');
       }, window.delay);
       setState(loading);
       try {
@@ -149,7 +150,7 @@ export function useOverviewWorkoutPeriodHeartRate(
           );
           if (replacement) {
             dropTask(false);
-            start(false, { database, period, cohort });
+            start('ownerRecheck', false, { database, period, cohort });
           }
         };
         if (!admitted()) {
@@ -170,12 +171,10 @@ export function useOverviewWorkoutPeriodHeartRate(
           });
         target.staleStartup = stale || (!!startup && !admitted());
         const usableResult = !!result && result.status !== 'unavailable';
-        while (usableResult && phase() === 'inactive') {
+        while (usableResult && phase() === 'inactive')
           if (!(await confirm(target))) return;
-        }
-        while (admitted() && hasPendingWorkoutMetadata(database)) {
+        while (admitted() && hasPendingWorkoutMetadata(database))
           if (!(await awaitWriter()) || !(await confirm(target))) return;
-        }
         if (!admitted()) {
           if (!nativeUnavailable) await target.recover();
           return;
@@ -190,13 +189,14 @@ export function useOverviewWorkoutPeriodHeartRate(
           setState(trace.settlement(result));
         } else if (retryInterrupted && target.interrupted) {
           dropTask(false);
-          start(false);
+          start('interruptedRetry', false);
         }
       } catch {
       } finally {
         if (current(target) && !target.settled) {
           dropTask(!target.staleStartup);
-          if (startup && admission.startup() !== startup) start(false);
+          if (startup && admission.startup() !== startup)
+            start('selectionChanged', false);
         }
       }
     }
@@ -218,7 +218,7 @@ export function useOverviewWorkoutPeriodHeartRate(
         !!task && (phase() === 'active' || phase() === 'inactive');
       retire(!replacing && !!task);
       if (replacing) setState(loading);
-      start();
+      start('sourceCommit');
     }
     const unsubscribeImport = subscribeWorkoutImportCommitted(onSourceChange);
     const unsubscribeClear = subscribeLocalDataClear(retire);
@@ -231,11 +231,11 @@ export function useOverviewWorkoutPeriodHeartRate(
     };
     const stopAdmission = admission.connect(() => {
       if (!syncWorkoutChoiceAdoption(task, phase, admission)) retirePending();
-      start();
+      start('selectionChanged');
     });
     if (phase() !== 'active') admission.pause();
     if (phase() === 'inactive' || phase() === 'background') setState(loading);
-    start();
+    start('initial');
     return () => {
       mounted = false;
       stopAdmission();

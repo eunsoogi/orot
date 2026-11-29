@@ -2,6 +2,7 @@ import { NativeModules } from 'react-native';
 
 type Route = 'overview' | 'records' | 'shared';
 type Stage =
+  | 'cause'
   | 'route'
   | 'protection'
   | 'database'
@@ -21,6 +22,17 @@ export type WorkoutDecodeRejection =
   | 'statistics_invalid'
   | 'timestamps_invalid'
   | 'membership_invalid';
+export type WorkoutReadCause =
+  | 'initial'
+  | 'appForegroundUnowned'
+  | 'navigationFocus'
+  | 'sourceOwnerInvalid'
+  | 'ownerRecheck'
+  | 'sourceCommit'
+  | 'protectedRestored'
+  | 'periodBoundary'
+  | 'interruptedRetry'
+  | 'selectionChanged';
 type Outcome =
   | WorkoutDecodeRejection
   | 'available'
@@ -57,6 +69,10 @@ export function workoutReadDiagnostics(route: Route) {
   };
   return {
     report,
+    /** One code-owned branch label only after this route admits a read. */
+    started(cause: WorkoutReadCause) {
+      if (route !== 'shared') report('cause', cause);
+    },
     settlement<
       T extends { status: 'available' | 'unavailable' | 'emptyVisible' },
     >(state: T, observed = true): T {
