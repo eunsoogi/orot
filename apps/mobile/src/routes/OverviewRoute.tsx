@@ -1,3 +1,8 @@
+import type { ReactElement } from 'react';
+import {
+  OverviewVisitArtifactBoundary,
+  useOverviewOwnedTemplates,
+} from './overview/OverviewOwnedArtifacts';
 import { OverviewPreparedVisits } from './OverviewPreparedVisits';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import { PageHeading } from '../layout/PageHeading';
@@ -15,6 +20,11 @@ import { OverviewMetrics } from './overview/OverviewMetrics';
 import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 
 export interface OverviewRouteProps extends OverviewPreparationLoaders {
+  /** A supplied inline owner replaces the legacy Visit actions as one unit. */
+  readonly visitQuestionsTemplate?: ReactElement;
+  readonly dailyReportTemplate?: ReactElement;
+  readonly diseasePossibilityWidget?: ReactElement;
+  readonly healthSummaryWidget?: ReactElement;
   readonly discoverManualVisits?: AiFeatureServices['conversationArtifacts'];
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
@@ -25,7 +35,22 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
 }
 
 /** Keeps visit preparation and health metrics in one ordered page. */
-export default function OverviewRoute({
+export default function OverviewRoute(props: OverviewRouteProps) {
+  return (
+    <OverviewVisitArtifactBoundary
+      appointment={props.appointment}
+      loadSaved={props.loadSavedVisitQuestions}
+      render={visit => (
+        <OverviewRouteBody
+          {...props}
+          visitQuestionsTemplate={props.visitQuestionsTemplate ?? visit}
+        />
+      )}
+    />
+  );
+}
+
+function OverviewRouteBody({
   appointment,
   appointmentState,
   onRetryAppointments,
@@ -33,7 +58,12 @@ export default function OverviewRoute({
   onOpenSchedule,
   onEditMetricSelection,
   discoverManualVisits,
+  visitQuestionsTemplate,
+  dailyReportTemplate,
+  diseasePossibilityWidget,
+  healthSummaryWidget,
 }: OverviewRouteProps) {
+  const owned = useOverviewOwnedTemplates();
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -52,14 +82,23 @@ export default function OverviewRoute({
           appointment={appointment}
           appointmentState={appointmentState}
           onOpenSchedule={onOpenSchedule}
-          onPrepareVisit={onPrepareVisit}
+          onPrepareVisit={visitQuestionsTemplate ? undefined : onPrepareVisit}
           onRetryAppointments={onRetryAppointments}
         />
-        <OverviewPreparedVisits
-          appointmentId={appointment?.id}
-          discover={discoverManualVisits}
+        {visitQuestionsTemplate ?? (
+          <OverviewPreparedVisits
+            appointmentId={appointment?.id}
+            discover={discoverManualVisits}
+          />
+        )}
+        <OverviewMetrics
+          onEdit={onEditMetricSelection}
+          dailyReportTemplate={dailyReportTemplate ?? owned.daily}
+          diseasePossibilityWidget={
+            diseasePossibilityWidget ?? owned.possibility
+          }
+          healthSummaryWidget={healthSummaryWidget ?? owned.summary}
         />
-        <OverviewMetrics onEdit={onEditMetricSelection} />
       </View>
     </ChartTooltipHost>
   );

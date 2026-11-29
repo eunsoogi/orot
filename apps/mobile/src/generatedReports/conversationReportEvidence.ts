@@ -7,6 +7,7 @@ import {
 } from '../ragConversation/conversationReportTemplate';
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
+import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import type { GeneratedReportDetail, GeneratedReportRow } from './types';
 import {
@@ -104,19 +105,9 @@ export async function readConversationReportEvidence(
         exact.revision !== saved.possibilityOriginal?.revision)
     )
       return null;
-    const template = exact && possibilityReportTemplate();
-    const report =
-      exact && template
-        ? {
-            title: template.title,
-            sections: template.sections.map((title, index) => ({
-              title,
-              content:
-                exact.sections[index]! +
-                (index === template.sections.length - 1 ? exact.trailing : ''),
-            })),
-          }
-        : parsePossibilityConversationReport(saved.answer);
+    const report = exact
+      ? projectTypedPossibilityReport(exact)
+      : parsePossibilityConversationReport(saved.answer);
     if (!report)
       return {
         paragraphs: [saved.answer],
@@ -124,44 +115,74 @@ export async function readConversationReportEvidence(
           ? { savedPossibilityNarrative: true }
           : {}),
       };
-    // These are the same protected references the strict read just admitted.
-    // Only one exact non-photo match may be offered to the archived selector.
-    const matches = new Map<string, number>();
-    for (const source of saved.sources) {
-      if (isConversationPhotoSource(source)) continue;
-      const key = stableJson(source.reference);
-      matches.set(key, (matches.get(key) ?? 0) + 1);
-    }
-    const references = saved.citations ?? [];
-    const citations = projectSavedArchivedCitations(references).filter(item => {
-      const ref = references[item.ordinal];
-      return (
-        ref &&
-        matches.get(stableJson(ref)) === 1 &&
-        (item.kind === 'personal_record' ||
-          savedReportPublicCitationUrl(item, ref) !== undefined)
-      );
-    });
     keep = true;
-    return {
-      paragraphs: [],
-      ...(proof ? { possibilityOriginalCurrent: proof.renderCurrent } : {}),
-      conversationPossibility: report,
-      ...(citations.length
-        ? {
-            conversationSources: {
-              target: {
-                sessionId,
-                sessionVersion,
-                turnId: row.id,
-                createdAt: row.createdAt,
-              },
-              citations,
-            },
-          }
-        : {}),
-    };
+    return projectConversationPossibility(
+      saved,
+      sessionVersion,
+      report,
+      proof?.renderCurrent,
+    );
   } finally {
     if (!keep) proof?.dispose();
   }
+}
+
+/** Reuse the immutable report sections and exact source metadata in both protected displays. */
+export function projectTypedPossibilityReport(exact: {
+  sections: readonly string[];
+  trailing: string;
+}) {
+  const template = possibilityReportTemplate();
+  return {
+    title: template.title,
+    sections: template.sections.map((title, index) => ({
+      title,
+      content:
+        exact.sections[index]! +
+        (index === template.sections.length - 1 ? exact.trailing : ''),
+    })),
+  };
+}
+
+export function projectConversationPossibility(
+  saved: ConversationArtifact,
+  sessionVersion: number,
+  report: NonNullable<GeneratedReportDetail['conversationPossibility']>,
+  possibilityOriginalCurrent?: () => boolean,
+): GeneratedReportDetail {
+  // Only one exact non-photo match may be offered to the archived selector.
+  const matches = new Map<string, number>();
+  for (const source of saved.sources) {
+    if (isConversationPhotoSource(source)) continue;
+    const key = stableJson(source.reference);
+    matches.set(key, (matches.get(key) ?? 0) + 1);
+  }
+  const references = saved.citations ?? [];
+  const citations = projectSavedArchivedCitations(references).filter(item => {
+    const ref = references[item.ordinal];
+    return (
+      ref &&
+      matches.get(stableJson(ref)) === 1 &&
+      (item.kind === 'personal_record' ||
+        savedReportPublicCitationUrl(item, ref) !== undefined)
+    );
+  });
+  return {
+    paragraphs: [],
+    ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
+    conversationPossibility: report,
+    ...(citations.length
+      ? {
+          conversationSources: {
+            target: {
+              sessionId: saved.sessionId,
+              sessionVersion,
+              turnId: saved.id,
+              createdAt: saved.createdAt,
+            },
+            citations,
+          },
+        }
+      : {}),
+  };
 }
