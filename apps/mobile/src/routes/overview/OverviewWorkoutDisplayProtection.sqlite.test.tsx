@@ -139,13 +139,36 @@ test.each([
         } finally {
           peer.close();
         }
-        await act(async () => {
-          phase('inactive');
-          phase('background');
-          phase('active');
+        const proof = lane.holdFirstProtectionProbe();
+        const successor = gate();
+        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async input => {
+          await successor.ready;
+          return { ...resultFor(input), mean: 131 };
         });
-        await waitFor(expectUnifiedHeartLoading);
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        try {
+          await act(async () => {
+            phase('inactive');
+            phase('background');
+            phase('active');
+          });
+          await proof.entered;
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+          await act(async () => proof.release(true));
+          await waitFor(() =>
+            expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
+          );
+          // The isolated foreign commit retires the old receipt. A new bridge
+          // call must prove its own exact current owner before it can paint.
+          expect(screen.queryByText('120 BPM')).toBeNull();
+          expect(screen.queryByText('131 BPM')).toBeNull();
+          await act(async () => successor.release());
+          expect(await screen.findByText('131 BPM')).toBeVisible();
+          expect(screen.queryByText('120 BPM')).toBeNull();
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        } finally {
+          proof.release(false);
+          successor.release();
+        }
         return;
       }
       const held = lane.holdFirstProtectionProbe();

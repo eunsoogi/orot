@@ -1,4 +1,5 @@
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
+import { createOverviewForegroundRecovery } from './overviewForegroundReadPolicy';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -107,20 +108,8 @@ export function subscribeOverviewHeartImports(input: {
   };
 }
 
-/** A new local calendar day is an actual visible period change, not a resume. */
-export function armOverviewMetricDayBoundary(retry: () => void) {
-  const now = new Date();
-  const midnight = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + 1,
-  );
-  const timer = setTimeout(retry, Math.max(1, +midnight - +now));
-  return () => clearTimeout(timer);
-}
-
-/** Reconcile both event sources in one parent lifecycle. A settled panel owns
- * no pending work and therefore does not reread on any foreground event. */
+/** Reconcile both foreground signals. A settled panel reuses unchanged data;
+ * only unfinished or invalidated work can request a fresh protected read. */
 export function useOverviewProtectedParentActivity(input: {
   focused: boolean;
   protectedDataLocked: boolean;
@@ -130,6 +119,7 @@ export function useOverviewProtectedParentActivity(input: {
   deferredRead: { current: number | undefined };
   retry: () => void;
   clearSnapshot: () => void;
+  reportUnavailable: () => void;
   setProtectedDataLocked: (locked: boolean) => void;
 }) {
   const {
@@ -141,6 +131,7 @@ export function useOverviewProtectedParentActivity(input: {
     deferredRead,
     retry,
     clearSnapshot,
+    reportUnavailable,
     setProtectedDataLocked,
   } = input;
   const locked = useRef(protectedDataLocked);
@@ -151,10 +142,16 @@ export function useOverviewProtectedParentActivity(input: {
     let resumed = false;
     let parked = false;
     let phaseRevision = 0;
+    let mounted = true;
+    const recovery = createOverviewForegroundRecovery();
+    const foreground = () =>
+      AppState.currentState === 'active' &&
+      (native?.currentPhase?.() ?? 'active') === 'active';
     const phaseChanged = (phase: string) => {
       if (!focused || sawLock) return;
       if (phase === 'inactive' || phase === 'background') {
         resumed = false;
+        recovery.pause();
         phaseRevision++;
         parked = true;
         if (activeRead.current) {
@@ -162,40 +159,53 @@ export function useOverviewProtectedParentActivity(input: {
           activeRead.current.abort();
           activeRead.current = undefined;
         }
-      } else if (phase === 'active' && !resumed) {
+      } else if (phase === 'active' && !resumed && foreground()) {
         if (deferredRead.current !== undefined) {
+          recovery.clear();
           resumed = true;
           parked = false;
           retry();
+        } else if (recovery.resume()) {
+          resumed = true;
+          parked = false;
         } else if (parked && heartReceipt.current?.revalidate) {
           resumed = true;
           parked = false;
           const receipt = heartReceipt.current;
           const generation = loadGeneration.current;
           const revision = phaseRevision;
-          const deny = () => {
+          const stillOwned = () =>
+            mounted && generation === loadGeneration.current && !sawLock;
+          const finish = (
+            verdict: Awaited<
+              ReturnType<NonNullable<typeof receipt.revalidate>>
+            >,
+          ) => {
             if (
-              receipt === heartReceipt.current &&
-              generation === loadGeneration.current &&
-              revision === phaseRevision &&
-              !sawLock
+              verdict === 'unchanged' ||
+              receipt !== heartReceipt.current ||
+              !stillOwned() ||
+              revision !== phaseRevision ||
+              !foreground()
             )
-              clearSnapshot();
+              return;
+            // Withhold old data; an inconclusive workout receipt cannot
+            // permanently strand all the cards in loading.
+            clearSnapshot();
+            if (verdict === 'changed') retry();
+            else if (verdict === 'unavailable') {
+              recovery.request({
+                current: () =>
+                  stillOwned() &&
+                  foreground() &&
+                  receipt.recoveryOwnerCurrent?.() === true,
+                confirm: () => native?.protectedDataAvailable(),
+                retry,
+                reportUnavailable,
+              });
+            }
           };
-          receipt.revalidate!()
-            .then(verdict => {
-              if (verdict === 'unchanged') return;
-              if (
-                receipt === heartReceipt.current &&
-                generation === loadGeneration.current &&
-                revision === phaseRevision &&
-                !sawLock
-              ) {
-                deny();
-                if (verdict === 'changed') retry();
-              }
-            })
-            .catch(deny);
+          receipt.revalidate!().then(finish, () => finish('unavailable'));
         }
       }
     };
@@ -207,6 +217,7 @@ export function useOverviewProtectedParentActivity(input: {
           } else if (event.kind === 'protectedData') {
             if (!event.available) {
               sawLock = true;
+              recovery.clear();
               loadGeneration.current++;
               clearSnapshot();
             } else if (sawLock) {
@@ -218,6 +229,8 @@ export function useOverviewProtectedParentActivity(input: {
         })
       : undefined;
     return () => {
+      mounted = false;
+      recovery.clear();
       app.remove();
       unsubscribe?.();
     };
@@ -229,6 +242,7 @@ export function useOverviewProtectedParentActivity(input: {
     deferredRead,
     retry,
     clearSnapshot,
+    reportUnavailable,
     setProtectedDataLocked,
   ]);
 }
