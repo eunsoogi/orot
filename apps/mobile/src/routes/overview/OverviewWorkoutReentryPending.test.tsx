@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import type { ContextType } from 'react';
-import { t } from '../../i18n';
-import { OverviewHeartPanel } from './OverviewHeartPanel';
+import { AppState } from 'react-native';
+import { OverviewMetrics } from './OverviewMetrics';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 
 jest.mock('../../storage/secureDatabase', () => ({
@@ -15,6 +15,8 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 
 test('the remounted Overview heart panel is pending while the current foreground admission has not happened', async () => {
   const lane = await setup();
+  const oldPhase = AppState.currentState;
+  AppState.currentState = 'active';
   try {
     const nav = {
       isFocused: () => true,
@@ -22,7 +24,7 @@ test('the remounted Overview heart panel is pending while the current foreground
     } as unknown as NonNullable<ContextType<typeof NavigationContext>>;
     const panel = () => (
       <NavigationContext.Provider value={nav}>
-        <OverviewHeartPanel width={320} metrics={{}} state="ready" />
+        <OverviewMetrics />
       </NavigationContext.Provider>
     );
     const first = await render(panel());
@@ -30,20 +32,34 @@ test('the remounted Overview heart panel is pending while the current foreground
       screen.getByTestId('overview-workout-heart-rate-result');
     await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
     await first.unmount();
-    await act(() => lane.transition('inactive'));
+    await act(() => {
+      AppState.currentState = 'inactive';
+      lane.transition('inactive');
+    });
     const second = await render(panel());
-    expect(result()).toHaveTextContent(t('healthRecords.loading'));
+    expect(
+      screen.queryByTestId('overview-workout-heart-rate-result'),
+    ).toBeNull();
+    expect(
+      screen.getByTestId('overview-widget-skeleton-workoutHeartRate', {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => ({
       ...resultFor(request),
       mean: 121,
     }));
-    await act(() => lane.transition('active'));
+    await act(() => {
+      AppState.currentState = 'active';
+      lane.transition('active');
+    });
     await waitFor(() => expect(result()).toHaveTextContent('121 BPM'));
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
     expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     await second.unmount();
   } finally {
+    AppState.currentState = oldPhase;
     lane.close();
   }
 });

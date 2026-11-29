@@ -62,8 +62,10 @@ export async function canReacquireOverviewWorkoutSnapshot(
 
 /** The existing rolling seven-day period uses local midnights. Crossing a
  * local midnight or time-zone change retires the current period selection. */
-export function overviewWorkoutReadWindow(previous?: WorkoutPeriod) {
-  const now = new Date();
+export function overviewWorkoutReadWindow(
+  previous?: WorkoutPeriod,
+  now = new Date(),
+) {
   const from = new Date(now);
   from.setHours(0, 0, 0, 0);
   from.setDate(from.getDate() - 6);

@@ -13,7 +13,10 @@ import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorC
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-import { bindFixturePhase } from './testSupport/overviewHeartForegroundFixture';
+import {
+  expectUnifiedHeartLoading,
+  bindFixturePhase,
+} from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -118,7 +121,7 @@ test.each([
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
           expect(lane.cancelWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         } else {
-          expect(result()).toHaveTextContent(/확인할 수 없어요/);
+          expectUnifiedHeartLoading();
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         }
         return;
@@ -141,9 +144,7 @@ test.each([
           phase('background');
           phase('active');
         });
-        await waitFor(() =>
-          expect(result()).toHaveTextContent(/확인할 수 없어요/),
-        );
+        await waitFor(expectUnifiedHeartLoading);
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         return;
       }
@@ -198,7 +199,7 @@ test.each([
             expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
             continueReceipt.release();
           });
-          expect(result()).toHaveTextContent(/확인할 수 없어요/);
+          expectUnifiedHeartLoading();
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         } finally {
           continueReceipt.release();
