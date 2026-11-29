@@ -90,6 +90,12 @@ export async function harness(
   jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(choice);
   jest.spyOn(providerSelectionStore, 'liveWitness').mockReturnValue(() => true);
   let calls = 0;
+  // Expose a plain provider method: other suites wrap it with jest.spyOn.
+  // The separate observer must not turn that wrapper into a recursive mock.
+  const ordinaryGenerate = jest.fn(async () => {
+    if (selectedPlan) throw new Error('No ordinary Plan transport.');
+    return complete();
+  });
   const provider: LanguageModelProvider = {
     kind: 'language-model',
     id: choice.providerId,
@@ -100,10 +106,7 @@ export async function harness(
       structuredOutput: false,
       toolCalling: false,
     },
-    generate: jest.fn(async () => {
-      if (selectedPlan) throw new Error('No ordinary Plan transport.');
-      return complete();
-    }),
+    generate: () => ordinaryGenerate(),
   };
   async function complete(): ReturnType<LanguageModelProvider['generate']> {
     calls++;
@@ -195,7 +198,7 @@ export async function harness(
     repository,
     calls: () => calls,
     prepare,
-    ordinaryGenerate: provider.generate,
+    ordinaryGenerate,
     listeners,
     service,
     choice,

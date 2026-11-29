@@ -641,6 +641,66 @@ index 0000000000000000000000000000000000000000..9275258b90ab115bb9c66f014948eef3
 +BridgeResult orotExecuteCached(sqlite3 *db, const std::string &query,
 +    const std::vector<JSVariant> *params, OrotStatementCache &cache);
 +}
+diff --git a/cpp/OrotLocalRuntimeHolder.hpp b/cpp/OrotLocalRuntimeHolder.hpp
+new file mode 100644
+index 0000000..8a3a611
+--- /dev/null
++++ b/cpp/OrotLocalRuntimeHolder.hpp
+@@ -0,0 +1,54 @@
++#pragma once
++
++#include <ReactCommon/CallInvoker.h>
++#include <atomic>
++#include <functional>
++#include <memory>
++
++namespace opsqlite {
++/// Only the native module install captures this holder. It supplies an executor,
++/// not database authority, to one trusted opt-in canonical boot request.
++class OrotLocalRuntimeHolder final {
++public:
++  using Runtime = facebook::jsi::Runtime;
++  using StillCurrent = std::function<bool()>;
++  using Work = std::function<void(Runtime &, const StillCurrent &)>;
++  using Invoker = facebook::react::CallInvoker;
++
++  OrotLocalRuntimeHolder(Runtime &runtime, std::shared_ptr<Invoker> invoker,
++                         std::shared_ptr<std::atomic<bool>> alive)
++      : executor_(std::move(invoker)),
++        gate_(std::make_shared<Gate>(&runtime, std::move(alive))) {}
++
++  /// True means queued, not admitted. Never return a JSI value off its runtime.
++  bool requestOnce(Work work) {
++    if (!executor_ || !work || !gate_->current() ||
++        gate_->requested.exchange(true)) {
++      return false;
++    }
++    executor_->invokeAsync([gate = gate_, work = std::move(work)](Runtime &rt) {
++      if (&rt != gate->runtime || !gate->current()) return;
++      // Recheck at native publication as well, after any work that stages a handle.
++      work(rt, [gate] { return gate->current(); });
++    });
++    return true;
++  }
++
++  void retire() noexcept { gate_->retired.store(true); }
++
++private:
++  struct Gate {
++    Gate(Runtime *runtime, std::shared_ptr<std::atomic<bool>> alive)
++        : runtime(runtime), alive(std::move(alive)) {}
++    bool current() const noexcept {
++      return alive && alive->load() && !retired.load();
++    }
++    Runtime *const runtime; // Compare only; never dereference off the executor.
++    const std::shared_ptr<std::atomic<bool>> alive;
++    std::atomic<bool> requested{false};
++    std::atomic<bool> retired{false};
++  };
++  const std::shared_ptr<Invoker> executor_;
++  const std::shared_ptr<Gate> gate_;
++};
++} // namespace opsqlite
 diff --git a/cpp/OrotPeriodQueries.hpp b/cpp/OrotPeriodQueries.hpp
 new file mode 100644
 index 0000000000000000000000000000000000000000..00db77f54527b878bcfd4035fa4967340ab38eb8
@@ -2836,17 +2896,19 @@ index 88cd811629616b55ed2caee0066007c108fb35d0..b3812bf532abe3ee7a17b9dc487ceaff
          if( bCmp<0 || (bCmp==0 && pCsr->nLeTerm<nTerm) ){
            pCsr->bEof = 1;
 diff --git a/ios/OPSQLite.mm b/ios/OPSQLite.mm
-index 23fcd6c..df71277 100644
+index 23fcd6c..e9faa2d 100644
 --- a/ios/OPSQLite.mm
 +++ b/ios/OPSQLite.mm
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,8 @@
  #import "OPSQLite.h"
++#import "OrotLocalRuntimeHolder+OPSQLite.h"
++#include <mutex>
  #import "../cpp/OPSqlite.hpp"
 +#import "../cpp/OPUtils.hpp"
  #import <React/RCTBridge+Private.h>
  #import <React/RCTLog.h>
  #import <React/RCTUtils.h>
-@@ -12,6 +13,11 @@
+@@ -12,6 +15,11 @@
  // RCTBridgeProxy implements `-(void *)runtime` directly (see
  // React/Base/RCTBridgeProxy.mm), so a lightweight duck-typed protocol
  // dodges the need to import either concrete, architecture-specific class.
@@ -2858,7 +2920,17 @@ index 23fcd6c..df71277 100644
  @protocol OPSQLiteRuntimeProvider <NSObject>
  - (void *)runtime;
  @end
-@@ -120,6 +126,11 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
+@@ -23,6 +31,9 @@ @interface OPSQLite () {
+   // and this module instance is itself per-generation: RN constructs a
+   // fresh one for every new RCTInstance.
+   std::shared_ptr<std::atomic<bool>> _generationAlive;
++  std::mutex _orotInstallMutex;
++  bool _orotInvalidated;
++  std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> _orotRuntimeHolder;
+ }
+ @end
+ 
+@@ -120,9 +131,23 @@ - (NSDictionary *)getConstants {
    NSString *sqlite_vec_path = @"";
  #endif
  
@@ -2867,9 +2939,57 @@ index 23fcd6c..df71277 100644
 +          containsObject:@"-OROT_PROVIDER_DIAGNOSTICS"]
 +          ? logOrotSavedMemoryDelete
 +          : nullptr);
++  std::lock_guard lock(_orotInstallMutex);
++  if (_orotInvalidated) {
++    return @false;
++  }
++  if (_orotRuntimeHolder) {
++    _orotRuntimeHolder->retire();
++  }
    _generationAlive =
        opsqlite::install(runtime, callInvoker, [documentPath UTF8String],
                         [sqlite_vec_path UTF8String]);
++  _orotRuntimeHolder = std::make_shared<opsqlite::OrotLocalRuntimeHolder>(
++      runtime, callInvoker, _generationAlive);
+   return @true;
+ }
+ 
+@@ -176,7 +201,18 @@ - (NSDictionary *)getConstants {
+   return;
+ }
+ 
++- (std::shared_ptr<opsqlite::OrotLocalRuntimeHolder>)orotInstalledRuntimeHolder {
++  std::lock_guard lock(_orotInstallMutex);
++  return _orotRuntimeHolder;
++}
++
+ - (void)invalidate {
++  std::lock_guard lock(_orotInstallMutex);
++  _orotInvalidated = true;
++  if (_orotRuntimeHolder) {
++    _orotRuntimeHolder->retire();
++    _orotRuntimeHolder.reset();
++  }
+   opsqlite::invalidate(_generationAlive);
+   _generationAlive = nullptr;
+ }
+diff --git a/ios/OrotLocalRuntimeHolder+OPSQLite.h b/ios/OrotLocalRuntimeHolder+OPSQLite.h
+new file mode 100644
+index 0000000..e990ab8
+--- /dev/null
++++ b/ios/OrotLocalRuntimeHolder+OPSQLite.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++#if defined(__cplusplus)
++#import "OPSQLite.h"
++#include "../cpp/OrotLocalRuntimeHolder.hpp"
++
++// Native-only, private pod declaration. No selector is exported to React.
++@interface OPSQLite (OrotLocalRuntimeHolder)
++- (std::shared_ptr<opsqlite::OrotLocalRuntimeHolder>)orotInstalledRuntimeHolder;
++@end
++#endif
 diff --git a/op-sqlite.podspec b/op-sqlite.podspec
 index 905d8e957656f7c3b159ac6ba20be7209de3e14b..7239932a1e20221b8e276f761035d975514ddcbc 100644
 --- a/op-sqlite.podspec

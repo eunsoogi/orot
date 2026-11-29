@@ -29,7 +29,10 @@ export async function armPreparedPlanPage(
       stop();
       return null;
     }
-    call = await prepared.admitAndSubmit();
+    const result = prepared.admitAndSubmit();
+    // A synchronous native owner has already armed by this point. Do not
+    // insert a microtask where Stop can mistake that live call for a queue.
+    call = result && 'then' in result ? await result : result;
     if (!call || retired || signal.aborted || !current()) {
       if (retired && call) {
         // It may have been submitted just before the cancel arrived at native.
