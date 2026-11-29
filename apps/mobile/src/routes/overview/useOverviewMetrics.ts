@@ -7,9 +7,9 @@ import {
 } from './overviewHeartGeneration';
 import {
   subscribeOverviewHeartImports,
-  armOverviewMetricDayBoundary,
   useOverviewProtectedParentActivity,
 } from './overviewHeartSourceLifecycle';
+import { armOverviewMetricDayBoundary } from './overviewForegroundReadPolicy';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -25,11 +25,9 @@ import {
   type OverviewMetricChoice,
 } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
-declare const require: (
-  path: '../../storage/secureDatabase',
-) => typeof import('../../storage/secureDatabase');
+type SecureDatabase = typeof import('../../storage/secureDatabase');
+declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const discardedReadRetryDelays = [100, 300] as const;
-const isForeground = () => AppState.currentState === 'active';
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
   const focused = useIsFocused();
@@ -72,6 +70,7 @@ export function useOverviewMetrics() {
     setQuantityTruncated(false);
     setState('loading');
   }, []);
+  const reportUnavailable = useCallback(() => setState('failed'), []);
   const invalidateSnapshot = useCallback(() => {
     clearSnapshot();
     retry();
@@ -94,6 +93,7 @@ export function useOverviewMetrics() {
     deferredRead,
     retry,
     clearSnapshot,
+    reportUnavailable,
     setProtectedDataLocked,
   });
   useEffect(
@@ -101,7 +101,7 @@ export function useOverviewMetrics() {
       subscribeOverviewHeartImports({
         focused,
         protectedDataLocked,
-        isForeground,
+        isForeground: () => AppState.currentState === 'active',
         retry,
         refs: {
           workoutFocus,
@@ -218,7 +218,7 @@ export function useOverviewMetrics() {
         if (reads.current === 0 && workoutRefreshPending.current) {
           workoutRefreshPending.current = false;
           if (workoutFocus.current) {
-            if (isForeground()) retry();
+            if (AppState.currentState === 'active') retry();
             else deferredRead.current ??= 0;
           }
         }

@@ -7,6 +7,7 @@ import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRea
 export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
   retire: () => void;
+  recoveryOwnerCurrent?: () => boolean;
   revalidate?: Awaited<
     ReturnType<typeof readOverviewHeartWorkout>
   >['revalidate'];
@@ -60,6 +61,10 @@ export function createOverviewHeartGeneration(
       return result && current() && !signal.aborted
         ? {
             workout: result.result,
+            recoveryOwnerCurrent:
+              'recoveryOwnerCurrent' in result
+                ? result.recoveryOwnerCurrent
+                : undefined,
             revalidate: 'revalidate' in result ? result.revalidate : undefined,
             retire,
           }

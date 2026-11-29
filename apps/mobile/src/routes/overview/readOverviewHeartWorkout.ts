@@ -24,7 +24,13 @@ import {
 export const unavailableOverviewWorkout = { status: 'unavailable' } as const;
 type Read = {
   result: WorkoutPeriodResult;
-  revalidate?: NonNullable<OverviewWorkoutReadOwner['revalidateDisplay']>;
+  recoveryOwnerCurrent?: () => boolean;
+  revalidate?: () => Promise<
+    | Awaited<
+        ReturnType<NonNullable<OverviewWorkoutReadOwner['revalidateDisplay']>>
+      >
+    | 'retired'
+  >;
 };
 const trace = workoutReadDiagnostics('overview');
 const unavailable: Read = { result: unavailableOverviewWorkout };
@@ -52,10 +58,11 @@ export async function readOverviewHeartWorkout(
     const storage = overviewWorkoutStorage();
     const database = await storage.openLocalAgentMemoryDatabase();
     const { period, currentWindow } = overviewWorkoutReadWindow(undefined, now);
-    const owned = () =>
-      current() &&
-      currentWindow() &&
-      storage.isCurrentLocalAgentMemoryDatabase(database);
+    const recoveryOwnerCurrent = () =>
+      currentWindow() && storage.isCurrentLocalAgentMemoryDatabase(database);
+    const liveOwner = () =>
+      !signal.aborted && parentCurrent() && recoveryOwnerCurrent();
+    const owned = () => liveOwner() && current();
     const settle = () =>
       awaitIndependentReadSettlement(database, undefined, signal);
     const dataVersion = async () =>
@@ -154,10 +161,15 @@ export async function readOverviewHeartWorkout(
         });
         return {
           result,
-          revalidate: async () =>
-            (await confirm())
+          recoveryOwnerCurrent,
+          revalidate: async () => {
+            // A retired owner must not be retried as a transient native proof.
+            if (!liveOwner()) return 'retired';
+            const verdict = (await confirm())
               ? ((await target.revalidateDisplay?.()) ?? 'unavailable')
-              : 'unavailable',
+              : 'unavailable';
+            return liveOwner() ? verdict : 'retired';
+          },
         };
       } finally {
         if (!retained) target.epoch?.dispose();
