@@ -89,10 +89,11 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         shield.disconnect(scene)
         shield.conceal(in: window, scene: scene)
         XCTAssertTrue(window.subviews.isEmpty)
+        try assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords()
     }
 
     @MainActor
-    func testAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords() throws {
+    private func assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive })
