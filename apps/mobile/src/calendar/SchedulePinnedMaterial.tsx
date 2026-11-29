@@ -5,7 +5,15 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  I18nManager,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
+import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
+import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
+import { calendarStyles } from './calendarStyles';
 import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
 import { ScheduleCalendarHeader } from './ScheduleCalendarRows';
 import { scheduleWeekHeight, scheduleWeekOffset } from './scheduleWeekLayout';
@@ -69,6 +77,82 @@ export function useScheduleInitialOffset(
   );
 }
 
+/** Only lend the owning viewport's outer gutters to the decorative layer.
+ * The actual measured header must match the full route content lane. */
+function useScheduleMaterialGutters(witness: {
+  width: number;
+  height: number;
+}) {
+  const frame = useNavigationContentFrame();
+  const inset = useNavigationContentInset();
+  const route = StyleSheet.flatten([
+    calendarStyles.container,
+    calendarStyles.flatContainer,
+    inset,
+  ]);
+  if (
+    !frame ||
+    !Number.isFinite(witness.width) ||
+    !Number.isFinite(witness.height) ||
+    witness.width <= 0 ||
+    witness.height <= 0
+  )
+    return;
+  const {
+    availableContentFrame: content,
+    viewportFrame: viewport,
+    windowFrame: window,
+  } = frame;
+  const firstGutter = route.paddingLeft ?? route.padding;
+  const lastGutter = route.paddingRight ?? route.padding;
+  if (Math.abs(witness.width + firstGutter + lastGutter - content.width) > 1)
+    return;
+  const left = Math.max(viewport.x, window.x);
+  const top = Math.max(viewport.y, window.y);
+  const right = Math.min(viewport.x + viewport.width, window.x + window.width);
+  const topGutter = route.paddingTop;
+  const bottom = Math.min(
+    viewport.y + viewport.height,
+    window.y + window.height,
+  );
+  const divider = content.y + topGutter + witness.height;
+  if (
+    ![
+      left,
+      right,
+      top,
+      bottom,
+      divider,
+      content.x,
+      content.y,
+      content.width,
+    ].every(Number.isFinite) ||
+    left > content.x ||
+    right < content.x + content.width ||
+    top > content.y ||
+    divider > bottom ||
+    frame.reservedRegions.some(
+      ({ kind, isActive, frame: seam }) =>
+        kind === 'division' &&
+        isActive &&
+        seam.x < right &&
+        seam.x + seam.width > left &&
+        seam.y < divider &&
+        seam.y + seam.height > top,
+    )
+  )
+    return;
+  const rtl = I18nManager.isRTL;
+  const bleedLeft = content.x - left + (rtl ? lastGutter : firstGutter);
+  const bleedRight =
+    right - content.x - content.width + (rtl ? firstGutter : lastGutter);
+  return {
+    start: -(rtl ? bleedRight : bleedLeft),
+    end: -(rtl ? bleedLeft : bleedRight),
+    top: -(content.y - top + topGutter),
+  };
+}
+
 /** A single native blur sits under crisp interactive React content and above the
  * one moving scroll surface. The effect ends exactly at the weekday divider. */
 export function SchedulePinnedMaterial({
@@ -80,17 +164,29 @@ export function SchedulePinnedMaterial({
   readonly visible: { year: number; month: number };
   readonly onLayout: (event: LayoutChangeEvent) => void;
 }) {
+  const [witness, setWitness] = useState({ width: 0, height: 0 });
+  const gutters = useScheduleMaterialGutters(witness);
   return (
     <View
-      onLayout={onLayout}
+      onLayout={event => {
+        const { width, height } = event.nativeEvent.layout;
+        setWitness(previous =>
+          previous.width === width && previous.height === height
+            ? previous
+            : { width, height },
+        );
+        onLayout(event);
+      }}
       pointerEvents="box-none"
       style={styles.header}
       testID="schedule-pinned-header"
     >
-      <NativeGlassBackdrop
-        rectangularMaterial
-        testID="schedule-pinned-material"
-      />
+      <View pointerEvents="none" style={[styles.backdrop, gutters]}>
+        <NativeGlassBackdrop
+          rectangularMaterial
+          testID="schedule-pinned-material"
+        />
+      </View>
       {heading ? <View style={styles.heading}>{heading}</View> : null}
       <ScheduleCalendarHeader visible={visible} />
     </View>
@@ -104,7 +200,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 1,
-    overflow: 'hidden',
   },
+  backdrop: { position: 'absolute', top: 0, start: 0, end: 0, bottom: 0 },
   heading: { gap: 16, marginBottom: 16 },
 });
