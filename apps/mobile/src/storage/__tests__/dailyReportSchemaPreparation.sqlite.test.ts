@@ -42,9 +42,8 @@ const counts = (queries: readonly string[]) => ({
   unrelatedList: queries.filter(query =>
     query.includes('SELECT r.id, r.created_at, r.model_name'),
   ).length,
-  head: queries.filter(query =>
-    query.startsWith('SELECT active_run_id, revision, deleted'),
-  ).length,
+  head: queries.filter(query => query.includes('FROM daily_report_heads'))
+    .length,
 });
 
 test('shares schema setup on the exact facade, not Daily Report head data', async () => {
