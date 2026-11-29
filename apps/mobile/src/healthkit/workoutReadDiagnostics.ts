@@ -59,7 +59,10 @@ export function workoutReadDiagnostics(route: Route) {
       return undefined;
     }
   }
-  const emit = (stage: Stage | 'cause', outcome: Outcome | WorkoutReadCause) => {
+  const emit = (
+    stage: Stage | 'cause',
+    outcome: Outcome | WorkoutReadCause,
+  ) => {
     try {
       optInSink()?.report('workout_period', route + '_' + stage, outcome);
     } catch {
