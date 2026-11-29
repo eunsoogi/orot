@@ -35,8 +35,9 @@ test('keeps the selected root tab direct when large text requires More without p
         nativeEvent: {
           revision: surface.props.pageMetricsRequest.revision,
           width: 374,
-          widths: [100, 100, 100, 100, 80],
-          heights: [110, 110, 110, 110, 110],
+          // Large labels exceed the row even with only three destinations.
+          widths: [145, 145, 100, 80],
+          heights: [110, 110, 110, 110],
         },
       }),
     );
@@ -104,8 +105,9 @@ test('keeps the selected root and primary page action direct while More dispatch
         nativeEvent: {
           revision: surface.props.pageMetricsRequest.revision,
           width: 390,
-          widths: [80, 80, 80, 80, 88, 44],
-          heights: [60, 60, 60, 60, 48, 60],
+          // The selected tab, first page action, and More fit; the full set does not.
+          widths: [100, 100, 80, 88, 44],
+          heights: [60, 60, 60, 48, 60],
         },
       }),
     );
@@ -114,6 +116,7 @@ test('keeps the selected root and primary page action direct while More dispatch
         .selected,
     ).toBe(true);
     expect(screen.getByTestId('retry')).toBeTruthy();
+    expect(screen.queryByTestId('navigation-tab-records')).toBeNull();
     await fireEvent.press(
       screen.getByTestId('navigation-page-action-overflow'),
     );
