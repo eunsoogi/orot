@@ -79,7 +79,7 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         XCTAssertTrue(saved.waitForAppearance(), app.debugDescription)
         tap(app, "medical-document-source-0", usesDuoViewport: isDuoPhotoValidation)
         try assertPhotoSource(app)
-        assertZoomInteractions(app, usesDuoViewport: isDuoPhotoValidation)
+        assertPhotoViewerInteractions(app, usesDuoViewport: isDuoPhotoValidation)
         let documentBack = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         let documentBackFrame = documentBack.control.frame
         XCTAssertTrue(documentBack.control.isHittable, app.debugDescription)
@@ -139,34 +139,37 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
             node(app, "medical-document-source-original-image").label.isEmpty,
             app.debugDescription,
         )
-        XCTAssertTrue(node(app, "medical-document-source-original-zoom-in").exists, app.debugDescription)
+        for suffix in ["zoom-in", "zoom-reset", "zoom-out"] {
+            XCTAssertFalse(node(app, "medical-document-source-original-\(suffix)").exists, app.debugDescription)
+        }
     }
 
     @MainActor
-    private func assertZoomInteractions(_ app: XCUIApplication, usesDuoViewport: Bool) {
+    private func assertPhotoViewerInteractions(_ app: XCUIApplication, usesDuoViewport: Bool) {
+        // The accessible original image is the whole tappable box, not a toolbar action.
         let image = node(app, "medical-document-source-original-image")
-        guard reveal(image, in: app, usesDuoViewport: usesDuoViewport) else { return }
-
-        tap(app, "medical-document-source-original-zoom-in", usesDuoViewport: usesDuoViewport)
-        let reset = node(app, "medical-document-source-original-zoom-reset")
-        XCTAssertEqual(reset.value as? String, "150%", app.debugDescription)
-        let zoomOut = node(app, "medical-document-source-original-zoom-out")
-        XCTAssertTrue(zoomOut.isEnabled, app.debugDescription)
-        tap(app, "medical-document-source-original-zoom-reset", usesDuoViewport: usesDuoViewport)
-        XCTAssertEqual(reset.value as? String, "100%", app.debugDescription)
-
-        for control in [zoomOut, reset, node(app, "medical-document-source-original-zoom-in")] {
-            XCTAssertGreaterThanOrEqual(control.frame.width, 44, app.debugDescription)
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44, app.debugDescription)
+        guard reveal(image, in: app, usesDuoViewport: usesDuoViewport, allowPartial: true) else { return }
+        var visible = node(app, "navigation-route-scroll").frame.intersection(image.frame)
+        if usesDuoViewport {
+            visible = visible.intersection(node(app, "navigation-visible-viewport").frame)
         }
-
-        image.pinch(withScale: 1.7, velocity: 1.0)
-        let observedPinch = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value != %@", "100%"),
-            object: reset,
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [observedPinch], timeout: 5), .completed, app.debugDescription)
-        XCTAssertTrue(node(app, "medical-document-source-original-zoom-out").isEnabled, app.debugDescription)
+        guard !visible.isEmpty else {
+            XCTFail("Expected a tappable portion of the saved photo: \(app.debugDescription)")
+            return
+        }
+        image.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: visible.midX - image.frame.minX, dy: visible.midY - image.frame.minY))
+            .tap()
+        let preview = node(app, "medical-document-photo-fullscreen-image")
+        let close = node(app, "medical-document-photo-fullscreen-close")
+        XCTAssertTrue(preview.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(close.isHittable, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(close.frame.width, 44, app.debugDescription)
+        XCTAssertGreaterThanOrEqual(close.frame.height, 44, app.debugDescription)
+        preview.pinch(withScale: 1.7, velocity: 1.0)
+        close.tap()
+        XCTAssertTrue(image.waitForAppearance(), app.debugDescription)
+        XCTAssertFalse(preview.exists, app.debugDescription)
     }
 
     @MainActor
@@ -187,6 +190,7 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         _ target: XCUIElement,
         in app: XCUIApplication,
         usesDuoViewport: Bool = false,
+        allowPartial: Bool = false,
     ) -> Bool {
         guard target.waitForAppearance() else {
             XCTFail("Expected photo journey control to appear: \(app.debugDescription)")
@@ -200,11 +204,15 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
                 XCTFail("Expected the measured Duo window viewport: \(app.debugDescription)")
                 return false
             }
-            if !target.isHittable || !windowViewport.frame.intersection(route.frame).contains(target.frame) {
+            func isWithinViewport() -> Bool {
+                let viewport = windowViewport.frame.intersection(route.frame)
+                return allowPartial ? viewport.intersects(target.frame) : viewport.contains(target.frame)
+            }
+            if !target.isHittable || !isWithinViewport() {
                 route.swipeUp()
             }
             guard target.isHittable,
-                  windowViewport.frame.intersection(route.frame).contains(target.frame)
+                  isWithinViewport()
             else {
                 XCTFail("Expected photo journey control inside the measured Duo viewport: \(app.debugDescription)")
                 return false

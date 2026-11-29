@@ -36,39 +36,6 @@ export function PhotoError({
   );
 }
 
-/** Names zoom actions for assistive technology and reports the current scale. */
-export function ZoomButton({
-  accessibilityValue,
-  disabled,
-  label,
-  onPress,
-  testID,
-  visibleLabel,
-}: {
-  readonly accessibilityValue?: string;
-  readonly disabled: boolean;
-  readonly label: string;
-  readonly onPress: () => void;
-  readonly testID: string;
-  readonly visibleLabel: string;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityValue={
-        accessibilityValue ? { text: accessibilityValue } : undefined
-      }
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.zoomButton, disabled && styles.disabled]}
-      testID={testID}
-    >
-      <Text style={styles.zoomButtonText}>{visibleLabel}</Text>
-    </Pressable>
-  );
-}
-
 /** Keeps native file-store failures distinct from an image-decoding failure. */
 export function photoErrorState(error: unknown): PhotoErrorStatus {
   if (!(error instanceof MedicalDocumentImportError)) return 'unavailable';
@@ -92,7 +59,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  error: { alignItems: 'flex-start', gap: 10 },
+  error: { alignItems: 'flex-start', gap: 10, padding: 16 },
   retryButton: {
     alignItems: 'center',
     borderColor: appColors.border,
@@ -103,18 +70,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   retryText: { color: appColors.primaryText, fontSize: 14, fontWeight: '600' },
-  zoomControls: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  zoomButton: {
-    alignItems: 'center',
-    borderColor: appColors.border,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexGrow: 1,
-    justifyContent: 'center',
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: 12,
-  },
-  zoomButtonText: { color: appColors.text, fontSize: 15, fontWeight: '600' },
-  disabled: { opacity: 0.55 },
 });

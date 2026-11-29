@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { MedicalDocumentPhotoViewport } from './MedicalDocumentPhotoViewport';
-import { MedicalDocumentPhotoFullScreen } from './MedicalDocumentPhotoFullScreen';
+import { FullScreenPhotoViewer } from '../layout/FullScreenPhotoViewer';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -82,9 +82,6 @@ function MedicalDocumentOriginalPhotoContent({
       : null;
   return (
     <View style={styles.panel} testID="medical-document-source-original-photo">
-      <Text accessibilityRole="header" style={styles.title}>
-        {t('medicalDocument.source.original.title')}
-      </Text>
       {photo.status === 'loading' || photo.status === 'imageLoading' ? (
         <View
           accessibilityLiveRegion="polite"
@@ -144,7 +141,12 @@ function MedicalDocumentOriginalPhotoContent({
             }
           />
           {fullScreen && imageReady ? (
-            <MedicalDocumentPhotoFullScreen
+            <FullScreenPhotoViewer
+              closeLabel={t('medicalDocument.source.original.closeFullScreen')}
+              imageLabel={t(
+                'medicalDocument.source.original.accessibilityLabel',
+              )}
+              testID="medical-document-photo-fullscreen"
               photoURI={photoURI}
               onClose={() => setFullScreen(false)}
               onError={() => {
