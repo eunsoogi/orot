@@ -38,7 +38,7 @@ async function readObservationPayloadBatch(
 ) {
   const table = STORAGE_TABLES[observationKind].table;
   const { rows } = await tx.execute(
-    `WITH admitted AS MATERIALIZED (
+    `SELECT * FROM (WITH admitted AS MATERIALIZED (
        SELECT r.id, length(CAST(r.payload_json AS BLOB)) AS payload_bytes
        FROM ${table} r WHERE r.id IN (${ids.map(() => '?').join(', ')})
          AND ${currentEvidenceCondition(observationKind)} ${defaultObservationEvidence(observationKind)}
@@ -48,7 +48,7 @@ async function readObservationPayloadBatch(
      SELECT r.id, r.payload_json, admitted.payload_bytes, 1 AS within_budget
      FROM budget CROSS JOIN admitted JOIN ${table} r ON r.id = admitted.id
      WHERE budget.allowed = 1
-     UNION ALL SELECT NULL, NULL, NULL, 0 FROM budget WHERE budget.allowed = 0`,
+     UNION ALL SELECT NULL, NULL, NULL, 0 FROM budget WHERE budget.allowed = 0)`,
     [...ids, observationBatchBytes],
   );
   checkHealthEvidenceAbort(signal);
