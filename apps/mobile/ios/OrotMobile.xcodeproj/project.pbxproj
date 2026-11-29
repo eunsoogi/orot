@@ -8,6 +8,18 @@
 
 /* Begin PBXBuildFile section */
 		3E3AB846279546FA949978C2 /* ScheduleAnchorCommitMarker.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */; };
+		978EEBD082DD4A17BA4A41D0 /* ScheduleTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */; };
+		D103952CF6D64458A4FB3235 /* ScheduleTimelineRangeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */; };
+		EAE507560F8641D793DD8AA9 /* ScheduleTimelineReadAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = B835BAB4A5754F76AF99A2FD /* ScheduleTimelineReadAuthority.swift */; };
+		B21EBFE86E684965B6D41B8E /* ScheduleTimelineStoreObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8145901118CA429EAA20180D /* ScheduleTimelineStoreObserver.swift */; };
+		6B9A2F09457447549FE429EC /* ScheduleTimelineViewActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 424A5FB924EA478A9B06B09D /* ScheduleTimelineViewActivity.swift */; };
+		0642688454CD45959C3E294C /* ScheduleTimelineViewCells.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB70748443C47BDAC1EF5D4 /* ScheduleTimelineViewCells.swift */; };
+		50F4B4EBE7CA463ABEAF6C14 /* ScheduleTimelinePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 892D6C6D6C1946D88F36E135 /* ScheduleTimelinePresentation.swift */; };
+		6862B0F1B2C04478B002DC13 /* ScheduleTimelinePinchOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2ADBD874454BD09423D828 /* ScheduleTimelinePinchOwner.swift */; };
+		DAEDF64A3E5842D782F1EF23 /* ScheduleTimelineLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 334469E9683A4D0394E766AD /* ScheduleTimelineLayout.swift */; };
+		BE1143FAC76A4B769B4B56F5 /* ScheduleTimelineComponent.mm in Sources */ = {isa = PBXBuildFile; fileRef = 91C596A768A24DF1AFC774B5 /* ScheduleTimelineComponent.mm */; };
+		22D21F58FADE4616BA7A3BD1 /* ScheduleTimelineCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17BEC9C92B674594BFB964B0 /* ScheduleTimelineCell.swift */; };
+		E39E05F8901B41388B701AD8 /* ScheduleTimelineCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */; };
 		652B141D147F4AF795148EF8 /* ConversationBubbleCopyViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */; };
 		A19740000000000000000007 /* RecordsSnapshotSurfaceManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000008 /* RecordsSnapshotSurfaceManager.m */; };
 		9F405D3D32784ED2A0408D80 /* RouteRefreshFeedbackModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */; };
@@ -471,6 +483,18 @@
 
 /* Begin PBXFileReference section */
 		3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = ScheduleAnchorCommitMarker.mm; path = Navigation/ScheduleAnchorCommitMarker.mm; sourceTree = "<group>"; };
+		E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineView.swift; path = Navigation/ScheduleTimelineView.swift; sourceTree = "<group>"; };
+		5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineRangeReader.swift; path = OrotMobile/ScheduleTimelineRangeReader.swift; sourceTree = "<group>"; };
+		B835BAB4A5754F76AF99A2FD /* ScheduleTimelineReadAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineReadAuthority.swift; path = Navigation/ScheduleTimelineReadAuthority.swift; sourceTree = "<group>"; };
+		8145901118CA429EAA20180D /* ScheduleTimelineStoreObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineStoreObserver.swift; path = Navigation/ScheduleTimelineStoreObserver.swift; sourceTree = "<group>"; };
+		424A5FB924EA478A9B06B09D /* ScheduleTimelineViewActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineViewActivity.swift; path = Navigation/ScheduleTimelineViewActivity.swift; sourceTree = "<group>"; };
+		9CB70748443C47BDAC1EF5D4 /* ScheduleTimelineViewCells.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineViewCells.swift; path = Navigation/ScheduleTimelineViewCells.swift; sourceTree = "<group>"; };
+		892D6C6D6C1946D88F36E135 /* ScheduleTimelinePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelinePresentation.swift; path = Navigation/ScheduleTimelinePresentation.swift; sourceTree = "<group>"; };
+		BC2ADBD874454BD09423D828 /* ScheduleTimelinePinchOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelinePinchOwner.swift; path = Navigation/ScheduleTimelinePinchOwner.swift; sourceTree = "<group>"; };
+		334469E9683A4D0394E766AD /* ScheduleTimelineLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineLayout.swift; path = Navigation/ScheduleTimelineLayout.swift; sourceTree = "<group>"; };
+		91C596A768A24DF1AFC774B5 /* ScheduleTimelineComponent.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = ScheduleTimelineComponent.mm; path = Navigation/ScheduleTimelineComponent.mm; sourceTree = "<group>"; };
+		17BEC9C92B674594BFB964B0 /* ScheduleTimelineCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineCell.swift; path = Navigation/ScheduleTimelineCell.swift; sourceTree = "<group>"; };
+		D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineCalendar.swift; path = Navigation/ScheduleTimelineCalendar.swift; sourceTree = "<group>"; };
 		57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationBubbleCopyViewManager.m; path = OrotMobile/ConversationBubbleCopyViewManager.m; sourceTree = "<group>"; };
 		A19740000000000000000008 /* RecordsSnapshotSurfaceManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RecordsSnapshotSurfaceManager.m; path = OrotMobile/RecordsSnapshotSurfaceManager.m; sourceTree = "<group>"; };
 		7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RouteRefreshFeedbackModule.m; path = OrotMobile/RouteRefreshFeedbackModule.m; sourceTree = "<group>"; };
@@ -1150,6 +1174,18 @@
 				A708929395F2D9B2A1A5BFED /* NativeCacheTestTrace.h */,
 				AC540315FC86070B3EED130F /* NativeCacheOwnerFixture.mm */,
 				3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */,
+				E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */,
+				5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */,
+				B835BAB4A5754F76AF99A2FD /* ScheduleTimelineReadAuthority.swift */,
+				8145901118CA429EAA20180D /* ScheduleTimelineStoreObserver.swift */,
+				424A5FB924EA478A9B06B09D /* ScheduleTimelineViewActivity.swift */,
+				9CB70748443C47BDAC1EF5D4 /* ScheduleTimelineViewCells.swift */,
+				892D6C6D6C1946D88F36E135 /* ScheduleTimelinePresentation.swift */,
+				BC2ADBD874454BD09423D828 /* ScheduleTimelinePinchOwner.swift */,
+				334469E9683A4D0394E766AD /* ScheduleTimelineLayout.swift */,
+				91C596A768A24DF1AFC774B5 /* ScheduleTimelineComponent.mm */,
+				17BEC9C92B674594BFB964B0 /* ScheduleTimelineCell.swift */,
+				D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */,
 				136472DC5955340616F350CF /* NativeCacheTestModule.mm */,
 				44892EC51C723DE614851E5E /* NativeCacheFixtureState.h */,
 				A70BE2369868577CD6D9AA6D /* NativeCacheFixtureSetup.mm */,
@@ -1978,6 +2014,18 @@
 				A989C53E0100000000000031 /* TestControlReplyFixture.swift in Sources */,
 				115BE8D311B5487645581E58 /* NativeCacheOwnerFixture.mm in Sources */,
 				3E3AB846279546FA949978C2 /* ScheduleAnchorCommitMarker.mm in Sources */,
+				978EEBD082DD4A17BA4A41D0 /* ScheduleTimelineView.swift in Sources */,
+				D103952CF6D64458A4FB3235 /* ScheduleTimelineRangeReader.swift in Sources */,
+				EAE507560F8641D793DD8AA9 /* ScheduleTimelineReadAuthority.swift in Sources */,
+				B21EBFE86E684965B6D41B8E /* ScheduleTimelineStoreObserver.swift in Sources */,
+				6B9A2F09457447549FE429EC /* ScheduleTimelineViewActivity.swift in Sources */,
+				0642688454CD45959C3E294C /* ScheduleTimelineViewCells.swift in Sources */,
+				50F4B4EBE7CA463ABEAF6C14 /* ScheduleTimelinePresentation.swift in Sources */,
+				6862B0F1B2C04478B002DC13 /* ScheduleTimelinePinchOwner.swift in Sources */,
+				DAEDF64A3E5842D782F1EF23 /* ScheduleTimelineLayout.swift in Sources */,
+				BE1143FAC76A4B769B4B56F5 /* ScheduleTimelineComponent.mm in Sources */,
+				22D21F58FADE4616BA7A3BD1 /* ScheduleTimelineCell.swift in Sources */,
+				E39E05F8901B41388B701AD8 /* ScheduleTimelineCalendar.swift in Sources */,
 				FCADB0A344821DB7B348EBA4 /* NativeCacheTestModule.mm in Sources */,
 				FCFD0CB5F28B331D01263D28 /* NativeCacheFixtureSetup.mm in Sources */,
 				9352FF95C6EAF9A0517D5B83 /* TestControl.swift in Sources */,

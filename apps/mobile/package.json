@@ -74,6 +74,9 @@
       "components": {
         "OrotScheduleAnchorCommit": {
           "className": "OrotScheduleAnchorCommitMarker"
+        },
+        "OrotScheduleTimeline": {
+          "className": "OrotScheduleTimelineComponent"
         }
       }
     }

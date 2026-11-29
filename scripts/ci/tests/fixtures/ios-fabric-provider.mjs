@@ -39,6 +39,7 @@ export const mapping = [
   '@"RNCSafeAreaProvider": NSClassFromString(@"RNCSafeAreaProviderComponentView"), // react-native-safe-area-context',
   '@"RNCSafeAreaView": NSClassFromString(@"RNCSafeAreaViewComponentView"), // react-native-safe-area-context',
   '@"OrotScheduleAnchorCommit": NSClassFromString(@"OrotScheduleAnchorCommitMarker"), // @orot/mobile',
+  '@"OrotScheduleTimeline": NSClassFromString(@"OrotScheduleTimelineComponent"), // @orot/mobile',
 ];
 
 export const provider = (entries = mapping) =>
