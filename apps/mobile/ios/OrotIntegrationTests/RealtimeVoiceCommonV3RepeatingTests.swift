@@ -1,6 +1,7 @@
 import Foundation
 @testable import Orot
 import XCTest
+
 #if OROT_TESTS && targetEnvironment(simulator)
     extension RealtimeVoiceLifecycleTests {
         @MainActor
@@ -35,7 +36,6 @@ import XCTest
                     XCTAssertEqual(f.task.frames, ["function-first", "response.create"])
                     continue
                 }
-
                 outputReceipt(nil) // Stale callback cannot acknowledge the next queue item.
                 await f.task.drainMain()
                 XCTAssertTrue(outcomes.isEmpty)

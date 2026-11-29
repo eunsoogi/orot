@@ -1,6 +1,7 @@
 import Foundation
-/// Private canonical V3 transport for one existing Context read. Nothing here
-/// accepts a provider-selected schema, registers a bridge, or acquires source access.
+
+/// Canonical V3 transport for one existing Context read; neither registers a bridge nor acquires source access.
+/// The static manifest and captured Settings witness gate startup and already-owned responses without new approval.
 @MainActor
 final class LiveCanonicalContextV3Transport {
     typealias Owner = LiveResponsesAdmission.Owner
@@ -19,8 +20,7 @@ final class LiveCanonicalContextV3Transport {
     private let authority = LiveNativeResultDispatchAuthority()
     private var acknowledged: Owner?
     private var pending: (request: Request, ticket: Ticket)?
-    private var used = false
-    private var settling = false
+    private var used = false, settling = false
     private var wireAcknowledged = false
     private var bridgeDelivery: ((String?) -> Void)?
     private weak var bridgePins: LiveCommonV3SourcePins?
@@ -45,21 +45,22 @@ final class LiveCanonicalContextV3Transport {
         self.ownsRequest = ownsRequest
         self.sourceTicketCurrent = sourceTicketCurrent
     }
-    /// Machine reproof of the captured Settings witness; no new approval popup.
+
     private func isCurrent(_ owner: Owner) -> Bool {
         !retired && owner.callID == call && owns(owner) && witness() == initial && owns(owner) && !retired
     }
+
     private func isCurrentRequest(_ request: Request) -> Bool {
         acknowledged == request.owner && isCurrent(request.owner) && ownsRequest(request) && isCurrent(request.owner)
     }
-    /// Intended only for the exact app-native session.start acknowledgement.
+
     func acknowledge(_ owner: Owner) -> [String: Any]? {
         guard acknowledged == nil, RealtimeVoiceToolLease.validID(owner.sessionID), isCurrent(owner), acknowledged == nil
         else { return nil }
         acknowledged = owner
         return ["callId": owner.callID, "sessionId": owner.sessionID, "registration": manifest]
     }
-    /// Native session.start must advertise the static manifest before its positive session.started acknowledgement.
+
     func configurationForStartup() -> [String: Any]? {
         guard acknowledged == nil, !retired, startupCurrent(call), witness() == initial, startupCurrent(call),
               acknowledged == nil, !retired
@@ -70,7 +71,7 @@ final class LiveCanonicalContextV3Transport {
         tool["type"] = "function"
         return ["type": "responses", "responses": ["model": initial.backendModel, "tools": [tool]]]
     }
-    /// Only the nested finished function from the already-owned response may enter.
+
     func begin(_ request: Request) -> [String: Any]? {
         guard acknowledged == request.owner, !used, pending == nil, request.name == Self.name,
               [request.delegationID, request.responseID, request.functionID].allSatisfy(RealtimeVoiceToolLease.validID),
@@ -246,5 +247,4 @@ final class LiveCanonicalContextV3Transport {
         else { return nil }
         return owned.ticket
     }
-
 }

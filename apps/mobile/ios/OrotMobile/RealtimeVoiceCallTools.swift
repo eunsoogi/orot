@@ -1,7 +1,6 @@
 import Foundation
 
-/// Permit one independently approved local tool result per response. Do not
-/// continue an incomplete or ambiguous response; legacy Realtime cannot use this port.
+/// Permit one approved tool result per complete, unambiguous Live response. Legacy Realtime cannot use this port.
 final class LiveResponsesToolBridge {
     typealias Owner = LiveResponsesAdmission.Owner
     typealias Request = LiveResponsesAdmission.Request
@@ -19,8 +18,7 @@ final class LiveResponsesToolBridge {
     private var progress = 0
     private var cycle: UUID?
     private var issuedContinuation: String?, incomingContinuation: String?
-    private var emptyTerminal = false
-    private var approvalSettled = false, retired = false
+    private var emptyTerminal = false, approvalSettled = false, retired = false
     private var cancel: (() -> Void)?
     init(admission: LiveResponsesAdmission, registry: LiveNativeToolRegistry,
          sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)? = nil, discard: @escaping () -> Void)
@@ -32,6 +30,7 @@ final class LiveResponsesToolBridge {
         !retired && spent && owner == request.owner && delegation?.id == request.delegationID &&
             delegation?.response == request.responseID && pending.contains(request)
     }
+
     func retire() {
         guard !retired else { return }
         retired = true
@@ -42,6 +41,7 @@ final class LiveResponsesToolBridge {
         stop?()
         discard()
     }
+
     func receive(_ envelope: [String: Any], owner: Owner, current: @escaping () -> Bool,
                  send: @escaping ([[String: Any]], @escaping () -> Bool, LiveNativeResultDispatchAuthority.Ticket?) -> Void)
     {
@@ -93,11 +93,9 @@ final class LiveResponsesToolBridge {
                     return
                 }
             }
-            if let delegation {
-                if delegation.id != delegationID || delegation.response != responseID {
-                    retire()
-                }
-            } else {
+            if let delegation, delegation.id != delegationID || delegation.response != responseID {
+                retire()
+            } else if delegation == nil {
                 delegation = (delegationID, responseID, offset, LiveManagedToolLatency.start())
             }
             return
@@ -110,7 +108,9 @@ final class LiveResponsesToolBridge {
         {
             if let request = pending.first, admission.supersedeUnsentRound?(request) == true {
                 self.delegation = nil; incomingContinuation = nil; cancel = nil; resetRound(); emptyTerminal = true
-            } else { retire() }
+            } else {
+                retire()
+            }
             return
         }
         if Self.foreignResponseCreated(envelope, delegation.id) {
@@ -188,6 +188,7 @@ final class LiveResponsesToolBridge {
             runBatch([], current: current, send: send, timing: timing)
         })
     }
+
     private func resetRound() {
         pending.removeAll()
         issuedContinuation = nil; cycle = UUID()

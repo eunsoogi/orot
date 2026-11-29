@@ -7,12 +7,18 @@ import XCTest
         func assertCommonV3BargeInSupersedesUnsentStockReadWithoutClosingCall() async throws {
             let f = try CommonV3RepeatFixture()
             defer { f.close() }
+            let firstRequested = expectation(description: "first finished native delegation")
+            f.onRequest = { firstRequested.fulfill() }
             f.delegate("first", offset: 5)
+            await fulfillment(of: [firstRequested], timeout: 1)
             let first = try XCTUnwrap(f.challenge)
             f.submit(["type": "session.input_transcript.delta", "event_id": "speech", "start_ms": 10])
             XCTAssertFalse(f.pins.claim(f.owner.callID, first, f.output))
             XCTAssertTrue(f.task.frames.isEmpty)
+            let secondRequested = expectation(description: "second finished native delegation")
+            f.onRequest = { secondRequested.fulfill() }
             f.delegate("second", offset: 10)
+            await fulfillment(of: [secondRequested], timeout: 1)
             let second = try XCTUnwrap(f.challenge)
             XCTAssertNotEqual(first, second)
             let settled = expectation(description: "successor exact wire receipt")
