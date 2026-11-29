@@ -10,6 +10,13 @@ import {
   scheduleWeekOffset,
 } from '../scheduleWeekLayout';
 
+// Keep this suite exercising the non-Fabric fallback; the native receipt has
+// its own mounted route case.
+jest.mock('../scheduleAnchorCommit', () => ({
+  ...jest.requireActual('../scheduleAnchorCommit'),
+  nativeScheduleAnchorAvailable: () => false,
+}));
+
 const touch = (low: number, high: number) => {
   const touches = [
     { identifier: 1, pageY: low },

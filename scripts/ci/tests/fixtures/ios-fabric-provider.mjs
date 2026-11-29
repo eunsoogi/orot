@@ -38,6 +38,7 @@ export const mapping = [
   '@"RNSScreenStackHeaderConfig": NSClassFromString(@"RNSScreenStackHeaderConfig"), // react-native-screens',
   '@"RNCSafeAreaProvider": NSClassFromString(@"RNCSafeAreaProviderComponentView"), // react-native-safe-area-context',
   '@"RNCSafeAreaView": NSClassFromString(@"RNCSafeAreaViewComponentView"), // react-native-safe-area-context',
+  '@"OrotScheduleAnchorCommit": NSClassFromString(@"OrotScheduleAnchorCommitMarker"), // @orot/mobile',
 ];
 
 export const provider = (entries = mapping) =>

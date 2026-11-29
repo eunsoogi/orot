@@ -5,18 +5,33 @@ import { appColors } from '../layout/appColors';
 import { CalendarWeekdayHeader } from './CalendarMonthHeader';
 import { formatCalendarMonth } from './calendarMonth';
 import { ScheduleMonthGrid } from './ScheduleMonthGrid';
+import NativeAnchor from './OrotScheduleAnchorCommitNativeComponent';
+import type { ScheduleAnchorCommit } from './scheduleAnchorCommit';
 import { scheduleWeekDays, scheduleWeekMonth } from './scheduleWeekLayout';
 
 type Props = Omit<
   ComponentProps<typeof ScheduleMonthGrid>,
   'days' | 'gridTestID'
-> & { readonly index: number; readonly caption: number };
+> & {
+  readonly index: number;
+  readonly caption: number;
+  readonly nativeAnchor?: {
+    readonly commit: ScheduleAnchorCommit | null;
+    readonly rowTop: number;
+    readonly confirm: (generation: number, y: number) => void;
+  };
+};
 
 /** Keeps month markers inside the measured week so the fixed heading can stay pinned. */
-export function ScheduleContinuousWeek({ index, caption, ...grid }: Props) {
+export function ScheduleContinuousWeek({
+  index,
+  caption,
+  nativeAnchor,
+  ...grid
+}: Props) {
   const month = scheduleWeekMonth(index);
-  return (
-    <View>
+  const row = (
+    <>
       {month ? (
         <Text
           accessibilityRole="header"
@@ -30,7 +45,23 @@ export function ScheduleContinuousWeek({ index, caption, ...grid }: Props) {
         days={scheduleWeekDays(index)}
         gridTestID={`schedule-week-${index}`}
       />
-    </View>
+    </>
+  );
+  if (!nativeAnchor) return <View>{row}</View>;
+  const command =
+    nativeAnchor.commit?.index === index ? nativeAnchor.commit : null;
+  return (
+    <NativeAnchor
+      generation={command?.generation ?? 0}
+      rowTop={nativeAnchor.rowTop}
+      rowHeight={(grid.weekHeight ?? 0) + (month ? caption : 0)}
+      targetY={command?.offset ?? 0}
+      onCommittedAnchor={e =>
+        nativeAnchor.confirm(e.nativeEvent.generation, e.nativeEvent.y)
+      }
+    >
+      {row}
+    </NativeAnchor>
   );
 }
 
