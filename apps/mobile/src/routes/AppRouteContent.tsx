@@ -3,7 +3,7 @@ import { useVisitDayQuestionsEntry } from './useVisitDayQuestionsEntry';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
 import { useRecordNav } from './RecordSourceNavigation';
-import { MedicalDocumentDetailRoute } from './MedicalDocumentDetailRoute';
+import { MedicalDocumentDestination } from './MedicalDocumentDestination';
 import { useIsFocused } from '@react-navigation/native';
 import { RecordingReviewRoute } from './RecordingReviewRoute';
 import RecordingScreen from '../recording/RecordingScreen';
@@ -13,7 +13,7 @@ import { RouteLoadError } from './RouteLoadError';
 import OverviewRoute from './OverviewRoute';
 import { SavedRecordingsRoute } from './SavedRecordingsRoute';
 import { RecordsRoute } from './RecordsRoute';
-import { ScheduleRoute } from './ScheduleRoute';
+import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
 import { SettingsRoute } from './SettingsRoute';
 import { SettingsDetailsRoute } from './SettingsDetailsRoute';
 import { HealthRecordsRoute } from './HealthRecordsRoute';
@@ -28,7 +28,6 @@ export function AppRouteContent({
   actions,
   activeTab,
   recordsTabAuthority,
-  selectTab,
   appointmentRepository,
   backupPreparationState,
   retryBackupPreparation,
@@ -52,7 +51,7 @@ export function AppRouteContent({
 }: AppRouteContentProps) {
   const active = useIsFocused();
   const recordNav = useRecordNav(actions, active, recordsTabAuthority);
-  const { sourceId, openMemory } = recordNav;
+  const { sourceId, openMemory, openDocument } = recordNav;
   const openOverviewPreparation = useVisitDayQuestionsEntry(
     active,
     nextAppointment,
@@ -67,7 +66,7 @@ export function AppRouteContent({
             appointmentState={appointmentState}
             onRetryAppointments={() => refreshAppointments()}
             onPrepareVisit={openOverviewPreparation}
-            onOpenSchedule={() => selectTab('schedule')}
+            onOpenSchedule={() => actions.push('schedule')}
             onEditMetricSelection={() =>
               active &&
               actions.ownership?.isCurrent() !== false &&
@@ -82,8 +81,12 @@ export function AppRouteContent({
           <RecordsRoute
             {...recordNav}
             onOpenGeneratedReports={() => actions.push('generated-reports')}
+            onOpenImportedMedicalDocuments={() =>
+              actions.push('medical-documents')
+            }
             memoryActive={active}
             onOpenRecentRecords={() => actions.push('recent-records')}
+            onOpenSchedule={() => actions.push('schedule')}
             documentImportService={documentImportService}
             recordings={recordings}
             recordingState={recordingState}
@@ -92,19 +95,6 @@ export function AppRouteContent({
             onOpenRecording={openRecording}
             onOpenHealthLibrary={() => actions.push('health-records')}
             onOpenManualHistory={() => actions.push('manual-history')}
-          />
-        );
-      case 'schedule':
-        return (
-          <ScheduleRoute
-            appointmentRepository={appointmentRepository}
-            appointmentState={appointmentState}
-            bridge={calendarBridge}
-            calendarSync={calendarSync}
-            onRetry={() => refreshAppointments()}
-            onOpenAppointments={() => actions.push('appointments')}
-            onOpenMedicalAppointments={() => actions.push('medical')}
-            onAppointmentsChanged={() => refreshAppointments()}
           />
         );
       case 'conversation':
@@ -118,8 +108,11 @@ export function AppRouteContent({
             selectedAiResolverOptions={serviceDependencies?.selectedAi}
             onOpenProviderSettings={openProviderSettings}
             onOpenAccounts={() => actions.push('settings-accounts')}
+            onOpenDisplayMode={() => actions.push('settings-display-mode')}
+            onOpenNotifications={() => actions.push('settings-notifications')}
+            onOpenMemory={() => actions.push('settings-memory')}
             onOpenPrivacy={() => actions.push('settings-privacy')}
-            onOpenBackup={() => actions.push('settings-backup')}
+            onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
             onOpenHealthData={() => actions.push('settings-health-data')}
             onOpenSyncStatus={() => actions.push('settings-sync-status')}
           />
@@ -127,12 +120,23 @@ export function AppRouteContent({
     }
   }
   switch (actions.route.name) {
+    case 'schedule':
+      return (
+        <ScheduleOwnedRoute
+          routeOwner={actions.ownership}
+          appointmentRepository={appointmentRepository}
+          appointmentState={appointmentState}
+          bridge={calendarBridge}
+          calendarSync={calendarSync}
+          onRetry={() => refreshAppointments()}
+          onOpenAppointments={() => actions.push('appointments')}
+          onOpenMedicalAppointments={() => actions.push('medical')}
+        />
+      );
     case 'visit-day-questions':
     case 'appointment-preparation':
       return (
-        <AppointmentQuestionRoutes
-          {...{ actions, selectTab, loadSavedVisitQuestions }}
-        />
+        <AppointmentQuestionRoutes {...{ actions, loadSavedVisitQuestions }} />
       );
     case 'saved-memory-detail':
       return (
@@ -142,12 +146,13 @@ export function AppRouteContent({
           ownership={actions.ownership}
         />
       );
+    case 'medical-documents':
     case 'medical-document-detail':
       return (
-        <MedicalDocumentDetailRoute
-          active={active}
+        <MedicalDocumentDestination
+          catalog={actions.route.name === 'medical-documents'}
+          {...{ active, openDocument, sourceId }}
           ownership={actions.ownership}
-          sourceId={sourceId}
           service={documentImportService}
           onBack={actions.onBack}
         />
@@ -172,6 +177,7 @@ export function AppRouteContent({
     case 'recording-review':
       return (
         <RecordingReviewRoute
+          onBack={actions.onBack}
           routeKey={actions.route.key}
           routeOwner={actions.ownership}
         />
@@ -222,8 +228,11 @@ export function AppRouteContent({
       );
     case 'settings-accounts':
     case 'settings-provider':
-    case 'settings-backup':
     case 'settings-privacy':
+    case 'settings-privacy-policy':
+    case 'settings-display-mode':
+    case 'settings-notifications':
+    case 'settings-memory':
     case 'settings-health-data':
     case 'settings-sync-status':
       return (

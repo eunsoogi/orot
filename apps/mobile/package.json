@@ -65,5 +65,20 @@
   },
   "engines": {
     "node": ">=22.13.0"
+  },
+  "codegenConfig": {
+    "name": "OrotScheduleAnchorCommitSpec",
+    "type": "components",
+    "jsSrcsDir": "src/calendar",
+    "ios": {
+      "components": {
+        "OrotScheduleAnchorCommit": {
+          "className": "OrotScheduleAnchorCommitMarker"
+        },
+        "OrotScheduleTimeline": {
+          "className": "OrotScheduleTimelineComponent"
+        }
+      }
+    }
   }
 }

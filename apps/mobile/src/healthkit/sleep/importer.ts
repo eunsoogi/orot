@@ -1,3 +1,4 @@
+import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import type { RecordRepository } from '@orot/storage';
 import type { HealthKitNativeModule, HealthKitSampleSnapshot } from '../types';
@@ -122,7 +123,19 @@ export async function syncHealthKitSleep(
     }
 
     const advanced = nextCursor !== null && nextCursor !== cursor;
-    if (pageState.samples.length > 0 || deletedIds.length > 0 || advanced) {
+    const emptyAdvance =
+      advanced &&
+      result.addedSamples.length === 0 &&
+      result.deletedSampleIds.length === 0
+        ? tryAdvanceSpecialEmptyObservationAnchor(
+            options.repository,
+            'sleep',
+            cursor,
+            nextCursor,
+            options.now,
+          )
+        : undefined;
+    if ((hasChanges || advanced) && !(emptyAdvance && (await emptyAdvance()))) {
       const transactionTime = options.now();
       const candidates = pageState.samples.map(sample =>
         mapSleepObservationToHealthRecord(sample, transactionTime),

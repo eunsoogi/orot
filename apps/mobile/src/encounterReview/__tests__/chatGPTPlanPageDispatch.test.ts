@@ -1,7 +1,9 @@
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { bindChatGPTPlanPageDispatch } from '../chatGPTPlanPageDispatch';
 
-function fixture() {
+function fixture(
+  timeRange?: OutboundProcessingRequest['allowedScope']['timeRange'],
+) {
   const controller = new AbortController();
   let valid = true;
   let resolve: (value: { text: string }) => void = () => {};
@@ -24,6 +26,7 @@ function fixture() {
     allowedScope: {
       sourceKinds: ['personal_record'],
       sourceIds: ['recording'],
+      ...(timeRange ? { timeRange } : {}),
     },
     consentScope: {
       purpose: 'encounter_transcript_review',
@@ -157,4 +160,34 @@ test('a page revoked while native prepares is cancelled before synchronous submi
   expect((await result).ok).toBe(false);
   expect(f.stop).toHaveBeenCalledTimes(1);
   expect(f.submit).not.toHaveBeenCalled();
+});
+
+test('refuses a time-scoped grant on a positional whole-page request', async () => {
+  const f = fixture({
+    fromInclusive: '2026-01-01T01:00:00Z',
+    toExclusive: '2026-01-01T02:00:00Z',
+  });
+  expect(await f.page.consent.authorize(f.r)).toBe('renewal_required');
+  expect(f.authorize).not.toHaveBeenCalled();
+  expect((await f.page.generate(f.r.payload, { signal: f.r.signal })).ok).toBe(
+    false,
+  );
+  expect(f.prepare).not.toHaveBeenCalled();
+});
+
+test('a throwing native arm retires the prepared ticket and spends the page', async () => {
+  const f = fixture();
+  f.submit.mockImplementationOnce(() => {
+    throw new Error('Synthetic native arm failure.');
+  });
+  expect(await f.page.consent.authorize(f.r)).toBe('authorized');
+  expect((await f.page.generate(f.r.payload, { signal: f.r.signal })).ok).toBe(
+    false,
+  );
+  expect((await f.page.generate(f.r.payload, { signal: f.r.signal })).ok).toBe(
+    false,
+  );
+  expect(f.prepare).toHaveBeenCalledTimes(1);
+  expect(f.submit).toHaveBeenCalledTimes(1);
+  expect(f.stop).toHaveBeenCalledTimes(1);
 });

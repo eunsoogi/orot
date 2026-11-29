@@ -99,7 +99,6 @@ function productionRouteProps(
   return {
     actions,
     activeTab: 'settings',
-    selectTab: jest.fn(),
     appointmentRepository: null,
     backupPreparationState: 'checking',
     retryBackupPreparation: jest.fn(async () => undefined),
@@ -156,9 +155,8 @@ test('uses native usable regions and retains a category through compact, narrow,
   await fireEvent.press(screen.getByTestId('settings-open-health-data'));
   await screen.findByTestId('health-data-feature-status-sleep');
   expect(screen.getByTestId('health-data-title')).toBeTruthy();
-  expect(screen.getByTestId('health-data-permission-status')).toHaveTextContent(
-    /건강 앱에서 읽기를 허용했는지는 앱에서 확인할 수 없어요\./,
-  );
+  expect(screen.queryByTestId('health-data-permission-status')).toBeNull();
+  expect(screen.queryByTestId('health-data-last-sync-status')).toBeNull();
   const layout = screen.getByTestId('health-data-layout');
   const direction = () => StyleSheet.flatten(layout.props.style)?.flexDirection;
   const layoutStyle = () => StyleSheet.flatten(layout.props.style) ?? {};

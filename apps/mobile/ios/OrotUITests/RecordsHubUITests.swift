@@ -21,12 +21,9 @@ final class RecordsHubUITests: OrotFailFastTestCase {
             originalAppearance = $0
         }
         try openRecords(in: standard)
-        let defaultRecordingLabelHeight = try RecordingCaptureUITestConditions.renderedTitleHeight(in: standard, testCase: self)
         let defaultTitleHeight = UITestConditions.element(standard, "records-title").frame.height
-        let record = UITestConditions.element(standard, "records-new-recording")
-        record.tap()
-        NavigationUITestConditions.route(standard, markers: ["recording-controls-scroll"])
-        try NavigationUITestConditions.tapNavigation(standard, "navigation-back")
+        try RecordingCaptureUITestConditions.open(fromRecords: standard)
+        try RecordingCaptureUITestConditions.returnToRecords(fromCapture: standard)
         try assertRecordsPrimaryLane(in: standard)
 
         let portraitBounds = standard.frame
@@ -63,7 +60,6 @@ final class RecordsHubUITests: OrotFailFastTestCase {
             XCUIDevice.shared.orientation = .portrait
         }
         try openRecords(in: largeText)
-        XCTAssertGreaterThan(try RecordingCaptureUITestConditions.renderedTitleHeight(in: largeText, testCase: self), defaultRecordingLabelHeight)
         XCTAssertGreaterThan(
             UITestConditions.element(largeText, "records-title").frame.height,
             defaultTitleHeight,
@@ -160,13 +156,13 @@ final class RecordsHubUITests: OrotFailFastTestCase {
             app,
             "navigation-tab-records",
         )
-        let primary = UITestConditions.element(app, "records-new-recording")
-        XCTAssertTrue(primary.exists && primary.isHittable)
-        try RecordingCaptureUITestConditions.verifyGeometry(in: app, testCase: self)
+        let header = UITestConditions.element(app, "records-hub-header")
+        XCTAssertTrue(header.exists && !header.frame.isEmpty)
+        XCTAssertFalse(UITestConditions.element(app, "records-new-recording").exists)
         XCTAssertEqual(rail.toolbar.frame.width, 48, accuracy: 0.5)
 
         // Compare to UIKit's rendered rail; a fixed device width would miss Split View and text scaling.
-        XCTAssertLessThanOrEqual(primary.frame.maxX, rail.toolbar.frame.minX)
+        XCTAssertLessThanOrEqual(header.frame.maxX, rail.toolbar.frame.minX)
     }
 
     @MainActor
@@ -197,15 +193,14 @@ final class RecordsHubUITests: OrotFailFastTestCase {
             app,
             "navigation-tab-records",
         )
-        let primary = UITestConditions.element(app, "records-new-recording")
+        let header = UITestConditions.element(app, "records-hub-header")
+        XCTAssertTrue(header.exists && !header.frame.isEmpty)
         let recentSources = UITestConditions.element(app, "records-recent-sources")
         XCTAssertTrue(recentSources.exists && recentSources.frame.intersects(app.frame))
         XCTAssertEqual(rail.toolbar.frame.width, 48, accuracy: 0.5)
 
-        // Recent states share the entry-card edges after scrolling; no nested card adds a second gutter.
-        XCTAssertEqual(primary.frame.minX, recentSources.frame.minX, accuracy: 1)
-        XCTAssertEqual(primary.frame.maxX, recentSources.frame.maxX, accuracy: 1)
-        XCTAssertLessThanOrEqual(primary.frame.maxX, rail.toolbar.frame.minX)
+        // Both surfaces stay within the measured native content lane.
+        XCTAssertLessThanOrEqual(header.frame.maxX, rail.toolbar.frame.minX)
         XCTAssertLessThanOrEqual(recentSources.frame.maxX, rail.toolbar.frame.minX)
     }
 

@@ -1,12 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, Switch, View } from 'react-native';
+import { AppState, Switch } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
+import {
+  SettingsMemoryControl,
+  settingsMemorySwitchStyle,
+} from './SettingsMemoryControl';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 
 type Ports = typeof import('../memory/openSavedGeneratedReportReferences');
 type Storage = Awaited<ReturnType<Ports['openSavedGeneratedReportReferences']>>;
+const openReferences = () =>
+  (
+    require('../memory/openSavedGeneratedReportReferences') as Ports
+  ).openSavedGeneratedReportReferences();
 
 type State =
   | { kind: 'loading' | 'error' }
@@ -30,67 +39,111 @@ export function SettingsDailyReportMemorySection({
   useLayoutEffect(() => {
     if (!ownership) return;
     let active = false;
+    let routeCurrent = false;
+    let protectedDataLocked = false;
+    let hasSnapshot = false;
     let revision = 0;
+    let reading: number | undefined;
     const owner: NonNullable<typeof scope.current> = {
       current: () =>
         scope.current === owner &&
         active &&
+        !protectedDataLocked &&
         ownership.isCurrent() &&
         AppState.currentState === 'active',
       async refresh() {
-        if (!owner.current() || owner.pending) return;
+        if (
+          !owner.current() ||
+          owner.pending ||
+          hasSnapshot ||
+          reading !== undefined
+        )
+          return;
         const requested = ++revision;
+        reading = requested;
         const current = () => owner.current() && revision === requested;
         setState({ kind: 'loading' });
         try {
-          const { openSavedGeneratedReportReferences } =
-            require('../memory/openSavedGeneratedReportReferences') as Ports;
-          if (!current()) return;
-          const store = await openSavedGeneratedReportReferences();
+          const store = await openReferences();
           if (!current()) return;
           const enabled = await store.readAutomaticDailyReportMemory();
           if (!current()) return;
           owner.store = store;
+          hasSnapshot = true;
           setState({ kind: 'ready', enabled });
         } catch {
           if (current()) setState({ kind: 'error' });
+        } finally {
+          if (reading === requested) reading = undefined;
         }
       },
     };
     scope.current = owner;
+    const retire = () => {
+      revision += 1;
+      reading = undefined;
+      owner.store = undefined;
+      // An interrupted write is the only phase transition that can change the durable value.
+      if (owner.pending) hasSnapshot = false;
+      owner.pending = undefined;
+    };
+    const invalidate = () => {
+      hasSnapshot = false;
+      retire();
+      setState({ kind: 'loading' });
+      owner.refresh();
+    };
     const sync = () => {
-      const next = ownership.isCurrent() && AppState.currentState === 'active';
+      const ownsRoute = ownership.isCurrent();
+      if (routeCurrent && !ownsRoute) invalidate();
+      routeCurrent = ownsRoute;
+      const next = ownsRoute && AppState.currentState === 'active';
       if (active === next) return;
       active = next;
-      revision += 1;
-      owner.store = undefined;
-      owner.pending = undefined;
+      // Release the secure handle and retire late work, but keep a settled presentation.
+      retire();
       if (next) owner.refresh();
     };
     const unsubscribe = ownership.subscribe(sync);
+    const dataClear = subscribeLocalDataClear(invalidate);
+    const protection = conversationExecutionNative();
+    const stopProtection = protection?.bridgeAvailable
+      ? protection.subscribe(event => {
+          if (event.kind !== 'protectedData') return;
+          protectedDataLocked = !event.available;
+          if (protectedDataLocked) invalidate();
+          else owner.refresh();
+        })
+      : undefined;
     const appState = AppState.addEventListener('change', sync);
     sync();
     return () => {
       active = false;
       if (scope.current === owner) scope.current = null;
       appState.remove();
+      stopProtection?.();
+      dataClear();
       unsubscribe();
     };
   }, [ownership]);
 
   const change = async (enabled: boolean) => {
     const owner = scope.current;
-    const store = owner?.store;
-    if (!owner?.current() || !store || owner.pending || !('enabled' in state))
-      return;
+    if (!owner?.current() || owner.pending || !('enabled' in state)) return;
     const attempt = {};
     owner.pending = attempt;
     const current = () => owner.current() && owner.pending === attempt;
     const previous = state.enabled;
-    const result = store.changeAutomaticDailyReportMemory(enabled, current);
     setState({ kind: 'writing', enabled: previous });
     try {
-      const saved = await result;
+      // A tap may re-open the secure handle after a plain resume; rendering never does.
+      const store = owner.store ?? (await openReferences());
+      if (!current()) return;
+      owner.store = store;
+      const saved = await store.changeAutomaticDailyReportMemory(
+        enabled,
+        current,
+      );
       if (!current()) return;
       const read = await store.readAutomaticDailyReportMemory();
       if (!current()) return;
@@ -106,35 +159,34 @@ export function SettingsDailyReportMemorySection({
     }
   };
   return (
-    <View style={styles.card} testID="settings-daily-report-memory">
-      <AppText accessibilityRole="header" style={styles.title}>
-        {t('settings.dailyReportMemory.title')}
-      </AppText>
-      <AppText>{t('settings.dailyReportMemory.description')}</AppText>
-      <AppText>{t('settings.dailyReportMemory.retention')}</AppText>
-      {'enabled' in state && (
-        <Switch
-          testID="settings-daily-report-memory-toggle"
-          accessibilityLabel={t('settings.dailyReportMemory.title')}
-          disabled={state.kind === 'writing'}
-          value={state.enabled}
-          onValueChange={change}
-        />
-      )}
+    <SettingsMemoryControl
+      title={t('settings.dailyReportMemory.title')}
+      description={[
+        t('settings.dailyReportMemory.description'),
+        t('settings.dailyReportMemory.retention'),
+      ]}
+      testID="settings-daily-report-memory"
+      control={
+        'enabled' in state ? (
+          <Switch
+            style={settingsMemorySwitchStyle}
+            testID="settings-daily-report-memory-toggle"
+            accessibilityLabel={t('settings.dailyReportMemory.title')}
+            disabled={state.kind === 'writing'}
+            value={state.enabled}
+            onValueChange={next => {
+              if (state.kind !== 'writing' && next !== state.enabled)
+                change(next);
+            }}
+          />
+        ) : undefined
+      }
+    >
       {state.kind === 'error' || state.kind === 'write-error' ? (
         <AppText accessibilityRole="alert">
           {t('settings.automaticMemory.unavailable')}
         </AppText>
       ) : null}
-    </View>
+    </SettingsMemoryControl>
   );
 }
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: appColors.surface,
-    borderRadius: 18,
-    padding: 16,
-    gap: 8,
-  },
-  title: { color: appColors.text, fontSize: 16, fontWeight: '600' },
-});

@@ -5,6 +5,8 @@ import { ChartPlot } from '../../ui/charts';
 import { workoutRecordsChartKind } from '../../ui/charts/workoutRecordsChart';
 import { AppText as Text } from '../../layout/AppText';
 import { AppSymbol } from '../../layout/AppSymbol';
+import { OverviewReadingValue } from './OverviewReadingValue';
+import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
 import { appColors } from '../../layout/appColors';
 import { formatDateTime, t } from '../../i18n';
 import type { ChartData, ChartStatus } from '../../ui/charts';
@@ -33,17 +35,6 @@ export const overviewMetricTitle = (metric: OverviewMetric) =>
 
 type HeartPlacement = 'featured' | 'supporting';
 
-const overviewMetricAccent = (metric: OverviewMetric) =>
-  ({
-    sleep: appColors.purple,
-    heartRate: appColors.pink,
-    restingHeartRate: appColors.pink,
-    walkingHeartRate: appColors.pink,
-    bodyMass: appColors.primaryText,
-    steps: appColors.green,
-    workouts: appColors.green,
-  })[metric];
-
 const overviewMetricSymbol = (metric: OverviewMetric) =>
   ({
     sleep: 'moon',
@@ -69,11 +60,11 @@ function OverviewMetricHeading({
         <View style={styles.metricIcon}>
           <AppSymbol
             name={overviewMetricSymbol(metric)}
-            color={overviewMetricAccent(metric)}
+            color={appColors.secondary}
           />
         </View>
       )}
-      <Text style={styles.cardTitle}>{overviewMetricTitle(metric)}</Text>
+      <Text style={styles.widgetTitle}>{overviewMetricTitle(metric)}</Text>
     </View>
   );
 }
@@ -140,17 +131,18 @@ export function OverviewMetricCard({
     metric.sleepEpisode?.asleepMinutes ?? metric.latest.value,
     metric.unit,
   );
+  const measuredAt = metric.measuredAt
+    ? formatDateTime(new Date(metric.measuredAt))
+    : t('overview.measurementUnknown');
   const accessibilityLabel = [
     overviewMetricTitle(metric.metric),
     `${metric.latest.date} ${statistic}: ${latestValue}`,
-    metric.measuredAt
-      ? formatDateTime(new Date(metric.measuredAt))
-      : t('overview.measurementUnknown'),
+    measuredAt,
   ].join('. ');
   return (
     <View
       style={[
-        heartPlacement ? styles.heartMetric : styles.card,
+        heartPlacement ? styles.heartMetric : [styles.card, styles.widgetShell],
         styles.gridCard,
         { width },
       ]}
@@ -173,19 +165,12 @@ export function OverviewMetricCard({
             heartPlacement === 'supporting' && styles.heartSupportingNumber,
           ]}
         >
-          {latestValue}
-        </Text>
-        <Text style={styles.detail}>
-          {metric.latest.date} · {statistic}
-        </Text>
-        <Text style={styles.detail}>
-          {metric.measuredAt
-            ? formatDateTime(new Date(metric.measuredAt))
-            : t('overview.measurementUnknown')}
+          <OverviewReadingValue formatted={latestValue} />
         </Text>
       </View>
       {metric.metric === 'sleep' ? (
         <OverviewSleepStageTimeline
+          cardWidth={width}
           episode={metric.sleepEpisode}
           timeZone={metric.timeZone}
         />
@@ -202,6 +187,7 @@ export function OverviewMetricChartPlaceholder({
   width,
   status,
   emptyMessage,
+  initialPending,
   heartPlacement,
 }: {
   readonly metric: OverviewMetric;
@@ -211,12 +197,13 @@ export function OverviewMetricChartPlaceholder({
     'loading' | 'stale' | 'error' | 'empty'
   >;
   readonly emptyMessage?: string;
+  readonly initialPending?: boolean;
   readonly heartPlacement?: HeartPlacement;
 }) {
   return (
     <View
       style={[
-        heartPlacement ? styles.heartMetric : styles.card,
+        heartPlacement ? styles.heartMetric : [styles.card, styles.widgetShell],
         styles.gridCard,
         { width },
       ]}
@@ -233,10 +220,11 @@ export function OverviewMetricChartPlaceholder({
           quiet={Boolean(heartPlacement)}
         />
       </View>
-      {/* Keep the chart's vertical position stable while local metric values are unavailable. */}
-      <Text style={styles.number}>{'\u00a0'}</Text>
-      <Text style={styles.detail}>{'\u00a0'}</Text>
-      <Text style={styles.detail}>{'\u00a0'}</Text>
+      {initialPending ? (
+        <OverviewReadingSkeleton metric={metric} large />
+      ) : (
+        <Text style={styles.number}>{'\u00a0'}</Text>
+      )}
       <MeasuredOverviewMetricChart
         metric={metric}
         data={overviewMetricChartPlaceholderData(metric, status)}

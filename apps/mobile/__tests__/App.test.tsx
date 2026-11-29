@@ -70,7 +70,7 @@ async function renderApp(props: ComponentProps<typeof App> = {}) {
 async function selectTab(tab: string) {
   if (tab === 'schedule') {
     await selectTab('records');
-    await fireEvent.press(screen.getByTestId('records-section-schedule'));
+    await fireEvent.press(screen.getByTestId('records-open-schedule'));
     return;
   }
   await fireEvent.press(screen.getByTestId(`navigation-tab-${tab}`));
@@ -83,7 +83,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-test('keeps Home compact and groups calendar and appointment management under Records schedule subtab', async () => {
+test('keeps Home compact and groups calendar and appointment management under the Records schedule destination', async () => {
   const store = createAppointmentStore();
   const bridge = createCalendarBridge();
   const loadAppointments = jest.fn(async () => store.repository);
@@ -95,7 +95,7 @@ test('keeps Home compact and groups calendar and appointment management under Re
   // Home's own adaptive panels need the full usable lane to choose their columns.
   expect(screen.getByTestId('overview-overview-sections')).toBeTruthy();
   expect(screen.queryByTestId('navigation-route-columns-route-1')).toBeNull();
-  expect(screen.getByText('오늘도 나를 위한 기록')).toBeTruthy();
+  expect(screen.queryByText('오늘도 나를 위한 기록')).toBeNull();
   expect(screen.queryByTestId('ai-feature-visit-questions')).toBeNull();
   expect(screen.queryByTestId('settings-open-provider')).toBeNull();
   expect(
@@ -104,9 +104,9 @@ test('keeps Home compact and groups calendar and appointment management under Re
   await waitFor(() => expect(loadAppointments).toHaveBeenCalledTimes(2));
 
   await selectTab('records');
-  const header = screen.getByTestId('records-hub-header');
-  await fireEvent.press(screen.getByTestId('records-section-schedule'));
-  expect(screen.getByTestId('records-hub-header')).toBe(header);
+  await fireEvent.press(screen.getByTestId('records-open-schedule'));
+  expect(screen.queryByTestId('records-section-tabs')).toBeNull();
+  expect(screen.getByTestId('navigation-back')).toBeTruthy();
   expect(screen.queryByTestId('navigation-route-columns-route-1')).toBeNull();
   expect(screen.getByTestId('calendar-title')).toHaveTextContent('일정');
   expect(screen.queryByTestId('calendar-connect')).toBeNull();
@@ -121,6 +121,8 @@ test('keeps Home compact and groups calendar and appointment management under Re
   expect(screen.queryByTestId('navigation-tab-schedule')).toBeNull();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(screen.getByTestId('calendar-title')).toHaveTextContent('일정');
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(screen.getByTestId('records-title')).toBeVisible();
 });
 
 test('refreshes authorized Calendar events at app startup without requesting access', async () => {
@@ -154,17 +156,18 @@ test('opens provider settings from Settings and returns there on Back', async ()
 
 test('keeps consent-gated recording reachable from Records', async () => {
   await renderApp();
-
   await selectTab('records');
   expect(screen.getByTestId('records-title')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('records-new-recording'));
+  await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
+  await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
   expect(screen.getByTestId('navigation-keyboard-avoiding-root')).toBeVisible();
   expect(screen.getByTestId('navigation-back')).toBeVisible();
   expect(screen.queryByTestId('recording-back')).toBeNull();
   expect(screen.getByRole('checkbox')).toBeVisible();
   expect(screen.getByTestId('recording-microphone-control')).toBeDisabled();
-
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(await screen.findByTestId('recording-library-panel')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });
@@ -180,7 +183,8 @@ test('recovers the Schedule subtab after appointment storage needs a retry', asy
   await selectTab('schedule');
   expect(await screen.findByTestId('schedule-retry')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('schedule-retry'));
-  expect(await screen.findByTestId('calendar-month-view')).toBeTruthy();
+  await screen.findByTestId('schedule-continuous-calendar');
+  expect(screen.queryByTestId('schedule-retry')).toBeNull();
   expect(screen.queryByTestId('calendar-connect')).toBeNull();
   expect(loadAppointments).toHaveBeenCalledTimes(2);
 });
@@ -190,14 +194,13 @@ test('keeps health sync setup in Settings and removes manual imports from Record
   await waitFor(() =>
     expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(1),
   );
-
   await selectTab('records');
-  expect(screen.getByTestId('records-new-recording')).toBeTruthy();
+  expect(screen.queryByTestId('records-new-recording')).toBeNull();
+  expect(screen.getByTestId('records-open-saved-recordings')).toBeTruthy();
   expect(screen.getByTestId('records-open-health-library')).toBeTruthy();
   expect(screen.queryByTestId('records-health-import')).toBeNull();
   expect(screen.queryByTestId('records-open-common-observations')).toBeNull();
   expect(screen.queryByTestId('records-open-blood-pressure')).toBeNull();
-
   await selectTab('settings');
   await fireEvent.press(screen.getByTestId('settings-open-health-data'));
   expect(await screen.findByTestId('health-data-title')).toBeTruthy();

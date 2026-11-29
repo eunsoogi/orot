@@ -1,6 +1,9 @@
 import { ConversationA2UITemporaryDateTime } from './ConversationA2UITemporaryDateTime';
 import { ConversationA2UIComposedChoice } from './ConversationA2UIComposedChoice';
-import type { ConversationA2UITabSelections } from './conversationA2UITabSelectionLifetime';
+import {
+  isConversationA2UITabSliderValue,
+  type ConversationA2UITabSelections,
+} from './conversationA2UITabSelectionLifetime';
 import Slider from '@react-native-community/slider';
 import {
   createContext,
@@ -106,9 +109,13 @@ function MountedControl({
     () => tabSelections?.read(control) === true,
   );
   const [text, setText] = useState('');
-  const [range, setRange] = useState(
-    control.kind === 'slider' ? control.min : 0,
-  );
+  const [range, setRange] = useState(() => {
+    if (control.kind !== 'slider') return 0;
+    const retained = tabSelections?.read(control);
+    return isConversationA2UITabSliderValue(control, retained)
+      ? retained
+      : control.min;
+  });
   return (
     <View style={styles.control}>
       <AppText allowFontScaling>{control.label}</AppText>
@@ -178,12 +185,13 @@ function MountedControl({
           style={styles.slider}
           onValueChange={next => {
             if (
-              current() &&
-              Number.isFinite(next) &&
-              next >= control.min &&
-              next <= control.max
+              !owns() ||
+              tabSelections?.isRetired() ||
+              !isConversationA2UITabSliderValue(control, next)
             )
-              setRange(next);
+              return;
+            tabSelections?.write(control, next);
+            setRange(next);
           }}
         />
       ) : (

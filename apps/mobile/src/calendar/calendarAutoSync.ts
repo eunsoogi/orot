@@ -1,4 +1,9 @@
 import { AppState } from 'react-native';
+import { calendarEventsEqual } from './calendarSnapshot';
+import {
+  createScheduleUpcomingAuthority,
+  type ScheduleUpcomingAuthority,
+} from './scheduleUpcomingAuthority';
 import type {
   CalendarAccessState,
   CalendarBridge,
@@ -13,6 +18,7 @@ export interface CalendarAutoSyncState {
   readonly loading: boolean;
   readonly error: boolean;
   readonly updatedAt: string | null;
+  readonly timelineAuthority?: ScheduleUpcomingAuthority;
 }
 
 export const emptyCalendarAutoSyncState: CalendarAutoSyncState = {
@@ -29,17 +35,29 @@ export const emptyCalendarAutoSyncState: CalendarAutoSyncState = {
  * Settings and explicit classification actions remain the only permission request paths.
  */
 export class CalendarAutoSyncController {
-  private snapshot: CalendarAutoSyncState = emptyCalendarAutoSyncState;
+  private readonly timelineAuthority: ReturnType<
+    typeof createScheduleUpcomingAuthority
+  >;
+  private snapshot: CalendarAutoSyncState;
   private readonly listeners = new Set<() => void>();
   private started = false;
   private previousAppState: string | null | undefined = AppState.currentState;
   private eventSubscription: { remove: () => void } | undefined;
   private appStateSubscription: { remove: () => void } | undefined;
   private refreshIntent = 0;
+  private preservation: ReturnType<ScheduleUpcomingAuthority['getSnapshot']> =
+    null;
+  private accessRequests = 0;
   private refreshAgain = false;
   private inFlight: Promise<void> | null = null;
 
-  constructor(private readonly bridge: CalendarBridge) {}
+  constructor(private readonly bridge: CalendarBridge) {
+    this.timelineAuthority = createScheduleUpcomingAuthority(bridge);
+    this.snapshot = {
+      ...emptyCalendarAutoSyncState,
+      timelineAuthority: this.timelineAuthority,
+    };
+  }
 
   readonly getSnapshot = (): CalendarAutoSyncState => this.snapshot;
 
@@ -64,7 +82,11 @@ export class CalendarAutoSyncController {
           this.previousAppState === 'inactive') &&
         state === 'active';
       this.previousAppState = state;
-      if (returnedToForeground) this.refresh();
+      if (
+        returnedToForeground ||
+        (state === 'active' && this.timelineAuthority.getSnapshot() === null)
+      )
+        this.enqueueRefresh(this.timelineAuthority.getSnapshot());
     });
     return this.refresh();
   };
@@ -72,6 +94,7 @@ export class CalendarAutoSyncController {
   readonly stop = (): void => {
     if (!this.started) return;
     this.started = false;
+    this.timelineAuthority.invalidate();
     this.eventSubscription?.remove();
     this.appStateSubscription?.remove();
     this.eventSubscription = undefined;
@@ -82,7 +105,13 @@ export class CalendarAutoSyncController {
   /**
    * Serializes event-change and foreground reads, discarding a snapshot when a newer trigger arrived.
    */
-  readonly refresh = (): Promise<void> => {
+  readonly refresh = (): Promise<void> => this.enqueueRefresh(null);
+
+  private enqueueRefresh(
+    park: ReturnType<ScheduleUpcomingAuthority['getSnapshot']>,
+  ): Promise<void> {
+    this.preservation = park;
+    if (!park) this.timelineAuthority.invalidate();
     const listUpcomingEvents = this.bridge.listUpcomingEvents;
     if (!this.started || !listUpcomingEvents) {
       return Promise.resolve();
@@ -97,6 +126,8 @@ export class CalendarAutoSyncController {
       do {
         this.refreshAgain = false;
         const queryIntent = this.refreshIntent;
+        const parkedReceipt = this.preservation;
+        const previousEvents = this.snapshot.events;
         this.update({ ...this.snapshot, loading: true, error: false });
         try {
           const result = await listUpcomingEvents();
@@ -112,9 +143,29 @@ export class CalendarAutoSyncController {
               error: false,
               updatedAt: new Date().toISOString(),
             });
+            if (
+              this.started &&
+              queryIntent === this.refreshIntent &&
+              this.accessRequests === 0
+            ) {
+              const retained =
+                result.access === 'fullAccess' &&
+                parkedReceipt &&
+                parkedReceipt === this.timelineAuthority.getSnapshot() &&
+                previousEvents.length === result.events.length &&
+                previousEvents.every((event, index) =>
+                  calendarEventsEqual(event, result.events[index]),
+                );
+              if (!retained) {
+                this.timelineAuthority.invalidate();
+                if (this.previousAppState === 'active')
+                  this.timelineAuthority.admit(queryIntent, result);
+              }
+            }
           }
         } catch {
           if (this.started && queryIntent === this.refreshIntent) {
+            this.timelineAuthority.invalidate();
             this.update({ ...this.snapshot, loading: false, error: true });
           }
         }
@@ -128,21 +179,28 @@ export class CalendarAutoSyncController {
       // A trigger can arrive after the loop condition but before this promise settles.
       if (this.refreshAgain && this.started) {
         this.refreshAgain = false;
-        this.refresh();
+        this.enqueueRefresh(this.preservation);
       }
     });
     this.inFlight = currentPromise;
     return currentPromise;
-  };
+  }
 
   /** Requests access only in response to a Settings action, then reads after the system reply. */
   readonly requestAccess = async (): Promise<CalendarAccessState | null> => {
+    this.timelineAuthority.invalidate();
+    this.refreshIntent += 1;
     if (!this.bridge.requestEventAccess) {
       this.update({ ...this.snapshot, loading: false, error: true });
       return null;
     }
+    this.accessRequests += 1;
     try {
-      const access = await this.bridge.requestEventAccess();
+      const access = await Promise.resolve()
+        .then(() => this.bridge.requestEventAccess!())
+        .finally(() => {
+          this.accessRequests -= 1;
+        });
       this.update({
         ...this.snapshot,
         access,

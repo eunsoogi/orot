@@ -4,12 +4,23 @@ import UIKit
 /// A material-only backing keeps React's text input, focus and actions in their own hierarchy.
 /// It never consumes touches or becomes an accessibility element.
 final class ComposerGlassSurfaceView: UIVisualEffectView {
-    init() {
+    private let maximumCornerRadius: CGFloat?
+    private let scheduleMask = UIView()
+    @objc var rectangularMaterial = false {
+        didSet {
+            updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
+            setNeedsLayout()
+        }
+    }
+
+    init(maximumCornerRadius: CGFloat? = 28) {
+        self.maximumCornerRadius = maximumCornerRadius
         super.init(effect: nil)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         layer.cornerCurve = .continuous
         clipsToBounds = true
+        scheduleMask.backgroundColor = UIColor.black.withAlphaComponent(0.82)
         updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
         NotificationCenter.default.addObserver(self, selector: #selector(reduceTransparencyPreferenceChanged),
                                                name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
@@ -24,7 +35,8 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     override func layoutSubviews() {
         super.layoutSubviews()
         // Multiline input grows vertically while keeping the same rounded capsule ends.
-        layer.cornerRadius = min(28, bounds.height / 2)
+        layer.cornerRadius = rectangularMaterial ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
+        updateScheduleMask()
     }
 
     deinit {
@@ -34,17 +46,38 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     /// Reduced Transparency replaces translucent effects with a dynamic, opaque system surface.
     func updateMaterial(reduceTransparencyEnabled: Bool) {
         guard !reduceTransparencyEnabled else {
+            mask = nil
             effect = nil
             backgroundColor = .secondarySystemBackground
             return
         }
 
         backgroundColor = .clear
-        if #available(iOS 26.0, *) {
+        if rectangularMaterial {
+            effect = UIBlurEffect(style: .systemUltraThinMaterial)
+        } else if #available(iOS 26.0, *) {
             effect = UIGlassEffect(style: .regular)
         } else {
             effect = UIBlurEffect(style: .systemMaterial)
         }
+        updateScheduleMask()
+    }
+
+    /// Adjust only the backdrop coverage, not the blur material or the labels above it.
+    private func updateScheduleMask() {
+        guard rectangularMaterial, effect is UIBlurEffect, !bounds.isEmpty else {
+            if mask != nil {
+                mask = nil
+            }
+            return
+        }
+
+        // UIKit copies a mask onto its internal effect views. Reinstall it after size changes;
+        // changing the effect view's alpha instead would break live backdrop compositing.
+        let frame = CGRect(origin: .zero, size: bounds.size)
+        guard mask == nil || scheduleMask.frame != frame else { return }
+        scheduleMask.frame = frame
+        mask = scheduleMask
     }
 
     /// Applies accessibility changes after UIKit broadcasts a Reduce Transparency setting update.

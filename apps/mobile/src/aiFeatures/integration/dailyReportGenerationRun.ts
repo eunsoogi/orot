@@ -26,6 +26,14 @@ export async function generateDailyReportWithCalendar(
   calendar: Extract<DailyReportCalendarResult, { status: 'ready' }>,
   external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
   providerSelection = () => selectDailyReportProvider(input, request),
+  readInitial = (_selected: Awaited<ReturnType<typeof providerSelection>>) =>
+    reportData.observeInitialDailyReportSnapshot(request.signal, () =>
+      input.data.readDailyReportSnapshot!(
+        calendar.context,
+        request.scope,
+        request.signal,
+      ),
+    ),
 ) {
   const fail = (code: DailyReportFailureCode) => {
     if (!input.deadlineContext.timedOut)
@@ -53,15 +61,7 @@ export async function generateDailyReportWithCalendar(
   input.deadlineContext.stage = 'source_read';
   providerDiagnostic('daily_report', 'data', 'started');
   try {
-    snapshot = await reportData.observeInitialDailyReportSnapshot(
-      request.signal,
-      () =>
-        input.data.readDailyReportSnapshot!(
-          calendar.context,
-          request.scope,
-          request.signal,
-        ),
-    );
+    snapshot = await readInitial(selected);
     if (!snapshot.values.length) {
       providerDiagnostic('daily_report', 'data', 'unavailable');
       return fail('source_unavailable');

@@ -74,21 +74,33 @@ it('does not present a static catalog or credentials and refreshes only explicit
   const local = within(view.getByTestId('voice-model-group-local'));
   const api = within(view.getByTestId('voice-model-group-openai-api'));
   expect(local.getByTestId('voice-model-apple-system-speech')).toBeTruthy();
+  expect(local.getByText('Apple 시스템 음성')).toBeTruthy();
+  expect(view.queryByText('apple-system-speech')).toBeNull();
   expect(local.queryByText('기기 안에서 처리')).toBeNull();
+  const pcc = within(view.getByTestId('provider-option-0'));
+  expect(pcc.getByText('Apple Intelligence')).toBeTruthy();
+  expect(view.queryByText('apple-private-cloud-compute-default')).toBeNull();
+  expect(pcc.getByText('Private Cloud Compute에서 처리')).toBeTruthy();
+  expect(view.getByTestId('provider-option-0')).toBeDisabled();
   expect(local.queryByTestId('voice-model-gpt-live-1.1')).toBeNull();
-  expect(api.getByTestId('voice-model-gpt-live-1.1')).toBeTruthy();
+  expect(api.getByText('GPT-Live-1.1')).toBeTruthy();
+  expect(api.getAllByText('gpt-live-1.1')).toHaveLength(1);
+  expect(api.getByText('GPT-6 Luna')).toBeTruthy();
+  expect(api.getAllByText('gpt-6-luna')).toHaveLength(1);
   expect(api.queryByTestId('voice-model-apple-system-speech')).toBeNull();
   expect(view.queryByTestId('voice-model-gpt-text')).toBeNull();
   expect(view.queryByTestId('voice-model-gpt-realtime-2.1')).toBeNull();
   await fireEvent.press(view.getByTestId('voice-model-gpt-live-1.1'));
-  expect(view.getByTestId('voice-current-model')).toHaveTextContent(
-    /선택한 AI.*OpenAI API - GPT-Live-1.1/s,
+  expect(view.queryByTestId('voice-current-model')).toBeNull();
+  expect(view.getByTestId('voice-model-gpt-live-1.1')).toHaveProp(
+    'accessibilityState',
+    expect.objectContaining({ selected: true }),
   );
   expect(view.queryByText(/자동 전환하지 않아요/)).toBeNull();
   expect(view.getByTestId('voice-settings-save')).toBeDisabled();
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
 });
-it('marks retained results stale and disables API selection after a failed refresh', async () => {
+it('retains disabled results and refresh errors without repeating cached refresh instructions', async () => {
   const view = await render(<VoiceSettingsPanel />);
   await waitForRefreshEnabled(view);
   await fireEvent.press(view.getByTestId('voice-model-refresh'));
@@ -102,8 +114,10 @@ it('marks retained results stale and disables API selection after a failed refre
   await waitFor(() =>
     expect(view.getByText(/API 인증 또는 모델 접근/)).toBeTruthy(),
   );
-  expect(view.queryByTestId('openai-voice-pair-form')).toBeNull();
-  expect(view.queryByTestId('voice-model-gpt-live-1.1')).toBeNull();
+  expect(view.getByTestId('openai-voice-pair-form')).toBeTruthy();
+  expect(view.getByTestId('voice-model-gpt-live-1.1')).toBeDisabled();
+  expect(view.getByTestId('voice-model-refresh')).toBeEnabled();
+  expect(view.queryByText(/최신 목록이 아니므로 새로고침/)).toBeNull();
 });
 it('preserves unavailable saved selection and never silently substitutes local', async () => {
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
@@ -115,12 +129,12 @@ it('preserves unavailable saved selection and never silently substitutes local',
     .mocked(voiceSettingsStore.accountStatus)
     .mockResolvedValue({ connected: false, revision: 1 });
   const view = await render(<VoiceSettingsPanel />);
-  expect(await view.findByTestId('voice-current-model')).toHaveTextContent(
-    /OpenAI API - 모델 이름을 확인할 수 없어요\./,
+  await waitFor(() =>
+    expect(view.getAllByTestId(/^voice-model-group-/)[0]?.props.testID).toBe(
+      'voice-model-group-openai-api',
+    ),
   );
-  expect(view.getAllByTestId(/^voice-(current|model-group-local)/)[0]).toBe(
-    view.getByTestId('voice-current-model-card'),
-  );
+  expect(view.queryByTestId('voice-current-model')).toBeNull();
   expect(
     view.getByTestId('voice-settings-save').props.accessibilityState.disabled,
   ).toBe(true);

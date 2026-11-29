@@ -27,6 +27,7 @@ import {
   saveReviewedVisitQuestionMemory,
 } from './persistenceRecords';
 import { assertHealthPeriodCurrent } from '../../storage/healthPeriodDependencies';
+import { notifyReviewedQuestionCommit } from './reviewedQuestionCommits';
 import { appendVisitQuestionPeriod } from '../../storage/visitQuestionPeriods';
 
 export interface SaveReviewedVisitQuestionsInput {
@@ -230,6 +231,7 @@ export async function saveReviewedVisitQuestions(
     }
     return { appointment, questions: reviewed };
   });
+  notifyReviewedQuestionCommit(input.appointmentId);
 
   // A restored legacy row has no verifiable source location; do not promote it
   // into freshly reviewed memory as though its original evidence were current.

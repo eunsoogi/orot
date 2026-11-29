@@ -1,3 +1,7 @@
+import {
+  approvedAuthoredContextualOpening,
+  type AuthoredContextualOpeningProof,
+} from '../../ragConversation/contextualOpeningApproval';
 import { reportOpening } from './openingObservation';
 import type { Feature } from '../../providers/diagnosticTypes';
 import { evidenceConsentScope } from './evidenceConsentScope';
@@ -28,6 +32,7 @@ export function startContextualConversationOpening(input: {
   isEvidenceCurrent?: () => Promise<boolean>;
   diagnosticFeature?: Feature;
   allowA2UIPresentation?: boolean;
+  authoredContext?: AuthoredContextualOpeningProof;
 }) {
   const controller = new AbortController();
   const stop = () => controller.abort();
@@ -83,14 +88,20 @@ export function startContextualConversationOpening(input: {
       const opening = { callId: id, text };
       const deliver = input.observer.onReviewedOpening;
       if (deliver) {
+        const display = {
+          ...opening,
+          ...(presentation ? { presentation } : {}),
+        };
+        // This producer passes only the current authored input into the
+        // prompt-only runner and its independent review. Neither app history nor
+        // evidence/tools enter these payloads. The provider is not provenance.
+        const approved = input.authoredContext
+          ? approvedAuthoredContextualOpening(display, input.authoredContext)
+          : display;
         const outcome = await deliverReviewedOpening(
           controller,
           deliverBy - Date.now(),
-          () =>
-            deliver(
-              { ...opening, ...(presentation ? { presentation } : {}) },
-              controller.signal,
-            ),
+          () => deliver(approved, controller.signal),
         );
         reportOpening('opening_delivery', outcome, input.diagnosticFeature);
       } else {
@@ -166,7 +177,34 @@ export function startRagConversationOpening(
   signal: AbortSignal,
   isEvidenceCurrent?: () => Promise<boolean>,
   allowA2UIPresentation = false,
+  ordinaryComposer = false,
 ) {
+  const requestId = observer?.retentionRequestId;
+  const lease = observer?.retentionSession;
+  const expected = observer?.expectedConversationModel;
+  const authoredContext =
+    ordinaryComposer &&
+    observer?.inputOrigin === 'composer' &&
+    requestId &&
+    lease &&
+    !observer.photoInput &&
+    !observer.selectedRecordingTranscript &&
+    !observer.expectedVoiceSelection &&
+    !observer.protectedLocalInput &&
+    !isEvidenceCurrent
+      ? {
+          input: request,
+          requestId,
+          sessionId: lease.id,
+          sessionVersion: lease.version,
+          current: () =>
+            !signal.aborted &&
+            (!expected ||
+              (expected.providerId === selected.selection.providerId &&
+                expected.modelId === selected.selection.modelId &&
+                expected.isCurrent?.() !== false)),
+        }
+      : undefined;
   return startContextualConversationOpening({
     selected,
     request,
@@ -175,6 +213,7 @@ export function startRagConversationOpening(
     signal,
     isEvidenceCurrent,
     allowA2UIPresentation,
+    authoredContext,
     consentScope: evidenceConsentScope({
       purpose: 'record_conversation',
       generatedArtifacts: false,

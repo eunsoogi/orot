@@ -69,11 +69,14 @@ test('routes recording from Records through the shared back button', async () =>
   await renderApp();
 
   await openRecords();
-  await fireEvent.press(screen.getByTestId('records-new-recording'));
+  await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
+  await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
   expect(screen.getByTestId('navigation-back')).toBeTruthy();
   expect(screen.queryByTestId('recording-back')).toBeNull();
   await waitForNavigationBackEnabled();
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(await screen.findByTestId('recording-library-panel')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });

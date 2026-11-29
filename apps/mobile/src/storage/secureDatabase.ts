@@ -11,7 +11,6 @@ import {
   getGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
-import { NativeModules } from 'react-native';
 import {
   createAppointmentRepository,
   openEncryptedStorage,
@@ -28,31 +27,17 @@ import {
   isDatabaseKeyBackupEligible,
   migrateDatabaseKeyForBackup,
 } from '../backup/nativeBackupMigration';
-import { formatStorageOpenDiagnostic } from './storageDiagnostics';
+import { reportSecureDatabaseOpenFailure } from './secureDatabaseOpenDiagnostics';
+import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
-
-import { bindTranscriptCorrectionVisibility } from './transcriptCorrectionVisibility';
+import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
 const DATABASE_NAME = 'orot-secure.db';
 const KEYCHAIN_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
 const KEYCHAIN_ACCOUNT = 'database';
 const INITIALIZATION_SERVICE = 'com.orot.mobile.database-initialization.v1';
 const INITIALIZATION_ACCOUNT = 'state';
-
-function shouldLogStorageDiagnostics(): boolean {
-  const settingsManager = (
-    NativeModules as unknown as {
-      SettingsManager?: {
-        settings?: Record<string, unknown>;
-        getConstants?: () => { settings?: Record<string, unknown> };
-      };
-    }
-  ).SettingsManager;
-  const settings =
-    settingsManager?.settings ?? settingsManager?.getConstants?.().settings;
-  return settings?.OROT_STORAGE_DIAGNOSTICS === 'enabled';
-}
 
 const keyStore = {
   async getSecret() {
@@ -105,7 +90,6 @@ function fillSecureRandomBytes(target: Uint8Array): void {
 
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
-
 export function openLocalStorage(): Promise<RecordRepository> {
   if (!isSQLCipher()) {
     return Promise.reject(
@@ -113,6 +97,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
     );
   }
   if (!opening) {
+    let initializedOwner: DB | undefined;
     opening = (async () => {
       // If eligibility migration fails, retain the existing key path so the current device can still read its database.
       try {
@@ -143,24 +128,28 @@ export function openLocalStorage(): Promise<RecordRepository> {
           return repositoryOwner;
         },
       });
-      // Install derived-period deletion guards before any caller receives a writer, including after restore.
       if (!repositoryOwner)
         throw new Error('The encrypted database is not open.');
-      const owner = repositoryOwner;
+      const owner = (initializedOwner = repositoryOwner);
       await owner.transaction(setupVisitQuestionPeriods);
-      // Upgrade retained-summary deletion guards before any repository can remove a source.
       await createSymptomSummaryStorage(owner).list();
-      return bindTranscriptCorrectionVisibility(records, owner);
-    })().catch(error => {
-      // The smoke probe opts in so a storage failure is diagnosable without exposing details in normal app launches.
-      if (shouldLogStorageDiagnostics()) {
-        console.error(
-          'Encrypted storage open failed:',
-          formatStorageOpenDiagnostic(error),
-        );
+      return bindProtectedLocalRepositories(
+        records,
+        owner,
+        () => database === owner,
+      );
+    })().catch(async error => {
+      reportSecureDatabaseOpenFailure(error);
+      database = null;
+      if (initializedOwner) {
+        // No caller may open a successor while retirement is pending or failed.
+        try {
+          await initializedOwner.closeAsync();
+        } catch {
+          throw error;
+        }
       }
       opening = null;
-      database = null;
       throw error;
     });
   }
@@ -192,7 +181,8 @@ export function isCurrentLocalAgentMemoryDatabase(owner: SqlDatabase): boolean {
 export async function openLocalAppointmentRepository(): Promise<AppointmentRepository> {
   const records = await openLocalStorage();
   if (!database) throw new Error('The encrypted database is not open.');
-  return createAppointmentRepository(records, database);
+  const repository = createAppointmentRepository(records, database);
+  return withAppointmentChangeEvents(repository);
 }
 export async function hasDatabaseKey(): Promise<boolean> {
   return (await keyStore.getSecret()) !== null;

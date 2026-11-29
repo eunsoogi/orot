@@ -15,6 +15,7 @@ export type RecordingDeleteNotice = 'error' | 'cleanup-pending' | null;
 
 export interface RecordingLibraryPanelProps {
   readonly service: RecordingLibraryService;
+  readonly onShareRecording?: (sourceId: string) => void;
   readonly onNewRecording?: () => void;
   readonly onOpenRecording?: (
     summary: RecordingLibrarySummary,
@@ -24,7 +25,6 @@ export interface RecordingLibraryPanelProps {
   readonly automaticTranscription?: AutomaticTranscriptionSnapshot | null;
   readonly fallbackExportSourceId?: string | null;
   readonly refreshKey?: string | null;
-  readonly selectedSummarySourceId?: string | null;
   readonly onSourceDeleted?: (sourceId: string) => void;
   readonly actionsDisabled?: boolean;
   readonly onBusyChange?: (busy: boolean) => void;

@@ -104,6 +104,8 @@ export function bindChatGPTPlanPageDispatch(input: {
     r.consentScope.dataCategories[0] === 'selected_recording_transcript' &&
     r.allowedScope.sourceKinds.length === 1 &&
     r.allowedScope.sourceKinds[0] === 'personal_record' &&
+    // The positional whole-page wire cannot enforce a narrower time grant.
+    r.allowedScope.timeRange === undefined &&
     r.allowedScope.sourceIds?.length === 1 &&
     r.allowedScope.sourceIds[0] === source;
   const current = (r: OutboundProcessingRequest): boolean => {
@@ -191,7 +193,15 @@ export function bindChatGPTPlanPageDispatch(input: {
           prepared.cancel();
           return unavailable();
         }
-        const call = prepared.admitAndSubmit();
+        let call: Submission | null;
+        try {
+          call = prepared.admitAndSubmit();
+        } catch {
+          // Retirement is independent of whether a throwing native arm
+          // managed to claim the ticket. The page must never be retried.
+          prepared.cancel();
+          return unavailable();
+        }
         if (!call) {
           prepared.cancel();
           return unavailable();

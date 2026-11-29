@@ -14,7 +14,8 @@ final class HealthImportUITests: OrotFailFastTestCase {
         launch(app, scenario: "blood-pressure-visual")
 
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        XCTAssertTrue(node(app, "records-new-recording").exists)
+        XCTAssertFalse(node(app, "records-new-recording").exists)
+        XCTAssertTrue(node(app, "records-open-saved-recordings").exists)
         XCTAssertTrue(node(app, "records-open-health-library").exists)
         XCTAssertFalse(node(app, "records-health-import").exists)
         XCTAssertFalse(node(app, "records-open-blood-pressure").exists)

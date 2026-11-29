@@ -87,7 +87,7 @@ test('reports a saved-report lookup failure separately from a failed save', asyn
     await prepareReportDatabase(connection.database);
     const database = failTransactionQuery(
       connection.database,
-      query => query.includes('SELECT active_run_id, revision, deleted'),
+      query => query.includes('FROM daily_report_heads'),
       'private lookup detail',
     );
     expect(await reportService(database, model)(reportRequest())).toEqual({

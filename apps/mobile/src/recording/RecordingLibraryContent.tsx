@@ -1,10 +1,9 @@
 import { VerticalPageSections as AdaptiveColumns } from '../layout/VerticalPageSections';
 import RecordingLibraryList from './RecordingLibraryList';
-import RecordingLibrarySelectionSummary from './RecordingLibrarySelectionSummary';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
 import type { RecordingSourceRecord } from './recordingTypes';
 
-/** Keeps loading, empty, and selected content within measured native usable regions. */
+/** Keeps loading, empty, and list content within measured native usable regions. */
 export default function RecordingLibraryContent({
   disabled,
   loadError,
@@ -13,8 +12,8 @@ export default function RecordingLibraryContent({
   onNewRecording,
   onOpen,
   onRetry,
+  onShare,
   recordings,
-  selectionSummary,
 }: {
   readonly disabled: boolean;
   readonly loadError: boolean;
@@ -22,9 +21,9 @@ export default function RecordingLibraryContent({
   readonly onDelete: (source: RecordingSourceRecord) => void;
   readonly onNewRecording?: () => void;
   readonly onOpen: (id: string, autoPlay?: boolean) => void;
+  readonly onShare?: (id: string) => void;
   readonly onRetry: () => void;
   readonly recordings: readonly RecordingLibrarySummary[];
-  readonly selectionSummary?: RecordingLibrarySummary;
 }) {
   const list = (
     <RecordingLibraryList
@@ -35,19 +34,10 @@ export default function RecordingLibraryContent({
       disabled={disabled}
       onOpen={onOpen}
       onRetry={onRetry}
+      onShare={onShare}
       onDelete={onDelete}
     />
   );
 
-  return (
-    <AdaptiveColumns
-      primary={list}
-      secondary={
-        selectionSummary ? (
-          <RecordingLibrarySelectionSummary summary={selectionSummary} />
-        ) : undefined
-      }
-      testID="saved-recordings-layout"
-    />
-  );
+  return <AdaptiveColumns primary={list} testID="saved-recordings-layout" />;
 }

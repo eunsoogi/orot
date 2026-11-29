@@ -1,6 +1,8 @@
+import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import {
   createOverviewWorkoutForeground,
   confirmProtection,
+  createOverviewWorkoutTaskSlot,
   type OverviewWorkoutReadOwner,
 } from './overviewWorkoutForeground';
 import { useLayoutEffect, useState } from 'react';
@@ -10,47 +12,48 @@ import {
 } from './overviewWorkoutSelectionAdmission';
 import { createRecordRepository } from '@orot/storage';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { subscribeWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
-import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
+import {
+  subscribeOverviewWorkoutSources,
+  type OverviewHeartSourceLifecycle,
+} from './overviewHeartSourceLifecycle';
+import { bindAcceptedOverviewWorkoutDisplay } from './acceptedOverviewWorkoutDisplay';
+import * as workoutTrace from '../../healthkit/workoutReadDiagnostics';
 import { createWorkoutProtectionProbe } from '../../healthkit/workoutProtectionProbe';
 import {
   readOverviewWorkoutChoicePeriod,
   overviewWorkoutStorage,
 } from './readOverviewWorkoutChoicePeriod';
 import type { WorkoutChoiceReceipt } from './earlyWorkoutChoice';
-import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import {
-  canReacquireOverviewWorkoutSnapshot,
+  bindOverviewWorkoutReadScope,
+  recoverOverviewWorkoutSnapshot,
   overviewWorkoutReadWindow,
   overviewWorkoutCohortFence,
   type OverviewWorkoutRecovery,
 } from './overviewWorkoutSnapshotRecovery';
 import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../../storage/localDataClearEvents';
-import {
-  acquireIndependentReadEpoch,
+  acquireWorkoutReadEpoch,
+  hasPendingWorkoutMetadata,
   awaitIndependentReadSettlement,
 } from '../../storage/protectedReadEpoch';
 const unavailable = { status: 'unavailable' } as const;
 const loading = { status: 'loading' } as const;
-const trace = workoutReadDiagnostics('overview');
+type State = WorkoutPeriodResult | typeof loading;
+const trace = workoutTrace.workoutReadDiagnostics('overview');
 export function useOverviewWorkoutPeriodHeartRate(
   active: boolean,
   selectionEpoch?: number | null,
   startupWorkoutChoice?: WorkoutChoiceReceipt,
   selectionWitness?: string | null,
   readSavedSelection = false,
+  heartSources?: OverviewHeartSourceLifecycle,
 ) {
   const admission = useOverviewWorkoutSelectionAdmission(
     selectionEpoch,
     startupWorkoutChoice,
     selectionWitness,
   );
-  const [state, setState] = useState<WorkoutPeriodResult | typeof loading>(
-    unavailable,
-  );
+  const [state, setState] = useState<State>(unavailable);
   useLayoutEffect(() => {
     const native = active ? conversationExecutionNative() : null;
     if (!native?.bridgeAvailable) {
@@ -59,54 +62,43 @@ export function useOverviewWorkoutPeriodHeartRate(
       return;
     }
     const phase = () => native.currentPhase?.() ?? 'unknown';
-    let mounted = true;
-    let task: OverviewWorkoutReadOwner | undefined;
-    let boundary: ReturnType<typeof setTimeout> | undefined;
-    function dropTask(showUnavailable = true) {
-      const retired = task;
-      task = undefined;
-      retired?.foreground?.(false);
-      retired?.stopExpiry?.();
-      retired?.abort.abort();
-      retired?.epoch?.dispose();
-      if (mounted && showUnavailable)
-        setState(trace.settlement(unavailable, !!retired));
+    const slot = createOverviewWorkoutTaskSlot((retired, showUnavailable) => {
+      if (showUnavailable) setState(trace.settlement(unavailable, retired));
       else if (retired) trace.report('settlement', 'cancelled');
-    }
-    function retire(showUnavailable = true) {
-      clearTimeout(boundary);
-      boundary = undefined;
-      dropTask(showUnavailable);
-    }
-    const current = (target: OverviewWorkoutReadOwner) =>
-      mounted && task === target && !target.abort.signal.aborted;
+    });
+    const { current, retire, dropTask } = slot;
     const probe = createWorkoutProtectionProbe();
     const confirm = confirmProtection(current, phase, probe, native);
     async function start(
+      cause: workoutTrace.WorkoutReadCause,
       retryInterrupted = true,
       previous?: OverviewWorkoutRecovery,
     ) {
-      if (!mounted || task || phase() !== 'active' || !admission.mayStart())
+      if (
+        !slot.mounted ||
+        slot.owner ||
+        phase() !== 'active' ||
+        !admission.mayStart()
+      )
         return;
+      trace.started(cause);
       const startup = admission.startup();
-      const window = overviewWorkoutReadWindow(previous?.period);
-      const { period, currentWindow } = window;
+      const { period, currentWindow, delay } = overviewWorkoutReadWindow(
+        previous?.period,
+      );
       const cohortFence = overviewWorkoutCohortFence(previous?.cohort);
-      const target: OverviewWorkoutReadOwner = {
-        abort: new AbortController(),
-        receipt: startup,
-      };
-      task = target;
+      const abort = new AbortController();
+      const target: OverviewWorkoutReadOwner = { abort, receipt: startup };
+      slot.owner = target;
       target.stopExpiry = admission.expireProvisional(
         startup,
         () => current(target),
-        () => retirePending(),
+        retirePending,
       );
-      clearTimeout(boundary);
-      boundary = setTimeout(() => {
+      slot.scheduleBoundary(delay, () => {
         retire();
-        start();
-      }, window.delay);
+        start('periodBoundary');
+      });
       setState(loading);
       try {
         if (!(await trace.observe('protection', () => confirm(target)))) return;
@@ -124,56 +116,67 @@ export function useOverviewWorkoutPeriodHeartRate(
           current(target) &&
           currentWindow() &&
           storage.isCurrentLocalAgentMemoryDatabase(database);
-        // A different writer can enter while the last settlement is being
-        // re-proved. An absent epoch is not a failed workout read: wait on
-        // that writer's own settlement without retiring this route owner.
         while (ownsScope()) {
-          target.epoch = acquireIndependentReadEpoch(database);
+          target.epoch = acquireWorkoutReadEpoch(database);
           if (target.epoch) break;
           if (!(await awaitWriter()) || !(await confirm(target)))
             return trace.report('epoch', 'failed');
         }
-        const admitted = () => ownsScope() && target.epoch?.current() === true;
-        target.usable = admitted;
-        let observedCohort: Parameters<typeof cohortFence.admit>[0] | undefined;
-        target.recover = async () => {
-          const cohort =
-            cohortFence.dispatched() ?? observedCohort ?? previous?.cohort;
-          if (target.recovering || !ownsScope()) return;
-          target.recovering = true;
-          setState(loading);
-          const replacement = await canReacquireOverviewWorkoutSnapshot(
-            target.epoch?.current(),
-            () => ownsScope() && /^(active|inactive)$/.test(phase()),
+        const admitted = bindOverviewWorkoutReadScope(
+          target,
+          ownsScope,
+          awaitWriter,
+        );
+        const repository = createRecordRepository(database);
+        const accepted =
+          heartSources &&
+          bindAcceptedOverviewWorkoutDisplay({
+            target,
+            database,
+            repository,
+            period,
+            ownsScope,
             awaitWriter,
-            () => confirm(target),
-          );
-          if (replacement) {
-            dropTask(false);
-            start(false, { database, period, cohort });
-          }
-        };
+            confirm: () => confirm(target),
+            admitted,
+            cohort: cohortFence.dispatched,
+          });
+        let observedCohort: Parameters<typeof cohortFence.admit>[0] | undefined;
+        target.recover = () =>
+          recoverOverviewWorkoutSnapshot(target, {
+            scope: () => ownsScope() && /^(active|inactive)$/.test(phase()),
+            awaitWriter,
+            confirm: () => confirm(target),
+            pending: () => setState(loading),
+            replace: () => {
+              const cohort =
+                cohortFence.dispatched() ?? observedCohort ?? previous?.cohort;
+              dropTask(false);
+              start('ownerRecheck', false, { database, period, cohort });
+            },
+          });
         if (!admitted()) {
           trace.report('epoch', 'cancelled');
           return await target.recover();
         }
         const { result, stale, nativeUnavailable } =
           await readOverviewWorkoutChoicePeriod(startup, period, {
-            repository: createRecordRepository(database),
+            repository,
+            observeSelection: accepted?.observeSelection,
             signal,
             current: admitted,
             confirm: () => confirm(target),
             readSavedSelection,
-            observeReadCohort: cohort => {
-              observedCohort = cohort;
-            },
+            waitForOwner: target.waitForOwner,
+            observeReadCohort: cohort => (observedCohort = cohort),
             admitNativeCohort: cohortFence.admit,
           });
         target.staleStartup = stale || (!!startup && !admitted());
         const usableResult = !!result && result.status !== 'unavailable';
-        while (usableResult && phase() === 'inactive') {
+        while (usableResult && phase() === 'inactive')
           if (!(await confirm(target))) return;
-        }
+        while (admitted() && hasPendingWorkoutMetadata(database))
+          if (!(await awaitWriter()) || !(await confirm(target))) return;
         if (!admitted()) {
           if (!nativeUnavailable) await target.recover();
           return;
@@ -188,20 +191,21 @@ export function useOverviewWorkoutPeriodHeartRate(
           setState(trace.settlement(result));
         } else if (retryInterrupted && target.interrupted) {
           dropTask(false);
-          start(false);
+          start('interruptedRetry', false);
         }
       } catch {
       } finally {
         if (current(target) && !target.settled) {
           dropTask(!target.staleStartup);
-          if (startup && admission.startup() !== startup) start(false);
+          if (startup && admission.startup() !== startup)
+            start('selectionChanged', false);
         }
       }
     }
     const unsubscribeProtection = native.subscribe(
       createOverviewWorkoutForeground({
         phase,
-        owner: () => task,
+        owner: () => slot.owner,
         confirm,
         current,
         retire,
@@ -212,37 +216,35 @@ export function useOverviewWorkoutPeriodHeartRate(
       }),
     );
     function onSourceChange() {
-      const replacing =
-        !!task && (phase() === 'active' || phase() === 'inactive');
-      retire(!replacing && !!task);
+      const replacing = !!slot.owner && /^(active|inactive)$/.test(phase());
+      retire(!replacing && !!slot.owner);
       if (replacing) setState(loading);
-      start();
+      start('sourceCommit');
     }
-    const unsubscribeImport = subscribeWorkoutImportCommitted(onSourceChange);
-    const unsubscribeClear = subscribeLocalDataClear(retire);
-    const unsubscribeDelete = subscribeLocalSourceDeletion(
-      readSavedSelection ? onSourceChange : () => retire(),
+    const unsubscribeSources = subscribeOverviewWorkoutSources(
+      heartSources,
+      readSavedSelection,
+      onSourceChange,
+      retire,
     );
-    const retirePending = () => {
+    function retirePending() {
       retire(false);
       setState(loading);
-    };
+    }
     const stopAdmission = admission.connect(() => {
-      if (!syncWorkoutChoiceAdoption(task, phase, admission)) retirePending();
-      start();
+      if (!syncWorkoutChoiceAdoption(slot.owner, phase, admission))
+        retirePending();
+      start('selectionChanged');
     });
     if (phase() !== 'active') admission.pause();
     if (phase() === 'inactive' || phase() === 'background') setState(loading);
-    start();
+    start('initial');
     return () => {
-      mounted = false;
       stopAdmission();
-      retire();
+      slot.close();
       unsubscribeProtection();
-      unsubscribeImport();
-      unsubscribeClear();
-      unsubscribeDelete();
+      unsubscribeSources();
     };
-  }, [active, admission, readSavedSelection]);
+  }, [active, admission, heartSources, readSavedSelection]);
   return active ? state : unavailable;
 }

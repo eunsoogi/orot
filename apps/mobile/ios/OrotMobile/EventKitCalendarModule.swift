@@ -88,6 +88,19 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         }
     }
 
+    @objc(listScheduleEventsInRange:toExclusive:sourceOwner:resolver:rejecter:)
+    public func listScheduleEventsInRange(_ from: String, toExclusive: String, sourceOwner: String,
+                                          resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock)
+    {
+        eventQueue.async {
+            guard let start = Self.parseTimestamp(from), let end = Self.parseTimestamp(toExclusive),
+                  end > start, end.timeIntervalSince(start) <= 32 * 86400,
+                  let data = ScheduleTimelineRangeReader.read(store: self.eventStore, owner: sourceOwner, start: start, end: end)
+            else { reject("schedule_calendar_source_unavailable", "Calendar source is not current.", nil); return }
+            resolve(data)
+        }
+    }
+
     @objc(requestAccessAndListUpcomingEvents:rejecter:)
     public func requestAccessAndListUpcomingEvents(
         _ resolve: @escaping RCTPromiseResolveBlock,

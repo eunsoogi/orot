@@ -7,6 +7,7 @@ import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import { useOverviewWorkoutPeriodHeartRate } from './useOverviewWorkoutPeriodHeartRate';
 
 import { useOverviewHeartFirstLayout } from './useOverviewHeartFirstLayout';
+import type { OverviewHeartSourceLifecycle } from './overviewHeartSourceLifecycle';
 
 /** Shows the period mean directly, weighted by actual associated quantities, not workouts. */
 export function OverviewWorkoutHeartRateCard({
@@ -18,6 +19,7 @@ export function OverviewWorkoutHeartRateCard({
   selectionEpoch,
   selectionWitness,
   startupWorkoutChoice,
+  heartSources,
 }: {
   readonly width: number | undefined;
   readonly active: boolean;
@@ -27,6 +29,7 @@ export function OverviewWorkoutHeartRateCard({
   readonly selectionEpoch?: number | null;
   readonly selectionWitness?: string | null;
   readonly startupWorkoutChoice?: WorkoutChoiceReceipt;
+  readonly heartSources?: OverviewHeartSourceLifecycle;
 }) {
   const state = useOverviewWorkoutPeriodHeartRate(
     active,
@@ -34,6 +37,7 @@ export function OverviewWorkoutHeartRateCard({
     startupWorkoutChoice,
     selectionWitness,
     readSavedSelection,
+    heartSources,
   );
   const onTextLayout = useOverviewHeartFirstLayout(
     'workout',
@@ -51,7 +55,7 @@ export function OverviewWorkoutHeartRateCard({
       <View style={embedded && embeddedStyles.readingLine}>
         <Text
           accessibilityRole="header"
-          style={embedded ? styles.cardTitle : styles.title}
+          style={embedded ? styles.widgetRowTitle : styles.title}
         >
           {t('healthRecords.workoutHeartRate.overviewTitle')}
         </Text>
@@ -85,9 +89,6 @@ export function OverviewWorkoutHeartRateCard({
                 : t('healthRecords.workoutHeartRate.periodUnavailable')}
         </Text>
       </View>
-      <Text style={embedded && styles.detail}>
-        {t('healthRecords.workoutHeartRate.periodLabel')}
-      </Text>
     </View>
   );
 }

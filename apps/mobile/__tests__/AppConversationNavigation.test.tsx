@@ -106,7 +106,8 @@ test('keeps recording under Records when leaving an conversation route', async (
   expect(screen.queryByTestId('navigation-home')).toBeNull();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await fireEvent.press(screen.getByTestId('navigation-tab-records'));
-  await fireEvent.press(screen.getByTestId('records-new-recording'));
+  await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
+  await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
 
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
   await waitFor(() =>

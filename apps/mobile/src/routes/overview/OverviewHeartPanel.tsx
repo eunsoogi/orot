@@ -2,6 +2,8 @@ import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { AppSymbol } from '../../layout/AppSymbol';
+import { OverviewReadingValue } from './OverviewReadingValue';
+import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import {
@@ -18,6 +20,7 @@ import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { overviewMetricStyles as overview } from './overviewMetricStyles';
 
 import { useOverviewHeartFirstLayout } from './useOverviewHeartFirstLayout';
+import type { OverviewHeartSourceLifecycle } from './overviewHeartSourceLifecycle';
 
 export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
@@ -69,48 +72,71 @@ function HeartReadingValue({
     ? formatOverviewMetricValue(metric, value.latest.value, value.unit)
     : unavailable(state);
 
+  // Keep the actual daily period and source available without adding extra visual rows.
+  const context =
+    value &&
+    [
+      title(metric),
+      amount,
+      value.latest.date,
+      t('chart.source', { source: value.source }),
+      ...(range && range.minimum !== range.maximum
+        ? [
+            t('overview.heartPanelRange', {
+              minimum: isHeartRateDisplayUnit(value.unit)
+                ? formatHeartRateBpm(range.minimum, false)
+                : formatOverviewMetricValue(metric, range.minimum, value.unit),
+              maximum: formatOverviewMetricValue(
+                metric,
+                range.maximum,
+                value.unit,
+              ),
+            }),
+          ]
+        : []),
+    ].join(', ');
+
   return (
     <View
       testID={`overview-metric-${metric}`}
       style={primary ? styles.featured : styles.subrow}
     >
       <View style={!primary && styles.readingLine}>
-        <Text style={overview.cardTitle}>{title(metric)}</Text>
-        <Text
-          onTextLayout={onTextLayout}
-          accessibilityLabel={
-            value
-              ? [amount, t('chart.source', { source: value.source })].join(', ')
-              : undefined
-          }
-          style={
-            value
-              ? primary
-                ? overview.heartNumber
-                : overview.heartSupportingNumber
-              : overview.detail
-          }
-        >
-          {amount}
-        </Text>
+        {!primary && (
+          <Text style={overview.widgetRowTitle}>{title(metric)}</Text>
+        )}
+        {!value && state === 'loading' ? (
+          <OverviewReadingSkeleton
+            metric={metric}
+            large={primary}
+            label={amount}
+          />
+        ) : (
+          <Text
+            onTextLayout={onTextLayout}
+            accessibilityLabel={context}
+            style={
+              value
+                ? primary
+                  ? overview.heartNumber
+                  : overview.heartSupportingNumber
+                : overview.detail
+            }
+          >
+            {primary && value ? (
+              <OverviewReadingValue formatted={amount} />
+            ) : (
+              amount
+            )}
+          </Text>
+        )}
       </View>
-      {value ? <Text style={overview.detail}>{value.latest.date}</Text> : null}
-      {value && range && range.minimum !== range.maximum ? (
-        <Text style={overview.detail}>
-          {t('overview.heartPanelRange', {
-            minimum: isHeartRateDisplayUnit(value.unit)
-              ? formatHeartRateBpm(range.minimum, false)
-              : formatOverviewMetricValue(metric, range.minimum, value.unit),
-            maximum: formatOverviewMetricValue(
-              metric,
-              range.maximum,
-              value.unit,
-            ),
-          })}
-        </Text>
-      ) : null}
     </View>
   );
+}
+
+function HeartPanelRule() {
+  return <View style={styles.rule} pointerEvents="none" />;
 }
 
 /** Each compact text reading keeps its own metric and original period; no charts or mixed sources. */
@@ -118,20 +144,28 @@ export function OverviewHeartPanel({
   width,
   metrics,
   state,
+  heartSources,
 }: {
   readonly width: number | '100%';
   readonly metrics: Partial<Record<HeartReading, OverviewMetricProjection>>;
   readonly state: State;
+  readonly heartSources?: OverviewHeartSourceLifecycle;
 }) {
   const focused = useIsFocused();
   return (
     <View
-      style={[overview.card, overview.gridCard, styles.panel, { width }]}
+      style={[
+        overview.card,
+        overview.widgetShell,
+        overview.gridCard,
+        styles.panel,
+        { width },
+      ]}
       testID="overview-heart-panel"
     >
       <View style={styles.heading}>
-        <AppSymbol name="heart" color={appColors.pink} />
-        <Text accessibilityRole="header" style={overview.title}>
+        <AppSymbol name="heart" color={appColors.secondary} />
+        <Text accessibilityRole="header" style={overview.widgetTitle}>
           {t('overview.heartPanel')}
         </Text>
       </View>
@@ -142,20 +176,24 @@ export function OverviewHeartPanel({
         state={state}
       />
       <View testID="overview-heart-subrows" style={styles.subrows}>
+        <HeartPanelRule />
         <HeartReadingValue
           metric="restingHeartRate"
           value={metrics.restingHeartRate}
           state={state}
         />
+        <HeartPanelRule />
         <HeartReadingValue
           metric="walkingHeartRate"
           value={metrics.walkingHeartRate}
           state={state}
         />
+        <HeartPanelRule />
         <OverviewWorkoutHeartRateCard
           width={undefined}
           active={focused}
           readSavedSelection
+          heartSources={heartSources}
           embedded
         />
       </View>
@@ -164,7 +202,7 @@ export function OverviewHeartPanel({
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 14 },
+  panel: { gap: 9 },
   heading: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -180,5 +218,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     columnGap: 8,
   },
-  subrows: { width: '100%', gap: 12 },
+  subrows: { width: '100%', gap: 7 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: appColors.border },
 });

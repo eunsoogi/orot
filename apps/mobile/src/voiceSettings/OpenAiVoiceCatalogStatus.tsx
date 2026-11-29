@@ -20,6 +20,8 @@ export function OpenAiVoiceCatalogStatus({
   const message = emptyTools
     ? t('modelSettings.liveResponsesCatalogEmpty')
     : catalog.message;
+  // Cached rows stay visible and disabled. Keep the explicit refresh button and
+  // its real progress/error messages, without a second refresh instruction.
   return message && message !== t('modelSettings.refreshAccountModels') ? (
     <Text accessibilityRole="status" style={[shared.secondary, styles.footer]}>
       {message}

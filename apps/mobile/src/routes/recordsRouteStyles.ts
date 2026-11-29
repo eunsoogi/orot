@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { hubSpacing } from '../layout/hubSpacing';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 
 export const recordsRouteStyles = StyleSheet.create({
@@ -11,13 +12,11 @@ export const recordsRouteStyles = StyleSheet.create({
     backgroundColor: appColors.background,
   },
   page: {
-    gap: hubSpacing.item,
-    paddingHorizontal: hubSpacing.horizontal,
-    paddingTop: hubSpacing.top,
+    gap: 22,
+    ...pageHeadingStyles.inset,
     // The route scroller already supplies the shared readable gap above navigation.
     paddingBottom: hubSpacing.bottom - NAVIGATION_CONTENT_GAP,
   },
-  pageAfterBanner: { paddingTop: hubSpacing.item },
   primaryPanel: { minWidth: 0, gap: hubSpacing.item },
   status: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
 });

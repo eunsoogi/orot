@@ -14,18 +14,35 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         }
     }
 
+    private var encounterProtectionGeneration = UUID()
+    private var encounterProtectionDenied = false
+
+    /// Local transcript review needs continuity, not a fresh Boolean after unlock.
+    func currentEncounterProtectionGeneration(in application: UIApplication) -> String? {
+        guard !encounterProtectionDenied, application.isProtectedDataAvailable,
+              application.applicationState == .active
+        else { return nil }
+        return encounterProtectionGeneration.uuidString.lowercased()
+    }
+
     func applicationProtectedDataWillBecomeUnavailable(_: UIApplication) {
+        // Retire before consulting any window or depending on a React listener.
+        encounterProtectionDenied = true
+        encounterProtectionGeneration = UUID()
         guard let window, let scene = window.windowScene,
               let delegate = scene.delegate as? SceneDelegate
         else { return }
         delegate.recordsSnapshotShield.protectionWillLock(in: window, scene: scene)
+        delegate.appointmentSnapshotShields.apply { $0.protectionWillLock(in: window, scene: scene) }
     }
 
     func applicationProtectedDataDidBecomeAvailable(_: UIApplication) {
+        encounterProtectionDenied = false
         guard let window, let scene = window.windowScene,
               let delegate = scene.delegate as? SceneDelegate
         else { return }
         delegate.recordsSnapshotShield.protectionDidUnlock(in: window, scene: scene)
+        delegate.appointmentSnapshotShields.apply { $0.protectionDidUnlock(in: window, scene: scene) }
     }
 
     var reactNativeDelegate: ReactNativeDelegate?
@@ -74,6 +91,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     let recordsSnapshotShield = RecordsSnapshotShield()
+    let appointmentSnapshotShields = AppointmentSnapshotShields()
+    private var foregroundDiagnosticEpoch: UUID?
 
     #if OROT_TESTS
         /// The test probe observes current scene geometry without changing production orientation policy.
@@ -85,30 +104,74 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     #endif
 
     func sceneWillResignActive(_ scene: UIScene) {
+        foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
+        foregroundDiagnosticEpoch = nil
         if let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.disconnect(windowScene)
+            appointmentSnapshotShields.apply { $0.disconnect(windowScene) }
         }
     }
 
     private func concealRecords(in scene: UIScene) {
         guard let window, let windowScene = scene as? UIWindowScene else { return }
         recordsSnapshotShield.sceneSuspended(in: window, scene: windowScene)
+        appointmentSnapshotShields.apply { $0.sceneSuspended(in: window, scene: windowScene) }
     }
 
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
+        if NativeForegroundDiagnostics.enabled {
+            NativeForegroundDiagnostics.observe(.active, window: window, scene: scene)
+            let epoch = UUID()
+            foregroundDiagnosticEpoch = epoch
+            // Neither pass forces layout or represents a presented frame.
+            DispatchQueue.main.async { [weak self, weak window = self.window, weak scene] in
+                guard let self else {
+                    NativeForegroundDiagnostics.skipped(.nextMainTurn, reason: .missingOrReplaced)
+                    return
+                }
+                observeForeground(.nextMainTurn, epoch: epoch, window: window, scene: scene)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(250)) { [weak self, weak window = self.window, weak scene] in
+                guard let self else {
+                    NativeForegroundDiagnostics.skipped(.later, reason: .missingOrReplaced)
+                    return
+                }
+                observeForeground(.later, epoch: epoch, window: window, scene: scene)
+            }
+            recordsSnapshotShield.diagnoseCover(.foreground)
+            appointmentSnapshotShields.apply { $0.diagnoseCover(.foreground) }
+        }
         if let window, let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.sceneResumed(in: window, scene: windowScene)
+            appointmentSnapshotShields.apply { $0.sceneResumed(in: window, scene: windowScene) }
         }
         Task { _ = await DailyReminderNotifications.shared.reconcile() }
+    }
+
+    private func observeForeground(_ phase: NativeForegroundDiagnostics.Phase, epoch: UUID, window: UIWindow?, scene: UIScene?) {
+        guard epoch == foregroundDiagnosticEpoch else {
+            NativeForegroundDiagnostics.skipped(phase, reason: .inactiveOrReplaced)
+            return
+        }
+        guard let window, let scene, self.window === window, window.windowScene === scene else {
+            NativeForegroundDiagnostics.skipped(phase, reason: .missingOrReplaced)
+            return
+        }
+        guard scene.activationState == .foregroundActive else {
+            NativeForegroundDiagnostics.skipped(phase, reason: .inactiveOrReplaced)
+            return
+        }
+        NativeForegroundDiagnostics.observe(phase, window: window, scene: scene)
     }
 
     func scene(
@@ -138,6 +201,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #else
             window = UIWindow(windowScene: windowScene)
         #endif
+        // Resolve the app-only preference before the first React or UIKit surface is visible.
+        window.overrideUserInterfaceStyle = switch UserDefaults.standard.string(forKey: "orot.app.display-mode.v1") {
+        case "light":
+            .light
+        case "dark":
+            .dark
+        default:
+            .unspecified
+        }
         self.window = window
         appDelegate.window = window
 

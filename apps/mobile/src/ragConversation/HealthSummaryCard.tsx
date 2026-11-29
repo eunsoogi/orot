@@ -18,6 +18,7 @@ export function HealthSummaryCard({
   onLinkError,
   onRetry,
   showCitations = true,
+  presentation = 'conversation',
   openArchivedCitation,
 }: {
   result: HealthSummaryResult;
@@ -26,6 +27,7 @@ export function HealthSummaryCard({
   onLinkError: () => void;
   onRetry?: () => void;
   showCitations?: boolean;
+  presentation?: 'conversation' | 'reader';
   openArchivedCitation?: (
     citation: import('./savedArchivedCitations').SavedArchivedCitation,
   ) => void;
@@ -35,10 +37,15 @@ export function HealthSummaryCard({
   const { window } = result.reference;
   const saved = result.analysis.savedSummary;
   return (
-    <View style={styles.card} testID="health-summary-card">
-      <AppText style={styles.title}>
-        {t('ragConversation.conversation.healthSummary.title')}
-      </AppText>
+    <View
+      style={presentation === 'reader' ? styles.reader : styles.card}
+      testID="health-summary-card"
+    >
+      {presentation === 'conversation' ? (
+        <AppText style={styles.title}>
+          {t('ragConversation.conversation.healthSummary.title')}
+        </AppText>
+      ) : null}
       <AppText testID="health-summary-period">
         {t('ragConversation.conversation.healthSummary.dateRange', {
           from: window.fromInclusive,
@@ -140,6 +147,8 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     gap: 8,
   },
+  // A saved reader already supplies its report heading and page insets.
+  reader: { gap: 12, minWidth: 0 },
   title: { fontWeight: '600' },
   retry: { minHeight: 44, justifyContent: 'center' },
 });

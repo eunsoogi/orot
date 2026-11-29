@@ -1,3 +1,4 @@
+import type { WorkoutReadCause } from '../../healthkit/workoutReadDiagnostics';
 import { confirmOverviewWorkoutProtection } from './overviewWorkoutProtection';
 import type { WorkoutChoiceReceipt } from './earlyWorkoutChoice';
 import type { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
@@ -12,6 +13,9 @@ export type WorkoutForegroundOwner = {
   reconfirming?: boolean;
   recovering?: boolean;
   usable?: () => boolean;
+  ownsDisplay?: () => boolean;
+  revalidateDisplay?: () => Promise<'unchanged' | 'changed' | 'unavailable'>;
+  waitForOwner?: () => Promise<boolean> | undefined;
   recover?: () => Promise<void>;
 };
 
@@ -23,6 +27,49 @@ export type OverviewWorkoutReadOwner = WorkoutForegroundOwner & {
   receipt?: WorkoutChoiceReceipt;
 };
 
+/** Release all waiters and protected witnesses when the mounted owner retires. */
+function retireOverviewWorkoutReadOwner(owner?: OverviewWorkoutReadOwner) {
+  owner?.foreground?.(false);
+  owner?.stopExpiry?.();
+  owner?.abort.abort();
+  owner?.epoch?.dispose();
+}
+
+/** Own the read, before-return waiters, and local-day timer as one mounted lifetime. */
+export function createOverviewWorkoutTaskSlot(
+  reportRetirement: (retired: boolean, showUnavailable: boolean) => void,
+) {
+  let boundary: ReturnType<typeof setTimeout> | undefined;
+  function dropTask(showUnavailable = true) {
+    const retired = slot.owner;
+    slot.owner = undefined;
+    retireOverviewWorkoutReadOwner(retired);
+    reportRetirement(!!retired, slot.mounted && showUnavailable);
+  }
+  function retire(showUnavailable = true) {
+    clearTimeout(boundary);
+    boundary = undefined;
+    dropTask(showUnavailable);
+  }
+  const slot = {
+    owner: undefined as OverviewWorkoutReadOwner | undefined,
+    mounted: true,
+    current: (target: OverviewWorkoutReadOwner) =>
+      slot.mounted && slot.owner === target && !target.abort.signal.aborted,
+    scheduleBoundary(delay: number, fire: () => void) {
+      clearTimeout(boundary);
+      boundary = setTimeout(fire, delay);
+    },
+    dropTask,
+    retire,
+    close() {
+      slot.mounted = false;
+      retire();
+    },
+  };
+  return slot;
+}
+
 export function createOverviewWorkoutForeground<
   T extends WorkoutForegroundOwner,
 >(input: {
@@ -31,7 +78,7 @@ export function createOverviewWorkoutForeground<
   current: (target: T) => boolean;
   confirm: (target: T) => Promise<boolean>;
   retire: (showUnavailable?: boolean) => void;
-  start: () => void;
+  start: (cause: WorkoutReadCause) => void;
   pause: () => void;
   restored: () => void;
   pending: () => void;
@@ -48,26 +95,32 @@ export function createOverviewWorkoutForeground<
     pending,
   } = input;
   let inactiveSince: number | undefined;
-  function foreground() {
+  function foreground(cause: WorkoutReadCause = 'appForegroundUnowned') {
     if (phase() !== 'active') return;
     const wasInactive = inactiveSince !== undefined;
     const pausedFor =
       inactiveSince === undefined ? 0 : Date.now() - inactiveSince;
     inactiveSince = undefined;
     const existing = owner();
+    const temporarilyBlocked = existing?.waitForOwner?.();
     if (
       existing &&
-      (pausedFor > 5_000 ||
-        (!existing.recovering && existing.usable?.() === false))
+      ((!existing.settled && pausedFor > 5_000) ||
+        (!temporarilyBlocked &&
+          !existing.recovering &&
+          existing.usable?.() === false &&
+          existing.ownsDisplay?.() !== true))
     ) {
       // A retired snapshot is not an empty or denied result. The parent
       // selection may still be revalidating before its successor can start.
+      const sourceInvalid = existing.settled;
       retire(false);
       pending();
+      cause = sourceInvalid ? 'sourceOwnerInvalid' : 'interruptedRetry';
     }
     const target = owner();
     if (!target) {
-      start();
+      start(cause);
       return;
     }
     const ready = target.foreground;
@@ -77,14 +130,29 @@ export function createOverviewWorkoutForeground<
       target.reconfirming = true;
       confirm(target)
         .then(async valid => {
-          if (valid && current(target) && !target.usable?.()) {
-            pending();
-            await target.recover?.();
+          if (valid && temporarilyBlocked) {
+            const resumed = await temporarilyBlocked;
+            if (resumed && !(await confirm(target))) valid = false;
+          }
+          if (phase() !== 'active') return;
+          if (valid && current(target)) {
+            if (target.revalidateDisplay) {
+              const verdict = await target.revalidateDisplay();
+              if (!current(target) || phase() !== 'active') return;
+              if (verdict === 'unchanged') return;
+              retire(verdict !== 'changed');
+              if (verdict === 'changed') start('sourceOwnerInvalid');
+              return;
+            }
+            if (!target.usable?.()) {
+              pending();
+              await target.recover?.();
+            }
           }
           if (current(target) && (!valid || !target.usable?.())) retire();
         })
         .catch(() => {
-          if (current(target)) retire();
+          if (phase() === 'active' && current(target)) retire();
         })
         .finally(() => {
           target.reconfirming = false;
@@ -95,7 +163,7 @@ export function createOverviewWorkoutForeground<
     if (event.kind === 'protectedData' && !event.available) retire();
     else if (event.kind === 'protectedData') {
       restored();
-      foreground();
+      foreground('protectedRestored');
     } else if (event.kind === 'foreground') foreground();
     else if (event.kind === 'phase') {
       if (phase() === 'inactive') {
@@ -106,8 +174,13 @@ export function createOverviewWorkoutForeground<
       } else if (phase() === 'active') foreground();
       else if (phase() === 'background') {
         pause();
-        retire(false);
-        pending();
+        inactiveSince ??= Date.now();
+        // Only unfinished work is cancelled. The accepted result still has
+        // independent access-loss and source witnesses.
+        if (!owner()?.settled) {
+          retire(false);
+          pending();
+        }
       } else retire();
     }
   };

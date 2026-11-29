@@ -18,6 +18,29 @@ enum ComposerGlassSurfaceTestAssertions {
         } else {
             XCTAssertTrue(surface.effect is UIBlurEffect)
         }
+
+        surface.rectangularMaterial = true
+        XCTAssertEqual(surface.alpha, 1)
+        surface.frame = CGRect(x: 0, y: 0, width: 380, height: 160)
+        surface.layoutIfNeeded()
+        XCTAssertEqual(surface.layer.cornerRadius, 0)
+        XCTAssertFalse(surface.isUserInteractionEnabled)
+        XCTAssertFalse(surface.isAccessibilityElement)
+        surface.updateMaterial(reduceTransparencyEnabled: false)
+        XCTAssertTrue(surface.effect is UIBlurEffect)
+        XCTAssertEqual(surface.mask?.frame, surface.bounds)
+        XCTAssertEqual(surface.mask?.backgroundColor?.cgColor.alpha ?? 1, 0.82, accuracy: 0.001)
+        surface.frame.size.width = 600
+        surface.setNeedsLayout()
+        surface.layoutIfNeeded()
+        XCTAssertEqual(surface.mask?.frame, surface.bounds)
+        surface.updateMaterial(reduceTransparencyEnabled: true)
+        XCTAssertNil(surface.effect)
+        XCTAssertNil(surface.mask)
+        XCTAssertEqual(surface.backgroundColor, UIColor.secondarySystemBackground)
+        surface.rectangularMaterial = false
+        surface.updateMaterial(reduceTransparencyEnabled: false)
+        XCTAssertNil(surface.mask)
     }
 }
 

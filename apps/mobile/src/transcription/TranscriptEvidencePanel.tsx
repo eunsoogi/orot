@@ -4,6 +4,8 @@ import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { AppText as Text } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
+import type { RecordingSegmentPlayback } from '../recording/useRecordingDetailPlayback';
+import { useTranscriptPanelPlayback } from './useTranscriptPanelPlayback';
 import TranscriptEvidenceItem from './TranscriptEvidenceItem';
 import TranscriptReviewHeader from './TranscriptReviewHeader';
 import TranscriptCorrectionEditor from './TranscriptCorrectionEditor';
@@ -20,22 +22,22 @@ import {
   transcriptEvidenceService,
 } from './transcriptEvidenceService';
 import { transcriptEvidenceStyles as styles } from './TranscriptEvidencePanel.styles';
-
 interface TranscriptEvidencePanelProps {
   recordingSourceId?: string;
   service?: TranscriptEvidenceService;
   playSegment?: TranscriptEvidenceService['play'];
+  segmentPlayback?: RecordingSegmentPlayback;
   deletionBusy?: boolean;
   savedDetail?: boolean;
   automaticTranscriptionStatus?: 'running' | 'failed' | 'complete';
   onRequestDelete?: (sourceId: string) => void;
   onInteractionChange?: (state: { busy: boolean; dirty: boolean }) => void;
 }
-
 export default function TranscriptEvidencePanel({
   recordingSourceId,
   service = transcriptEvidenceService,
   playSegment = service.play,
+  segmentPlayback,
   deletionBusy = false,
   savedDetail = false,
   automaticTranscriptionStatus,
@@ -48,26 +50,29 @@ export default function TranscriptEvidencePanel({
   const [error, setError] = useState<TranscriptError | null>(null);
   const [editingSegmentId, setEditingSegmentId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);
-  const [collapsedSegmentIds, setCollapsedSegmentIds] = useState<Set<string>>(
-    () => new Set(),
+  const playback = useTranscriptPanelPlayback(
+    segmentPlayback,
+    playSegment,
+    setError,
   );
-
-  // The containing route owns leave confirmation; an unsaved correction must survive ordinary screen updates.
-  const originalText = view?.segments.find(
-    segment => segment.id === editingSegmentId,
-  )?.text;
+  const shownError = error ?? (playback.failed ? 'play' : null);
+  const [expanded, setExpanded] = useState(false);
+  const [collapsedIds, setCollapsedIds] = useState(() => new Set<string>());
+  const isCollapsed = (id: string) =>
+    !savedDetail && editingSegmentId !== id && collapsedIds.has(id);
+  const latest = latestRevisions(view?.segments ?? []);
+  const matchesEdit = (segment: TranscriptEvidenceSegment) =>
+    segment.id === editingSegmentId;
+  const editingSegment = latest.find(matchesEdit);
+  const originalText = view?.segments.find(matchesEdit)?.text;
   const dirty = editingSegmentId !== null && draft !== originalText;
   useEffect(() => {
     onInteractionChange?.({ busy, dirty });
   }, [busy, dirty, onInteractionChange]);
-
   async function reload(): Promise<void> {
     const next = await service.load(recordingSourceId);
     setView(next);
   }
-
-  // The parent remounts this preview when its source list changes so deleted text cannot linger.
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -90,7 +95,6 @@ export default function TranscriptEvidencePanel({
       active = false;
     };
   }, [recordingSourceId, service, automaticTranscriptionStatus]);
-
   async function createTranscript(): Promise<void> {
     if (!view) return;
     setBusy(true);
@@ -104,7 +108,6 @@ export default function TranscriptEvidencePanel({
       setBusy(false);
     }
   }
-
   async function saveCorrection(): Promise<void> {
     if (!editingSegmentId) return;
     setBusy(true);
@@ -120,27 +123,15 @@ export default function TranscriptEvidencePanel({
       setBusy(false);
     }
   }
-
-  async function play(segment: TranscriptEvidenceSegment): Promise<void> {
-    setPlayingSegmentId(segment.id);
-    setError(null);
-    try {
-      await playSegment(segment);
-    } catch {
-      setError('play');
-    } finally {
-      setPlayingSegmentId(null);
-    }
-  }
-
   if (!loading && !view && !error) return null;
-  const latest = latestRevisions(view?.segments ?? []);
-  const editingSegment = latest.find(
-    segment => segment.id === editingSegmentId,
-  );
   return (
     <View style={styles.container} testID="transcript-panel">
-      <TranscriptReviewHeader savedDetail={savedDetail} />
+      <TranscriptReviewHeader
+        savedDetail={savedDetail}
+        expanded={expanded}
+        disabled={dirty || busy}
+        toggle={() => setExpanded(value => !value)}
+      />
       {view && onRequestDelete ? (
         <AppButton
           disabled={busy || deletionBusy}
@@ -158,13 +149,13 @@ export default function TranscriptEvidencePanel({
           {t('recording.transcript.autoProgress')}
         </Text>
       ) : null}
-      {error ? (
+      {shownError ? (
         <Text
           accessibilityRole="alert"
           style={styles.error}
           testID="transcript-error"
         >
-          {errorLabel(error)}
+          {errorLabel(shownError)}
         </Text>
       ) : null}
       {!view && !loading ? (
@@ -187,9 +178,11 @@ export default function TranscriptEvidencePanel({
           />
         </>
       ) : null}
-      {view && latest.length > 0 ? (
+      {view && latest.length > 0 && (!savedDetail || expanded) ? (
         <View style={styles.reviewCard}>
-          <TranscriptReviewSummary source={view.source} segments={latest} />
+          {!savedDetail ? (
+            <TranscriptReviewSummary source={view.source} segments={latest} />
+          ) : null}
           {view.staleArtifacts.length > 0 ? (
             <Text style={styles.error} testID="transcript-stale-artifacts">
               {t('recording.transcript.staleArtifacts', {
@@ -198,7 +191,10 @@ export default function TranscriptEvidencePanel({
             </Text>
           ) : null}
           {/* The recording screen owns scrolling so nested transcript lists do not trap review actions on compact screens. */}
-          <View style={styles.segments} testID="transcript-segment-list">
+          <View
+            style={[styles.segments, savedDetail && styles.savedSegments]}
+            testID="transcript-segment-list"
+          >
             {latest.map(segment => {
               const history = view.segments.filter(
                 revision =>
@@ -210,21 +206,22 @@ export default function TranscriptEvidencePanel({
                   key={segment.transcriptId}
                   segment={segment}
                   history={history}
-                  collapsed={
-                    editingSegmentId !== segment.id &&
-                    collapsedSegmentIds.has(segment.id)
-                  }
+                  collapsed={isCollapsed(segment.id)}
+                  savedDetail={savedDetail}
                   busy={busy}
-                  playing={playingSegmentId === segment.id}
-                  onToggleCollapsed={() => {
-                    setCollapsedSegmentIds(previous => {
-                      const next = new Set(previous);
-                      if (next.has(segment.id)) next.delete(segment.id);
-                      else next.add(segment.id);
-                      return next;
-                    });
-                  }}
-                  onPlay={() => play(segment)}
+                  {...playback.controls(segment)}
+                  onToggleCollapsed={
+                    savedDetail
+                      ? undefined
+                      : () => {
+                          setCollapsedIds(previous => {
+                            const next = new Set(previous);
+                            if (next.has(segment.id)) next.delete(segment.id);
+                            else next.add(segment.id);
+                            return next;
+                          });
+                        }
+                  }
                   onEdit={() => {
                     setDraft(segment.text);
                     setEditingSegmentId(segment.id);

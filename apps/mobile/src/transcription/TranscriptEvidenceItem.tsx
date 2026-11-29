@@ -4,6 +4,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { RecordingPlaybackButton } from '../recording/RecordingPlaybackButton';
 import { transcriptEvidenceStyles as styles } from './TranscriptEvidencePanel.styles';
 
 interface TranscriptEvidenceItemProps {
@@ -12,8 +13,11 @@ interface TranscriptEvidenceItemProps {
   collapsed: boolean;
   busy: boolean;
   playing: boolean;
-  onToggleCollapsed: () => void;
+  savedDetail: boolean;
+  onToggleCollapsed?: () => void;
   onPlay: () => Promise<void>;
+  onStop?: () => void;
+  playbackDisabled: boolean;
   onEdit: () => void;
 }
 
@@ -54,53 +58,119 @@ export default function TranscriptEvidenceItem({
   collapsed,
   busy,
   playing,
+  savedDetail,
   onToggleCollapsed,
   onPlay,
+  onStop,
+  playbackDisabled,
   onEdit,
 }: TranscriptEvidenceItemProps) {
+  const rangeHint = t('recording.transcript.range', {
+    start: timeLabel(segment.audioRange.startMs),
+    end: timeLabel(segment.audioRange.endMs),
+  });
+  const range = (
+    <Text
+      style={styles.range}
+      testID={`transcript-range-${segment.segmentOrdinal}`}
+    >
+      {rangeHint}
+    </Text>
+  );
+  const stop = playing ? onStop : undefined;
+  const playButton = savedDetail ? (
+    <RecordingPlaybackButton
+      label={t(
+        stop ? 'recording.library.stopAudio' : 'recording.transcript.play',
+      )}
+      hint={rangeHint}
+      stop={Boolean(stop)}
+      disabled={playbackDisabled || (playing && !stop)}
+      onPress={stop ?? onPlay}
+      testID={`transcript-play-${segment.segmentOrdinal}`}
+    />
+  ) : (
+    <Pressable
+      accessibilityHint={rangeHint}
+      accessibilityLabel={
+        playing
+          ? t('recording.transcript.playing')
+          : t('recording.transcript.play')
+      }
+      accessibilityRole="button"
+      accessibilityState={{ disabled: playing }}
+      disabled={playing}
+      onPress={onPlay}
+      style={styles.playButton}
+      testID={`transcript-play-${segment.segmentOrdinal}`}
+    >
+      <AppSymbol
+        name={playing ? 'waveform' : 'play.fill'}
+        color={appColors.onPrimary}
+      />
+    </Pressable>
+  );
+  const labels = (
+    <View style={styles.segmentHeaderLabels}>
+      {/* Storage is not clinician verification; saved machine text needs no review chip. */}
+      {segment.reviewState.status !== 'unreviewed' ? (
+        <View style={styles.reviewBadge}>
+          <Text
+            style={styles.reviewBadgeText}
+            testID={`transcript-review-${segment.segmentOrdinal}`}
+          >
+            {reviewLabel(segment)}
+          </Text>
+        </View>
+      ) : null}
+      {savedDetail ? range : null}
+      {!savedDetail || segment.provenance.origin === 'user_reported' ? (
+        <Text
+          style={styles.origin}
+          testID={`transcript-origin-${segment.segmentOrdinal}`}
+        >
+          {originLabel(segment)}
+        </Text>
+      ) : null}
+    </View>
+  );
   return (
     <View
-      style={styles.segment}
+      style={[styles.segment, savedDetail && styles.savedSegment]}
       testID={`transcript-segment-${segment.segmentOrdinal}`}
     >
       <View style={styles.segmentHeadingRow}>
-        <Pressable
-          accessibilityLabel={
-            collapsed
-              ? t('recording.transcript.expandSegment')
-              : t('recording.transcript.collapseSegment')
-          }
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !collapsed }}
-          onPress={onToggleCollapsed}
-          style={styles.segmentHeader}
-          testID={`transcript-segment-toggle-${segment.segmentOrdinal}`}
-        >
-          <View style={styles.segmentHeaderLabels}>
-            {/* Storage is not clinician verification; saved machine text needs no review chip. */}
-            {segment.reviewState.status !== 'unreviewed' ? (
-              <View style={styles.reviewBadge}>
-                <Text
-                  style={styles.reviewBadgeText}
-                  testID={`transcript-review-${segment.segmentOrdinal}`}
-                >
-                  {reviewLabel(segment)}
-                </Text>
-              </View>
-            ) : null}
-            <Text
-              style={styles.origin}
-              testID={`transcript-origin-${segment.segmentOrdinal}`}
-            >
-              {originLabel(segment)}
-            </Text>
+        {savedDetail ? playButton : null}
+        {onToggleCollapsed ? (
+          <Pressable
+            accessibilityLabel={
+              collapsed
+                ? t('recording.transcript.expandSegment')
+                : t('recording.transcript.collapseSegment')
+            }
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !collapsed }}
+            onPress={onToggleCollapsed}
+            style={styles.segmentHeader}
+            testID={`transcript-segment-toggle-${segment.segmentOrdinal}`}
+          >
+            {labels}
+            <AppSymbol
+              name={collapsed ? 'chevron.down' : 'chevron.up'}
+              size={18}
+              color={appColors.secondary}
+            />
+          </Pressable>
+        ) : (
+          <View
+            style={[
+              styles.segmentHeader,
+              savedDetail && styles.savedSegmentHeader,
+            ]}
+          >
+            {labels}
           </View>
-          <AppSymbol
-            name={collapsed ? 'chevron.down' : 'chevron.up'}
-            size={18}
-            color={appColors.secondary}
-          />
-        </Pressable>
+        )}
         <Pressable
           accessibilityLabel={t('recording.transcript.edit')}
           accessibilityRole="button"
@@ -118,62 +188,35 @@ export default function TranscriptEvidenceItem({
           style={styles.segmentBody}
           testID={`transcript-segment-body-${segment.segmentOrdinal}`}
         >
-          <View style={styles.audioCard}>
-            <View style={styles.audioTopRow}>
-              <Pressable
-                accessibilityHint={t('recording.transcript.range', {
-                  start: timeLabel(segment.audioRange.startMs),
-                  end: timeLabel(segment.audioRange.endMs),
-                })}
-                accessibilityLabel={
-                  playing
-                    ? t('recording.transcript.playing')
-                    : t('recording.transcript.play')
-                }
-                accessibilityRole="button"
-                accessibilityState={{ disabled: playing }}
-                disabled={playing}
-                onPress={onPlay}
-                style={styles.playButton}
-                testID={`transcript-play-${segment.segmentOrdinal}`}
-              >
-                <AppSymbol
-                  name={playing ? 'waveform' : 'play.fill'}
-                  color={appColors.onPrimary}
-                />
-              </Pressable>
-              <View style={styles.audioRangeCopy}>
-                <Text
-                  style={styles.range}
-                  testID={`transcript-range-${segment.segmentOrdinal}`}
-                >
-                  {t('recording.transcript.range', {
-                    start: timeLabel(segment.audioRange.startMs),
-                    end: timeLabel(segment.audioRange.endMs),
-                  })}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: playing }}
-                  disabled={playing}
-                  onPress={onPlay}
-                  style={styles.playRangeButton}
-                  testID={`transcript-play-range-${segment.segmentOrdinal}`}
-                >
-                  <AppSymbol
-                    name="play.fill"
-                    size={15}
-                    color={appColors.primaryText}
-                  />
-                  <Text style={styles.playRangeLabel}>
-                    {playing
-                      ? t('recording.transcript.playing')
-                      : t('recording.transcript.play')}
-                  </Text>
-                </Pressable>
+          {!savedDetail ? (
+            <View style={styles.audioCard}>
+              <View style={styles.audioTopRow}>
+                {playButton}
+                <View style={styles.audioRangeCopy}>
+                  {range}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: playing }}
+                    disabled={playing}
+                    onPress={onPlay}
+                    style={styles.playRangeButton}
+                    testID={`transcript-play-range-${segment.segmentOrdinal}`}
+                  >
+                    <AppSymbol
+                      name="play.fill"
+                      size={15}
+                      color={appColors.primaryText}
+                    />
+                    <Text style={styles.playRangeLabel}>
+                      {playing
+                        ? t('recording.transcript.playing')
+                        : t('recording.transcript.play')}
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
-          </View>
+          ) : null}
           <Text
             style={styles.textBubble}
             testID={`transcript-text-${segment.segmentOrdinal}`}

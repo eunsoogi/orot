@@ -65,7 +65,20 @@ export interface CalendarRangeEvents {
   query?: Omit<CalendarQueryCoverage, 'horizonYears'>;
 }
 
+export interface ScheduleCalendarRangeEvents extends CalendarRangeEvents {
+  readonly sourceReceipt?: string;
+}
+
 export interface CalendarRangeBridge {
+  readonly areScheduleTimelineSourceReceiptsCurrent?: (
+    sourceOwner: string,
+    receipts: string[],
+  ) => Promise<boolean>;
+  readonly listScheduleEventsInRange?: (
+    fromInclusive: string,
+    toExclusive: string,
+    sourceOwner: string,
+  ) => Promise<ScheduleCalendarRangeEvents>;
   listEventsInRange(
     fromInclusive: string,
     toExclusive: string,
