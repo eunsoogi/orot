@@ -64,6 +64,7 @@ export const overviewKo = {
   'overview.comparisonRowCoverage': '· {count}일 기록',
   'overview.partialToday': '오늘 진행 중',
   'overview.recentChanges': '최근 달라진 점',
+  'overview.recentChangesLoading': '최근 달라진 점을 불러오는 중',
   'overview.recentChangesPeriod': '이전 7일과 비교',
   'overview.recentChangesAverageFrom': '{metric} 하루 평균이',
   'overview.recentChangesUp': '{amount} 늘었어요',

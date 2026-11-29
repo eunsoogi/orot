@@ -80,3 +80,34 @@ it('does not announce a change while unavailable or when the displayed delta rou
     /비슷해요/u,
   );
 });
+
+it('reserves pending comparison rows and replaces them with the settled result', async () => {
+  const selected = ['bodyMass', 'heartRate'] as const;
+  const loaded = { bodyMass: metric('bodyMass', 'kg', 7) };
+  const view = await render(
+    <OverviewCompactChanges
+      available={false}
+      initialPending
+      selected={selected}
+      metrics={{}}
+    />,
+  );
+  expect(screen.getByLabelText('최근 달라진 점을 불러오는 중')).toBeTruthy();
+  expect(
+    screen.getByTestId('overview-recent-changes-skeleton', {
+      includeHiddenElements: true,
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
+  await view.rerender(
+    <OverviewCompactChanges available selected={selected} metrics={loaded} />,
+  );
+  expect(
+    screen.queryByTestId('overview-recent-changes-skeleton', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  expect(
+    screen.getByTestId('overview-recent-change-bodyMass'),
+  ).toHaveTextContent(/줄었어요/u);
+});
