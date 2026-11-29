@@ -68,7 +68,6 @@ test.each([
     let finishLate: (() => void) | undefined;
     confirm.mockImplementation(async (_when, _signal, publish) => {
       const count = confirm.mock.calls.length;
-      // Exercise the transient protected chart discard observed on native return.
       if (
         outcome === 'chart-denied'
           ? count > 1

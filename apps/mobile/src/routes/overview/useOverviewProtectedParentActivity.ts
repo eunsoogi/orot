@@ -11,7 +11,6 @@ import {
   captureOverviewForegroundOffset,
   createOverviewForegroundRecovery,
 } from './overviewForegroundReadPolicy';
-
 /** Reconcile both foreground signals. A settled panel reuses unchanged data;
  * only unfinished or invalidated work can request a fresh protected read. */
 export function useOverviewProtectedParentActivity(input: {
