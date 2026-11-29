@@ -48,7 +48,7 @@ export function ScheduleMonthPager({
 
   function drag(offset: number) {
     if (settling.current) return;
-    setSide(offset < 0 ? 1 : -1);
+    setSide(offset === 0 ? null : offset < 0 ? 1 : -1);
     offsetRef.current = Math.max(-pageWidth, Math.min(pageWidth, offset));
     translation.setValue(offsetRef.current);
   }
