@@ -35,10 +35,8 @@ export function resolveHeartReading(
   state: HeartPanelState,
   source: Reading,
 ): Reading {
-  if (source.status === 'value') return source;
-  if (state === 'loading') return { status: 'loading' };
-  if (state === 'failed') return { status: 'failed' };
-  return source;
+  if (source.status !== 'loading') return source;
+  return state === 'failed' ? { status: 'failed' } : source;
 }
 
 export function projectHeartReading(
@@ -70,7 +68,7 @@ export function projectHeartReading(
                 ? formatHeartRateBpm(range.minimum, false)
                 : formatOverviewMetricValue(metric, range.minimum, value.unit),
               maximum: isHeartRateDisplayUnit(value.unit)
-                ? formatHeartRateBpm(range.maximum, false)
+                ? formatHeartRateBpm(range.maximum)
                 : formatOverviewMetricValue(metric, range.maximum, value.unit),
             }),
           ]
