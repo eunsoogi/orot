@@ -106,7 +106,9 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
         </View>
         {data.state === 'failed' ? (
           <>
-            <Text accessibilityRole="alert">{t('overview.metricError')}</Text>
+            <Text accessibilityRole="alert" testID="overview-metric-load-error">
+              {t('overview.metricError')}
+            </Text>
             <AppButton title={t('appointments.retry')} onPress={data.retry} />
           </>
         ) : null}

@@ -84,8 +84,9 @@ test('replaces only a genuine workout failure after Home and app return', async 
     });
   try {
     expect(
-      await screen.findByText(/이 기간에 운동과 연결된 심박수/),
-    ).toBeVisible();
+      await screen.findByTestId('overview-workout-heart-rate-result'),
+    ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+    expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
     expect(screen.getByText('74 BPM')).toBeVisible();
     await move('inactive');
     await move('active');
