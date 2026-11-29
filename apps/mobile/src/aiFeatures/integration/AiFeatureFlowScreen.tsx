@@ -1,8 +1,8 @@
+import { useContext } from 'react';
+import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
-import { ResolveArchivedCitationContext } from '../../ragConversation/useArchivedCitationOpen';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
-import { DailyReportSourceResolverContext } from './DailyReportSourceLinks';
-import { DailyReportSourceSheetScopeProvider } from './DailyReportSourceSheetScope';
+import { ConversationSourcePresentationScopes } from './ConversationSourcePresentationScopes';
 import { DailyReportFlowScreen } from './DailyReportFlowScreen';
 import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
 import { ConversationReportTask } from './ConversationReportTask';
@@ -48,6 +48,7 @@ export function AiFeatureFlowScreen({
   selectedAiRevision,
   services,
 }: AiFeatureFlowScreenProps) {
+  const dashboard = useContext(ConversationOverviewContent);
   const providerSelection = (
     <AiProviderSelectorRow
       embedded
@@ -134,6 +135,7 @@ export function AiFeatureFlowScreen({
       onNavigationStateChange={onFeatureNavigationStateChange}
       onBack={onBack}
       onOpenHistory={onOpenConversationHistory}
+      overviewContent={dashboard?.body}
       onOpenDailyReport={onOpenDailyReport}
       retainedActions={{
         possibilities: onOpenDiseaseHypotheses,
@@ -185,17 +187,12 @@ export function AiFeatureFlowScreen({
     />
   );
   const conversation = (
-    <DailyReportSourceResolverContext.Provider
-      value={services.dailyReportSources}
+    <ConversationSourcePresentationScopes
+      owner={isEntryCurrent}
+      services={services}
     >
-      <ResolveArchivedCitationContext.Provider
-        value={services.resolveArchivedCitation}
-      >
-        <DailyReportSourceSheetScopeProvider owner={isEntryCurrent}>
-          {conversationScreen}
-        </DailyReportSourceSheetScopeProvider>
-      </ResolveArchivedCitationContext.Provider>
-    </DailyReportSourceResolverContext.Provider>
+      {conversationScreen}
+    </ConversationSourcePresentationScopes>
   );
   if (intent !== null) return conversation;
 

@@ -62,7 +62,7 @@ test('keeps the conversation mounted underneath provider selection and restores 
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
   await render(<App />);
-  await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await waitFor(() => expect(mockConversationMount).toHaveBeenCalledTimes(1));
 
   const originalInstance = mockConversationMount.mock.calls[0]?.[0];
@@ -156,7 +156,7 @@ test('App navigation and its shell do not wait for or rerender on held route dat
         nextCursor: null,
       }),
     );
-    await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
     await waitFor(() =>
       expect(screen.queryByTestId('conversation-history-restoring')).toBeNull(),
