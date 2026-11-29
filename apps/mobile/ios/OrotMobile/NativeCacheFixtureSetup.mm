@@ -26,13 +26,14 @@ Fixture::~Fixture() {
     }
 }
 bool Fixture::verifyReopen(jsi::Runtime &runtime) {
-    require(disposed && !directory.empty() && !reopened,
+    require(disposed && !directory.empty() && !reopened && fixtureAlive->load(),
             "Reopen requires a new invalidated fixture");
     reopened = true;
     jsi::Object object(runtime);
     std::string name = "fixture.db";
-    auto reopenedOwner = std::make_shared<opsqlite::OPDatabase>(runtime, object, directory, name,
-                                                                directory, false, true, key);
+    auto reopenedOwner =
+        std::make_shared<opsqlite::OPDatabase>(runtime, object, directory, name, directory, false,
+                                               true, key, fixtureInvoker, fixtureAlive);
     object.setNativeState(runtime, reopenedOwner);
     sqlite3_stmt *stmt = nullptr;
     const int prepared =
@@ -65,9 +66,12 @@ void seed(sqlite3 *db) {
             "Synthetic schema failed");
 }
 std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt) {
-    require(opsqlite::invoker && opsqlite::generation_alive && opsqlite::generation_alive->load(),
-            "Live Hermes database generation required");
     auto state = std::make_shared<Fixture>();
+    // Capture the fixture installation once; reopen never borrows successor callbacks.
+    state->fixtureInvoker = opsqlite::invoker;
+    state->fixtureAlive = opsqlite::generation_alive;
+    require(state->fixtureInvoker && state->fixtureAlive && state->fixtureAlive->load(),
+            "Live Hermes database generation required");
     NSString *directory = [NSTemporaryDirectory()
         stringByAppendingPathComponent:[@"orot-native-owner-"
                                            stringByAppendingString:NSUUID.UUID.UUIDString]];
@@ -91,7 +95,8 @@ std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt) {
     state->raw = std::make_shared<jsi::Object>(rt);
     std::string name = "fixture.db";
     state->owner = std::make_shared<opsqlite::OPDatabase>(
-        rt, *state->raw, state->directory, name, state->directory, false, false, state->key);
+        rt, *state->raw, state->directory, name, state->directory, false, false, state->key,
+        state->fixtureInvoker, state->fixtureAlive);
     state->raw->setNativeState(rt, state->owner);
     require(state->raw->getNativeState<opsqlite::OPDatabase>(rt) == state->owner,
             "Actual OPDatabase NativeState required");

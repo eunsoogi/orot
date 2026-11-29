@@ -33,6 +33,38 @@ final class ProtectedPlanPageOwner {
         let roles: Roles
     }
 
+    /// This value is private to native app ownership. A bridge token may
+    /// identify a permit, never construct one or vouch for its Binding.
+    @MainActor final class Permit {
+        let binding: Binding
+        private let current: () -> Binding?
+        private var consumed = false
+        private var retired = false
+
+        init(binding: Binding, current: @escaping () -> Binding?) {
+            self.binding = binding
+            self.current = current
+        }
+
+        func currentBinding() -> Binding? {
+            guard !retired, current() == binding else {
+                retired = true
+                return nil
+            }
+            return binding
+        }
+
+        var available: Bool {
+            !consumed && currentBinding() != nil
+        }
+
+        func claim(_ binding: Binding) -> Bool {
+            guard available, self.binding == binding else { return false }
+            consumed = true
+            return true
+        }
+    }
+
     final class Prepared {
         fileprivate let owner: UUID
         fileprivate let generation: UUID
@@ -57,10 +89,21 @@ final class ProtectedPlanPageOwner {
 
     private let current: () -> Binding?
     private let protection: () -> String?
+    private var permittedIssuer: Permit?
 
     init(current: @escaping () -> Binding?, protection: @escaping () -> String?) {
         self.current = current
         self.protection = protection
+    }
+
+    convenience init(permit: Permit, protection: @escaping () -> String?) {
+        self.init(current: { permit.currentBinding() }, protection: protection)
+        permittedIssuer = permit
+    }
+
+    func prepare(_ permit: Permit, client: ChatGPTOAuthClient) async throws -> Prepared {
+        guard permittedIssuer === permit, permit.available else { throw Denied.stale }
+        return try await prepare(permit.binding, client: client)
     }
 
     private func matches(_ binding: Binding, generation: UUID) -> Bool {
@@ -85,7 +128,7 @@ final class ProtectedPlanPageOwner {
                 .init(accountID: account, subject: subject, model: model, instruction: instruction,
                       transcript: transcript, citations: citations, schema: schema),
                 admitted: { [weak self] in
-                    await MainActor.run { self?.matches(binding, generation: start) == true }
+                    await self?.matches(binding, generation: start) == true
                 },
             )
             guard case .preparing = operation, matches(binding, generation: start), !Task.isCancelled else {
@@ -104,6 +147,18 @@ final class ProtectedPlanPageOwner {
     /// The check and actual native resume happen in the same synchronous
     /// actor turn. Awaiting an implicit URLSession.bytes start is insufficient.
     func admitAndSubmit(_ ticket: Prepared, binding: Binding) -> Bool {
+        guard permittedIssuer == nil else { return false }
+        return submit(ticket, binding: binding) { true }
+    }
+
+    /// The adapter uses the native-minted exact permit, not a stock request ID.
+    /// The claim occurs inside the synchronous suspended transport arm.
+    func admitAndSubmit(_ ticket: Prepared, permit: Permit) -> Bool {
+        guard permittedIssuer === permit else { return false }
+        return submit(ticket, binding: permit.binding) { permit.claim(permit.binding) }
+    }
+
+    private func submit(_ ticket: Prepared, binding: Binding, claim: () -> Bool) -> Bool {
         guard ticket.owner == owner,
               case let .prepared(prepared, suspended) = operation,
               prepared === ticket
@@ -114,7 +169,7 @@ final class ProtectedPlanPageOwner {
             retire()
             return false
         }
-        guard suspended.admitAndResume(admitted: { matches(binding, generation: ticket.generation) }) else {
+        guard suspended.admitAndResume(admitted: { matches(binding, generation: ticket.generation) && claim() }) else {
             retire()
             return false
         }
@@ -152,6 +207,14 @@ final class ProtectedPlanPageOwner {
     import UIKit
 
     extension ProtectedPlanPageOwner {
+        /// The RN presenter must bind the permit to the same sticky native lock generation
+        /// observed by the trusted issuer; an unlock never substitutes for an old grant.
+        convenience init(appDelegate: AppDelegate, permit: Permit) {
+            self.init(permit: permit, protection: { [weak appDelegate] in
+                appDelegate?.currentEncounterProtectionGeneration(in: UIApplication.shared)
+            })
+        }
+
         /// Uses the existing sticky protected-data witness. The recording owner
         /// must also retire its page on Stop, route removal, and consent revocation.
         convenience init(appDelegate: AppDelegate, current: @escaping () -> Binding?) {

@@ -1,3 +1,4 @@
+import { armPreparedPlanPage } from './armPreparedPlanPage';
 import type {
   EncounterTranscript,
   ExecutionConsentPort,
@@ -13,7 +14,7 @@ import {
   type ProtectedEncounterPageWire,
 } from '@orot/provider-openai';
 
-type Entry = Readonly<{
+export type NativePlanPageEntry = Readonly<{
   operation: string;
   account: string;
   model: string;
@@ -22,22 +23,26 @@ type Entry = Readonly<{
   wire: ProtectedEncounterPageWire;
 }>;
 
-type Submission = Readonly<{
+export type NativePlanPageSubmission = Readonly<{
   stop: () => void;
   terminal: Promise<Readonly<{ text: string }> | null>;
 }>;
+
+export interface PreparedNativePlanPage {
+  /** Cancels both unarmed and queued native admission. */
+  cancel(): void;
+  admitAndSubmit():
+    NativePlanPageSubmission | null | Promise<NativePlanPageSubmission | null>;
+}
 
 /** A native owner must independently prove the entry against its own current
  * approved source and selection and submit atomically. No ordinary response
  * bridge implements this interface; never adapt an async enqueue call to it. */
 export interface NativeChatGPTEncounterPageOwner {
   prepare(
-    entry: Entry,
+    entry: NativePlanPageEntry,
     signal: AbortSignal,
-  ): Promise<Readonly<{
-    cancel: () => void;
-    admitAndSubmit: () => Submission | null;
-  }> | null>;
+  ): Promise<PreparedNativePlanPage | null>;
 }
 
 function sameWire(
@@ -193,55 +198,16 @@ export function bindChatGPTPlanPageDispatch(input: {
           prepared.cancel();
           return unavailable();
         }
-        let call: Submission | null;
-        try {
-          call = prepared.admitAndSubmit();
-        } catch {
-          // Retirement is independent of whether a throwing native arm
-          // managed to claim the ticket. The page must never be retried.
-          prepared.cancel();
+        const terminal = await armPreparedPlanPage(prepared, signal, () =>
+          current(saved),
+        );
+        if (!terminal || signal.aborted || !current(saved))
           return unavailable();
-        }
-        if (!call) {
-          prepared.cancel();
-          return unavailable();
-        }
-        let stopped = false;
-        const stop = () => {
-          if (stopped) return;
-          stopped = true;
-          try {
-            call.stop();
-          } catch {
-            // A failed stop request cannot make any later terminal admissible.
-          }
-        };
-        signal.addEventListener('abort', stop, { once: true });
-        try {
-          if (signal.aborted || !current(saved)) {
-            stop();
-            // Own the definite terminal even if the operation was just retired.
-            call.terminal.catch(() => undefined);
-            return unavailable();
-          }
-          const terminal = await call.terminal;
-          if (
-            !terminal ||
-            Object.keys(terminal).length !== 1 ||
-            typeof terminal.text !== 'string' ||
-            !terminal.text.trim() ||
-            signal.aborted ||
-            !current(saved)
-          )
-            return unavailable();
-          return providerSuccess({
-            text: terminal.text,
-            toolCalls: [],
-            finishReason: 'complete',
-          });
-        } finally {
-          signal.removeEventListener('abort', stop);
-        }
+        return providerSuccess({
+          text: terminal.text,
+          toolCalls: [],
+          finishReason: 'complete',
+        });
       } catch {
         return unavailable();
       }
