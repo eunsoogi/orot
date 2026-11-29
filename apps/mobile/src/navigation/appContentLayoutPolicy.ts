@@ -36,6 +36,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'saved-recordings' ||
     route.name === 'recent-records' ||
     route.name === 'schedule' ||
+    route.name === 'medical-documents' ||
     route.name === 'medical-document-detail' ||
     route.name === 'visit-questions' ||
     // Literature search measures query and selected-source panels across the usable regions.
@@ -77,6 +78,7 @@ export function appRouteIsScrollable(
     [
       'overview-metric-selection',
       'recent-records',
+      'medical-documents',
       'medical-document-detail',
       'saved-memory-detail',
       'manual-history',

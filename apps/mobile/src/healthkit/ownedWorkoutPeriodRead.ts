@@ -15,6 +15,7 @@ type Owner = Readonly<{
   signal: AbortSignal;
   current(): boolean;
   confirm(): Promise<boolean>;
+  waitForOwner?: () => Promise<boolean> | undefined;
   observeReadCohort?(cohort: readonly PeriodWorkout[]): void;
   admitNativeCohort?(cohort: readonly PeriodWorkout[]): boolean;
 }>;
@@ -70,6 +71,12 @@ export async function readOwnedWorkoutPeriod(
       );
       // Settlement may be superseded, but an actual native rejection is not a writer wait.
       nativeUnavailable = result.status === 'unavailable';
+      // A retained output still needs its original epoch and a fresh native
+      // proof. A temporary scheduler fence is not an epoch replacement.
+      if (!nativeUnavailable && !current()) {
+        const pending = owner.waitForOwner?.();
+        if (pending) await pending;
+      }
       if (cohortKey !== undefined && result.status === 'available') {
         // The native digest attests HealthKit participants; it cannot attest
         // the original protected SQL membership across the native await.

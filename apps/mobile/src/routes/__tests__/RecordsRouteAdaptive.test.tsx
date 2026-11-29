@@ -42,6 +42,7 @@ function props(overrides: Partial<RecordsRouteProps> = {}): RecordsRouteProps {
     onOpenHealthLibrary: jest.fn(),
     onOpenManualHistory: jest.fn(),
     onOpenGeneratedReports: jest.fn(),
+    onOpenImportedMedicalDocuments: jest.fn(),
     documentImportService: {
       listDocuments: jest.fn().mockResolvedValue([]),
       getDocument: jest.fn().mockResolvedValue(null),
@@ -56,7 +57,6 @@ function props(overrides: Partial<RecordsRouteProps> = {}): RecordsRouteProps {
 test('keeps existing Records destinations without the header capture action', async () => {
   const routeProps = props();
   await render(<RecordsRoute {...routeProps} />);
-
   expect(screen.queryByTestId('records-new-recording')).toBeNull();
   const mine = screen.getByTestId('records-materials');
   const headings = screen.getAllByRole('header');
@@ -71,6 +71,7 @@ test('keeps existing Records destinations without the header capture action', as
     '가져온 건강 기록',
     '기억',
     '대화에서 생성한 자료',
+    '가져온 의료 문서',
   ];
   expect(
     within(mine)
@@ -93,15 +94,16 @@ test('keeps existing Records destinations without the header capture action', as
     'records-open-health-library',
     'records-open-memory',
     'records-open-generated-reports',
+    'records-open-imported-medical-documents',
   ]) {
     await fireEvent.press(screen.getByTestId(id));
   }
-
   expect(routeProps.onOpenSchedule).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenRecording).not.toHaveBeenCalled();
   expect(routeProps.onOpenSavedRecordings).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenManualHistory).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenGeneratedReports).toHaveBeenCalledTimes(1);
+  expect(routeProps.onOpenImportedMedicalDocuments).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('records-open-manual-history')).toBeNull();
   expect(routeProps.onOpenHealthLibrary).toHaveBeenCalledTimes(1);
 });
@@ -141,7 +143,6 @@ test('shows the newest loaded sources and opens their existing saved-recordings 
   ];
   const routeProps = props({ recordings });
   await render(<RecordsRoute {...routeProps} />);
-
   expect(screen.getByText('최근 상담', { exact: true })).toBeTruthy();
   expect(screen.getByText('이전 상담', { exact: true })).toBeTruthy();
   expect(screen.getByText('세 번째 상담', { exact: true })).toBeTruthy();
@@ -198,7 +199,6 @@ test('groups actual recent recordings by local day and navigates from the comple
     ];
     const routeProps = props({ recordings });
     await render(<RecordsRoute {...routeProps} />);
-
     expect(screen.getByText('11월 2일 (오늘)')).toBeTruthy();
     expect(screen.getByText('11월 1일 (어제)')).toBeTruthy();
     expect(screen.getByText('오늘 상담', { exact: true })).toBeTruthy();
@@ -238,7 +238,6 @@ test('shows loading feedback while the existing recording summary request is pen
 test('offers the existing retry action when recording summaries fail to load', async () => {
   const routeProps = props({ recordingState: 'failed' });
   await render(<RecordsRoute {...routeProps} />);
-
   expect(screen.getByTestId('records-recent-sources-error')).toHaveTextContent(
     '녹음 목록을 불러오지 못했어요.',
   );

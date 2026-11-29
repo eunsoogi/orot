@@ -95,6 +95,7 @@ export const ko = {
   'medicalDocument.error.importFailed':
     '문서를 불러오지 못했어요. 파일이 열리는지 확인해 주세요.',
   'medicalDocument.source.libraryTitle': '저장된 의료 문서',
+  'medicalDocument.source.importedLibraryTitle': '가져온 의료 문서',
   'medicalDocument.source.loading': '저장된 문서를 불러오고 있어요.',
   'medicalDocument.source.opening': '문서 내용을 불러오고 있어요.',
   'medicalDocument.source.emptyList': '저장된 의료 문서가 없어요.',

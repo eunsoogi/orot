@@ -3,7 +3,7 @@ import { useVisitDayQuestionsEntry } from './useVisitDayQuestionsEntry';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
 import { useRecordNav } from './RecordSourceNavigation';
-import { MedicalDocumentDetailRoute } from './MedicalDocumentDetailRoute';
+import { MedicalDocumentDestination } from './MedicalDocumentDestination';
 import { useIsFocused } from '@react-navigation/native';
 import { RecordingReviewRoute } from './RecordingReviewRoute';
 import RecordingScreen from '../recording/RecordingScreen';
@@ -51,7 +51,7 @@ export function AppRouteContent({
 }: AppRouteContentProps) {
   const active = useIsFocused();
   const recordNav = useRecordNav(actions, active, recordsTabAuthority);
-  const { sourceId, openMemory } = recordNav;
+  const { sourceId, openMemory, openDocument } = recordNav;
   const openOverviewPreparation = useVisitDayQuestionsEntry(
     active,
     nextAppointment,
@@ -81,6 +81,9 @@ export function AppRouteContent({
           <RecordsRoute
             {...recordNav}
             onOpenGeneratedReports={() => actions.push('generated-reports')}
+            onOpenImportedMedicalDocuments={() =>
+              actions.push('medical-documents')
+            }
             memoryActive={active}
             onOpenRecentRecords={() => actions.push('recent-records')}
             onOpenSchedule={() => actions.push('schedule')}
@@ -143,12 +146,13 @@ export function AppRouteContent({
           ownership={actions.ownership}
         />
       );
+    case 'medical-documents':
     case 'medical-document-detail':
       return (
-        <MedicalDocumentDetailRoute
-          active={active}
+        <MedicalDocumentDestination
+          catalog={actions.route.name === 'medical-documents'}
+          {...{ active, openDocument, sourceId }}
           ownership={actions.ownership}
-          sourceId={sourceId}
           service={documentImportService}
           onBack={actions.onBack}
         />

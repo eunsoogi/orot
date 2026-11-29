@@ -7,7 +7,7 @@ export function watchSavedReportNativeProtection(
   signal: AbortSignal,
   onLost: () => void,
   workoutProbe?: ReturnType<typeof createWorkoutProtectionProbe>,
-  parkSettledWorkout?: () => boolean,
+  parkSettledSnapshot?: () => boolean,
 ) {
   if (signal.aborted) return undefined;
   let native: ReturnType<typeof conversationExecutionNative>;
@@ -35,12 +35,12 @@ export function watchSavedReportNativeProtection(
     dispose();
     if (!cancelled) onLost();
   };
-  // Only an already admitted workout snapshot may park, not a new read.
+  // Only an already admitted snapshot may park, not a new read.
   const parked = () => {
     const phase = native.currentPhase?.();
     return (
       (phase === 'inactive' || phase === 'background') &&
-      parkSettledWorkout?.() === true
+      parkSettledSnapshot?.() === true
     );
   };
   const current = () =>
