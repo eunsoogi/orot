@@ -27,6 +27,7 @@ export function continuousSessionOption(
         ReturnType<NonNullable<ConversationSessionOptions['continuousSession']>>
       >
     | undefined;
+  let templateSelection: (() => boolean) | null = null;
   return {
     async prepareSavedHistoryRetry(lease, signal) {
       const target = previous;
@@ -58,19 +59,19 @@ export function continuousSessionOption(
     },
     captureTemplateSelection: ({ lease, requestId, providerId, modelId }) => {
       const target = previous;
+      const selected = templateSelection;
       if (
         !target ||
         target.id !== lease.id ||
         target.version !== lease.version ||
         target.model.providerId !== providerId ||
         target.model.modelId !== modelId ||
-        !target.selectionCurrent?.()
+        !selected?.()
       )
         return;
       // Native selection epoch and committed active request must still match. Do not
       // refresh/adopt a stale lease or use a similarly named replacement provider.
-      const current = () =>
-        previous === target && target.selectionCurrent?.() === true;
+      const current = () => previous === target && selected();
       return {
         current,
         recheckOwner: async signal =>
@@ -112,6 +113,7 @@ export function continuousSessionOption(
       warmNativeChatGPTSelection(previous, lease, signal, openStorage),
     continuousSession: async signal => {
       previous = undefined;
+      templateSelection = null;
       const witness = captureSelectionWitness?.();
       const selected = await selectedAi();
       if (signal.aborted) throw new Error('Conversation selection cancelled.');
@@ -128,6 +130,9 @@ export function continuousSessionOption(
         signal,
       );
       const current = witness?.(model.providerId);
+      // A foreground template can prove a strict native selection without
+      // admitting that provider to warm sends, restoration, or saved retries.
+      templateSelection = witness?.(model.providerId, 'template') ?? null;
       return (previous = {
         ...lease,
         model,
