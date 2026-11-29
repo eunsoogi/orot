@@ -22,8 +22,7 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try XCTContext.runActivity(named: "Recording inner scroller and floating toolbar") { _ in try verifyRecording(app) }
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["records-title"])
+        try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
         try XCTContext.runActivity(named: "Imported health records and final library row") { _ in try verifyBloodPressure(app) }
     }
 
@@ -62,9 +61,7 @@ final class SafeAreaNavigationUITests: OrotFailFastTestCase {
     @MainActor
     private func verifyRecording(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        let open = node(app, "records-new-recording")
-        FormUITestConditions.reveal(open, in: app, scrollID: "navigation-route-scroll")
-        open.tap()
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
         let action = node(app, "recording-microphone-control")
         XCTAssertTrue(UITestConditions.exists(action))
         try inset(app, "recording-title")

@@ -26,12 +26,11 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        tap(app, "records-new-recording")
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
         try NavigationGeometryUITestConditions.captureRecordingBoundary(app, testCase: self)
         XCTAssertFalse(app.buttons["navigation-home"].exists)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-back").control.isHittable)
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["records-title"])
+        try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
         capture(app, "records-after-back")
     }
 
@@ -48,7 +47,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         XCTAssertGreaterThan(home.toolbar.frame.midX, app.frame.midX)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-records").control.isSelected)
-        tap(app, "records-new-recording")
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
         let contextualFrame = try NavigationGeometryUITestConditions.captureRecordingBoundary(app, testCase: self)
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         // Compare native UIKit frames captured in the same UIWindow across route navigation.
@@ -57,8 +56,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         XCTAssertEqual(back.toolbar.frame.width, 48, accuracy: 0.5)
         XCTAssertEqual(back.control.label, "이전 화면으로 돌아가기")
         XCTAssertFalse(app.buttons["navigation-home"].exists)
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["records-title"])
+        try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
         capture(app, "accessible-right-navigation")
     }
 
@@ -113,15 +111,14 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         capture(app, "home-xxxl-glass-tabs")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        tap(app, "records-new-recording")
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
         NavigationUITestConditions.route(app, markers: ["recording-controls-scroll"])
         try NavigationUITestConditions.scrollToBottom(app, "recording-controls-scroll")
         let microphone = UITestConditions.element(app, "recording-microphone-control")
         RecordingFixtureUITestConditions.prepareRecordingAction(app, microphone: microphone)
         XCTAssertTrue(microphone.exists && microphone.isHittable)
         capture(app, "recording-xxxl-navigation")
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["records-title"])
+        try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
     }
 
     @MainActor

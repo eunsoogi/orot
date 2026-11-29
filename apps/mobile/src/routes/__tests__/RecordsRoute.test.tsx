@@ -84,20 +84,17 @@ test('keeps existing Records actions and medical document import available', asy
     documentImportService: importService(),
   });
 
-  expect(screen.getByTestId('records-new-recording')).toHaveTextContent(
-    '새 상담 녹음',
-  );
+  expect(screen.queryByTestId('records-new-recording')).toBeNull();
   expect(screen.getByText('가져온 건강 기록', { exact: true })).toBeTruthy();
   expect(screen.getByTestId('records-import-medical-document')).toBeTruthy();
   expect(
     await screen.findByTestId('medical-document-source-empty-list'),
   ).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('records-new-recording'));
   await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
   expect(screen.queryByTestId('records-open-manual-history')).toBeNull();
   await fireEvent.press(screen.getByTestId('records-open-health-library'));
 
-  expect(props.onOpenRecording).toHaveBeenCalledTimes(1);
+  expect(props.onOpenRecording).not.toHaveBeenCalled();
   expect(props.onOpenSavedRecordings).toHaveBeenCalledTimes(1);
   expect(props.onOpenManualHistory).not.toHaveBeenCalled();
   expect(props.onOpenHealthLibrary).toHaveBeenCalledTimes(1);

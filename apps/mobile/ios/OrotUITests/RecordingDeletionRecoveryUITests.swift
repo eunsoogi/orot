@@ -13,7 +13,7 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
         defer { UITestConditions.terminateStandaloneApp(app) }
         app.launch()
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        UITestConditions.element(app, "records-new-recording").tap()
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
         let consent = UITestConditions.element(app, "recording-consent")
         XCTAssertTrue(UITestConditions.exists(consent))
         consent.tap()
@@ -103,7 +103,7 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
         app.terminate()
         app.launch()
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        UITestConditions.element(app, "records-new-recording").tap()
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
         let reopened = UITestConditions.element(app, "recording-open-saved")
         XCTAssertTrue(UITestConditions.exists(reopened))
         reopened.tap()

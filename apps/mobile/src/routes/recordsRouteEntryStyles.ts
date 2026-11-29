@@ -1,5 +1,4 @@
 import { StyleSheet } from 'react-native';
-import { appColors } from '../layout/appColors';
 
 export const styles = StyleSheet.create({
   heading: {
@@ -9,22 +8,6 @@ export const styles = StyleSheet.create({
     gap: 12,
   },
   title: { flexShrink: 1 },
-  captureGroup: { maxWidth: '100%', marginStart: 'auto' },
-  captureAction: {
-    minHeight: 44,
-    minWidth: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 28,
-    overflow: 'hidden',
-  },
-  captureContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  captureTitle: {
-    color: appColors.primaryText,
-    fontSize: 14,
-    fontWeight: '600',
-    flexShrink: 1,
-  },
   sections: { gap: 26, minWidth: 0 },
   section: { gap: 8, minWidth: 0 },
   sectionTitle: { fontSize: 21, fontWeight: '700' },
