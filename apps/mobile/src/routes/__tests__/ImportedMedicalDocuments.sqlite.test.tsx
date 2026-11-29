@@ -1,3 +1,4 @@
+import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   act,
   fireEvent,
@@ -5,17 +6,18 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, DeviceEventEmitter } from 'react-native';
+import { AppState, DeviceEventEmitter, Pressable } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
   fileId,
   name,
   photoId,
+  protection,
+  holdMedicalCatalogOwnership,
   seedImportedMedicalDocuments,
 } from '../testSupport/importedMedicalDocumentsFixture';
 import { createNavigationController } from '../../navigation/navigationController';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import {
   recentRouteProps,
@@ -30,33 +32,14 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-function protection(available: () => boolean) {
-  type Listener = Parameters<
-    NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
-  >[0];
-  const listeners = new Set<Listener>();
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => available(),
-    currentPhase: () =>
-      AppState.currentState === 'inactive'
-        ? 'inactive'
-        : AppState.currentState === 'background'
-          ? 'background'
-          : 'active',
-    subscribe: listener => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    begin: jest.fn(),
-    end: jest.fn(),
-    isActive: jest.fn(),
-  });
-  return (...args: Parameters<Listener>) => {
-    for (const listener of listeners) listener(...args);
-  };
+function NativeDetailBack() {
+  const navigation = useNavigation();
+  return (
+    <Pressable
+      testID="fixture-native-medical-detail-back"
+      onPress={() => navigation.dispatch(StackActions.pop())}
+    />
+  );
 }
 
 const catalog = () => screen.getByTestId('medical-document-source-library');
@@ -73,10 +56,16 @@ test('My Materials lists real saved file and photo imports and opens each same-n
     const openDetail = jest.spyOn(service, 'getDocument');
     const inventory = jest.spyOn(service, 'listDocuments');
     const controller = createNavigationController<AppNavigationRoute>('root');
-    const mounted = await renderRecords(controller, {
-      ...recentRouteProps(),
-      documentImportService: service,
-    });
+    const gate = holdMedicalCatalogOwnership();
+    const mounted = await renderRecords(
+      controller,
+      { ...recentRouteProps(), documentImportService: service },
+      false,
+      undefined,
+      route =>
+        route === 'medical-document-detail' ? <NativeDetailBack /> : null,
+      gate.bind,
+    );
     await fireEvent.press(
       screen.getByTestId('records-open-imported-medical-documents'),
     );
@@ -115,7 +104,23 @@ test('My Materials lists real saved file and photo imports and opens each same-n
       expect(controller.getSnapshot().currentRoute.name).toBe(
         'medical-document-detail',
       );
-      await fireEvent.press(screen.getByTestId('navigation-back'));
+      if (index === 0) {
+        gate.hold();
+        await fireEvent.press(
+          screen.getByTestId('fixture-native-medical-detail-back'),
+        );
+        await screen.findByRole('header', { name: '가져온 의료 문서' });
+        expect(controller.getSnapshot().currentRoute.name).toBe(
+          'medical-documents',
+        );
+        expect(
+          screen.queryByTestId('medical-document-catalog-retry'),
+        ).toBeNull();
+        expect(inventory).toHaveBeenCalledTimes(initialInventoryReads);
+        await act(() => gate.release());
+      } else {
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+      }
       await waitFor(() =>
         expect(within(catalog()).queryAllByText(name)).toHaveLength(2),
       );
