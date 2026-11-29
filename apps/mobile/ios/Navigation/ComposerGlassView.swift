@@ -51,7 +51,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         backgroundColor = .clear
         if rectangularMaterial {
             // Let scrolling rows show through the pinned header without fading the effect view itself.
-            effect = UIBlurEffect(style: .systemUltraThinMaterial)
+            effect = UIBlurEffect(style: .systemThinMaterial)
         } else if #available(iOS 26.0, *) {
             effect = UIGlassEffect(style: .regular)
         } else {
