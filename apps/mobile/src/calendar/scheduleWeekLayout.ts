@@ -68,7 +68,9 @@ export function scheduleVisibleWeekMonth(index: number) {
 export function scheduleWeekHeight(density: number, fontScale: number) {
   // Use the same fixed row height for Yoga and virtualization. Leave room for
   // the full date target, event bar and overflow, without scaling the text.
-  return Math.ceil(92 + density * 14 + Math.max(0, fontScale - 1) * 34);
+  // Preserve fractional geometry: integer rounding would jump by one point
+  // for every preceding virtualized week from a sub-point finger movement.
+  return 92 + density * 14 + Math.max(0, fontScale - 1) * 34;
 }
 
 export function scheduleWeekOffset(

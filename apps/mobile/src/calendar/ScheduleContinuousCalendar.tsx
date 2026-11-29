@@ -23,9 +23,8 @@ import { ScheduleContinuousWeek } from './ScheduleCalendarRows';
 import {
   SchedulePinnedMaterial,
   useSchedulePinnedViewport,
-  useScheduleInitialOffset,
 } from './SchedulePinnedMaterial';
-import { useScheduleWeekPinch } from './useScheduleWeekPinch';
+import { useScheduleContinuousPosition } from './useScheduleContinuousPosition';
 import { useScheduleVisibleEvents } from './useScheduleVisibleEvents';
 import type { CalendarQueryWindow } from './calendarMonth';
 import { projectScheduleContinuousEvents } from './scheduleContinuousEvents';
@@ -88,40 +87,33 @@ export function ScheduleContinuousCalendar({
   const { fontScale, width } = useWindowDimensions();
   const caption = Math.ceil(44 * Math.max(1, fontScale));
   const initial = useRef(scheduleWeekIndex(today)).current;
-  const list = useRef<InstanceType<typeof VirtualizedList>>(null);
   const geometry = useSchedulePinnedViewport();
-  const nativeOffset = useScheduleInitialOffset(initial, fontScale, caption);
-  const offset = useRef<number | null>(null);
-  const entryPositionSettled = useRef(false);
-  const keepViewport = () => {
-    entryPositionSettled.current = true;
-    nativeOffset.cancel();
-  };
-  const [visibleWeek, setVisibleWeek] = useState(initial);
   const [focusedDate, setFocusedDate] = useState(today);
-  const scroll = useCallback(
-    (value: number, pinchHeight?: number) => {
-      offset.current = value;
-      nativeOffset.update(value);
-      list.current?.scrollToOffset({ offset: value, animated: false });
-      if (pinchHeight !== undefined)
-        setVisibleWeek(scheduleWeekAtOffset(value, pinchHeight, caption));
-    },
-    [caption, nativeOffset],
+  const {
+    list,
+    nativeOffset,
+    offset,
+    entryPositionSettled,
+    keepViewport,
+    visibleWeek,
+    setVisibleWeek,
+    nativeAnchor,
+    scroll,
+    density,
+    height,
+    pinching,
+    isPinching,
+    responders,
+    nativeCommit,
+    confirmCommit,
+    observeOffset,
+    retireCommit,
+  } = useScheduleContinuousPosition(
+    initial,
+    fontScale,
+    caption,
+    geometry.viewportTop,
   );
-  const defaultHeight = useRef(92);
-  const readOffset = () =>
-    offset.current ??
-    scheduleWeekOffset(initial, defaultHeight.current, caption);
-  const { density, height, pinching, isPinching, responders } =
-    useScheduleWeekPinch({
-      fontScale,
-      caption,
-      scroll,
-      currentOffset: readOffset,
-      viewportTop: geometry.viewportTop,
-    });
-  defaultHeight.current = height;
   const ranged = useScheduleVisibleEvents(
     rangeBridge,
     access,
@@ -157,7 +149,15 @@ export function ScheduleContinuousCalendar({
     setFocusedDate(first.startDay);
     setVisibleWeek(index);
     scroll(scheduleWeekOffset(index, height, caption));
-  }, [candidatesLoaded, items, caption, height, scroll]);
+  }, [
+    candidatesLoaded,
+    items,
+    caption,
+    height,
+    scroll,
+    entryPositionSettled,
+    setVisibleWeek,
+  ]);
   return (
     <View style={styles.fill} testID="schedule-continuous-calendar">
       <SchedulePinnedMaterial
@@ -197,11 +197,15 @@ export function ScheduleContinuousCalendar({
           {...edge.indicatorProps}
           scrollEnabled={!pinching}
           scrollEventThrottle={16}
-          onScrollBeginDrag={keepViewport}
+          onScrollBeginDrag={() => {
+            keepViewport();
+            retireCommit();
+          }}
           onScroll={e => {
             // Native callbacks from queued compensation commands do not own
             // the label, offset or range query while the fingers own layout.
             const y = e.nativeEvent.contentOffset.y;
+            observeOffset(y);
             if (isPinching() || (nativeOffset.waiting() && y === 0)) return;
             offset.current = y;
             setVisibleWeek(scheduleWeekAtOffset(y, height, caption));
@@ -209,6 +213,15 @@ export function ScheduleContinuousCalendar({
           renderItem={({ item: index }) => (
             <ScheduleContinuousWeek
               index={index}
+              nativeAnchor={
+                nativeAnchor
+                  ? {
+                      commit: nativeCommit,
+                      rowTop: getItemLayout(null, index).offset,
+                      confirm: confirmCommit,
+                    }
+                  : undefined
+              }
               caption={caption}
               width={width}
               largeText={fontScale > 1.5}

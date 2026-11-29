@@ -1,3 +1,4 @@
+import { createScheduleAnchorCommitHandoff } from './scheduleAnchorCommit';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { GestureResponderEvent } from 'react-native';
 import {
@@ -24,18 +25,23 @@ export function useScheduleWeekPinch({
   fontScale,
   caption,
   scroll,
+  publish,
+  nativeAnchor = false,
   currentOffset,
   viewportTop,
 }: {
   fontScale: number;
   caption: number;
   scroll: (offset: number, rowHeight: number) => void;
+  publish: (offset: number, rowHeight: number) => void;
+  nativeAnchor?: boolean;
   currentOffset: () => number;
   viewportTop: () => number;
 }) {
   const [layout, setLayout] = useState({
     density: 0,
-    offset: null as number | null,
+    commit: null as
+      import('./scheduleAnchorCommit').ScheduleAnchorCommit | null,
   });
   const [pinching, setPinching] = useState(false);
   const height = scheduleWeekHeight(layout.density, fontScale);
@@ -53,6 +59,21 @@ export function useScheduleWeekPinch({
   const frame = useRef<number | null>(null);
   const applied = useRef(layout);
   const committed = useRef(layout);
+  const generation = useRef(0);
+  const nativeFailed = useRef(false);
+  const ports = useRef({ scroll, publish });
+  ports.current = { scroll, publish };
+  const [handoff] = useState(() =>
+    createScheduleAnchorCommitHandoff(
+      (offset, rowHeight) => {
+        // If one owner loses the physical row, recover its last layout once;
+        // freezing the failed pinch is safer than issuing scroll-end per frame.
+        nativeFailed.current = true;
+        ports.current.scroll(offset, rowHeight);
+      },
+      (offset, rowHeight) => ports.current.publish(offset, rowHeight),
+    ),
+  );
   const clearFrame = () => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
@@ -60,16 +81,19 @@ export function useScheduleWeekPinch({
   useLayoutEffect(
     () => () => {
       clearFrame();
+      handoff.clear();
       pending.current = null;
       session.current = null;
     },
-    [],
+    [handoff],
   );
   const admittedPair = (touches: readonly Touch[]) =>
     touches.every(touch => local.current.has(touch.identifier))
       ? pair(touches)
       : null;
   const begin = (candidate: NonNullable<ReturnType<typeof pair>>) => {
+    if (nativeFailed.current && session.current) return;
+    nativeFailed.current = false;
     const viewport = viewportTop();
     session.current = {
       pair: candidate,
@@ -89,7 +113,8 @@ export function useScheduleWeekPinch({
   const applyLatest = () => {
     const update = pending.current;
     pending.current = null;
-    if (!update || session.current !== update.session) return;
+    if (!update || session.current !== update.session || nativeFailed.current)
+      return;
     const initial = update.session;
     const next = update.sample;
     const density = Math.max(
@@ -103,8 +128,16 @@ export function useScheduleWeekPinch({
       next.midpoint - initial.viewport,
     );
     const previous = applied.current;
-    if (previous.density === density && previous.offset === offset) return;
-    applied.current = { density, offset };
+    if (previous.density === density && previous.commit?.offset === offset)
+      return;
+    applied.current = {
+      density,
+      commit: {
+        index: initial.anchor.index,
+        generation: ++generation.current,
+        offset,
+      },
+    };
     setLayout(applied.current);
   };
   const end = (commit: boolean) => {
@@ -139,10 +172,16 @@ export function useScheduleWeekPinch({
   useLayoutEffect(() => {
     if (committed.current === layout) return;
     committed.current = layout;
-    if (layout.offset !== null) scroll(layout.offset, height);
-  }, [layout, height, scroll]);
+    if (!layout.commit) return;
+    if (nativeAnchor) handoff.stage(layout.commit, height);
+    else scroll(layout.commit.offset, height);
+  }, [layout, height, scroll, handoff, nativeAnchor]);
   return {
     density: layout.density,
+    nativeCommit: nativeAnchor ? layout.commit : null,
+    confirmCommit: handoff.settled,
+    observeOffset: handoff.observeOffset,
+    retireCommit: handoff.clear,
     height,
     pinching,
     isPinching: () => session.current !== null,

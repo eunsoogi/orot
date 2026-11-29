@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { eagerCore, eagerProvider } from './fixtures/ios-eager-provider.mjs';
-import { provider } from './fixtures/ios-fabric-provider.mjs';
+import { mapping, provider } from './fixtures/ios-fabric-provider.mjs';
 
 function withBuildStub(callback) {
   const directory = mkdtempSync(join(tmpdir(), 'orot-resolved-build-'));
@@ -76,6 +77,9 @@ function assertBuildStatus(result, status) {
   );
 }
 
+const fixtureProviderDigest = createHash('sha256').update(provider()).digest('hex');
+const fabricProof = `Verified iOS Fabric registrations: ${mapping.length}; SHA-256: ${fixtureProviderDigest}`;
+
 // Replace only the external executable; exercise the canonical runner and its warning/exit wrapper.
 for (const profile of ['core', 'provider-data', 'duo']) {
   test(`canonical ${profile} build preserves resolved-only arguments and failure status`, () => {
@@ -83,7 +87,7 @@ for (const profile of ['core', 'provider-data', 'duo']) {
       for (const status of [0, 74]) {
         const result = build(profile, status);
         assertBuildStatus(result, status);
-        const proof = result.stdout.indexOf('Verified iOS Fabric registrations: 5; SHA-256:');
+        const proof = result.stdout.indexOf(fabricProof);
         if (status === 0) {
           assert.ok(proof >= 0);
           assert.ok(proof < result.stdout.indexOf('IOS_BUILD_STAGE'));
