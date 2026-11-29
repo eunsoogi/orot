@@ -17,7 +17,6 @@ type ListState =
 type Ticket = {
   owns(): boolean;
   ownsCatalog(): boolean;
-  readyToDisplay: boolean;
   readyToOpen: boolean;
   phaseEpoch: number;
   confirm(): Promise<boolean>;
@@ -36,6 +35,7 @@ export function useImportedMedicalDocumentCatalog(input: {
   const { active, service, ownership } = input;
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [opening, setOpening] = useState(false);
+  const [canOpen, setCanOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const ticket = useRef<Ticket | null>(null);
   const focusChanged = useRef<(() => void) | undefined>(undefined);
@@ -55,6 +55,7 @@ export function useImportedMedicalDocumentCatalog(input: {
       controller?.abort();
       controller = undefined;
       ticket.current = null;
+      setCanOpen(false);
       setOpening(false);
       setState({ status });
     };
@@ -89,23 +90,22 @@ export function useImportedMedicalDocumentCatalog(input: {
           confirm: protection.confirm,
           opening: false,
           phaseEpoch: 0,
-          readyToDisplay: true,
           readyToOpen: true,
           rows: exact,
         };
         setState({ status: 'ready', rows: exact });
+        setCanOpen(true);
       } catch {
         if (owns()) reset('unavailable');
       }
     }
-    const suspend = (settled: Ticket, hide: boolean) => {
+    const suspend = (settled: Ticket) => {
+      // Keep the admitted layout and row identity while another route takes
+      // focus. Covered rows are inert until the same owner passes reproof.
       settled.phaseEpoch++;
       settled.readyToOpen = false;
       settled.opening = false;
-      if (hide) {
-        settled.readyToDisplay = false;
-        setState({ status: 'loading' });
-      }
+      setCanOpen(false);
       setOpening(false);
     };
     const reenter = () => {
@@ -124,9 +124,8 @@ export function useImportedMedicalDocumentCatalog(input: {
               settled.phaseEpoch === epoch &&
               settled.owns()
             ) {
-              settled.readyToDisplay = true;
               settled.readyToOpen = true;
-              setState({ status: 'ready', rows: settled.rows });
+              setCanOpen(true);
             }
           })
           .catch(() => undefined);
@@ -139,7 +138,7 @@ export function useImportedMedicalDocumentCatalog(input: {
       if (current) {
         reenter();
       } else if (ticket.current) {
-        suspend(ticket.current, true);
+        suspend(ticket.current);
       } else if (controller) {
         reset('loading');
       }
@@ -156,7 +155,7 @@ export function useImportedMedicalDocumentCatalog(input: {
       if (phase === 'active') {
         reenter();
       } else if (phase === 'inactive' || phase === 'background') {
-        if (ticket.current) suspend(ticket.current, false);
+        if (ticket.current) suspend(ticket.current);
         else if (controller) reset('loading');
       } else {
         reset('unavailable');
@@ -211,10 +210,7 @@ export function useImportedMedicalDocumentCatalog(input: {
     opening,
     open,
     retry: () => setAttempt(value => value + 1),
-    ready:
-      active === true &&
-      ownership?.isCurrent() !== false &&
-      ticket.current?.ownsCatalog() === true &&
-      ticket.current.readyToDisplay,
+    ready: ticket.current?.ownsCatalog() === true,
+    canOpen: canOpen && ticket.current?.owns() === true,
   };
 }
