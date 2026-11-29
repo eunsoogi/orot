@@ -33,6 +33,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
               let delegate = scene.delegate as? SceneDelegate
         else { return }
         delegate.recordsSnapshotShield.protectionWillLock(in: window, scene: scene)
+        delegate.appointmentSnapshotShields.apply { $0.protectionWillLock(in: window, scene: scene) }
     }
 
     func applicationProtectedDataDidBecomeAvailable(_: UIApplication) {
@@ -41,6 +42,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
               let delegate = scene.delegate as? SceneDelegate
         else { return }
         delegate.recordsSnapshotShield.protectionDidUnlock(in: window, scene: scene)
+        delegate.appointmentSnapshotShields.apply { $0.protectionDidUnlock(in: window, scene: scene) }
     }
 
     var reactNativeDelegate: ReactNativeDelegate?
@@ -89,6 +91,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     let recordsSnapshotShield = RecordsSnapshotShield()
+    let appointmentSnapshotShields = AppointmentSnapshotShields()
 
     #if OROT_TESTS
         /// The test probe observes current scene geometry without changing production orientation policy.
@@ -110,18 +113,21 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidDisconnect(_ scene: UIScene) {
         if let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.disconnect(windowScene)
+            appointmentSnapshotShields.apply { $0.disconnect(windowScene) }
         }
     }
 
     private func concealRecords(in scene: UIScene) {
         guard let window, let windowScene = scene as? UIWindowScene else { return }
         recordsSnapshotShield.sceneSuspended(in: window, scene: windowScene)
+        appointmentSnapshotShields.apply { $0.sceneSuspended(in: window, scene: windowScene) }
     }
 
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
         if let window, let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.sceneResumed(in: window, scene: windowScene)
+            appointmentSnapshotShields.apply { $0.sceneResumed(in: window, scene: windowScene) }
         }
         Task { _ = await DailyReminderNotifications.shared.reconcile() }
     }
