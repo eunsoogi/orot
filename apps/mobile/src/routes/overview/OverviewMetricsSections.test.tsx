@@ -82,3 +82,31 @@ test('keeps compact section separation independent of widget card spacing', asyn
     sectionHeadingColor('overview-recent-changes'),
   );
 });
+
+test('adds the shared skeleton only during first load, leaving later comparisons and the empty state intact', async () => {
+  const data = {
+    selection: ['sleep', 'heartRate'] as const,
+    metrics: {},
+    quantityTruncated: false,
+    retry: jest.fn(),
+    save: jest.fn(),
+  };
+  const mocked = jest.mocked(useOverviewMetrics);
+  mocked.mockReturnValue({ ...data, state: 'loading' });
+  const view = await render(<OverviewMetrics />);
+  const skeleton = () =>
+    screen.queryByTestId('overview-recent-changes-skeleton', {
+      includeHiddenElements: true,
+    });
+  expect(skeleton()).toBeTruthy();
+  mocked.mockReturnValue({ ...data, state: 'refreshing' });
+  await view.rerender(<OverviewMetrics />);
+  expect(skeleton()).toBeNull();
+  mocked.mockReturnValue({ ...data, state: 'ready' });
+  await view.rerender(<OverviewMetrics />);
+  expect(skeleton()).toBeNull();
+  expect(screen.getByText('비교할 기록이 충분하지 않아요.')).toBeTruthy();
+  mocked.mockReturnValue({ ...data, state: 'failed' });
+  await view.rerender(<OverviewMetrics />);
+  expect(skeleton()).toBeNull();
+});

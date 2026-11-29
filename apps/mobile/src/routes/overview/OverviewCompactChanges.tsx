@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
+import { PulsingSkeleton } from '../../layout/PulsingSkeleton';
 import { appColors } from '../../layout/appColors';
 import { overviewMetricTitle } from './OverviewMetricCard';
 import { formatOverviewMetricValue } from './metricFormatting';
@@ -50,10 +51,12 @@ export function OverviewCompactChanges({
   selected,
   metrics,
   available,
+  initialPending = false,
 }: {
   readonly selected: readonly OverviewMetricChoice[];
   readonly metrics: MetricMap;
   readonly available: boolean;
+  readonly initialPending?: boolean;
 }) {
   const rows = available
     ? selected.flatMap(choice => {
@@ -63,6 +66,12 @@ export function OverviewCompactChanges({
           : [];
       })
     : [];
+  const placeholders =
+    initialPending && rows.length === 0
+      ? selected.filter(
+          choice => choice === 'heartRate' || isOverviewSnapshotMetric(choice),
+        )
+      : [];
   return (
     <View style={compact.section} testID="overview-recent-changes-section">
       <View
@@ -138,7 +147,24 @@ export function OverviewCompactChanges({
             </View>
           );
         })}
-        {available && rows.length === 0 ? (
+        {placeholders.length > 0 ? (
+          <View
+            accessible
+            accessibilityRole="status"
+            accessibilityLabel={t('overview.recentChangesLoading')}
+          >
+            <PulsingSkeleton testID="overview-recent-changes-skeleton">
+              <View style={styles.section}>
+                {placeholders.map(choice => (
+                  <View key={choice} style={compact.row}>
+                    <View style={compact.iconPlaceholder} />
+                    <View style={compact.textPlaceholder} />
+                  </View>
+                ))}
+              </View>
+            </PulsingSkeleton>
+          </View>
+        ) : available && rows.length === 0 ? (
           <Text>{t('overview.noChanges')}</Text>
         ) : null}
       </View>
@@ -153,6 +179,18 @@ const compact = StyleSheet.create({
   heading: { minHeight: 0 },
   caption: { color: appColors.secondary, fontSize: 13, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
+  iconPlaceholder: {
+    backgroundColor: appColors.border,
+    borderRadius: 6,
+    width: 20,
+    height: 20,
+  },
+  textPlaceholder: {
+    backgroundColor: appColors.border,
+    borderRadius: 6,
+    width: '58%',
+    height: 14,
+  },
   sentence: { flexShrink: 1, fontSize: 15, color: appColors.text },
   change: { fontWeight: '600' },
 });

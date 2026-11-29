@@ -85,6 +85,7 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
         selected={cards}
         metrics={data.metrics}
         available={canShowComparisons}
+        initialPending={data.state === 'loading'}
       />
       <View style={styles.section} testID="overview-health-overview-section">
         {cards.length > 0 ? <OverviewWidgetAmbient /> : null}
