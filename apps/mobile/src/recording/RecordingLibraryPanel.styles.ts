@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { materialLibraryFacePadding } from '../layout/MaterialLibrarySwipeRow';
 
 export const recordingLibraryStyles = StyleSheet.create({
   container: {
@@ -39,8 +40,7 @@ export const recordingLibraryStyles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: appColors.surface,
   },
-  // Paint the moving face; the same group surface remains behind its revealed actions.
-  materialItem: { backgroundColor: appColors.surface },
+  materialContent: { paddingVertical: materialLibraryFacePadding },
   item: {
     gap: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,

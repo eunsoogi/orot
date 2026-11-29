@@ -1,3 +1,4 @@
+import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   act,
   fireEvent,
@@ -5,17 +6,18 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, DeviceEventEmitter } from 'react-native';
+import { AppState, DeviceEventEmitter, Pressable } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
   fileId,
   name,
   photoId,
+  protection,
+  holdMedicalCatalogOwnership,
   seedImportedMedicalDocuments,
 } from '../testSupport/importedMedicalDocumentsFixture';
 import { createNavigationController } from '../../navigation/navigationController';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import {
   recentRouteProps,
@@ -30,33 +32,14 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-function protection(available: () => boolean) {
-  type Listener = Parameters<
-    NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
-  >[0];
-  const listeners = new Set<Listener>();
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => available(),
-    currentPhase: () =>
-      AppState.currentState === 'inactive'
-        ? 'inactive'
-        : AppState.currentState === 'background'
-          ? 'background'
-          : 'active',
-    subscribe: listener => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    begin: jest.fn(),
-    end: jest.fn(),
-    isActive: jest.fn(),
-  });
-  return (...args: Parameters<Listener>) => {
-    for (const listener of listeners) listener(...args);
-  };
+function NativeDetailBack() {
+  const navigation = useNavigation();
+  return (
+    <Pressable
+      testID="fixture-native-medical-detail-back"
+      onPress={() => navigation.dispatch(StackActions.pop())}
+    />
+  );
 }
 
 const catalog = () => screen.getByTestId('medical-document-source-library');
@@ -73,10 +56,16 @@ test('My Materials lists real saved file and photo imports and opens each same-n
     const openDetail = jest.spyOn(service, 'getDocument');
     const inventory = jest.spyOn(service, 'listDocuments');
     const controller = createNavigationController<AppNavigationRoute>('root');
-    const mounted = await renderRecords(controller, {
-      ...recentRouteProps(),
-      documentImportService: service,
-    });
+    const gate = holdMedicalCatalogOwnership();
+    const mounted = await renderRecords(
+      controller,
+      { ...recentRouteProps(), documentImportService: service },
+      false,
+      undefined,
+      route =>
+        route === 'medical-document-detail' ? <NativeDetailBack /> : null,
+      gate.bind,
+    );
     await fireEvent.press(
       screen.getByTestId('records-open-imported-medical-documents'),
     );
@@ -86,6 +75,9 @@ test('My Materials lists real saved file and photo imports and opens each same-n
     );
     expect(screen.queryByTestId('records-import-medical-document')).toBeNull();
     expect(screen.queryByText('Synthetic photo excerpt')).toBeNull();
+    const initialPhotoRow = within(catalog()).getByTestId(
+      'medical-document-source-0',
+    );
     const initialInventoryReads = inventory.mock.calls.length;
     expect(initialInventoryReads).toBeGreaterThan(0);
     const phase = async (value: 'active' | 'inactive' | 'background') => {
@@ -115,7 +107,42 @@ test('My Materials lists real saved file and photo imports and opens each same-n
       expect(controller.getSnapshot().currentRoute.name).toBe(
         'medical-document-detail',
       );
-      await fireEvent.press(screen.getByTestId('navigation-back'));
+      if (index === 0) {
+        gate.hold();
+        await fireEvent.press(
+          screen.getByTestId('fixture-native-medical-detail-back'),
+        );
+        await screen.findByRole('header', { name: '가져온 의료 문서' });
+        expect(controller.getSnapshot().currentRoute.name).toBe(
+          'medical-documents',
+        );
+        expect(
+          screen.queryByTestId('medical-document-catalog-retry'),
+        ).toBeNull();
+        // Physical Back can arrive before the logical route owns taps again.
+        // The same admitted rows remain laid out, but cannot reopen anything.
+        expect(within(catalog()).queryAllByText(name)).toHaveLength(2);
+        expect(
+          within(catalog()).queryByTestId('medical-document-source-loading'),
+        ).toBeNull();
+        const parkedPhoto = within(catalog()).getByTestId(
+          'medical-document-source-0',
+        );
+        expect(parkedPhoto).toBe(initialPhotoRow);
+        expect(parkedPhoto).toBeDisabled();
+        const readsWhileCovered = openDetail.mock.calls.length;
+        await fireEvent.press(parkedPhoto);
+        expect(openDetail).toHaveBeenCalledTimes(readsWhileCovered);
+        expect(inventory).toHaveBeenCalledTimes(initialInventoryReads);
+        await act(() => gate.release());
+        await waitFor(() =>
+          expect(
+            within(catalog()).getByTestId('medical-document-source-0'),
+          ).toBeEnabled(),
+        );
+      } else {
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+      }
       await waitFor(() =>
         expect(within(catalog()).queryAllByText(name)).toHaveLength(2),
       );
@@ -188,55 +215,6 @@ test('shows unavailable, loading/retry, and a real empty inventory without trigg
       within(catalog()).getByTestId('medical-document-source-empty-list'),
     ).toBeTruthy();
     expect(service.selectDocument).not.toHaveBeenCalled();
-    await view.unmount();
-  } finally {
-    AppState.currentState = prior;
-  }
-});
-
-test('a denied protected tap retires the list without pushing an existing detail', async () => {
-  const prior = AppState.currentState;
-  AppState.currentState = 'active';
-  let allowed = true;
-  try {
-    protection(() => allowed);
-    const props = recentRouteProps();
-    const getDocument = jest.fn(async () => null);
-    const service = {
-      ...props.documentImportService!,
-      getDocument,
-      listDocuments: jest.fn(async () => [
-        {
-          id: fileId,
-          sourceKind: 'medical_document' as const,
-          ingestedAt: '2035-01-01T00:00:00Z',
-          title: name,
-          provenance: { origin: 'imported' as const, sourceRecordIds: [] },
-          reviewState: { status: 'unreviewed' as const },
-        },
-      ]),
-    };
-    const controller = createNavigationController<AppNavigationRoute>('root');
-    const view = await renderRecords(controller, {
-      ...props,
-      documentImportService: service,
-    });
-    await fireEvent.press(
-      screen.getByTestId('records-open-imported-medical-documents'),
-    );
-    const button = await within(catalog()).findByRole('button', {
-      name: /^Synthetic same name/,
-    });
-    allowed = false;
-    await fireEvent.press(button);
-    await screen.findByTestId('medical-document-catalog-retry');
-    expect(
-      within(catalog()).queryByRole('button', { name: /^Synthetic same name/ }),
-    ).toBeNull();
-    expect(controller.getSnapshot().currentRoute.name).toBe(
-      'medical-documents',
-    );
-    expect(getDocument).not.toHaveBeenCalled();
     await view.unmount();
   } finally {
     AppState.currentState = prior;

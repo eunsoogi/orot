@@ -5,7 +5,9 @@ import { appColors } from './appColors';
 const tileSide = 48;
 const actionWidth = 54;
 const gap = 8;
-export const swipeActionIconTileLaneWidth = actionWidth * 2 + gap * 3;
+export function swipeActionIconTileLaneWidth(count: 1 | 2) {
+  return count === 1 ? tileSide + gap * 2 : actionWidth * 2 + gap * 3;
+}
 
 export interface SwipeActionIconTile {
   readonly label: string;
@@ -16,12 +18,14 @@ export interface SwipeActionIconTile {
   readonly testID: string;
 }
 
-/** A two-action lane fixes the visual order; the swipe host controls hit testing and accessibility. */
+/** Icon tiles carry the only paint in the lane; the swipe host owns when they may act. */
 export function SwipeActionIconTiles({
   actions,
   testID,
+  disabled,
 }: {
-  readonly actions: readonly [SwipeActionIconTile, SwipeActionIconTile];
+  readonly actions: readonly SwipeActionIconTile[];
+  readonly disabled: boolean;
   readonly testID: string;
 }) {
   return (
@@ -32,9 +36,10 @@ export function SwipeActionIconTiles({
             accessibilityRole="button"
             accessibilityLabel={label}
             accessibilityHint={hint}
+            disabled={disabled}
             key={actionId}
             onPress={onPress}
-            style={styles.action}
+            style={[styles.action, actions.length === 1 && styles.singleAction]}
             testID={actionId}
           >
             <View
@@ -68,6 +73,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: gap,
   },
   action: { width: actionWidth, minHeight: 44, alignItems: 'center' },
+  singleAction: { width: tileSide },
   tile: {
     width: tileSide,
     height: tileSide,

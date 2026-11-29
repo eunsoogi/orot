@@ -49,6 +49,8 @@ test('guards a calendar draft and allows navigation after explicit save', async 
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const store = createAppointmentStore();
   const effectiveAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  // Keep this one-day fixture at noon in the event’s Seoul timezone.
+  effectiveAt.setUTCHours(3, 0, 0, 0);
   const event: CalendarEvent = {
     calendarEventIdentifier: 'selected-visit',
     effectiveAt: effectiveAt.toISOString(),
