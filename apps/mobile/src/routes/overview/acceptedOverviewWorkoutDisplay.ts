@@ -51,12 +51,12 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
     const original = cohort();
     if (!target.ownsDisplay?.() || witness === undefined || !original)
       return 'unavailable';
-    if (
-      originalVersion === undefined ||
-      (await localDataVersion()) !== originalVersion ||
-      !target.ownsDisplay()
-    )
-      return 'unavailable';
+    if (originalVersion === undefined) return 'unavailable';
+    const version = await localDataVersion();
+    if (version === undefined || !target.ownsDisplay()) return 'unavailable';
+    // A known external commit retires this snapshot, not the feature. Only a
+    // new protected read can publish a fresh value; do not reuse native data.
+    if (version !== originalVersion) return 'changed';
     if (admitted()) return 'unchanged';
     if (!(await awaitWriter()) || !target.ownsDisplay()) return 'unavailable';
     const fresh = acquireWorkoutReadEpoch(database);
@@ -67,18 +67,14 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
       const selection = await loadOverviewMetricSelectionProof(repository);
       if (!current()) return 'unavailable';
       // No proof admits a new selection or a different/native-owned source.
-      if (!selection.selection.includes('heartRate')) return 'unavailable';
+      if (!selection.selection.includes('heartRate')) return 'changed';
       if (selection.witness !== witness) return 'changed';
       const reread = await loadWorkoutPeriodCohort(repository, period, current);
-      if (
-        !reread ||
-        !current() ||
-        !(await confirm()) ||
-        !current() ||
-        (await localDataVersion()) !== originalVersion ||
-        !current()
-      )
+      if (!reread || !current() || !(await confirm()) || !current())
         return 'unavailable';
+      const after = await localDataVersion();
+      if (after === undefined || !current()) return 'unavailable';
+      if (after !== version) return 'changed';
       if (!overviewWorkoutCohortFence(original).admit(reread)) return 'changed';
       target.epoch?.dispose();
       target.epoch = fresh;

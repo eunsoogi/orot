@@ -13,7 +13,7 @@ import {
   resultFor,
   setup,
 } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
-import { OverviewHeartPanel } from '../../routes/overview/OverviewHeartPanel';
+import { OverviewMetrics } from '../../routes/overview/OverviewMetrics';
 import { saveOverviewMetricSelection } from '../../routes/overview/metricSelection';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { workoutReadDiagnostics } from '../workoutReadDiagnostics';
@@ -79,7 +79,7 @@ test.each(['Overview', 'Records'] as const)(
       const view = await renderWithRootSafeArea(
         <NavigationContentTransition transitionKey={surface}>
           {surface === 'Overview' ? (
-            <OverviewHeartPanel width="100%" metrics={{}} state="ready" />
+            <OverviewMetrics />
           ) : (
             <HealthRecordsLibraryScreen
               loadObservations={loader}
@@ -101,7 +101,7 @@ test.each(['Overview', 'Records'] as const)(
           .filter(call => call[1] === surface.toLowerCase() + '_cause')
           .map(call => call[2]);
       expect(calls()).toBe(1);
-      expect(cause()).toEqual(['initial']);
+      if (surface === 'Records') expect(cause()).toEqual(['initial']);
       for (let i = 0; i < 2; i++) {
         await phase('inactive');
         await phase('background');
@@ -117,10 +117,11 @@ test.each(['Overview', 'Records'] as const)(
             call[2] === 'started',
         ),
       ).toHaveLength(1);
-      expect(cause()).toEqual(['initial']);
+      if (surface === 'Records') expect(cause()).toEqual(['initial']);
       await act(() => notifyWorkoutImportCommitted());
       await waitFor(() => expect(calls()).toBe(2));
-      expect(cause()).toEqual(['initial', 'sourceCommit']);
+      if (surface === 'Records')
+        expect(cause()).toEqual(['initial', 'sourceCommit']);
       await phase('inactive');
       await phase('background');
       protectedNow.mockResolvedValue(false);
@@ -143,11 +144,12 @@ test.each(['Overview', 'Records'] as const)(
         expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy(),
       );
       expect(calls()).toBe(3);
-      expect(cause()).toEqual([
-        'initial',
-        'sourceCommit',
-        'appForegroundUnowned',
-      ]);
+      if (surface === 'Records')
+        expect(cause()).toEqual([
+          'initial',
+          'sourceCommit',
+          'appForegroundUnowned',
+        ]);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {

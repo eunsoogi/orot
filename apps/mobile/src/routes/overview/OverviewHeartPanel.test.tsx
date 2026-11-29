@@ -1,3 +1,4 @@
+import { expectUnifiedHeartLoading } from './testSupport/overviewHeartForegroundFixture';
 import {
   fireEvent,
   render,
@@ -55,9 +56,8 @@ const resize = (width: number) =>
   fireEvent(shell(), 'layout', { nativeEvent: { layout: { width } } });
 
 test('renders one chartless card with independently labeled real values at narrow and wide widths', async () => {
-  mocked.mockReturnValue(state());
-  workout.mockReturnValue({
-    status: 'available',
+  const reading = {
+    status: 'available' as const,
     minimum: 70.99,
     mean: 118.99,
     maximum: 141.99,
@@ -67,6 +67,11 @@ test('renders one chartless card with independently labeled real values at narro
     fromInclusive: '2035-01-01T00:00:00.000Z',
     toExclusive: '2035-01-08T00:00:00.000Z',
     membershipRevision: 'v1:' + '0'.repeat(64),
+  };
+  const data = state();
+  mocked.mockReturnValue({
+    ...data,
+    heart: { workout: reading, retire: jest.fn() },
   });
   await render(<OverviewMetrics />);
   for (const width of [338, 760]) {
@@ -95,32 +100,16 @@ test('does not mount a heart card or workout read when heart is unselected', asy
   expect(workout).not.toHaveBeenCalled();
 });
 
-test('delegates workout admission to the focused card independently of chart readiness', async () => {
+test('embedded rows share one parent loading state without independent admission', async () => {
   workout.mockClear();
-  workout.mockReturnValue({ status: 'unavailable' });
-  mocked.mockReturnValue({ ...state(), state: 'loading' });
+  mocked.mockReturnValue({ ...state(), metrics: {}, state: 'loading' });
   const { rerender } = await render(<OverviewMetrics />);
-  const owner = workout.mock.calls[0]?.[5];
-  expect(owner).toEqual({
-    notify: expect.any(Function),
-    subscribe: expect.any(Function),
-  });
-  expect(workout).toHaveBeenCalledWith(
-    true,
-    undefined,
-    undefined,
-    undefined,
-    true,
-    owner,
-  );
+  expectUnifiedHeartLoading();
+  expect(workout).not.toHaveBeenCalled();
   mocked.mockReturnValue({ ...state(), state: 'failed' });
   await rerender(<OverviewMetrics />);
-  expect(workout).toHaveBeenLastCalledWith(
-    true,
-    undefined,
-    undefined,
-    undefined,
-    true,
-    owner,
-  );
+  expect(workout).not.toHaveBeenCalled();
+  expect(
+    screen.queryByTestId('overview-widget-skeleton-workoutHeartRate'),
+  ).toBeNull();
 });
