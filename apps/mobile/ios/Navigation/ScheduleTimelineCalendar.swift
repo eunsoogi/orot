@@ -10,6 +10,17 @@ enum ScheduleTimelineCalendar {
         return result
     }()
 
+    /// The native scrolling captions and data-free civil labels use the same
+    /// fixed Korean Gregorian/UTC policy as the app Calendar formatters.
+    static func koreanDateFormatter(includeDay: Bool) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate(includeDay ? "yyyyMMMMd" : "yyyyMMMM")
+        return formatter
+    }
+
     static let origin = calendar.date(from: DateComponents(year: 1600, month: 12, day: 31))!
     private static let baseMonth = 1600 * 12 + 12
 
