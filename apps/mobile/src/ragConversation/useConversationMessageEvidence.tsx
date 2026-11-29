@@ -1,10 +1,8 @@
 import { useArchivedCitationOpen } from './useArchivedCitationOpen';
 import { useContext, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import {
-  DailyReportSourceLinks,
-  DailyReportSourceResolverContext,
-} from '../aiFeatures/integration/DailyReportSourceLinks';
+import { DailyReportSourceResolverContext } from '../aiFeatures/integration/DailyReportSourceLinks';
+import { DailyReportConversationSourceLinks } from '../aiFeatures/integration/DailyReportConversationSourceLinks';
 import type { ColdConversationSourceOwner } from '../aiFeatures/integration/coldConversationSourceResolvers';
 import { t } from '../i18n';
 import type { DisplayMessage } from './conversationDisplayMessage';
@@ -71,8 +69,7 @@ export function useConversationMessageEvidence({
   );
   const citations =
     showCitations && message.dailyReport && resolveDailyReport ? (
-      <DailyReportSourceLinks
-        transcript
+      <DailyReportConversationSourceLinks
         key={reportKey}
         {...message.dailyReport}
         resolve={resolveDailyReport}

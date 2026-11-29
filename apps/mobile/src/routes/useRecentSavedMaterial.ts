@@ -9,7 +9,6 @@ import { useGeneratedReportAccess } from '../generatedReports/useGeneratedReport
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
-
 import type { RecordsTabAuthority } from './useAppRootTab';
 import {
   openRecentSavedRow,
@@ -24,7 +23,6 @@ import {
   type RecentPageState,
   type RecentPageWitness,
 } from './requestRecentSavedMaterialPage';
-
 /** Each metadata stream owns its bounded cursor and enters the same route and privacy fences independently. */
 export function useRecentSavedMaterial<Row extends RecentPageRow>(
   active: boolean,
@@ -41,6 +39,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
   ) => () => void,
   warm?: Readonly<{
     blocked: boolean;
+    awaitWriterSettlement?: boolean;
     publish(receipt?: SettledRecentReceipt): void;
   }>,
 ) {
@@ -106,6 +105,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     setPageEpoch(version => version + 1);
   }, [abort, forgetWitnesses]);
   const warmPublish = warm?.publish;
+  const awaitWriterSettlement = warm?.awaitWriterSettlement;
   const invalidate = useCallback(() => {
     warmPublish?.();
     reset();
@@ -174,6 +174,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
           captureCurrent,
           canAccess,
           requireBridge,
+          awaitWriterSettlement,
           load,
           refuse,
           forgetWitnesses,
@@ -195,6 +196,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       load,
       refuse,
       requireBridge,
+      awaitWriterSettlement,
       warmPublish,
     ],
   );
@@ -209,7 +211,6 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     state,
     warm?.blocked,
   ]);
-
   async function open(row: Row, select: RecentRowSelection<Row>) {
     const initial = generation.current;
     const current = () =>
