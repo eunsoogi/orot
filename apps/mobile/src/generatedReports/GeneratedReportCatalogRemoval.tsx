@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { AppSymbol } from '../layout/AppSymbol';
-import { appColors } from '../layout/appColors';
-import { TrailingSwipeAction } from '../layout/TrailingSwipeAction';
+import { Alert } from 'react-native';
+import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
 
@@ -13,12 +11,14 @@ export function GeneratedReportCatalogRemoval({
   revealed,
   onReveal,
   children,
+  divider,
 }: {
   readonly row: GeneratedReportRow;
   readonly remove?: (row: GeneratedReportRow) => void;
   readonly revealed: boolean;
   readonly onReveal: (next: boolean) => void;
-  readonly children: ReactNode;
+  readonly children: (insideSwipeFace: boolean) => ReactNode;
+  readonly divider: boolean;
 }) {
   if (
     !remove ||
@@ -26,34 +26,30 @@ export function GeneratedReportCatalogRemoval({
     row.kind !== 'possibilities' ||
     row.unavailable
   )
-    return children;
+    return children(false);
   return (
-    <TrailingSwipeAction
-      revealDuringDrag
+    <MaterialLibrarySwipeRow
       disabled={false}
+      divider={divider}
       revealed={revealed}
       onRevealedChange={onReveal}
       testID={`generated-report-swipe-${row.key}`}
-      revealWidth={64}
-      action={
-        <View style={styles.lane}>
-          <Pressable
-            testID={`generated-report-remove-${row.key}`}
-            accessibilityRole="button"
-            accessibilityLabel={copy.catalogRemove}
-            style={styles.delete}
-            onPress={() => {
-              onReveal(false);
-              remove(row);
-            }}
-          >
-            <AppSymbol name="trash" color={appColors.onDanger} size={20} />
-          </Pressable>
-        </View>
-      }
+      faceTestID={`generated-report-${row.key}-face`}
+      actions={[
+        {
+          testID: `generated-report-remove-${row.key}`,
+          label: copy.catalogRemove,
+          symbol: 'trash',
+          tone: 'destructive',
+          onPress: () => {
+            onReveal(false);
+            remove(row);
+          },
+        },
+      ]}
     >
-      {children}
-    </TrailingSwipeAction>
+      {children(true)}
+    </MaterialLibrarySwipeRow>
   );
 }
 
@@ -137,16 +133,3 @@ export async function requestGeneratedReportCatalogRemoval(
     if (!awaitingConfirmation) controller.abort();
   }
 }
-
-const styles = StyleSheet.create({
-  lane: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  delete: {
-    alignSelf: 'center',
-    width: 48,
-    minHeight: 48,
-    borderRadius: 13,
-    backgroundColor: appColors.dangerAction,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

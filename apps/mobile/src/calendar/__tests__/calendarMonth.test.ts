@@ -1,7 +1,10 @@
+import { NativeModules } from 'react-native';
 import {
   calendarEventDayRange,
   calendarMonthGrid,
   calendarQueryWindow,
+  calendarWeekdays,
+  formatCalendarDate,
   formatCalendarMonth,
 } from '../calendarMonth';
 import type { CalendarEvent } from '../types';
@@ -85,5 +88,52 @@ describe('calendar month date model', () => {
       startDay: '2036-02-29',
       endDay: '2037-02-28',
     });
+  });
+});
+
+describe('calendar display follows iPhone language, not its Region', () => {
+  const original = NativeModules.EventKitCalendarModule;
+  afterEach(() => {
+    NativeModules.EventKitCalendarModule = original;
+  });
+
+  it('keeps Korean month, date and weekdays with a Korean language tag from a US Region phone', () => {
+    NativeModules.EventKitCalendarModule = { calendarDisplayLanguage: 'ko-US' };
+
+    expect(formatCalendarMonth(2026, 11)).toBe('2026년 12월');
+    expect(formatCalendarMonth(2027, 0)).toBe('2027년 1월');
+    expect(formatCalendarDate('2027-01-01')).toBe('2027년 1월 1일');
+    expect(calendarWeekdays()).toEqual([
+      '일',
+      '월',
+      '화',
+      '수',
+      '목',
+      '금',
+      '토',
+    ]);
+  });
+
+  it('uses legitimate English on an English language phone with Korean Region', () => {
+    NativeModules.EventKitCalendarModule = { calendarDisplayLanguage: 'en-KR' };
+
+    expect(formatCalendarMonth(2027, 0)).toBe('January 2027');
+    expect(formatCalendarDate('2027-01-01')).toBe('January 1, 2027');
+    expect(calendarWeekdays()).toEqual([
+      'Sun',
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+    ]);
+  });
+
+  it('keeps the existing fallback when the native language witness is absent or invalid', () => {
+    NativeModules.EventKitCalendarModule = { calendarDisplayLanguage: '!!!' };
+    expect(formatCalendarMonth(2027, 0)).toBe('2027년 1월');
+    NativeModules.EventKitCalendarModule = undefined;
+    expect(formatCalendarMonth(2027, 0)).toBe('2027년 1월');
   });
 });

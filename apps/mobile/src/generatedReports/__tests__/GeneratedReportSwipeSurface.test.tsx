@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, AppState, I18nManager, StyleSheet } from 'react-native';
+import { appColors } from '../../layout/appColors';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import type { GeneratedReportRow } from '../types';
 
@@ -38,7 +39,7 @@ function touch(previousPageX: number, currentPageX: number, time: number) {
   };
 }
 
-async function drag(item: GeneratedReportRow) {
+async function drag(item: GeneratedReportRow, reverse = false) {
   const viewport = screen.getByTestId(`generated-report-swipe-${item.key}`);
   const start = touch(150, 150, 1);
   const early = touch(150, 132, 2);
@@ -50,6 +51,7 @@ async function drag(item: GeneratedReportRow) {
     viewport.props.onResponderGrant(early);
     viewport.props.onResponderMove(move);
     viewport.props.onResponderMove(end);
+    if (reverse) viewport.props.onResponderMove(touch(85, 85.25, 5));
   });
   return async (cancel = false) => {
     await act(() =>
@@ -74,7 +76,11 @@ const x = (item: GeneratedReportRow) =>
       .style,
   )?.transform?.[0]?.translateX;
 
-afterEach(() => jest.restoreAllMocks());
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 
 test.each([false, true])(
   'the owned records list clips only the uncovered physical right edge (RTL: %s)',
@@ -111,6 +117,21 @@ test.each([false, true])(
       width: 0,
       ...anchor,
     });
+    const group = screen.getByTestId('generated-report-rows');
+    const face = screen.getByTestId(`generated-report-${first.key}-face`);
+    const rule = screen.getByTestId(
+      `generated-report-${first.key}-face-divider`,
+    );
+    expect(StyleSheet.flatten(group.props.style)).toEqual({
+      borderRadius: 16,
+      minWidth: 0,
+      overflow: 'hidden',
+    });
+    expect(face).toHaveStyle({
+      backgroundColor: appColors.surface,
+      borderRadius: 0,
+    });
+    expect(rule).toHaveStyle({ opacity: 1 });
     expect(clip(second)?.width).toBe(0);
     expect(
       StyleSheet.flatten(
@@ -123,10 +144,14 @@ test.each([false, true])(
     expect(x(second)).toBe(0);
     expect(visibleAction()).toHaveLength(0);
 
-    const cancelFirst = await drag(first);
-    expect(clip(first)?.width).toBe(47);
-    expect(x(first)).toBe(-47);
+    const cancelFirst = await drag(first, true);
+    expect(clip(first)?.width).toBe(46.75);
+    expect(x(first)).toBe(-46.75);
+    expect(face).toHaveStyle({ borderRadius: 20 });
+    expect(rule).toHaveStyle({ opacity: 0 });
     await cancelFirst(true);
+    expect(face).toHaveStyle({ borderRadius: 0 });
+    expect(rule).toHaveStyle({ opacity: 1 });
     expect(clip(first)?.width).toBe(0);
     expect(x(first)).toBe(0);
 
@@ -136,6 +161,7 @@ test.each([false, true])(
     expect(visibleAction()).toHaveLength(0);
     expect(dialog).not.toHaveBeenCalled();
     await releaseFirst();
+    await act(() => jest.advanceTimersByTime(1000));
     expect(x(first)).toBe(-64);
     expect(clip(first)?.width).toBe(64);
     expect(visibleAction()).toHaveLength(1);
@@ -143,6 +169,7 @@ test.each([false, true])(
     const releaseSecond = await drag(second);
     expect(x(second)).toBe(-47);
     await releaseSecond();
+    await act(() => jest.advanceTimersByTime(1000));
     expect(x(first)).toBe(0);
     expect(x(second)).toBe(-64);
     expect(clip(first)?.width).toBe(0);

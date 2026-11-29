@@ -36,11 +36,12 @@ export function GeneratedReportRows({
       {rows.length === 0 ? (
         <AppText>{copy.empty}</AppText>
       ) : (
-        <MaterialLibraryRows testID="generated-report-rows">
+        <MaterialLibraryRows rowOwnedPaint testID="generated-report-rows">
           {rows.map((row, index) => (
             <GeneratedReportCatalogRemoval
               key={row.key}
               row={row}
+              divider={index + 1 < rows.length}
               remove={onRemove}
               revealed={openKey === row.key}
               onReveal={open => {
@@ -49,16 +50,19 @@ export function GeneratedReportRows({
                 );
               }}
             >
-              <MaterialLibraryRow
-                testID={`generated-report-${row.key}`}
-                divider={index + 1 < rows.length}
-                title={copy[row.kind]}
-                summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' · ' + copy.unavailable : ''}`}
-                onPress={() => {
-                  setOpenKey(undefined);
-                  onOpen(row);
-                }}
-              />
+              {insideSwipeFace => (
+                <MaterialLibraryRow
+                  insideSwipeFace={insideSwipeFace}
+                  testID={`generated-report-${row.key}`}
+                  divider={index + 1 < rows.length}
+                  title={copy[row.kind]}
+                  summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' · ' + copy.unavailable : ''}`}
+                  onPress={() => {
+                    setOpenKey(undefined);
+                    onOpen(row);
+                  }}
+                />
+              )}
             </GeneratedReportCatalogRemoval>
           ))}
         </MaterialLibraryRows>

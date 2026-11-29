@@ -96,7 +96,7 @@ export function SavedMemoryBrowser({
               : t('savedMemory.empty')}
           </Text>
           {rows.length ? (
-            <MaterialLibraryRows testID="saved-memory-rows">
+            <MaterialLibraryRows rowOwnedPaint testID="saved-memory-rows">
               {rows.slice(0, visible).map((row, index) => (
                 <SavedMemorySwipeRow
                   key={row.id}
