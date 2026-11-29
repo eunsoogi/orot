@@ -4,7 +4,10 @@ import UIKit
 /// One native view owns the same React list hierarchy. It never adds a second scroll host.
 @objc(RecordsSnapshotSurface)
 class RecordsSnapshotSurface: RCTView {
-    var isAppointmentPreparation: Bool { false }
+    var isAppointmentPreparation: Bool {
+        false
+    }
+
     @objc var onRecordsCoverage: RCTDirectEventBlock? {
         didSet {
             publishBound()
@@ -83,11 +86,11 @@ class RecordsSnapshotSurface: RCTView {
             ? delegate.appointmentSnapshotShields.shield(for: self)
             : delegate.recordsSnapshotShield
         guard let generation = candidate.arm(
-                  owner: self,
-                  in: window,
-                  scene: scene,
-                  coverChanged: { [weak self] epoch, local in self?.publish(epoch, local: local) },
-              )
+            owner: self,
+            in: window,
+            scene: scene,
+            coverChanged: { [weak self] epoch, local in self?.publish(epoch, local: local) },
+        )
         else {
             isHidden = true
             return
@@ -143,12 +146,16 @@ final class RecordsSnapshotSurfaceManager: RCTViewManager {
 }
 
 final class AppointmentPreparationSnapshotSurface: RecordsSnapshotSurface {
-    override var isAppointmentPreparation: Bool { true }
+    override var isAppointmentPreparation: Bool {
+        true
+    }
 }
 
 @objc(AppointmentPreparationSnapshotSurfaceManager)
 final class AppointmentPreparationSnapshotSurfaceManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool { true }
+    override static func requiresMainQueueSetup() -> Bool {
+        true
+    }
 
     override func view() -> UIView! {
         AppointmentPreparationSnapshotSurface()

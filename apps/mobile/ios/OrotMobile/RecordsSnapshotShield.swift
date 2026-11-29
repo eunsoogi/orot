@@ -15,7 +15,9 @@ final class RecordsSnapshotShield {
     private var locked = false
     private var coverChanged: ((Int, Bool) -> Void)?
 
-    init(localOnly: Bool = false) { self.localOnly = localOnly }
+    init(localOnly: Bool = false) {
+        self.localOnly = localOnly
+    }
 
     /// Arms an exact attached owner. Replacing the owner cannot reveal an
     /// already covered surface; the new owner must acknowledge a fresh frame.
@@ -145,7 +147,9 @@ final class RecordsSnapshotShield {
             owner.addSubview(cover)
             owner.bringSubviewToFront(cover)
         }
-        if cover.superview === owner { coverChanged?(generation, true) }
+        if cover.superview === owner {
+            coverChanged?(generation, true)
+        }
     }
 
     func hasLocalCover(for owner: UIView) -> Bool {
@@ -203,7 +207,9 @@ final class AppointmentSnapshotShields {
     private let owners = NSMapTable<UIView, RecordsSnapshotShield>.weakToStrongObjects()
 
     func shield(for owner: UIView) -> RecordsSnapshotShield {
-        if let existing = owners.object(forKey: owner) { return existing }
+        if let existing = owners.object(forKey: owner) {
+            return existing
+        }
         let shield = RecordsSnapshotShield(localOnly: true)
         owners.setObject(shield, forKey: owner)
         return shield
@@ -211,7 +217,9 @@ final class AppointmentSnapshotShields {
 
     func apply(_ action: (RecordsSnapshotShield) -> Void) {
         for shield in owners.objectEnumerator()?.allObjects ?? [] {
-            if let shield = shield as? RecordsSnapshotShield { action(shield) }
+            if let shield = shield as? RecordsSnapshotShield {
+                action(shield)
+            }
         }
     }
 }

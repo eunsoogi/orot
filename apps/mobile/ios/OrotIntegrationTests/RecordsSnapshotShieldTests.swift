@@ -100,7 +100,9 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         let recordsOwner = UIView(frame: window.bounds)
         let first = UIView(frame: window.bounds)
         let second = UIView(frame: window.bounds)
-        for owner in [recordsOwner, first, second] { window.addSubview(owner) }
+        for owner in [recordsOwner, first, second] {
+            window.addSubview(owner)
+        }
         let records = RecordsSnapshotShield()
         let registry = AppointmentSnapshotShields()
         let one = registry.shield(for: first)
