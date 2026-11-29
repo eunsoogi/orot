@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import type { ReactElement } from 'react';
 import type { Appointment } from '@orot/domain';
 import {
   admitOverviewVisit,
@@ -17,17 +18,20 @@ import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
-export function useOverviewVisitQuestionsArtifact({
-  active,
-  ownership,
-  appointment,
-  store,
-  prepare,
-  services,
-  onOpenSource,
-  theme,
-  operations = defaultVisitQuestionRouteOperations,
-}: OverviewVisitQuestionsOwner) {
+export function useOverviewVisitQuestionsArtifact(
+  {
+    active,
+    ownership,
+    appointment,
+    store,
+    prepare,
+    services,
+    onOpenSource,
+    theme,
+    operations = defaultVisitQuestionRouteOperations,
+  }: OverviewVisitQuestionsOwner,
+  savedPreview?: ReactElement,
+) {
   const owner = useRef(appointment);
   owner.current = appointment;
   const epoch = useRef<AbortController | undefined>(undefined);
@@ -217,11 +221,14 @@ export function useOverviewVisitQuestionsArtifact({
     );
   }
   return (
-    <OverviewArtifactWidget
-      intent="visit-questions"
-      disabled={!canCreate || pending}
-      onCreate={start}
-      state={{ status: pending ? 'loading' : read }}
-    />
+    <>
+      <OverviewArtifactWidget
+        intent="visit-questions"
+        disabled={!canCreate || pending}
+        onCreate={start}
+        state={{ status: pending ? 'loading' : read }}
+      />
+      {!pending && savedPreview}
+    </>
   );
 }

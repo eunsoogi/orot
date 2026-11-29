@@ -17,6 +17,7 @@ import {
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
+import { useOverviewSavedVisitPreview } from './useOverviewSavedVisitPreview';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
 
 const OverviewOwnedTemplates = createContext<{
@@ -32,6 +33,7 @@ const OverviewVisitOwner = createContext<VisitContext | undefined>(undefined);
 
 type VisitOutlet = {
   readonly appointment: Appointment | null;
+  readonly loadSaved?: AiFeatureServices['loadSavedVisitQuestions'];
   readonly render: (visit?: ReactElement) => ReactElement;
 };
 
@@ -44,14 +46,24 @@ export function OverviewVisitArtifactBoundary(props: VisitOutlet) {
 function OwnedVisit({
   owner,
   appointment,
+  loadSaved,
   render,
 }: VisitOutlet & { owner: VisitContext }) {
   const dark = useColorScheme() === 'dark';
-  const visit = useOverviewVisitQuestionsArtifact({
-    ...owner,
+  const saved = useOverviewSavedVisitPreview({
     appointment,
-    theme: createNextVisitQuestionsTheme(dark),
+    loadSaved,
+    active: owner.active,
+    ownership: owner.ownership,
   });
+  const visit = useOverviewVisitQuestionsArtifact(
+    {
+      ...owner,
+      appointment,
+      theme: createNextVisitQuestionsTheme(dark),
+    },
+    saved,
+  );
   return render(visit);
 }
 
