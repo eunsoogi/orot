@@ -74,15 +74,22 @@ export async function selectCurrentDailyReportFacts(
           async () => {
             input.deadlineContext.stage = 'source_read';
             providerDiagnostic('daily_report', 'data', 'started');
+            if (!currentOwner() || signal.aborted) return false;
             let current: DailyReportSnapshotResult | null;
+            let calendarCurrent: boolean;
             try {
-              current = refresh
-                ? await refresh(signal)
-                : await input.data.readDailyReportSnapshot!(
-                    calendar.context,
-                    request.scope,
-                    signal,
-                  );
+              // Distinct local authorities can be checked together after consent.
+              // Their results are not transferable grants; both must still hold.
+              [current, calendarCurrent] = await Promise.all([
+                refresh
+                  ? refresh(signal)
+                  : input.data.readDailyReportSnapshot!(
+                      calendar.context,
+                      request.scope,
+                      signal,
+                    ),
+                external?.snapshot.revalidate(signal) ?? Promise.resolve(true),
+              ]);
             } catch (error) {
               if (!signal.aborted)
                 providerDiagnostic('daily_report', 'data', 'failed');
@@ -94,7 +101,8 @@ export async function selectCurrentDailyReportFacts(
               !currentOwner() ||
               !current ||
               signal.aborted ||
-              (external && !(await external.snapshot.revalidate()))
+              !calendarCurrent ||
+              (external && !external.snapshot.isCurrent())
             )
               return false;
             if (
@@ -103,8 +111,7 @@ export async function selectCurrentDailyReportFacts(
                 stableJson(snapshot.sourceSnapshot)
             )
               return false;
-            // The calendar bridge can await native work. Its successful result does
-            // not keep the request owner alive or make a replaced scope current.
+            // Neither asynchronous check can keep a retired request current.
             if (!currentOwner() || signal.aborted) return false;
             proven = current;
             return true;
