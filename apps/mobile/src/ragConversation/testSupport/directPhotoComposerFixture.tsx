@@ -21,6 +21,8 @@ export const onSendText = jest.fn();
 export const onPickOCR = jest.fn();
 const date = '2026-10-05T00:00:00.000Z';
 export async function directPhotoComposerFixture({
+  databasePath = ':memory:',
+  retainAuthoredCaption = false,
   supported = true,
   externalBridge,
   hold = false,
@@ -35,6 +37,8 @@ export async function directPhotoComposerFixture({
   entryChoices,
   photoAnswer = '합성 이미지 설명',
 }: {
+  databasePath?: string;
+  retainAuthoredCaption?: boolean;
   supported?: boolean;
   externalBridge?: ChatGPTPlanNativeBridge;
   hold?: boolean;
@@ -51,7 +55,7 @@ export async function directPhotoComposerFixture({
   entryChoices?: ReactNode;
   photoAnswer?: string;
 } = {}) {
-  const f = openSqliteTestDatabase(':memory:');
+  const f = openSqliteTestDatabase(databasePath);
   await runMigrations(f.database);
   const storage = createConversationArtifactStorage(f.database);
   await storage.createSession('selected', await storage.currentGeneration());
@@ -178,6 +182,7 @@ export async function directPhotoComposerFixture({
       });
     return granted && current
       ? {
+          retainAuthoredCaption,
           current: () => current,
           subscribe(callback) {
             invalidateGrant = callback;
@@ -224,6 +229,7 @@ export async function directPhotoComposerFixture({
     store,
     createOptions,
     storage,
+    database: f.database,
     optedIn: permission?.enabled === true,
     memoryCapture,
     memorySave,
