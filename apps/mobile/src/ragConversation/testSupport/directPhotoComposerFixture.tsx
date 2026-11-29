@@ -3,7 +3,7 @@ import {
   type ChatGPTPlanNativeBridge,
   type ChatGPTPlanNativeEvent,
 } from '@orot/provider-openai';
-import { type ReactNode, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { runMigrations } from '@orot/storage';
 import { createOrdinaryConversationMemoryEnrollmentStore } from '../../storage/ordinaryConversationMemoryEnrollment';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
@@ -17,6 +17,7 @@ import { createConversationSessionRetention } from '../conversationSessionRetent
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { directPhotoComposerFixtureSurface } from './DirectPhotoComposerFixtureSurface';
+import type { DirectPhotoComposerFixtureOptions } from './directPhotoComposerFixtureOptions';
 export const onSendText = jest.fn();
 export const onPickOCR = jest.fn();
 const date = '2026-10-05T00:00:00.000Z';
@@ -36,25 +37,7 @@ export async function directPhotoComposerFixture({
   seed,
   entryChoices,
   photoAnswer = '합성 이미지 설명',
-}: {
-  databasePath?: string;
-  retainAuthoredCaption?: boolean;
-  supported?: boolean;
-  externalBridge?: ChatGPTPlanNativeBridge;
-  hold?: boolean;
-  granted?: boolean;
-  holdGrant?: boolean;
-  withWorkspace?: boolean;
-  beforeWrite?: () => Promise<void>;
-  isEntryCurrent?: () => boolean;
-  ownsDraftRoute?: () => boolean;
-  enableOrdinaryMemory?: boolean;
-  seed?: (
-    storage: ReturnType<typeof createConversationArtifactStorage>,
-  ) => Promise<void>;
-  entryChoices?: ReactNode;
-  photoAnswer?: string;
-} = {}) {
+}: DirectPhotoComposerFixtureOptions = {}) {
   const f = openSqliteTestDatabase(databasePath);
   await runMigrations(f.database);
   const storage = createConversationArtifactStorage(f.database);
