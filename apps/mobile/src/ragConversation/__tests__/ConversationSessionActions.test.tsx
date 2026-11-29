@@ -21,8 +21,8 @@ import {
   useNavigationPrimaryActionHost,
 } from '../../navigation/useNavigationPrimaryAction';
 
-/** Session navigation is removed without changing transcript typography or input. */
-test('does not expose history or manual new chat in the header', async () => {
+/** Keep the history affordance in the composer, not the header or rail. */
+test('exposes history only in the composer and omits manual new chat', async () => {
   const onOpenHistory = jest.fn();
   await render(
     <ConversationScreen
@@ -34,9 +34,13 @@ test('does not expose history or manual new chat in the header', async () => {
   );
   const copy = getRagConversationCopy();
   expect(screen.queryByText(copy.title)).toBeNull();
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  expect(screen.getAllByRole('button', { name: copy.sessions })).toEqual([
+    screen.getByTestId('conversation-composer-history'),
+  ]);
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
   expect(onOpenHistory).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+  expect(onOpenHistory).toHaveBeenCalledTimes(1);
 });
 
 test('omits session actions on a Duo rail without interrupting generation', async () => {
@@ -118,14 +122,16 @@ test('omits session actions on a Duo rail without interrupting generation', asyn
   expect(screen.queryByTestId('dock-conversation-history')).toBeNull();
   expect(screen.queryByTestId('dock-conversation-new-session')).toBeNull();
   expect(screen.queryByText(copy.title)).toBeNull();
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  expect(screen.getAllByRole('button', { name: copy.sessions })).toEqual([
+    screen.getByTestId('conversation-composer-history'),
+  ]);
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
   const conversationId = store!.getSnapshot().activeId;
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),
     '진행 중인 질문',
   );
-  await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
   expect(
     screen.queryByTestId('rag-conversation-activity-bubble', {
       includeHiddenElements: true,
