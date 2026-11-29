@@ -113,6 +113,19 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: 402, height: 0), attached: true), .collapsed)
         XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 669), attached: true), .invalid)
         XCTAssertEqual(NativeForegroundDiagnostics.boundsState(positive, attached: true), .positive)
+        let view = UIView()
+        XCTAssertEqual(NativeForegroundDiagnostics.modelVisibility(view), .shown)
+        view.alpha = 0
+        XCTAssertEqual(NativeForegroundDiagnostics.modelVisibility(view), .transparent)
+        view.isHidden = true
+        XCTAssertEqual(NativeForegroundDiagnostics.modelVisibility(view), .hidden)
+        let layer = CALayer()
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(nil), .missing)
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(layer), .shown)
+        layer.opacity = 0
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(layer), .transparent)
+        layer.isHidden = true
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(layer), .hidden)
     }
 
     @MainActor
