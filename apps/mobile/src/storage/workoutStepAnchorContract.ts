@@ -7,7 +7,10 @@ import type { CommonObservationFeature } from '../healthkit/commonObservations/t
 import { bindTranscriptCorrectionVisibility } from './transcriptCorrectionVisibility';
 import {
   stepAnchorConnection,
-  assertExactWorkoutMetadataAnchor,
+  validateWorkoutMetadataAnchor,
+  assertDerivedInspectionMetadata,
+  type DerivedInspectionStamp,
+  type SpecialEmptyObservationAnchor,
   type WorkoutReadMetadataWrite,
 } from './workoutStepAnchorSql';
 
@@ -92,17 +95,61 @@ export function tryAdvanceEmptyCommonObservationAnchor(
   now: () => string,
   operationCurrent = alwaysCurrent,
 ) {
+  return tryAdvanceEmptyAnchor(
+    repository,
+    { kind: 'empty-common-observation-anchor', feature },
+    previous,
+    next,
+    now,
+    operationCurrent,
+  );
+}
+
+/** Special importers have distinct fixed keys; their caller must prove an empty non-replay page. */
+export function tryAdvanceSpecialEmptyObservationAnchor(
+  repository: object,
+  feature: SpecialEmptyObservationAnchor,
+  previous: string | null,
+  next: string,
+  now: () => string,
+) {
+  return tryAdvanceEmptyAnchor(
+    repository,
+    { kind: 'empty-special-observation-anchor', feature },
+    previous,
+    next,
+    now,
+    alwaysCurrent,
+  );
+}
+
+function tryAdvanceEmptyAnchor(
+  repository: object,
+  scope:
+    | Pick<
+        Extract<
+          WorkoutReadMetadataWrite,
+          { kind: 'empty-common-observation-anchor' }
+        >,
+        'kind' | 'feature'
+      >
+    | Pick<
+        Extract<
+          WorkoutReadMetadataWrite,
+          { kind: 'empty-special-observation-anchor' }
+        >,
+        'kind' | 'feature'
+      >,
+  previous: string | null,
+  next: string,
+  now: () => string,
+  operationCurrent: () => boolean,
+) {
   const advance = repositories.get(repository);
   if (!advance) return;
   return async () => {
-    const write = {
-      kind: 'empty-common-observation-anchor' as const,
-      feature,
-      previous,
-      next,
-      at: now(),
-    };
-    assertExactWorkoutMetadataAnchor(write);
+    const write = { ...scope, previous, next, at: now() };
+    validateWorkoutMetadataAnchor(write);
     return advance(write, operationCurrent);
   };
 }
@@ -117,4 +164,23 @@ export function trySaveHealthKitRefreshStatus(
     { kind: 'auto-sync-status', status, at: now() },
     alwaysCurrent,
   );
+}
+
+/** A positive owned marker does not assert that derived HealthKit data changed. */
+export function trySaveEmptyDerivedInspection(
+  repository: object,
+  input: Omit<DerivedInspectionStamp, 'kind'>,
+  operationCurrent: () => boolean,
+) {
+  const advance = repositories.get(repository);
+  if (!advance) return;
+  const write = {
+    ...input,
+    prior: input.prior && { ...input.prior },
+    kind: 'empty-derived-inspection' as const,
+  };
+  return async () => {
+    assertDerivedInspectionMetadata(write);
+    return advance(write, operationCurrent);
+  };
 }

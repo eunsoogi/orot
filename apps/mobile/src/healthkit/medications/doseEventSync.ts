@@ -1,3 +1,4 @@
+import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import type { SyncCheckpoint } from '@orot/storage';
 import type { HealthKitNativeModule } from '../types';
@@ -54,7 +55,13 @@ export async function syncDoseEventChanges(
       );
     }
 
-    const changes = await applyDoseEventPage(repository, result, cursor, now);
+    const changes = await applyDoseEventPage(
+      repository,
+      result,
+      cursor,
+      now,
+      replay,
+    );
     upserted += changes.upserted;
     deleted += changes.deleted;
     cursorAdvanced ||= changes.cursorAdvanced;
@@ -74,6 +81,7 @@ async function applyDoseEventPage(
   >,
   previousCursor: string | null,
   now: () => string,
+  replay: boolean,
 ): Promise<{ upserted: number; deleted: number; cursorAdvanced: boolean }> {
   const ingestedAt = now();
   const candidates = result.addedSamples.map(sample =>
@@ -103,6 +111,22 @@ async function applyDoseEventPage(
     return { upserted, deleted, cursorAdvanced: false };
   }
 
+  if (
+    !replay &&
+    candidates.length === 0 &&
+    deletedIds.size === 0 &&
+    cursorAdvanced
+  ) {
+    const advance = tryAdvanceSpecialEmptyObservationAnchor(
+      repository,
+      'medications',
+      previousCursor,
+      nextCursor,
+      () => ingestedAt,
+    );
+    if (advance && (await advance()))
+      return { upserted: 0, deleted: 0, cursorAdvanced: true };
+  }
   await commitHealthKitChanges(repository, async writer => {
     for (const candidate of candidates) {
       const existing = await writer.get('dose_event', candidate.id);

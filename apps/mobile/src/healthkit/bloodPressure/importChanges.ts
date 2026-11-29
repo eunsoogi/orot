@@ -1,3 +1,4 @@
+import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { mapBloodPressureCorrelation } from './mapper';
@@ -46,6 +47,22 @@ export async function applyBloodPressureChanges(
     !cursorAdvanced
   ) {
     return { upserted: 0, deleted: 0, cursorAdvanced: false };
+  }
+
+  if (
+    correlations.length === 0 &&
+    deletedCorrelationIds.length === 0 &&
+    cursorAdvanced
+  ) {
+    const advance = tryAdvanceSpecialEmptyObservationAnchor(
+      repository,
+      'bloodPressure',
+      previousCursor,
+      nextCursor,
+      () => ingestedAt,
+    );
+    if (advance && (await advance()))
+      return { upserted: 0, deleted: 0, cursorAdvanced: true };
   }
 
   let upserted = 0;

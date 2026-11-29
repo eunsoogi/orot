@@ -1,3 +1,6 @@
+import type { SyncCheckpoint } from '@orot/storage';
+import { trySaveEmptyDerivedInspection } from '../../storage/workoutStepAnchorContract';
+import { derivedInspectionCheckpointKey } from '../automaticHealthMetadataKeys';
 import type { HealthKitNativeModule } from '../types';
 import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
@@ -23,7 +26,7 @@ export async function refreshRecentDiscreteHeartRate(
   const automaticKey =
     requestedAt === undefined
       ? undefined
-      : `healthkit:derived-discrete-inspection:v1:${feature}`;
+      : derivedInspectionCheckpointKey(feature);
   const currentRequest = async () => {
     if (requestedAt === undefined) return true;
     const choice = await repository.getSyncCheckpoint(
@@ -36,8 +39,9 @@ export async function refreshRecentDiscreteHeartRate(
     retired = true;
   });
   try {
+    let previous: SyncCheckpoint | null = null;
     if (automaticKey) {
-      const previous = await repository.getSyncCheckpoint(automaticKey);
+      previous = await repository.getSyncCheckpoint(automaticKey);
       const last = Date.parse(previous?.updatedAt ?? '');
       const elapsed = Date.parse(options.now()) - last;
       // Do not repeatedly rescan the same incomplete snapshot on rapid launches.
@@ -54,6 +58,7 @@ export async function refreshRecentDiscreteHeartRate(
       options,
       query,
       automaticKey,
+      previous,
       async () => !retired && (await currentRequest()),
       () => !retired,
     );
@@ -66,6 +71,7 @@ async function inspectRecentDerivedSamples(
   options: SyncCommonObservationChangesOptions,
   query: HealthKitNativeModule['querySamples'],
   automaticKey: string | undefined,
+  previous: SyncCheckpoint | null,
   mayPersist: () => Promise<boolean>,
   isCurrent: () => boolean,
 ) {
@@ -116,6 +122,25 @@ async function inspectRecentDerivedSamples(
     !(await mayPersist())
   )
     return 0;
+  // Only the proven zero-candidate branch can avoid a record-writer epoch.
+  if (
+    rows.length === 0 &&
+    result.samples.length === 0 &&
+    options.derivedAutoSyncRequest !== undefined &&
+    (feature === 'restingHeartRate' || feature === 'walkingHeartRateAverage')
+  ) {
+    const stamp = trySaveEmptyDerivedInspection(
+      repository,
+      {
+        feature,
+        requestedAt: options.derivedAutoSyncRequest,
+        prior: previous,
+        at: now,
+      },
+      isCurrent,
+    );
+    if (stamp && (await stamp())) return 0;
+  }
   // Enrichment isn't a deletion; do not invalidate retained sources as if removed.
   return repository.transaction(async (writer, sql) => {
     if (!isCurrent()) return 0;
