@@ -124,15 +124,9 @@ const groups = [
     'generated-report-first',
     'generated-report-last',
   ],
-  [
-    'medical-document-source-library',
-    'medical-document-catalog-rows',
-    'medical-document-source-0',
-    'medical-document-source-1',
-  ],
 ] as const;
 
-/** All four production destination components keep one expandable group, not detached row cards. */
+/** The three non-photo catalogs preserve their shared grouped lists. */
 test.each([
   [320, 1, 'light'],
   [390, 2, 'dark'],
@@ -238,8 +232,10 @@ test.each([
     const document = screen.getByTestId('medical-document-source-1');
     const documentTitle = within(document).getByText('Synthetic document last');
     expect(documentTitle.props.allowFontScaling).toBe(true);
-    expect(documentTitle.props.numberOfLines).toBeUndefined();
-    expect(document).toHaveStyle({ minHeight: 44 });
+    expect(documentTitle.props.numberOfLines).toBe(2);
+    expect(screen.getByTestId('medical-document-catalog-grid')).toHaveStyle({
+      flexWrap: 'wrap',
+    });
     expect(document.props.accessibilityLabel).toContain(
       'Synthetic document last',
     );

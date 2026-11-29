@@ -82,6 +82,7 @@ export type RagConversationObserver = Pick<
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly possibilityReceipt?: import('./composerOverviewPossibilityReceipt').ComposerOverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: import('../aiFeatures/integration/prepareOwnedVisitQuestionFact').PreparedVisitReceipt;
+  readonly overviewSummaryReceipt?: import('../conversationTools/overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
   /** A previously local-only input cannot acquire external search by fallback. */

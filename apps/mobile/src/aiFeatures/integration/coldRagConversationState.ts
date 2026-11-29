@@ -1,3 +1,4 @@
+import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 import { coldActionContracts } from './restoreColdConversationActions';
 import type {
   EvidenceBatch,
@@ -36,11 +37,13 @@ export async function captureColdRagConversationState(input: {
         !Array.isArray(locator) &&
         'view' in locator &&
         (locator.view === 'prepared_visit_questions' ||
+          locator.view === 'overview_daily_report' ||
+          locator.view === overviewSummaryView ||
           locator.view === 'overview_possibility'),
     )
   )
     throw new Error(
-      'The live prepared review requires a fresh protected lookup.',
+      'The live artifact view requires a fresh protected lookup.',
     );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
