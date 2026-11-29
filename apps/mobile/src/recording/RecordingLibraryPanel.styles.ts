@@ -11,7 +11,6 @@ export const recordingLibraryStyles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  pageTitle: { fontSize: 30, lineHeight: 39 },
   swipeActionSlot: { flex: 1, justifyContent: 'center', paddingHorizontal: 8 },
   swipeDelete: {
     borderRadius: 12,
@@ -40,9 +39,8 @@ export const recordingLibraryStyles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: appColors.surface,
   },
-  // The uncovered swipe lane belongs to the route canvas, not the card fill.
-  savedList: { gap: 8 },
-  savedItem: { borderRadius: 20, borderBottomWidth: 0 },
+  // Paint the moving face; the same group surface remains behind its revealed actions.
+  materialItem: { backgroundColor: appColors.surface },
   item: {
     gap: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,

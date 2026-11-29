@@ -2,13 +2,14 @@ import { useRecordingSelection } from '../recording/RecordingSelectionContext';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import type { AppNavigationRoute } from './appNavigationRoute';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import RecordingLibraryPanel from '../recording/RecordingLibraryPanel';
 import { recordingLibraryService } from '../recording/recordingLibraryService';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { appColors } from '../layout/appColors';
 import { AppText } from '../layout/AppText';
+import { materialLibraryStyles } from '../layout/MaterialLibraryRows';
 import { useSavedRecordingShare } from '../recording/useSavedRecordingShare';
 import { useAutomaticRecordingTranscription } from '../recording/useAutomaticRecordingTranscription';
 import { transcriptEvidenceService } from '../transcription/transcriptEvidenceService';
@@ -23,7 +24,6 @@ export function SavedRecordingsRoute({
   readonly libraryService?: RecordingLibraryService;
 }) {
   const { select } = useRecordingSelection();
-  const { width } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
   const [reviewReturnRevision, setReviewReturnRevision] = useState(0);
   const pendingReviewReturn = useRef(false);
@@ -54,13 +54,7 @@ export function SavedRecordingsRoute({
   });
   return (
     <NavigationRouteScrollView>
-      <View
-        style={[
-          styles.container,
-          // Keep a full 320-point row in the narrowest supported viewport.
-          width <= 360 ? styles.narrowViewport : null,
-        ]}
-      >
+      <View style={styles.container}>
         <RecordingLibraryPanel
           onNewRecording={() => actions.push('recording')}
           automaticTranscription={transcription.state}
@@ -77,7 +71,10 @@ export function SavedRecordingsRoute({
           }}
         />
         {share.error ? (
-          <AppText accessibilityRole="alert" style={styles.shareError}>
+          <AppText
+            accessibilityRole="alert"
+            style={[materialLibraryStyles.screen, styles.shareError]}
+          >
             {share.error}
           </AppText>
         ) : null}
@@ -90,9 +87,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: appColors.background,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
+    paddingBottom: 20,
   },
-  shareError: { color: appColors.danger, marginTop: 12 },
-  narrowViewport: { paddingHorizontal: 0 },
+  shareError: { color: appColors.danger, paddingTop: 12 },
 });

@@ -6,6 +6,7 @@ import { AppButton } from '../layout/AppButton';
 import {
   MaterialLibraryRow,
   MaterialLibraryRows,
+  MaterialLibraryScreen,
 } from '../layout/MaterialLibraryRows';
 import { generatedReportCopy as copy } from './text';
 import type { GeneratedReportRow } from './types';
@@ -103,9 +104,10 @@ export function GeneratedReportFrame({
   readonly children: ReactNode;
 }) {
   const library = destination && !selected;
+  const Frame = library ? MaterialLibraryScreen : View;
   return (
-    <View
-      style={library ? styles.library : styles.panel}
+    <Frame
+      style={library ? undefined : styles.panel}
       testID="generated-report-browser"
     >
       <AppText
@@ -115,7 +117,7 @@ export function GeneratedReportFrame({
         {destination ? t('records.generatedConversationMaterials') : copy.title}
       </AppText>
       {children}
-    </View>
+    </Frame>
   );
 }
 

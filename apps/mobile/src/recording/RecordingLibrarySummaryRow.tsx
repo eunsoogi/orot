@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
+import { materialLibraryStyles } from '../layout/MaterialLibraryRows';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { TrailingSwipeAction } from '../layout/TrailingSwipeAction';
@@ -15,6 +16,8 @@ import type { RecordingLibrarySummary } from './recordingLibraryService';
 interface RecordingLibrarySummaryRowProps {
   readonly summary: RecordingLibrarySummary;
   readonly disabled: boolean;
+  readonly materialRow: boolean;
+  readonly divider: boolean;
   readonly onOpen: () => void;
   readonly onPlay: () => void;
   readonly onShare?: () => void;
@@ -63,6 +66,8 @@ function reviewTextStyle(summary: RecordingLibrarySummary) {
 export default function RecordingLibrarySummaryRow({
   summary,
   disabled,
+  materialRow,
+  divider,
   onOpen,
   onPlay,
   onDelete,
@@ -119,9 +124,10 @@ export default function RecordingLibrarySummaryRow({
     >
       <View
         style={[
-          styles.item,
+          materialRow ? styles.materialItem : styles.item,
           styles.summaryActionRow,
-          onShare && styles.savedItem,
+          materialRow && materialLibraryStyles.row,
+          materialRow && divider && materialLibraryStyles.divider,
         ]}
         testID={`recording-row-content-${source.id}`}
       >

@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
-import { PageHeading } from '../layout/PageHeading';
+import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import {
   medicalDocumentImportService,
@@ -209,33 +209,35 @@ function ImportedMedicalDocuments({
     state.status === 'ready' &&
     ticket.current?.ownsDisplay();
   return (
-    <>
-      <MedicalDocumentSourceLibrary
-        heading={
-          <PageHeading>
-            {t('medicalDocument.source.importedLibraryTitle')}
-          </PageHeading>
-        }
-        documents={ready && state.status === 'ready' ? state.rows : []}
-        loading={state.status === 'loading'}
-        message={
-          state.status === 'unavailable'
-            ? t('medicalDocument.source.loadError')
-            : null
-        }
-        openingSource={opening}
-        onOpenDocument={id => {
-          open(id).catch(() => undefined);
-        }}
-      />
-      {state.status === 'unavailable' && (
-        <AppButton
-          variant="secondary"
-          testID="medical-document-catalog-retry"
-          title={t('appointments.retry')}
-          onPress={() => retry(value => value + 1)}
+    <AdaptiveColumns
+      testID="medical-document-catalog-layout"
+      active={active}
+      primary={
+        <MedicalDocumentSourceLibrary
+          heading={t('medicalDocument.source.importedLibraryTitle')}
+          documents={ready && state.status === 'ready' ? state.rows : []}
+          loading={state.status === 'loading'}
+          message={
+            state.status === 'unavailable'
+              ? t('medicalDocument.source.loadError')
+              : null
+          }
+          openingSource={opening}
+          onOpenDocument={id => {
+            open(id).catch(() => undefined);
+          }}
+          footer={
+            state.status === 'unavailable' ? (
+              <AppButton
+                variant="secondary"
+                testID="medical-document-catalog-retry"
+                title={t('appointments.retry')}
+                onPress={() => retry(value => value + 1)}
+              />
+            ) : null
+          }
         />
-      )}
-    </>
+      }
+    />
   );
 }

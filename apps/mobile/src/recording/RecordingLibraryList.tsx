@@ -4,6 +4,11 @@ import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppText as Text } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { AppProgress } from '../layout/AppProgress';
+import {
+  MaterialLibraryRows,
+  MaterialLibraryScreen,
+  materialLibraryStyles,
+} from '../layout/MaterialLibraryRows';
 import { t } from '../i18n';
 import RecordingLibrarySummaryRow from './RecordingLibrarySummaryRow';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
@@ -86,12 +91,15 @@ export default function RecordingLibraryList({
         ]
       : [],
   );
+  const materials = Boolean(onNewRecording || onShare);
+  const Lane = onNewRecording ? MaterialLibraryScreen : View;
+  const List = materials ? MaterialLibraryRows : View;
   return (
-    <View style={styles.libraryLane} testID="recording-library-lane">
+    <Lane style={styles.libraryLane} testID="recording-library-lane">
       <View style={styles.libraryHeading}>
         <Text
           accessibilityRole="header"
-          style={[styles.title, onNewRecording && styles.pageTitle]}
+          style={onNewRecording ? materialLibraryStyles.heading : styles.title}
         >
           {t('recording.library.title')}
         </Text>
@@ -108,7 +116,9 @@ export default function RecordingLibraryList({
         ) : null}
       </View>
       {onNewRecording ? (
-        <Text style={styles.copy}>{t('recording.library.description')}</Text>
+        <Text style={materialLibraryStyles.description}>
+          {t('recording.library.description')}
+        </Text>
       ) : null}
       {loading ? (
         <View>
@@ -140,14 +150,16 @@ export default function RecordingLibraryList({
         </Text>
       ) : null}
       {recordings.length > 0 ? (
-        <View
-          style={onShare ? styles.savedList : styles.list}
+        <List
+          style={materials ? undefined : styles.list}
           testID="recording-library-list"
         >
-          {recordings.map(summary => (
+          {recordings.map((summary, index) => (
             <RecordingLibrarySummaryRow
               key={summary.source.id}
               summary={summary}
+              materialRow={materials}
+              divider={index + 1 < recordings.length}
               disabled={disabled}
               onOpen={() => runRowAction(() => onOpen(summary.source.id))}
               onPlay={() => runRowAction(() => onOpen(summary.source.id, true))}
@@ -163,8 +175,8 @@ export default function RecordingLibraryList({
               onDelete={() => runRowAction(() => onDelete(summary.source))}
             />
           ))}
-        </View>
+        </List>
       ) : null}
-    </View>
+    </Lane>
   );
 }
