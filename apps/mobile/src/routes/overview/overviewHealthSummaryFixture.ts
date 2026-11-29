@@ -1,0 +1,76 @@
+import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
+import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import {
+  apple,
+  consent,
+  localData,
+  selectionStore,
+} from '../../aiFeatures/integration/featureServiceFixtures';
+import {
+  healthContextFixture,
+  window,
+} from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+
+export async function overviewHealthSummaryFixture() {
+  const f = await healthContextFixture();
+  const artifactStorage = createConversationArtifactStorage(f.database);
+  const runner: typeof runDiseaseHypothesisAnalysis = async (
+    options,
+    _inventory,
+    invocation,
+  ) => {
+    const batch = await options.tools[0]!.search({
+      operationRunId: 'summary',
+      operationKey: 'read',
+      input: { window, topics: ['measurements'] },
+      allowedScope: { sourceKinds: ['personal_record'] },
+      resultLimit: 8,
+      maxPayloadBytes: 20480,
+      signal: invocation!.signal!,
+    });
+    if ('status' in batch || !batch.items[0])
+      throw new Error('Missing synthetic period');
+    const item = batch.items[0];
+    return {
+      status: 'workflow',
+      result: {
+        status: 'result',
+        value: {
+          ...f.saved.analysis,
+          hypotheses: f.saved.analysis.hypotheses.map(section => ({
+            ...section,
+            supportingEvidence: [item],
+          })),
+        },
+        checkpoint: { evidenceReferences: [item] },
+        citations: [item],
+      },
+    } as never;
+  };
+  const synthesize = jest.fn(runner);
+  const services = createAiFeatureServices(consent, {
+    selectedAi: {
+      selectionStore: selectionStore({
+        providerId: apple.provider.id,
+        modelId: apple.modelId,
+      }),
+      loadAppleOption: async () => apple,
+    },
+    loadLocalData: async () => ({
+      ...localData([]).data,
+      readHealthContext: f.read,
+      openConversationArtifactStorage: async () => artifactStorage,
+    }),
+    summaryStorage: async () => f.storage,
+    diseaseRunner: synthesize,
+    createOperationRunId: () => 'summary',
+  });
+  return {
+    ...f,
+    artifactStorage,
+    openStorage: async () => artifactStorage,
+    services,
+    synthesize,
+  };
+}

@@ -22,12 +22,12 @@ import { ConversationHistoryPreview } from './ConversationHistoryPreview';
 import type { ConversationSession } from './conversationSessions';
 import type { ConversationHistoryRow } from './ConversationHistoryScreen';
 import { useHistoryPageEdgeScroll } from './useConversationOwnedEdgeScroll';
-
 /** Measures this screen's usable parent so Duo panels honor the actual native regions. */
 export function ConversationHistoryLayout({
   deleted,
   feedback,
   onBack,
+  onOpenSelectedSession,
   onCreateSession,
   onDeleteSession,
   onOpenSavedAnalysis,
@@ -35,18 +35,21 @@ export function ConversationHistoryLayout({
   onSelectSession,
   onUndoRemove,
   rows,
+  returnOnCreate = false,
   selectedSession,
 }: {
   readonly deleted: boolean;
   readonly feedback?: ReactNode;
   readonly onBack: () => void;
-  readonly onCreateSession: () => void;
+  readonly onOpenSelectedSession?: () => void;
+  readonly onCreateSession: () => false | void;
   readonly onDeleteSession: (id: number) => void;
   readonly onOpenSavedAnalysis?: () => void;
   readonly onOpenSavedVisitQuestions?: () => void;
-  readonly onSelectSession: (id: number) => void;
+  readonly onSelectSession: (id: number) => false | void;
   readonly onUndoRemove: () => void;
   readonly rows: readonly ConversationHistoryRow[];
+  readonly returnOnCreate?: boolean;
   readonly selectedSession: ConversationSession | null;
 }) {
   const { fontScale, width } = useWindowDimensions();
@@ -121,7 +124,6 @@ export function ConversationHistoryLayout({
     [fontScale, geometry, measuredBounds, occlusion, width],
   );
   const previousColumns = useRef(plan.columns);
-
   useLayoutEffect(() => {
     const previous = previousColumns.current;
     previousColumns.current = plan.columns;
@@ -175,16 +177,14 @@ export function ConversationHistoryLayout({
     [plan.columns, singlePlan.primaryWidth],
   );
   const create = () => {
-    onCreateSession();
-    if (plan.columns === 1) onBack();
+    if (onCreateSession() === false) return;
+    if (returnOnCreate || plan.columns === 1) onBack();
   };
   const select = (id: number) => {
     // Native row events can arrive after deletion; never open an unrelated session.
     if (!rows.some(row => row.id === id)) return;
-    onSelectSession(id);
-    // Selecting history opens the actual conversation on every screen width.
-    // Use the existing guarded return route rather than creating another chat.
-    onBack();
+    if (onSelectSession(id) === false) return;
+    (onOpenSelectedSession ?? onBack)();
   };
   return (
     <View style={[styles.screen, inset]} {...edge.hostProps}>

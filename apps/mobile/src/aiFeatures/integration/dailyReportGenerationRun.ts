@@ -57,7 +57,9 @@ export async function generateDailyReportWithCalendar(
   let required: number[];
   let factSourceIndexes: number[][];
   let baselineFacts: ReturnType<typeof dailyReportFacts> = [];
-  let sleepFacts: ReturnType<typeof dailyReportFacts> = [];
+  let sleepFacts: Awaited<
+    ReturnType<typeof prepareDailyReportFacts>
+  >['sleepFacts'] = [];
   input.deadlineContext.stage = 'source_read';
   providerDiagnostic('daily_report', 'data', 'started');
   try {
