@@ -1,7 +1,6 @@
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
@@ -11,6 +10,7 @@ import { useSavedMemorySuspensionOffset } from './useSavedMemorySuspensionOffset
 import { useSavedMemories, type SavedMemory } from './useSavedMemories';
 import {
   MaterialLibraryRows,
+  MaterialLibraryScreen,
   materialLibraryStyles as styles,
 } from '../layout/MaterialLibraryRows';
 /** Summaries remain local; navigation receives only the selected memory ID, never text. */
@@ -52,7 +52,7 @@ export function SavedMemoryBrowser({
   }, [active, state, position]);
   // Retain the page bound while a native detail owns focus, so Back restores the same list position.
   return (
-    <View style={styles.screen} testID="saved-memory-browser">
+    <MaterialLibraryScreen testID="saved-memory-browser">
       <Text accessibilityRole="header" style={styles.heading}>
         {t('savedMemory.title')}
       </Text>
@@ -136,6 +136,6 @@ export function SavedMemoryBrowser({
           )}
         </>
       )}
-    </View>
+    </MaterialLibraryScreen>
   );
 }

@@ -42,9 +42,7 @@ const id = source.id;
 const clipId = `recording-library-item-${id}-action-clip`;
 const nativeModule = NativeModules.RecordingModule;
 const originalAppState = AppState.currentState;
-
 beforeEach(() => jest.useFakeTimers());
-
 afterEach(() => {
   jest.useRealTimers();
   NativeModules.RecordingModule = nativeModule;
@@ -209,16 +207,18 @@ test('paints tiles progressively in a physical left drag without exposing action
   const card = () => screen.getByTestId(`recording-row-content-${id}`);
   const shareId = `recording-share-${id}`;
   expect(card().parent).toHaveStyle({ transform: [{ translateX: 0 }] });
+  expect(card()).toHaveStyle({ borderRadius: 0 });
+  expect(clip().parent).toHaveStyle({ backgroundColor: appColors.background });
   expect(clip()).toHaveStyle({ start: 0, width: 0, overflow: 'hidden' });
   expect(lane().parent).toHaveStyle({ start: 0, width: 132 });
   expect(lane()).toHaveStyle({ direction: 'ltr' });
   expect(screen.queryByTestId(shareId)).toBeNull();
   expect((await beginDrag(-26, 85)).claimed).toBe(false);
-
-  const short = await beginDrag(-28);
+  const short = await beginDrag(-12.5);
   expect(short.claimed).toBe(true);
-  expect(card().parent).toHaveStyle({ transform: [{ translateX: -28 }] });
-  expect(clip()).toHaveStyle({ width: 28 });
+  expect(card().parent).toHaveStyle({ transform: [{ translateX: -12.5 }] });
+  expect(clip()).toHaveStyle({ width: 12.5 });
+  expect(card()).toHaveStyle({ borderRadius: 20 });
   expect(clip()).toHaveProp('pointerEvents', 'none');
   expect(clip()).toHaveProp('accessibilityElementsHidden', true);
   expect(clip()).toHaveProp('importantForAccessibility', 'no-hide-descendants');
@@ -226,8 +226,8 @@ test('paints tiles progressively in a physical left drag without exposing action
   await short.release();
   await act(() => jest.advanceTimersByTime(1_000));
   expect(card().parent).toHaveStyle({ transform: [{ translateX: 0 }] });
+  expect(card()).toHaveStyle({ borderRadius: 0 });
   expect(share).not.toHaveBeenCalled();
-
   const open = await beginDrag(-64);
   expect(card().parent).toHaveStyle({ transform: [{ translateX: -64 }] });
   expect(screen.queryByTestId(shareId)).toBeNull();
@@ -242,6 +242,7 @@ test('paints tiles progressively in a physical left drag without exposing action
   await fireEvent.press(screen.getByTestId(`recording-delete-${id}`, hidden));
   expect(alert).not.toHaveBeenCalled();
   await close.cancel();
+  expect(card()).toHaveStyle({ borderRadius: 20 });
   expect(screen.getByTestId(shareId)).toBeVisible();
   expect(share).not.toHaveBeenCalled();
   expect(alert).not.toHaveBeenCalled();

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   View,
   type PanResponderGestureState,
+  type ColorValue,
 } from 'react-native';
 
 const defaultRevealWidth = 88;
@@ -60,6 +61,7 @@ function horizontal({ dx, dy }: Motion) {
 export function TrailingSwipeAction({
   action,
   children,
+  underlayColor,
   disabled,
   revealed,
   onRevealedChange,
@@ -69,7 +71,9 @@ export function TrailingSwipeAction({
   springReveal = false,
 }: {
   readonly action: ReactNode;
-  readonly children: ReactNode;
+  /** Optional face render shares the exact offset used to translate and uncover the lane. */
+  readonly children: ReactNode | ((offset: Animated.Value) => ReactNode);
+  readonly underlayColor?: ColorValue;
   readonly disabled: boolean;
   readonly revealed: boolean;
   readonly onRevealedChange: (revealed: boolean) => void;
@@ -189,7 +193,16 @@ export function TrailingSwipeAction({
       : ('no-hide-descendants' as const),
   };
   return (
-    <View style={styles.clip} testID={testID} {...responder.panHandlers}>
+    <View
+      style={[
+        styles.clip,
+        underlayColor === undefined
+          ? undefined
+          : { backgroundColor: underlayColor },
+      ]}
+      testID={testID}
+      {...responder.panHandlers}
+    >
       {revealDuringDrag ? (
         // Width and row translation share one value. A transparent foreground
         // cannot expose any part of the action lane that is still covered.
@@ -217,7 +230,7 @@ export function TrailingSwipeAction({
         style={{ transform: [{ translateX: offset }] }}
         testID={`${testID}-content`}
       >
-        {children}
+        {typeof children === 'function' ? children(offset) : children}
       </Animated.View>
     </View>
   );
