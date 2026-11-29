@@ -20,6 +20,7 @@ import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { overviewMetricStyles as overview } from './overviewMetricStyles';
 
 import { useOverviewHeartFirstLayout } from './useOverviewHeartFirstLayout';
+import type { OverviewHeartSourceLifecycle } from './overviewHeartSourceLifecycle';
 
 export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
@@ -143,10 +144,12 @@ export function OverviewHeartPanel({
   width,
   metrics,
   state,
+  heartSources,
 }: {
   readonly width: number | '100%';
   readonly metrics: Partial<Record<HeartReading, OverviewMetricProjection>>;
   readonly state: State;
+  readonly heartSources?: OverviewHeartSourceLifecycle;
 }) {
   const focused = useIsFocused();
   return (
@@ -190,6 +193,7 @@ export function OverviewHeartPanel({
           width={undefined}
           active={focused}
           readSavedSelection
+          heartSources={heartSources}
           embedded
         />
       </View>

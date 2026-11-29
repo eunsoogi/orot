@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { subscribeWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
+import {
+  subscribeOverviewHeartImports,
+  armOverviewMetricDayBoundary,
+  type OverviewHeartSourceLifecycle,
+} from './overviewHeartSourceLifecycle';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -24,7 +28,9 @@ declare const require: (
 const discardedReadRetryDelays = [100, 300] as const;
 const isForeground = () => AppState.currentState === 'active';
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
-export function useOverviewMetrics() {
+export function useOverviewMetrics(
+  heartSources?: OverviewHeartSourceLifecycle,
+) {
   const focused = useIsFocused();
   const [selection, setSelection] = useState<readonly OverviewMetricChoice[]>(
     defaultOverviewMetrics,
@@ -61,17 +67,19 @@ export function useOverviewMetrics() {
     retry();
   }, [clearSnapshot, retry]);
   useEffect(() => {
-    const unsubscribeClear = subscribeLocalDataClear(() =>
-      invalidateSnapshot(),
-    );
-    const unsubscribeSourceDeletion = subscribeLocalSourceDeletion(() =>
-      invalidateSnapshot(),
-    );
+    const unsubscribeClear = subscribeLocalDataClear(() => {
+      heartSources?.notify('retire');
+      invalidateSnapshot();
+    });
+    const unsubscribeSourceDeletion = subscribeLocalSourceDeletion(() => {
+      heartSources?.notify('sourceCommit');
+      invalidateSnapshot();
+    });
     return () => {
       unsubscribeClear();
       unsubscribeSourceDeletion();
     };
-  }, [invalidateSnapshot]);
+  }, [heartSources, invalidateSnapshot]);
   useEffect(() => {
     // Lock is an authoritative invalidation; opening the app switcher is not.
     const protection = conversationExecutionNative();
@@ -102,39 +110,28 @@ export function useOverviewMetrics() {
     });
     return () => subscription.remove();
   }, [focused, protectedDataLocked, retry]);
-  useEffect(() => {
-    if (!focused) return;
-    workoutFocus.current = true;
-    const unsubscribe = subscribeWorkoutImportCommitted(() => {
-      if (!isForeground() || protectedDataLocked) {
-        deferredRead.current ??= 0;
-        return;
-      }
-      if (workoutRefreshPending.current) return;
-      // A read already in flight cannot present pre-import rows as current.
-      // Let it settle before requesting one successor for coalesced imports.
-      if (reads.current > 0) {
-        workoutRefreshPending.current = true;
-        loadGeneration.current++;
-      } else retry();
-    });
-    return () => {
-      workoutFocus.current = false;
-      workoutRefreshPending.current = false;
-      unsubscribe();
-    };
-  }, [focused, protectedDataLocked, retry]);
-  useEffect(() => {
-    if (!focused) return;
-    const now = new Date();
-    const midnight = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-    );
-    const timer = setTimeout(retry, Math.max(1, +midnight - +now));
-    return () => clearTimeout(timer);
-  }, [focused, attempt, retry]);
+  useEffect(
+    () =>
+      subscribeOverviewHeartImports({
+        focused,
+        protectedDataLocked,
+        isForeground,
+        heartSources,
+        retry,
+        refs: {
+          workoutFocus,
+          workoutRefreshPending,
+          reads,
+          loadGeneration,
+          deferredRead,
+        },
+      }),
+    [focused, heartSources, protectedDataLocked, retry],
+  );
+  useEffect(
+    () => (focused ? armOverviewMetricDayBoundary(retry) : undefined),
+    [focused, attempt, retry],
+  );
   useEffect(() => {
     if (!focused || protectedDataLocked) return;
     if (
@@ -243,7 +240,10 @@ export function useOverviewMetrics() {
     metrics,
     quantityTruncated,
     state,
-    retry,
+    retry() {
+      heartSources?.notify('sourceCommit');
+      retry();
+    },
     save,
   };
 }

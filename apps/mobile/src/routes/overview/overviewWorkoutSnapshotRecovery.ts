@@ -100,3 +100,28 @@ export function bindOverviewWorkoutReadScope(
       : undefined;
   return current;
 }
+
+/** Unknown/in-flight generations keep the original replacement rules. */
+export async function recoverOverviewWorkoutSnapshot(
+  owner: OverviewWorkoutReadOwner,
+  input: {
+    scope: () => boolean;
+    awaitWriter: () => Promise<boolean>;
+    confirm: () => Promise<boolean>;
+    pending: () => void;
+    replace: () => void;
+  },
+) {
+  if (owner.recovering || !input.scope()) return;
+  owner.recovering = true;
+  input.pending();
+  if (
+    await canReacquireOverviewWorkoutSnapshot(
+      owner.epoch?.current(),
+      input.scope,
+      input.awaitWriter,
+      input.confirm,
+    )
+  )
+    input.replace();
+}

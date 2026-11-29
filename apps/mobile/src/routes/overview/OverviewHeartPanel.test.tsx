@@ -100,12 +100,18 @@ test('delegates workout admission to the focused card independently of chart rea
   workout.mockReturnValue({ status: 'unavailable' });
   mocked.mockReturnValue({ ...state(), state: 'loading' });
   const { rerender } = await render(<OverviewMetrics />);
+  const owner = workout.mock.calls[0]?.[5];
+  expect(owner).toEqual({
+    notify: expect.any(Function),
+    subscribe: expect.any(Function),
+  });
   expect(workout).toHaveBeenCalledWith(
     true,
     undefined,
     undefined,
     undefined,
     true,
+    owner,
   );
   mocked.mockReturnValue({ ...state(), state: 'failed' });
   await rerender(<OverviewMetrics />);
@@ -115,5 +121,6 @@ test('delegates workout admission to the focused card independently of chart rea
     undefined,
     undefined,
     true,
+    owner,
   );
 });
