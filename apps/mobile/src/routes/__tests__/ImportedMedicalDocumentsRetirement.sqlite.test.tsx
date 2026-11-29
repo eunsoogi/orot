@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -8,6 +14,7 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import {
   fileId,
+  name,
   photoId,
   protection,
   holdMedicalCatalogOwnership,
@@ -104,5 +111,56 @@ test('catalog re-entry cannot revive an old tap or a genuinely deleted source', 
   } finally {
     AppState.currentState = prior;
     await fixture.close();
+  }
+});
+
+const catalog = () => screen.getByTestId('medical-document-source-library');
+
+test('a denied protected tap retires the list without pushing an existing detail', async () => {
+  const prior = AppState.currentState;
+  AppState.currentState = 'active';
+  let allowed = true;
+  try {
+    protection(() => allowed);
+    const props = recentRouteProps();
+    const getDocument = jest.fn(async () => null);
+    const service = {
+      ...props.documentImportService!,
+      getDocument,
+      listDocuments: jest.fn(async () => [
+        {
+          id: fileId,
+          sourceKind: 'medical_document' as const,
+          ingestedAt: '2035-01-01T00:00:00Z',
+          title: name,
+          provenance: { origin: 'imported' as const, sourceRecordIds: [] },
+          reviewState: { status: 'unreviewed' as const },
+        },
+      ]),
+    };
+    const controller = createNavigationController<AppNavigationRoute>('root');
+    const view = await renderRecords(controller, {
+      ...props,
+      documentImportService: service,
+    });
+    await fireEvent.press(
+      screen.getByTestId('records-open-imported-medical-documents'),
+    );
+    const button = await within(catalog()).findByRole('button', {
+      name: /^Synthetic same name/,
+    });
+    allowed = false;
+    await fireEvent.press(button);
+    await screen.findByTestId('medical-document-catalog-retry');
+    expect(
+      within(catalog()).queryByRole('button', { name: /^Synthetic same name/ }),
+    ).toBeNull();
+    expect(controller.getSnapshot().currentRoute.name).toBe(
+      'medical-documents',
+    );
+    expect(getDocument).not.toHaveBeenCalled();
+    await view.unmount();
+  } finally {
+    AppState.currentState = prior;
   }
 });

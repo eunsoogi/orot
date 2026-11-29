@@ -75,6 +75,9 @@ test('My Materials lists real saved file and photo imports and opens each same-n
     );
     expect(screen.queryByTestId('records-import-medical-document')).toBeNull();
     expect(screen.queryByText('Synthetic photo excerpt')).toBeNull();
+    const initialPhotoRow = within(catalog()).getByTestId(
+      'medical-document-source-0',
+    );
     const initialInventoryReads = inventory.mock.calls.length;
     expect(initialInventoryReads).toBeGreaterThan(0);
     const phase = async (value: 'active' | 'inactive' | 'background') => {
@@ -116,8 +119,27 @@ test('My Materials lists real saved file and photo imports and opens each same-n
         expect(
           screen.queryByTestId('medical-document-catalog-retry'),
         ).toBeNull();
+        // Physical Back can arrive before the logical route owns taps again.
+        // The same admitted rows remain laid out, but cannot reopen anything.
+        expect(within(catalog()).queryAllByText(name)).toHaveLength(2);
+        expect(
+          within(catalog()).queryByTestId('medical-document-source-loading'),
+        ).toBeNull();
+        const parkedPhoto = within(catalog()).getByTestId(
+          'medical-document-source-0',
+        );
+        expect(parkedPhoto).toBe(initialPhotoRow);
+        expect(parkedPhoto).toBeDisabled();
+        const readsWhileCovered = openDetail.mock.calls.length;
+        await fireEvent.press(parkedPhoto);
+        expect(openDetail).toHaveBeenCalledTimes(readsWhileCovered);
         expect(inventory).toHaveBeenCalledTimes(initialInventoryReads);
         await act(() => gate.release());
+        await waitFor(() =>
+          expect(
+            within(catalog()).getByTestId('medical-document-source-0'),
+          ).toBeEnabled(),
+        );
       } else {
         await fireEvent.press(screen.getByTestId('navigation-back'));
       }
@@ -193,55 +215,6 @@ test('shows unavailable, loading/retry, and a real empty inventory without trigg
       within(catalog()).getByTestId('medical-document-source-empty-list'),
     ).toBeTruthy();
     expect(service.selectDocument).not.toHaveBeenCalled();
-    await view.unmount();
-  } finally {
-    AppState.currentState = prior;
-  }
-});
-
-test('a denied protected tap retires the list without pushing an existing detail', async () => {
-  const prior = AppState.currentState;
-  AppState.currentState = 'active';
-  let allowed = true;
-  try {
-    protection(() => allowed);
-    const props = recentRouteProps();
-    const getDocument = jest.fn(async () => null);
-    const service = {
-      ...props.documentImportService!,
-      getDocument,
-      listDocuments: jest.fn(async () => [
-        {
-          id: fileId,
-          sourceKind: 'medical_document' as const,
-          ingestedAt: '2035-01-01T00:00:00Z',
-          title: name,
-          provenance: { origin: 'imported' as const, sourceRecordIds: [] },
-          reviewState: { status: 'unreviewed' as const },
-        },
-      ]),
-    };
-    const controller = createNavigationController<AppNavigationRoute>('root');
-    const view = await renderRecords(controller, {
-      ...props,
-      documentImportService: service,
-    });
-    await fireEvent.press(
-      screen.getByTestId('records-open-imported-medical-documents'),
-    );
-    const button = await within(catalog()).findByRole('button', {
-      name: /^Synthetic same name/,
-    });
-    allowed = false;
-    await fireEvent.press(button);
-    await screen.findByTestId('medical-document-catalog-retry');
-    expect(
-      within(catalog()).queryByRole('button', { name: /^Synthetic same name/ }),
-    ).toBeNull();
-    expect(controller.getSnapshot().currentRoute.name).toBe(
-      'medical-documents',
-    );
-    expect(getDocument).not.toHaveBeenCalled();
     await view.unmount();
   } finally {
     AppState.currentState = prior;
