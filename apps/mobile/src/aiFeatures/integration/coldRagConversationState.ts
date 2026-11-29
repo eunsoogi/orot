@@ -40,7 +40,8 @@ export async function captureColdRagConversationState(input: {
           locator.kind === 'overview_steps' ||
           locator.kind === 'overview_steps_comparison' ||
           locator.kind === 'overview_body_mass' ||
-          locator.kind === 'overview_sleep_episode')
+          locator.kind === 'overview_sleep_episode' ||
+          locator.kind === 'overview_workout_duration')
       );
     })
   )
