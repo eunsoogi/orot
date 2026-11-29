@@ -61,6 +61,8 @@ test('keeps settled appointment preparation across ordinary return and retires i
     id: 'picked',
     effectiveAt: new Date(Date.now() + 86_400_000).toISOString(),
     recordedAt: new Date().toISOString(),
+    ingestedAt: new Date().toISOString(),
+    reviewState: { status: 'unreviewed' },
     clinicLabel: 'Synthetic clinic',
     status: 'scheduled',
     provenance: { origin: 'user_reported', sourceRecordIds: [] },
