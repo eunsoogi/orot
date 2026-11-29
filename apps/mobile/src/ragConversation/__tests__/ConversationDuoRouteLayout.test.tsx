@@ -74,7 +74,12 @@ test('uses the feature route lane for Duo regions and preserves an active conver
 
   expect(screen.getByTestId('rag-conversation-screen')).toBeTruthy();
   const copy = getRagConversationCopy();
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  const history = screen.getByTestId('conversation-composer-history');
+  const expectOnlyComposerHistory = () =>
+    expect(screen.getAllByRole('button', { name: copy.sessions })).toEqual([
+      history,
+    ]);
+  expectOnlyComposerHistory();
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
   expect(screen.queryByTestId('rag-conversation-sessions-toggle')).toBeNull();
   // The conversation owns its native region pair rather than nesting in route columns.
@@ -105,7 +110,7 @@ test('uses the feature route lane for Duo regions and preserves an active conver
   );
   expect(screen.queryByTestId('rag-conversation-sessions-toggle')).toBeNull();
   expect(screen.queryByTestId('rag-conversation-new-session')).toBeNull();
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  expectOnlyComposerHistory();
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
   expect(screen.queryByTestId('rag-conversation-history-glass')).toBeNull();
 
@@ -113,7 +118,7 @@ test('uses the feature route lane for Duo regions and preserves an active conver
     screen.getByTestId('rag-conversation-input'),
     '현재 질문',
   );
-  await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),
     '다음 질문 초안',
@@ -158,7 +163,7 @@ test('uses the feature route lane for Duo regions and preserves an active conver
     expect(panelAxis()).toBe('column');
     expect(screen.queryByTestId('navigation-right-rail-host')).toBeNull();
   });
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  expectOnlyComposerHistory();
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
   expect(screen.queryByTestId('rag-conversation-sessions-toggle')).toBeNull();
   expect(

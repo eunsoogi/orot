@@ -3,7 +3,6 @@ import test from 'node:test';
 import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import { iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
-
 // This suite pins the Duo selectors and keeps other profile memberships explicit.
 test('Duo remains opt-in with its exact native test inventory', () => {
   const duoInventory = iosTestInventory('duo');
@@ -22,6 +21,8 @@ test('Duo remains opt-in with its exact native test inventory', () => {
   const homeLargeText =
     'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth';
   const homeBottom = 'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation';
+  const homeArtifacts =
+    'OrotUITests/OverviewArtifactDuoUITests/testOverviewArtifactActionsFollowNativeSections';
   const aiFeatureEntry =
     'OrotUITests/FeatureEntryDuoUITests/testFeatureEntryActionsStayWithinContentLaneAfterOrientationChange';
   const settingsHome =
@@ -105,7 +106,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
   const providerSelectionTests = iosTestInventory('provider-selection');
   const speechTests = iosTestInventory('speech');
   // Keep Duo-only cohorts explicit so the exact inventory cannot drift silently.
-  assert.equal(duoInventory.length, 68);
+  assert.equal(duoInventory.length, 69);
   assert.deepEqual(duoInventory, [
     'OrotUITests/ChartConsumerAcceptanceUITests/testHomeLargeTextChartValuesRemainReachable',
     'OrotUITests/DailyReportEntryUITests/testSavedReportAndFollowUpFitPortraitDuoAtLargeTextInBothAppearances',
@@ -121,6 +122,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     homeSummary,
     homeLargeText,
     homeBottom,
+    homeArtifacts,
     settingsHome,
     'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
     'OrotUITests/RootNavigationUITests/testSettingsLargeTextTargetsRemainReachableBesideDuoRail',
@@ -181,6 +183,8 @@ test('Duo remains opt-in with its exact native test inventory', () => {
   assert.ok(iPhoneFixtures.includes(homeSummary));
   assert.ok(iPhoneFixtures.includes(homeLargeText));
   assert.ok(iPhoneFixtures.includes(homeBottom));
+  assert.ok(!iPhoneFixtures.includes(homeArtifacts));
+  assert.ok(!coreTests.includes(homeArtifacts));
   assert.ok(!iPhoneFixtures.includes(aiFeatureEntry));
   assert.ok(!iPhoneFixtures.includes(settingsHome));
   assert.ok(!iPhoneFixtures.includes(settingsBackup));

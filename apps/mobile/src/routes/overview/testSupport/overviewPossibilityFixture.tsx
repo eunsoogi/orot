@@ -1,0 +1,174 @@
+import { createConversationRetentionBridge } from '../../../aiFeatures/integration/conversationRetentionBridge';
+import type { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
+import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
+import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
+import { createConversationSessions } from '../../../ragConversation/conversationSessions';
+import { runRagConversationTurn } from '../../../ragConversation/service';
+import {
+  initializePossibilityBookmarkStorage,
+  legacyPossibilityBookmarkObserver,
+} from '../../../ragConversation/testSupport/legacyPossibilityBookmarkObserver';
+import { canonicalPossibilityFixture } from '../../../ragConversation/testSupport/semanticPossibilityBookmarkFixture';
+import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
+import { OverviewPossibilityArtifact } from '../OverviewPossibilityArtifact';
+import { useOverviewPossibilityArtifact } from '../useOverviewPossibilityArtifact';
+
+type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
+type NativeEvent = Parameters<Parameters<Native['subscribe']>[0]>[0];
+type Fixture = Awaited<ReturnType<typeof healthContextFixture>>;
+type Send = ConversationScreenProps['onSend'];
+export const now = '2026-10-05T00:00:00.000Z';
+
+export function installProtection() {
+  const listeners = new Set<(event: NativeEvent) => void>();
+  const probe = jest.fn(async () => true);
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    begin: async () => false,
+    end: () => {},
+    isActive: async () => false,
+    protectedDataAvailable: probe,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  });
+  return {
+    probe,
+    protect(available: boolean) {
+      for (const listener of [...listeners])
+        listener({ kind: 'protectedData', available });
+    },
+  };
+}
+
+export function stockSender(f: Fixture, legacy = false) {
+  const canonical = canonicalPossibilityFixture(f.item.evidenceId);
+  const chunk = f.registry.toSearchChunk(f.item, 'synthetic local evidence', {
+    status: 'unreviewed',
+  });
+  const send = jest.fn<ReturnType<Send>, Parameters<Send>>(
+    async (question, _previous, signal, observer, entry) => {
+      if (
+        !signal ||
+        !observer?.onRetentionCandidate ||
+        entry?.intent !== 'possibilities'
+      )
+        throw new Error('Missing canonical quick-choice or retention owner');
+      const bridge = createConversationRetentionBridge({
+        observer: legacy
+          ? legacyPossibilityBookmarkObserver(observer)
+          : observer,
+        registry: f.registry,
+        signal,
+        question,
+        entryContext: entry,
+        providerId: 'sample',
+        modelId: 'sample',
+      });
+      const finished = await runRagConversationTurn(
+        {
+          ...canonical.options,
+          question,
+          entryIntent: 'possibilities',
+          authoredCurrentRequest: true,
+          explicitPossibilityChoice: true,
+          loadCurrentEvidence: async () => ({
+            batch: {
+              items: [f.item],
+              coverage: [
+                {
+                  sourceKind: 'personal_record',
+                  searchedSourceIds: [f.item.sourceId],
+                  returnedCount: 1,
+                  resultLimit: 1,
+                  gaps: [],
+                  truncated: false,
+                },
+              ],
+              conflicts: [],
+            },
+            chunks: [chunk],
+          }),
+          rag: { search: jest.fn(async () => [{ chunk, score: 1 }] as never) },
+          resolveLocalEvidenceIdentity: reference =>
+            f.registry.resolve(reference),
+          onValidatedEvidence: bridge.onValidatedEvidence,
+          workflow: {
+            ...canonical.options.workflow,
+            revalidateEvidence: (references, abortSignal) =>
+              f.registry.revalidateEvidence(references, abortSignal),
+            execution: {
+              ...canonical.options.workflow.execution,
+              providerId: 'sample',
+              modelId: 'sample',
+              allowedScope: { sourceKinds: ['personal_record'] },
+            },
+          },
+        },
+        { signal },
+      );
+      return (await bridge.finish(finished)).outcome;
+    },
+  );
+  return { send, generate: canonical.generate };
+}
+
+export async function openFixture(f: Fixture) {
+  const database = guardedNativeDatabase(f.database);
+  const storage = await initializePossibilityBookmarkStorage(database);
+  let nextId = 0;
+  const newStore = () =>
+    createConversationSessions({
+      continuousSession: async () => ({
+        id: 'selected',
+        version: 0,
+        updatedAt: now,
+        model: { providerId: 'sample', modelId: 'sample' },
+      }),
+      retention: createConversationSessionRetention({
+        openStorage: async () => storage,
+        createId: () => `synthetic-overview-${++nextId}`,
+        now: () => now,
+      }),
+      restoreSession: async () => [],
+      restoreSessionPage: async () => ({
+        turns: [],
+        taskCards: [],
+        nextCursor: null,
+      }),
+    });
+  const props = {
+    active: true,
+    isCurrent: () => true,
+    openDatabase: jest.fn(async () => database),
+    isCurrentDatabase: (candidate: typeof database) => candidate === database,
+  };
+  const onOpenCitation = jest.fn();
+  function Screen({
+    store,
+    send,
+  }: {
+    store: ReturnType<typeof newStore>;
+    send: Send;
+  }) {
+    return (
+      <OverviewPossibilityArtifact
+        artifact={useOverviewPossibilityArtifact({ ...props, store, send })}
+        onOpenCitation={onOpenCitation}
+      />
+    );
+  }
+  return {
+    newStore,
+    Screen,
+    onOpenCitation,
+    storage,
+    database,
+    openDatabase: props.openDatabase,
+  };
+}

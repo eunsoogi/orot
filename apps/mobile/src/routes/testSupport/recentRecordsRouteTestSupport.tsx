@@ -93,7 +93,9 @@ export function renderRecords(
       <NavigationRouteAdapter
         controller={controller}
         contentLayoutOwner={appContentLayoutOwner}
-        scrollable={route => route.name !== 'root'}
+        scrollable={route =>
+          route.name !== 'root' && route.name !== 'medical-documents'
+        }
         rootTabs={route =>
           route.name === 'root'
             ? { activeTab: 'records', onSelect: jest.fn() }

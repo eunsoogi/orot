@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { AppState } from 'react-native';
 import { createOverviewHeartGeneration } from './overviewHeartGeneration';
@@ -20,7 +21,9 @@ declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const discardedReadRetryDelays = [100, 300] as const;
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
-  const focused = useIsFocused();
+  const routeFocused = useIsFocused();
+  const dashboardVisible = useContext(ConversationOverviewVisibility);
+  const focused = routeFocused && dashboardVisible;
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
