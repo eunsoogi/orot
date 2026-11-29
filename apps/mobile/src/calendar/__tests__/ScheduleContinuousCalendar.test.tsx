@@ -131,12 +131,12 @@ it('reads only adjacent uncovered months with existing Calendar read access', as
     access: 'fullAccess' as const,
     events: [],
   }));
-  const bridge = { listEventsInRange: read };
+  const rangeBridge = { listEventsInRange: read };
   const initial = scheduleWeekIndex('2035-12-29');
   const coverage = { startDay: '2035-12-01', endDay: '2036-01-01' };
   function Range({ granted }: { granted: boolean }) {
     useScheduleVisibleEvents(
-      bridge,
+      rangeBridge,
       granted ? 'fullAccess' : 'denied',
       initial,
       coverage,
