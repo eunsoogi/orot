@@ -182,7 +182,10 @@ test('recovers the Schedule subtab after appointment storage needs a retry', asy
   await selectTab('schedule');
   expect(await screen.findByTestId('schedule-retry')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('schedule-retry'));
-  expect(await screen.findByTestId('calendar-month-view')).toBeTruthy();
+  const calendar = await screen.findByTestId('schedule-continuous-calendar');
+  expect(screen.getAllByTestId('calendar-screen')).toHaveLength(1);
+  expect(calendar).toContainElement(screen.getByTestId('calendar-screen'));
+  expect(screen.queryByTestId('schedule-retry')).toBeNull();
   expect(screen.queryByTestId('calendar-connect')).toBeNull();
   expect(loadAppointments).toHaveBeenCalledTimes(2);
 });
