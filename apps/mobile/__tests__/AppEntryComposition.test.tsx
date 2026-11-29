@@ -81,7 +81,10 @@ test('the production app forwards reply dependencies and a live shared gate to i
   expect(typeof navigation.rootTabs).toBe('function');
   if (typeof navigation.rootTabs !== 'function')
     throw new Error('Missing root tabs');
-  expect(navigation.rootTabs(root)?.activeTab).toBe('conversation');
+  expect(navigation.rootTabs(root)).toMatchObject({
+    activeTab: 'overview',
+    contentKey: 'overview',
+  });
   expect(mockLoadLocalData).not.toHaveBeenCalled();
   expect(props.retention).toBe(mockRetention);
   expect(props.loadLocalData).toBe(mockLoadLocalData);

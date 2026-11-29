@@ -3,15 +3,6 @@ import { t } from '../i18n';
 /** Shared destination symbols describe conversation and overview, not branding or a home route. */
 export const rootTabItems = [
   {
-    id: 'conversation',
-    label: t('navigation.tabs.conversation'),
-    accessibilityLabel: t('navigation.tabs.conversationAccessibility'),
-    testID: 'navigation-tab-conversation',
-    systemImageName: 'bubble.left.and.bubble.right',
-    selectedSystemImageName: 'bubble.left.and.bubble.right.fill',
-    fallbackSymbol: '🗨︎',
-  },
-  {
     id: 'overview',
     label: t('navigation.tabs.overview'),
     accessibilityLabel: t('navigation.tabs.overviewAccessibility'),
@@ -40,7 +31,8 @@ export const rootTabItems = [
   },
 ] as const;
 
-export type AppRootTab = (typeof rootTabItems)[number]['id'];
+// Historical notification callers still select Conversation; the root maps them to Overview.
+export type AppRootTab = (typeof rootTabItems)[number]['id'] | 'conversation';
 
 export interface NavigationRootTabs {
   readonly activeTab: AppRootTab;
@@ -55,7 +47,7 @@ export function createNavigationRootTabs(
   onSelect: NavigationRootTabs['onSelect'],
 ): NavigationRootTabs {
   return {
-    activeTab: contentKey,
+    activeTab: contentKey === 'conversation' ? 'overview' : contentKey,
     contentKey,
     onSelect,
   };

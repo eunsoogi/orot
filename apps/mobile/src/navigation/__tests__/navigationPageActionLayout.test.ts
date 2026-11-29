@@ -16,7 +16,7 @@ test('keeps a safe root rail when the complete bottom-anchored action group fits
     placement: 'right' as const,
     reservedRightWidth: 72,
     contentWidth: 400,
-    windowHeight: 382,
+    windowHeight: 400,
     railTopInset: 20,
     railBottomInset: 20,
     railRightInset: 12,
@@ -27,14 +27,14 @@ test('keeps a safe root rail when the complete bottom-anchored action group fits
   ).toBeDefined();
   const withActions = navigationRailPresentation(layout, 0, true, 0, 2);
   expect(withActions.rightLayout).toEqual(layout);
-  expect(withActions.pageLayout?.capacity).toBe(2);
+  expect(withActions.pageLayout?.capacity).toBe(3);
   // UIKit's spacer adds a 12pt gap before the first of two 48pt controls.
   expect(
-    navigationRailPresentation({ ...layout, windowHeight: 382 }, 0, true, 0, 2)
+    navigationRailPresentation({ ...layout, windowHeight: 328 }, 0, true, 0, 2)
       .pageLayout?.capacity,
   ).toBe(2);
   expect(
-    navigationRailPresentation({ ...layout, windowHeight: 381 }, 0, true, 0, 2)
+    navigationRailPresentation({ ...layout, windowHeight: 327 }, 0, true, 0, 2)
       .pageLayout?.capacity,
   ).toBe(1);
   const page = withActions.pageLayout!;
@@ -42,7 +42,7 @@ test('keeps a safe root rail when the complete bottom-anchored action group fits
     layout.windowHeight - page.pageBottomInset - page.pageTopInset,
   ).toBeGreaterThanOrEqual(120);
   expect(
-    navigationRailPresentation({ ...layout, windowHeight: 238 }, 0, true, 0, 0)
+    navigationRailPresentation({ ...layout, windowHeight: 199 }, 0, true, 0, 0)
       .rightLayout,
   ).toBeUndefined();
 });
@@ -73,7 +73,7 @@ test.each([
       top,
       bottom,
       rootTabs: true,
-      navigationCount: 5,
+      navigationCount: 3,
       actionCount,
     });
     const actionStackHeight =

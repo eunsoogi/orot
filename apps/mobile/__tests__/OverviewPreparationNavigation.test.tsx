@@ -1,21 +1,49 @@
 import { AppState } from 'react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
   within,
+  waitFor,
 } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
 import App from '../App';
 import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
+import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
+import type { ConversationExecutionEvent } from '../src/ragConversation/conversationExecutionLease';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { savedOverviewQuestions } from '../test-helpers/overviewFixtures';
 
+jest.mock('../src/ragConversation/conversationExecutionNative');
+let protectedData = true;
+const watchers = new Set<(event: ConversationExecutionEvent) => void>();
+const exposeProtectedData = (available: boolean) => {
+  protectedData = available;
+  watchers.forEach(listener => listener({ kind: 'protectedData', available }));
+};
+const createVisit = 'overview-artifact-visit-questions-create';
+const savedPreview = 'overview-saved-visit-questions';
 beforeEach(() => {
   AppState.currentState = 'active';
+  jest.clearAllMocks();
+  protectedData = true;
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: async () => protectedData,
+    begin: async () => true,
+    isActive: async () => true,
+    end: jest.fn(),
+    subscribe(listener) {
+      watchers.add(listener);
+      return () => watchers.delete(listener);
+    },
+  });
 });
 
+const mockPrepareVisit = jest.fn();
 const mockLoadQuestions = jest.fn(async (id: string) =>
   savedOverviewQuestions(id, ['예약별 합성 질문: ' + id]),
 );
@@ -28,6 +56,7 @@ jest.mock('../src/aiFeatures/integration/featureServices', () => {
     createAiFeatureServices: (...args: unknown[]) => ({
       ...actual.createAiFeatureServices(...args),
       loadSavedVisitQuestions: mockLoadQuestions,
+      prepareVisitQuestionTurn: mockPrepareVisit,
     }),
   };
 });
@@ -36,21 +65,24 @@ test('a visit canceled after Home loads never falls back to another future Calen
   const shown = appointment('취소할 표시 예약', 60_000);
   const other = appointment('다른 미래 Calendar 예약', 3_600_000, true);
   const store = createAppointmentStore([shown, other]);
+  protectedData = false;
   await render(
     <App
       loadAppointments={async () => store.repository}
       loadRecordings={async () => []}
     />,
   );
-  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-  expect(await screen.findByTestId('overview-prepare-visit')).toBeTruthy();
+  expect(await screen.findByTestId(createVisit)).toBeDisabled();
+  expect(screen.getByText(shown.clinicLabel!)).toBeVisible();
   await store.repository.cancel(shown.id);
-  mockLoadQuestions.mockClear();
-  await fireEvent.press(screen.getByTestId('overview-prepare-visit'));
-  expect(await screen.findByTestId('visit-day-questions-retry')).toBeTruthy();
+  await act(async () => exposeProtectedData(true));
+  expect(
+    await screen.findByTestId('overview-saved-visit-questions-retry'),
+  ).toBeVisible();
   expect(screen.queryByTestId('appointment-preparation')).toBeNull();
   expect(screen.queryByText(other.clinicLabel!)).toBeNull();
   expect(mockLoadQuestions).not.toHaveBeenCalled();
+  expect(mockPrepareVisit).not.toHaveBeenCalled();
 });
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
@@ -112,30 +144,30 @@ test.each(['manual', 'ongoing-calendar'] as const)(
         loadRecordings={async () => []}
       />,
     );
-    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     expect(
       within(await screen.findByTestId('overview-next-appointment')).getByText(
         shown.clinicLabel!,
       ),
-    ).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('overview-prepare-visit'));
+    ).toBeVisible();
     expect(
-      await screen.findByText('예약별 합성 질문: ' + shown.id),
-    ).toBeTruthy();
-    expect(screen.getByTestId('visit-day-questions')).toBeTruthy();
+      within(await screen.findByTestId(savedPreview)).getByText(
+        '예약별 합성 질문: ' + shown.id,
+      ),
+    ).toBeVisible();
+    expect(screen.getByTestId(createVisit)).toBeDisabled();
     expect(screen.queryByTestId('appointment-preparation')).toBeNull();
     expect(screen.queryByTestId('conversation-visit-prepare')).toBeNull();
     expect(mockLoadQuestions).not.toHaveBeenCalledWith(other.id);
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await fireEvent.press(screen.getByTestId('navigation-tab-records'));
+    expect(screen.queryByTestId(savedPreview)).toBeNull();
+    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     expect(
-      within(await screen.findByTestId('overview-next-appointment')).getByText(
-        shown.clinicLabel!,
+      within(await screen.findByTestId(savedPreview)).getByText(
+        '예약별 합성 질문: ' + shown.id,
       ),
-    ).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('overview-prepare-visit'));
-    expect(
-      await screen.findByText('예약별 합성 질문: ' + shown.id),
-    ).toBeTruthy();
+    ).toBeVisible();
+    expect(mockLoadQuestions).not.toHaveBeenCalledWith(other.id);
+    expect(mockPrepareVisit).not.toHaveBeenCalled();
   },
 );
 
@@ -166,15 +198,51 @@ test('a future Calendar visit opens its saved questions without generation', asy
         }}
       />,
     );
-    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-    await fireEvent.press(await screen.findByTestId('overview-prepare-visit'));
     expect(
-      await screen.findByText('예약별 합성 질문: ' + shown.id),
-    ).toBeTruthy();
+      within(await screen.findByTestId(savedPreview)).getByText(
+        '예약별 합성 질문: ' + shown.id,
+      ),
+    ).toBeVisible();
     expect(screen.queryByTestId('conversation-visit-prepare')).toBeNull();
     expect(screen.queryByTestId('next-visit-generate')).toBeNull();
-    expect(query).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(query).toHaveBeenCalledWith(expect.any(String), shown.id),
+    );
+    expect(mockLoadQuestions).toHaveBeenCalledWith(shown.id);
+    expect(mockPrepareVisit).not.toHaveBeenCalled();
   } finally {
     query.mockRestore();
   }
+});
+
+test('a held saved result cannot paint after its displayed appointment is canceled', async () => {
+  const shown = appointment('늦게 읽은 예약', 60_000);
+  const other = appointment('바꾸면 안 되는 예약', 3_600_000, true);
+  const store = createAppointmentStore([shown, other]);
+  let release!: (saved: ReturnType<typeof savedOverviewQuestions>) => void;
+  mockLoadQuestions.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        release = resolve;
+      }),
+  );
+  await render(
+    <App
+      loadAppointments={async () => store.repository}
+      loadRecordings={async () => []}
+    />,
+  );
+  await waitFor(() => expect(mockLoadQuestions).toHaveBeenCalledWith(shown.id));
+  await store.repository.cancel(shown.id);
+  await act(async () =>
+    release(
+      savedOverviewQuestions(shown.id, ['취소 후 보이지 않을 합성 질문']),
+    ),
+  );
+  expect(
+    await screen.findByTestId('overview-saved-visit-questions-retry'),
+  ).toBeVisible();
+  expect(screen.queryByText('취소 후 보이지 않을 합성 질문')).toBeNull();
+  expect(mockLoadQuestions).not.toHaveBeenCalledWith(other.id);
+  expect(mockPrepareVisit).not.toHaveBeenCalled();
 });

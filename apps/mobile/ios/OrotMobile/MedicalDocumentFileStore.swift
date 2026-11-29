@@ -128,19 +128,20 @@ struct MedicalDocumentFileStore {
         try directory().appendingPathComponent("\(Self.pendingPrefix)\(identifier).\(fileExtension)")
     }
 
-    func directory() throws -> URL {
-        let url: URL
+    /// Read-only consumers must not create or re-protect a missing compartment.
+    func originalDirectoryLocation() throws -> URL {
         if let rootOverride {
-            url = rootOverride
-        } else {
-            guard let support = fileManager.urls(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask,
-            ).first else {
-                throw MedicalDocumentFileStoreFailure.directoryUnavailable
-            }
-            url = support.appendingPathComponent("MedicalDocuments", isDirectory: true)
+            return rootOverride
         }
+        guard let support = fileManager.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+        ).first else { throw MedicalDocumentFileStoreFailure.directoryUnavailable }
+        return support.appendingPathComponent("MedicalDocuments", isDirectory: true)
+    }
+
+    func directory() throws -> URL {
+        let url = try originalDirectoryLocation()
         do {
             try fileManager.createDirectory(
                 at: url,
