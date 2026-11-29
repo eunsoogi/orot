@@ -7,7 +7,6 @@ import {
   StyleSheet,
   View,
   type PanResponderGestureState,
-  type ColorValue,
 } from 'react-native';
 
 const defaultRevealWidth = 88;
@@ -59,30 +58,25 @@ function horizontal({ dx, dy }: Motion) {
 
 /** A physical left swipe only reveals a trailing action; it never invokes that action. */
 export function TrailingSwipeAction({
-  action,
+  renderAction,
   children,
-  underlayColor,
   disabled,
   revealed,
   onRevealedChange,
   testID,
   revealWidth = defaultRevealWidth,
   revealDuringDrag = false,
-  springReveal = false,
 }: {
-  readonly action: ReactNode;
+  readonly renderAction: (enabled: boolean) => ReactNode;
   /** Optional face render shares the exact offset used to translate and uncover the lane. */
   readonly children: ReactNode | ((offset: Animated.Value) => ReactNode);
-  readonly underlayColor?: ColorValue;
   readonly disabled: boolean;
   readonly revealed: boolean;
   readonly onRevealedChange: (revealed: boolean) => void;
   readonly testID: string;
   readonly revealWidth?: number;
-  /** Paint the covered lane during motion; only the settled reveal can expose actions. */
+  /** Paint the uncovered lane during motion; only a released open row enables actions. */
   readonly revealDuringDrag?: boolean;
-  /** Keep the reveal on one continuous responder and rebound after overswipe. */
-  readonly springReveal?: boolean;
 }) {
   const [offset] = useState(() => new Animated.Value(0));
   const uncovered = useMemo(
@@ -119,10 +113,8 @@ export function TrailingSwipeAction({
           gesture.numberActiveTouches === 1 &&
           horizontal(gesture) &&
           (gesture.dx <= -claimDistance ||
-            ((springReveal ? target.current < 0 : expanded) &&
-              gesture.dx >= claimDistance)),
+            (target.current < 0 && gesture.dx >= claimDistance)),
         onPanResponderGrant: () => {
-          if (!springReveal) return;
           offset.stopAnimation(x => {
             drag.current = { dx: 0, x, turn: 0, open: target.current < 0 };
           });
@@ -134,55 +126,35 @@ export function TrailingSwipeAction({
             offset.setValue(settled);
             return;
           }
-          if (springReveal) {
-            if (!drag.current) return;
-            moveContinuousDrag(drag.current, gesture.dx, revealWidth);
-            offset.setValue(drag.current.x);
-            return;
-          }
-          offset.setValue(
-            Math.max(-revealWidth, Math.min(0, settled + gesture.dx)),
-          );
+          if (!drag.current) return;
+          moveContinuousDrag(drag.current, gesture.dx, revealWidth);
+          offset.setValue(drag.current.x);
         },
         onPanResponderRelease: (_event, gesture) => {
-          const previouslyOpen = springReveal ? target.current < 0 : expanded;
-          let next = previouslyOpen;
-          if (springReveal) {
-            if (!disabled && horizontal(gesture) && drag.current) {
-              next = drag.current.open;
-            }
-            drag.current = undefined;
-            target.current = next ? -revealWidth : 0;
-            Animated.spring(offset, {
-              toValue: target.current,
-              useNativeDriver: false, // The same value also drives lane width.
-              overshootClamping: true,
-            }).start();
-          } else if (!disabled && horizontal(gesture)) {
-            if (gesture.dx <= -settleDistance) next = true;
-            else if (gesture.dx >= settleDistance) next = false;
-          }
-          if (!springReveal) offset.setValue(next ? -revealWidth : 0);
+          const previouslyOpen = target.current < 0;
+          const next =
+            !disabled && horizontal(gesture) && drag.current
+              ? drag.current.open
+              : previouslyOpen;
+          drag.current = undefined;
+          target.current = next ? -revealWidth : 0;
+          Animated.spring(offset, {
+            toValue: target.current,
+            useNativeDriver: false, // The same value also drives lane width.
+            overshootClamping: true,
+          }).start();
           if (next !== previouslyOpen) onRevealedChange(next);
-          if (springReveal) setDragging(false);
+          setDragging(false);
         },
         onPanResponderTerminate: () => {
           drag.current = undefined;
-          offset.setValue(springReveal ? target.current : settled);
-          if (springReveal) setDragging(false);
+          offset.setValue(target.current);
+          setDragging(false);
         },
         // The route must remain able to take over a vertical scroll.
         onPanResponderTerminationRequest: () => true,
       }),
-    [
-      disabled,
-      expanded,
-      offset,
-      onRevealedChange,
-      springReveal,
-      revealWidth,
-      settled,
-    ],
+    [disabled, offset, onRevealedChange, revealWidth, settled],
   );
   const right = I18nManager.isRTL ? styles.rightInRtl : styles.rightInLtr;
   const interaction = {
@@ -193,16 +165,7 @@ export function TrailingSwipeAction({
       : ('no-hide-descendants' as const),
   };
   return (
-    <View
-      style={[
-        styles.clip,
-        underlayColor === undefined
-          ? undefined
-          : { backgroundColor: underlayColor },
-      ]}
-      testID={testID}
-      {...responder.panHandlers}
-    >
+    <View style={styles.clip} testID={testID} {...responder.panHandlers}>
       {revealDuringDrag ? (
         // Width and row translation share one value. A transparent foreground
         // cannot expose any part of the action lane that is still covered.
@@ -215,7 +178,7 @@ export function TrailingSwipeAction({
             style={[styles.action, right, { width: revealWidth }]}
             testID={`${testID}-action-lane`}
           >
-            {action}
+            {renderAction(canUseActions)}
           </View>
         </Animated.View>
       ) : expanded ? (
@@ -223,7 +186,7 @@ export function TrailingSwipeAction({
           {...interaction}
           style={[styles.action, styles.legacyRight, { width: revealWidth }]}
         >
-          {action}
+          {renderAction(canUseActions)}
         </View>
       ) : null}
       <Animated.View

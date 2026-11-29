@@ -1,0 +1,136 @@
+import { useMemo, type ReactNode } from 'react';
+import { Animated, StyleSheet } from 'react-native';
+import { appColors } from './appColors';
+import {
+  SwipeActionIconTiles,
+  swipeActionIconTileLaneWidth,
+  type SwipeActionIconTile,
+} from './SwipeActionIconTiles';
+import { TrailingSwipeAction } from './TrailingSwipeAction';
+
+const hairline = StyleSheet.hairlineWidth;
+const faceInset = 12;
+const verticalInset = 14;
+
+/** Each row owns its paint. The outline clips only the list's two outer corners. */
+export const materialLibraryOutline = {
+  borderRadius: 16,
+  minWidth: 0,
+  overflow: 'hidden',
+} as const;
+
+/** The same offset exposes the tiles, rounds the face and peels its inset divider. */
+export function MaterialLibraryFace({
+  children,
+  divider,
+  offset,
+  testID,
+}: {
+  readonly children: ReactNode;
+  readonly divider: boolean;
+  readonly offset?: Animated.Value;
+  readonly testID: string;
+}) {
+  const contour = useMemo(() => {
+    if (!offset) return undefined;
+    // Exact zero alone is grouped. A fractional reversal follows the same curve.
+    const range = { inputRange: [-1, 0], extrapolate: 'clamp' as const };
+    return {
+      radius: offset.interpolate({ ...range, outputRange: [20, 0] }),
+      rule: offset.interpolate({ ...range, outputRange: [0, 1] }),
+    };
+  }, [offset]);
+  return (
+    <Animated.View
+      style={[
+        styles.face,
+        divider && styles.reserveDivider,
+        contour && { borderRadius: contour.radius },
+      ]}
+      testID={testID}
+    >
+      {children}
+      {divider ? (
+        // Keep the hairline's space in both states so adjacent rows don't jump.
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.divider, contour && { opacity: contour.rule }]}
+          testID={`${testID}-divider`}
+        />
+      ) : null}
+    </Animated.View>
+  );
+}
+
+type RowActions =
+  | readonly [SwipeActionIconTile]
+  | readonly [SwipeActionIconTile, SwipeActionIconTile];
+
+/** Shares motion and icon tiles, not capability, destructive confirmation or routing. */
+export function MaterialLibrarySwipeRow({
+  actions,
+  children,
+  disabled,
+  divider,
+  revealed,
+  onRevealedChange,
+  testID,
+  faceTestID,
+  tileTestID = `${testID}-tiles`,
+}: {
+  readonly actions: RowActions;
+  readonly children: ReactNode;
+  readonly disabled: boolean;
+  readonly divider: boolean;
+  readonly revealed: boolean;
+  readonly onRevealedChange: (open: boolean) => void;
+  readonly testID: string;
+  readonly faceTestID: string;
+  readonly tileTestID?: string;
+}) {
+  return (
+    <TrailingSwipeAction
+      revealDuringDrag
+      disabled={disabled}
+      revealed={revealed}
+      onRevealedChange={onRevealedChange}
+      testID={testID}
+      revealWidth={swipeActionIconTileLaneWidth(actions.length)}
+      renderAction={enabled => (
+        <SwipeActionIconTiles
+          actions={actions}
+          disabled={!enabled}
+          testID={tileTestID}
+        />
+      )}
+    >
+      {offset => (
+        <MaterialLibraryFace
+          divider={divider}
+          offset={offset}
+          testID={faceTestID}
+        >
+          {children}
+        </MaterialLibraryFace>
+      )}
+    </TrailingSwipeAction>
+  );
+}
+
+const styles = StyleSheet.create({
+  face: {
+    backgroundColor: appColors.surface,
+    paddingHorizontal: faceInset,
+  },
+  reserveDivider: { paddingBottom: hairline },
+  divider: {
+    position: 'absolute',
+    left: faceInset,
+    right: faceInset,
+    bottom: 0,
+    height: hairline,
+    backgroundColor: appColors.border,
+  },
+});
+
+export const materialLibraryFacePadding = verticalInset;

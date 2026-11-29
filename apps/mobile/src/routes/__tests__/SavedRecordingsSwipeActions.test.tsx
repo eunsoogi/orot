@@ -37,7 +37,6 @@ jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
-
 const id = source.id;
 const clipId = `recording-library-item-${id}-action-clip`;
 const nativeModule = NativeModules.RecordingModule;
@@ -49,7 +48,6 @@ afterEach(() => {
   AppState.currentState = originalAppState;
   jest.restoreAllMocks();
 });
-
 async function mount() {
   AppState.currentState = 'active';
   const listener = jest.fn(() => jest.fn());
@@ -208,7 +206,9 @@ test('paints tiles progressively in a physical left drag without exposing action
   const shareId = `recording-share-${id}`;
   expect(card().parent).toHaveStyle({ transform: [{ translateX: 0 }] });
   expect(card()).toHaveStyle({ borderRadius: 0 });
-  expect(clip().parent).toHaveStyle({ backgroundColor: appColors.background });
+  expect(StyleSheet.flatten(clip().parent?.props.style)).toEqual({
+    overflow: 'hidden',
+  });
   expect(clip()).toHaveStyle({ start: 0, width: 0, overflow: 'hidden' });
   expect(lane().parent).toHaveStyle({ start: 0, width: 132 });
   expect(lane()).toHaveStyle({ direction: 'ltr' });

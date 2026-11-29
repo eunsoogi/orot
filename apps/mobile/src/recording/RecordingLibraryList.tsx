@@ -151,6 +151,7 @@ export default function RecordingLibraryList({
       ) : null}
       {recordings.length > 0 ? (
         <List
+          {...(materials ? { rowOwnedPaint: true } : {})}
           style={materials ? undefined : styles.list}
           testID="recording-library-list"
         >

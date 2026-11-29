@@ -195,26 +195,31 @@ test.each([
         paddingHorizontal: width <= 360 ? 0 : 20,
         gap: 12,
       });
-      expect(group).toHaveStyle({
-        backgroundColor: appColors.surface,
+      expect(StyleSheet.flatten(group.props.style)).toEqual({
         borderRadius: 16,
         minWidth: 0,
-        paddingHorizontal: 12,
+        overflow: 'hidden',
       });
-      expect(within(group).getByTestId(first)).toHaveStyle({
-        borderRadius: 0,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: appColors.border,
-        paddingHorizontal: 0,
-        paddingVertical: 14,
-      });
-      const lastRow = within(group).getByTestId(last);
-      expect(lastRow).toHaveStyle({ paddingVertical: 14 });
-      expect(
-        StyleSheet.flatten(lastRow.props.style).borderBottomWidth,
-      ).toBeUndefined();
+      const faceId = (rowId: string) =>
+        rowId.startsWith('recording-row-content') ? rowId : rowId + '-face';
+      for (const rowId of [first, last]) {
+        const face = within(group).getByTestId(faceId(rowId));
+        expect(face).toHaveStyle({
+          backgroundColor: appColors.surface,
+          paddingHorizontal: 12,
+        });
+        expect(face).not.toHaveStyle({ borderRadius: 20 });
+      }
+      expect(within(group).getByTestId(faceId(first) + '-divider')).toHaveStyle(
+        {
+          height: StyleSheet.hairlineWidth,
+          backgroundColor: appColors.border,
+          left: 12,
+          right: 12,
+        },
+      );
+      expect(within(group).queryByTestId(faceId(last) + '-divider')).toBeNull();
     }
-
     const recording = screen.getByTestId('recording-details-first');
     expect(recording).toHaveStyle({ minHeight: 44 });
     expect(
