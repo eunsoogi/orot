@@ -1,3 +1,5 @@
+import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
+import type { ReactNode } from 'react';
 import type { ComponentType, PropsWithChildren } from 'react';
 import type { ConversationExecutionAdapter } from '../../ragConversation/conversationExecutionLease';
 import type { RecordRepository } from '@orot/storage';
@@ -81,6 +83,10 @@ export function renderRecords(
   props: ReturnType<typeof recentRouteProps>,
   indexed: boolean | 'app-default' = false,
   wrapper?: ComponentType<PropsWithChildren>,
+  renderAdditional?: (route: AppNavigationRoute) => ReactNode,
+  bindActions: (
+    actions: NavigationRouteActions<AppNavigationRoute>,
+  ) => NavigationRouteActions<AppNavigationRoute> = actions => actions,
 ) {
   const routes = (
     <RecordSourceNavigationProvider>
@@ -100,7 +106,10 @@ export function renderRecords(
               <AppRouteContent {...props} actions={actions} />
             </RecordsHubSection>
           ) : (
-            <AppRouteContent {...props} actions={actions} />
+            <>
+              <AppRouteContent {...props} actions={bindActions(actions)} />
+              {renderAdditional?.(actions.route.name)}
+            </>
           )
         }
       </NavigationRouteAdapter>
