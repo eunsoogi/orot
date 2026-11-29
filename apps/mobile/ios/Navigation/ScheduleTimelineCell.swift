@@ -55,8 +55,8 @@ final class ScheduleTimelineCell: UICollectionViewCell {
 
     private let month = UILabel()
     private let columns = (0 ..< 7).map { _ in DayColumn() }
-    private let monthFormat = ScheduleTimelineCalendar.koreanDateFormatter(includeDay: false)
-    private let dateFormat = ScheduleTimelineCalendar.koreanDateFormatter(includeDay: true)
+    private let monthFormat = ScheduleTimelineCalendar.displayDateFormatter(includeDay: false)
+    private let dateFormat = ScheduleTimelineCalendar.displayDateFormatter(includeDay: true)
     private var days: [String: ScheduleTimelinePresentation.Day] = [:]
     private var dateKeys: [String] = []
     private var caption: CGFloat = 0

@@ -13,6 +13,11 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         false
     }
 
+    /// Display only; neither reading this value nor exporting it queries EventKit.
+    override public func constantsToExport() -> [AnyHashable: Any]! {
+        ["calendarDisplayLanguage": ScheduleTimelineCalendar.displayLanguage]
+    }
+
     override public func supportedEvents() -> [String]! {
         ["eventStoreChanged"]
     }
