@@ -1,3 +1,4 @@
+import { removeDirectPhotoGroupImage } from '@orot/provider-openai';
 import { AppState } from 'react-native';
 import { pickDirectPhotoGroup } from './pickDirectPhotoGroup';
 import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
@@ -148,8 +149,7 @@ export function useConversationDirectPhoto(
     send: () => send().catch(() => {}),
     removeAt(index: number) {
       if (active.current || !current() || !state.images?.[index]) return;
-      const images = state.images.filter((_, item) => item !== index);
-      setState({ images: images.length ? Object.freeze(images) : undefined });
+      setState({ images: removeDirectPhotoGroupImage(state.images, index) });
     },
     remove() {
       if (accepted.stop(sessionId)) return;

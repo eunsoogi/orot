@@ -136,6 +136,7 @@ export interface ChatGPTPlanNativeBridge {
     requestId: string,
     issuedClientID: string,
     request: ChatGPTPlanDirectPhotoRequest,
+    localOriginalSelections?: readonly string[],
   ): Promise<void>;
   /** Optional local echo only. Native must reprove and consume its own current exact ticket. */
   acknowledgePhotoTerminal?(requestId: string, receipt: string): Promise<void>;

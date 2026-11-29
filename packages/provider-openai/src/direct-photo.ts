@@ -1,4 +1,5 @@
 import { captureDirectPhotoGroup } from './direct-photo-group';
+import { directPhotoSelectionTokens } from './direct-photo-selection';
 export { isBoundedInlineJPEG } from './direct-photo-jpeg';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { CompletedContinuationCache } from './completed-continuation';
@@ -68,16 +69,17 @@ export function registerChatGPTPlanDirectPhoto(
     const photo = Object.freeze(
       photos.length === 1 ? { text, jpegBase64: photos[0]! } : { text, jpegBase64s: photos },
     );
+    const tokens = directPhotoSelectionTokens(photos);
     const terminal = directPhotoTerminalListener(bridge, localReplyId, current);
     const transport = {
       startResponse(id: string) {
         if (!current() || beforeNativeStart?.() === false || !current())
           return Promise.reject(new Error('Photo owner changed.'));
         terminal?.start();
-        return startPhotoResponse.call(bridge, id, account, {
-          model,
-          directPhoto: photo,
-        });
+        const envelope = { model, directPhoto: photo };
+        return localReplyId && tokens
+          ? startPhotoResponse.call(bridge, id, account, envelope, tokens)
+          : startPhotoResponse.call(bridge, id, account, envelope);
       },
       listModels: bridge.listModels.bind(bridge),
       subscribe: (receive: Parameters<typeof bridge.subscribe>[0]) =>

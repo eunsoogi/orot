@@ -3,11 +3,13 @@ import {
   mutateChatGPTConsentCredential,
 } from './chatGPTConsentIdentity';
 import {
+  bindNativePhotoStart,
   bindNativePhotoTerminalEcho,
   isNativeEnvelope,
   isPacket,
   type NativeOpenAIProviderEvent,
   type NativePhotoTerminalEndpoint,
+  type NativePhotoStartEndpoint,
 } from './openaiNativeEvent';
 import { NativeEventEmitter, NativeModules } from 'react-native';
 import {
@@ -22,7 +24,6 @@ import {
   listChatGPTPlanModels,
 } from '@orot/provider-openai';
 import type {
-  ChatGPTPlanDirectPhotoRequest,
   ChatGPTPlanModel,
   ChatGPTPlanModelDescriptor,
   ChatGPTPlanNativeBridge,
@@ -31,7 +32,8 @@ import type {
   ChatGPTPlanPublicWebRequest,
 } from '@orot/provider-openai';
 const EVENT_NAME = 'OpenAIProviderEvent';
-interface NativeOpenAIProviderModule extends NativePhotoTerminalEndpoint {
+interface NativeOpenAIProviderModule
+  extends NativePhotoTerminalEndpoint, NativePhotoStartEndpoint {
   addListener(eventName: string): void;
   removeListeners(count: number): void;
   listAccounts(): Promise<readonly unknown[]>;
@@ -44,11 +46,6 @@ interface NativeOpenAIProviderModule extends NativePhotoTerminalEndpoint {
   ): Promise<readonly ChatGPTPlanModelDescriptor[]>;
   startResponse(
     request: ChatGPTPlanRequest | ChatGPTPlanPublicWebRequest,
-    requestId: string,
-    issuedClientID: string,
-  ): void;
-  startPhotoResponse?(
-    request: ChatGPTPlanDirectPhotoRequest,
     requestId: string,
     issuedClientID: string,
   ): void;
@@ -112,18 +109,7 @@ export const chatGPTPlanNativeBridge: ChatGPTPlanNativeBridge = {
     nativeModule.startResponse(request, requestId, issuedClientID);
   },
 
-  ...(nativeModule?.startPhotoResponse
-    ? {
-        async startPhotoResponse(
-          requestId: string,
-          issuedClientID: string,
-          request: ChatGPTPlanDirectPhotoRequest,
-        ) {
-          nativeModule.startPhotoResponse!(request, requestId, issuedClientID);
-        },
-      }
-    : {}),
-
+  ...bindNativePhotoStart(nativeModule),
   ...bindNativePhotoTerminalEcho(nativeModule),
   ...(nativeModule?.startSteerableResponse && nativeModule.steerResponse
     ? {

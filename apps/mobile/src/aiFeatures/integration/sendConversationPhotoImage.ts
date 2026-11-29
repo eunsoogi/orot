@@ -118,9 +118,7 @@ export function createConversationPhotoImageSend(input: {
       let acknowledge: (() => Promise<void>) | undefined;
       const text = await sender.send({
         text: prompt,
-        ...(jpegBase64.length === 1
-          ? { jpegBase64: jpegBase64[0]! }
-          : { jpegBase64s: jpegBase64 }),
+        jpegBase64s: jpegBase64,
         signal,
         localReplyId,
         onTerminalAcknowledgement: candidate => {

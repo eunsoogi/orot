@@ -1,4 +1,5 @@
 import type {
+  ChatGPTPlanDirectPhotoRequest,
   ChatGPTPlanNativeToolCall,
   ChatGPTPlanNativeError,
   ChatGPTPlanWebSearchResult,
@@ -125,4 +126,42 @@ export function bindNativePhotoTerminalEcho(
         },
       }
     : {};
+}
+
+export interface NativePhotoStartEndpoint {
+  startPhotoResponse?(
+    request: ChatGPTPlanDirectPhotoRequest,
+    requestId: string,
+    account: string,
+  ): void;
+  startPhotoResponseWithOriginalSelection?(
+    request: ChatGPTPlanDirectPhotoRequest,
+    requestId: string,
+    account: string,
+    tokens: readonly string[],
+  ): void;
+}
+
+/** Tokens are a distinct local bridge parameter and cannot enter the provider envelope. */
+export function bindNativePhotoStart(
+  native: NativePhotoStartEndpoint | undefined,
+) {
+  if (!native?.startPhotoResponse) return {};
+  return {
+    async startPhotoResponse(
+      requestId: string,
+      account: string,
+      envelope: ChatGPTPlanDirectPhotoRequest,
+      tokens?: readonly string[],
+    ) {
+      if (tokens?.length && native.startPhotoResponseWithOriginalSelection)
+        native.startPhotoResponseWithOriginalSelection(
+          envelope,
+          requestId,
+          account,
+          tokens,
+        );
+      else native.startPhotoResponse!(envelope, requestId, account);
+    },
+  };
 }

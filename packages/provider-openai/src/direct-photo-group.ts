@@ -1,3 +1,7 @@
+import {
+  associateDirectPhotoSelection,
+  directPhotoSelectionTokens,
+} from './direct-photo-selection';
 import { isBoundedInlineJPEG } from './direct-photo-jpeg';
 
 const maximumPhotos = 3;
@@ -18,5 +22,8 @@ export function captureDirectPhotoGroup(input: unknown): readonly string[] | und
     if (totalBytes > maximumTotalBytes) return;
     photos.push(value);
   }
-  return Object.freeze(photos);
+  Object.freeze(photos);
+  const tokens = directPhotoSelectionTokens(input);
+  if (tokens) associateDirectPhotoSelection(photos, tokens);
+  return photos;
 }

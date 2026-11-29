@@ -4,7 +4,10 @@ import {
   consentRevision,
 } from '../agent/execution/consentRevision';
 import { NativeModules } from 'react-native';
-import { captureDirectPhotoGroup } from '@orot/provider-openai';
+import {
+  associateDirectPhotoSelection,
+  captureDirectPhotoGroup,
+} from '@orot/provider-openai';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { readChatGPTConsentCredential } from '../providers/chatGPTConsentIdentity';
@@ -27,7 +30,10 @@ export const conversationDirectPhotoPorts = {
     if (typeof value !== 'object' || !value || Array.isArray(value))
       throw new Error('Invalid picker image.');
     const raw = value as Record<string, unknown>;
-    const keys = Object.keys(raw);
+    const tokens = Object.hasOwn(raw, 'localOriginalSelections');
+    const keys = Object.keys(raw).filter(
+      key => key !== 'localOriginalSelections',
+    );
     const group = captureDirectPhotoGroup(
       keys.length === 1 && keys[0] === 'jpegBase64'
         ? [raw.jpegBase64]
@@ -35,8 +41,13 @@ export const conversationDirectPhotoPorts = {
           ? raw.jpegBase64s
           : undefined,
     );
-    if (!group) throw new Error('Invalid picker image.');
-    return group.length === 1 ? group[0]! : group;
+    if (
+      !group ||
+      (tokens &&
+        !associateDirectPhotoSelection(group, raw.localOriginalSelections))
+    )
+      throw new Error('Invalid picker image.');
+    return group.length === 1 && !tokens ? group[0]! : group;
   },
   grant: createDirectPhotoSettingsAuthorization(),
   async authorization() {

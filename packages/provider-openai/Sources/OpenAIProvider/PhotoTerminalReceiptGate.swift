@@ -5,9 +5,41 @@ public final class PhotoTerminalReceiptGate {
     public final class Owner {
         fileprivate let current: () -> Bool
         fileprivate var bound = false
+        fileprivate var offered = false
+        fileprivate var originalBinding: UUID?
+
+        /// Native source binds before the terminal is offered; an old echo
+        /// cannot bless a new enrollment after decoding has already finished.
+        func bindOriginal() -> UUID? {
+            dispatchPrecondition(condition: .onQueue(.main))
+            guard !offered, originalBinding == nil, current() else { return nil }
+            let token = UUID()
+            originalBinding = token
+            return token
+        }
 
         public init(current: @escaping () -> Bool) {
             self.current = current
+        }
+    }
+
+    /// An exact consumed bridge echo, not evidence of file permission or a SQLite commit.
+    public final class Delivery {
+        fileprivate let request: String
+        fileprivate let account: String
+        fileprivate let owner: Owner
+        fileprivate let originalBinding: UUID?
+
+        fileprivate init(request: String, account: String, owner: Owner) {
+            self.request = request
+            self.account = account
+            self.owner = owner
+            originalBinding = owner.originalBinding
+        }
+
+        func belongs(to owner: Owner, request: String, account: String, original: UUID) -> Bool {
+            self.owner === owner && self.request == request && self.account == account &&
+                originalBinding == original && owner.current()
         }
     }
 
@@ -43,17 +75,29 @@ public final class PhotoTerminalReceiptGate {
               old.owner === owner, old.owner.current(), old.receipt == nil
         else { return nil }
         let receipt = UUID()
+        owner.offered = true
         entry?.receipt = receipt
         return receipt.uuidString.lowercased()
     }
 
     public func consume(request: String, receipt: String, emitter: AnyObject) -> Bool {
+        takeCurrent(request: request, receipt: receipt, emitter: emitter) != nil
+    }
+
+    /// An opt-in native owner may consume the same receipt as a typed delivery
+    /// witness. The ordinary bridge path does not create or return this value.
+    public func consumeDelivery(request: String, receipt: String, emitter: AnyObject) -> Delivery? {
+        guard let old = takeCurrent(request: request, receipt: receipt, emitter: emitter) else { return nil }
+        return Delivery(request: old.request, account: old.account, owner: old.owner)
+    }
+
+    private func takeCurrent(request: String, receipt: String, emitter: AnyObject) -> Entry? {
         dispatchPrecondition(condition: .onQueue(.main))
         guard let old = entry, old.request == request, old.emitter === emitter,
               old.receipt?.uuidString.lowercased() == receipt
-        else { return false }
+        else { return nil }
         entry = nil
-        return old.owner.current()
+        return old.owner.current() ? old : nil
     }
 
     public func retire(request: String? = nil, account: String? = nil, emitter: AnyObject? = nil, owner: Owner? = nil) {

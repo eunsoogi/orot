@@ -9,6 +9,15 @@ final class OpenAIProviderPhotoTerminal {
     private let gate = PhotoTerminalReceiptGate()
     private var mounted: (request: String, owner: PhotoTerminalReceiptGate.Owner)?
 
+    private struct BoundOriginal {
+        let request: String
+        let value: OwnedPhotoAcceptedSourceBinding
+        weak var emitter: AnyObject?
+    }
+
+    private var selectedOriginal: OwnedPhotoAcceptedSourceBinding.Selection?
+    private var boundOriginal: BoundOriginal?
+
     private var observers: [NSObjectProtocol] = []
 
     private init() {
@@ -19,6 +28,7 @@ final class OpenAIProviderPhotoTerminal {
         ] {
             observers.append(center.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
                 self?.mounted = nil
+                self?.retireOriginal()
                 self?.gate.retire()
             })
         }
@@ -62,14 +72,73 @@ final class OpenAIProviderPhotoTerminal {
         return copy
     }
 
+    /// Only the exact picker callback with an installed enrolled native owner
+    /// can register a selection. The local token alone cannot recreate it.
+    static func retainPickSelection(_ selection: OwnedPhotoAcceptedSourceBinding.Selection) {
+        onMain { state in
+            state.retireOriginal()
+            state.selectedOriginal = selection
+        }
+    }
+
+    static func bindSelectedOriginal(
+        _ tokens: [String], request: ChatGPTResponsesRequest, reply: String,
+        account: String, emitter: AnyObject, owner: PhotoTerminalReceiptGate.Owner,
+    ) {
+        guard (1 ... 3).contains(tokens.count) else { return }
+        let parsed = tokens.compactMap { token -> UUID? in
+            guard token.utf8.count == 36, let id = UUID(uuidString: token), id.uuidString.lowercased() == token
+            else { return nil }
+            return id
+        }
+        guard parsed.count == tokens.count else { return }
+        onMain { state in
+            guard let value = state.selectedOriginal?.bind(
+                tokens: parsed, request: request, reply: reply, account: account, owner: owner,
+            ) else { return }
+            state.boundOriginal = BoundOriginal(request: reply, value: value, emitter: emitter)
+        }
+    }
+
     static func consume(_ request: String, receipt: String, emitter: AnyObject) -> Bool {
-        onMain { $0.gate.consume(request: request, receipt: receipt, emitter: emitter) }
+        onMain { state in
+            guard state.gate.consume(request: request, receipt: receipt, emitter: emitter) else { return false }
+            // Stock still has no independent native media writer; ordinary echo
+            // must not turn a successful caption into a storage operation.
+            if state.boundOriginal?.request == request, state.boundOriginal?.emitter === emitter {
+                state.retireOriginal()
+            }
+            return true
+        }
+    }
+
+    /// Native only. Future factory must re-prove independent enrolled native
+    /// source and protected SQL owner before using this exact byte identity.
+    static func consumeProtectedOriginal(
+        _ request: String, receipt: String, emitter: AnyObject,
+    ) -> OwnedPhotoAcceptedSourceBinding.ByteIdentity? {
+        onMain { state in
+            guard let bound = state.boundOriginal, bound.request == request, bound.emitter === emitter,
+                  let delivery = state.gate.consumeDelivery(request: request, receipt: receipt, emitter: emitter)
+            else { return nil }
+            defer { state.retireOriginal() }
+            return bound.value.accept(delivery)
+        }
+    }
+
+    private func retireOriginal() {
+        selectedOriginal?.retire()
+        selectedOriginal = nil
+        boundOriginal = nil
     }
 
     static func retireRequest(_ request: String, emitter: AnyObject) {
         guard PhotoTerminalReceiptGate.acceptsRequestID(request) else { return }
         onMain { state in
             state.gate.retire(request: request, emitter: emitter)
+            if state.boundOriginal?.request == request, state.boundOriginal?.emitter === emitter {
+                state.retireOriginal()
+            }
             if state.mounted?.request == request {
                 state.mounted = nil
             }
@@ -77,6 +146,11 @@ final class OpenAIProviderPhotoTerminal {
     }
 
     static func retireEmitter(_ emitter: AnyObject, account: String? = nil) {
-        onMain { $0.gate.retire(account: account, emitter: emitter) }
+        onMain { state in
+            if account == nil || account.map({ state.selectedOriginal?.belongs(toAccount: $0) == true }) == true {
+                state.retireOriginal()
+            }
+            state.gate.retire(account: account, emitter: emitter)
+        }
     }
 }

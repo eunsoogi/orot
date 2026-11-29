@@ -30,6 +30,14 @@ public final class OpenAIProviderModule: RCTEventEmitter {
         startNativeResponse(payload, requestId: requestId, issuedClientID: issuedClientID, steerable: false, photo: true)
     }
 
+    @objc(startPhotoResponseWithOriginalSelection:requestId:issuedClientID:tokens:)
+    public func startPhotoResponseWithOriginalSelection(
+        _ payload: NSDictionary, requestId: String, issuedClientID: String, tokens: [String],
+    ) {
+        startNativeResponse(payload, requestId: requestId, issuedClientID: issuedClientID,
+                            steerable: false, photo: true, localOriginalSelections: tokens)
+    }
+
     @objc(startSteerableResponse:requestId:issuedClientID:)
     public func startSteerableResponse(_ payload: NSDictionary, requestId: String, issuedClientID: String) {
         startNativeResponse(payload, requestId: requestId, issuedClientID: issuedClientID, steerable: true)
@@ -49,7 +57,10 @@ public final class OpenAIProviderModule: RCTEventEmitter {
         }
     }
 
-    private func startNativeResponse(_ payload: NSDictionary, requestId: String, issuedClientID: String, steerable: Bool, photo: Bool = false) {
+    private func startNativeResponse(
+        _ payload: NSDictionary, requestId: String, issuedClientID: String, steerable: Bool,
+        photo: Bool = false, localOriginalSelections: [String]? = nil,
+    ) {
         let photoOwner =
             photo ? OpenAIProviderPhotoTerminal.bind(requestId, account: issuedClientID, emitter: self) : nil
         let registration = responseRequests.register(requestId, issuedClientID: issuedClientID, photo: photo) {
@@ -79,6 +90,12 @@ public final class OpenAIProviderModule: RCTEventEmitter {
             guard let self, responseRequests.isActive(slot) else { return }
             do {
                 let request = try ChatGPTResponsesRequestDecoder.decode(payload, allowDirectPhoto: photo)
+                if let photoOwner, let localOriginalSelections, responseRequests.isActive(slot) {
+                    OpenAIProviderPhotoTerminal.bindSelectedOriginal(
+                        localOriginalSelections, request: request, reply: requestId,
+                        account: issuedClientID, emitter: self, owner: photoOwner,
+                    )
+                }
                 var handle: ChatGPTSteerableResponse?
                 let stream: AsyncThrowingStream<ChatGPTSteerableEvent, Error>
                 if steerable {
