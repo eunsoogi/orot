@@ -15,23 +15,19 @@ import {
   hasPendingWorkoutMetadata,
 } from '../storage/protectedReadEpoch';
 import { subscribeWorkoutImportCommitted } from './workoutImportEvents';
-import { workoutReadDiagnostics } from './workoutReadDiagnostics';
+import * as workoutTrace from './workoutReadDiagnostics';
 import { createWorkoutProtectionProbe } from './workoutProtectionProbe';
 import { loadWorkoutPeriodCohort } from './workoutPeriodCohort';
 import {
   readWorkoutPeriodHeartRate,
   type WorkoutPeriodResult,
 } from './workoutPeriodNativeRead';
-
 type State = WorkoutPeriodResult | { status: 'idle' | 'reading' };
 const startupWriterBudgetMs = 2_500;
-const trace = workoutReadDiagnostics('records');
+const trace = workoutTrace.workoutReadDiagnostics('records');
 declare const require: (
   path: '../storage/secureDatabase',
-) => Pick<
-  typeof import('../storage/secureDatabase'),
-  'openLocalAgentMemoryDatabase' | 'isCurrentLocalAgentMemoryDatabase'
->;
+) => typeof import('../storage/secureDatabase');
 /** Workout-category selection alone owns this protected, query-only scope. */
 export function useRecordsWorkoutMonthHeartRate({
   fromInclusive,
@@ -60,7 +56,7 @@ export function useRecordsWorkoutMonthHeartRate({
       epoch = undefined;
       if (mounted) setState({ status: 'idle' });
     }
-    async function read() {
+    async function read(cause: workoutTrace.WorkoutReadCause) {
       if (!mounted || active || !visible()) return;
       trace.report('route', 'started');
       const end = Date.parse(toInclusive);
@@ -75,6 +71,7 @@ export function useRecordsWorkoutMonthHeartRate({
       if (!timeZone) return trace.report('route', 'failed');
       const abort = new AbortController();
       active = abort;
+      trace.started(cause);
       const owns = () => mounted && active === abort;
       const current = () =>
         owns() &&
@@ -190,7 +187,8 @@ export function useRecordsWorkoutMonthHeartRate({
     function watchRestoration() {
       try {
         return conversationExecutionNative()?.subscribe(event => {
-          if (event.kind === 'protectedData' && event.available) read();
+          if (event.kind === 'protectedData' && event.available)
+            read('protectedRestored');
         });
       } catch {
         // Only the per-request watcher may authorize a read.
@@ -199,28 +197,30 @@ export function useRecordsWorkoutMonthHeartRate({
     }
     const protectionRestored = watchRestoration();
     const visibility = AppState.addEventListener('change', phase => {
-      if (phase === 'active') refocus();
+      if (phase === 'active') refocus('appForegroundUnowned');
       // Keep the admitted chart mounted; pending reads and access loss still retire.
       else if (!accepted || (phase !== 'inactive' && phase !== 'background'))
         retire();
     });
-    async function refocus() {
+    async function refocus(cause: workoutTrace.WorkoutReadCause) {
       if (!visible()) return;
       const snapshot = accepted;
       if (!snapshot) {
-        read();
+        read(cause);
         return;
       }
       if (snapshot.sourceCurrent() && !(await snapshot.confirm())) return;
       if (accepted !== snapshot || !visible()) return;
       if (!snapshot.sourceCurrent()) {
         retire();
-        read();
+        read('sourceOwnerInvalid');
         return;
       }
       setState(snapshot.state);
     }
-    const focus = navigation?.addListener('focus', refocus);
+    const focus = navigation?.addListener('focus', () =>
+      refocus('navigationFocus'),
+    );
     const blur = navigation?.addListener('blur', () => {
       if (accepted) setState({ status: 'idle' });
       else retire();
@@ -229,10 +229,10 @@ export function useRecordsWorkoutMonthHeartRate({
     const remove = subscribeLocalSourceDeletion(retire);
     const importCommitted = subscribeWorkoutImportCommitted(() => {
       retire();
-      read();
+      read('sourceCommit');
     });
     trace.report('route', 'completed');
-    read();
+    read('initial');
     return () => {
       mounted = false;
       retire();
