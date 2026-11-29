@@ -8,6 +8,7 @@ import {
   visitPreparationSender,
 } from './conversationVisitRetry';
 export { visitPreparationSender } from './conversationVisitRetry';
+import { releaseCompletedVisitEntry } from './completedVisitEntry';
 import { entryIntentSender } from './entryIntentSender';
 import {
   allowWarmConversationSender,
@@ -108,6 +109,17 @@ export function sendConversationMessage(
   isEntryCurrent?: () => boolean,
 ) {
   const session = store.getSnapshot().sessions.find(item => item.id === id);
+  const priorVisit = prepare ? currentVisitCard(session) : undefined;
+  if (
+    priorVisit &&
+    session?.draft.trim() &&
+    !session.busy &&
+    isEntryCurrent?.() !== false &&
+    store.getSnapshot().activeId === id &&
+    store.photoDrafts.get(id).status === 'empty' &&
+    !pendingVisits.get(store)?.has(id)
+  )
+    releaseCompletedVisitEntry(store, id, priorVisit.retainedTurnId);
   const selectedAtSend = conversationEntryForSession(store, id);
   const sendEntry = entryIntentSender(store, id, onSend, 'composer');
   if (
@@ -119,7 +131,6 @@ export function sendConversationMessage(
   ) {
     // The day and entry owner belong to the send, never to the model output or a delayed response.
     const today = todayIdentity();
-    const priorVisit = prepare ? currentVisitCard(session) : undefined;
     return store.send(
       id,
       allowWarmConversationSender((question, history, signal, observer) =>
