@@ -125,6 +125,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
+        if NativeForegroundDiagnostics.enabled {
+            NativeForegroundDiagnostics.active(window: window, scene: scene)
+            recordsSnapshotShield.diagnoseCover(.foreground)
+            appointmentSnapshotShields.apply { $0.diagnoseCover(.foreground) }
+        }
         if let window, let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.sceneResumed(in: window, scene: windowScene)
             appointmentSnapshotShields.apply { $0.sceneResumed(in: window, scene: windowScene) }
@@ -198,5 +203,47 @@ class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
         #else
             Bundle.main.url(forResource: "main", withExtension: "jsbundle")
         #endif
+    }
+}
+
+/// The native sample cannot identify iOS snapshots or verify actual compositor output.
+@MainActor
+enum NativeForegroundDiagnostics {
+    enum Event: String { case installed, localized, released, foreground }
+
+    enum CoverState: String {
+        case absent
+        case attachedNotShown = "attached_not_shown"
+        case shownInWindow = "shown_in_window"
+        case shownInOwner = "shown_in_owner"
+    }
+
+    static let enabled = ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS")
+
+    static func active(window: UIWindow?, scene: UIScene) {
+        let attached = window.flatMap { window in
+            window.rootViewController?.viewIfLoaded.map { $0.window === window && window.windowScene === scene }
+        } ?? false
+        NSLog("OROT_PROVIDER_DIAGNOSTIC layer=native feature=navigation stage=scene_active root=%@ protection=%@",
+              attached ? "attached" : "detached",
+              UIApplication.shared.isProtectedDataAvailable ? "available" : "unavailable")
+    }
+
+    static func cover(_ event: Event, localOnly: Bool, state: CoverState) {
+        NSLog("OROT_PROVIDER_DIAGNOSTIC layer=native feature=navigation stage=privacy_cover event=%@ scope=%@ state=%@",
+              event.rawValue, localOnly ? "local" : "window_capable", state.rawValue)
+    }
+
+    static func isAttachedAndShown(_ view: UIView, in window: UIWindow) -> Bool {
+        guard view.window === window else { return false }
+        var current: UIView? = view
+        while let node = current {
+            guard !node.isHidden, node.alpha > 0, !node.bounds.isEmpty else { return false }
+            if node === window {
+                return true
+            }
+            current = node.superview
+        }
+        return false
     }
 }
