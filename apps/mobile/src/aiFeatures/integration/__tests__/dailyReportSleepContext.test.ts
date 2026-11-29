@@ -9,6 +9,9 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReportSleepContext } from '../dailyReportSleepContext';
+import { expectRestoredDailyReportLead } from '../testSupport/expectRestoredDailyReportLead';
+import { dailyReportMainClaims } from '../dailyReportFocus';
+import { t } from '../../../i18n';
 
 function window(
   date = '2035-01-01',
@@ -129,51 +132,84 @@ test('DST elapsed intervals are clipped by civil-day bounds and conflicting or u
   expect(dailyReportSleepContext([], [], window())).toEqual([]);
 });
 
-test('sleep interpretation enters exact consent, remains cited after save, and is hidden after source deletion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  const native = calendarFixture();
-  native.revoke();
-  try {
-    await runMigrations(connection.database);
-    const repo = createRecordRepository(connection.database);
-    const value = sample(
-      'sleep',
-      'asleepCore',
-      '2034-12-31T23:00:00Z',
-      '2035-01-01T03:00:00Z',
-    );
-    await repo.put('health_observation', value.record);
-    const { run, generate, consent } = calendarReportService(
-      connection.database,
-      native,
-    );
-    const result = await run(calendarTestRequest());
-    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    const fact = result.report.supportedContext.find(c =>
-      c.text.includes('기록된 수면 시간은 3시간 0분'),
-    );
-    expect(fact?.section).toBe('patterns');
-    expect(fact?.sourceReferences).toEqual([
-      { source: 'health_observation', recordId: 'sleep' },
-    ]);
-    expect(generate.mock.calls[0]![0]).toEqual(
-      consent.mock.calls[0]![0].payload,
-    );
-    expect(JSON.stringify(generate.mock.calls[0]![0])).toContain(
-      '기록된 수면 시간은 3시간 0분',
-    );
-    const storage = createDailyReportStorage(connection.database, native.read);
-    expect((await storage.lookup(result.context.identity)).status).toBe(
-      'saved',
-    );
-    await repo.delete('health_observation', 'sleep');
-    expect((await storage.lookup(result.context.identity)).status).toBe(
-      'deleted',
-    );
-  } finally {
-    connection.close();
-  }
-});
+test.each(['quiet', 'conflict'] as const)(
+  'sleep remains cited through consent, save and restore: %s',
+  async mode => {
+    const connection = openSqliteTestDatabase(':memory:');
+    const native = calendarFixture();
+    native.revoke();
+    try {
+      await runMigrations(connection.database);
+      const repo = createRecordRepository(connection.database);
+      const value = sample(
+        'sleep',
+        'asleepCore',
+        '2034-12-31T23:00:00Z',
+        '2035-01-01T03:00:00Z',
+      );
+      await repo.put('health_observation', value.record);
+      if (mode === 'conflict')
+        await repo.put(
+          'health_observation',
+          sample(
+            'awake',
+            'awake',
+            '2035-01-01T01:00:00Z',
+            '2035-01-01T02:00:00Z',
+          ).record,
+        );
+      const { run, generate, consent } = calendarReportService(
+        connection.database,
+        native,
+      );
+      const result = await run(calendarTestRequest());
+      if (result.status !== 'completed')
+        throw new Error(JSON.stringify(result));
+      const detail =
+        mode === 'quiet' ? '기록된 수면 시간은 3시간 0분' : '확정하지 않았어요';
+      const fact = result.report.supportedContext.find(c =>
+        c.text.includes(detail),
+      );
+      expect(fact?.section).toBe('patterns');
+      const references = fact!.sourceReferences.map(
+        ({ source, recordId }) => `${source}:${recordId}`,
+      );
+      expect(references.sort()).toEqual(
+        mode === 'conflict'
+          ? ['health_observation:awake', 'health_observation:sleep']
+          : ['health_observation:sleep'],
+      );
+      expect(generate.mock.calls[0]![0]).toEqual(
+        consent.mock.calls[0]![0].payload,
+      );
+      expect(JSON.stringify(generate.mock.calls[0]![0])).toContain(detail);
+      const storage = createDailyReportStorage(
+        connection.database,
+        native.read,
+      );
+      const restored = await storage.lookup(result.context.identity);
+      if (restored.status !== 'saved') throw new Error(restored.status);
+      const routine = t('dailyReport.analysis.routineTakeaway');
+      expectRestoredDailyReportLead(result.report, restored, {
+        lead: mode === 'quiet' ? routine : detail,
+        absent: mode === 'quiet' ? detail : routine,
+      });
+      const reused = await run(calendarTestRequest());
+      if (reused.status !== 'reused') throw new Error(reused.status);
+      expect(reused.runId).toBe(restored.runId);
+      expect(dailyReportMainClaims(reused.report.supportedContext)).toEqual(
+        dailyReportMainClaims(restored.report.supportedContext),
+      );
+      expect(generate).toHaveBeenCalledTimes(1);
+      await repo.delete('health_observation', 'sleep');
+      expect((await storage.lookup(result.context.identity)).status).toBe(
+        'deleted',
+      );
+    } finally {
+      connection.close();
+    }
+  },
+);
 
 test('sub-minute and future intervals remain truthful and source summaries are explicitly bounded', () => {
   const short = [
