@@ -23,3 +23,8 @@ export const captureOverviewDailyReportProtection: CaptureOverviewDailyReportPro
         (await native.protectedDataAvailable()) === true,
     };
   };
+
+export const textConversationToolProtection = {
+  protectedDataAvailable: protectedConversationToolDataAvailable,
+  captureOverviewDailyReportProtection,
+};
