@@ -125,6 +125,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
+        if NativeForegroundDiagnostics.enabled {
+            NativeForegroundDiagnostics.observe(.active, window: window, scene: scene)
+            // Resample without requesting layout, and discard callbacks from an old scene/window.
+            DispatchQueue.main.async { [weak self, weak window = self.window, weak scene] in
+                guard let self, let window, let scene, self.window === window,
+                      window.windowScene === scene, scene.activationState == .foregroundActive
+                else { return }
+                NativeForegroundDiagnostics.observe(.nextMainTurn, window: window, scene: scene)
+            }
+            recordsSnapshotShield.diagnoseCover(.foreground)
+            appointmentSnapshotShields.apply { $0.diagnoseCover(.foreground) }
+        }
         if let window, let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.sceneResumed(in: window, scene: windowScene)
             appointmentSnapshotShields.apply { $0.sceneResumed(in: window, scene: windowScene) }

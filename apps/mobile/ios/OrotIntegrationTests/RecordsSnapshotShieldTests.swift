@@ -11,9 +11,12 @@ final class RecordsSnapshotShieldTests: XCTestCase {
                 .first { $0.activationState == .foregroundActive },
         )
         XCTAssertTrue(UIApplication.shared.isProtectedDataAvailable)
+        assertForegroundBoundsCategories()
         let window = UIWindow(windowScene: scene)
         let neighbor = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 402, height: 669)
+        window.isHidden = false
+        defer { window.isHidden = true }
         let owner = UIView(frame: window.bounds)
         let other = UIView(frame: window.bounds)
         window.addSubview(owner)
@@ -32,6 +35,10 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         let cover = try XCTUnwrap(window.subviews.last)
         XCTAssertFalse(cover === owner)
         XCTAssertEqual(cover.frame, window.bounds)
+        XCTAssertEqual(shield.diagnosticCoverState, .shownInWindow)
+        window.isHidden = true
+        XCTAssertEqual(shield.diagnosticCoverState, .attachedNotShown)
+        window.isHidden = false
         XCTAssertTrue(cover.isOpaque && cover.isUserInteractionEnabled && cover.accessibilityViewIsModal)
         XCTAssertTrue(owner.accessibilityElementsHidden)
         XCTAssertEqual(cover.backgroundColor?.cgColor.alpha ?? 0, 1)
@@ -77,9 +84,14 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         XCTAssertTrue(owner.subviews.last === lockCover)
         XCTAssertTrue(owner.accessibilityElementsHidden)
         XCTAssertTrue(shield.hasLocalCover(for: owner))
+        XCTAssertEqual(shield.diagnosticCoverState, .shownInOwner)
+        owner.isHidden = true
+        XCTAssertEqual(shield.diagnosticCoverState, .attachedNotShown)
+        owner.isHidden = false
         XCTAssertTrue(changes.contains("\(locked):true"))
         XCTAssertFalse(shield.acknowledgePresented(owner: owner, generation: current))
         XCTAssertTrue(shield.acknowledgePresented(owner: owner, generation: locked))
+        XCTAssertEqual(shield.diagnosticCoverState, .absent)
         shield.sceneSuspended(in: window, scene: scene)
         owner.removeFromSuperview()
         shield.ownerDetached(owner)
@@ -90,6 +102,17 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         shield.conceal(in: window, scene: scene)
         XCTAssertTrue(window.subviews.isEmpty)
         try assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords()
+    }
+
+    @MainActor
+    private func assertForegroundBoundsCategories() {
+        let positive = CGRect(x: 0, y: 0, width: 402, height: 669)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(nil, attached: false), .missing)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(positive, attached: false), .detached)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(.zero, attached: true), .collapsed)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: 402, height: 0), attached: true), .collapsed)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 669), attached: true), .invalid)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(positive, attached: true), .positive)
     }
 
     @MainActor
