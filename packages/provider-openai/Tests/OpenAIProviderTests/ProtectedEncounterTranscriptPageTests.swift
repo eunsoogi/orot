@@ -69,7 +69,7 @@ final class ProtectedEncounterTranscriptPageTests: XCTestCase {
         input[0]["content"] = wire.transcript.decomposedStringWithCanonicalMapping
         changed["input"] = input
         XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: changed)))
-        changed["input"] = input.reversed().map { $0 }
+        changed["input"] = input.reversed().map(\.self)
         XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: changed)))
     }
 

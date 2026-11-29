@@ -75,7 +75,9 @@ private final class EncounterInertSSEProtocol: URLProtocol, @unchecked Sendable 
     private static let lock = NSLock()
     private nonisolated(unsafe) static var started = [URLRequest]()
     private nonisolated(unsafe) static var body: Data?
-    static var observedBody: Data? { lock.withLock { body } }
+    static var observedBody: Data? {
+        lock.withLock { body }
+    }
 
     static var requests: [URLRequest] {
         lock.withLock { started }
@@ -111,7 +113,9 @@ private final class EncounterInertSSEProtocol: URLProtocol, @unchecked Sendable 
     }
 
     private static func readBody(_ request: URLRequest) -> Data? {
-        if let bytes = request.httpBody { return bytes }
+        if let bytes = request.httpBody {
+            return bytes
+        }
         guard let stream = request.httpBodyStream else { return nil }
         stream.open()
         defer { stream.close() }
@@ -119,8 +123,12 @@ private final class EncounterInertSSEProtocol: URLProtocol, @unchecked Sendable 
         var buffer = [UInt8](repeating: 0, count: 1024)
         while true {
             let count = stream.read(&buffer, maxLength: buffer.count)
-            if count < 0 { return nil }
-            if count == 0 { return body }
+            if count < 0 {
+                return nil
+            }
+            if count == 0 {
+                return body
+            }
             body.append(contentsOf: buffer.prefix(count))
         }
     }

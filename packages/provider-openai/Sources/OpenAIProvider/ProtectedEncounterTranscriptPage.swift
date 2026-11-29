@@ -68,7 +68,7 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
     /// between the native approved page and the suspended HTTP task. This does
     /// not establish where the original role bytes came from or grant consent.
     func requireExactPreparedBody(_ encoded: Data?) throws {
-        let fields: Set<String> = ["model", "input", "include", "store", "stream", "instructions"]
+        let fields: Set = ["model", "input", "include", "store", "stream", "instructions"]
         guard let encoded,
               let body = try? JSONSerialization.jsonObject(with: encoded) as? [String: Any],
               Set(body.keys) == fields,
