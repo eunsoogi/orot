@@ -1,3 +1,5 @@
+import { bindLocalEncounterProtection } from '../../encounterReview/localEncounterProtection';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { AppointmentRepository } from '@orot/storage';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -74,6 +76,14 @@ export async function readConversationNextAppointment(input: {
 export function createProtectedNextAppointmentSource(current: () => boolean) {
   return {
     current,
+    openProtection() {
+      const native = bindLocalEncounterProtection(
+        conversationExecutionNative(),
+      );
+      if (!native) return;
+      // Keep one native witness for the scoped tool owner; unlock cannot revive it.
+      return async () => (await native.protectedDataAvailable()) === true;
+    },
     async list() {
       if (!current()) throw new Error('Appointment owner retired.');
       const { openLocalAppointmentRepository } =

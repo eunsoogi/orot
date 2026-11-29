@@ -12,7 +12,10 @@ import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/loc
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 import { prepareConversationVisitTarget } from '../conversationVisitTarget';
-import { readConversationNextAppointment } from '../conversationNextAppointment';
+import {
+  createProtectedNextAppointmentSource,
+  readConversationNextAppointment,
+} from '../conversationNextAppointment';
 
 test('binds the exact current appointment, redacts its identifiers and rejects later changes', async () => {
   const connection = openSqliteTestDatabase(':memory:');
@@ -100,7 +103,13 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
     };
     try {
       const bound = {
-        data: { ...data, nextAppointmentSource: { list, current: () => true } },
+        data: {
+          ...data,
+          nextAppointmentSource: {
+            ...createProtectedNextAppointmentSource(() => true),
+            list,
+          },
+        },
         registry,
         observer: { inputOrigin: 'composer' as const },
         researchInputs: createResearchInputTracker(registry),

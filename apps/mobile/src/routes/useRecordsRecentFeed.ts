@@ -27,7 +27,6 @@ import {
   describeRecentFeed,
   recentStreamHasError,
 } from './recentFeedPresentation';
-
 type RecentPaint = {
   records: readonly RecentRecordEntry[];
   groups: ReturnType<typeof groupRecentRecords>;
@@ -73,7 +72,9 @@ export function useRecordsRecentFeed(
     recentMaterialReadyLease,
   );
   const paintPort = (publish: typeof painted.publishMedia) =>
-    warmEligible ? { blocked: painted.blocked, publish } : undefined;
+    warmEligible
+      ? { blocked: painted.blocked, publish, awaitWriterSettlement: !showAll }
+      : undefined;
   const reports = useRecentSavedMaterial(
     readsActive,
     ownership,
@@ -158,7 +159,6 @@ export function useRecordsRecentFeed(
     (hasKnownMore ||
       (Boolean(onOpenReport) && reportDemand.canAdvance) ||
       ((pagedAudio || pagedDocuments) && mediaDemand.canAdvance));
-
   function showMore() {
     if (
       !reports.isRouteCurrent() ||
@@ -173,7 +173,6 @@ export function useRecordsRecentFeed(
     if (onOpenReport) reportDemand.requestMore();
     if (pagedAudio || pagedDocuments) mediaDemand.requestMore();
   }
-
   function retrySources() {
     if (!reports.isRouteCurrent() || refreshInFlight.current) return;
     if (retryRefresh.current) {
@@ -186,7 +185,6 @@ export function useRecordsRecentFeed(
     if (legacyRecordingState === 'failed') onRetryRecordings();
     if (legacyDocumentState === 'failed') onRetryDocuments();
   }
-
   const isFresh =
     streams.length > 0 && streams.every(stream => stream.state === 'ready');
   const { holding, snapshot, rebuilt, revision, warm } =
