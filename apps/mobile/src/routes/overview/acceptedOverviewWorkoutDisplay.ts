@@ -40,23 +40,20 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
   async function localDataVersion() {
     const result = await database.execute('PRAGMA data_version');
     const value = result.rows[0]?.data_version;
-    return result.rows.length === 1 &&
-      typeof value === 'number' &&
-      Number.isSafeInteger(value)
+    return result.rows.length === 1 && typeof value === 'number' && Number.isSafeInteger(value)
       ? value
       : undefined;
   }
   target.ownsDisplay = () => target.settled === true && ownsScope();
   target.revalidateDisplay = async () => {
     const original = cohort();
-    if (!target.ownsDisplay?.() || witness === undefined || !original)
-      return 'unavailable';
-    if (
-      originalVersion === undefined ||
-      (await localDataVersion()) !== originalVersion ||
-      !target.ownsDisplay()
-    )
-      return 'unavailable';
+    if (!target.ownsDisplay?.() || witness === undefined || !original) return 'unavailable';
+    if (originalVersion === undefined) return 'unavailable';
+    const version = await localDataVersion();
+    if (version === undefined || !target.ownsDisplay()) return 'unavailable';
+    // A known external commit retires this snapshot, not the feature. Only a
+    // new protected read can publish a fresh value; do not reuse native data.
+    if (version !== originalVersion) return 'changed';
     if (admitted()) return 'unchanged';
     if (!(await awaitWriter()) || !target.ownsDisplay()) return 'unavailable';
     const fresh = acquireWorkoutReadEpoch(database);
@@ -70,15 +67,10 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
       if (!selection.selection.includes('heartRate')) return 'changed';
       if (selection.witness !== witness) return 'changed';
       const reread = await loadWorkoutPeriodCohort(repository, period, current);
-      if (
-        !reread ||
-        !current() ||
-        !(await confirm()) ||
-        !current() ||
-        (await localDataVersion()) !== originalVersion ||
-        !current()
-      )
-        return 'unavailable';
+      if (!reread || !current() || !(await confirm()) || !current()) return 'unavailable';
+      const after = await localDataVersion();
+      if (after === undefined || !current()) return 'unavailable';
+      if (after !== version) return 'changed';
       if (!overviewWorkoutCohortFence(original).admit(reread)) return 'changed';
       target.epoch?.dispose();
       target.epoch = fresh;
