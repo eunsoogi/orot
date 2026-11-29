@@ -20,6 +20,7 @@ enum ComposerGlassSurfaceTestAssertions {
         }
 
         surface.rectangularMaterial = true
+        XCTAssertEqual(surface.alpha, 1)
         surface.frame = CGRect(x: 0, y: 0, width: 380, height: 160)
         surface.layoutIfNeeded()
         XCTAssertEqual(surface.layer.cornerRadius, 0)
