@@ -37,11 +37,12 @@ export async function captureColdRagConversationState(input: {
         !Array.isArray(locator) &&
         'view' in locator &&
         (locator.view === 'prepared_visit_questions' ||
+          locator.view === 'overview_daily_report' ||
           locator.view === overviewSummaryView),
     )
   )
     throw new Error(
-      'The live Overview artifact requires a fresh protected lookup.',
+      'The live artifact view requires a fresh protected lookup.',
     );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),

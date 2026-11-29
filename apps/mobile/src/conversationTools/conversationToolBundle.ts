@@ -1,3 +1,8 @@
+import {
+  withOverviewDailyReportView,
+  type OverviewDailyReportLookup,
+  type CaptureOverviewDailyReportProtection,
+} from './overviewDailyReportView';
 import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
 import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
@@ -51,6 +56,8 @@ export function createConversationToolBundle(input: {
   readonly preparationOwner?: ConversationToolPreparationOwner;
   readonly selected?: ReturnType<typeof requireSelectedAi>;
   readonly protectedDataAvailable?: ProtectedConversationToolRead;
+  readonly overviewDailyReport?: OverviewDailyReportLookup;
+  readonly captureOverviewDailyReportProtection?: CaptureOverviewDailyReportProtection;
   readonly artifactPaging?: unknown;
   readonly researchPaging?: { snapshot: unknown; operationRunId: string };
 }) {
@@ -85,24 +92,35 @@ export function createConversationToolBundle(input: {
             input.literatureOnly
           )
             return tool;
+          const modelCurrent = () =>
+            input.observer?.expectedConversationModel?.isCurrent?.() !== false;
           const common = {
             data: input.data,
             registry: input.registry,
             operationRunId: turn.operationRunId,
-            current: () =>
-              !turn.signal.aborted &&
-              input.observer?.expectedConversationModel?.isCurrent?.() !==
-                false,
+            current: () => !turn.signal.aborted && modelCurrent(),
           };
           const prepared = receipt
             ? withPreparedVisitView(tool, { ...common, receipt })
             : tool;
-          return summary
+          const withSummary = summary
             ? withOverviewHealthSummaryView(prepared, {
                 ...common,
                 receipt: summary,
               })
             : prepared;
+          return input.overviewDailyReport &&
+            input.captureOverviewDailyReportProtection
+            ? withOverviewDailyReportView({
+                base: withSummary,
+                data: input.data,
+                registry: input.registry,
+                feature: input.overviewDailyReport,
+                captureProtection: input.captureOverviewDailyReportProtection,
+                owner: turn,
+                modelCurrent,
+              })
+            : withSummary;
         }),
         ...(typed ? [typed.tool] : []),
         ...(!input.literatureOnly &&
