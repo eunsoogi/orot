@@ -5,6 +5,10 @@ import type {
   MedicalDocumentImportService,
   MedicalDocumentSourceRecord,
 } from '../medicalDocuments/medicalDocumentImportService';
+import {
+  prepareMedicalDocumentThumbnailScope,
+  type MedicalDocumentThumbnailScope,
+} from '../medicalDocuments/medicalDocumentThumbnailOwnership';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -36,6 +40,8 @@ export function useImportedMedicalDocumentCatalog(input: {
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [opening, setOpening] = useState(false);
   const [canOpen, setCanOpen] = useState(false);
+  const [thumbnailScope, setThumbnailScope] =
+    useState<MedicalDocumentThumbnailScope>();
   const [attempt, setAttempt] = useState(0);
   const ticket = useRef<Ticket | null>(null);
   const focusChanged = useRef<(() => void) | undefined>(undefined);
@@ -57,7 +63,22 @@ export function useImportedMedicalDocumentCatalog(input: {
       ticket.current = null;
       setCanOpen(false);
       setOpening(false);
+      setThumbnailScope(undefined);
       setState({ status });
+    };
+    const prepareThumbnails = async (settled: Ticket) => {
+      if (!ownership) return;
+      const epoch = settled.phaseEpoch;
+      const current = () =>
+        ticket.current === settled &&
+        settled.owns() &&
+        settled.readyToOpen &&
+        settled.phaseEpoch === epoch;
+      const scope = await prepareMedicalDocumentThumbnailScope(
+        settled.rows,
+        current,
+      );
+      if (scope && current()) setThumbnailScope(scope);
     };
     async function load() {
       if (!visible() || controller) return;
@@ -95,6 +116,7 @@ export function useImportedMedicalDocumentCatalog(input: {
         };
         setState({ status: 'ready', rows: exact });
         setCanOpen(true);
+        prepareThumbnails(ticket.current).catch(() => undefined);
       } catch {
         if (owns()) reset('unavailable');
       }
@@ -103,6 +125,7 @@ export function useImportedMedicalDocumentCatalog(input: {
       // Keep the admitted layout and row identity while another route takes
       // focus. Covered rows are inert until the same owner passes reproof.
       settled.phaseEpoch++;
+      setThumbnailScope(undefined);
       settled.readyToOpen = false;
       settled.opening = false;
       setCanOpen(false);
@@ -126,6 +149,7 @@ export function useImportedMedicalDocumentCatalog(input: {
             ) {
               settled.readyToOpen = true;
               setCanOpen(true);
+              prepareThumbnails(settled).catch(() => undefined);
             }
           })
           .catch(() => undefined);
@@ -208,6 +232,7 @@ export function useImportedMedicalDocumentCatalog(input: {
   return {
     state,
     opening,
+    thumbnailScope,
     open,
     retry: () => setAttempt(value => value + 1),
     ready: ticket.current?.ownsCatalog() === true,
