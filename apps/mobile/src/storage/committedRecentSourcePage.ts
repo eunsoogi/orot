@@ -18,9 +18,10 @@ import {
 } from './protectedReadEpoch';
 import { reportRecentMediaAdmission } from '../providers/recentMediaAdmissionDiagnostic';
 
-// Cold schema and startup writes can hold the first read queue longer than one second.
-// This applies only to a known unsettled owner, never to failed SQL or later pages.
-const initialContentionBudgetMs = 2_500;
+import {
+  recentInitialReadBudgetMs,
+  RecentWriterStillSettling,
+} from './recentReadWriterSettlement';
 const maxInitialContentionRetries = 4;
 
 type SettledMedia = Readonly<{
@@ -143,7 +144,7 @@ export async function readCommittedRecentSourcePage(
   const initial = await tryPage(database, before, signal, settled);
   if ('rows' in initial) return initial.rows;
   let missing = initial.missing;
-  const deadline = performance.now() + initialContentionBudgetMs;
+  const deadline = performance.now() + recentInitialReadBudgetMs;
   const report = (outcome: Parameters<typeof reportRecentMediaAdmission>[1]) =>
     reportRecentMediaAdmission(before ? 'next_page' : 'first_page', outcome);
   const stop = (
@@ -170,6 +171,10 @@ export async function readCommittedRecentSourcePage(
       remaining,
       signal,
     );
+    if (settle === 'wait_expired' && settled?.owner() && !signal?.aborted) {
+      report(settle);
+      throw new RecentWriterStillSettling(database, settled.owner);
+    }
     if (settle !== 'settled') return stop(settle);
     if (signal?.aborted) return stop('cancelled');
     if (canRetry && !(await canRetry())) return stop('readmission_refused');

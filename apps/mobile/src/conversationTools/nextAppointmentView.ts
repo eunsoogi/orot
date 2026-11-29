@@ -1,6 +1,4 @@
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
-import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { readConversationNextAppointment } from '../aiFeatures/integration/conversationNextAppointment';
@@ -21,8 +19,8 @@ export function withNextAppointmentView(
 ): EvidenceSearchTool {
   const source = data.nextAppointmentSource;
   if (base.id !== 'local-personal-records' || !source) return base;
-  const native = bindLocalEncounterProtection(conversationExecutionNative());
-  if (!native) return base;
+  const protection = source.openProtection();
+  if (!protection) return base;
   const parseInput: EvidenceSearchTool['parseInput'] = value => {
     if (
       !value ||
@@ -95,8 +93,7 @@ export function withNextAppointmentView(
         signal: request.signal,
         owner: {
           current,
-          protectedDataAvailable: async () =>
-            (await native.protectedDataAvailable()) === true,
+          protectedDataAvailable: protection,
         },
       });
       if (result.status !== 'available' || !current())
