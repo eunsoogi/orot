@@ -36,7 +36,7 @@ afterEach(() => jest.restoreAllMocks());
 
 it('follows each move and reveals the next month before committing exactly once', async () => {
   const translation = jest.spyOn(Animated.Value.prototype, 'setValue');
-  let finish: Animated.EndCallback | undefined;
+  let finish: Parameters<ReturnType<typeof Animated.timing>['start']>[0];
   const timing = jest.spyOn(Animated, 'timing').mockImplementation(() => ({
     start: callback => {
       finish = callback;
@@ -84,6 +84,22 @@ it('snaps an incomplete swipe back without changing the selected month', async (
   expect(view.getByTestId('calendar-month-title')).toHaveTextContent(
     '2035년 12월',
   );
+});
+
+it('clears the adjacent preview when the held drag returns to its origin', async () => {
+  const timing = jest.spyOn(Animated, 'timing');
+  const view = await open();
+  const grid = view.getByTestId('calendar-date-grid');
+  grid.props.onStartShouldSetResponderCapture(touch(150));
+  await fireEvent(grid, 'responderGrant', touch(115));
+  await fireEvent(grid, 'responderMove', touch(150));
+  await fireEvent(grid, 'responderRelease', touch(150));
+  expect(
+    view.queryByTestId('schedule-adjacent-month', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  expect(timing).not.toHaveBeenCalled();
 });
 
 it('pages right across the year boundary without a release animation in Reduce Motion', async () => {
