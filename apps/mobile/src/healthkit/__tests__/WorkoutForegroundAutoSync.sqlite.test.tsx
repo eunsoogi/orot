@@ -12,6 +12,11 @@ import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
 import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { commonObservationFeatures } from '../commonObservations/types';
+import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
+const cases = (['Records', 'Overview'] as const).flatMap(surface =>
+  commonObservationFeatures.map(feature => [surface, feature] as const),
+);
 
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -21,9 +26,9 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['Records', 'Overview'] as const)(
-  '%s retains the workout value when foreground auto-sync commits only status/cursor metadata',
-  async surface => {
+test.each(cases)(
+  '%s retains the workout value on empty anchored foreground sync for %s',
+  async (surface, feature) => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
     const lane = await setup(openOpSqliteFileQueue());
@@ -56,7 +61,7 @@ test.each(['Records', 'Overview'] as const)(
         () => true,
       );
       await lane.repository.putSyncCheckpoint({
-        key: healthKitAutoSyncCheckpointKey('workouts'),
+        key: healthKitAutoSyncCheckpointKey(feature),
         value: 'requested',
         updatedAt: new Date(to).toISOString(),
       });
@@ -96,9 +101,12 @@ test.each(['Records', 'Overview'] as const)(
         ).toMatchObject({ status: 'complete' });
         proof.release(true);
       });
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(value()).toBeTruthy();
       expect(
-        await repository.getSyncCheckpoint('healthkit:workouts:workouts'),
+        await repository.getSyncCheckpoint(
+          healthKitSampleChangesCheckpointKey(feature, feature),
+        ),
       ).toMatchObject({ value: 'new-anchor' });
       expect(
         await repository.getSyncCheckpoint(
@@ -108,7 +116,6 @@ test.each(['Records', 'Overview'] as const)(
         value: 'complete',
         updatedAt: new Date(to + 1).toISOString(),
       });
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {

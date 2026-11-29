@@ -3,9 +3,11 @@ import {
   type RecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
+import type { CommonObservationFeature } from '../healthkit/commonObservations/types';
 import { bindTranscriptCorrectionVisibility } from './transcriptCorrectionVisibility';
 import {
   stepAnchorConnection,
+  assertExactWorkoutMetadataAnchor,
   type WorkoutReadMetadataWrite,
 } from './workoutStepAnchorSql';
 
@@ -54,13 +56,15 @@ export function tryAdvanceStepAnchor(
   next: string,
   now: () => string,
 ) {
-  const advance = repositories.get(repository);
-  return advance
-    ? () => advance({ kind: 'steps', previous, next, at: now() }, alwaysCurrent)
-    : undefined;
+  return tryAdvanceEmptyCommonObservationAnchor(
+    repository,
+    'steps',
+    previous,
+    next,
+    now,
+  );
 }
 
-/** The caller has already rejected native pages containing additions or deletions. */
 export function tryAdvanceEmptyWorkoutAnchor(
   repository: object,
   previous: string | null,
@@ -68,14 +72,39 @@ export function tryAdvanceEmptyWorkoutAnchor(
   now: () => string,
   operationCurrent = alwaysCurrent,
 ) {
+  return tryAdvanceEmptyCommonObservationAnchor(
+    repository,
+    'workouts',
+    previous,
+    next,
+    now,
+    operationCurrent,
+  );
+}
+
+/** Only call for a stock anchored page with no additions or deletions.
+ * The writer constructs the fixed key and compares its prior opaque cursor. */
+export function tryAdvanceEmptyCommonObservationAnchor(
+  repository: object,
+  feature: CommonObservationFeature,
+  previous: string | null,
+  next: string,
+  now: () => string,
+  operationCurrent = alwaysCurrent,
+) {
   const advance = repositories.get(repository);
-  return advance
-    ? () =>
-        advance(
-          { kind: 'workouts', previous, next, at: now() },
-          operationCurrent,
-        )
-    : undefined;
+  if (!advance) return;
+  return async () => {
+    const write = {
+      kind: 'empty-common-observation-anchor' as const,
+      feature,
+      previous,
+      next,
+      at: now(),
+    };
+    assertExactWorkoutMetadataAnchor(write);
+    return advance(write, operationCurrent);
+  };
 }
 
 export function trySaveHealthKitRefreshStatus(

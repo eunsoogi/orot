@@ -1,8 +1,14 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import {
+  commonObservationFeatures,
+  type CommonObservationFeature,
+} from '../healthkit/commonObservations/types';
+import { healthKitSampleChangesCheckpointKey } from '../healthkit/sampleChangesCheckpoint';
 
 export type WorkoutReadMetadataWrite =
   | {
-      kind: 'steps' | 'workouts';
+      kind: 'empty-common-observation-anchor';
+      feature: CommonObservationFeature;
       previous: string | null;
       next: string;
       at: string;
@@ -81,11 +87,9 @@ function advanceCursor(
   executor: SqlExecutor,
   write: Extract<WorkoutReadMetadataWrite, { previous: string | null }>,
 ) {
-  const key =
-    write.kind === 'steps'
-      ? 'healthkit:steps:steps'
-      : 'healthkit:workouts:workouts';
-  const { previous, next, at } = write;
+  const { feature, previous, next, at } = write;
+  assertExactWorkoutMetadataAnchor(write);
+  const key = healthKitSampleChangesCheckpointKey(feature, feature);
   return executor.execute(
     `INSERT INTO main.healthkit_sync_checkpoints (checkpoint_key, value, updated_at)
      SELECT ?, ?, ?
@@ -97,4 +101,21 @@ function advanceCursor(
      RETURNING 1 AS advanced`,
     [key, next, at, previous, key, previous, previous],
   );
+}
+
+/** Malformed requests never enter even the scoped same-connection transaction. */
+export function assertExactWorkoutMetadataAnchor(
+  write: Extract<WorkoutReadMetadataWrite, { previous: string | null }>,
+) {
+  const { feature, previous, next, at } = write;
+  if (
+    !commonObservationFeatures.includes(feature) ||
+    (previous !== null && (typeof previous !== 'string' || !previous)) ||
+    typeof next !== 'string' ||
+    !next ||
+    next === previous ||
+    typeof at !== 'string' ||
+    !Number.isFinite(Date.parse(at))
+  )
+    throw new Error('HealthKit anchor metadata invalid.');
 }
