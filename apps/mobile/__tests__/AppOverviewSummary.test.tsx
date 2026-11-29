@@ -116,7 +116,6 @@ test('recovers the appointment independently from recording load failure', async
   const loadAppointments = jest
     .fn()
     .mockRejectedValueOnce(new Error('Appointment load failed'))
-    .mockRejectedValueOnce(new Error('Appointment load failed'))
     .mockResolvedValue(store.repository);
   const loadRecordings = jest
     .fn()
@@ -137,6 +136,6 @@ test('recovers the appointment independently from recording load failure', async
   await waitFor(() => {
     expect(screen.getByText('새봄의원')).toBeTruthy();
   });
-  expect(loadAppointments).toHaveBeenCalledTimes(3);
-  expect(loadRecordings).toHaveBeenCalledTimes(2);
+  expect(loadAppointments).toHaveBeenCalledTimes(2);
+  expect(loadRecordings).toHaveBeenCalledTimes(1);
 });

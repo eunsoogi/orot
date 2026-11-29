@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
 import { ResolveArchivedCitationContext } from '../../ragConversation/useArchivedCitationOpen';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
@@ -47,6 +49,7 @@ export function AiFeatureFlowScreen({
   selectedAiRevision,
   services,
 }: AiFeatureFlowScreenProps) {
+  const dashboard = useContext(ConversationOverviewContent);
   const providerSelection = (
     <AiProviderSelectorRow
       embedded
@@ -133,6 +136,7 @@ export function AiFeatureFlowScreen({
       onNavigationStateChange={onFeatureNavigationStateChange}
       onBack={onBack}
       onOpenHistory={onOpenConversationHistory}
+      overviewContent={dashboard?.body}
       onOpenDailyReport={onOpenDailyReport}
       retainedActions={{
         possibilities: onOpenDiseaseHypotheses,

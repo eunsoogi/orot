@@ -1,0 +1,105 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+import { AppSymbol } from '../layout/AppSymbol';
+import { appColors } from '../layout/appColors';
+import { getRagConversationCopy } from './copy';
+import { ConversationSteeringComposer } from './ConversationSteeringComposer';
+import { conversationComposerDisabled } from './conversationComposerDisabled';
+import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import type { ConversationScreenProps } from './ConversationScreenProps';
+import type {
+  ConversationSession,
+  ConversationSessions,
+} from './conversationSessionTypes';
+import type { useConversationScreenControls } from './useConversationScreenControls';
+
+type Controls = Pick<
+  ReturnType<typeof useConversationScreenControls>,
+  'photo' | 'status' | 'trailingAction'
+>;
+
+/** Both placements share one authority for drafts, photos, steering, and feature-aware send. */
+export function ConversationOwnedComposer({
+  session,
+  store,
+  controls,
+  isEntryCurrent,
+  compact,
+  maximumInputHeight,
+  preflightError,
+  onSend,
+  prepareVisitQuestions,
+  onOpenHistory,
+  extraAction,
+}: {
+  readonly session: ConversationSession;
+  readonly store: ConversationSessions;
+  readonly controls: Controls;
+  readonly isEntryCurrent?: () => boolean;
+  readonly compact: boolean;
+  readonly maximumInputHeight?: number;
+  readonly preflightError: string;
+  readonly onSend: ConversationScreenProps['onSend'];
+  readonly prepareVisitQuestions?: ConversationScreenProps['prepareVisitQuestions'];
+  readonly onOpenHistory?: () => void;
+  readonly extraAction?: ReactNode;
+}) {
+  const id = session.id;
+  return (
+    <ConversationSteeringComposer
+      {...controls}
+      trailingAction={
+        extraAction || onOpenHistory ? (
+          <>
+            {onOpenHistory && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={getRagConversationCopy().sessions}
+                style={styles.action}
+                testID="conversation-composer-history"
+                onPress={() => {
+                  if (isEntryCurrent?.() !== false) onOpenHistory();
+                }}
+              >
+                <AppSymbol
+                  name="clock.arrow.circlepath"
+                  color={appColors.text}
+                />
+              </Pressable>
+            )}
+            {extraAction}
+            {controls.trailingAction}
+          </>
+        ) : (
+          controls.trailingAction
+        )
+      }
+      session={session}
+      store={store}
+      isEntryCurrent={isEntryCurrent}
+      cancelling={session.requestActivity?.stage === 'cancelling'}
+      disabled={conversationComposerDisabled(session, store.continuous)}
+      compact={compact}
+      maximumInputHeight={maximumInputHeight}
+      preflightError={preflightError}
+      onChangeText={value => store.setDraft(id, value)}
+      onSend={composerSendWithReportBookmark(
+        store,
+        id,
+        isEntryCurrent,
+        onSend,
+        prepareVisitQuestions,
+      )}
+      onCancel={() => store.cancel(id)}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  action: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

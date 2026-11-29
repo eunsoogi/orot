@@ -5,6 +5,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { AppointmentRepository } from '@orot/storage';
+import { AppState } from 'react-native';
 import type { ComponentProps } from 'react';
 import App from '../App';
 import { mapBloodPressureCorrelation } from '../src/healthkit/bloodPressure/mapper';
@@ -101,7 +102,7 @@ test('keeps Home compact and groups calendar and appointment management under th
   expect(
     screen.getByTestId('navigation-tab-overview').props.accessibilityState,
   ).toEqual(expect.objectContaining({ selected: true }));
-  await waitFor(() => expect(loadAppointments).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(loadAppointments).toHaveBeenCalledTimes(1));
 
   await selectTab('records');
   await fireEvent.press(screen.getByTestId('records-open-schedule'));
@@ -123,6 +124,41 @@ test('keeps Home compact and groups calendar and appointment management under th
   expect(screen.getByTestId('calendar-title')).toHaveTextContent('일정');
   await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(screen.getByTestId('records-title')).toBeVisible();
+});
+
+test('opens directly in one Overview tab with a retained composer and a dedicated history route', async () => {
+  const originalPhase = AppState.currentState;
+  AppState.currentState = 'active';
+  try {
+    await renderApp();
+    expect(screen.getByTestId('overview-overview-sections')).toBeVisible();
+    expect(screen.queryByTestId('navigation-tab-conversation')).toBeNull();
+
+    const input = screen.getByTestId('rag-conversation-input');
+    await fireEvent.changeText(input, 'Synthetic unsent dashboard draft');
+    await selectTab('records');
+    expect(screen.getByTestId('records-title')).toBeVisible();
+    await selectTab('overview');
+    expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
+      'value',
+      'Synthetic unsent dashboard draft',
+    );
+
+    await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+    expect(
+      await screen.findByTestId('conversation-history-page'),
+    ).toBeVisible();
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(
+      await screen.findByTestId('overview-overview-sections'),
+    ).toBeVisible();
+    expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
+      'value',
+      'Synthetic unsent dashboard draft',
+    );
+  } finally {
+    AppState.currentState = originalPhase;
+  }
 });
 
 test('refreshes authorized Calendar events at app startup without requesting access', async () => {

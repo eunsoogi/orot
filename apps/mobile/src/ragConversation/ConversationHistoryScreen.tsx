@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useConversationSessions } from './ConversationSessionsContext';
+import type { ConversationSessions } from './conversationSessions';
 import { ConversationHistoryLayout } from './ConversationHistoryLayout';
 import { ConversationHistoryRecovery } from './ConversationHistoryRecovery';
 import { t } from '../i18n';
@@ -25,17 +26,32 @@ function dayLabel(value: string) {
       : key(date);
 }
 
-/** Loads retained sessions locally; opening history never starts inference. */
-export function ConversationHistoryScreen({
-  onBack,
-  onOpenSavedAnalysis,
-  onOpenSavedVisitQuestions,
-}: {
+export type ConversationHistoryCallbacks = {
   readonly onBack: () => void;
+  readonly onOpenSelectedSession?: () => void;
   readonly onOpenSavedAnalysis?: () => void;
   readonly onOpenSavedVisitQuestions?: () => void;
-}) {
+};
+
+/** Legacy surfaces use the same renderer with the surrounding provider store. */
+export function ConversationHistoryScreen(props: ConversationHistoryCallbacks) {
   const store = useConversationSessions();
+  return <ConversationHistoryContent {...props} store={store} />;
+}
+
+/** Loads retained sessions locally; opening history never starts inference. */
+export function ConversationHistoryContent({
+  store,
+  onBack,
+  onOpenSelectedSession,
+  onOpenSavedAnalysis,
+  onOpenSavedVisitQuestions,
+  canAct,
+}: ConversationHistoryCallbacks & {
+  readonly store: ConversationSessions;
+  /** One stock route admission for new, select, and inline list actions. */
+  readonly canAct?: () => boolean;
+}) {
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
@@ -75,17 +91,46 @@ export function ConversationHistoryScreen({
         <ConversationHistoryRecovery
           deletionError={error}
           restoreFailed={loadFailed}
-          onRetryRestore={() => setAttempt(value => value + 1)}
+          onRetryRestore={() => {
+            if (canAct?.() !== false) setAttempt(value => value + 1);
+          }}
         />
       }
       deleted={state.deleted !== null}
       onBack={onBack}
-      onCreateSession={store.create}
-      onDeleteSession={store.remove}
-      onOpenSavedAnalysis={onOpenSavedAnalysis}
-      onOpenSavedVisitQuestions={onOpenSavedVisitQuestions}
-      onSelectSession={store.select}
-      onUndoRemove={store.undoRemove}
+      onOpenSelectedSession={onOpenSelectedSession}
+      returnOnCreate={Boolean(canAct)}
+      onCreateSession={() => {
+        if (canAct?.() === false) return false;
+        store.create();
+      }}
+      onDeleteSession={id => {
+        if (canAct?.() !== false) store.remove(id);
+      }}
+      onOpenSavedAnalysis={
+        onOpenSavedAnalysis &&
+        (() => {
+          if (canAct?.() !== false) onOpenSavedAnalysis();
+        })
+      }
+      onOpenSavedVisitQuestions={
+        onOpenSavedVisitQuestions &&
+        (() => {
+          if (canAct?.() !== false) onOpenSavedVisitQuestions();
+        })
+      }
+      onSelectSession={id => {
+        if (
+          canAct &&
+          (!canAct() ||
+            !store.getSnapshot().sessions.some(item => item.id === id))
+        )
+          return false;
+        store.select(id);
+      }}
+      onUndoRemove={() => {
+        if (canAct?.() !== false) store.undoRemove();
+      }}
       rows={rows}
       selectedSession={selectedSession ?? null}
     />
