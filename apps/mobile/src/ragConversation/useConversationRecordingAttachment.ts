@@ -48,6 +48,7 @@ export function useConversationRecordingAttachment(input: Scope) {
   latest.current = { input, scope };
   const mounted = useRef(false);
   const picker = useRef<RecordingPickerRequest | null>(null);
+  const pickRevision = useRef(0);
 
   const current = useCallback(() => {
     const state = store.getSnapshot();
@@ -161,8 +162,15 @@ export function useConversationRecordingAttachment(input: Scope) {
       const owner = picker.current;
       if (!owner || owner.pending || !owner.rows.includes(row) || !current())
         return;
+      // Permission may settle out of order while the same picker is still open.
+      const revision = ++pickRevision.current;
       const allowed = await currentRecordingProtection();
-      if (picker.current !== owner || !current()) return;
+      if (
+        pickRevision.current !== revision ||
+        picker.current !== owner ||
+        !current()
+      )
+        return;
       if (allowed !== true) {
         clear();
         return;
