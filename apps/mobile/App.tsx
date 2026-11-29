@@ -1,3 +1,4 @@
+import { AppCanonicalConversationScene } from './src/routes/AppCanonicalConversationScene';
 import {
   defaultReminderAppointmentLoader,
   withAppointmentReminderApp,
@@ -18,10 +19,7 @@ import { eventKitCalendarBridge } from './src/calendar/calendarBridge';
 import { useCalendarAutoSync } from './src/calendar/useCalendarAutoSync';
 import { loadRecordingSummaries } from './src/recording/loadRecordingSummaries';
 import { AiFeatureSharedNavigationStateProvider } from './src/aiFeatures/integration/AiFeatureSharedNavigationState';
-import {
-  AppConversationScene,
-  useAppAiServices,
-} from './src/routes/AppConversationScene';
+import { useAppAiServices } from './src/routes/AppConversationScene';
 import { renderVisitQuestionsRoute } from './src/routes/OverviewVisitQuestionsRoute';
 import MedicalAppointmentRoute from './src/medicalAppointments/MedicalAppointmentRoute';
 import {
@@ -132,14 +130,16 @@ function App({
               <AppRetainedConversationTab
                 actions={actions}
                 activeTab={activeTab}
-                renderConversation={sceneActions => (
-                  <AppConversationScene
+                conversationOnOverview
+                renderConversation={(sceneActions, overviewBody) => (
+                  <AppCanonicalConversationScene
+                    dashboard={overviewBody}
                     actions={sceneActions}
                     defaultConversation={sceneActions.route.name === 'root'}
                     {...conversationTabAuthority(
                       appNavigation,
                       sceneActions.route,
-                      () => activeTabRef.current === 'conversation',
+                      () => activeTabRef.current === 'overview',
                     )}
                     consent={ai.consent}
                     services={ai.services}
