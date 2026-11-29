@@ -1,6 +1,6 @@
 import { bindLocalEncounterProtection } from './localEncounterProtection';
 import { matchesLocalEncounterSelection } from './localEncounterSelection';
-import { admitRemoteLongEncounter } from './remoteLongEncounterAdmission';
+import * as remoteReview from './remoteLongEncounterAdmission';
 import {
   encounterCanonical,
   validateEncounterApproval,
@@ -11,7 +11,7 @@ import type {
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
-import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../storage/secureDatabase';
@@ -33,6 +33,7 @@ type Owner = {
 
 export function createLongEncounterReview(
   resolve: typeof resolveSelectedAiProvider,
+  nativePlan?: remoteReview.NativeChatGPTEncounterPageOwner,
 ) {
   const owners = new Map<string, Owner>();
   return {
@@ -48,17 +49,15 @@ export function createLongEncounterReview(
       const choice = await providerSelectionStore.load();
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!choice) return { status: 'selection-required' };
-      // The native PCC adapter admits one app call per page. Leave the existing
-      // short-only remote transports untouched until their replay boundary is proved.
+      const local = choice.providerId === APPLE_PROVIDER_ID;
       if (
-        choice.providerId !== APPLE_PROVIDER_ID &&
-        choice.providerId !== APPLE_PCC_PROVIDER_ID
+        !local &&
+        !remoteReview.supportsRemoteLongEncounter(choice, nativePlan)
       )
         return { status: 'transcript-too-long' };
-      const local = choice.providerId === APPLE_PROVIDER_ID;
       const remote =
         !local && selectionCurrent?.()
-          ? await admitRemoteLongEncounter({
+          ? await remoteReview.admitRemoteLongEncounter({
               choice,
               selectionCurrent,
               sourceId,
@@ -66,6 +65,7 @@ export function createLongEncounterReview(
               signal,
               resolve,
               consent,
+              nativePlan,
             })
           : undefined;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };

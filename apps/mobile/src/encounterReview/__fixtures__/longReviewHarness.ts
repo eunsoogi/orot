@@ -11,6 +11,7 @@ import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { sourceId, sqliteReviewFixture } from './sqliteReview';
 import { EncounterReviewController } from '../controller';
 import { createEncounterReviewService } from '../service';
+import type { NativeChatGPTEncounterPageOwner } from '../chatGPTPlanPageDispatch';
 
 export const fixture = sqliteReviewFixture();
 const originalExecution = NativeModules.ConversationExecutionModule;
@@ -23,17 +24,20 @@ const dataText = 'Synthetic ninth line only.';
 
 export async function harness(
   count = 9,
-  lane: 'local' | 'pcc' | 'unsupported' = 'local',
+  lane: 'local' | 'pcc' | 'plan' | 'plan-no-owner' | 'unsupported' = 'local',
   invalidFinalEvidence?: 'wrong-quote' | 'locked',
   beforeFirstModelReply?: () => Promise<void>,
 ) {
   const remote = lane !== 'local';
+  const selectedPlan = lane === 'plan' || lane === 'plan-no-owner';
   const choice =
     lane === 'pcc'
       ? { providerId: APPLE_PCC_PROVIDER_ID, modelId: APPLE_PCC_MODEL_ID }
       : {
           providerId: remote
-            ? 'chatgpt-plan:synthetic:choice'
+            ? selectedPlan
+              ? 'chatgpt-plan:synthetic:synthetic-remote'
+              : 'chatgpt-plan:synthetic:choice'
             : APPLE_PROVIDER_ID,
           modelId: remote ? 'synthetic-remote' : 'synthetic-local',
         };
@@ -84,6 +88,7 @@ export async function harness(
   const guarded = guardedNativeDatabase(fixture.database());
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(guarded);
   jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(choice);
+  jest.spyOn(providerSelectionStore, 'liveWitness').mockReturnValue(() => true);
   let calls = 0;
   const provider: LanguageModelProvider = {
     kind: 'language-model',
@@ -95,48 +100,65 @@ export async function harness(
       structuredOutput: false,
       toolCalling: false,
     },
-    async generate() {
-      calls++;
-      if (calls === 1) await beforeFirstModelReply?.();
-      if (calls > Math.ceil(count / 8)) throw new Error('No model replay.');
-      const included =
-        count > 32
-          ? segments.slice((calls - 1) * 8, calls * 8)
-          : calls === 2
-            ? [final]
-            : [];
-      if (invalidFinalEvidence === 'locked' && included.includes(final))
-        listeners.forEach(listener =>
-          listener({ kind: 'protectedData', available: false }),
-        );
-      return providerSuccess({
-        text: JSON.stringify({
-          type: 'result',
-          value: {
-            candidates: included.map(segment => ({
-              kind: 'plan',
-              speaker: 'unknown',
-              text: dataText,
-              evidence: [
-                {
-                  segmentId: segment.id,
-                  startOffset: 0,
-                  endOffset: dataText.length,
-                  quote:
-                    invalidFinalEvidence && segment === final
-                      ? 'Unsupported synthetic quote.'
-                      : dataText,
-                },
-              ],
-            })),
-          },
-          citations: included.map(segment => segment.id),
-        }),
-        toolCalls: [],
-        finishReason: 'complete',
-      });
-    },
+    generate: jest.fn(async () => {
+      if (selectedPlan) throw new Error('No ordinary Plan transport.');
+      return complete();
+    }),
   };
+  async function complete(): ReturnType<LanguageModelProvider['generate']> {
+    calls++;
+    if (calls === 1) await beforeFirstModelReply?.();
+    if (calls > Math.ceil(count / 8)) throw new Error('No model replay.');
+    const included =
+      count > 32 && lane === 'local'
+        ? segments.slice((calls - 1) * 8, calls * 8)
+        : calls === Math.ceil(count / 8)
+          ? [final]
+          : [];
+    if (invalidFinalEvidence === 'locked' && included.includes(final))
+      listeners.forEach(listener =>
+        listener({ kind: 'protectedData', available: false }),
+      );
+    return providerSuccess({
+      text: JSON.stringify({
+        type: 'result',
+        value: {
+          candidates: included.map(segment => ({
+            kind: 'plan',
+            speaker: 'unknown',
+            text: dataText,
+            evidence: [
+              {
+                segmentId: segment.id,
+                startOffset: 0,
+                endOffset: dataText.length,
+                quote:
+                  invalidFinalEvidence && segment === final
+                    ? 'Unsupported synthetic quote.'
+                    : dataText,
+              },
+            ],
+          })),
+        },
+        citations: included.map(segment => segment.id),
+      }),
+      toolCalls: [],
+      finishReason: 'complete' as const,
+    });
+  }
+  // The app dependency never grants a real request in this fixture.
+  const prepare = jest.fn<
+    ReturnType<NativeChatGPTEncounterPageOwner['prepare']>,
+    Parameters<NativeChatGPTEncounterPageOwner['prepare']>
+  >(async () => ({
+    cancel: jest.fn(),
+    admitAndSubmit: () => ({
+      stop: jest.fn(),
+      terminal: complete().then(output =>
+        output.ok ? { text: output.value.text } : null,
+      ),
+    }),
+  }));
   jest.mocked(resolveSelectedAiProvider).mockResolvedValue({
     status: 'ready',
     selection: choice,
@@ -156,7 +178,11 @@ export async function harness(
       subscribe: () => () => {},
     },
   });
-  const service = createEncounterReviewService();
+  const service = createEncounterReviewService(
+    undefined,
+    undefined,
+    lane === 'plan' ? { prepare } : undefined,
+  );
   const controller = new EncounterReviewController(
     recordingId,
     service,
@@ -168,8 +194,36 @@ export async function harness(
     final,
     repository,
     calls: () => calls,
+    prepare,
+    ordinaryGenerate: provider.generate,
     listeners,
     service,
     choice,
   };
+}
+
+export function assertPlanPages(
+  {
+    prepare,
+    ordinaryGenerate,
+    choice,
+    final,
+  }: Awaited<ReturnType<typeof harness>>,
+  widths: readonly number[],
+) {
+  expect(ordinaryGenerate).not.toHaveBeenCalled();
+  expect(prepare.mock.calls.map(([entry]) => entry.revisions.length)).toEqual(
+    widths,
+  );
+  for (const [entry] of prepare.mock.calls) {
+    expect(entry).toMatchObject({
+      account: 'synthetic',
+      model: choice.modelId,
+      source: recordingId,
+    });
+  }
+  if (widths.at(-1) === 1)
+    expect(prepare.mock.calls.at(-1)?.[0].revisions).toEqual([
+      { id: final.id, revision: final.revision },
+    ]);
 }

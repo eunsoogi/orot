@@ -3,10 +3,25 @@ import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import type { ProviderSelection } from '../providers/selection/types';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
+import { selectedChatGPTAccountId } from '../aiFeatures/integration/savedChatGPTModelLabel';
+import { chatGPTPlanEncounterPage } from './chatGPTPlanEncounterPage';
+import type { NativeChatGPTEncounterPageOwner } from './chatGPTPlanPageDispatch';
+export type { NativeChatGPTEncounterPageOwner } from './chatGPTPlanPageDispatch';
 import { bindRemoteEncounterPageAuthority } from './remoteEncounterPageAuthority';
 import { encounterPageModel } from './encounterPageModel';
 import { extractLocalTranscriptPages } from './extractLocalTranscriptPages';
 import { openLocalTranscriptPages } from './localTranscriptPages';
+
+/** No provider bridge substitutes for the independently admitted Plan owner. */
+export function supportsRemoteLongEncounter(
+  choice: ProviderSelection,
+  nativePlan?: NativeChatGPTEncounterPageOwner,
+) {
+  return (
+    choice.providerId === APPLE_PCC_PROVIDER_ID ||
+    (nativePlan !== undefined && selectedChatGPTAccountId(choice) !== undefined)
+  );
+}
 
 /** A remote long review keeps only a live owner, not reusable payload approval. */
 export async function admitRemoteLongEncounter(input: {
@@ -17,9 +32,12 @@ export async function admitRemoteLongEncounter(input: {
   readonly signal: AbortSignal;
   readonly resolve: typeof resolveSelectedAiProvider;
   readonly consent: ExecutionConsentPort;
+  readonly nativePlan?: NativeChatGPTEncounterPageOwner;
 }) {
   const { choice, sourceId, lifetime, signal, resolve, consent } = input;
-  if (choice.providerId !== APPLE_PCC_PROVIDER_ID) return null;
+  if (!supportsRemoteLongEncounter(choice, input.nativePlan)) return null;
+  const nativePlan =
+    choice.providerId === APPLE_PCC_PROVIDER_ID ? undefined : input.nativePlan;
   const { isSettingsOnlyExecutionConsent } =
     require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
   if (!isSettingsOnlyExecutionConsent(consent)) return null;
@@ -97,6 +115,25 @@ export async function admitRemoteLongEncounter(input: {
       executionId: string,
       progress?: (completed: number) => void,
     ) {
+      const extract = nativePlan
+        ? chatGPTPlanEncounterPage({
+            sourceId,
+            selected,
+            consent: authority.port,
+            executionId,
+            current: () =>
+              !read.signal.aborted &&
+              authority.current() &&
+              read.ownerCurrent(),
+            native: nativePlan,
+          })
+        : encounterPageModel({
+            sourceId,
+            selected,
+            consent: authority.port,
+            executionId,
+          });
+      if (!extract) return;
       const pages = await openLocalTranscriptPages(read);
       return extractLocalTranscriptPages({
         sourceId,
@@ -105,12 +142,7 @@ export async function admitRemoteLongEncounter(input: {
         selectionCurrent: authority.current,
         // Report only the same validated, current batches as the on-device route.
         progress,
-        extract: encounterPageModel({
-          sourceId,
-          selected,
-          consent: authority.port,
-          executionId,
-        }),
+        extract,
       });
     },
   };
