@@ -2,6 +2,7 @@ import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRea
 import {
   createOverviewWorkoutForeground,
   confirmProtection,
+  retireOverviewWorkoutReadOwner,
   type OverviewWorkoutReadOwner,
 } from './overviewWorkoutForeground';
 import { useLayoutEffect, useState } from 'react';
@@ -20,6 +21,7 @@ import {
 } from './readOverviewWorkoutChoicePeriod';
 import type { WorkoutChoiceReceipt } from './earlyWorkoutChoice';
 import {
+  bindOverviewWorkoutReadScope,
   canReacquireOverviewWorkoutSnapshot,
   overviewWorkoutReadWindow,
   overviewWorkoutCohortFence,
@@ -65,10 +67,7 @@ export function useOverviewWorkoutPeriodHeartRate(
     function dropTask(showUnavailable = true) {
       const retired = task;
       task = undefined;
-      retired?.foreground?.(false);
-      retired?.stopExpiry?.();
-      retired?.abort.abort();
-      retired?.epoch?.dispose();
+      retireOverviewWorkoutReadOwner(retired);
       if (mounted && showUnavailable)
         setState(trace.settlement(unavailable, !!retired));
       else if (retired) trace.report('settlement', 'cancelled');
@@ -91,24 +90,23 @@ export function useOverviewWorkoutPeriodHeartRate(
         return;
       trace.started(cause);
       const startup = admission.startup();
-      const window = overviewWorkoutReadWindow(previous?.period);
-      const { period, currentWindow } = window;
+      const { period, currentWindow, delay } = overviewWorkoutReadWindow(
+        previous?.period,
+      );
       const cohortFence = overviewWorkoutCohortFence(previous?.cohort);
-      const target: OverviewWorkoutReadOwner = {
-        abort: new AbortController(),
-        receipt: startup,
-      };
+      const abort = new AbortController();
+      const target: OverviewWorkoutReadOwner = { abort, receipt: startup };
       task = target;
       target.stopExpiry = admission.expireProvisional(
         startup,
         () => current(target),
-        () => retirePending(),
+        retirePending,
       );
       clearTimeout(boundary);
       boundary = setTimeout(() => {
         retire();
         start('periodBoundary');
-      }, window.delay);
+      }, delay);
       setState(loading);
       try {
         if (!(await trace.observe('protection', () => confirm(target)))) return;
@@ -133,8 +131,11 @@ export function useOverviewWorkoutPeriodHeartRate(
           if (!(await awaitWriter()) || !(await confirm(target)))
             return trace.report('epoch', 'failed');
         }
-        const admitted = () => ownsScope() && target.epoch?.current() === true;
-        target.usable = admitted;
+        const admitted = bindOverviewWorkoutReadScope(
+          target,
+          ownsScope,
+          awaitWriter,
+        );
         let observedCohort: Parameters<typeof cohortFence.admit>[0] | undefined;
         target.recover = async () => {
           const cohort =
@@ -164,9 +165,8 @@ export function useOverviewWorkoutPeriodHeartRate(
             current: admitted,
             confirm: () => confirm(target),
             readSavedSelection,
-            observeReadCohort: cohort => {
-              observedCohort = cohort;
-            },
+            waitForOwner: target.waitForOwner,
+            observeReadCohort: cohort => (observedCohort = cohort),
             admitNativeCohort: cohortFence.admit,
           });
         target.staleStartup = stale || (!!startup && !admitted());
@@ -225,10 +225,10 @@ export function useOverviewWorkoutPeriodHeartRate(
     const unsubscribeDelete = subscribeLocalSourceDeletion(
       readSavedSelection ? onSourceChange : () => retire(),
     );
-    const retirePending = () => {
+    function retirePending() {
       retire(false);
       setState(loading);
-    };
+    }
     const stopAdmission = admission.connect(() => {
       if (!syncWorkoutChoiceAdoption(task, phase, admission)) retirePending();
       start('selectionChanged');

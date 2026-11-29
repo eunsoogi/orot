@@ -1,3 +1,4 @@
+import type { OverviewWorkoutReadOwner } from './overviewWorkoutForeground';
 import type { SqlDatabase } from '@orot/storage';
 import type {
   PeriodWorkout,
@@ -82,4 +83,20 @@ export function overviewWorkoutReadWindow(previous?: WorkoutPeriod) {
       Date.now() < midnight &&
       zone === Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
+}
+
+/** Give callers patience only for a proven same-generation scheduling fence.
+ * All data is still covered by the original epoch and a fresh native proof. */
+export function bindOverviewWorkoutReadScope(
+  target: OverviewWorkoutReadOwner,
+  scopeCurrent: () => boolean,
+  awaitWriter: () => Promise<boolean>,
+) {
+  const current = () => scopeCurrent() && target.epoch?.current() === true;
+  target.usable = current;
+  target.waitForOwner = () =>
+    scopeCurrent() && target.epoch?.temporarilyBlocked()
+      ? awaitWriter().then(settled => settled && current())
+      : undefined;
+  return current;
 }
