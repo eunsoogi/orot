@@ -67,9 +67,8 @@ export function useOverviewProtectedParentActivity(input: {
       const saved = offset;
       offset = undefined;
       const revision = phaseRevision;
-      if (!saved) return;
       // Restore only geometry, after the same owner has settled.
-      saved.restore(
+      saved?.restore(
         () =>
           mounted &&
           presentationFocused.current &&
@@ -86,9 +85,12 @@ export function useOverviewProtectedParentActivity(input: {
     };
     const phaseChanged = (phase: string) => {
       if (!focused || sawLock) return;
+      const receipt = heartReceipt.current;
       if (phase === 'inactive' || phase === 'background') {
-        if (!parked && !offset && heartReceipt.current?.revalidate)
-          offset = captureOverviewForegroundOffset(
+        const canPark =
+          receipt?.revalidate ?? receipt?.recoverWorkoutOnForeground;
+        if (canPark)
+          offset ??= captureOverviewForegroundOffset(
             position,
             loadGeneration.current,
           );
@@ -105,7 +107,8 @@ export function useOverviewProtectedParentActivity(input: {
       } else if (phase === 'active' && !resumed && foreground()) {
         const fromBackground = wentToBackground;
         wentToBackground = false;
-        const workout = heartReceipt.current;
+        const generation = loadGeneration.current;
+        const revision = phaseRevision;
         if (deferredRead.current !== undefined) {
           offset = undefined;
           recovery.clear();
@@ -113,26 +116,22 @@ export function useOverviewProtectedParentActivity(input: {
           retry();
         } else if (recovery.resume()) {
           markResumed();
-        } else if (fromBackground && workout?.recoverWorkoutOnForeground) {
+        } else if (fromBackground && receipt?.recoverWorkoutOnForeground) {
           markResumed();
-          const generation = loadGeneration.current;
-          const revision = phaseRevision;
           resumeUnavailableWorkout(
-            workout,
-            () =>
+            receipt,
+            owner =>
               mounted &&
               !sawLock &&
               generation === loadGeneration.current &&
               revision === phaseRevision &&
-              workout === heartReceipt.current &&
+              owner === heartReceipt.current &&
               foreground(),
             publishWorkout,
+            restoreOffset,
           );
-        } else if (parked && heartReceipt.current?.revalidate) {
+        } else if (parked && receipt?.revalidate) {
           markResumed();
-          const receipt = heartReceipt.current;
-          const generation = loadGeneration.current;
-          const revision = phaseRevision;
           const stillOwned = () =>
             mounted && generation === loadGeneration.current && !sawLock;
           const finish = (
@@ -202,8 +201,8 @@ export function useOverviewProtectedParentActivity(input: {
               },
             });
           };
-          receipt.revalidate!().then(finish, () => finish('unavailable'));
-        }
+          receipt.revalidate().then(finish, () => finish('unavailable'));
+        } else offset = undefined;
       }
     };
     const app = AppState.addEventListener('change', phaseChanged);

@@ -28,12 +28,18 @@ export function restoreOverviewWorkoutProof(
  * one-use foreground operation. Publish only its newly proved receipt. */
 export function resumeUnavailableWorkout(
   receipt: OverviewHeartWorkoutSnapshot,
-  current: () => boolean,
+  current: (owner: OverviewHeartWorkoutSnapshot) => boolean,
   publish: (receipt: OverviewHeartWorkoutSnapshot) => void,
+  restoreOffset: (ownerCurrent: () => boolean) => void,
 ) {
   receipt.recoverWorkoutOnForeground?.().then(
     next => {
-      if (next?.revalidate && current()) publish(next);
+      if (!next?.revalidate || !current(receipt)) return;
+      publish(next);
+      // The native scroll owner runs later and must still belong to the newly published receipt.
+      restoreOffset(
+        () => current(next) && next.recoveryOwnerCurrent?.() === true,
+      );
     },
     () => undefined,
   );
