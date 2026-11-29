@@ -35,7 +35,8 @@ export async function captureColdRagConversationState(input: {
         typeof locator === 'object' &&
         !Array.isArray(locator) &&
         'view' in locator &&
-        locator.view === 'prepared_visit_questions',
+        (locator.view === 'prepared_visit_questions' ||
+          locator.view === 'overview_possibility'),
     )
   )
     throw new Error(
