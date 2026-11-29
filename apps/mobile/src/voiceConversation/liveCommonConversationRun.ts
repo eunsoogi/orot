@@ -124,7 +124,14 @@ export function liveCommonConversationRun(
         admittedDelegations.add(key);
         const operation = new AbortController();
         // Only this admitted native challenge can cancel its local observation.
-        const retireOperation = () => operation.abort();
+        const retireOperation = () => {
+          operation.abort();
+          if (task === operation) {
+            task = undefined;
+            waiting = undefined;
+            pending = undefined;
+          }
+        };
         turn.nativeRetirement?.addEventListener('abort', retireOperation, {
           once: true,
         });

@@ -6,6 +6,7 @@ import XCTest
     extension RealtimeVoiceLifecycleTests {
         @MainActor
         func testCommonV3TwoOwnedTurnsWaitForExactSameSocketWriteReceipts() async throws {
+            try await assertCommonV3BargeInSupersedesUnsentStockReadWithoutClosingCall()
             for mode in ["serial", "replacement-before-receipt", "function-replay"] {
                 let f = try CommonV3RepeatFixture()
                 defer { f.close() }
@@ -35,7 +36,6 @@ import XCTest
                     XCTAssertEqual(f.task.frames, ["function-first", "response.create"])
                     continue
                 }
-
                 outputReceipt(nil) // Stale callback cannot acknowledge the next queue item.
                 await f.task.drainMain()
                 XCTAssertTrue(outcomes.isEmpty)
@@ -142,7 +142,7 @@ import XCTest
     }
 
     @MainActor
-    private final class CommonV3RepeatFixture {
+    final class CommonV3RepeatFixture {
         let owner = LiveResponsesAdmission.Owner(callID: "fixture-call", sessionID: "fixture-session", epoch: UUID())
         let pins = LiveCommonV3SourcePins()
         let task = CommonV3HeldSocketTask()
@@ -231,7 +231,7 @@ import XCTest
             }
         }
 
-        private func submit(_ event: [String: Any]) {
+        func submit(_ event: [String: Any]) {
             bridge?.receive(event, owner: owner, current: { true }) { [weak socket] frames, current, ticket in
                 guard let ticket else { XCTFail("Missing owned V3 ticket"); return }
                 XCTAssertEqual(socket?.sendTicketedToolFrames(frames, current: current, ticket: ticket), true)
