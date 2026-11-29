@@ -1,0 +1,110 @@
+import { useState, type ComponentProps } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
+import { t } from '../../i18n';
+import { AppText } from '../../layout/AppText';
+import {
+  DailyReportCitationControl,
+  DailyReportCitationStrip,
+} from './DailyReportCitationControl';
+import type { DailyReportSourceLinks } from './DailyReportSourceLinks';
+import { DailyReportSourceGroups } from './DailyReportSourceGroups';
+import {
+  PersonalSourceSheet,
+  PersonalSourceSheetStatus,
+} from './PersonalSourceSheet';
+import { useDailyReportConversationSourcePanel } from './useDailyReportConversationSourcePanel';
+
+type Props = Omit<ComponentProps<typeof DailyReportSourceLinks>, 'transcript'>;
+
+function VerifiedSourceGroups({
+  panel,
+  onSelect,
+  testIDPrefix,
+}: {
+  panel: NonNullable<
+    ReturnType<typeof useDailyReportConversationSourcePanel>['panel']
+  >;
+  onSelect: (index: number) => void;
+  testIDPrefix?: string;
+}) {
+  const [expanded, setExpanded] = useState<number>();
+  const [otherExpanded, setOtherExpanded] = useState(false);
+  return (
+    <ScrollView contentContainerStyle={styles.sourceList}>
+      <DailyReportSourceGroups
+        sources={panel.groups}
+        expanded={expanded}
+        setExpanded={setExpanded}
+        otherExpanded={otherExpanded}
+        setOtherExpanded={setOtherExpanded}
+        onSelect={onSelect}
+        busy={false}
+        transcript
+        testIDPrefix={testIDPrefix}
+      />
+    </ScrollView>
+  );
+}
+
+/** The button mounts a content-free sheet. Its grouped links appear only after local reproof. */
+export function DailyReportConversationSourceLinks({
+  testIDPrefix,
+  ...input
+}: Props) {
+  const {
+    panel,
+    handoffUnavailable,
+    start,
+    select,
+    dismiss,
+    dismissed,
+    disabled,
+  } = useDailyReportConversationSourcePanel(input);
+  return (
+    <>
+      <DailyReportCitationStrip
+        transcript
+        testID={testIDPrefix ? `${testIDPrefix}-citation-strip` : undefined}
+      >
+        <DailyReportCitationControl
+          testID={testIDPrefix ? `${testIDPrefix}-sources` : undefined}
+          title={t('dailyReport.sources')}
+          transcript
+          initial
+          disabled={disabled}
+          onPress={start}
+        />
+      </DailyReportCitationStrip>
+      {handoffUnavailable ? (
+        <AppText accessibilityRole="alert">
+          {t('dailyReport.sourceError')}
+        </AppText>
+      ) : null}
+      {panel ? (
+        <PersonalSourceSheet
+          key={panel.slot.key}
+          visible={panel.state !== 'closing'}
+          close={dismiss}
+          onDismiss={() => dismissed(panel.slot)}
+          testID="conversation-daily-report-source-sheet"
+        >
+          {panel.state === 'available' ? (
+            <VerifiedSourceGroups
+              panel={panel}
+              onSelect={select}
+              testIDPrefix={testIDPrefix}
+            />
+          ) : (
+            <PersonalSourceSheetStatus
+              unavailable={panel.state === 'unavailable'}
+              onLayout={panel.slot.presented}
+            />
+          )}
+        </PersonalSourceSheet>
+      ) : null}
+    </>
+  );
+}
+const styles = StyleSheet.create({
+  sourceList: { alignItems: 'flex-start', gap: 8, paddingBottom: 48 },
+});

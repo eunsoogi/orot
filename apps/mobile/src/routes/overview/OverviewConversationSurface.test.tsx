@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { View as MockView } from 'react-native';
+import { Dimensions, View as MockView } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewConversationSurface } from './OverviewConversationSurface';
 
@@ -40,6 +40,12 @@ jest.mock('../../navigation/NavigationRouteScrollView', () => ({
     <MockView testID="overview-scroll">{children}</MockView>
   ),
 }));
+
+const originalWindow = Dimensions.get('window');
+beforeEach(() =>
+  Dimensions.set({ window: { ...originalWindow, fontScale: 1 } }),
+);
+afterEach(() => Dimensions.set({ window: originalWindow }));
 
 test('the dashboard owns the scroll between profile and persistent composer', async () => {
   const session: ConversationSession = {
