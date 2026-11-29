@@ -34,6 +34,7 @@ function actions() {
     onOpenHealthLibrary: jest.fn(),
     onOpenManualHistory: jest.fn(),
     onOpenGeneratedReports: jest.fn(),
+    onOpenImportedMedicalDocuments: jest.fn(),
     onImportMedicalDocument: jest.fn(),
     onImportMedicalPhoto: jest.fn(),
     medicalDocumentOpening: false,
@@ -43,7 +44,7 @@ function actions() {
 
 const rows = [
   ['일정', '저장된 녹음', '가져온 건강 기록'],
-  ['기억', '대화에서 생성한 자료'],
+  ['기억', '대화에서 생성한 자료', '가져온 의료 문서'],
 ];
 const iconNames = [
   'calendar',
@@ -51,9 +52,10 @@ const iconNames = [
   'folder.badge.plus',
   'bookmark',
   'doc.on.doc',
+  'doc.text',
 ];
 
-test('displays the five existing destinations as three aligned columns in a single launcher', async () => {
+test('displays the six destinations as three aligned columns in a single launcher', async () => {
   const handlers = actions();
   await render(<RecordsRouteEntries {...handlers} />);
 
@@ -74,7 +76,7 @@ test('displays the five existing destinations as three aligned columns in a sing
     expect(style.width).toBeGreaterThanOrEqual(44);
     return style.backgroundColor;
   });
-  expect(new Set(backgroundColors).size).toBe(5);
+  expect(new Set(backgroundColors).size).toBe(6);
   for (const [index, name] of iconNames.entries()) {
     expect(within(icons[index]!).getByTestId(name)).toBeTruthy();
   }
@@ -85,6 +87,7 @@ test('displays the five existing destinations as three aligned columns in a sing
     handlers.onOpenHealthLibrary,
     handlers.onOpenManualHistory,
     handlers.onOpenGeneratedReports,
+    handlers.onOpenImportedMedicalDocuments,
   ];
   for (const [index, name] of rows.flat().entries()) {
     await fireEvent.press(launcher.getByRole('button', { name }));
@@ -118,12 +121,14 @@ test('keeps existing inactive-destination guards and labels', async () => {
   expect(memory.props.accessibilityHint).toBe(
     '과거 건강 기록과 대화에서 저장한 기억을 확인해요.',
   );
-  for (const unavailable of [memory, generated, schedule]) {
+  const documents = launcher.getByRole('button', { name: '가져온 의료 문서' });
+  for (const unavailable of [memory, generated, schedule, documents]) {
     expect(unavailable).toBeDisabled();
     await fireEvent.press(unavailable);
   }
   expect(handlers.onOpenManualHistory).not.toHaveBeenCalled();
   expect(handlers.onOpenGeneratedReports).not.toHaveBeenCalled();
+  expect(handlers.onOpenImportedMedicalDocuments).not.toHaveBeenCalled();
   expect(handlers.onOpenSchedule).not.toHaveBeenCalled();
   expect(launcher.getByRole('button', { name: '저장된 녹음' })).toBeEnabled();
 });
