@@ -2,6 +2,8 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import type { AppointmentRepository } from '@orot/storage';
 import CalendarLinkingScreen from '../CalendarLinkingScreen';
+import { ScheduleContinuousCalendar } from '../ScheduleContinuousCalendar';
+import { event } from '../calendarLinkingTestFixtures';
 import type { CalendarBridge } from '../types';
 import { useScheduleVisibleEvents } from '../useScheduleVisibleEvents';
 import {
@@ -152,4 +154,37 @@ it('reads only adjacent uncovered months with existing Calendar read access', as
       (Date.parse(end) - Date.parse(start)) / 86_400_000,
   );
   expect(spanDays.every(days => days > 27 && days < 32)).toBe(true);
+});
+
+it('applies late entry positioning only if the calendar was untouched', async () => {
+  const upcoming = event('Delayed visit', '2035-06-02T09:00:00Z');
+  function Fixture({ loaded }: { loaded: boolean }) {
+    return (
+      <ScheduleContinuousCalendar
+        access="denied"
+        candidatesLoaded={loaded}
+        events={loaded ? [upcoming] : []}
+        linkedAppointment={null}
+        selectedEvent={null}
+        selectionDisabled={false}
+        selectEvent={jest.fn()}
+        rangeBridge={{}}
+        coverage={null}
+      />
+    );
+  }
+  const untouched = await render(<Fixture loaded={false} />);
+  await untouched.rerender(<Fixture loaded />);
+  expect(untouched.getByTestId('calendar-month-title')).toHaveTextContent(
+    '2035년 6월',
+  );
+  await untouched.unmount();
+  const touched = await render(<Fixture loaded={false} />);
+  const initialTitle = touched.getByTestId('calendar-month-title').props
+    .children;
+  await fireEvent(touched.getByTestId('schedule-week-viewport'), 'touchStart');
+  await touched.rerender(<Fixture loaded />);
+  expect(touched.getByTestId('calendar-month-title')).toHaveTextContent(
+    initialTitle,
+  );
 });

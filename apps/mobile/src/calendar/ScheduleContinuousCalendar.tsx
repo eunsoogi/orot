@@ -43,7 +43,6 @@ import {
   scheduleVisibleWeekMonth,
   scheduleWeekOffset,
 } from './scheduleWeekLayout';
-
 interface Props {
   readonly access: CalendarAccessState | null;
   readonly candidatesLoaded: boolean;
@@ -79,8 +78,10 @@ export function ScheduleContinuousCalendar({
   const viewport = useRef<ComponentRef<typeof View>>(null);
   const top = useRef(0);
   const offset = useRef<number | null>(null);
-  const touched = useRef(false);
-  const initialFocusApplied = useRef(false);
+  const entryPositionSettled = useRef(false);
+  const keepViewport = () => {
+    entryPositionSettled.current = true;
+  };
   const [visibleWeek, setVisibleWeek] = useState(initial);
   const [focusedDate, setFocusedDate] = useState(today);
   const scroll = useCallback((value: number) => {
@@ -138,11 +139,9 @@ export function ScheduleContinuousCalendar({
   );
 
   useEffect(() => {
-    if (touched.current || initialFocusApplied.current || !candidatesLoaded)
-      return;
-    // Preserve the previous saved-event/first-candidate entry, but never
-    // reposition a calendar the user has already begun to browse.
-    initialFocusApplied.current = true;
+    // A late candidate may set the starting month only before user interaction.
+    if (entryPositionSettled.current || !candidatesLoaded) return;
+    entryPositionSettled.current = true;
     const first = items.find(item => item.isNextVisit) ?? items[0];
     if (!first) return;
     const index = scheduleWeekIndex(first.startDay);
@@ -150,7 +149,6 @@ export function ScheduleContinuousCalendar({
     setVisibleWeek(index);
     scroll(scheduleWeekOffset(index, height, caption));
   }, [candidatesLoaded, items, caption, height, scroll]);
-
   const visible = scheduleVisibleWeekMonth(visibleWeek);
   return (
     <View style={styles.fill} testID="schedule-continuous-calendar">
@@ -175,6 +173,7 @@ export function ScheduleContinuousCalendar({
           )
         }
         {...responders}
+        onTouchStart={keepViewport}
       >
         <VirtualizedList
           ref={list}
@@ -189,9 +188,7 @@ export function ScheduleContinuousCalendar({
           contentInsetAdjustmentBehavior="never"
           scrollEnabled={!pinching}
           scrollEventThrottle={16}
-          onScrollBeginDrag={() => {
-            touched.current = true;
-          }}
+          onScrollBeginDrag={keepViewport}
           onScroll={e => {
             const y = e.nativeEvent.contentOffset.y;
             if (!pinching) offset.current = y;
@@ -214,7 +211,10 @@ export function ScheduleContinuousCalendar({
                   largeText={fontScale > 1.5}
                   days={scheduleWeekDays(index)}
                   eventsForDay={eventsForDay}
-                  focusDate={setFocusedDate}
+                  focusDate={date => {
+                    keepViewport();
+                    setFocusedDate(date);
+                  }}
                   focusedDate={focusedDate}
                   todayDate={today}
                   selectedEvent={selectedEvent}
