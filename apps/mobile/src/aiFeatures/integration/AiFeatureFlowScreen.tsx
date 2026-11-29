@@ -1,10 +1,8 @@
 import { useContext } from 'react';
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
-import { ResolveArchivedCitationContext } from '../../ragConversation/useArchivedCitationOpen';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
-import { DailyReportSourceResolverContext } from './DailyReportSourceLinks';
-import { DailyReportSourceSheetScopeProvider } from './DailyReportSourceSheetScope';
+import { ConversationSourcePresentationScopes } from './ConversationSourcePresentationScopes';
 import { DailyReportFlowScreen } from './DailyReportFlowScreen';
 import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
 import { ConversationReportTask } from './ConversationReportTask';
@@ -189,17 +187,12 @@ export function AiFeatureFlowScreen({
     />
   );
   const conversation = (
-    <DailyReportSourceResolverContext.Provider
-      value={services.dailyReportSources}
+    <ConversationSourcePresentationScopes
+      owner={isEntryCurrent}
+      services={services}
     >
-      <ResolveArchivedCitationContext.Provider
-        value={services.resolveArchivedCitation}
-      >
-        <DailyReportSourceSheetScopeProvider owner={isEntryCurrent}>
-          {conversationScreen}
-        </DailyReportSourceSheetScopeProvider>
-      </ResolveArchivedCitationContext.Provider>
-    </DailyReportSourceResolverContext.Provider>
+      {conversationScreen}
+    </ConversationSourcePresentationScopes>
   );
   if (intent !== null) return conversation;
 
