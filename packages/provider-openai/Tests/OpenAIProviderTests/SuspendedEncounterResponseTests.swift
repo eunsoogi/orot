@@ -49,6 +49,16 @@ final class SuspendedEncounterResponseTests: XCTestCase {
         XCTAssertEqual(delivered.httpMethod, "POST")
         XCTAssertEqual(delivered.value(forHTTPHeaderField: "Authorization"), "Bearer fixture-access-token")
         XCTAssertNil(delivered.value(forHTTPHeaderField: "Cookie"))
+        let body = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(EncounterInertSSEProtocol.observedBody)) as? [String: Any],
+        )
+        XCTAssertEqual(body["instructions"] as? String, "Generated instruction")
+        XCTAssertEqual((body["input"] as? [[String: String]])?.map { $0["content"] }, [
+            "Generated final transcript row", "Generated citations", "Generated schema",
+        ])
+        XCTAssertEqual(body["store"] as? Bool, false)
+        XCTAssertNil(body["tools"])
+        XCTAssertNil(body["previous_response_id"])
     }
 }
 
@@ -64,6 +74,9 @@ private actor SecondCheckDeclines {
 private final class EncounterInertSSEProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private nonisolated(unsafe) static var started = [URLRequest]()
+    private nonisolated(unsafe) static var body: Data?
+    static var observedBody: Data? { lock.withLock { body } }
+
     static var requests: [URLRequest] {
         lock.withLock { started }
     }
@@ -77,7 +90,11 @@ private final class EncounterInertSSEProtocol: URLProtocol, @unchecked Sendable 
     }
 
     override func startLoading() {
-        Self.lock.withLock { Self.started.append(request) }
+        let capturedBody = Self.readBody(request)
+        Self.lock.withLock {
+            Self.started.append(request)
+            Self.body = capturedBody
+        }
         guard let url = request.url, url == ChatGPTResponsesRequestBuilder.endpoint,
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
                                              headerFields: ["Content-Type": "text/event-stream"]),
@@ -91,6 +108,21 @@ private final class EncounterInertSSEProtocol: URLProtocol, @unchecked Sendable 
             client?.urlProtocol(self, didLoad: chunk)
         }
         client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func readBody(_ request: URLRequest) -> Data? {
+        if let bytes = request.httpBody { return bytes }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var body = Data()
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count < 0 { return nil }
+            if count == 0 { return body }
+            body.append(contentsOf: buffer.prefix(count))
+        }
     }
 
     override func stopLoading() {}

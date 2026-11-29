@@ -70,6 +70,7 @@ public extension ChatGPTOAuthClient {
         else { throw ChatGPTResponsesError.invalidRequest }
         try Task.checkCancellation()
         let request = try ChatGPTResponsesRequestBuilder.build(page.request, accessToken: token)
+        try page.requireExactPreparedBody(request.httpBody)
         let http = try responsesTransport.prepareSuspendedEncounterPage(for: request)
         return PreparedEncounterResponse(http: http) {
             let (response, body) = try await http.response()

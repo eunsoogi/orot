@@ -45,6 +45,34 @@ final class ProtectedEncounterTranscriptPageTests: XCTestCase {
         XCTAssertFalse(page.claim(accountID: account, accountSubject: subject))
     }
 
+    func testPreparedBodyRejectsChangedRoleBytesAndExtraProviderState() throws {
+        let wire = ProtectedEncounterTranscriptPage.Wire(
+            instruction: "Synthetic instructions", transcript: "café: \"synthetic\" 🧪",
+            citations: "Synthetic citations", schema: "Synthetic schema",
+        )
+        let page = try ProtectedEncounterTranscriptPage(
+            wire: wire, accountID: account, accountSubject: subject, selectedModel: model,
+        )
+        let request = try ChatGPTResponsesRequestBuilder.build(page.request, accessToken: "fixture")
+        XCTAssertNoThrow(try page.requireExactPreparedBody(request.httpBody))
+        let original = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any],
+        )
+        var changed = original
+        changed["previous_response_id"] = "synthetic-replay"
+        XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: changed)))
+        changed = original
+        changed["store"] = 0
+        XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: changed)))
+        changed = original
+        var input = try XCTUnwrap(original["input"] as? [[String: Any]])
+        input[0]["content"] = wire.transcript.decomposedStringWithCanonicalMapping
+        changed["input"] = input
+        XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: changed)))
+        changed["input"] = input.reversed().map { $0 }
+        XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: changed)))
+    }
+
     func testRedirectCallbackNeverSuppliesAReplayRequestAndCannotReplaceBodyStream() throws {
         let transport = ProtectedEncounterHTTPDelegate()
         let session = URLSession(configuration: .ephemeral)

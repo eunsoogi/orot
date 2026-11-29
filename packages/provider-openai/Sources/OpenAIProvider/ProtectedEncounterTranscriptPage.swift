@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 /// Created only by native selected-recording admission. This value never represents
@@ -60,6 +61,46 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
             accountID: accountID, accountSubject: accountSubject, selectedModel: selectedModel,
             dedicatedWire: true,
         )
+    }
+
+    /// Protect the actual serialized transport body: no implicit history, tools,
+    /// continuation state, altered role bytes, or retention fields can appear
+    /// between the native approved page and the suspended HTTP task. This does
+    /// not establish where the original role bytes came from or grant consent.
+    func requireExactPreparedBody(_ encoded: Data?) throws {
+        let fields: Set<String> = ["model", "input", "include", "store", "stream", "instructions"]
+        guard let encoded,
+              let body = try? JSONSerialization.jsonObject(with: encoded) as? [String: Any],
+              Set(body.keys) == fields,
+              let model = body["model"] as? String,
+              model.utf8.elementsEqual(request.model.utf8),
+              let include = body["include"] as? [String],
+              include == ["reasoning.encrypted_content"],
+              Self.isBoolean(body["store"], expected: false),
+              Self.isBoolean(body["stream"], expected: true),
+              let instructions = body["instructions"] as? String,
+              let input = body["input"] as? [[String: Any]],
+              input.count == request.messages.count - 1
+        else { throw ChatGPTResponsesError.invalidRequest }
+
+        guard let first = request.messages.first, case let .system(expected) = first,
+              instructions.utf8.elementsEqual(expected.utf8)
+        else { throw ChatGPTResponsesError.invalidRequest }
+        for (actual, message) in zip(input, request.messages.dropFirst()) {
+            guard Set(actual.keys) == ["role", "content"],
+                  actual["role"] as? String == "user",
+                  case let .user(expected) = message,
+                  let actualText = actual["content"] as? String,
+                  actualText.utf8.elementsEqual(expected.utf8)
+            else { throw ChatGPTResponsesError.invalidRequest }
+        }
+    }
+
+    private static func isBoolean(_ value: Any?, expected: Bool) -> Bool {
+        guard let number = value as? NSNumber,
+              CFGetTypeID(number) == CFBooleanGetTypeID()
+        else { return false }
+        return number.boolValue == expected
     }
 
     /// Burn before the first await, including on cancellation or uncertain failure.
