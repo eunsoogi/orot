@@ -111,6 +111,16 @@ final class NavigationViewportFrameIntegrationTests: OrotFailFastTestCase {
         XCTAssertEqual(reopened["y"], Double(docked.minY - 35))
         XCTAssertEqual(snapshot?["viewportBounds"] as? [String: Double], unchangedViewport)
 
+        // A partial dismissal can reverse without any empty guide sample or new notification.
+        center.post(name: UIResponder.keyboardWillHideNotification, object: scene.screen)
+        XCTAssertNil(keyboard.frame(in: window))
+        guide = CGRect(x: docked.minX, y: docked.minY + 60, width: docked.width, height: docked.height - 60)
+        XCTAssertNil(keyboard.frame(in: window), "A retreating guide is still dismissing")
+        guide = docked
+        sensor.setNeedsLayout()
+        sensor.layoutIfNeeded()
+        XCTAssertEqual(snapshot?["dockedKeyboardFrame"] as? [String: Double], frame, "A reversed dock must lift the composer again")
+
         let unrelated = UIWindow(windowScene: scene)
         XCTAssertNil(keyboard.frame(in: unrelated), "A foreign window cannot borrow guide evidence")
         sensor.removeFromSuperview()
