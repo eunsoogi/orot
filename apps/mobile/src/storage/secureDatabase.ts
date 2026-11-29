@@ -29,10 +29,10 @@ import {
   migrateDatabaseKeyForBackup,
 } from '../backup/nativeBackupMigration';
 import { formatStorageOpenDiagnostic } from './storageDiagnostics';
+import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
-
 import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
 const DATABASE_NAME = 'orot-secure.db';
 const KEYCHAIN_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
@@ -105,7 +105,6 @@ function fillSecureRandomBytes(target: Uint8Array): void {
 
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
-
 export function openLocalStorage(): Promise<RecordRepository> {
   if (!isSQLCipher()) {
     return Promise.reject(
@@ -194,7 +193,8 @@ export function isCurrentLocalAgentMemoryDatabase(owner: SqlDatabase): boolean {
 export async function openLocalAppointmentRepository(): Promise<AppointmentRepository> {
   const records = await openLocalStorage();
   if (!database) throw new Error('The encrypted database is not open.');
-  return createAppointmentRepository(records, database);
+  const repository = createAppointmentRepository(records, database);
+  return withAppointmentChangeEvents(repository);
 }
 export async function hasDatabaseKey(): Promise<boolean> {
   return (await keyStore.getSecret()) !== null;
