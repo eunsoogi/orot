@@ -29,8 +29,7 @@ import { BoundReadRevisionChanged } from '../storage/boundReadResultWitness';
 import { recentPageSize } from './RecordsRecentTimeline';
 import { linkRecentRefresh, type RecentPageRefresh } from './recentPageRefresh';
 
-// A warm return can race more than one short, unrelated committed write.
-const maxFirstPageRevisionRestarts = 2;
+import { recoverRecentRead } from './recentReadRecovery';
 
 export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   ports: {
@@ -38,6 +37,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     readonly captureCurrent: () => () => boolean;
     readonly canAccess: () => boolean;
     readonly requireBridge: boolean;
+    readonly awaitWriterSettlement?: boolean;
     readonly load: LoadRecentPage<Row>;
     readonly refuse: () => void;
     readonly forgetWitnesses: () => void;
@@ -57,6 +57,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     captureCurrent,
     canAccess,
     requireBridge,
+    awaitWriterSettlement,
     load,
     refuse,
     forgetWitnesses,
@@ -182,28 +183,19 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
         ? { rows, more }
         : null;
     };
-    let restarts = 0;
-    const readWithRevisionRecovery = async (): ReturnType<typeof candidate> => {
-      try {
-        return await candidate();
-      } catch (error) {
-        // Only a first page can restart from scratch after a transient revision.
-        // No stale cursor, broader authority, or retry of a real SQL failure.
-        if (
-          before ||
-          !(error instanceof BoundReadRevisionChanged) ||
-          restarts >= maxFirstPageRevisionRestarts
-        )
-          throw error;
-        restarts++;
+    const result = await recoverRecentRead({
+      read: candidate,
+      reset() {
         witness?.dispose?.();
         witness = undefined;
         settlement.reset();
-        if (!(await verify()) || !current()) throw error;
-        return readWithRevisionRecovery();
-      }
-    };
-    const result = await readWithRevisionRecovery();
+      },
+      verify,
+      current,
+      signal: operation.signal,
+      firstPage: !before,
+      canAwaitWriter: !epoch && !!publishSettled && !!awaitWriterSettlement,
+    });
     if (!result || !current()) return false;
     if (!pageIsCurrent()) {
       refuse();
