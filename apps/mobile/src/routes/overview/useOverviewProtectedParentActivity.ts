@@ -16,6 +16,7 @@ export function useOverviewProtectedParentActivity(input: {
   retry: () => void;
   clearSnapshot: () => void;
   retireWorkout: () => void;
+  publishWorkout: (snapshot: OverviewHeartWorkoutSnapshot) => void;
   readOrdinary: (
     signal: AbortSignal,
     current: () => boolean,
@@ -33,6 +34,7 @@ export function useOverviewProtectedParentActivity(input: {
     retry,
     clearSnapshot,
     retireWorkout,
+    publishWorkout,
     readOrdinary,
     reportUnavailable,
     setProtectedDataLocked,
@@ -44,6 +46,7 @@ export function useOverviewProtectedParentActivity(input: {
     let sawLock = locked.current;
     let resumed = false;
     let parked = false;
+    let wentToBackground = false;
     let phaseRevision = 0;
     let mounted = true;
     const recovery = createOverviewForegroundRecovery();
@@ -54,6 +57,7 @@ export function useOverviewProtectedParentActivity(input: {
       if (!focused || sawLock) return;
       if (phase === 'inactive' || phase === 'background') {
         resumed = false;
+        if (phase === 'background') wentToBackground = true;
         recovery.pause();
         phaseRevision++;
         parked = true;
@@ -63,6 +67,9 @@ export function useOverviewProtectedParentActivity(input: {
           activeRead.current = undefined;
         }
       } else if (phase === 'active' && !resumed && foreground()) {
+        const fromBackground = wentToBackground;
+        wentToBackground = false;
+        const workout = heartReceipt.current;
         if (deferredRead.current !== undefined) {
           recovery.clear();
           resumed = true;
@@ -71,6 +78,26 @@ export function useOverviewProtectedParentActivity(input: {
         } else if (recovery.resume()) {
           resumed = true;
           parked = false;
+        } else if (fromBackground && workout?.recoverWorkoutOnForeground) {
+          resumed = true;
+          parked = false;
+          const generation = loadGeneration.current;
+          const revision = phaseRevision;
+          workout.recoverWorkoutOnForeground().then(
+            next => {
+              if (
+                next?.revalidate &&
+                mounted &&
+                !sawLock &&
+                generation === loadGeneration.current &&
+                revision === phaseRevision &&
+                workout === heartReceipt.current &&
+                foreground()
+              )
+                publishWorkout(next);
+            },
+            () => undefined,
+          );
         } else if (parked && heartReceipt.current?.revalidate) {
           resumed = true;
           parked = false;
@@ -162,6 +189,7 @@ export function useOverviewProtectedParentActivity(input: {
     retry,
     clearSnapshot,
     retireWorkout,
+    publishWorkout,
     readOrdinary,
     reportUnavailable,
     setProtectedDataLocked,

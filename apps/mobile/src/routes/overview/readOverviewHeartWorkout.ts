@@ -1,5 +1,8 @@
-import { createRecordRepository } from '@orot/storage';
-import type { PeriodWorkout } from '../../healthkit/workoutPeriodCohort';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import type {
+  PeriodWorkout,
+  WorkoutPeriod,
+} from '../../healthkit/workoutPeriodCohort';
 import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -25,6 +28,7 @@ export const unavailableOverviewWorkout = { status: 'unavailable' } as const;
 type Read = {
   result: WorkoutPeriodResult;
   recoveryOwnerCurrent?: () => boolean;
+  recoverWorkoutOnForeground?: () => Promise<Read | undefined>;
   revalidate?: () => Promise<
     | Awaited<
         ReturnType<NonNullable<OverviewWorkoutReadOwner['revalidateDisplay']>>
@@ -32,6 +36,12 @@ type Read = {
     | 'retired'
   >;
 };
+type PreviousWorkoutOwner = Readonly<{
+  database: SqlDatabase;
+  period: WorkoutPeriod;
+  cohort: readonly PeriodWorkout[];
+  choice: string | null;
+}>;
 const trace = workoutReadDiagnostics('overview');
 const unavailable: Read = { result: unavailableOverviewWorkout };
 
@@ -42,6 +52,7 @@ export async function readOverviewHeartWorkout(
   parentCurrent: () => boolean,
   ordinaryReady: Promise<boolean>,
   now: Date,
+  previous?: PreviousWorkoutOwner,
 ): Promise<Read> {
   const { signal } = abort;
   const native = conversationExecutionNative();
@@ -57,7 +68,11 @@ export async function readOverviewHeartWorkout(
       return unavailable;
     const storage = overviewWorkoutStorage();
     const database = await storage.openLocalAgentMemoryDatabase();
-    const { period, currentWindow } = overviewWorkoutReadWindow(undefined, now);
+    if (previous && database !== previous.database) return unavailable;
+    const { period, currentWindow } = overviewWorkoutReadWindow(
+      previous?.period,
+      now,
+    );
     const recoveryOwnerCurrent = () =>
       currentWindow() && storage.isCurrentLocalAgentMemoryDatabase(database);
     const liveOwner = () =>
@@ -67,8 +82,8 @@ export async function readOverviewHeartWorkout(
       awaitIndependentReadSettlement(database, undefined, signal);
     const dataVersion = async () =>
       (await database.execute('PRAGMA data_version')).rows[0]?.data_version;
-    let priorCohort: readonly PeriodWorkout[] | undefined;
-    let priorChoice: string | null | undefined;
+    let priorCohort = previous?.cohort;
+    let priorChoice = previous?.choice;
     let originalVersion: number | undefined;
     let preparedAgain = false;
     let recoveredNative = false;
@@ -144,7 +159,7 @@ export async function readOverviewHeartWorkout(
           preparedAgain = true;
           if (priorCohort || (await ordinaryReady)) continue;
         }
-        if (!result || result.status === 'unavailable') return unavailable;
+        if (!result) return unavailable;
         if (hasPendingWorkoutMetadata(database) && !(await settle()))
           return unavailable;
         if (
@@ -154,6 +169,40 @@ export async function readOverviewHeartWorkout(
           !eligible()
         )
           return unavailable;
+        if (result.status === 'unavailable') {
+          const dispatched = cohort.dispatched();
+          if (
+            !nativeUnavailable ||
+            !dispatched?.length ||
+            observedChoice === undefined
+          )
+            return unavailable;
+          const dispatchedOwner = {
+            database,
+            period,
+            choice: observedChoice,
+            cohort: dispatched.map(workout => ({ ...workout })),
+          };
+          let recoveryClaimed = false;
+          // Only the mounted parent can call this after a distinct foreground.
+          // An early protection/selection failure has no such receipt.
+          return {
+            result,
+            recoveryOwnerCurrent,
+            recoverWorkoutOnForeground: async () => {
+              if (recoveryClaimed || !owned()) return;
+              recoveryClaimed = true;
+              if (!(await confirm()) || !liveOwner()) return;
+              return await readOverviewHeartWorkout(
+                abort,
+                parentCurrent,
+                Promise.resolve(true),
+                now,
+                dispatchedOwner,
+              );
+            },
+          };
+        }
         target.settled = true;
         retained = true;
         signal.addEventListener('abort', () => target.epoch?.dispose(), {

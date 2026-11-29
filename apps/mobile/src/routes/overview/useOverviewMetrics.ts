@@ -38,6 +38,7 @@ export function useOverviewMetrics() {
     clearSnapshot,
     reportUnavailable,
     retireWorkout,
+    publishWorkout,
     readOrdinary,
   } = useOverviewDisplayState(activeRead);
   const [attempt, setAttempt] = useState(0);
@@ -75,6 +76,7 @@ export function useOverviewMetrics() {
     clearSnapshot,
     readOrdinary,
     retireWorkout,
+    publishWorkout,
     reportUnavailable,
     setProtectedDataLocked,
   });

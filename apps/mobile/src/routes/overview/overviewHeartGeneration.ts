@@ -8,6 +8,9 @@ export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
   retire: () => void;
   recoveryOwnerCurrent?: () => boolean;
+  recoverWorkoutOnForeground?: () => Promise<
+    OverviewHeartWorkoutSnapshot | undefined
+  >;
   revalidate?: Awaited<
     ReturnType<typeof readOverviewHeartWorkout>
   >['revalidate'];
@@ -43,6 +46,22 @@ export function createOverviewHeartGeneration(
     ordinaryReady,
     now,
   );
+  const snapshotOf = (
+    result: Awaited<typeof workout>,
+  ): OverviewHeartWorkoutSnapshot => ({
+    workout: result.result,
+    retire,
+    recoveryOwnerCurrent: result.recoveryOwnerCurrent,
+    revalidate: result.revalidate,
+    recoverWorkoutOnForeground: result.recoverWorkoutOnForeground
+      ? async () => {
+          const next = await result.recoverWorkoutOnForeground?.();
+          return next && current() && !signal.aborted
+            ? snapshotOf(next)
+            : undefined;
+        }
+      : undefined,
+  });
   const settle = async (): Promise<
     OverviewHeartWorkoutSnapshot | undefined
   > => {
@@ -59,15 +78,7 @@ export function createOverviewHeartGeneration(
         }),
       ]);
       return result && current() && !signal.aborted
-        ? {
-            workout: result.result,
-            recoveryOwnerCurrent:
-              'recoveryOwnerCurrent' in result
-                ? result.recoveryOwnerCurrent
-                : undefined,
-            revalidate: 'revalidate' in result ? result.revalidate : undefined,
-            retire,
-          }
+        ? snapshotOf(result)
         : undefined;
     } finally {
       clearTimeout(timeout);

@@ -47,6 +47,13 @@ export function useOverviewDisplayState(activeRead: {
     },
     [],
   );
+  const publishWorkout = useCallback(
+    (snapshot: OverviewHeartWorkoutSnapshot) => {
+      heartReceipt.current = snapshot;
+      setHeart(snapshot);
+    },
+    [],
+  );
   const retireWorkout = useCallback(() => {
     heartReceipt.current?.retire();
     heartReceipt.current = undefined;
@@ -110,6 +117,7 @@ export function useOverviewDisplayState(activeRead: {
     clearSnapshot,
     reportUnavailable,
     retireWorkout,
+    publishWorkout,
     readOrdinary,
   };
 }
