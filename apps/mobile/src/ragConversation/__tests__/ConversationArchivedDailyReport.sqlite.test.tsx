@@ -1,5 +1,9 @@
 import { createDailyReportIdentity } from '@orot/domain';
 import { fireEvent, render } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
+import { createNavigationController } from '../../navigation/navigationController';
+import { conversationExecutionNative } from '../conversationExecutionNative';
 import { DailyReportSourceResolverContext } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { t } from '../../i18n';
@@ -11,8 +15,26 @@ import { ConversationMessage } from '../ConversationMessage';
 import { dailyConversationReportHeadings } from '../dailyConversationReportTemplate';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 
+jest.mock('../conversationExecutionNative');
 test('persisted daily metadata uses the canonical report and its exact tap-only source action', async () => {
   const f = await setup();
+  const original = AppState.currentState;
+  AppState.currentState = 'active';
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    begin: async () => false,
+    isActive: async () => false,
+    protectedDataAvailable: async () => true,
+    end: () => {},
+    subscribe: () => () => {},
+  });
+  const navigation = createNavigationController('conversation');
+  const routeKey = navigation.getSnapshot().currentRoute.key;
+  const current = () => navigation.getSnapshot().currentRoute.key === routeKey;
+  const owner = Object.assign(current, {
+    route: { isCurrent: current, subscribe: navigation.subscribe },
+  });
   try {
     const target = {
       identity: createDailyReportIdentity('2026-10-05', 'UTC'),
@@ -55,11 +77,13 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
     const onOpenSource = jest.fn();
     const ui = await render(
       <DailyReportSourceResolverContext.Provider value={resolver}>
-        <ConversationMessage
-          message={message}
-          onOpenSource={onOpenSource}
-          onLinkError={onLinkError}
-        />
+        <DailyReportSourceSheetScopeProvider owner={owner}>
+          <ConversationMessage
+            message={message}
+            onOpenSource={onOpenSource}
+            onLinkError={onLinkError}
+          />
+        </DailyReportSourceSheetScopeProvider>
       </DailyReportSourceResolverContext.Provider>,
     );
     try {
@@ -72,6 +96,12 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
       await fireEvent.press(
         ui.getByTestId('rag-conversation-message--2-report-sources'),
       );
+      expect(
+        ui.getByTestId('conversation-daily-report-source-sheet'),
+      ).toBeVisible();
+      expect(ui.getByTestId('ai-feature-source-loading')).toBeVisible();
+      expect(resolver).not.toHaveBeenCalled();
+      await fireEvent(ui.getByTestId('ai-feature-source-detail'), 'layout');
       expect(resolver).toHaveBeenCalledWith(
         target.identity,
         target.runId,
@@ -80,6 +110,9 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
         'presentation',
       );
       expect(onLinkError).toHaveBeenCalledTimes(1);
+      expect(
+        ui.queryByTestId('conversation-daily-report-source-sheet'),
+      ).toBeNull();
       expect(ui.getByRole('header', { name: title })).toBeTruthy();
       expect(ui.getByText(section)).toBeTruthy();
       expect(f.sql.length).toBeGreaterThan(0);
@@ -95,6 +128,8 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
       await ui.unmount();
     }
   } finally {
+    AppState.currentState = original;
+    jest.resetAllMocks();
     f.close();
   }
 });
