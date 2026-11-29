@@ -1,4 +1,8 @@
 import {
+  prepareOverviewSleepEpisodeFact,
+  restoreOverviewSleepEpisodeFact,
+} from './overviewSleepEpisodeFact';
+import {
   prepareOverviewBodyMassFact,
   restoreOverviewBodyMassFact,
 } from './overviewBodyMassFact';
@@ -22,6 +26,7 @@ export function createProtectedOverviewStepSource(
   reader: typeof readIsolatedOverview.readSteps,
   comparisonReader?: typeof readIsolatedOverview.readStepChange,
   bodyMassReader?: typeof readIsolatedOverview.readBodyMass,
+  sleepReader?: typeof readIsolatedOverview.readSleepEpisode,
 ) {
   let warm: Promise<void> | undefined;
   function owner<T>(
@@ -68,6 +73,29 @@ export function createProtectedOverviewStepSource(
     };
   }
   return {
+    ...(typeof sleepReader === 'function'
+      ? {
+          async readOverviewSleepEpisodeSource(
+            signal: AbortSignal,
+            active: () => boolean,
+          ) {
+            const admitted = owner(signal, active, sleepReader);
+            return (
+              admitted &&
+              prepareOverviewSleepEpisodeFact({ ...admitted, asOf: new Date() })
+            );
+          },
+          async restoreOverviewSleepEpisodeSource(
+            receipt: unknown,
+            signal: AbortSignal,
+          ) {
+            const admitted = owner(signal, () => true, sleepReader);
+            return (
+              admitted && restoreOverviewSleepEpisodeFact(receipt, admitted)
+            );
+          },
+        }
+      : {}),
     ...(typeof bodyMassReader === 'function'
       ? {
           async readOverviewBodyMassSource(
