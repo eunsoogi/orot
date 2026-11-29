@@ -1,4 +1,5 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
+import { protectedSqlRead } from '../../../storage/guardedMutationBoundary';
 import { readCurrentEvidenceChunks } from '../../../healthEvidence/currentEvidenceChunks';
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
@@ -32,6 +33,7 @@ test('ordinary personal-record tool reports the exact chunk lookup cost before r
         ) &&
         !sql.includes('ORDER BY')
       ) {
+        expect(protectedSqlRead(sql)).toBe(true);
         chunkSql++;
         ordered.push('exact-chunk-sql');
       }
@@ -127,7 +129,7 @@ test('keeps mixed typed identity order, tombstones, and oversized-row fallback',
     const submissions: string[] = [];
     f.observeSubmit(sql =>
       submissions.push(
-        sql.startsWith('WITH admitted')
+        sql.startsWith('SELECT * FROM (WITH admitted')
           ? 'batch'
           : sql.includes('FROM encounters r')
             ? 'encounter'
@@ -180,7 +182,7 @@ test('cancellation during a submitted exact batch discards its results before an
     const submissions = jest.fn();
     f.observeSubmit(submissions);
     f.delayWorker(async sql => {
-      if (sql.startsWith('WITH admitted')) {
+      if (sql.startsWith('SELECT * FROM (WITH admitted')) {
         entered();
         await held;
       }
