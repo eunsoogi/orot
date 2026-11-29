@@ -37,8 +37,7 @@ function ImportedMedicalDocuments({
   ownership,
   openDocument,
 }: CatalogProps) {
-  // This is a read-only destination. Back retires its current ticket instead
-  // of waiting for a local inventory or tap-read to settle.
+  // The display stays mounted across Back; only outgoing tap work is retired.
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -47,7 +46,7 @@ function ImportedMedicalDocuments({
     revision: 0,
     inputRevision: 0,
   });
-  const { state, opening, retry, open, ready } =
+  const { state, opening, retry, open, ready, canOpen } =
     useImportedMedicalDocumentCatalog({
       active,
       service,
@@ -71,6 +70,7 @@ function ImportedMedicalDocuments({
               : null
           }
           openingSource={opening}
+          interactionDisabled={!canOpen}
           onOpenDocument={id => {
             open(id).catch(() => undefined);
           }}

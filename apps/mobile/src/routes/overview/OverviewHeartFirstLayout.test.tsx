@@ -1,21 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
-import { setup } from './testSupport/overviewWorkoutCardHarness';
+import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 
 let mockFocused = true;
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: () => mockFocused,
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-
 const feature = 'overview_heart_first_layout';
 const layout = { nativeEvent: { lines: [{ width: 4, height: 8 }] } };
 const metric = {
@@ -28,9 +20,22 @@ const metric = {
   days: [],
   comparison: null,
 } as const;
-const panel = (ready: boolean) => (
+const result: WorkoutPeriodResult = {
+  status: 'available',
+  minimum: 100,
+  mean: 120,
+  maximum: 140,
+  sampleCount: 3,
+  firstSampleAtMs: 111,
+  lastSampleAtMs: 222,
+  fromInclusive: '2035-01-01T00:00:00.000Z',
+  toExclusive: '2035-01-08T00:00:00.000Z',
+  membershipRevision: 'v1:' + '0'.repeat(64),
+};
+const panel = (ready: boolean, workout?: WorkoutPeriodResult) => (
   <OverviewHeartPanel
     width={304}
+    workout={workout}
     state={ready ? 'ready' : 'loading'}
     metrics={ready ? { heartRate: metric } : {}}
   />
@@ -39,8 +44,6 @@ const panel = (ready: boolean) => (
 test.each([false, true])(
   'first valid focused text-layout is bounded, never inferred from available data (opt-in %s)',
   async enabled => {
-    const lane = await setup();
-    const held = lane.holdSecondProbe();
     const beforePhase = AppState.currentState;
     const previous = NativeModules.OrotProviderDiagnostics;
     AppState.currentState = 'active';
@@ -53,8 +56,11 @@ test.each([false, true])(
     const workout = () =>
       screen.getByTestId('overview-workout-heart-rate-result');
     try {
-      await held.entered;
-      await fireEvent(workout(), 'textLayout', layout);
+      const pending = screen.getByTestId(
+        'overview-widget-skeleton-workoutHeartRate',
+        { includeHiddenElements: true },
+      );
+      await fireEvent(pending, 'textLayout', layout);
       expect(emitted()).toEqual([]);
       await initial.rerender(panel(true));
       const ordinary = () => screen.getByText('74 BPM');
@@ -67,9 +73,9 @@ test.each([false, true])(
       await fireEvent(ordinary(), 'textLayout', layout);
       await fireEvent(ordinary(), 'textLayout', layout);
       AppState.currentState = 'background';
-      await fireEvent(workout(), 'textLayout', layout);
+      await fireEvent(pending, 'textLayout', layout);
       AppState.currentState = 'active';
-      held.release(true);
+      await initial.rerender(panel(true, result));
       expect(await screen.findByText('120 BPM')).toBeVisible();
       expect(emitted()).toEqual(
         enabled ? [[feature, 'ordinary', 'laid_out']] : [],
@@ -89,18 +95,16 @@ test.each([false, true])(
       expect(emitted()).toEqual(enabled ? pair : []);
 
       mockFocused = false;
-      await initial.rerender(panel(true));
+      await initial.rerender(panel(true, result));
       first?.(layout);
       mockFocused = true;
-      await initial.rerender(panel(true));
+      await initial.rerender(panel(true, result));
       first?.(layout);
       expect(emitted()).toEqual(enabled ? pair : []);
       await fireEvent(ordinary(), 'textLayout', layout);
       expect(emitted()).toEqual(enabled ? [...pair, pair[0]] : []);
     } finally {
-      held.release(false);
       await initial.unmount();
-      lane.close();
       AppState.currentState = beforePhase;
       NativeModules.OrotProviderDiagnostics = previous;
       mockFocused = true;

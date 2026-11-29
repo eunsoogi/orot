@@ -1,5 +1,9 @@
 import { screen, within } from '@testing-library/react-native';
-import { AppState, DeviceEventEmitter } from 'react-native';
+import {
+  AppState,
+  DeviceEventEmitter,
+  type AppStateStatus,
+} from 'react-native';
 
 type Phase = 'active' | 'inactive' | 'background';
 
@@ -25,3 +29,44 @@ export const assertHeartPanel = () => {
   }
   return screen.getByTestId('overview-workout-heart-rate-result');
 };
+
+/** The tile's hidden decorative skeleton and accessible loading copy are both shared. */
+export function expectUnifiedHeartLoading() {
+  const panel = within(screen.getByTestId('overview-heart-panel'));
+  expect(
+    panel.getAllByLabelText('저장된 건강 기록을 불러오는 중…'),
+  ).toHaveLength(4);
+  for (const metric of [
+    'heartRate',
+    'restingHeartRate',
+    'walkingHeartRate',
+    'workoutHeartRate',
+  ])
+    expect(
+      panel.getByTestId(`overview-widget-skeleton-${metric}`, {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
+}
+
+/** RN's Jest AppState emitter is not a UIKit event. Drive the registered API separately. */
+export function captureOverviewAppState() {
+  const callbacks = new Set<(state: AppStateStatus) => void>();
+  const spy = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((event, callback) => {
+      if (event === 'change') callbacks.add(callback);
+      return {
+        remove() {
+          callbacks.delete(callback);
+        },
+      };
+    });
+  return {
+    move(state: AppStateStatus) {
+      AppState.currentState = state;
+      for (const callback of callbacks) callback(state);
+    },
+    restore: () => spy.mockRestore(),
+  };
+}
