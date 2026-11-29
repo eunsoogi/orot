@@ -12,7 +12,8 @@ export interface ConversationSessionOptionInput {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly selectedAi?: () => Promise<ReturnType<typeof requireSelectedAi>>;
   readonly captureSelectionWitness?: () =>
-    ((providerId: string) => (() => boolean) | null) | undefined;
+    | ((providerId: string, purpose?: 'template') => (() => boolean) | null)
+    | undefined;
   readonly restoreHealthSummary?: (
     reference: import('../../ragConversation/healthSummary').HealthSummaryReference,
   ) => Promise<
