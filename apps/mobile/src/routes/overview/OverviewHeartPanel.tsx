@@ -16,11 +16,11 @@ import {
 } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import { formatOverviewMetricValue } from './metricFormatting';
-import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
+import { OverviewEmbeddedWorkoutReading } from './OverviewWorkoutHeartRateCard';
 import { overviewMetricStyles as overview } from './overviewMetricStyles';
 
 import { useOverviewHeartFirstLayout } from './useOverviewHeartFirstLayout';
-import type { OverviewHeartSourceLifecycle } from './overviewHeartSourceLifecycle';
+import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 
 export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
@@ -144,12 +144,12 @@ export function OverviewHeartPanel({
   width,
   metrics,
   state,
-  heartSources,
+  workout,
 }: {
   readonly width: number | '100%';
   readonly metrics: Partial<Record<HeartReading, OverviewMetricProjection>>;
   readonly state: State;
-  readonly heartSources?: OverviewHeartSourceLifecycle;
+  readonly workout?: WorkoutPeriodResult;
 }) {
   const focused = useIsFocused();
   return (
@@ -189,12 +189,10 @@ export function OverviewHeartPanel({
           state={state}
         />
         <HeartPanelRule />
-        <OverviewWorkoutHeartRateCard
-          width={undefined}
-          active={focused}
-          readSavedSelection
-          heartSources={heartSources}
-          embedded
+        <OverviewEmbeddedWorkoutReading
+          result={workout}
+          loading={state === 'loading'}
+          focused={focused}
         />
       </View>
     </View>

@@ -9,7 +9,6 @@ import {
   type OverviewMetricChoice,
 } from './metricSelection';
 import { useOverviewMetrics } from './useOverviewMetrics';
-import { createOverviewHeartSourceLifecycle } from './overviewHeartSourceLifecycle';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
   OverviewMetricCard,
@@ -24,8 +23,7 @@ import {
 } from './OverviewHeartPanel';
 /** Shows saved calendar-day metrics; an isolated route owns uncommitted edits. */
 export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
-  const [heartSources] = useState(createOverviewHeartSourceLifecycle);
-  const data = useOverviewMetrics(heartSources);
+  const data = useOverviewMetrics();
   const { fontScale } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(0);
   const cards = groupOverviewCardSelection(data.selection);
@@ -131,9 +129,15 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
               <OverviewHeartPanel
                 key={metric}
                 width={gridLayout.cardWidth}
-                metrics={data.metrics}
-                state={data.state}
-                heartSources={heartSources}
+                metrics={data.heart?.metrics ?? {}}
+                state={
+                  data.heart
+                    ? 'ready'
+                    : data.state === 'failed'
+                      ? 'failed'
+                      : 'loading'
+                }
+                workout={data.heart?.workout}
               />
             ) : isOverviewSnapshotMetric(metric) ? (
               <Fragment key={metric}>

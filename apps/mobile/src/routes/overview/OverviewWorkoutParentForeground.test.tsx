@@ -6,6 +6,7 @@ import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
+import { expectUnifiedHeartLoading } from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -29,7 +30,7 @@ test.each([
   'removed',
   'settings',
 ] as const)(
-  'keeps native workout ownership independent from event-driven metric reprojection: %s',
+  'retains correct shared panel ownership over interrupted and changed selection: %s',
   async outcome => {
     const lane = await setup();
     const previousPhase = AppState.currentState;
@@ -100,35 +101,27 @@ test.each([
         expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
         await act(async () => appEvent?.('active'));
       }
-      if (outcome !== 'settings') {
-        expect(readIsolatedOverview).toHaveBeenCalledTimes(1);
-        expect(finishRefresh).toBeUndefined();
-        // A real commit notification can wake the parent independently of
-        // foreground. Revocation must block even that trigger until unlock.
-        await act(async () => notifyWorkoutImportCommitted());
-      }
       if (outcome === 'revoked') {
+        await act(async () => notifyWorkoutImportCommitted());
         expect(readIsolatedOverview).toHaveBeenCalledTimes(1);
         expect(finishRefresh).toBeUndefined();
-      } else await waitFor(() => expect(finishRefresh).toBeDefined());
-      if (outcome === 'available')
-        expect(result()).toHaveTextContent(/불러오는 중/);
-      await act(async () => probe.release(outcome !== 'revoked'));
-      if (outcome === 'available' || outcome === 'background') {
-        await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        expectUnifiedHeartLoading();
+        await act(async () => probe.release(false));
       } else {
-        if (outcome === 'revoked')
-          expect(result()).toHaveTextContent(/심박수를 확인할 수 없어요/);
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-      }
-      await act(async () => finishRefresh?.());
-      if (outcome === 'background') {
-        await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
-      } else if (selectionRemoved) {
-        expect(
-          screen.queryByTestId('overview-workout-heart-rate-result'),
-        ).toBeNull();
+        await waitFor(() => expect(finishRefresh).toBeDefined());
+        expect(readIsolatedOverview).toHaveBeenCalledTimes(2);
+        await act(async () => probe.release(true));
+        if (outcome === 'available' || outcome === 'background') {
+          await waitFor(() =>
+            expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
+          );
+          expectUnifiedHeartLoading();
+          expect(screen.queryByText('120 BPM')).toBeNull();
+        }
+        await act(async () => finishRefresh?.());
+        if (outcome === 'available' || outcome === 'background')
+          expect(await screen.findByText('120 BPM')).toBeVisible();
+        else expect(screen.queryByTestId('overview-heart-panel')).toBeNull();
       }
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         outcome === 'available' || outcome === 'background' ? 1 : 0,
@@ -144,7 +137,7 @@ test.each([
 );
 
 test.each(['available', 'denied'] as const)(
-  'reads the protected saved workout independently of a held cold projection: %s',
+  'dispatches protected workout early but publishes with the held cold projection: %s',
   async outcome => {
     const lane = await setup();
     jest.mocked(useIsFocused).mockReturnValue(true);
@@ -170,14 +163,18 @@ test.each(['available', 'denied'] as const)(
       const view = await render(<OverviewMetrics />);
       await waitFor(() => expect(release).toBeDefined());
       await waitFor(() =>
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
+          outcome === 'available' ? 1 : 0,
+        ),
+      );
+      expectUnifiedHeartLoading();
+      expect(screen.queryByText('120 BPM')).toBeNull();
+      await act(async () => release?.());
+      await waitFor(() =>
         expect(result()).toHaveTextContent(
           outcome === 'available' ? '120 BPM' : /심박수를 확인할 수 없어요/,
         ),
       );
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        outcome === 'available' ? 1 : 0,
-      );
-      await act(async () => release?.());
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         outcome === 'available' ? 1 : 0,
       );

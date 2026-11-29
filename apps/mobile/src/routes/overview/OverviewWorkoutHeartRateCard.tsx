@@ -1,3 +1,5 @@
+import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
+import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import type { WorkoutChoiceReceipt } from './earlyWorkoutChoice';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
@@ -88,6 +90,65 @@ export function OverviewWorkoutHeartRateCard({
                 ? t('healthRecords.workoutHeartRate.periodEmpty')
                 : t('healthRecords.workoutHeartRate.periodUnavailable')}
         </Text>
+      </View>
+    </View>
+  );
+}
+
+/** The embedded reading renders only the already joined parent snapshot. */
+export function OverviewEmbeddedWorkoutReading({
+  result,
+  loading,
+  focused,
+}: {
+  result?: WorkoutPeriodResult;
+  loading: boolean;
+  focused: boolean;
+}) {
+  const onTextLayout = useOverviewHeartFirstLayout(
+    'workout',
+    focused,
+    result?.status === 'available',
+  );
+  const value =
+    result?.status === 'available'
+      ? formatHeartRateBpm(result.mean)
+      : undefined;
+  return (
+    <View style={styles.heartMetric} testID="overview-metric-workoutHeartRate">
+      <View style={embeddedStyles.readingLine}>
+        <Text accessibilityRole="header" style={styles.widgetRowTitle}>
+          {t('healthRecords.workoutHeartRate.overviewTitle')}
+        </Text>
+        {loading ? (
+          <OverviewReadingSkeleton
+            metric="workoutHeartRate"
+            label={t('healthRecords.loading')}
+          />
+        ) : (
+          <Text
+            onTextLayout={onTextLayout}
+            accessibilityRole="status"
+            accessibilityLabel={
+              value
+                ? [
+                    t('healthRecords.workoutHeartRate.associatedSource'),
+                    value,
+                  ].join(', ')
+                : undefined
+            }
+            style={value ? styles.heartSupportingNumber : styles.detail}
+            testID="overview-workout-heart-rate-result"
+          >
+            {value
+              ? t('healthRecords.workoutHeartRate.periodAverage', {
+                  mean: value,
+                })
+              : result?.status === 'emptyVisible'
+                ? t('healthRecords.workoutHeartRate.periodEmpty')
+                : t('healthRecords.workoutHeartRate.periodUnavailable')}
+          </Text>
+        )}
       </View>
     </View>
   );
