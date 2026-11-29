@@ -68,3 +68,21 @@ export async function readConversationNextAppointment(input: {
     return unavailable;
   }
 }
+
+/** Home and Conversation share one cached primary. Do not substitute Calendar
+ * or a different database after this feature's protected owner retires. */
+export function createProtectedNextAppointmentSource(current: () => boolean) {
+  return {
+    current,
+    async list() {
+      if (!current()) throw new Error('Appointment owner retired.');
+      const { openLocalAppointmentRepository } =
+        await import('../../storage/secureDatabase');
+      const appointments = await openLocalAppointmentRepository();
+      if (!current()) throw new Error('Appointment owner retired.');
+      const rows = await appointments.list();
+      if (!current()) throw new Error('Appointment owner retired.');
+      return rows;
+    },
+  };
+}

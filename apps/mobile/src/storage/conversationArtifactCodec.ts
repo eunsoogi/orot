@@ -1,3 +1,7 @@
+import {
+  overviewStepLocator,
+  validOverviewStepSource,
+} from '../aiFeatures/integration/overviewStepEvidence';
 import { validPossibilityOriginalArtifact } from '../conversationTools/possibilityOriginalReceipt';
 import { recoverArchiveLayout } from './conversationArchiveA2UI';
 import { validHistoricalDialogueParents } from './conversationHistoricalDialogue';
@@ -18,7 +22,6 @@ import {
   artifactInputObject as object,
   validConversationArtifactInput,
 } from './conversationArtifactInput';
-
 /** Persisted JSON is untrusted; reject malformed dependencies before using their table identities. */
 export function decodeConversationArtifact(
   serialized: unknown,
@@ -173,6 +176,13 @@ export function decodeConversationArtifact(
               !record.id ||
               typeof record.revision !== 'string' ||
               !record.revision,
+          )
+        )
+          return null;
+        if (
+          overviewStepLocator(ref.locator) &&
+          !validOverviewStepSource(
+            source as unknown as import('../diseaseHypotheses/savedSummaries').SavedRecordSummarySource,
           )
         )
           return null;

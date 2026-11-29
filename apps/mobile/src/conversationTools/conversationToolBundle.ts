@@ -1,3 +1,4 @@
+import { withOverviewStepView } from './overviewStepView';
 import { withNextAppointmentView } from './nextAppointmentView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import {
@@ -78,8 +79,16 @@ export function createConversationToolBundle(input: {
             input.observer?.inputOrigin === 'composer' &&
             !input.observer.expectedVoiceSelection &&
             !input.observer.photoInput
-              ? withNextAppointmentView(
-                  tool,
+              ? withOverviewStepView(
+                  withNextAppointmentView(
+                    tool,
+                    input.data,
+                    input.registry,
+                    preparationOwner,
+                    () =>
+                      input.observer?.expectedConversationModel?.isCurrent?.() !==
+                      false,
+                  ),
                   input.data,
                   input.registry,
                   preparationOwner,
