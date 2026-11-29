@@ -25,6 +25,14 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
     );
     expect(screen.getByTestId('overview-overview-sections')).toBeVisible();
     expect(screen.queryByTestId('navigation-tab-conversation')).toBeNull();
+    for (const id of [
+      'overview-artifact-daily-report-create',
+      'overview-artifact-visit-questions-create',
+      'overview-create-possibility',
+      'overview-artifact-health-summary-create',
+    ])
+      expect(screen.getByTestId(id)).toBeVisible();
+    expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
 
     const input = screen.getByTestId('rag-conversation-input');
     await fireEvent.changeText(input, 'Synthetic unsent dashboard draft');

@@ -40,9 +40,11 @@ function captureConversationSends() {
 }
 
 async function enterHomeConversation() {
-  await fireEvent.press(await screen.findByTestId('overview-prepare-visit'));
-  expect(await screen.findByTestId('visit-day-questions')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  // The Visit action is now inline. Ordinary text must not inherit its appointment.
+  expect(
+    await screen.findByTestId('overview-artifact-visit-questions-create'),
+  ).toBeVisible();
+  expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
   expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
   expect(screen.queryByTestId('conversation-visit-prepare')).toBeNull();
   expect(screen.getByTestId('navigation-tab-overview')).toHaveProp(

@@ -1,0 +1,168 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
+import { createConversationSessions } from '../../ragConversation/conversationSessions';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import {
+  useOverviewHealthSummaryArtifact,
+  type OverviewHealthSummaryOwner,
+} from './useOverviewHealthSummaryArtifact';
+
+jest.mock('../../ragConversation/conversationExecutionNative');
+
+function Mounted(props: OverviewHealthSummaryOwner) {
+  return useOverviewHealthSummaryArtifact(props) ?? null;
+}
+
+function protection() {
+  const watchers = new Set<(event: ConversationExecutionEvent) => void>();
+  let available = true;
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: async () => available,
+    begin: async () => true,
+    isActive: async () => true,
+    end: jest.fn(),
+    subscribe(listener) {
+      watchers.add(listener);
+      return () => watchers.delete(listener);
+    },
+  });
+  return (next: boolean) => {
+    available = next;
+    for (const watch of watchers)
+      watch({ kind: 'protectedData', available: next });
+  };
+}
+
+const create = 'overview-artifact-health-summary-create';
+const body = 'health-summary-card';
+const phase = AppState.currentState;
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = phase;
+});
+
+test('Home Create and cold Home reselection use the same canonical saved Summary, with no second generation', async () => {
+  const protect = protection();
+  const f = await overviewHealthSummaryFixture();
+  const options = f.services.conversationSessionOptions!;
+  const store = createConversationSessions(options());
+  await store.synchronizeModel();
+  const resolveArchivedCitation = jest.fn(async () => undefined);
+  const props = {
+    active: true,
+    store,
+    services: { ...f.services, resolveArchivedCitation },
+    openStorage: f.openStorage,
+    onOpenSource: jest.fn(),
+    onLinkError: jest.fn(),
+  };
+  const view = await render(<Mounted {...props} />);
+  let reopened: ReturnType<typeof createConversationSessions> | undefined;
+  try {
+    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    expect(f.synthesize).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId(create));
+    await screen.findByTestId(body);
+    expect(f.synthesize).toHaveBeenCalledTimes(1);
+    const message = store
+      .getSnapshot()
+      .sessions.find(s => s.id === store.getSnapshot().activeId)
+      ?.messages.find(item => item.healthSummary);
+    expect(message?.retainedTurnId).toBeTruthy();
+    const persisted = await f.artifactStorage.read(message!.retainedTurnId!);
+    expect(persisted?.healthSummary).toEqual(message?.healthSummary?.reference);
+    expect(await f.storage.list()).toHaveLength(1);
+    expect(resolveArchivedCitation).not.toHaveBeenCalled();
+    await fireEvent.press(
+      screen.getByTestId(
+        'overview-artifact-health-summary-section-0-citation-0',
+      ),
+    );
+    await waitFor(() =>
+      expect(resolveArchivedCitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          turnId: message!.retainedTurnId,
+          summary: {
+            id: persisted!.healthSummary!.summaryId,
+            revision: expect.any(String),
+          },
+        }),
+        0,
+        expect.anything(),
+      ),
+    );
+
+    await act(async () => {
+      protect(false);
+    });
+    expect(screen.queryByTestId(body)).toBeNull();
+    await act(async () => {
+      protect(true);
+    });
+    await screen.findByTestId(body);
+    reopened = createConversationSessions(options());
+    await reopened.synchronizeModel();
+    await view.rerender(<Mounted {...props} store={reopened} />);
+    await screen.findByTestId(body);
+    expect(f.synthesize).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await f.database.execute(
+        'DELETE FROM symptom_summary_runs WHERE id = ?',
+        [message!.healthSummary!.reference.summaryId],
+      );
+      notifyLocalSourceDeleted();
+    });
+    await screen.findByRole('alert');
+    expect(screen.queryByTestId(body)).toBeNull();
+  } finally {
+    await view.unmount();
+    reopened?.dispose();
+    store.dispose();
+    f.close();
+  }
+});
+
+test('native protection denial stops a Home Create tap before any selected generation', async () => {
+  const protect = protection();
+  const f = await overviewHealthSummaryFixture();
+  const store = createConversationSessions(
+    f.services.conversationSessionOptions!(),
+  );
+  await store.synchronizeModel();
+  const view = await render(
+    <Mounted
+      active
+      store={store}
+      services={f.services}
+      openStorage={f.openStorage}
+      onOpenSource={jest.fn()}
+      onLinkError={jest.fn()}
+    />,
+  );
+  try {
+    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    await act(async () => {
+      protect(false);
+    });
+    expect(screen.getByTestId(create)).toBeDisabled();
+    await fireEvent.press(screen.getByTestId(create));
+    expect(f.synthesize).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+    store.dispose();
+    f.close();
+  }
+});
