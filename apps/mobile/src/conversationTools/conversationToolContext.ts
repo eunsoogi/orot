@@ -11,6 +11,7 @@ export type ConversationToolContext = Pick<
   'onApprovalWait'
 > & {
   readonly inputOrigin?: 'composer' | 'shortcut';
+  readonly preparedVisitReceipt?: import('../ragConversation/conversationObserver').RagConversationObserver['preparedVisitReceipt'];
   readonly protectedLocalInput?: true;
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;
