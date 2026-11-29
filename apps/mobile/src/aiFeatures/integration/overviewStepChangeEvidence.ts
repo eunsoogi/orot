@@ -17,7 +17,11 @@ export type RestoreOverviewStepChangeSource = (
   signal: AbortSignal,
 ) => Promise<Prepared | undefined>;
 
-export interface OverviewStepChangeLocalData {
+export interface OverviewMetricLocalData {
+  readonly readOverviewBodyMassSource?: ReturnType<
+    typeof createProtectedOverviewStepSource
+  >['readOverviewBodyMassSource'];
+  readonly restoreOverviewBodyMassSource?: import('./overviewBodyMassEvidence').RestoreOverviewBodyMassSource;
   readonly readOverviewStepChangeSource?: ReturnType<
     typeof createProtectedOverviewStepSource
   >['readOverviewStepChangeSource'];

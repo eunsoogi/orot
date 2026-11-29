@@ -1,3 +1,4 @@
+import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
 import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
 import {
@@ -141,7 +142,16 @@ export function createSecureOverviewReader(
     ) => void,
   ) =>
     run(tx => readSelectedOverviewStepChange(tx, now, signal), signal, publish);
+  const readBodyMass = (
+    now: Date,
+    signal: AbortSignal,
+    publish: (
+      value: Awaited<ReturnType<typeof readSelectedOverviewBodyMass>>,
+    ) => void,
+  ) =>
+    run(tx => readSelectedOverviewBodyMass(tx, now, signal), signal, publish);
   return Object.assign(readOverview, {
+    readBodyMass,
     readWorkoutChoice,
     readSteps,
     readStepChange,
