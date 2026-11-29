@@ -17,6 +17,7 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
 
         let page = UITestConditions.element(app, "overview-overview-sections")
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
@@ -31,16 +32,26 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
             XCTAssertFalse(UITestConditions.element(app, "navigation-tab-\(tab)").exists)
         }
         XCTAssertTrue(UITestConditions.element(app, "conversation-composer-history").exists)
+        let dock = UITestConditions.element(app, "conversation-floating-composer-overlay")
+        XCTAssertTrue(dock.waitForAppearance())
+        XCTAssertLessThanOrEqual(scroll.frame.maxY, dock.frame.minY + 1,
+                                 "The native reading viewport must stop above the dock")
+        XCTAssertTrue(scroll.frame.height >= 200, "Large type must leave a usable reading viewport")
 
         // The host coverage manipulates authorized fixtures; this native test only observes real frames and reachability.
-        for intent in ["visit-questions", "daily-report", "possibilities", "health-summary"] {
-            let id = "overview-artifact-\(intent)-create"
+        for id in ["overview-artifact-visit-questions-create", "overview-artifact-daily-report-create",
+                   "overview-create-possibility", "overview-artifact-health-summary-create"]
+        {
             let actions = app.buttons.matching(identifier: id)
             let action = actions.firstMatch
-            XCTAssertNotNil(FormUITestConditions.reveal(action, in: app, scroll: scroll,
-                                                        requireHittable: false, keyboardMayBeVisible: false), id)
+            guard let frame = FormUITestConditions.reveal(action, in: app, scroll: scroll,
+                                                          requireHittable: false, keyboardMayBeVisible: false)
+            else {
+                XCTFail("No reachable template action: \(id)")
+                return
+            }
             XCTAssertEqual(actions.count, 1, id)
-            let frame = action.frame
+            XCTAssertLessThanOrEqual(frame.maxY, dock.frame.minY + 1, id)
             let pageFrame = page.frame
             XCTAssertGreaterThanOrEqual(frame.height, 43.999, id)
             XCTAssertGreaterThanOrEqual(frame.minX, pageFrame.minX - 1, id)
@@ -53,6 +64,10 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists)
         XCTAssertTrue(overview.control.isSelected)
         verifySectionFrames(app)
+        let disclosure = UITestConditions.element(app, "overview-composer-reading-disclosure")
+        XCTAssertNotNil(FormUITestConditions.reveal(disclosure, in: app, scroll: scroll,
+                                                    requireHittable: false, keyboardMayBeVisible: false))
+        XCTAssertLessThanOrEqual(disclosure.frame.maxY, dock.frame.minY + 1)
     }
 
     @MainActor
@@ -62,7 +77,7 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
             "overview-next-visit-panel", "overview-artifact-visit-questions",
             "overview-recent-changes-section", "overview-artifact-daily-report",
             "overview-health-overview-section", "overview-health-artifact-grid",
-            "overview-artifact-possibilities", "overview-artifact-health-summary",
+            "overview-possibility-artifact", "overview-artifact-health-summary",
         ]
         let frames = ids.map { id in
             let element = UITestConditions.element(app, id)
