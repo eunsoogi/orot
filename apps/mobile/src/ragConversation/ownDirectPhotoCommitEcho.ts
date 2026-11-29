@@ -15,19 +15,23 @@ export function ownDirectPhotoCommitEcho(
   signal: AbortSignal,
 ) {
   let retired = false;
+  let releasePending = () => {};
+  const retire = () => {
+    retired = true;
+    releasePending();
+  };
+  signal.addEventListener('abort', retire, { once: true });
   let stop: (() => void) | undefined;
   let witness: ReturnType<typeof createNativeProtectedDataWitness> = null;
   try {
     witness = createNativeProtectedDataWitness();
-    stop = witness?.subscribeToLoss(() => {
-      retired = true;
-    });
+    stop = witness?.subscribeToLoss(retire);
   } catch {
     retired = true;
   }
   return {
     async publish(
-      acknowledge: (() => void) | undefined,
+      acknowledge: (() => Promise<void>) | undefined,
       current: () => boolean,
     ) {
       if (!acknowledge || !stop || !witness) return;
@@ -39,13 +43,17 @@ export function ownDirectPhotoCommitEcho(
         witness?.isForeground() === true;
       try {
         if (owned() && (await witness.confirmAvailable()) && owned())
-          acknowledge();
+          await new Promise<void>(resolve => {
+            releasePending = resolve;
+            acknowledge().then(resolve, resolve);
+          });
       } catch {
         // No echo on an unknown protection or ownership state.
       }
     },
     dispose() {
-      retired = true;
+      retire();
+      signal.removeEventListener('abort', retire);
       try {
         stop?.();
       } catch {

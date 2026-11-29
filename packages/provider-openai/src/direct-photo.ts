@@ -14,7 +14,7 @@ export type ApprovedPhoto = Readonly<{
   signal: AbortSignal;
   /** Correlates the native photo ticket to its owning local reply; never provider input. */
   localReplyId?: string;
-  onTerminalAcknowledgement?: (acknowledge: () => void) => void;
+  onTerminalAcknowledgement?: (acknowledge: () => Promise<void>) => void;
   /** Synchronous exact request/selection/credential fence at native admission. */
   isCurrent: () => boolean;
   /** Optional app-owned state handoff after the last JavaScript ownership check. */

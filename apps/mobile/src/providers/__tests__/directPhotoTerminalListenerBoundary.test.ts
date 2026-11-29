@@ -41,7 +41,7 @@ function ownerFixture() {
   if (!photo) throw new Error('Expected the real direct-photo transport.');
   const control = new AbortController();
   let current = true;
-  let acknowledge: (() => void) | undefined;
+  let acknowledge: (() => Promise<void>) | undefined;
   const completion = photo.send({
     text: 'Synthetic author caption',
     jpegBase64,

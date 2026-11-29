@@ -33,12 +33,12 @@ export function directPhotoTerminalListener(
       // Merely completing a typed response does not authorize an echo.
       // Only the retained local owner can release this single-use callback.
       let pending = true;
-      return () => {
+      return async () => {
         if (!pending) return;
         pending = false;
         if (!current()) return;
         try {
-          echo(localReplyId, claim.receipt).catch(() => {});
+          await echo(localReplyId, claim.receipt);
         } catch {
           // An optional local echo cannot affect the ordinary caption.
         }

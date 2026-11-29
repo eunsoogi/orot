@@ -14,7 +14,7 @@ export type ConversationPhotoImageDecision = Readonly<{
   transfer: 'image';
 }>;
 type Outcome =
-  | { status: 'answer'; text: string; acknowledge?: () => void }
+  | { status: 'answer'; text: string; acknowledge?: () => Promise<void> }
   | {
       status:
         'unsupported' | 'invalid' | 'refused' | 'cancelled' | 'unavailable';
@@ -115,7 +115,7 @@ export function createConversationPhotoImageSend(input: {
       }
       if (!current()) return { status: 'cancelled' };
       if (!approved) return { status: 'refused' };
-      let acknowledge: (() => void) | undefined;
+      let acknowledge: (() => Promise<void>) | undefined;
       const text = await sender.send({
         text: prompt,
         ...(jpegBase64.length === 1

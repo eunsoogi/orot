@@ -80,6 +80,12 @@ final class ConversationNativeSceneOwnership {
         }
         guard task != .invalid else { return false }
         leases.register(task, requestId: requestId, epoch: epoch)
+        OpenAIProviderPhotoTerminal.register(requestId) { [weak self] in
+            guard let self else { return false }
+            return UIApplication.shared.applicationState == .active &&
+                scene?.activationState == .foregroundActive && window?.isKeyWindow == true &&
+                hasVisibleForegroundOwner && leases.contains(requestId, epoch: epoch)
+        }
         return true
     }
 
@@ -99,8 +105,9 @@ struct ConversationShortLeaseBook<Resource> {
 
     private var entries: [String: Entry] = [:]
 
-    func contains(_ requestId: String) -> Bool {
-        entries[requestId] != nil
+    func contains(_ requestId: String, epoch: UUID? = nil) -> Bool {
+        guard let entry = entries[requestId] else { return false }
+        return epoch == nil || entry.epoch == epoch
     }
 
     mutating func register(_ resource: Resource, requestId: String, epoch: UUID) {

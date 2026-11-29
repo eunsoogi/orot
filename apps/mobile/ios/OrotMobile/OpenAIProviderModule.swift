@@ -50,11 +50,15 @@ public final class OpenAIProviderModule: RCTEventEmitter {
     }
 
     private func startNativeResponse(_ payload: NSDictionary, requestId: String, issuedClientID: String, steerable: Bool, photo: Bool = false) {
+        let photoOwner =
+            photo ? OpenAIProviderPhotoTerminal.bind(requestId, account: issuedClientID, emitter: self) : nil
         let registration = responseRequests.register(requestId, issuedClientID: issuedClientID, photo: photo) {
             [weak self] requestID, packet in
-            self?.sendEvent(
+            guard let self else { return }
+            let event = OpenAIProviderPhotoTerminal.offer(packet, request: requestID, emitter: self, owner: photoOwner)
+            sendEvent(
                 withName: "OpenAIProviderEvent",
-                body: ["requestId": requestID, "packet": packet],
+                body: ["requestId": requestID, "packet": event],
             )
         }
         let slot: OpenAIProviderRequestRegistry.Slot
@@ -156,7 +160,16 @@ public final class OpenAIProviderModule: RCTEventEmitter {
 
     @objc(cancelResponse:)
     public func cancelResponse(_ requestId: String) {
+        OpenAIProviderPhotoTerminal.retireRequest(requestId, emitter: self)
         responseRequests.cancel(requestID: requestId)?.cancel()
+    }
+
+    @objc(acknowledgePhotoTerminal:receipt:resolver:rejecter:)
+    public func acknowledgePhotoTerminal(
+        _ requestId: String, receipt: String,
+        resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock,
+    ) {
+        resolve(OpenAIProviderPhotoTerminal.consume(requestId, receipt: receipt, emitter: self))
     }
 
     var activeClient: ChatGPTOAuthClient {
@@ -179,6 +192,7 @@ public final class OpenAIProviderModule: RCTEventEmitter {
 
     /// Invalidate account-scoped streams synchronously before credential clearing begins.
     func beginSignOut(for issuedClientID: String) -> Bool {
+        OpenAIProviderPhotoTerminal.retireEmitter(self, account: issuedClientID)
         activeClient.invalidateResponseConnections()
         guard let activeRequests = responseRequests.beginSignOut(for: issuedClientID) else {
             return false
