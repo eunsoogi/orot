@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactElement } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { AppButton } from '../../layout/AppButton';
@@ -22,10 +22,31 @@ import {
   groupOverviewCardSelection,
 } from './OverviewHeartPanel';
 /** Shows saved calendar-day metrics; an isolated route owns uncommitted edits. */
-export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
+export function OverviewMetrics({
+  onEdit,
+  dailyReportTemplate,
+  diseasePossibilityWidget,
+  healthSummaryWidget,
+}: {
+  readonly onEdit?: () => void;
+  readonly dailyReportTemplate?: ReactElement;
+  readonly diseasePossibilityWidget?: ReactElement;
+  readonly healthSummaryWidget?: ReactElement;
+}) {
   const data = useOverviewMetrics();
   const { fontScale } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(0);
+  const [artifactWidth, setArtifactWidth] = useState(0);
+  const artifactCount =
+    Number(Boolean(diseasePossibilityWidget)) +
+    Number(Boolean(healthSummaryWidget));
+  // Report text has its own measured slots; chart count and viewport width do
+  // not establish whether two readable, Dynamic Type columns fit.
+  const artifactGrid = resolveOverviewMetricGridLayout(
+    artifactWidth,
+    artifactCount,
+    fontScale,
+  );
   const cards = groupOverviewCardSelection(data.selection);
   const gridLayout = resolveOverviewMetricGridLayout(
     gridWidth,
@@ -87,6 +108,7 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
         available={canShowComparisons}
         initialPending={data.state === 'loading'}
       />
+      {dailyReportTemplate}
       <View style={styles.section} testID="overview-health-overview-section">
         {cards.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
@@ -146,6 +168,30 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
             ) : null,
           )}
         </View>
+        {artifactCount ? (
+          <View
+            style={styles.grid}
+            testID="overview-health-artifact-grid"
+            onLayout={event => setArtifactWidth(event.nativeEvent.layout.width)}
+          >
+            {diseasePossibilityWidget ? (
+              <View
+                style={{ width: artifactGrid.cardWidth }}
+                testID="overview-disease-widget-slot"
+              >
+                {diseasePossibilityWidget}
+              </View>
+            ) : null}
+            {healthSummaryWidget ? (
+              <View
+                style={{ width: artifactGrid.cardWidth }}
+                testID="overview-summary-widget-slot"
+              >
+                {healthSummaryWidget}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </View>
   );
