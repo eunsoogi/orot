@@ -1,3 +1,4 @@
+import { calendarDisplayFormats } from './calendarDisplayFormats';
 import type { CalendarEvent, CalendarQueryCoverage } from './types';
 
 export interface CalendarGridDay {
@@ -20,15 +21,6 @@ const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const FLOATING_DATE_TIME_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$/u;
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
-// Reuse the formatter because each visible month creates 35–42 date labels.
-const CALENDAR_DATE_FORMATTER = new Intl.DateTimeFormat('ko-KR', {
-  calendar: 'gregory',
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC',
-  year: 'numeric',
-});
-
 function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
@@ -223,26 +215,17 @@ export function calendarQueryWindowFromCoverage(
 export function formatCalendarDate(dateKey: string): string {
   const date = dateFromKey(dateKey);
   if (!date) return dateKey;
-  return CALENDAR_DATE_FORMATTER.format(date);
+  return calendarDisplayFormats().date.format(date);
 }
 
 export function formatCalendarMonth(year: number, month: number): string {
   const date = new Date(Date.UTC(year, month, 1));
-  return new Intl.DateTimeFormat('ko-KR', {
-    calendar: 'gregory',
-    month: 'long',
-    timeZone: 'UTC',
-    year: 'numeric',
-  }).format(date);
+  return calendarDisplayFormats().month.format(date);
 }
 
 export function calendarWeekdays(): string[] {
   const firstSunday = Date.UTC(2023, 0, 1);
-  const formatter = new Intl.DateTimeFormat('ko-KR', {
-    calendar: 'gregory',
-    timeZone: 'UTC',
-    weekday: 'short',
-  });
+  const formatter = calendarDisplayFormats().weekday;
   return Array.from({ length: 7 }, (_, index) =>
     formatter.format(new Date(firstSunday + index * DAY_MILLISECONDS)),
   );

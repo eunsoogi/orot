@@ -55,8 +55,8 @@ final class ScheduleTimelineCell: UICollectionViewCell {
 
     private let month = UILabel()
     private let columns = (0 ..< 7).map { _ in DayColumn() }
-    private let monthFormat = DateFormatter()
-    private let dateFormat = DateFormatter()
+    private let monthFormat = ScheduleTimelineCalendar.displayDateFormatter(includeDay: false)
+    private let dateFormat = ScheduleTimelineCalendar.displayDateFormatter(includeDay: true)
     private var days: [String: ScheduleTimelinePresentation.Day] = [:]
     private var dateKeys: [String] = []
     private var caption: CGFloat = 0
@@ -73,10 +73,6 @@ final class ScheduleTimelineCell: UICollectionViewCell {
         month.font = .preferredFont(forTextStyle: .headline)
         month.adjustsFontForContentSizeCategory = true
         month.accessibilityTraits.insert(.header)
-        monthFormat.timeZone = ScheduleTimelineCalendar.calendar.timeZone
-        monthFormat.setLocalizedDateFormatFromTemplate("yyyyMMMM")
-        dateFormat.timeZone = ScheduleTimelineCalendar.calendar.timeZone
-        dateFormat.setLocalizedDateFormatFromTemplate("yyyyMMMMdEEE")
         for column in columns {
             contentView.addSubview(column)
             column.actions.forEach { $0.addTarget(self, action: #selector(tap), for: .touchUpInside) }
