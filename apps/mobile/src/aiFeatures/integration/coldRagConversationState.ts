@@ -28,6 +28,21 @@ export async function captureColdRagConversationState(input: {
   signal: AbortSignal;
 }): Promise<JsonObject> {
   const registry = input.registry.snapshot();
+  if (
+    registry.entries.some(({ original }) => {
+      const locator = original.locator;
+      return (
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'view' in locator &&
+        locator.view === 'overview_daily_report'
+      );
+    })
+  )
+    throw new Error(
+      'The selected Daily Report needs a fresh protected lookup.',
+    );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
     input.registry,

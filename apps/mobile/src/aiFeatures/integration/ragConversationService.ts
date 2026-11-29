@@ -155,6 +155,7 @@ export function createRagConversationService(
           externalTools: external.tools,
           selected,
           protectedDataAvailable: protectedConversationToolDataAvailable,
+          overviewDailyReport: deps.overviewDailyReport,
           ...searchPlan.toolPolicy,
         });
       const retention = createConversationRetentionBridge({

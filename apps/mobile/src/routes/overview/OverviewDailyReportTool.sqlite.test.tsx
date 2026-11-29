@@ -1,0 +1,178 @@
+import { createDailyReportIdentity } from '@orot/domain';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { AppState, NativeModules } from 'react-native';
+import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
+import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
+import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
+import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
+import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  dailyArtifactFixture,
+  identity,
+} from './overviewDailyArtifactTestFixture';
+import {
+  useOverviewDailyReportArtifact,
+  type OverviewDailyReportOwner,
+} from './useOverviewDailyReportArtifact';
+
+const { mkdtempSync, rmSync } = require('node:fs') as {
+  mkdtempSync(prefix: string): string;
+  rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
+};
+const { tmpdir } = require('node:os') as { tmpdir(): string };
+const { join } = require('node:path') as { join(...parts: string[]): string };
+
+jest.mock('../../ragConversation/conversationExecutionNative');
+
+function Mounted(props: OverviewDailyReportOwner) {
+  return useOverviewDailyReportArtifact(props) ?? null;
+}
+
+test('the ordinary generated catalog selects the exact mounted Daily Report, never older history or original evidence payloads', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'orot-overview-report-'));
+  const savedPhase = AppState.currentState;
+  const savedNative = NativeModules.ConversationExecutionModule;
+  AppState.currentState = 'active';
+  const todaySpy = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
+  const listeners = new Set<(event: ConversationExecutionEvent) => void>();
+  let generation: string | null = '00000000-0000-4000-8000-000000000001';
+  NativeModules.ConversationExecutionModule = {
+    encounterProtectedDataGeneration: async () => generation,
+  };
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: async () => Boolean(generation),
+    begin: async () => true,
+    isActive: async () => true,
+    end: jest.fn(),
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
+  const f = await dailyArtifactFixture(join(dir, 'overview.sqlite'));
+  const view = await render(
+    <Mounted active store={f.store} services={f.services} />,
+  );
+  try {
+    const signal = new AbortController().signal;
+    const input = {
+      query: 'current saved report',
+      view: 'overview_daily_report',
+    };
+    const tool = (live: boolean) =>
+      createConversationToolBundle({
+        data: f.data,
+        registry: f.registry,
+        observer: { inputOrigin: 'composer' },
+        researchInputs: createResearchInputTracker(f.registry),
+        publicSearchSucceeded: false,
+        overviewDailyReport: f.services.dailyReport,
+        ...(live
+          ? { preparationOwner: { operationRunId: 'owned', signal } }
+          : {}),
+      }).tools.find(candidate => candidate.id === 'local-generated-artifacts')!;
+    expect(tool(false).parseInput(input)).toBeUndefined();
+    const live = tool(true);
+    expect(live.parseInput(input)).toEqual(input);
+    expect(live.parseInput({ ...input, cursor: 'invalid' })).toBeUndefined();
+    const lookup = jest.spyOn(f.services.dailyReport, 'lookup');
+    const request = {
+      operationRunId: 'owned',
+      operationKey: 'daily-overview',
+      input,
+      signal,
+      resultLimit: 1,
+      maxPayloadBytes: 4096,
+      allowedScope: { sourceKinds: ['generated_artifact' as const] },
+    };
+    const get = async () => {
+      const result = await live.search(request);
+      if ('status' in result)
+        throw new Error('Expected the bounded exact catalog result.');
+      return result.items;
+    };
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('overview-artifact-daily-report-create'),
+      ).toBeEnabled(),
+    );
+    lookup.mockClear();
+    await live.search({
+      ...request,
+      allowedScope: { sourceKinds: ['personal_record'] },
+    });
+    await live.search({ ...request, operationRunId: 'other' });
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await get()).toEqual([]);
+    expect(f.generate).not.toHaveBeenCalled();
+    await fireEvent.press(
+      screen.getByTestId('overview-artifact-daily-report-create'),
+    );
+    await screen.findByTestId('overview-artifact-daily-report-body');
+    const before = await f.reportStorage.lookup(identity);
+    if (before.status !== 'saved') throw new Error('No protected daily head.');
+    const modelCalls = f.generate.mock.calls.length;
+    expect(modelCalls).toBeGreaterThan(0);
+    const items = await get();
+    expect(items).toHaveLength(1);
+    const item = items[0]!;
+    expect(f.registry.resolve(item)).toMatchObject({
+      sourceId: before.runId,
+      locator: { type: 'daily_report', view: 'overview_daily_report' },
+    });
+    expect(item.content).toContain(before.report.observations[0]!.text);
+    expect(item.content).not.toContain(reportObservation.id);
+    expect(JSON.parse(item.content).sections[0].supportingSources).toEqual([]);
+    expect(f.generate).toHaveBeenCalledTimes(modelCalls);
+    const captured = await captureConversationSources(
+      items,
+      f.registry,
+      signal,
+    );
+    expect(captured.sources).toHaveLength(1);
+    expect(captured.sources[0]).toMatchObject({
+      kind: 'generated_summary',
+      id: before.runId,
+    });
+    // Yesterday's report remains saved, but this exact view cannot substitute it.
+    todaySpy.mockReturnValue(createDailyReportIdentity('2035-01-02', 'UTC'));
+    expect(await get()).toEqual([]);
+    expect((await f.reportStorage.lookup(identity)).status).toBe('saved');
+    todaySpy.mockReturnValue(identity);
+    generation = null;
+    await act(async () => {
+      for (const listener of listeners)
+        listener({ kind: 'protectedData', available: false });
+    });
+    expect(await f.registry.revalidateEvidence(items, signal)).toBe(false);
+    expect(await get()).toEqual([]);
+    expect(
+      screen.queryByTestId('overview-artifact-daily-report-body'),
+    ).toBeNull();
+    generation = '00000000-0000-4000-8000-000000000002';
+    expect(await f.registry.revalidateEvidence(items, signal)).toBe(false);
+    await act(async () => {
+      await f.repository.delete('health_observation', reportObservation.id);
+      notifyLocalSourceDeleted('local', new Set([reportObservation.id]));
+    });
+    expect(await get()).toEqual([]);
+  } finally {
+    await view.unmount();
+    f.close();
+    todaySpy.mockRestore();
+    AppState.currentState = savedPhase;
+    NativeModules.ConversationExecutionModule = savedNative;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
