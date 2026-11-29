@@ -53,7 +53,7 @@ index 23505cd4b6b5ffe0973f617fd9acc9728480c32d..8773a336ec924af73ba3eb3dd4cba4de
  
    bool isConsuming = true;
 diff --git a/cpp/OPDatabase.cpp b/cpp/OPDatabase.cpp
-index 23da58e..23081cd 100644
+index 23da58e..0932a6b 100644
 --- a/cpp/OPDatabase.cpp
 +++ b/cpp/OPDatabase.cpp
 @@ -1,4 +1,8 @@
@@ -99,7 +99,21 @@ index 23da58e..23081cd 100644
  
      if (delete_db_name.empty()) {
        throw std::runtime_error("[op-sqlite][delete] delete() is not supported "
-@@ -500,15 +513,27 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -430,7 +443,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+                                               : std::vector<JSVariant>();
+ 
+     return promisify(
+-        rt, thread_pool,
++        rt, thread_pool, invoker, alive,
+         [this, query, params]() {
+           std::vector<std::vector<JSVariant>> results;
+ #ifdef OP_SQLITE_USE_LIBSQL
+@@ -496,19 +509,31 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+                                         : std::vector<JSVariant>();
+ 
+     return promisify(
+-        rt, thread_pool,
++        rt, thread_pool, invoker, alive,
          [this, query, params]() {
  #ifdef OP_SQLITE_USE_LIBSQL
            auto status = opsqlite_libsql_execute(db, query, &params);
@@ -129,6 +143,42 @@ index 23da58e..23081cd 100644
    }));
  
    js_object.setProperty(rt, "executeWithHostObjects", HFN(this) {
+@@ -520,7 +545,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+                                         : std::vector<JSVariant>();
+ 
+     return promisify(
+-        rt, thread_pool,
++        rt, thread_pool, invoker, alive,
+         [this, query, params]() {
+           std::vector<DumbHostObject> results;
+           std::shared_ptr<std::vector<SmartHostObject>> metadata =
+@@ -568,7 +593,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+     to_batch_arguments(rt, batchParams, &commands);
+ 
+     return promisify(
+-        rt, thread_pool,
++        rt, thread_pool, invoker, alive,
+         [this, commands]() {
+ #ifdef OP_SQLITE_USE_LIBSQL
+           auto batchResult = opsqlite_libsql_execute_batch(db, &commands);
+@@ -629,7 +654,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+     const std::string sqlFileName = args[0].asString(rt).utf8(rt);
+ 
+     return promisify(
+-        rt, thread_pool,
++        rt, thread_pool, invoker, alive,
+         [this, sqlFileName]() { return import_sql_file(db, sqlFileName); },
+         [](jsi::Runtime &rt, std::any prev) {
+           auto result = std::any_cast<BatchResult>(std::move(prev));
+@@ -781,7 +806,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+ #endif
+     auto preparedStatementHostObject =
+         std::make_shared<PreparedStatementHostObject>(db, statement,
+-                                                      thread_pool);
++                                                      thread_pool, invoker, alive);
+ 
+     return jsi::Object::createFromHostObject(rt, preparedStatementHostObject);
+   }));
 @@ -850,6 +875,9 @@ void OPDatabase::invalidate() {
  
    // Drain in-flight thread pool work before closing the db handle.
