@@ -14,10 +14,18 @@ import {
   setupOwnedSentPhotoStageRecovery,
 } from '../ownedSentPhotoStageRecovery';
 
-const fs = require('node:fs') as typeof import('node:fs');
-const { join } = require('node:path') as typeof import('node:path');
-const { tmpdir } = require('node:os') as typeof import('node:os');
-const exactBytes = Buffer.from(syntheticDirectJPEG, 'base64');
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import {
+  photoFixtureFiles as fs,
+  photoFixtureBytes,
+} from '../testSupport/ownedPhotoFixtureFiles';
+
+const exactBytes = photoFixtureBytes(syntheticDirectJPEG);
 const current = () => true;
 const fileId = '26600000-0000-4000-8000-000000000001';
 const replyId = 'photo-reply:' + 'b'.repeat(32);
@@ -34,7 +42,7 @@ const reply = {
 };
 
 async function fixture() {
-  const directory = fs.mkdtempSync(join(tmpdir(), 'photo-reserved-'));
+  const directory = mkdtempSync(join(tmpdir(), 'photo-reserved-'));
   const dbPath = join(directory, 'photo.sqlite');
   const primary = openSqliteTestDatabase(dbPath);
   await runMigrations(primary.database);
@@ -124,7 +132,7 @@ test.each(['replayed adoption', 'commit settled before throw'] as const)(
     } finally {
       other.close();
       f.primary.close();
-      fs.rmSync(f.directory, { recursive: true, force: true });
+      rmSync(f.directory, { recursive: true, force: true });
     }
   },
 );
@@ -217,6 +225,6 @@ test('a rejected stage can be cleaned only through exact retired quarantine acro
   } finally {
     other.close();
     f.primary.close();
-    fs.rmSync(f.directory, { recursive: true, force: true });
+    rmSync(f.directory, { recursive: true, force: true });
   }
 });

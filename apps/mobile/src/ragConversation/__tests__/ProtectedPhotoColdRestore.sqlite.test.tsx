@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, AccessibilityInfo } from 'react-native';
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { photoFixtureFiles } from '../../storage/testSupport/ownedPhotoFixtureFiles';
 import {
   join,
   mkdtempSync,
@@ -150,7 +150,7 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
       // This test connects the checked renderer to the SQL port. The native
       // authority and file-seal tests exercise the actual writer separately.
       if (mode === 'complete') {
-        writeFileSync(media, syntheticDirectJPEG);
+        photoFixtureFiles.writeFileSync(media, syntheticDirectJPEG);
         const inserted = await entry.database.execute(
           'INSERT INTO conversation_direct_photo_media(reply_id, file_id) SELECT id, ? FROM conversation_direct_photo_replies WHERE id = ? AND authored_caption = ?',
           [fileId, id, caption],
@@ -169,7 +169,7 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
       ).readSessionPresentationMany('selected', 0, [id]);
       const rows = savedHistoryTranscript(
         stored.flatMap(row =>
-          row?.directPhoto && row.answer
+          row?.status === 'complete' && row.directPhoto && row.answer
             ? [
                 {
                   questionId: -1,
@@ -191,7 +191,9 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
       const lease = { sessionId: 'selected', version: 0, generation };
       const stop = new AbortController();
       const borrow = jest.fn(async ({ fileId: address }: { fileId: string }) =>
-        address === fileId ? readFileSync(media, 'utf8') : undefined,
+        address === fileId
+          ? photoFixtureFiles.readFileSync(media, 'utf8')
+          : undefined,
       );
       const owner = createProtectedColdPhotoDisplay({
         database,
@@ -218,7 +220,7 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
         await act(() => stop.abort());
         expect(screen.queryByTestId(imageID)).toBeNull();
         expect(screen.getByText(caption)).toBeVisible();
-        unlinkSync(media);
+        photoFixtureFiles.unlinkSync(media);
       } else {
         expect(screen.queryByTestId(imageID)).toBeNull();
         expect(borrow).not.toHaveBeenCalled();
