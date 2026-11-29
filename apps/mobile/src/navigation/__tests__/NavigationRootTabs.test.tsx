@@ -22,7 +22,7 @@ function FallbackSurface({
   return <View testID={testID}>{children}</View>;
 }
 
-test('renders four tabs and routes the selected destination', async () => {
+test('renders three tabs and routes the selected destination', async () => {
   const controller = createNavigationController<'home' | 'records'>('home');
   const root = controller.getSnapshot().currentRoute;
   controller.registerLeaveGuard(root.key, async () => true);
@@ -37,7 +37,7 @@ test('renders four tabs and routes the selected destination', async () => {
     />,
   );
 
-  for (const tab of ['conversation', 'overview', 'records', 'settings']) {
+  for (const tab of ['overview', 'records', 'settings']) {
     expect(screen.getByTestId(`navigation-tab-${tab}`)).toBeVisible();
   }
   expect(
@@ -64,9 +64,7 @@ test('renders four tabs and routes the selected destination', async () => {
   expect(
     screen.getByTestId('navigation-tab-overview').props.accessibilityLabel,
   ).toBe('한눈에 탭');
-  expect(
-    screen.getByText('🗨︎', { includeHiddenElements: true }),
-  ).toHaveTextContent('🗨︎');
+  expect(screen.queryByTestId('navigation-tab-conversation')).toBeNull();
   expect(screen.queryByText('✧')).toBeNull();
   expect(screen.queryByText('⌂')).toBeNull();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
