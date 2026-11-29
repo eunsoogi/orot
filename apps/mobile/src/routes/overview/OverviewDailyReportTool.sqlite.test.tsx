@@ -14,6 +14,7 @@ import { reportObservation } from '../../aiFeatures/integration/testSupport/dail
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   dailyArtifactFixture,
@@ -78,6 +79,7 @@ test('the ordinary generated catalog selects the exact mounted Daily Report, nev
         researchInputs: createResearchInputTracker(f.registry),
         publicSearchSucceeded: false,
         overviewDailyReport: f.services.dailyReport,
+        captureOverviewDailyReportProtection,
         ...(live
           ? { preparationOwner: { operationRunId: 'owned', signal } }
           : {}),

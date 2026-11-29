@@ -1,6 +1,7 @@
 import {
   withOverviewDailyReportView,
   type OverviewDailyReportLookup,
+  type CaptureOverviewDailyReportProtection,
 } from './overviewDailyReportView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import {
@@ -54,6 +55,7 @@ export function createConversationToolBundle(input: {
   readonly selected?: ReturnType<typeof requireSelectedAi>;
   readonly protectedDataAvailable?: ProtectedConversationToolRead;
   readonly overviewDailyReport?: OverviewDailyReportLookup;
+  readonly captureOverviewDailyReportProtection?: CaptureOverviewDailyReportProtection;
   readonly artifactPaging?: unknown;
   readonly researchPaging?: { snapshot: unknown; operationRunId: string };
 }) {
@@ -81,6 +83,7 @@ export function createConversationToolBundle(input: {
         ...generated.tools.map(tool =>
           preparationOwner &&
           input.overviewDailyReport &&
+          input.captureOverviewDailyReportProtection &&
           !input.literatureOnly &&
           input.observer?.inputOrigin === 'composer' &&
           !input.observer.expectedVoiceSelection &&
@@ -90,6 +93,7 @@ export function createConversationToolBundle(input: {
                 data: input.data,
                 registry: input.registry,
                 feature: input.overviewDailyReport,
+                captureProtection: input.captureOverviewDailyReportProtection,
                 owner: preparationOwner,
                 modelCurrent: () =>
                   input.observer?.expectedConversationModel?.isCurrent?.() !==

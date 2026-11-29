@@ -8,8 +8,6 @@ import {
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
-import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { readOverviewDailyReport } from '../routes/overview/readOverviewDailyReport';
 import type { ConversationToolPreparationOwner } from './conversationTypedReadContribution';
 
@@ -17,6 +15,10 @@ export type OverviewDailyReportLookup = Pick<
   NonNullable<AiFeatureServices['dailyReport']>,
   'lookup'
 >;
+export type CaptureOverviewDailyReportProtection = () => {
+  isActive(): boolean;
+  protectedDataAvailable(): Promise<boolean>;
+} | null;
 const view = 'overview_daily_report';
 
 /** Add only today's protected settled Daily Report to the existing generated
@@ -28,8 +30,17 @@ export function withOverviewDailyReportView(input: {
   feature: OverviewDailyReportLookup;
   owner: ConversationToolPreparationOwner;
   modelCurrent(): boolean;
+  captureProtection: CaptureOverviewDailyReportProtection;
 }): EvidenceSearchTool {
-  const { base, data, registry, feature, owner, modelCurrent } = input;
+  const {
+    base,
+    data,
+    registry,
+    feature,
+    owner,
+    modelCurrent,
+    captureProtection,
+  } = input;
   const discover = data.summaryArtifactDiscovery;
   const properties = base.inputSchema.properties;
   if (
@@ -104,15 +115,13 @@ export function withOverviewDailyReportView(input: {
             request.maxPayloadBytes < 2048))
       )
         return batch([]);
-      const native = bindLocalEncounterProtection(
-        conversationExecutionNative(),
-      );
+      const native = captureProtection();
       const identity = todayIdentity();
       if (!native || !identity) return batch([]);
       const current = (signal: AbortSignal) =>
         owns() &&
         !signal.aborted &&
-        native.currentPhase?.() === 'active' &&
+        native.isActive() &&
         todayIdentity()?.key === identity.key;
       const confirmed = async (signal: AbortSignal) =>
         current(signal) &&
