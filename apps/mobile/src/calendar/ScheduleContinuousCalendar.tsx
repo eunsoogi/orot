@@ -4,7 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentRef,
+  type ReactNode,
 } from 'react';
 import {
   StyleSheet,
@@ -13,21 +13,22 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import type { Appointment } from '@orot/storage';
-import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
-import { CalendarWeekdayHeader } from './CalendarMonthHeader';
-import { ScheduleMonthGrid } from './ScheduleMonthGrid';
+import {
+  navigationPhysicalRightLayout,
+  useNavigationEdgeVerticalScroll,
+} from '../navigation/navigationEdgeScroll';
+import { useNavigationRightScrollEdge } from '../navigation/navigationScrollEdge';
+import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
+import { ScheduleContinuousWeek } from './ScheduleCalendarRows';
+import {
+  SchedulePinnedMaterial,
+  useSchedulePinnedViewport,
+  useScheduleInitialOffset,
+} from './SchedulePinnedMaterial';
 import { useScheduleWeekPinch } from './useScheduleWeekPinch';
 import { useScheduleVisibleEvents } from './useScheduleVisibleEvents';
-import {
-  calendarEventDayRange,
-  formatCalendarMonth,
-  type CalendarQueryWindow,
-} from './calendarMonth';
-import {
-  calendarOccurrenceKey,
-  projectCalendarMonthEvents,
-} from './calendarMonthEvents';
+import type { CalendarQueryWindow } from './calendarMonth';
+import { projectScheduleContinuousEvents } from './scheduleContinuousEvents';
 import type {
   CalendarAccessState,
   CalendarEvent,
@@ -36,7 +37,6 @@ import type {
 import {
   SCHEDULE_WEEK_COUNT,
   scheduleWeekAtOffset,
-  scheduleWeekDays,
   scheduleWeekIndex,
   scheduleWeekMonth,
   scheduleTodayKey,
@@ -53,6 +53,8 @@ interface Props {
   readonly selectEvent: (event: CalendarEvent) => void;
   readonly rangeBridge: Partial<CalendarRangeBridge>;
   readonly coverage: CalendarQueryWindow | null;
+  readonly trailingGutter?: number;
+  readonly pinnedHeading?: ReactNode;
 }
 
 const getItem = (_data: number, index: number) => index;
@@ -69,36 +71,56 @@ export function ScheduleContinuousCalendar({
   selectEvent,
   rangeBridge,
   coverage,
+  trailingGutter = 0,
+  pinnedHeading,
 }: Props) {
+  const { paddingBottom } = useNavigationContentInset();
+  const edge = useNavigationEdgeVerticalScroll();
+  const { right } = useNavigationRightScrollEdge();
+  // Lend the rail and route gutter to the scroll thumb, not to the seven columns.
+  const outerLane = edge.scrollViewStyle
+    ? navigationPhysicalRightLayout(
+        right + trailingGutter,
+        right + trailingGutter,
+      )
+    : undefined;
   const today = scheduleTodayKey();
   const { fontScale, width } = useWindowDimensions();
   const caption = Math.ceil(44 * Math.max(1, fontScale));
   const initial = useRef(scheduleWeekIndex(today)).current;
   const list = useRef<InstanceType<typeof VirtualizedList>>(null);
-  const viewport = useRef<ComponentRef<typeof View>>(null);
-  const top = useRef(0);
+  const geometry = useSchedulePinnedViewport();
+  const nativeOffset = useScheduleInitialOffset(initial, fontScale, caption);
   const offset = useRef<number | null>(null);
   const entryPositionSettled = useRef(false);
   const keepViewport = () => {
     entryPositionSettled.current = true;
+    nativeOffset.cancel();
   };
   const [visibleWeek, setVisibleWeek] = useState(initial);
   const [focusedDate, setFocusedDate] = useState(today);
-  const scroll = useCallback((value: number) => {
-    offset.current = value;
-    list.current?.scrollToOffset({ offset: value, animated: false });
-  }, []);
+  const scroll = useCallback(
+    (value: number, pinchHeight?: number) => {
+      offset.current = value;
+      nativeOffset.update(value);
+      list.current?.scrollToOffset({ offset: value, animated: false });
+      if (pinchHeight !== undefined)
+        setVisibleWeek(scheduleWeekAtOffset(value, pinchHeight, caption));
+    },
+    [caption, nativeOffset],
+  );
   const defaultHeight = useRef(92);
   const readOffset = () =>
     offset.current ??
     scheduleWeekOffset(initial, defaultHeight.current, caption);
-  const { density, height, pinching, responders } = useScheduleWeekPinch({
-    fontScale,
-    caption,
-    scroll,
-    currentOffset: readOffset,
-    viewportTop: () => top.current,
-  });
+  const { density, height, pinching, isPinching, responders } =
+    useScheduleWeekPinch({
+      fontScale,
+      caption,
+      scroll,
+      currentOffset: readOffset,
+      viewportTop: geometry.viewportTop,
+    });
   defaultHeight.current = height;
   const ranged = useScheduleVisibleEvents(
     rangeBridge,
@@ -107,21 +129,7 @@ export function ScheduleContinuousCalendar({
     coverage,
   );
   const items = useMemo(
-    () =>
-      projectCalendarMonthEvents(
-        [
-          ...new Map(
-            [...ranged, ...events].map(event => [
-              calendarOccurrenceKey(event),
-              event,
-            ]),
-          ).values(),
-        ],
-        linkedAppointment,
-      ).flatMap(item => {
-        const range = calendarEventDayRange(item.event);
-        return range ? [{ ...item, ...range }] : [];
-      }),
+    () => projectScheduleContinuousEvents(ranged, events, linkedAppointment),
     [events, linkedAppointment, ranged],
   );
   const eventsForDay = useCallback(
@@ -133,9 +141,10 @@ export function ScheduleContinuousCalendar({
     (_data: unknown, index: number) => ({
       index,
       length: height + (scheduleWeekMonth(index) ? caption : 0),
-      offset: scheduleWeekOffset(index, height, caption),
+      offset:
+        geometry.headerHeight + scheduleWeekOffset(index, height, caption),
     }),
-    [height, caption],
+    [geometry.headerHeight, height, caption],
   );
 
   useEffect(() => {
@@ -149,29 +158,19 @@ export function ScheduleContinuousCalendar({
     setVisibleWeek(index);
     scroll(scheduleWeekOffset(index, height, caption));
   }, [candidatesLoaded, items, caption, height, scroll]);
-  const visible = scheduleVisibleWeekMonth(visibleWeek);
   return (
     <View style={styles.fill} testID="schedule-continuous-calendar">
-      <Text
-        style={styles.month}
-        accessibilityRole="header"
-        testID="calendar-month-title"
-      >
-        {formatCalendarMonth(visible.year, visible.month)}
-      </Text>
-      <CalendarWeekdayHeader />
+      <SchedulePinnedMaterial
+        heading={pinnedHeading}
+        visible={scheduleVisibleWeekMonth(visibleWeek)}
+        onLayout={geometry.onHeaderLayout}
+      />
       <View
-        ref={viewport}
+        ref={geometry.viewport}
         collapsable={false}
         style={styles.fill}
         testID="schedule-week-viewport"
-        onLayout={() =>
-          viewport.current?.measure(
-            (_x, _y, _width, _height, _pageX, pageY) => {
-              top.current = pageY;
-            },
-          )
-        }
+        onLayout={geometry.onViewportLayout}
         {...responders}
         onTouchStart={keepViewport}
       >
@@ -184,49 +183,49 @@ export function ScheduleContinuousCalendar({
           keyExtractor={keyExtractor}
           getItemLayout={getItemLayout}
           initialScrollIndex={initial}
+          contentOffset={nativeOffset.position}
           windowSize={7}
           contentInsetAdjustmentBehavior="never"
+          style={outerLane?.scrollViewStyle}
+          contentContainerStyle={[
+            outerLane?.contentStyle,
+            { paddingTop: geometry.headerHeight, paddingBottom },
+          ]}
+          onContentSizeChange={(_width, contentHeight) =>
+            nativeOffset.apply(geometry.headerHeight, contentHeight, scroll)
+          }
+          {...edge.indicatorProps}
           scrollEnabled={!pinching}
           scrollEventThrottle={16}
           onScrollBeginDrag={keepViewport}
           onScroll={e => {
+            // Native callbacks from queued compensation commands do not own
+            // the label, offset or range query while the fingers own layout.
             const y = e.nativeEvent.contentOffset.y;
-            if (!pinching) offset.current = y;
+            if (isPinching() || (nativeOffset.waiting() && y === 0)) return;
+            offset.current = y;
             setVisibleWeek(scheduleWeekAtOffset(y, height, caption));
           }}
-          renderItem={({ item: index }) => {
-            const month = scheduleWeekMonth(index);
-            return (
-              <View>
-                {month ? (
-                  <Text
-                    accessibilityRole="header"
-                    style={[styles.marker, { height: caption }]}
-                  >
-                    {formatCalendarMonth(month.year, month.month)}
-                  </Text>
-                ) : null}
-                <ScheduleMonthGrid
-                  width={width}
-                  largeText={fontScale > 1.5}
-                  days={scheduleWeekDays(index)}
-                  eventsForDay={eventsForDay}
-                  focusDate={date => {
-                    keepViewport();
-                    setFocusedDate(date);
-                  }}
-                  focusedDate={focusedDate}
-                  todayDate={today}
-                  selectedEvent={selectedEvent}
-                  selectionDisabled={selectionDisabled}
-                  selectEvent={selectEvent}
-                  density={density}
-                  weekHeight={height}
-                  gridTestID={`schedule-week-${index}`}
-                />
-              </View>
-            );
-          }}
+          renderItem={({ item: index }) => (
+            <ScheduleContinuousWeek
+              index={index}
+              caption={caption}
+              width={width}
+              largeText={fontScale > 1.5}
+              eventsForDay={eventsForDay}
+              focusDate={date => {
+                keepViewport();
+                setFocusedDate(date);
+              }}
+              focusedDate={focusedDate}
+              todayDate={today}
+              selectedEvent={selectedEvent}
+              selectionDisabled={selectionDisabled}
+              selectEvent={selectEvent}
+              density={density}
+              weekHeight={height}
+            />
+          )}
         />
       </View>
     </View>
@@ -234,17 +233,4 @@ export function ScheduleContinuousCalendar({
 }
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
-  month: {
-    fontSize: 23,
-    fontWeight: '700',
-    color: appColors.text,
-    marginBottom: 6,
-  },
-  marker: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: appColors.text,
-    textAlignVertical: 'center',
-    paddingTop: 10,
-  },
 });

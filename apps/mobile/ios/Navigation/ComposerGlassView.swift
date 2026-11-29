@@ -5,6 +5,12 @@ import UIKit
 /// It never consumes touches or becomes an accessibility element.
 final class ComposerGlassSurfaceView: UIVisualEffectView {
     private let maximumCornerRadius: CGFloat?
+    @objc var rectangularMaterial = false {
+        didSet {
+            updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
+            setNeedsLayout()
+        }
+    }
 
     init(maximumCornerRadius: CGFloat? = 28) {
         self.maximumCornerRadius = maximumCornerRadius
@@ -27,7 +33,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     override func layoutSubviews() {
         super.layoutSubviews()
         // Multiline input grows vertically while keeping the same rounded capsule ends.
-        layer.cornerRadius = min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
+        layer.cornerRadius = rectangularMaterial ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
     }
 
     deinit {
@@ -43,7 +49,10 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         }
 
         backgroundColor = .clear
-        if #available(iOS 26.0, *) {
+        if rectangularMaterial {
+            // A pinned full-width header needs continuous system blur, not a floating capsule.
+            effect = UIBlurEffect(style: .systemMaterial)
+        } else if #available(iOS 26.0, *) {
             effect = UIGlassEffect(style: .regular)
         } else {
             effect = UIBlurEffect(style: .systemMaterial)

@@ -7,18 +7,22 @@ import {
 } from 'react-native';
 import { appColors } from './appColors';
 
+type GlassProps = ViewProps & { readonly rectangularMaterial?: boolean };
+
 const NativeGlass =
   Platform.OS === 'ios'
-    ? requireNativeComponent<ViewProps>('ComposerGlassView')
+    ? requireNativeComponent<GlassProps>('ComposerGlassView')
     : null;
 
 /** Wraps the existing UIKit Glass surface without taking over its host’s touch or accessibility handling. */
 export function NativeGlassBackdrop({
   testID,
-}: { readonly testID?: string } = {}) {
+  rectangularMaterial,
+}: GlassProps = {}) {
   return NativeGlass ? (
     <NativeGlass
       testID={testID}
+      rectangularMaterial={rectangularMaterial}
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
     />

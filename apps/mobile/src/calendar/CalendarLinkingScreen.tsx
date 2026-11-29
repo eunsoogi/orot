@@ -56,6 +56,7 @@ export default function CalendarLinkingScreen({
   onOpenRecording,
 }: CalendarLinkingScreenProps) {
   const navigationInset = useNavigationContentInset();
+  const viewportInset = { ...navigationInset, paddingBottom: 0 };
   const edge = useNavigationEdgeVerticalScroll({
     ownerWidth: adaptiveScheduleLayout && !embeddedInHubScroll ? undefined : 0,
     trailingPadding: 20,
@@ -64,12 +65,11 @@ export default function CalendarLinkingScreen({
   const queryWindow: CalendarQueryWindow | null = calendarSync.query
     ? calendarQueryWindowFromCoverage(calendarSync.query)
     : null;
-  const selectedEventIdentifier =
-    calendar.selectedEvent?.calendarEventIdentifier ?? null;
   const lastNotice = useRef('');
   const hasUnsavedSelection = useCalendarNavigationLeaveState({
     saving: calendar.saving,
-    selectedEventIdentifier,
+    selectedEventIdentifier:
+      calendar.selectedEvent?.calendarEventIdentifier ?? null,
     notice: calendar.notice,
   });
   const selectionSummary = (
@@ -79,22 +79,7 @@ export default function CalendarLinkingScreen({
       flat={flatSchedulePresentation}
     />
   );
-
-  const calendarMonth = continuousSchedule ? (
-    <ScheduleContinuousCalendar
-      access={calendar.access}
-      candidatesLoaded={
-        calendar.hasLoadedCandidates && !calendar.loadingAppointments
-      }
-      events={calendar.events}
-      linkedAppointment={calendar.nextVisitAppointment}
-      selectedEvent={calendar.selectedEvent}
-      selectionDisabled={calendar.saving}
-      selectEvent={calendar.selectEvent}
-      rangeBridge={bridge}
-      coverage={queryWindow}
-    />
-  ) : (
+  const month = (
     <CalendarMonthView
       flat={flatSchedulePresentation}
       appointmentsLoading={calendar.loadingAppointments}
@@ -109,7 +94,6 @@ export default function CalendarLinkingScreen({
     />
   );
   useEffect(() => {
-    // Candidate events stay local until confirmation persists them as appointments.
     if (
       calendar.notice === t('calendar.confirmed') &&
       lastNotice.current !== calendar.notice
@@ -118,8 +102,7 @@ export default function CalendarLinkingScreen({
     }
     lastNotice.current = calendar.notice;
   }, [calendar.notice, onAppointmentsChanged]);
-
-  const content = (
+  const headingAndStatus = (
     <>
       <CalendarLinkingHeading
         heading={heading}
@@ -168,18 +151,39 @@ export default function CalendarLinkingScreen({
       {calendar.notice ? (
         <Text accessibilityLiveRegion="polite">{calendar.notice}</Text>
       ) : null}
-
+    </>
+  );
+  const content = (
+    <>
+      {!continuousSchedule && headingAndStatus}
       {continuousSchedule ? (
         <>
-          {calendarMonth}
-          {selectionSummary}
+          <ScheduleContinuousCalendar
+            pinnedHeading={headingAndStatus}
+            access={calendar.access}
+            candidatesLoaded={
+              calendar.hasLoadedCandidates && !calendar.loadingAppointments
+            }
+            events={calendar.events}
+            linkedAppointment={calendar.nextVisitAppointment}
+            selectedEvent={calendar.selectedEvent}
+            selectionDisabled={calendar.saving}
+            selectEvent={calendar.selectEvent}
+            rangeBridge={bridge}
+            coverage={queryWindow}
+            trailingGutter={navigationInset.paddingRight ?? 20}
+          />
+          {calendar.selectedEvent && (
+            <View style={{ paddingBottom: navigationInset.paddingBottom }}>
+              {selectionSummary}
+            </View>
+          )}
         </>
       ) : adaptiveScheduleLayout ? (
-        // Keep selection in the hook while both sections share one measured region.
         <AdaptiveColumns
           primary={
             <View style={styles.pageSections}>
-              {calendarMonth}
+              {month}
               {selectionSummary}
             </View>
           }
@@ -189,12 +193,11 @@ export default function CalendarLinkingScreen({
       ) : (
         <>
           {selectionSummary}
-          {calendarMonth}
+          {month}
         </>
       )}
     </>
   );
-  // The continuous Schedule owns one virtualized scroll surface inside the route.
   if (continuousSchedule)
     return (
       <View
@@ -202,13 +205,13 @@ export default function CalendarLinkingScreen({
           styles.screen,
           styles.container,
           styles.flatContainer,
-          navigationInset,
+          viewportInset,
         ]}
+        testID="schedule-continuous-route"
       >
         {content}
       </View>
     );
-  // Legacy linking can stay inside the host scroll without introducing another owner.
   if (embeddedInHubScroll)
     return (
       <View
