@@ -10,6 +10,21 @@ enum ScheduleTimelineCalendar {
         return result
     }()
 
+    /// An iPhone's primary language is independent of its Region setting and
+    /// of this bundle's supported localizations. Share the same tag with React.
+    static let displayLanguage = Locale.preferredLanguages.first?.replacingOccurrences(of: "_", with: "-") ?? "ko"
+
+    /// The native scrolling captions and data-free civil labels use the same
+    /// iPhone language; calendar arithmetic stays Gregorian/UTC, independent of Region.
+    static func displayDateFormatter(includeDay: Bool) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: displayLanguage)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate(includeDay ? "yyyyMMMMd" : "yyyyMMMM")
+        return formatter
+    }
+
     static let origin = calendar.date(from: DateComponents(year: 1600, month: 12, day: 31))!
     private static let baseMonth = 1600 * 12 + 12
 
