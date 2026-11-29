@@ -11,9 +11,15 @@ import { t } from '../../i18n';
 export function PersonalSourceSheet({
   children,
   close,
+  visible = true,
+  onDismiss,
+  testID = 'conversation-personal-source-sheet',
 }: {
   readonly children: ReactNode;
   readonly close: () => void;
+  readonly visible?: boolean;
+  readonly onDismiss?: () => void;
+  readonly testID?: string;
 }) {
   const closing = useRef(false);
   const dismiss = () => {
@@ -23,11 +29,12 @@ export function PersonalSourceSheet({
   };
   return (
     <NavigationModal
-      visible
+      visible={visible}
       presentationStyle="pageSheet"
       allowSwipeDismissal
       onRequestClose={dismiss}
-      testID="conversation-personal-source-sheet"
+      onDismiss={onDismiss}
+      testID={testID}
     >
       <View style={styles.shell} accessibilityViewIsModal>
         <View>

@@ -4,6 +4,7 @@ import { ArchivedConversationVisitQuestions } from '../../ragConversation/Archiv
 import { ResolveArchivedCitationContext } from '../../ragConversation/useArchivedCitationOpen';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { DailyReportSourceResolverContext } from './DailyReportSourceLinks';
+import { DailyReportSourceSheetScopeProvider } from './DailyReportSourceSheetScope';
 import { DailyReportFlowScreen } from './DailyReportFlowScreen';
 import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
 import { ConversationReportTask } from './ConversationReportTask';
@@ -194,7 +195,9 @@ export function AiFeatureFlowScreen({
       <ResolveArchivedCitationContext.Provider
         value={services.resolveArchivedCitation}
       >
-        {conversationScreen}
+        <DailyReportSourceSheetScopeProvider owner={isEntryCurrent}>
+          {conversationScreen}
+        </DailyReportSourceSheetScopeProvider>
       </ResolveArchivedCitationContext.Provider>
     </DailyReportSourceResolverContext.Provider>
   );
