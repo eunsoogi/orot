@@ -47,7 +47,10 @@ export function MedicalDocumentSourceLibrary({
           {t('medicalDocument.source.emptyList')}
         </Text>
       ) : documents.length > 0 ? (
-        <MaterialLibraryRows testID="medical-document-catalog-rows">
+        <MaterialLibraryRows
+          rowOwnedPaint
+          testID="medical-document-catalog-rows"
+        >
           {documents.map((document, index) => {
             const title =
               document.title ?? t('medicalDocument.source.untitled');

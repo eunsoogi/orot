@@ -2,12 +2,11 @@ import { Pressable, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
-import { RecordingLibraryRowFace } from './RecordingLibraryRowFace';
+import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { TrailingSwipeAction } from '../layout/TrailingSwipeAction';
-import { swipeActionIconTileLaneWidth } from '../layout/SwipeActionIconTiles';
-import { RecordingSwipeActionTiles } from './RecordingSwipeActionTiles';
+import type { SwipeActionIconTile } from '../layout/SwipeActionIconTiles';
 import { formatRecordedAt } from './formatRecordedAt';
 import { formatRecordingDuration } from './recordingTypes';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
@@ -85,124 +84,141 @@ export default function RecordingLibrarySummaryRow({
   const review = reviewLabel(summary);
   const deleteLabel = t('recording.library.delete');
 
+  const swipeID = `recording-library-item-${source.id}`;
+  const faceID = `recording-row-content-${source.id}`;
+  const laneID = `recording-delete-slot-${source.id}`;
+  const swipeProps = { disabled, revealed, onRevealedChange, testID: swipeID };
+  const content = (
+    <>
+      <GlassIconButton
+        accessibilityRole="button"
+        accessibilityLabel={t('recording.library.playAudio')}
+        accessibilityHint={t('recording.library.playAudioHint')}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPlay}
+        style={styles.listPlaybackButton}
+        testID={`recording-playback-list-button-${source.id}`}
+        symbolName="play.fill"
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[title, recordedAt, duration, review]
+          .filter(Boolean)
+          .join(', ')}
+        accessibilityHint={t('recording.library.openDetailsHint')}
+        accessibilityState={{ disabled }}
+        accessibilityActions={
+          disabled
+            ? undefined
+            : [
+                ...(onShare
+                  ? [{ name: 'share', label: t('recording.library.share') }]
+                  : []),
+                { name: 'delete', label: deleteLabel },
+              ]
+        }
+        onAccessibilityAction={event => {
+          if (
+            !disabled &&
+            (event.nativeEvent.actionName === 'delete' ||
+              (onShare && event.nativeEvent.actionName === 'share'))
+          )
+            onRevealedChange(true);
+        }}
+        disabled={disabled}
+        onPress={onOpen}
+        style={styles.summaryAction}
+        testID={`recording-details-${source.id}`}
+      >
+        <View style={styles.summaryText}>
+          <Text style={styles.summaryTitle}>{title}</Text>
+          <Text style={styles.copy} testID={`recording-row-date-${source.id}`}>
+            {recordedAt}
+          </Text>
+          <Text
+            style={styles.copy}
+            testID={`recording-row-duration-${source.id}`}
+          >
+            {duration}
+          </Text>
+          {review ? (
+            <View style={reviewStyle(summary)}>
+              <Text style={reviewTextStyle(summary)}>{review}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View testID={`recording-row-chevron-${source.id}`} accessible={false}>
+          <AppSymbol
+            name="chevron.right"
+            size={16}
+            color={appColors.secondary}
+          />
+        </View>
+      </Pressable>
+    </>
+  );
+
+  if (materialRow) {
+    const deleteTile: SwipeActionIconTile = {
+      label: deleteLabel,
+      symbol: 'trash',
+      tone: 'destructive',
+      onPress: onDelete,
+      testID: `recording-delete-${source.id}`,
+    };
+    return (
+      <MaterialLibrarySwipeRow
+        {...swipeProps}
+        divider={divider}
+        faceTestID={faceID}
+        tileTestID={laneID}
+        actions={
+          onShare
+            ? [
+                {
+                  label: t('recording.library.share'),
+                  hint: t('recording.export.audioHint'),
+                  symbol: 'square.and.arrow.up',
+                  tone: 'primary',
+                  onPress: onShare,
+                  testID: `recording-share-${source.id}`,
+                },
+                deleteTile,
+              ]
+            : [deleteTile]
+        }
+      >
+        <View style={[styles.summaryActionRow, styles.materialContent]}>
+          {content}
+        </View>
+      </MaterialLibrarySwipeRow>
+    );
+  }
+  // Inline legacy recording review keeps its existing action and grouping.
   return (
     <TrailingSwipeAction
-      springReveal
-      underlayColor={materialRow ? appColors.background : undefined}
-      revealDuringDrag={Boolean(onShare)}
-      revealWidth={onShare ? swipeActionIconTileLaneWidth : undefined}
-      action={
-        onShare ? (
-          <RecordingSwipeActionTiles
-            sourceId={source.id}
-            onShare={onShare}
-            onDelete={onDelete}
-          />
-        ) : (
-          <View
-            style={styles.swipeActionSlot}
-            testID={`recording-delete-slot-${source.id}`}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={deleteLabel}
-              disabled={disabled || !revealed}
-              onPress={onDelete}
-              style={styles.swipeDelete}
-              testID={`recording-delete-${source.id}`}
-            >
-              <Text style={styles.swipeDeleteText}>
-                {t('recording.library.confirmDelete')}
-              </Text>
-            </Pressable>
-          </View>
-        )
-      }
-      disabled={disabled}
-      revealed={revealed}
-      onRevealedChange={onRevealedChange}
-      testID={`recording-library-item-${source.id}`}
-    >
-      {offset => (
-        <RecordingLibraryRowFace
-          offset={materialRow ? offset : undefined}
-          divider={divider}
-          testID={`recording-row-content-${source.id}`}
-        >
-          <GlassIconButton
-            accessibilityRole="button"
-            accessibilityLabel={t('recording.library.playAudio')}
-            accessibilityHint={t('recording.library.playAudioHint')}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={onPlay}
-            style={styles.listPlaybackButton}
-            testID={`recording-playback-list-button-${source.id}`}
-            symbolName="play.fill"
-          />
+      {...swipeProps}
+      renderAction={enabled => (
+        <View style={styles.swipeActionSlot} testID={laneID}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={[title, recordedAt, duration, review]
-              .filter(Boolean)
-              .join(', ')}
-            accessibilityHint={t('recording.library.openDetailsHint')}
-            accessibilityState={{ disabled }}
-            accessibilityActions={
-              disabled
-                ? undefined
-                : [
-                    ...(onShare
-                      ? [{ name: 'share', label: t('recording.library.share') }]
-                      : []),
-                    { name: 'delete', label: deleteLabel },
-                  ]
-            }
-            onAccessibilityAction={event => {
-              if (
-                !disabled &&
-                (event.nativeEvent.actionName === 'delete' ||
-                  (onShare && event.nativeEvent.actionName === 'share'))
-              )
-                onRevealedChange(true);
-            }}
-            disabled={disabled}
-            onPress={onOpen}
-            style={styles.summaryAction}
-            testID={`recording-details-${source.id}`}
+            accessibilityLabel={deleteLabel}
+            disabled={!enabled}
+            onPress={onDelete}
+            style={styles.swipeDelete}
+            testID={`recording-delete-${source.id}`}
           >
-            <View style={styles.summaryText}>
-              <Text style={styles.summaryTitle}>{title}</Text>
-              <Text
-                style={styles.copy}
-                testID={`recording-row-date-${source.id}`}
-              >
-                {recordedAt}
-              </Text>
-              <Text
-                style={styles.copy}
-                testID={`recording-row-duration-${source.id}`}
-              >
-                {duration}
-              </Text>
-              {review ? (
-                <View style={reviewStyle(summary)}>
-                  <Text style={reviewTextStyle(summary)}>{review}</Text>
-                </View>
-              ) : null}
-            </View>
-            <View
-              testID={`recording-row-chevron-${source.id}`}
-              accessible={false}
-            >
-              <AppSymbol
-                name="chevron.right"
-                size={16}
-                color={appColors.secondary}
-              />
-            </View>
+            <Text style={styles.swipeDeleteText}>
+              {t('recording.library.confirmDelete')}
+            </Text>
           </Pressable>
-        </RecordingLibraryRowFace>
+        </View>
       )}
+    >
+      <View style={[styles.item, styles.summaryActionRow]} testID={faceID}>
+        {content}
+      </View>
     </TrailingSwipeAction>
   );
 }

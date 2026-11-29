@@ -7,6 +7,11 @@ import {
 import { AppButton } from './AppButton';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
+import {
+  MaterialLibraryFace,
+  materialLibraryOutline,
+  materialLibraryFacePadding,
+} from './MaterialLibrarySwipeRow';
 import { hubSpacing } from './hubSpacing';
 
 /** Library chrome applies the Records gutters once; only actual rows get a surface. */
@@ -22,12 +27,14 @@ export const materialLibraryStyles = StyleSheet.create({
   description: { color: appColors.secondary, fontSize: 14, lineHeight: 19 },
   group: {
     backgroundColor: appColors.surface,
-    borderRadius: 16,
-    minWidth: 0,
+    ...materialLibraryOutline,
     paddingHorizontal: 12,
-    overflow: 'hidden',
   },
-  row: { borderRadius: 0, paddingHorizontal: 0, paddingVertical: 14 },
+  row: {
+    borderRadius: 0,
+    paddingHorizontal: 0,
+    paddingVertical: materialLibraryFacePadding,
+  },
   divider: {
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -59,9 +66,18 @@ export function MaterialLibraryRows({
   children,
   testID,
   style,
-}: Pick<ViewProps, 'children' | 'testID' | 'style'>) {
+  rowOwnedPaint = false,
+}: Pick<ViewProps, 'children' | 'testID' | 'style'> & {
+  readonly rowOwnedPaint?: boolean;
+}) {
   return (
-    <View style={[materialLibraryStyles.group, style]} testID={testID}>
+    <View
+      style={[
+        rowOwnedPaint ? materialLibraryOutline : materialLibraryStyles.group,
+        style,
+      ]}
+      testID={testID}
+    >
       {children}
     </View>
   );
@@ -71,6 +87,7 @@ export function MaterialLibraryRows({
 export function MaterialLibraryRow({
   divider,
   disabled,
+  insideSwipeFace = false,
   ...props
 }: {
   readonly title: string;
@@ -82,17 +99,15 @@ export function MaterialLibraryRow({
   readonly onPress?: () => void;
   readonly testID: string;
   readonly divider: boolean;
+  readonly insideSwipeFace?: boolean;
 }) {
-  return (
+  const button = (
     <AppButton
       {...props}
       disabled={disabled || !props.onPress}
       variant="list"
       size="compact"
-      style={[
-        materialLibraryStyles.row,
-        divider && materialLibraryStyles.divider,
-      ]}
+      style={materialLibraryStyles.row}
       trailingContent={
         props.onPress ? (
           <AppSymbol
@@ -103,5 +118,12 @@ export function MaterialLibraryRow({
         ) : undefined
       }
     />
+  );
+  return insideSwipeFace ? (
+    button
+  ) : (
+    <MaterialLibraryFace divider={divider} testID={`${props.testID}-face`}>
+      {button}
+    </MaterialLibraryFace>
   );
 }
