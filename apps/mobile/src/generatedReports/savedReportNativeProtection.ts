@@ -7,7 +7,7 @@ export function watchSavedReportNativeProtection(
   signal: AbortSignal,
   onLost: () => void,
   workoutProbe?: ReturnType<typeof createWorkoutProtectionProbe>,
-  parkInactiveSnapshot?: () => boolean,
+  parkSettledWorkout?: () => boolean,
 ) {
   if (signal.aborted) return undefined;
   let native: ReturnType<typeof conversationExecutionNative>;
@@ -35,16 +35,21 @@ export function watchSavedReportNativeProtection(
     dispose();
     if (!cancelled) onLost();
   };
+  // Only an already admitted workout snapshot may park, not a new read.
+  const parked = () => {
+    const phase = native.currentPhase?.();
+    return (
+      (phase === 'inactive' || phase === 'background') &&
+      parkSettledWorkout?.() === true
+    );
+  };
   const current = () =>
     !closed && !signal.aborted && native.currentPhase?.() === 'active';
   signal.addEventListener('abort', dispose, { once: true });
   try {
     unsubscribe = native.subscribe(event => {
       if (
-        (event.kind === 'phase' &&
-          !(
-            native.currentPhase?.() === 'inactive' && parkInactiveSnapshot?.()
-          )) ||
+        (event.kind === 'phase' && !parked()) ||
         (event.kind === 'protectedData' && !event.available)
       )
         revoke();
@@ -63,7 +68,7 @@ export function watchSavedReportNativeProtection(
     dispose,
     async confirm() {
       if (!current()) {
-        revoke();
+        if (!parked()) revoke();
         return false;
       }
       let positive: boolean | null = null;
@@ -75,7 +80,7 @@ export function watchSavedReportNativeProtection(
         // A rejected native probe carries no positive witness.
       }
       if (positive === true && current()) return true;
-      revoke();
+      if (!parked()) revoke();
       return false;
     },
   };

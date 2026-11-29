@@ -16,8 +16,14 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['same', 'locked', 'source revised', 'background'] as const)(
-  'same Records route never republishes an invalid prior workout snapshot: %s',
+test.each([
+  'same',
+  'locked',
+  'source revised',
+  'background',
+  'background locked',
+] as const)(
+  'same Records route retains only a still-proved workout snapshot: %s',
   async mode => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
@@ -66,15 +72,23 @@ test.each(['same', 'locked', 'source revised', 'background'] as const)(
         expect(screen.getByLabelText(/120 BPM/)).toBeTruthy(),
       );
       await phase('inactive');
-      expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
-      if (mode === 'locked') await act(() => lane.revoke());
-      else if (mode === 'source revised')
+      expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy();
+      if (mode === 'source revised')
         await lane.repository.put('health_observation', lane.first);
-      else if (mode === 'background') await phase('background');
+      if (mode === 'background' || mode === 'background locked') {
+        await phase('background');
+        expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy();
+      }
+      if (mode === 'locked' || mode === 'background locked') {
+        await act(() => lane.revoke());
+        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+      }
       await phase('active');
-      expect(Boolean(screen.queryByLabelText(/120 BPM/))).toBe(mode === 'same');
+      expect(Boolean(screen.queryByLabelText(/120 BPM/))).toBe(
+        mode === 'same' || mode === 'background',
+      );
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        mode === 'source revised' || mode === 'background' ? 2 : 1,
+        mode === 'source revised' ? 2 : 1,
       );
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await act(() => lane.revoke());

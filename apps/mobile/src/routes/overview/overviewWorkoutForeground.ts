@@ -57,7 +57,7 @@ export function createOverviewWorkoutForeground<
     const existing = owner();
     if (
       existing &&
-      (pausedFor > 5_000 ||
+      ((!existing.settled && pausedFor > 5_000) ||
         (!existing.recovering && existing.usable?.() === false))
     ) {
       // A retired snapshot is not an empty or denied result. The parent
@@ -77,6 +77,7 @@ export function createOverviewWorkoutForeground<
       target.reconfirming = true;
       confirm(target)
         .then(async valid => {
+          if (phase() !== 'active') return;
           if (valid && current(target) && !target.usable?.()) {
             pending();
             await target.recover?.();
@@ -84,7 +85,7 @@ export function createOverviewWorkoutForeground<
           if (current(target) && (!valid || !target.usable?.())) retire();
         })
         .catch(() => {
-          if (current(target)) retire();
+          if (phase() === 'active' && current(target)) retire();
         })
         .finally(() => {
           target.reconfirming = false;
@@ -106,8 +107,13 @@ export function createOverviewWorkoutForeground<
       } else if (phase() === 'active') foreground();
       else if (phase() === 'background') {
         pause();
-        retire(false);
-        pending();
+        inactiveSince ??= Date.now();
+        // Only unfinished work is cancelled. The accepted result still has
+        // independent access-loss and source witnesses.
+        if (!owner()?.settled) {
+          retire(false);
+          pending();
+        }
       } else retire();
     }
   };
