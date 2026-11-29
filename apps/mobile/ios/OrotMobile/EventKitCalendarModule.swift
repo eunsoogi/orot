@@ -13,7 +13,6 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         false
     }
 
-    /// Display only; neither reading this value nor exporting it queries EventKit.
     override public func constantsToExport() -> [AnyHashable: Any]! {
         ["calendarDisplayLanguage": ScheduleTimelineCalendar.displayLanguage]
     }
@@ -217,8 +216,7 @@ public final class EventKitCalendarModule: RCTEventEmitter {
             return eventStore.event(withIdentifier: identifier)
         }
 
-        // event(withIdentifier:) returns the first occurrence for a recurring item.
-        // Search only around the stored occurrence and require both identity and date.
+        // Match identity and date because event(withIdentifier:) returns the first recurrence.
         let start = targetDate.addingTimeInterval(-86400)
         let end = targetDate.addingTimeInterval(86400)
         let predicate = eventStore.predicateForEvents(
