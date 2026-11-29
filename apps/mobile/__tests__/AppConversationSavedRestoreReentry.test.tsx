@@ -89,10 +89,10 @@ test.each([
       });
     }
     await save(a, answerA);
-    const firstStorage = gate();
-    const firstSettled = gate();
-    const holdAuthority = gate();
-    const holdNewest = gate();
+    const [firstStorage, firstSettled, holdAuthority, holdNewest] = Array.from(
+      { length: 4 },
+      gate,
+    );
     const actual = conversationSavedHistoryDisplayOption(async () => f.storage);
     let reads = 0;
     const read = jest.fn<ReturnType<typeof actual>, Parameters<typeof actual>>(
@@ -148,13 +148,18 @@ test.each([
             ({ row }) => row.kind === 'answer' && row.answer === answer,
           ),
         );
-    const away = async () => {
-      await fireEvent.press(screen.getByTestId('navigation-tab-records'));
-      expect(await screen.findByTestId('records-title')).toBeTruthy();
+    const visitTab = async (tab: 'records' | 'overview', content: string) => {
+      await fireEvent.press(screen.getByTestId(`navigation-tab-${tab}`));
+      expect(await screen.findByTestId(content)).toBeVisible();
     };
-    const enter = async () => {
-      await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
-      expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
+    const showTranscript = async () => {
+      await fireEvent.press(
+        screen.getByTestId('conversation-composer-history'),
+      );
+      const list = await screen.findByTestId('conversation-history-list');
+      await fireEvent(list, 'selectSession', {
+        nativeEvent: { id: store!.getSnapshot().activeId },
+      });
     };
     let app: Awaited<ReturnType<typeof render>> | undefined;
     try {
@@ -162,22 +167,22 @@ test.each([
       await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
       await firstSettled.promise;
       const firstSignal = read.mock.calls[0]![2];
-      await away();
+      await visitTab('records', 'records-title');
       expect(firstSignal.aborted).toBe(false);
       await act(async () => firstStorage.release());
       expect(rawHas(answerA)).toBe(false);
       if (scenario === 'changed' || scenario === 'deleted') f.select('b');
       if (scenario === 'relinked') credentialEpoch++;
-      await enter();
+      await visitTab('overview', 'overview-overview-sections');
+      let visibleAnswer: string | undefined;
       if (scenario === 'changed' || scenario === 'relinked') {
         await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
         expect(firstSignal.aborted).toBe(true);
         expect(read.mock.calls[1]![0]).toBe(
           scenario === 'changed' ? nextLeaseId : a.id,
         );
-        expect(
-          await screen.findByText(scenario === 'changed' ? answerB : answerA),
-        ).toBeTruthy();
+        visibleAnswer = scenario === 'changed' ? answerB : answerA;
+        await waitFor(() => expect(rawHas(visibleAnswer!)).toBe(true));
         if (scenario === 'changed') expect(rawHas(answerA)).toBe(false);
       } else {
         await waitFor(() => expect(authority).toHaveBeenCalledTimes(2));
@@ -198,26 +203,34 @@ test.each([
           await act(async () => holdAuthority.release());
           expect(rawHas(answerA)).toBe(false);
           if (scenario === 'deleted') {
-            expect(await screen.findByText(answerB)).toBeTruthy();
+            await waitFor(() => expect(rawHas(answerB)).toBe(true));
             expect(read).toHaveBeenCalledTimes(2);
+            visibleAnswer = answerB;
           } else expect(read).toHaveBeenCalledTimes(1);
         } else {
           if (scenario === 'rapid') {
-            await away();
-            await enter();
+            await visitTab('records', 'records-title');
+            await visitTab('overview', 'overview-overview-sections');
             await waitFor(() => expect(authority).toHaveBeenCalledTimes(3));
             await act(async () => holdAuthority.release());
             expect(rawHas(answerA)).toBe(false);
             await act(async () => holdNewest.release());
           } else await act(async () => holdAuthority.release());
-          expect(await screen.findByText(answerA)).toBeTruthy();
+          await waitFor(() => expect(rawHas(answerA)).toBe(true));
+          expect(read).toHaveBeenCalledTimes(1);
+          expect(firstSignal.aborted).toBe(false);
+          visibleAnswer = answerA;
+        }
+      }
+      if (visibleAnswer) {
+        await showTranscript();
+        expect(await screen.findByText(visibleAnswer)).toBeVisible();
+        if (scenario === 'same' || scenario === 'rapid') {
           expect(
             screen.getByTestId('conversation-message-receipt').props
               .accessibilityLabel,
           ).toContain('읽음');
-          expect(screen.getByText('Persisted opening')).toBeTruthy();
-          expect(read).toHaveBeenCalledTimes(1);
-          expect(firstSignal.aborted).toBe(false);
+          expect(screen.getByText('Persisted opening')).toBeVisible();
         }
       }
       expect(strict).not.toHaveBeenCalled();
