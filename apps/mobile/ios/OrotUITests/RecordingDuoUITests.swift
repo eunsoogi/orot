@@ -22,7 +22,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         app.launch()
 
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        UITestConditions.element(app, "records-new-recording").tap()
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
 
         let consent = UITestConditions.element(app, "recording-consent")
         let consentStatus = UITestConditions.element(app, "recording-consent-status")

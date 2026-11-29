@@ -67,26 +67,53 @@ test('Schedule measures the contextual boundary, then returns to the retained Re
   );
 });
 
-test('original Recording contextual rail and Back guards remain independent of the section check', () => {
+test('Recording contextual rail and Back guards still cover the actual Saved Recordings route', () => {
   const rail = journey.slice(
     journey.indexOf('func testRightRail'),
     journey.indexOf('/// The original rail'),
   );
-  for (const value of [
+  const capture = readFileSync(`${directory}RecordingCaptureUITestConditions.swift`, 'utf8');
+  const returnStart = capture.indexOf('static func returnToRecords');
+  assert.ok(returnStart >= 0);
+  assertInOrder(rail, [
     'verifyRootBoundaries(app, testCase: self)',
     'XCTAssertEqual(home.control.label, "한눈에 탭")',
     'XCTAssertEqual(home.toolbar.frame.width, 48, accuracy: 0.5)',
-    'tap(app, "records-new-recording")',
+    'openTab(app, "records", markers: ["records-title"])',
+    'try RecordingCaptureUITestConditions.open(fromRecords: app)',
     'captureRecordingBoundary(app, testCase: self)',
     'assertSameRailCenter(rootFrame, contextualFrames: contextualFrames)',
     'XCTAssertEqual(back.toolbar.frame.width, 48, accuracy: 0.5)',
     'XCTAssertEqual(back.control.label, "이전 화면으로 돌아가기")',
     'XCTAssertFalse(app.buttons["navigation-home"].exists)',
+    'try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)',
+  ]);
+  // Keep the independent rail journey bound to the actual two-step capture route and its two Back levels.
+  assertInOrder(capture.slice(0, returnStart), [
+    'static func open(fromRecords',
+    '"records-open-saved-recordings"',
+    'library.tap()',
+    'route(app, markers: ["recording-library-panel"])',
+    'tap(app, id: "saved-recordings-new", label: "녹음 시작")',
+    'route(app, markers: ["recording-controls-fullscreen"])',
+  ]);
+  assertInOrder(capture.slice(returnStart), [
+    'tapNavigation(app, "navigation-back")',
+    'route(app, markers: ["recording-library-panel"])',
     'tapNavigation(app, "navigation-back")',
     'route(app, markers: ["records-title"])',
-  ])
-    assert.ok(rail.includes(value), value);
+  ]);
+  assert.doesNotMatch(rail + capture, /records-new-recording/);
 });
+
+function assertInOrder(sourceText, expected) {
+  let previous = -1;
+  for (const value of expected) {
+    const index = sourceText.indexOf(value, previous + 1);
+    assert.ok(index > previous, value);
+    previous = index;
+  }
+}
 
 test('Recording boundary waits for the actual fullscreen route without weakening geometry', () => {
   const geometry = readFileSync(

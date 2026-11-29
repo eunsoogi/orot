@@ -19,7 +19,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         }
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        UITestConditions.element(app, "records-new-recording").tap()
+        try RecordingCaptureUITestConditions.open(fromRecords: app)
         let consent = UITestConditions.element(app, "recording-consent")
         XCTAssertTrue(UITestConditions.exists(consent))
         XCTAssertTrue(UITestConditions.text(UITestConditions.element(app, "recording-consent-status")).contains("동의 확인이 필요해요"))
