@@ -204,7 +204,7 @@ extension MedicalDocumentFileStore {
         }
     }
 
-    private static func contentHash(_ data: Data) -> String {
+    static func contentHash(_ data: Data) -> String {
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         return "sha256:\(digest)"
     }

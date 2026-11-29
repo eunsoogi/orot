@@ -99,34 +99,28 @@ describe('native bottom navigation toolbar', () => {
 
     const toolbar = screen.getByTestId('navigation-bar-native-surface');
     const actions = toolbar.props.actions as Array<Record<string, unknown>>;
-    expect(actions).toHaveLength(4);
+    expect(actions).toHaveLength(3);
     expect(actions.map(action => action.id)).toEqual([
-      'tab-conversation',
       'tab-overview',
       'tab-records',
       'tab-settings',
     ]);
-    expect(actions.map(action => action.rootTab)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(actions.map(action => action.rootTab)).toEqual([true, true, true]);
     expect(
       actions.filter(action => action.selected).map(action => action.id),
     ).toEqual(['tab-overview']);
     expect(actions[0]).toEqual(
       expect.objectContaining({
-        id: 'tab-conversation',
-        selected: false,
-        systemImageName: 'bubble.left.and.bubble.right',
+        id: 'tab-overview',
+        selected: true,
+        systemImageName: 'square.grid.2x2.fill',
       }),
     );
     expect(actions[1]).toEqual(
       expect.objectContaining({
-        id: 'tab-overview',
-        selected: true,
-        systemImageName: 'square.grid.2x2.fill',
+        id: 'tab-records',
+        selected: false,
+        systemImageName: 'doc.text',
       }),
     );
     expect(StyleSheet.flatten(toolbar.props.style)).toEqual(

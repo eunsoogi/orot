@@ -32,7 +32,7 @@ test('opens conversation directly on the Conversation tab with the app-owned ses
     }),
   );
 
-  await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(screen.getByTestId('rag-conversation-screen')).toBeTruthy();
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue('');
   expect(screen.getByTestId('ai-feature-select-provider')).toBeTruthy();

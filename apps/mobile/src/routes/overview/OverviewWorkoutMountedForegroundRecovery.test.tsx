@@ -1,0 +1,107 @@
+import { act, render, screen } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { readIsolatedOverview } from '../../storage/secureDatabase';
+import OverviewRoute from '../OverviewRoute';
+import type { OverviewMetricProjection } from './metricProjection';
+import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: jest.fn(() => true),
+}));
+jest.mock('../../storage/secureDatabase', () => ({
+  readIsolatedOverview: jest.fn(),
+  openLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+}));
+jest.mock('../../ragConversation/conversationExecutionNative', () => ({
+  conversationExecutionNative: jest.fn(),
+}));
+
+function metric(
+  name: 'heartRate' | 'sleep',
+  latest: number,
+): OverviewMetricProjection {
+  return {
+    metric: name,
+    unit: name === 'sleep' ? 'min' : 'count/min',
+    timeZone: 'UTC',
+    source: 'Synthetic',
+    measuredAt: null,
+    days: [],
+    latest: { date: '2035-01-14', value: latest },
+    comparison: {
+      previous: latest - 3,
+      recent: latest,
+      previousCoverage: 1,
+      recentCoverage: 1,
+      previousDates: ['2035-01-07'],
+      recentDates: ['2035-01-14'],
+    },
+  };
+}
+
+test('replaces only a genuine workout failure after Home and app return', async () => {
+  const lane = await setup();
+  const originalPhase = AppState.currentState;
+  AppState.currentState = 'active';
+  const app = captureOverviewAppState();
+  const isolated = jest.mocked(readIsolatedOverview);
+  isolated.mockImplementation(async (_date, _signal, publish) => {
+    publish({
+      selection: ['sleep', 'heartRate'],
+      chart: {
+        metrics: {
+          heartRate: metric('heartRate', 74),
+          sleep: metric('sleep', 410),
+        },
+        quantityTruncated: false,
+      },
+    });
+    return 'published';
+  });
+  lane.queryWorkoutPeriodHeartRate
+    .mockImplementationOnce(async q => ({
+      ...resultFor(q),
+      status: 'unavailable',
+    }))
+    .mockImplementationOnce(async q => ({ ...resultFor(q), mean: 123 }));
+  const view = await render(
+    <OverviewRoute
+      appointment={null}
+      appointmentState="ready"
+      onRetryAppointments={jest.fn()}
+      onPrepareVisit={jest.fn()}
+      onOpenSchedule={jest.fn()}
+      onEditMetricSelection={jest.fn()}
+    />,
+  );
+  const move = (phase: 'active' | 'background' | 'inactive') =>
+    act(async () => {
+      app.move(phase);
+      lane.transition(phase);
+    });
+  try {
+    expect(
+      await screen.findByText(/이 기간에 운동과 연결된 심박수/),
+    ).toBeVisible();
+    expect(screen.getByText('74 BPM')).toBeVisible();
+    await move('inactive');
+    await move('active');
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    await move('background');
+    await move('active');
+    expect(await screen.findByText('123 BPM')).toBeVisible();
+    expect(screen.getByText('74 BPM')).toBeVisible();
+    expect(screen.getByTestId('overview-metric-sleep')).toBeVisible();
+    expect(isolated).toHaveBeenCalledTimes(1);
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+    expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    app.restore();
+    AppState.currentState = originalPhase;
+    lane.close();
+  }
+});
