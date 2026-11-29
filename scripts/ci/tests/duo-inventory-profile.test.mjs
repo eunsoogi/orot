@@ -3,7 +3,6 @@ import test from 'node:test';
 import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import { iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
-
 // This suite pins the Duo selectors and keeps other profile memberships explicit.
 test('Duo remains opt-in with its exact native test inventory', () => {
   const duoInventory = iosTestInventory('duo');
