@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
@@ -29,6 +29,10 @@ interface ScheduleMonthGridProps {
   readonly selectionDisabled: boolean;
   readonly selectEvent: (event: CalendarEvent) => void;
   readonly onSwipeMonth?: (amount: -1 | 1) => void;
+  readonly onHorizontalDrag?: (offset: number) => void;
+  readonly onHorizontalCancel?: () => void;
+  readonly density?: number;
+  readonly onDensityChange?: (density: number) => void;
 }
 
 type OpenSheet = { date: string; eventKey?: string };
@@ -46,10 +50,23 @@ export function ScheduleMonthGrid({
   selectionDisabled,
   selectEvent,
   onSwipeMonth,
+  onHorizontalDrag,
+  onHorizontalCancel,
+  density: previewDensity,
+  onDensityChange,
 }: ScheduleMonthGridProps) {
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [gridWidth, setGridWidth] = useState(0);
-  const { density, responders } = useScheduleMonthGesture(onSwipeMonth);
+  const { density: liveDensity, responders } = useScheduleMonthGesture(
+    onSwipeMonth,
+    onHorizontalDrag,
+    onHorizontalCancel,
+  );
+  const density = previewDensity ?? liveDensity;
+  useEffect(
+    () => onDensityChange?.(liveDensity),
+    [liveDensity, onDensityChange],
+  );
   const expanded = (gridWidth || width) >= 700 || largeText;
   const maxVisible = expanded ? 3 : density >= 3 ? 2 : 1;
   // Scale layout dimensions, not the entire grid or text; Dynamic Type remains in control.

@@ -43,6 +43,8 @@ function horizontalTravel(origin: AxisPoint | null, touch?: Touch): number {
 /** Owns calendar gestures only after a second finger or clear horizontal intent. */
 export function useScheduleMonthGesture(
   onSwipeMonth?: (amount: -1 | 1) => void,
+  onHorizontalDrag?: (offset: number) => void,
+  onHorizontalCancel?: () => void,
 ) {
   const suspendScroll = useNavigationRouteScrollSuspension();
   const origin = useRef<AxisPoint | null>(null);
@@ -72,6 +74,7 @@ export function useScheduleMonthGesture(
     const current = gesture.current;
     const pair = localPair(touches);
     if (!current || !pair) return;
+    if (current.mode === 'horizontal') onHorizontalCancel?.();
     // Changing fingers rebases from the current layout instead of jumping.
     if (current.mode !== 'pinch' || current.pair !== pair.key) {
       gesture.current = {
@@ -83,9 +86,8 @@ export function useScheduleMonthGesture(
       };
       return;
     }
-    const delta = Math.round(
-      (pair.span - current.span!) / SPREAD_POINTS_PER_STEP,
-    );
+    // Use the actual span rather than snapping every 16 points.
+    const delta = (pair.span - current.span!) / SPREAD_POINTS_PER_STEP;
     const next = Math.max(0, Math.min(MAX_DENSITY, current.density! + delta));
     if (next !== step.current) {
       step.current = next;
@@ -128,23 +130,38 @@ export function useScheduleMonthGesture(
         releaseScroll: suspendScroll?.(),
       };
       updatePinch(nativeEvent.touches);
+      if (
+        gesture.current?.mode === 'horizontal' &&
+        nativeEvent.touches.length === 1
+      )
+        onHorizontalDrag?.(
+          nativeEvent.touches[0].pageX - gesture.current.origin!.x,
+        );
     },
     onResponderStart: ({ nativeEvent }) => updatePinch(nativeEvent.touches),
-    onResponderMove: ({ nativeEvent }) => updatePinch(nativeEvent.touches),
+    onResponderMove: ({ nativeEvent }) => {
+      updatePinch(nativeEvent.touches);
+      const current = gesture.current;
+      if (current?.mode === 'horizontal' && nativeEvent.touches.length === 1)
+        onHorizontalDrag?.(nativeEvent.touches[0].pageX - current.origin!.x);
+    },
     onResponderRelease: ({ nativeEvent }) => {
       const current = gesture.current;
       const travel =
         current?.mode === 'horizontal'
-          ? horizontalTravel(
-              current.origin ?? null,
-              nativeEvent.changedTouches[0],
-            )
+          ? (nativeEvent.changedTouches[0]?.pageX ?? current.origin!.x) -
+            current.origin!.x
           : 0;
       reset();
+      if (current?.mode !== 'horizontal') return;
       if (Math.abs(travel) >= HORIZONTAL_PAGE)
         onSwipeMonth?.(travel < 0 ? 1 : -1);
+      else onHorizontalCancel?.();
     },
-    onResponderTerminate: reset,
+    onResponderTerminate: () => {
+      if (gesture.current?.mode === 'horizontal') onHorizontalCancel?.();
+      reset();
+    },
     onResponderTerminationRequest: () => false,
   };
   return { density, responders };

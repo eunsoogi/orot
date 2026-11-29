@@ -18,6 +18,13 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
         UITestConditions.value(month, equals: "2035년 7월")
         grid.swipeRight()
         UITestConditions.value(month, equals: "2035년 6월")
+
+        // A real edge drag must not pop Schedule. The dedicated Back button remains available.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.16))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.16))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(UITestConditions.exists(month))
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "navigation-back")))
     }
 
     static func waitForLayout(
