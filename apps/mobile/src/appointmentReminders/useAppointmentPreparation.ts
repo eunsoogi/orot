@@ -21,8 +21,12 @@ export function useAppointmentPreparation({
   routeKey,
   runtime,
   loadSavedQuestions,
+  coverageGeneration,
+  retainOnResume,
 }: {
   readonly focused: boolean;
+  readonly coverageGeneration?: number;
+  readonly retainOnResume: boolean;
   readonly routeKey: string;
   readonly runtime: AppointmentReminderRuntime | null;
   readonly loadSavedQuestions?: AiFeatureServices['loadSavedVisitQuestions'];
@@ -30,6 +34,7 @@ export function useAppointmentPreparation({
   const [state, setState] = useState<{
     appointment: Appointment;
     saved: SavedVisitQuestionsLoadState;
+    coverageGeneration?: number;
   } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -91,7 +96,7 @@ export function useAppointmentPreparation({
           throw new Error('Preparation protection changed.');
         if (current()) {
           published = { appointment: latest, proof };
-          setState({ appointment: latest, saved });
+          setState({ appointment: latest, saved, coverageGeneration });
         }
       } catch {
         if (current()) setError(true);
@@ -137,7 +142,11 @@ export function useAppointmentPreparation({
         generation++;
       } else {
         const snapshot = published;
-        if (!snapshot?.proof || !target([snapshot.appointment])) {
+        if (
+          !retainOnResume ||
+          !snapshot?.proof ||
+          !target([snapshot.appointment])
+        ) {
           // An absent proof cannot retain a settled result. Expiry also retires it.
           refresh();
           return;
@@ -171,6 +180,14 @@ export function useAppointmentPreparation({
       appointmentChanged();
       stopQuestionUpdates?.();
     };
-  }, [runtime, routeKey, loadSavedQuestions, focused, attempt]);
+  }, [
+    runtime,
+    routeKey,
+    loadSavedQuestions,
+    focused,
+    attempt,
+    coverageGeneration,
+    retainOnResume,
+  ]);
   return { state, error, retry };
 }

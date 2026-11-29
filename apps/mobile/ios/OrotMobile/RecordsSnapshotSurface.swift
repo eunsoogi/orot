@@ -3,7 +3,8 @@ import UIKit
 
 /// One native view owns the same React list hierarchy. It never adds a second scroll host.
 @objc(RecordsSnapshotSurface)
-final class RecordsSnapshotSurface: RCTView {
+class RecordsSnapshotSurface: RCTView {
+    var isAppointmentPreparation: Bool { false }
     @objc var onRecordsCoverage: RCTDirectEventBlock? {
         didSet {
             publishBound()
@@ -73,8 +74,15 @@ final class RecordsSnapshotSurface: RCTView {
         guard shield == nil else { return }
         guard let window, let scene = window.windowScene,
               let delegate = scene.delegate as? SceneDelegate,
-              delegate.window === window,
-              let generation = delegate.recordsSnapshotShield.arm(
+              delegate.window === window
+        else {
+            isHidden = true
+            return
+        }
+        let candidate = isAppointmentPreparation
+            ? delegate.appointmentSnapshotShields.shield(for: self)
+            : delegate.recordsSnapshotShield
+        guard let generation = candidate.arm(
                   owner: self,
                   in: window,
                   scene: scene,
@@ -84,7 +92,7 @@ final class RecordsSnapshotSurface: RCTView {
             isHidden = true
             return
         }
-        shield = delegate.recordsSnapshotShield
+        shield = candidate
         attachedWindow = window
         boundGeneration = generation
         isHidden = false
@@ -94,7 +102,7 @@ final class RecordsSnapshotSurface: RCTView {
 
     private func publishCoveredGeneration() {
         if let generation = shield?.coveredGeneration(for: self) {
-            publish(generation, local: shield?.hasLocalCover(for: self) == true)
+            publish(generation, local: shield?.mayPresentLocalCover(for: self) == true)
         }
     }
 
@@ -131,5 +139,18 @@ final class RecordsSnapshotSurfaceManager: RCTViewManager {
 
     override func view() -> UIView! {
         RecordsSnapshotSurface()
+    }
+}
+
+final class AppointmentPreparationSnapshotSurface: RecordsSnapshotSurface {
+    override var isAppointmentPreparation: Bool { true }
+}
+
+@objc(AppointmentPreparationSnapshotSurfaceManager)
+final class AppointmentPreparationSnapshotSurfaceManager: RCTViewManager {
+    override static func requiresMainQueueSetup() -> Bool { true }
+
+    override func view() -> UIView! {
+        AppointmentPreparationSnapshotSurface()
     }
 }

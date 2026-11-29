@@ -90,4 +90,49 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         shield.conceal(in: window, scene: scene)
         XCTAssertTrue(window.subviews.isEmpty)
     }
+
+    @MainActor
+    func testAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let window = UIWindow(windowScene: scene)
+        let recordsOwner = UIView(frame: window.bounds)
+        let first = UIView(frame: window.bounds)
+        let second = UIView(frame: window.bounds)
+        for owner in [recordsOwner, first, second] { window.addSubview(owner) }
+        let records = RecordsSnapshotShield()
+        let registry = AppointmentSnapshotShields()
+        let one = registry.shield(for: first)
+        let two = registry.shield(for: second)
+        let initial = try XCTUnwrap(one.arm(owner: first, in: window, scene: scene))
+        XCTAssertNotNil(two.arm(owner: second, in: window, scene: scene))
+        XCTAssertNotNil(records.arm(owner: recordsOwner, in: window, scene: scene))
+        XCTAssertTrue(registry.shield(for: first) === one)
+        XCTAssertFalse(one === two)
+
+        registry.apply { $0.sceneSuspended(in: window, scene: scene) }
+        XCTAssertTrue(first.subviews.isEmpty && second.subviews.isEmpty)
+        XCTAssertTrue(window.subviews.last === second)
+        registry.apply { $0.sceneResumed(in: window, scene: scene) }
+        XCTAssertTrue(first.subviews.isEmpty && second.subviews.isEmpty)
+
+        registry.apply { $0.sceneSuspended(in: window, scene: scene) }
+        registry.apply { $0.protectionWillLock(in: window, scene: scene) }
+        let current = try XCTUnwrap(one.coveredGeneration(for: first))
+        XCTAssertTrue(one.hasLocalCover(for: first) && two.hasLocalCover(for: second))
+        XCTAssertFalse(one.mayPresentLocalCover(for: first))
+        XCTAssertTrue(window.subviews.last === second)
+        XCTAssertNil(records.coveredGeneration(for: recordsOwner))
+        registry.apply { $0.protectionDidUnlock(in: window, scene: scene) }
+        XCTAssertFalse(one.mayPresentLocalCover(for: first))
+        XCTAssertFalse(one.acknowledgePresented(owner: first, generation: current))
+        registry.apply { $0.sceneResumed(in: window, scene: scene) }
+        XCTAssertTrue(one.mayPresentLocalCover(for: first))
+        XCTAssertFalse(one.acknowledgePresented(owner: first, generation: initial))
+        XCTAssertFalse(one.acknowledgePresented(owner: second, generation: current))
+        XCTAssertTrue(one.acknowledgePresented(owner: first, generation: current))
+        XCTAssertTrue(first.subviews.isEmpty)
+        XCTAssertTrue(two.hasLocalCover(for: second))
+    }
 }

@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServices';
@@ -9,6 +10,10 @@ import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollVi
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { formatDateTime, t } from '../i18n';
 import { useAppointmentPreparation } from './useAppointmentPreparation';
+import {
+  AppointmentPreparationSnapshotSurface,
+  hasAppointmentPreparationSnapshotSurface,
+} from './AppointmentPreparationSnapshotSurface';
 import { appointmentStartTime } from '../calendar/appointmentTime';
 import { useAppointmentReminderRuntime } from './AppointmentReminderContext';
 
@@ -34,9 +39,15 @@ export function AppointmentPreparationRoute({
     revision: 0,
     inputRevision: 0,
   });
+  const [coverageGeneration, setCoverageGeneration] = useState<number>();
+  const onLocalized = useCallback((generation: number) => {
+    setCoverageGeneration(previous => Math.max(previous ?? 0, generation));
+  }, []);
   const { state, error, retry } = useAppointmentPreparation({
     routeKey,
     loadSavedQuestions,
+    coverageGeneration,
+    retainOnResume: hasAppointmentPreparationSnapshotSurface,
     focused,
     runtime,
   });
@@ -56,7 +67,12 @@ export function AppointmentPreparationRoute({
   );
   return (
     <NavigationRouteScrollView>
-      <View style={styles.container} testID="appointment-preparation">
+      <AppointmentPreparationSnapshotSurface
+        style={styles.container}
+        testID="appointment-preparation"
+        onLocalized={onLocalized}
+        presentationGeneration={state?.coverageGeneration}
+      >
         <AppText accessibilityRole="header" style={styles.title}>
           {t('appointments.preparation.preparationTitle')}
         </AppText>
@@ -128,7 +144,7 @@ export function AppointmentPreparationRoute({
         ) : (
           <AppText>{t('appointments.preparation.loading')}</AppText>
         )}
-      </View>
+      </AppointmentPreparationSnapshotSurface>
     </NavigationRouteScrollView>
   );
 }

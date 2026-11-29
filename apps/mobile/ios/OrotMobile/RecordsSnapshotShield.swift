@@ -4,6 +4,7 @@ import UIKit
 /// Records must arm this from its exact mounted native root before exposing rows.
 @MainActor
 final class RecordsSnapshotShield {
+    private let localOnly: Bool
     private weak var owner: UIView?
     private weak var window: UIWindow?
     private weak var scene: UIWindowScene?
@@ -13,6 +14,8 @@ final class RecordsSnapshotShield {
     private var suspended = false
     private var locked = false
     private var coverChanged: ((Int, Bool) -> Void)?
+
+    init(localOnly: Bool = false) { self.localOnly = localOnly }
 
     /// Arms an exact attached owner. Replacing the owner cannot reveal an
     /// already covered surface; the new owner must acknowledge a fresh frame.
@@ -45,11 +48,12 @@ final class RecordsSnapshotShield {
         hideAccessibility()
         let blanket = cover ?? makeCover()
         cover = blanket
-        blanket.frame = window.bounds
-        if blanket.superview !== window {
-            window.addSubview(blanket)
+        guard let target = localOnly ? owner : window else { return }
+        blanket.frame = target.bounds
+        if blanket.superview !== target {
+            target.addSubview(blanket)
         }
-        window.bringSubviewToFront(blanket)
+        target.bringSubviewToFront(blanket)
         coverChanged?(generation, false)
     }
 
@@ -135,15 +139,22 @@ final class RecordsSnapshotShield {
             retireDetachedOwnerIfSafe()
             return
         }
-        guard let cover, cover.superview === window else { return }
-        cover.frame = owner.bounds
-        owner.addSubview(cover)
-        owner.bringSubviewToFront(cover)
-        coverChanged?(generation, true)
+        guard let cover else { return }
+        if cover.superview === window {
+            cover.frame = owner.bounds
+            owner.addSubview(cover)
+            owner.bringSubviewToFront(cover)
+        }
+        if cover.superview === owner { coverChanged?(generation, true) }
     }
 
     func hasLocalCover(for owner: UIView) -> Bool {
         self.owner === owner && cover?.superview === owner
+    }
+
+    func mayPresentLocalCover(for owner: UIView) -> Bool {
+        !suspended && !locked && scene?.activationState == .foregroundActive
+            && UIApplication.shared.isProtectedDataAvailable && hasLocalCover(for: owner)
     }
 
     func keepLocalCoverInFront(of owner: UIView) {
@@ -183,5 +194,24 @@ final class RecordsSnapshotShield {
         result.isAccessibilityElement = false
         result.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         return result
+    }
+}
+
+/// Preparation may be pushed above a retained Records route or another preparation.
+@MainActor
+final class AppointmentSnapshotShields {
+    private let owners = NSMapTable<UIView, RecordsSnapshotShield>.weakToStrongObjects()
+
+    func shield(for owner: UIView) -> RecordsSnapshotShield {
+        if let existing = owners.object(forKey: owner) { return existing }
+        let shield = RecordsSnapshotShield(localOnly: true)
+        owners.setObject(shield, forKey: owner)
+        return shield
+    }
+
+    func apply(_ action: (RecordsSnapshotShield) -> Void) {
+        for shield in owners.objectEnumerator()?.allObjects ?? [] {
+            if let shield = shield as? RecordsSnapshotShield { action(shield) }
+        }
     }
 }
