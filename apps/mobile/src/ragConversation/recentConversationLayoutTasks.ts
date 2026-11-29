@@ -22,6 +22,7 @@ export function recentConversationLayoutTasks(form: CurrentFormLayout) {
       withConversationA2UITabSelectionLifetime(
         form(true, 'chips', true, 'grouped', checklist, true, true),
         '60',
+        checklist === 'markdown',
       ),
       '67',
     );

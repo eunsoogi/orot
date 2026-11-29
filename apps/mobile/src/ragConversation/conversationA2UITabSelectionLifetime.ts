@@ -11,7 +11,20 @@ const eligible = new WeakMap<
   ReadonlySet<ComposedControl>
 >();
 
-type LocalSelection = boolean | readonly string[];
+type LocalSelection = boolean | readonly string[] | number;
+
+export function isConversationA2UITabSliderValue(
+  control: ComposedControl,
+  value: unknown,
+): value is number {
+  return (
+    control.kind === 'slider' &&
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= control.min &&
+    value <= control.max
+  );
+}
 export interface ConversationA2UITabSelections {
   readonly resetRevision: number;
   read(control: ComposedControl): LocalSelection | undefined;
@@ -36,7 +49,14 @@ export function createConversationA2UITabSelections(
     resetRevision,
     read: control => (current ? values.get(control) : undefined),
     write(control, value) {
-      if (current && fields.has(control)) values.set(control, value);
+      if (!current || !fields.has(control)) return;
+      if (
+        control.kind === 'slider'
+          ? !isConversationA2UITabSliderValue(control, value)
+          : typeof value === 'number'
+      )
+        return;
+      values.set(control, value);
     },
     isRetired: () => !current,
     requestReplacement() {
@@ -83,11 +103,12 @@ export function watchConversationA2UITabSelections(input: {
   };
 }
 
-/** Record only already-admitted Boolean/Choice nodes inside Tabs. The wire
- * protocol, existing parser and trusted visible answer are unchanged. */
+/** Record already-admitted local controls in Tabs. Sliders are opt-in for the
+ * current layout; neither their values nor this store change the wire format. */
 export function withConversationA2UITabSelectionLifetime(
   previous: TaskResponderContract<GroundedRagAnswer>,
   version: '56' | '57' | '58' | '59' | '60' = '56',
+  rememberSliders = false,
 ): TaskResponderContract<GroundedRagAnswer> {
   return {
     ...previous,
@@ -106,7 +127,11 @@ export function withConversationA2UITabSelectionLifetime(
         const control = insideTab
           ? conversationA2UIComposedControl(node)
           : undefined;
-        if (control?.kind === 'check' || control?.kind === 'choice')
+        if (
+          control?.kind === 'check' ||
+          control?.kind === 'choice' ||
+          (rememberSliders && control?.kind === 'slider')
+        )
           fields.add(control);
         if (node.component === 'Tabs')
           node.tabs.forEach(tab => visit(tab.child, true));

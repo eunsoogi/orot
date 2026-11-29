@@ -91,9 +91,10 @@ export function ConversationA2UISurface({
     });
   }, [isCurrent, owner, tabSelections]);
   const reset = useCallback(() => {
-    if (isCurrent())
-      setRevision(previous => (isCurrent() ? previous + 1 : previous));
-  }, [isCurrent]);
+    if (!isCurrent()) return;
+    tabSelections?.retire();
+    setRevision(previous => (isCurrent() ? previous + 1 : previous));
+  }, [isCurrent, tabSelections]);
   return (
     <View testID={testID} style={styles.surface}>
       <ConversationA2UIModalRoot.Provider value={root}>
