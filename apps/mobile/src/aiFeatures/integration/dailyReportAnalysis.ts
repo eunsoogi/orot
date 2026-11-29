@@ -27,7 +27,7 @@ export function dailyReportAnalysis(
   })[],
   plans: readonly Claim[],
   generated: readonly ProjectedReportModelClaim[] = [],
-  sleep: readonly Claim[] = [],
+  sleep: readonly (Claim & { materialConflict?: true })[] = [],
 ): Claim[] {
   const section = (
     items: readonly Claim[],
@@ -116,6 +116,9 @@ export function dailyReportAnalysis(
       priority,
       candidates,
       comparisons: [
+        // Same-source awake/asleep overlap is an observed contradiction,
+        // unlike an ordinary sleep duration or an unreadable stage.
+        ...sleep.filter(item => item.materialConflict === true),
         ...history.flatMap(item =>
           item.materialComparison && item.focusText
             ? [
