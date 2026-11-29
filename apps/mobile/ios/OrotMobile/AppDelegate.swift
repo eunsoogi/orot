@@ -92,6 +92,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     let recordsSnapshotShield = RecordsSnapshotShield()
     let appointmentSnapshotShields = AppointmentSnapshotShields()
+    private var foregroundDiagnosticEpoch: UUID?
 
     #if OROT_TESTS
         /// The test probe observes current scene geometry without changing production orientation policy.
@@ -103,14 +104,17 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     #endif
 
     func sceneWillResignActive(_ scene: UIScene) {
+        foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
+        foregroundDiagnosticEpoch = nil
         if let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.disconnect(windowScene)
             appointmentSnapshotShields.apply { $0.disconnect(windowScene) }
@@ -125,11 +129,49 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
+        if NativeForegroundDiagnostics.enabled {
+            NativeForegroundDiagnostics.observe(.active, window: window, scene: scene)
+            let epoch = UUID()
+            foregroundDiagnosticEpoch = epoch
+            // Neither pass forces layout or represents a presented frame.
+            DispatchQueue.main.async { [weak self, weak window = self.window, weak scene] in
+                guard let self else {
+                    NativeForegroundDiagnostics.skipped(.nextMainTurn, reason: .missingOrReplaced)
+                    return
+                }
+                observeForeground(.nextMainTurn, epoch: epoch, window: window, scene: scene)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(250)) { [weak self, weak window = self.window, weak scene] in
+                guard let self else {
+                    NativeForegroundDiagnostics.skipped(.later, reason: .missingOrReplaced)
+                    return
+                }
+                observeForeground(.later, epoch: epoch, window: window, scene: scene)
+            }
+            recordsSnapshotShield.diagnoseCover(.foreground)
+            appointmentSnapshotShields.apply { $0.diagnoseCover(.foreground) }
+        }
         if let window, let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.sceneResumed(in: window, scene: windowScene)
             appointmentSnapshotShields.apply { $0.sceneResumed(in: window, scene: windowScene) }
         }
         Task { _ = await DailyReminderNotifications.shared.reconcile() }
+    }
+
+    private func observeForeground(_ phase: NativeForegroundDiagnostics.Phase, epoch: UUID, window: UIWindow?, scene: UIScene?) {
+        guard epoch == foregroundDiagnosticEpoch else {
+            NativeForegroundDiagnostics.skipped(phase, reason: .inactiveOrReplaced)
+            return
+        }
+        guard let window, let scene, self.window === window, window.windowScene === scene else {
+            NativeForegroundDiagnostics.skipped(phase, reason: .missingOrReplaced)
+            return
+        }
+        guard scene.activationState == .foregroundActive else {
+            NativeForegroundDiagnostics.skipped(phase, reason: .inactiveOrReplaced)
+            return
+        }
+        NativeForegroundDiagnostics.observe(phase, window: window, scene: scene)
     }
 
     func scene(

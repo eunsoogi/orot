@@ -68,7 +68,6 @@ export function RecordsRoute({
   recordingState,
   onRetryRecordings,
   onOpenSavedRecordings,
-  onOpenRecording,
   onOpenHealthLibrary,
   documentImportService,
   onOpenManualHistory,
@@ -169,9 +168,7 @@ export function RecordsRoute({
     >
       <View style={styles.container}>
         <View testID="records-layout" style={styles.page}>
-          {!showAllRecent ? (
-            <RecordsHeading onOpenRecording={onOpenRecording} />
-          ) : null}
+          {!showAllRecent ? <RecordsHeading /> : null}
           <RecordsRecentSources
             showAll={showAllRecent}
             recentMaterialReadyLease={recentMaterialReadyLease}

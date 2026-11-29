@@ -156,17 +156,18 @@ test('opens provider settings from Settings and returns there on Back', async ()
 
 test('keeps consent-gated recording reachable from Records', async () => {
   await renderApp();
-
   await selectTab('records');
   expect(screen.getByTestId('records-title')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('records-new-recording'));
+  await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
+  await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
   expect(screen.getByTestId('navigation-keyboard-avoiding-root')).toBeVisible();
   expect(screen.getByTestId('navigation-back')).toBeVisible();
   expect(screen.queryByTestId('recording-back')).toBeNull();
   expect(screen.getByRole('checkbox')).toBeVisible();
   expect(screen.getByTestId('recording-microphone-control')).toBeDisabled();
-
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(await screen.findByTestId('recording-library-panel')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });
@@ -193,14 +194,13 @@ test('keeps health sync setup in Settings and removes manual imports from Record
   await waitFor(() =>
     expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(1),
   );
-
   await selectTab('records');
-  expect(screen.getByTestId('records-new-recording')).toBeTruthy();
+  expect(screen.queryByTestId('records-new-recording')).toBeNull();
+  expect(screen.getByTestId('records-open-saved-recordings')).toBeTruthy();
   expect(screen.getByTestId('records-open-health-library')).toBeTruthy();
   expect(screen.queryByTestId('records-health-import')).toBeNull();
   expect(screen.queryByTestId('records-open-common-observations')).toBeNull();
   expect(screen.queryByTestId('records-open-blood-pressure')).toBeNull();
-
   await selectTab('settings');
   await fireEvent.press(screen.getByTestId('settings-open-health-data'));
   expect(await screen.findByTestId('health-data-title')).toBeTruthy();

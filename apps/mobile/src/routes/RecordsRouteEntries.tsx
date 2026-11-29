@@ -1,10 +1,7 @@
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
-import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
-import { AppSymbol } from '../layout/AppSymbol';
 import { t } from '../i18n';
-import { appColors } from '../layout/appColors';
 import { MedicalDocumentImportAction } from '../medicalDocuments/MedicalDocumentImportAction';
 import { RecordsMaterialLauncher } from './RecordsMaterialLauncher';
 import { styles } from './recordsRouteEntryStyles';
@@ -23,42 +20,13 @@ interface RecordsRouteEntriesProps {
   readonly onImportMedicalPhoto: () => void;
 }
 
-/** Keeps the primary action at the trailing edge, even when large type wraps the heading. */
-export function RecordsHeading({
-  onOpenRecording,
-}: {
-  readonly onOpenRecording: () => void;
-}) {
+/** Keep the Records heading on the same shared layout after removing capture. */
+export function RecordsHeading() {
   return (
     <View style={styles.heading} testID="records-hub-header">
       <PageHeading style={styles.title} testID="records-title">
         {t('records.title')}
       </PageHeading>
-      <View style={styles.captureGroup} testID="records-capture-actions">
-        <Pressable
-          accessibilityRole="button"
-          onPress={onOpenRecording}
-          style={styles.captureAction}
-          testID="records-new-recording"
-        >
-          <NativeGlassBackdrop testID="recording-capture-glass" />
-          <View
-            style={styles.captureContent}
-            testID="recording-capture-content"
-          >
-            <View testID="recording-capture-icon">
-              <AppSymbol
-                name="mic.fill"
-                color={appColors.primaryText}
-                size={16}
-              />
-            </View>
-            <Text style={styles.captureTitle} testID="recording-capture-title">
-              {t('records.newRecording')}
-            </Text>
-          </View>
-        </Pressable>
-      </View>
     </View>
   );
 }

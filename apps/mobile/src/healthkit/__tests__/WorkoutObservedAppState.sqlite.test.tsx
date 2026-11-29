@@ -1,0 +1,179 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  AppState,
+  DeviceEventEmitter,
+  NativeModules,
+  type AppStateStatus,
+} from 'react-native';
+import type { HealthObservationPageLoader } from '@orot/storage';
+import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
+import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
+import { NavigationContentTransition } from '../../navigation/NavigationContentTransition';
+import {
+  resultFor,
+  setup,
+} from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
+import { OverviewHeartPanel } from '../../routes/overview/OverviewHeartPanel';
+import { saveOverviewMetricSelection } from '../../routes/overview/metricSelection';
+import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
+import { workoutReadDiagnostics } from '../workoutReadDiagnostics';
+import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
+jest.mock('../../storage/secureDatabase', () => ({
+  openLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+}));
+jest.mock('../../ragConversation/conversationExecutionNative', () => ({
+  conversationExecutionNative: jest.fn(),
+}));
+const actual = jest.requireActual<
+  typeof import('../../ragConversation/conversationExecutionNative')
+>('../../ragConversation/conversationExecutionNative');
+
+test.each(['Overview', 'Records'] as const)(
+  '%s keeps mounted workout output on two ordinary AppState cycles but retires at the actual protected-data bridge event',
+  async surface => {
+    const prior = AppState.currentState;
+    const native = NativeModules.ConversationExecutionModule;
+    const diagnostics = NativeModules.OrotProviderDiagnostics;
+    AppState.currentState = 'active';
+    const lane = await setup(openOpSqliteFileQueue());
+    const report = jest.fn();
+    const protectedNow = jest.fn(async () => true);
+    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    NativeModules.ConversationExecutionModule = {
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
+      protectedDataAvailable: protectedNow,
+    };
+    jest
+      .mocked(conversationExecutionNative)
+      .mockImplementation(actual.conversationExecutionNative);
+    const callbacks = new Set<(phase: AppStateStatus) => void>();
+    const subscribe = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_type, event) => {
+        callbacks.add(event);
+        return { remove: () => callbacks.delete(event) };
+      });
+    const phase = (state: AppStateStatus) =>
+      act(() => {
+        AppState.currentState = state;
+        for (const callback of [...callbacks]) callback(state);
+      });
+    try {
+      await saveOverviewMetricSelection(lane.repository, ['heartRate']);
+      lane.queryWorkoutPeriodHeartRate.mockImplementation(async request => ({
+        ...resultFor(request),
+        workoutCohortPolicy: 'exact-visible-native-cohort',
+      }));
+      const loader: HealthObservationPageLoader = Object.assign(
+        jest.fn(async () => ({ records: [], nextCursor: null })),
+        { readMonthChart: jest.fn(async () => new Promise<never>(() => {})) },
+      );
+      const view = await renderWithRootSafeArea(
+        <NavigationContentTransition transitionKey={surface}>
+          {surface === 'Overview' ? (
+            <OverviewHeartPanel width="100%" metrics={{}} state="ready" />
+          ) : (
+            <HealthRecordsLibraryScreen
+              loadObservations={loader}
+              onBack={jest.fn()}
+              onOpenHealthImport={jest.fn()}
+              onOpenDetail={jest.fn()}
+            />
+          )}
+        </NavigationContentTransition>,
+      );
+      if (surface === 'Records')
+        await fireEvent.press(
+          screen.getByTestId('health-record-filter-workouts'),
+        );
+      const value = await screen.findByLabelText(/120 BPM/);
+      const calls = () => lane.queryWorkoutPeriodHeartRate.mock.calls.length;
+      const cause = () =>
+        report.mock.calls
+          .filter(call => call[1] === surface.toLowerCase() + '_cause')
+          .map(call => call[2]);
+      expect(calls()).toBe(1);
+      expect(cause()).toEqual(['initial']);
+      for (let i = 0; i < 2; i++) {
+        await phase('inactive');
+        await phase('background');
+        await phase('active');
+        expect(screen.queryByLabelText(/120 BPM/)).toBe(value);
+        expect(calls()).toBe(1);
+      }
+      expect(
+        report.mock.calls.filter(
+          call =>
+            call[0] === 'workout_period' &&
+            call[1] === 'shared_bridge' &&
+            call[2] === 'started',
+        ),
+      ).toHaveLength(1);
+      expect(cause()).toEqual(['initial']);
+      await act(() => notifyWorkoutImportCommitted());
+      await waitFor(() => expect(calls()).toBe(2));
+      expect(cause()).toEqual(['initial', 'sourceCommit']);
+      await phase('inactive');
+      await phase('background');
+      protectedNow.mockResolvedValue(false);
+      await act(() =>
+        DeviceEventEmitter.emit('ConversationExecutionChanged', {
+          kind: 'protectedData',
+          available: false,
+        }),
+      );
+      expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+      protectedNow.mockResolvedValue(true);
+      await phase('active');
+      await act(() =>
+        DeviceEventEmitter.emit('ConversationExecutionChanged', {
+          kind: 'protectedData',
+          available: true,
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy(),
+      );
+      expect(calls()).toBe(3);
+      expect(cause()).toEqual([
+        'initial',
+        'sourceCommit',
+        'appForegroundUnowned',
+      ]);
+      expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
+      await view.unmount();
+    } finally {
+      subscribe.mockRestore();
+      AppState.currentState = prior;
+      NativeModules.ConversationExecutionModule = native;
+      NativeModules.OrotProviderDiagnostics = diagnostics;
+      await lane.close();
+    }
+  },
+);
+
+test('workout causes are opt-in and reject shared scope', () => {
+  const original = NativeModules.OrotProviderDiagnostics;
+  const report = jest.fn();
+  try {
+    NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+    workoutReadDiagnostics('records').started('initial');
+    NativeModules.OrotProviderDiagnostics.enabled = true;
+    workoutReadDiagnostics('shared').started('initial');
+    expect(report).not.toHaveBeenCalled();
+    workoutReadDiagnostics('records').started('sourceOwnerInvalid');
+    expect(report.mock.calls).toEqual([
+      ['workout_period', 'records_cause', 'sourceOwnerInvalid'],
+    ]);
+  } finally {
+    NativeModules.OrotProviderDiagnostics = original;
+  }
+});

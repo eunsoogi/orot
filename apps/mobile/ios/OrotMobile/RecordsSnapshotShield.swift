@@ -56,6 +56,7 @@ final class RecordsSnapshotShield {
             target.addSubview(blanket)
         }
         target.bringSubviewToFront(blanket)
+        diagnoseCover(.installed)
         coverChanged?(generation, false)
     }
 
@@ -109,6 +110,7 @@ final class RecordsSnapshotShield {
         cover?.removeFromSuperview()
         cover = nil
         restoreAccessibility()
+        diagnoseCover(.released)
         return true
     }
 
@@ -116,6 +118,7 @@ final class RecordsSnapshotShield {
     func disconnect(_ scene: UIWindowScene) {
         guard self.scene === scene else { return }
         generation += 1
+        let hadCover = cover != nil
         cover?.removeFromSuperview()
         cover = nil
         restoreAccessibility()
@@ -125,6 +128,9 @@ final class RecordsSnapshotShield {
         coverChanged = nil
         suspended = false
         locked = false
+        if hadCover {
+            diagnoseCover(.released)
+        }
     }
 
     func ownerDetached(_ view: UIView) {
@@ -146,6 +152,7 @@ final class RecordsSnapshotShield {
             cover.frame = owner.bounds
             owner.addSubview(cover)
             owner.bringSubviewToFront(cover)
+            diagnoseCover(.localized)
         }
         if cover.superview === owner {
             coverChanged?(generation, true)
@@ -173,6 +180,19 @@ final class RecordsSnapshotShield {
               UIApplication.shared.isProtectedDataAvailable
         else { return }
         disconnect(scene)
+    }
+
+    func diagnoseCover(_ event: NativeForegroundDiagnostics.Event) {
+        guard NativeForegroundDiagnostics.enabled else { return }
+        NativeForegroundDiagnostics.cover(event, localOnly: localOnly, state: diagnosticCoverState)
+    }
+
+    /// Reports UIKit view state, not a readback of the composited screen.
+    var diagnosticCoverState: NativeForegroundDiagnostics.CoverState {
+        guard let cover, let window, cover.window === window else { return .absent }
+        return NativeForegroundDiagnostics.isAttachedAndShown(cover, in: window)
+            ? (cover.superview === window ? .shownInWindow : .shownInOwner)
+            : .attachedNotShown
     }
 
     private func hideAccessibility() {

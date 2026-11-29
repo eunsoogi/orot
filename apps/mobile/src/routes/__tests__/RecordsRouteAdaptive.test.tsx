@@ -54,10 +54,10 @@ function props(overrides: Partial<RecordsRouteProps> = {}): RecordsRouteProps {
   };
 }
 
-test('keeps one primary recording action and every existing Records destination', async () => {
+test('keeps existing Records destinations without the header capture action', async () => {
   const routeProps = props();
   await render(<RecordsRoute {...routeProps} />);
-  expect(screen.getAllByTestId('records-new-recording')).toHaveLength(1);
+  expect(screen.queryByTestId('records-new-recording')).toBeNull();
   const mine = screen.getByTestId('records-materials');
   const headings = screen.getAllByRole('header');
   expect(
@@ -89,7 +89,6 @@ test('keeps one primary recording action and every existing Records destination'
   );
   expect(screen.getByTestId('records-import-medical-document')).toBeTruthy();
   for (const id of [
-    'records-new-recording',
     'records-open-schedule',
     'records-open-saved-recordings',
     'records-open-health-library',
@@ -100,7 +99,7 @@ test('keeps one primary recording action and every existing Records destination'
     await fireEvent.press(screen.getByTestId(id));
   }
   expect(routeProps.onOpenSchedule).toHaveBeenCalledTimes(1);
-  expect(routeProps.onOpenRecording).toHaveBeenCalledTimes(1);
+  expect(routeProps.onOpenRecording).not.toHaveBeenCalled();
   expect(routeProps.onOpenSavedRecordings).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenManualHistory).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenGeneratedReports).toHaveBeenCalledTimes(1);

@@ -21,6 +21,17 @@ export type WorkoutDecodeRejection =
   | 'statistics_invalid'
   | 'timestamps_invalid'
   | 'membership_invalid';
+export type WorkoutReadCause =
+  | 'initial'
+  | 'appForegroundUnowned'
+  | 'navigationFocus'
+  | 'sourceOwnerInvalid'
+  | 'ownerRecheck'
+  | 'sourceCommit'
+  | 'protectedRestored'
+  | 'periodBoundary'
+  | 'interruptedRetry'
+  | 'selectionChanged';
 type Outcome =
   | WorkoutDecodeRejection
   | 'available'
@@ -48,15 +59,23 @@ export function workoutReadDiagnostics(route: Route) {
       return undefined;
     }
   }
-  const report = (stage: Stage, outcome: Outcome) => {
+  const emit = (
+    stage: Stage | 'cause',
+    outcome: Outcome | WorkoutReadCause,
+  ) => {
     try {
       optInSink()?.report('workout_period', route + '_' + stage, outcome);
     } catch {
       // An opt-in observation never changes admission, read, or publication.
     }
   };
+  const report = (stage: Stage, outcome: Outcome) => emit(stage, outcome);
   return {
     report,
+    /** One code-owned branch label only after this route admits a read. */
+    started(cause: WorkoutReadCause) {
+      if (route !== 'shared') emit('cause', cause);
+    },
     settlement<
       T extends { status: 'available' | 'unavailable' | 'emptyVisible' },
     >(state: T, observed = true): T {

@@ -1,3 +1,4 @@
+import type { WorkoutReadCause } from '../../healthkit/workoutReadDiagnostics';
 import { confirmOverviewWorkoutProtection } from './overviewWorkoutProtection';
 import type { WorkoutChoiceReceipt } from './earlyWorkoutChoice';
 import type { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
@@ -31,7 +32,7 @@ export function createOverviewWorkoutForeground<
   current: (target: T) => boolean;
   confirm: (target: T) => Promise<boolean>;
   retire: (showUnavailable?: boolean) => void;
-  start: () => void;
+  start: (cause: WorkoutReadCause) => void;
   pause: () => void;
   restored: () => void;
   pending: () => void;
@@ -48,7 +49,7 @@ export function createOverviewWorkoutForeground<
     pending,
   } = input;
   let inactiveSince: number | undefined;
-  function foreground() {
+  function foreground(cause: WorkoutReadCause = 'appForegroundUnowned') {
     if (phase() !== 'active') return;
     const wasInactive = inactiveSince !== undefined;
     const pausedFor =
@@ -62,12 +63,14 @@ export function createOverviewWorkoutForeground<
     ) {
       // A retired snapshot is not an empty or denied result. The parent
       // selection may still be revalidating before its successor can start.
+      const sourceInvalid = existing.settled;
       retire(false);
       pending();
+      cause = sourceInvalid ? 'sourceOwnerInvalid' : 'interruptedRetry';
     }
     const target = owner();
     if (!target) {
-      start();
+      start(cause);
       return;
     }
     const ready = target.foreground;
@@ -96,7 +99,7 @@ export function createOverviewWorkoutForeground<
     if (event.kind === 'protectedData' && !event.available) retire();
     else if (event.kind === 'protectedData') {
       restored();
-      foreground();
+      foreground('protectedRestored');
     } else if (event.kind === 'foreground') foreground();
     else if (event.kind === 'phase') {
       if (phase() === 'inactive') {
