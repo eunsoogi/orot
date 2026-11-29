@@ -100,6 +100,7 @@ export function captureOverviewForegroundOffset(
     | {
         capture: (yieldToNewTouch: boolean) => (current: () => boolean) => void;
       }
+    | null
     | undefined,
   generation: number,
 ) {
