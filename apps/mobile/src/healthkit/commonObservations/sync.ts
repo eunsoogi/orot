@@ -1,15 +1,14 @@
 import { tryWorkoutReadMetadataAnchor } from './tryStepAnchor';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
+import { commitObservedCommonPage } from './commitObservedCommonPage';
 import { reportDerivedHeartRateShape as reportShape } from './derivedHeartRateShapeDiagnostic';
 import { refreshRecentDiscreteHeartRate } from './refreshRecentDiscreteHeartRate';
-import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import {
   commonObservationRecordId,
   mapCommonObservationSample,
   toCommonObservationRecord,
 } from './mapper';
-import { preserveIngestedAt } from './syncIdentity';
 import {
   measureCommonObservationOperation,
   commonSyncResult as result,
@@ -191,37 +190,24 @@ async function syncCommonObservationChangesExclusive(
       nextCursor,
     );
     if ((pageHasChanges || cursorToCommit) && !(anchor && (await anchor))) {
-      deleted += await measureCommonObservationOperation(
+      const committed = await measureCommonObservationOperation(
         options.instrumentation,
         'persist',
         () =>
-          commitHealthKitChanges(repository, async writer => {
-            assertCurrent();
-            let pageDeleted = 0;
-            for (const candidate of candidates) {
-              const existing = await writer.get(
-                'health_observation',
-                candidate.id,
-              );
-              const next = preserveIngestedAt(existing, candidate);
-              if (next !== existing) {
-                await writer.put('health_observation', next);
-                upserted += 1;
-              }
-            }
-            for (const id of deletedIds)
-              if (await writer.delete('health_observation', id)) pageDeleted++;
-            if (cursorToCommit) {
-              await writer.putSyncCheckpoint({
-                key: checkpointKey,
-                value: cursorToCommit,
-                updatedAt: now(),
-              });
-            }
-            assertCurrent();
-            return pageDeleted;
+          commitObservedCommonPage({
+            repository,
+            feature,
+            candidates,
+            deletedIds,
+            cursorToCommit,
+            checkpointKey,
+            now,
+            assertCurrent,
+            current: options.operationCurrent,
           }),
       );
+      upserted += committed.upserted;
+      deleted += committed.deleted;
     }
 
     reportShape(feature, 'derived_committed', candidates.length);

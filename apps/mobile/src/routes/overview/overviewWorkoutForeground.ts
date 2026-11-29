@@ -13,6 +13,8 @@ export type WorkoutForegroundOwner = {
   reconfirming?: boolean;
   recovering?: boolean;
   usable?: () => boolean;
+  ownsDisplay?: () => boolean;
+  revalidateDisplay?: () => Promise<'unchanged' | 'changed' | 'unavailable'>;
   waitForOwner?: () => Promise<boolean> | undefined;
   recover?: () => Promise<void>;
 };
@@ -26,13 +28,46 @@ export type OverviewWorkoutReadOwner = WorkoutForegroundOwner & {
 };
 
 /** Release all waiters and protected witnesses when the mounted owner retires. */
-export function retireOverviewWorkoutReadOwner(
-  owner?: OverviewWorkoutReadOwner,
-) {
+function retireOverviewWorkoutReadOwner(owner?: OverviewWorkoutReadOwner) {
   owner?.foreground?.(false);
   owner?.stopExpiry?.();
   owner?.abort.abort();
   owner?.epoch?.dispose();
+}
+
+/** Own the read, before-return waiters, and local-day timer as one mounted lifetime. */
+export function createOverviewWorkoutTaskSlot(
+  reportRetirement: (retired: boolean, showUnavailable: boolean) => void,
+) {
+  let boundary: ReturnType<typeof setTimeout> | undefined;
+  function dropTask(showUnavailable = true) {
+    const retired = slot.owner;
+    slot.owner = undefined;
+    retireOverviewWorkoutReadOwner(retired);
+    reportRetirement(!!retired, slot.mounted && showUnavailable);
+  }
+  function retire(showUnavailable = true) {
+    clearTimeout(boundary);
+    boundary = undefined;
+    dropTask(showUnavailable);
+  }
+  const slot = {
+    owner: undefined as OverviewWorkoutReadOwner | undefined,
+    mounted: true,
+    current: (target: OverviewWorkoutReadOwner) =>
+      slot.mounted && slot.owner === target && !target.abort.signal.aborted,
+    scheduleBoundary(delay: number, fire: () => void) {
+      clearTimeout(boundary);
+      boundary = setTimeout(fire, delay);
+    },
+    dropTask,
+    retire,
+    close() {
+      slot.mounted = false;
+      retire();
+    },
+  };
+  return slot;
 }
 
 export function createOverviewWorkoutForeground<
@@ -73,7 +108,8 @@ export function createOverviewWorkoutForeground<
       ((!existing.settled && pausedFor > 5_000) ||
         (!temporarilyBlocked &&
           !existing.recovering &&
-          existing.usable?.() === false))
+          existing.usable?.() === false &&
+          existing.ownsDisplay?.() !== true))
     ) {
       // A retired snapshot is not an empty or denied result. The parent
       // selection may still be revalidating before its successor can start.
@@ -99,9 +135,19 @@ export function createOverviewWorkoutForeground<
             if (resumed && !(await confirm(target))) valid = false;
           }
           if (phase() !== 'active') return;
-          if (valid && current(target) && !target.usable?.()) {
-            pending();
-            await target.recover?.();
+          if (valid && current(target)) {
+            if (target.revalidateDisplay) {
+              const verdict = await target.revalidateDisplay();
+              if (!current(target) || phase() !== 'active') return;
+              if (verdict === 'unchanged') return;
+              retire(verdict !== 'changed');
+              if (verdict === 'changed') start('sourceOwnerInvalid');
+              return;
+            }
+            if (!target.usable?.()) {
+              pending();
+              await target.recover?.();
+            }
           }
           if (current(target) && (!valid || !target.usable?.())) retire();
         })
