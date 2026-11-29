@@ -4,7 +4,7 @@ import UIKit
 @MainActor
 final class NavigationDockedKeyboard: NSObject {
     private enum Evidence {
-        case unknown, hidden, screen(CGRect)
+        case unknown, hidden(CGFloat?, CGRect), screen(CGRect)
     }
 
     private weak var window: UIWindow?
@@ -51,17 +51,22 @@ final class NavigationDockedKeyboard: NSObject {
         }
     }
 
-    /// A zero-width, noninteractive child observes guide-only layout changes when
-    /// the React viewport doesn't resize (for example, an already open sheet keyboard).
+    /// Observe window-owned guide changes even when the React viewport doesn't resize.
     private func installProbe() {
         guard probe == nil, let window, window.isKeyWindow, let root = fullRoot(in: window) else { return }
         let marker = LayoutProbe(frame: .zero)
         let lease = generation
-        marker.changed = { [weak self, weak marker] in
+        marker.changed = { [weak self, weak marker] publish in
             guard let self, let marker, probe === marker, generation == lease,
                   marker.window === self.window
             else { return }
-            changed?()
+            if !publish, let window = self.window, window.isKeyWindow, case let .hidden(top, bounds) = evidence {
+                // Sample reversals before coalesced publication without reentering React layout.
+                _ = resolveHiddenGuide(in: window, prior: top, bounds: bounds)
+            }
+            if publish {
+                changed?()
+            }
         }
         marker.translatesAutoresizingMaskIntoConstraints = false
         marker.isUserInteractionEnabled = false
@@ -88,13 +93,12 @@ final class NavigationDockedKeyboard: NSObject {
 
     @objc private func keyboardChanged(_ note: Notification) {
         if NavigationDockedKeyboardDiagnostics.enabled {
-            let source = note.object as? UIScreen
             let owner = window.flatMap { $0.isKeyWindow ? $0.windowScene?.screen : nil }
             let ownership = if owner == nil {
                 "no-key-owner"
             } else if note.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool == false {
                 "nonlocal"
-            } else if let source {
+            } else if let source = note.object as? UIScreen {
                 source === owner ? "same-screen" : "foreign-screen"
             } else {
                 "unspecified"
@@ -107,12 +111,11 @@ final class NavigationDockedKeyboard: NSObject {
         else { return }
         if note.name == UIResponder.keyboardWillHideNotification {
             // UIKit's guide may still contain the old keyboard until dismissal lays out.
-            evidence = .hidden
+            evidence = .hidden(dockedGuide(in: window)?.minY, window.bounds)
         } else {
             guard let value = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue else { return }
             let screenFrame = value.cgRectValue
-            // Dismissal may finish with a non-docking frame while the guide is stale.
-            // Only a new show or a positively projected dock can supersede that hide.
+            // A trailing non-docking notification cannot supersede a known hide.
             if case .hidden = evidence,
                note.name != UIResponder.keyboardWillShowNotification,
                note.name != UIResponder.keyboardDidShowNotification,
@@ -136,23 +139,17 @@ final class NavigationDockedKeyboard: NSObject {
             diagnostics.observe("guide", guide == nil ? "not-docked" : "docked")
         }
         switch evidence {
-        case .hidden:
-            // Re-arm a guide-only open after this owned guide has cleared the dismissed keyboard.
-            if fullRoot(in: expected) != nil, (enabled ? guide : dockedGuide(in: expected)) == nil {
-                evidence = .unknown
-            }
-            diagnostics.observe("frame", "hidden")
-            return nil
+        case let .hidden(top, bounds):
+            let reopened = resolveHiddenGuide(in: expected, prior: top, bounds: bounds)
+            diagnostics.observe("frame", reopened == nil ? "hidden" : "guide-overlap")
+            return reopened
         case let .screen(screenFrame):
             guard let screen = expected.windowScene?.screen else { return nil }
-            let frame = expected.convert(screenFrame, from: screen.coordinateSpace)
-            let overlap = Self.overlap(frame, in: expected.bounds)
-            if let overlap {
+            if let overlap = Self.overlap(expected.convert(screenFrame, from: screen.coordinateSpace), in: expected.bounds) {
                 diagnostics.observe("frame", "notification-overlap")
                 return overlap
             }
-            // A screen notification need not project into this window's dock. The
-            // local guide can still prove the overlap; a known hide never uses it.
+            // A screen frame can miss this window even when its local guide proves a dock.
             let fallback = enabled ? guide : dockedGuide(in: expected)
             diagnostics.observe("frame", fallback == nil ? "notification-miss" : "guide-overlap")
             return fallback
@@ -161,6 +158,20 @@ final class NavigationDockedKeyboard: NSObject {
             diagnostics.observe("frame", fallback == nil ? "unknown-no-dock" : "guide-overlap")
             return fallback
         }
+    }
+
+    /// Dismissal makes the dock retreat downward; a material upward reversal proves a renewed overlap.
+    private func resolveHiddenGuide(in window: UIWindow, prior: CGFloat?, bounds: CGRect) -> CGRect? {
+        guard fullRoot(in: window) != nil else { return nil }
+        let guide = dockedGuide(in: window)
+        // A coordinate-space change is not a keyboard reversal; establish a fresh baseline.
+        let baseline = bounds == window.bounds ? prior : nil
+        if let guide, guide.minY + 1 >= (baseline ?? guide.minY) {
+            evidence = .hidden(max(baseline ?? guide.minY, guide.minY), window.bounds)
+            return nil
+        }
+        evidence = .unknown
+        return guide
     }
 
     private func dockedGuide(in expected: UIWindow) -> CGRect? {
@@ -187,64 +198,20 @@ final class NavigationDockedKeyboard: NSObject {
     }
 
     private final class LayoutProbe: UIView {
-        var changed: (() -> Void)?
+        var changed: ((Bool) -> Void)?
         private var scheduled = false
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            changed?(false)
             guard !scheduled else { return }
             scheduled = true
             // Publish after the guide and viewport are laid out; never update React during UIKit layout.
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 scheduled = false
-                changed?()
+                changed?(true)
             }
-        }
-    }
-}
-
-/// Only launch-opted, bounded facts leave the keyboard owner; never its frame or identity.
-struct NavigationDockedKeyboardDiagnostics {
-    static let enabled = ProcessInfo.processInfo.arguments.contains("-OROT_CONVERSATION_KEYBOARD_DIAGNOSTICS")
-    private static let launchBudget = LaunchBudget()
-    private var seen: [String: String] = [:]
-    private var remaining = 24
-
-    mutating func observe(_ stage: String, _ outcome: String) {
-        guard Self.enabled, remaining > 0, seen[stage] != outcome, Self.launchBudget.consume()
-        else { return }
-        seen[stage] = outcome
-        remaining -= 1
-        NSLog("OROT_CONVERSATION_KEYBOARD stage=%@ outcome=%@", stage, outcome)
-    }
-
-    static func addingFlag(to constants: [AnyHashable: Any]) -> [AnyHashable: Any] {
-        var values = constants
-        values["conversationKeyboardEnabled"] = enabled
-        return values
-    }
-
-    static func reportJS(_ feature: String, _ stage: String, _ outcome: String) -> Bool {
-        guard feature == "navigation", stage == "conversation_keyboard_clip" else { return false }
-        if enabled, ["no-native-frame", "clipped", "already-above", "disjoint", "collapsed"].contains(outcome),
-           launchBudget.consume()
-        {
-            NSLog("OROT_CONVERSATION_KEYBOARD stage=clip outcome=%@", outcome)
-        }
-        return true
-    }
-
-    private final class LaunchBudget: @unchecked Sendable {
-        private let lock = NSLock()
-        private var remaining = 48
-
-        func consume() -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            guard remaining > 0 else { return false }
-            remaining -= 1
-            return true
         }
     }
 }
