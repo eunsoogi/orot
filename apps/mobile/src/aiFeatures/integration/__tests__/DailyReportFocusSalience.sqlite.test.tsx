@@ -99,19 +99,24 @@ test.each([
         await repository.put('health_observation', point);
       }
       if (missed) {
-        await repository.put(
-          'dose_event',
-          DoseEventSchema.parse({
-            id: 'missed-dose',
-            eventKind: 'observed',
-            medicationDefinitionId: 'test-medication',
-            observationStatus: 'skipped',
-            effectiveAt: '2035-01-01T06:00:00Z',
-            ingestedAt: '2035-01-01T06:00:00Z',
-            provenance: { origin: 'user_reported', sourceRecordIds: [] },
-            reviewState: { status: 'unreviewed' },
-          }),
-        );
+        for (const [id, observationStatus] of [
+          ['missed-dose', 'skipped'],
+          ['unconfirmed-dose', 'not_logged'],
+          ['routine-dose', 'taken'],
+        ] as const)
+          await repository.put(
+            'dose_event',
+            DoseEventSchema.parse({
+              id,
+              eventKind: 'observed',
+              medicationDefinitionId: 'test-medication',
+              observationStatus,
+              effectiveAt: '2035-01-01T06:00:00Z',
+              ingestedAt: '2035-01-01T06:00:00Z',
+              provenance: { origin: 'user_reported', sourceRecordIds: [] },
+              reviewState: { status: 'unreviewed' },
+            }),
+          );
       }
       const { run } = calendarReportService(connection.database, native);
       const completed = await run(calendarTestRequest());
@@ -146,6 +151,16 @@ test.each([
         expect(focus.find(item => item.focus === 'takeaway')?.text).toContain(
           '누락 또는 건너뜀',
         );
+        expect(text).toContain('복용 여부가 확인되지 않은');
+        expect(text).not.toMatch(
+          /NHS SPS|중복 복용을 피하도록|복용·투여를 완료/,
+        );
+        expect(
+          focus.find(item => item.focus === 'takeaway')?.sourceReferences,
+        ).toEqual([
+          { source: 'dose_event', recordId: 'missed-dose' },
+          { source: 'dose_event', recordId: 'unconfirmed-dose' },
+        ]);
         const change = focus.find(item => item.focus === 'change');
         expect(change?.sourceReferences).toEqual(
           expect.arrayContaining(
@@ -186,6 +201,10 @@ test.each([
         ).toBeVisible();
         await fireEvent.press(screen.getByText('근거 기록 보기'));
         expect(screen.getByText(pulseEndpoints)).toBeVisible();
+        if (missed) {
+          expect(screen.getByText(/NHS SPS/)).toBeVisible();
+          expect(screen.getByText(/중복 복용을 피하도록/)).toBeVisible();
+        }
       } finally {
         await view.unmount();
       }
