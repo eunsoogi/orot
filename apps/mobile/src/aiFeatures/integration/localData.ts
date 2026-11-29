@@ -124,11 +124,15 @@ async function openDefault(): Promise<AiFeatureLocalData> {
   };
   const current = () => isCurrentLocalAgentMemoryDatabase(database);
   const data: AiFeatureLocalData = {
-    ...createProtectedOverviewStepSource(
-      database,
-      isCurrentLocalAgentMemoryDatabase,
-      readIsolatedOverview.readSteps,
-    ),
+    // Only advertise Steps when this local storage adapter can issue its
+    // guarded projection; unrelated startup/restore never needs that port.
+    ...(typeof readIsolatedOverview?.readSteps === 'function'
+      ? createProtectedOverviewStepSource(
+          database,
+          isCurrentLocalAgentMemoryDatabase,
+          readIsolatedOverview.readSteps,
+        )
+      : {}),
     nextAppointmentSource: createProtectedNextAppointmentSource(current),
     borrowLiveHealthProof: createLiveHealthProofLease(
       database,
