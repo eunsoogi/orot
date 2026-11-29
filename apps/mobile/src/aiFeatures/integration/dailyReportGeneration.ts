@@ -1,5 +1,7 @@
 import { createDailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import { prepareReportCalendar } from './dailyReportSystemCalendar';
+import { observeInitialDailyReportSnapshot } from './dailyReportDataDiagnostics';
+import { stableJson } from './evidenceUtils';
 import { selectDailyReportProvider } from './dailyReportProviderSelection';
 import { generateDailyReportWithCalendar } from './dailyReportGenerationRun';
 import type {
@@ -21,7 +23,7 @@ export async function generateDailyReport(
   const dispatchAuthority = createDailyReportDispatchAuthority();
   let external: Awaited<ReturnType<typeof prepareReportCalendar>> | undefined;
   // The optional local calendar read does not authorize provider selection.
-  // Keep all source processing and model dispatch behind both results.
+  // Keep projection and model dispatch behind both input results.
   const capture =
     request.scope.sourceIds || request.signal.aborted
       ? undefined
@@ -29,6 +31,45 @@ export async function generateDailyReport(
   const earlySelection = capture?.()
     ? selectDailyReportProvider(input, request, capture)
     : undefined;
+  const identity =
+    earlySelection && stableJson([calendar.context, request.scope]);
+  const current = () =>
+    !request.signal.aborted &&
+    capture?.() === true &&
+    stableJson([calendar.context, request.scope]) === identity;
+  const readSnapshot = () =>
+    observeInitialDailyReportSnapshot(request.signal, () =>
+      input.data.readDailyReportSnapshot!(
+        calendar.context,
+        request.scope,
+        request.signal,
+      ),
+    );
+  // Only a resolved, current model can start the protected local read. The
+  // Calendar sample is optional and does not authorize this independent input.
+  // Neither result can leave the app before both inputs and later reproof pass.
+  const earlySnapshot = earlySelection?.then(selected =>
+    selected.status === 'ready' && current()
+      ? {
+          selected,
+          result: readSnapshot().then(
+            value => ({ ok: true as const, value }),
+            error => ({ ok: false as const, error }),
+          ),
+        }
+      : undefined,
+  );
+  const readInitial = async (
+    selected: Awaited<ReturnType<typeof selectDailyReportProvider>>,
+  ) => {
+    const staged = current() ? await earlySnapshot : undefined;
+    if (!staged || staged.selected !== selected || !current())
+      return readSnapshot();
+    const result = await staged.result;
+    if (!current()) throw new Error('Daily Report initial snapshot retired.');
+    if (!result.ok) throw result.error;
+    return result.value;
+  };
   const selection = async () => {
     if (!earlySelection || !capture?.())
       return selectDailyReportProvider(input, request);
@@ -55,6 +96,7 @@ export async function generateDailyReport(
       calendar,
       external,
       selection,
+      readInitial,
     );
   } finally {
     dispatchAuthority.dispose();
