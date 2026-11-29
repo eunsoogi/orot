@@ -29,19 +29,18 @@ export async function captureColdRagConversationState(input: {
 }): Promise<JsonObject> {
   const registry = input.registry.snapshot();
   if (
-    registry.entries.some(({ original }) => {
-      const locator = original.locator;
-      return (
+    registry.entries.some(
+      ({ original: { locator } }) =>
         locator &&
         typeof locator === 'object' &&
         !Array.isArray(locator) &&
         'view' in locator &&
-        locator.view === 'overview_daily_report'
-      );
-    })
+        (locator.view === 'prepared_visit_questions' ||
+          locator.view === 'overview_daily_report'),
+    )
   )
     throw new Error(
-      'The selected Daily Report needs a fresh protected lookup.',
+      'The live artifact view requires a fresh protected lookup.',
     );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
