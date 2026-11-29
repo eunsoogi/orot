@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import OverviewRoute from '../OverviewRoute';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import type { OverviewMetricProjection } from './metricProjection';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
@@ -48,7 +49,9 @@ test.each([
   'inconclusive',
   'locked',
   'owner-replaced',
-  'stays-denied',
+  'workout-denied',
+  'chart-denied',
+  'source-changed',
   'second-background',
 ] as const)(
   'protects the complete mounted Overview on an unchanged tab after ordinary background: %s',
@@ -58,13 +61,32 @@ test.each([
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
     const confirm = jest.mocked(readIsolatedOverview);
+    let finishLate: (() => void) | undefined;
     confirm.mockImplementation(async (_when, _signal, publish) => {
       const count = confirm.mock.calls.length;
+      if (count > 1 && outcome === 'chart-denied') return 'discarded';
+      if (
+        count === 2 &&
+        ['owner-replaced', 'second-background', 'source-changed'].includes(
+          outcome,
+        )
+      ) {
+        await new Promise<void>(resolve => {
+          finishLate = resolve;
+        });
+      }
       publish({
         selection: ['sleep', 'heartRate'],
         chart: {
           metrics: {
-            heartRate: metric('heartRate', count === 1 ? 74 : 76),
+            heartRate: metric(
+              'heartRate',
+              count === 1
+                ? 74
+                : outcome === 'source-changed' && count === 3
+                  ? 78
+                  : 76,
+            ),
             sleep: metric('sleep', count === 1 ? 410 : 430),
           },
           quantityTruncated: false,
@@ -88,25 +110,13 @@ test.each([
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
       expect(screen.getByTestId('overview-metric-sleep')).toBeVisible();
       const probe = lane.holdFirstProtectionProbe();
-      let finishLate: ((available: boolean) => void) | undefined;
-      if (
-        outcome === 'owner-replaced' ||
-        outcome === 'stays-denied' ||
-        outcome === 'second-background'
-      ) {
+      if (outcome === 'workout-denied' || outcome === 'chart-denied') {
         const native = conversationExecutionNative()!;
         const original = native.protectedDataAvailable;
-        const confirmations = jest
+        jest
           .spyOn(native, 'protectedDataAvailable')
-          .mockImplementationOnce(original);
-        if (outcome === 'stays-denied') confirmations.mockResolvedValue(false);
-        else
-          confirmations.mockImplementationOnce(
-            () =>
-              new Promise<boolean>(resolve => {
-                finishLate = resolve;
-              }),
-          );
+          .mockImplementationOnce(original)
+          .mockResolvedValue(false);
       }
       await act(async () => {
         app.move('background');
@@ -129,9 +139,9 @@ test.each([
       } else {
         await act(async () => probe.release(outcome === 'healthy'));
       }
-      if (outcome === 'stays-denied') {
+      if (outcome === 'chart-denied') {
         expect(await screen.findByRole('alert')).toBeVisible();
-        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(confirm).toHaveBeenCalledTimes(4);
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(screen.queryByText('74 BPM')).toBeNull();
         return;
@@ -139,8 +149,8 @@ test.each([
       if (outcome === 'owner-replaced') {
         await waitFor(() => expect(finishLate).toBeDefined());
         lane.replaceOwner();
-        await act(async () => finishLate?.(true));
-        expect(confirm).toHaveBeenCalledTimes(1);
+        await act(async () => finishLate?.());
+        expect(confirm).toHaveBeenCalledTimes(2);
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(screen.queryByText('74 BPM')).toBeNull();
         expect(screen.queryByTestId('overview-recent-change-sleep')).toBeNull();
@@ -151,24 +161,43 @@ test.each([
         await act(async () => {
           app.move('background');
           lane.transition('background');
-          finishLate?.(true);
+          finishLate?.();
         });
-        expect(confirm).toHaveBeenCalledTimes(1);
-        expect(screen.queryByText('74 BPM')).toBeNull();
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(screen.queryByText('76 BPM')).toBeNull();
         await act(async () => {
           app.move('active');
           lane.transition('active');
         });
+      }
+      if (outcome === 'source-changed') {
+        await waitFor(() => expect(finishLate).toBeDefined());
+        await act(async () => notifyLocalSourceDeleted());
+        expect(await screen.findByText('78 BPM')).toBeVisible();
+        await act(async () => finishLate?.());
+        expect(screen.queryByText('76 BPM')).toBeNull();
+        return;
       }
       if (outcome === 'healthy') {
         expect(screen.getByText('74 BPM')).toBeVisible();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(confirm).toHaveBeenCalledTimes(1);
       } else {
-        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2), {
-          timeout: 1800,
-        });
+        await waitFor(
+          () =>
+            expect(confirm).toHaveBeenCalledTimes(
+              outcome === 'second-background' ? 3 : 2,
+            ),
+          {
+            timeout: 1800,
+          },
+        );
         expect(await screen.findByText('76 BPM')).toBeVisible();
+        if (outcome !== 'locked') {
+          expect(screen.queryByText('120 BPM')).toBeNull();
+          expect(screen.queryByRole('alert')).toBeNull();
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        }
       }
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
       expect(screen.getByTestId('overview-metric-sleep')).toBeVisible();

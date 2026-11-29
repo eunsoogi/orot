@@ -1,56 +1,48 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { AppState } from 'react-native';
-import {
-  createOverviewHeartGeneration,
-  type OverviewHeartWorkoutSnapshot,
-} from './overviewHeartGeneration';
-import {
-  subscribeOverviewHeartImports,
-  useOverviewProtectedParentActivity,
-} from './overviewHeartSourceLifecycle';
+import { createOverviewHeartGeneration } from './overviewHeartGeneration';
+import { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
+import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
+import { useOverviewDisplayState } from './useOverviewDisplayState';
 import { armOverviewMetricDayBoundary } from './overviewForegroundReadPolicy';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
+import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import {
-  loadSelectedOverviewSnapshot,
-  type SelectedOverviewSnapshot,
-} from './selectedOverviewSnapshot';
-import {
-  defaultOverviewMetrics,
   saveOverviewMetricSelection,
-  type OverviewMetric,
   type OverviewMetricChoice,
 } from './metricSelection';
-import type { OverviewMetricProjection } from './metricProjection';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const discardedReadRetryDelays = [100, 300] as const;
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
   const focused = useIsFocused();
-  const [selection, setSelection] = useState<readonly OverviewMetricChoice[]>(
-    defaultOverviewMetrics,
-  );
-  const [metrics, setMetrics] = useState<
-    Partial<Record<OverviewMetric, OverviewMetricProjection>>
-  >({});
-  const [quantityTruncated, setQuantityTruncated] = useState(false);
-  const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
   const activeRead = useRef<AbortController | undefined>(undefined);
-  const heartReceipt = useRef<OverviewHeartWorkoutSnapshot | undefined>(
-    undefined,
-  );
-  const [state, setState] = useState<
-    'loading' | 'ready' | 'refreshing' | 'stale' | 'failed'
-  >('loading');
+  const {
+    selection,
+    setSelection,
+    metrics,
+    quantityTruncated,
+    heart,
+    setHeart,
+    heartReceipt,
+    state,
+    setState,
+    selectionGeneration,
+    hasSnapshot,
+    publishChart,
+    clearSnapshot,
+    reportUnavailable,
+    retireWorkout,
+    readOrdinary,
+  } = useOverviewDisplayState(activeRead);
   const [attempt, setAttempt] = useState(0);
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
-  const selectionGeneration = useRef(0);
   const loadGeneration = useRef(0);
-  const hasSnapshot = useRef(false);
   const reads = useRef(0);
   const workoutRefreshPending = useRef(false);
   const workoutFocus = useRef(false);
@@ -59,18 +51,6 @@ export function useOverviewMetrics() {
     loadGeneration.current += 1;
     setAttempt(value => value + 1);
   }, []);
-  const clearSnapshot = useCallback(() => {
-    // No previously presented measurements survive this invalidation.
-    hasSnapshot.current = false;
-    activeRead.current?.abort();
-    heartReceipt.current?.retire();
-    heartReceipt.current = undefined;
-    setHeart(undefined);
-    setMetrics({});
-    setQuantityTruncated(false);
-    setState('loading');
-  }, []);
-  const reportUnavailable = useCallback(() => setState('failed'), []);
   const invalidateSnapshot = useCallback(() => {
     clearSnapshot();
     retry();
@@ -93,6 +73,8 @@ export function useOverviewMetrics() {
     deferredRead,
     retry,
     clearSnapshot,
+    readOrdinary,
+    retireWorkout,
     reportUnavailable,
     setProtectedDataLocked,
   });
@@ -137,20 +119,11 @@ export function useOverviewMetrics() {
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
     const heartRead = createOverviewHeartGeneration(controller.signal, current);
-    const publish = (
-      nextSelection: readonly OverviewMetricChoice[],
-      nextMetrics: SelectedOverviewSnapshot['chart'],
-    ) => {
+    const publish = (snapshot: Parameters<typeof publishChart>[0]) => {
       if (!current()) return;
-      const selectionIsCurrent =
-        selectionReadGeneration === selectionGeneration.current;
-      if (selectionIsCurrent) setSelection(nextSelection);
-      setMetrics(nextMetrics.metrics);
-      setQuantityTruncated(nextMetrics.quantityTruncated);
-      hasSnapshot.current = true;
-      setState('ready');
-      heartRead.acceptOrdinary(nextSelection.includes('heartRate'));
-      if (!nextSelection.includes('heartRate')) setHeart(undefined);
+      publishChart(snapshot, selectionReadGeneration);
+      heartRead.acceptOrdinary(snapshot.selection.includes('heartRate'));
+      if (!snapshot.selection.includes('heartRate')) setHeart(undefined);
     };
     const publishHeart = heartRead.settled.then(snapshot => {
       if (!snapshot || !current()) return;
@@ -165,18 +138,14 @@ export function useOverviewMetrics() {
         const result = await storage.readIsolatedOverview?.(
           heartRead.now,
           controller.signal,
-          ({ selection: isolatedSelection, chart }) =>
-            publish(isolatedSelection, chart),
+          publish,
         );
         if (result === 'published' || controller.signal.aborted)
           return await publishHeart;
         if (result === 'discarded' || discardRetries > 0) {
           // A revoked or changed snapshot must not leave older values visible.
           if (!current()) return;
-          hasSnapshot.current = false;
-          setHeart(undefined);
-          setMetrics({});
-          setQuantityTruncated(false);
+          clearSnapshot(false);
           const delay = discardedReadRetryDelays[discardRetries];
           if (delay === undefined) {
             controller.abort();
@@ -201,7 +170,7 @@ export function useOverviewMetrics() {
           heartRead.now,
           controller.signal,
         );
-        publish(snapshot.selection, snapshot.chart);
+        publish(snapshot);
         await publishHeart;
       } catch {
         if (current()) {
@@ -231,13 +200,28 @@ export function useOverviewMetrics() {
       controller.abort();
       if (activeRead.current === controller) activeRead.current = undefined;
     };
-  }, [focused, protectedDataLocked, attempt, retry]);
-  const save = useCallback(async (next: readonly OverviewMetricChoice[]) => {
-    const storage = require('../../storage/secureDatabase');
-    await saveOverviewMetricSelection(await storage.openLocalStorage(), next);
-    selectionGeneration.current += 1;
-    setSelection(next);
-  }, []);
+  }, [
+    focused,
+    protectedDataLocked,
+    attempt,
+    retry,
+    publishChart,
+    clearSnapshot,
+    setHeart,
+    setState,
+    selectionGeneration,
+    hasSnapshot,
+    heartReceipt,
+  ]);
+  const save = useCallback(
+    async (next: readonly OverviewMetricChoice[]) => {
+      const storage = require('../../storage/secureDatabase');
+      await saveOverviewMetricSelection(await storage.openLocalStorage(), next);
+      selectionGeneration.current += 1;
+      setSelection(next);
+    },
+    [selectionGeneration, setSelection],
+  );
   return {
     selection,
     metrics,
