@@ -1,3 +1,4 @@
+import type { AppointmentRepository } from '@orot/storage';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { createConversationLocalAccess } from './conversationLocalAccess';
 import { registerConversationReadOperation } from './conversationReadOperation';
@@ -13,6 +14,7 @@ import { createLiveHealthProofLease } from '../../healthEvidence/healthContext/l
 import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
+  openLocalAppointmentRepository,
 } from '../../storage/secureDatabase';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -26,6 +28,9 @@ import type { createResearchArtifactDiscovery } from './researchArtifactDiscover
 export type { StaleEvidenceArtifact } from './transcriptInvalidations';
 
 export interface AiFeatureLocalData extends LocalEvidenceData {
+  readonly nextAppointmentSource?: Pick<AppointmentRepository, 'list'> & {
+    readonly current: () => boolean;
+  };
   /** Lend currentness only for the existing staged Live health source read. */
   readonly borrowLiveHealthProof?: ReturnType<
     typeof createLiveHealthProofLease
@@ -117,7 +122,21 @@ async function openDefault(): Promise<AiFeatureLocalData> {
       registry,
     });
   };
+  const current = () => isCurrentLocalAgentMemoryDatabase(database);
   const data: AiFeatureLocalData = {
+    nextAppointmentSource: {
+      current,
+      async list() {
+        // Home uses this same cached primary; do not fall back to Calendar or
+        // an unrelated connection if this feature's captured database retires.
+        if (!current()) throw new Error('Appointment owner retired.');
+        const appointments = await openLocalAppointmentRepository();
+        if (!current()) throw new Error('Appointment owner retired.');
+        const rows = await appointments.list();
+        if (!current()) throw new Error('Appointment owner retired.');
+        return rows;
+      },
+    },
     borrowLiveHealthProof: createLiveHealthProofLease(
       database,
       isCurrentLocalAgentMemoryDatabase,

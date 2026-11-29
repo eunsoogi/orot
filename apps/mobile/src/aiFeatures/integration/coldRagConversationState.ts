@@ -28,6 +28,21 @@ export async function captureColdRagConversationState(input: {
   signal: AbortSignal;
 }): Promise<JsonObject> {
   const registry = input.registry.snapshot();
+  if (
+    registry.entries.some(({ original }) => {
+      const locator = original.locator;
+      return (
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'kind' in locator &&
+        locator.kind === 'live_next_appointment'
+      );
+    })
+  )
+    throw new Error(
+      'The current next appointment requires a fresh protected lookup.',
+    );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
     input.registry,
