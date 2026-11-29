@@ -3,6 +3,11 @@ import type { ConversationSessions } from './conversationSessions';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSession } from './conversationSessionTypes';
 import { conversationEntryForSession } from './useConversationEntryIntent';
+import {
+  pendingVisits,
+  visitPreparationSender,
+} from './conversationVisitRetry';
+export { visitPreparationSender } from './conversationVisitRetry';
 import { entryIntentSender } from './entryIntentSender';
 import {
   allowWarmConversationSender,
@@ -30,17 +35,6 @@ function currentVisitCard(session?: ConversationSession) {
   return message;
 }
 
-const pendingVisits = new WeakMap<
-  ConversationSessions,
-  Map<
-    number,
-    {
-      context: ConversationEntryContext;
-      selected: ConversationEntryContext | undefined;
-    }
-  >
->();
-
 /** Explicit treatment actions use their own validated sender, never text-based routing. */
 export function sendExplicitTreatmentMessage(
   store: ConversationSessions,
@@ -58,39 +52,6 @@ export function dispatchExplicitTreatmentAction(
   signal?: AbortSignal,
 ) {
   return sender('', [], signal);
-}
-
-/** Keep the operation identity until preparation succeeds, including cancellation and edited retries. */
-export function visitPreparationSender(
-  store: ConversationSessions,
-  id: number,
-  prepare: NonNullable<ConversationScreenProps['prepareVisitQuestions']>,
-  context: ConversationEntryContext,
-) {
-  let pending = pendingVisits.get(store);
-  if (!pending) {
-    pending = new Map();
-    pendingVisits.set(store, pending);
-  }
-  const entries = pending;
-  entries.set(id, {
-    context,
-    selected: conversationEntryForSession(store, id),
-  });
-  return async (
-    ...args: Parameters<
-      NonNullable<ConversationScreenProps['prepareVisitQuestions']>
-    >
-  ) => {
-    const result = await prepare(args[0], args[1], args[2], args[3], context);
-    if (
-      !args[2]?.aborted &&
-      result.status !== 'failure' &&
-      result.status !== 'unavailable'
-    )
-      entries.delete(id);
-    return result;
-  };
 }
 
 /** Disable the explicit entry action while the session cannot safely accept a turn. */
