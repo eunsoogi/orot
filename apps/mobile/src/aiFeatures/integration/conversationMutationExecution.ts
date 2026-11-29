@@ -105,7 +105,12 @@ export function conversationMutationExecution(input: {
     !observer.protectedLocalInput &&
     !observer.expectedVoiceSelection &&
     input.remoteMemory !== false &&
-    (!entry || plainAuthoredEntry || authoredPossibilityFollowup);
+    (!entry ||
+      plainAuthoredEntry ||
+      authoredPossibilityFollowup ||
+      // A consumed report request is inert. Only the existing enrolled local
+      // note may use that fresh composer; a selected report still fails unboundEntry.
+      (localModel && untargetedComposerEntry && input.standingAuthoredNote));
   const ownedLocalTerminal =
     standingLane &&
     localModel &&
