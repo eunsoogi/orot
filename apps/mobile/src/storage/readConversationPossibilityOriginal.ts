@@ -83,7 +83,7 @@ export async function selectConversationPossibilityOriginal(
     false,
     validate,
   );
-  return current() ? { raw, result } : null;
+  return current() ? { raw, original, result } : null;
 }
 
 export function createConversationPossibilityOriginalReader(

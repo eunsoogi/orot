@@ -13,11 +13,13 @@ export function FloatingAssistantSurface({
   children,
   identityWidth,
   profileVisualLift = 0,
+  reply,
 }: {
   session: ConversationSession;
   children: ReactNode;
   identityWidth?: number;
   profileVisualLift?: number;
+  reply?: ReactNode;
 }) {
   const [height, setHeight] = useState(0);
   const appearance = useAssistantAppearance();
@@ -44,6 +46,7 @@ export function FloatingAssistantSurface({
         >
           <FloatingProfileGradient />
           <AssistantHeader session={session} visualLift={profileVisualLift} />
+          {reply}
         </View>
       ) : null}
     </View>

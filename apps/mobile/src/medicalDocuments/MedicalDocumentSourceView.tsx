@@ -1,14 +1,18 @@
-import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
 import {
-  MaterialLibraryRow,
-  MaterialLibraryRows,
-  MaterialLibraryScreen,
-  materialLibraryStyles,
-} from '../layout/MaterialLibraryRows';
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { formatDateTime, t } from '../i18n';
+import { t } from '../i18n';
+import { useNavigationOcclusion } from '../navigation/useNavigationContentInset';
+import { MedicalDocumentLibraryGrid } from './MedicalDocumentLibraryGrid';
+import { MedicalDocumentLibraryHeader } from './MedicalDocumentLibraryHeader';
+import type { MedicalDocumentThumbnailScope } from './medicalDocumentThumbnailOwnership';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
 
 export { MedicalDocumentSourceView } from './MedicalDocumentSourceDetail';
@@ -20,11 +24,12 @@ interface MedicalDocumentSourceLibraryProps {
   readonly loading: boolean;
   readonly openingSource: boolean;
   readonly interactionDisabled?: boolean;
+  readonly thumbnailScope?: MedicalDocumentThumbnailScope;
   readonly message: string | null;
   readonly onOpenDocument: (sourceId: string) => void;
 }
 
-/** Lists only imported medical sources and keeps their saved provenance reachable from Records. */
+/** One scroll owner for the protected catalog, underneath the pinned material. */
 export function MedicalDocumentSourceLibrary({
   heading,
   footer,
@@ -32,65 +37,121 @@ export function MedicalDocumentSourceLibrary({
   loading,
   openingSource,
   interactionDisabled = false,
+  thumbnailScope,
   message,
   onOpenDocument,
 }: MedicalDocumentSourceLibraryProps) {
+  const [headerHeight, setHeaderHeight] = useState(58);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const lastGoodOffset = useRef(0);
+  const restoringPosition = useRef(false);
+  const viewportHeight = useRef(0);
+  const [viewport, setViewport] = useState({ height: 0, y: 0 });
+  const { scrollContentInsets } = useNavigationOcclusion();
+  const hasRows = !loading && documents.length > 0;
+  useLayoutEffect(() => {
+    if (!hasRows) restoringPosition.current = true;
+  }, [hasRows]);
   return (
-    <MaterialLibraryScreen testID="medical-document-source-library">
-      <Text accessibilityRole="header" style={materialLibraryStyles.heading}>
-        {heading ?? t('medicalDocument.source.libraryTitle')}
-      </Text>
-      {loading ? (
-        <Text testID="medical-document-source-loading">
-          {t('medicalDocument.source.loading')}
-        </Text>
-      ) : documents.length === 0 && !message ? (
-        <Text testID="medical-document-source-empty-list">
-          {t('medicalDocument.source.emptyList')}
-        </Text>
-      ) : documents.length > 0 ? (
-        <MaterialLibraryRows
-          rowOwnedPaint
-          testID="medical-document-catalog-rows"
-        >
-          {documents.map((document, index) => {
-            const title =
-              document.title ?? t('medicalDocument.source.untitled');
-            const date = formatDateTime(new Date(document.ingestedAt));
-            return (
-              <MaterialLibraryRow
-                accessibilityLabel={
-                  heading
-                    ? `${title}, ${t('medicalDocument.source.importedAt', { date })}`
-                    : title
-                }
-                disabled={openingSource || interactionDisabled}
-                divider={index + 1 < documents.length}
-                key={document.id}
-                onPress={() => onOpenDocument(document.id)}
-                testID={`medical-document-source-${index}`}
-                title={title}
-                summary={date}
-              />
+    <View style={styles.library} testID="medical-document-source-library">
+      <ScrollView
+        ref={scroll}
+        style={styles.scroll}
+        testID="medical-document-library-scroll"
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustsScrollIndicatorInsets={false}
+        scrollIndicatorInsets={{
+          top: headerHeight,
+          bottom: scrollContentInsets.bottom,
+        }}
+        contentContainerStyle={{
+          paddingTop: headerHeight,
+          paddingBottom: scrollContentInsets.bottom + 12,
+        }}
+        onLayout={({ nativeEvent }) => {
+          const height = nativeEvent.layout.height;
+          if (!Number.isFinite(height) || height <= 0) return;
+          viewportHeight.current = height;
+          setViewport(value =>
+            value.height === height ? value : { ...value, height },
+          );
+        }}
+        onScroll={({ nativeEvent }) => {
+          // A protected row set can temporarily disappear while a detail owns the
+          // stack. Do not let the empty scroll range replace the last admitted position.
+          if (!hasRows) restoringPosition.current = true;
+          else if (!restoringPosition.current) {
+            const y = Math.max(0, nativeEvent.contentOffset.y);
+            if (!Number.isFinite(y)) return;
+            lastGoodOffset.current = y;
+            setViewport(value => (value.y === y ? value : { ...value, y }));
+          }
+        }}
+        onContentSizeChange={(_width, height) => {
+          if (!hasRows) {
+            restoringPosition.current = true;
+          } else if (restoringPosition.current) {
+            restoringPosition.current = false;
+            const y = Math.max(
+              0,
+              Math.min(lastGoodOffset.current, height - viewportHeight.current),
             );
-          })}
-        </MaterialLibraryRows>
-      ) : null}
-      {openingSource ? (
-        <Text accessibilityLiveRegion="polite">
-          {t('medicalDocument.source.opening')}
-        </Text>
-      ) : null}
-      {message ? (
-        <Text accessibilityLiveRegion="polite" style={styles.libraryStatus}>
-          {message}
-        </Text>
-      ) : null}
-      {footer}
-    </MaterialLibraryScreen>
+            setViewport(value => ({ ...value, y }));
+            if (y > 0) scroll.current?.scrollTo({ y, animated: false });
+          }
+        }}
+        scrollEventThrottle={16}
+      >
+        {loading ? (
+          <Text style={styles.status} testID="medical-document-source-loading">
+            {t('medicalDocument.source.loading')}
+          </Text>
+        ) : documents.length === 0 && !message ? (
+          <Text
+            style={styles.status}
+            testID="medical-document-source-empty-list"
+          >
+            {t('medicalDocument.source.emptyList')}
+          </Text>
+        ) : hasRows ? (
+          <MedicalDocumentLibraryGrid
+            documents={documents}
+            disabled={openingSource || interactionDisabled}
+            thumbnailScope={
+              restoringPosition.current ? undefined : thumbnailScope
+            }
+            viewport={{ ...viewport, headerHeight }}
+            onOpenDocument={onOpenDocument}
+          />
+        ) : null}
+        {openingSource ? (
+          <Text accessibilityLiveRegion="polite" style={styles.status}>
+            {t('medicalDocument.source.opening')}
+          </Text>
+        ) : null}
+        {message ? (
+          <Text accessibilityLiveRegion="polite" style={styles.status}>
+            {message}
+          </Text>
+        ) : null}
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
+      </ScrollView>
+      <MedicalDocumentLibraryHeader
+        title={heading ?? t('medicalDocument.source.libraryTitle')}
+        onHeight={setHeaderHeight}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  libraryStatus: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
+  library: { flex: 1, minHeight: 0, minWidth: 0 },
+  scroll: { flex: 1 },
+  status: {
+    padding: 16,
+    color: appColors.secondary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  footer: { paddingHorizontal: 16 },
 });
