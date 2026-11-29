@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   TextInput,
@@ -20,6 +20,7 @@ import {
 } from './ConversationPhotoAttachment';
 import { styles } from './ConversationScreen.styles';
 import { getRagConversationCopy } from './copy';
+import { OverviewComposerDisclosureInScroll } from './ConversationOverviewContent';
 
 /** Bounds the multiline editor so the history and action retain usable space. */
 export function ConversationComposer({
@@ -67,6 +68,7 @@ export function ConversationComposer({
   // The hook still preserves every authoritative navigation and system reservation.
   const navigationInset = useNavigationContentInset(compact ? 0 : 4);
   const copy = getRagConversationCopy();
+  const disclosureInScroll = useContext(OverviewComposerDisclosureInScroll);
   const { fontScale, height } = useWindowDimensions();
   const stopping = busy && cancelling;
   // A draft changes the primary intent to steering, never an implicit cancellation.
@@ -223,7 +225,7 @@ export function ConversationComposer({
           <View style={styles.composerRow}>{controls}</View>
         )}
       </ComposerField>
-      {!compact ? (
+      {!compact && !disclosureInScroll ? (
         <Text style={[styles.disclaimer, styles.composerDisclaimer]}>
           {copy.disclaimer}
         </Text>

@@ -14,13 +14,13 @@ const layout = {
   railRightInset: 24,
   systemBottomInset: 34,
 };
-const actions = ['home', 'records', 'schedule', 'ai', 'settings'].map(id => ({
+const actions = ['overview', 'records', 'settings'].map(id => ({
   id,
   label: id,
   accessibilityLabel: id,
   testID: `tab-${id}`,
   rootTab: true,
-  selected: id === 'ai',
+  selected: id === 'overview',
 }));
 const metricsControl = globalThis as typeof globalThis & {
   __OROT_TEST_PAGE_METRICS__?: null;
@@ -55,12 +55,13 @@ test('keeps a side menu and its latest callback when keyboard reflow restores fu
     </NavigationRootLayoutContext.Provider>
   );
   try {
-    const view = await render(fixture(304, oldCallback));
+    const view = await render(fixture(358, oldCallback));
     expect(screen.queryByTestId('navigation-bar-native-surface')).toBeNull();
     const ready = screen.getByTestId('navigation-right-rail');
     await act(async () =>
       ready.props.onAction({ nativeEvent: { id: 'navigation-overflow' } }),
     );
+    expect(show).toHaveBeenCalledTimes(1);
     const index = show.mock.calls[0]![0].options.indexOf('records');
     expect(index).toBeGreaterThanOrEqual(0);
     await view.rerender(fixture(0, latestCallback));
