@@ -1,4 +1,4 @@
-import type { OverviewHeartSnapshot } from './overviewHeartGeneration';
+import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -68,6 +68,7 @@ export function subscribeOverviewHeartImports(input: {
     workoutFocus: { current: boolean };
     workoutRefreshPending: { current: boolean };
     reads: { current: number };
+    activeRead: { current: AbortController | undefined };
     loadGeneration: { current: number };
     deferredRead: { current: number | undefined };
   };
@@ -77,6 +78,7 @@ export function subscribeOverviewHeartImports(input: {
     workoutFocus,
     workoutRefreshPending,
     reads,
+    activeRead,
     loadGeneration,
     deferredRead,
   } = input.refs;
@@ -92,6 +94,7 @@ export function subscribeOverviewHeartImports(input: {
     if (reads.current > 0) {
       workoutRefreshPending.current = true;
       loadGeneration.current++;
+      activeRead.current?.abort();
     } else input.retry();
   };
   const removeWorkout = subscribeWorkoutImportCommitted(refresh);
@@ -123,7 +126,7 @@ export function useOverviewProtectedParentActivity(input: {
   protectedDataLocked: boolean;
   loadGeneration: { current: number };
   activeRead: { current: AbortController | undefined };
-  heartReceipt: { current: OverviewHeartSnapshot | undefined };
+  heartReceipt: { current: OverviewHeartWorkoutSnapshot | undefined };
   deferredRead: { current: number | undefined };
   retry: () => void;
   clearSnapshot: () => void;

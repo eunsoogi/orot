@@ -3,7 +3,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { AppState } from 'react-native';
 import {
   createOverviewHeartGeneration,
-  type OverviewHeartSnapshot,
+  type OverviewHeartWorkoutSnapshot,
 } from './overviewHeartGeneration';
 import {
   subscribeOverviewHeartImports,
@@ -40,9 +40,11 @@ export function useOverviewMetrics() {
     Partial<Record<OverviewMetric, OverviewMetricProjection>>
   >({});
   const [quantityTruncated, setQuantityTruncated] = useState(false);
-  const [heart, setHeart] = useState<OverviewHeartSnapshot>();
+  const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
   const activeRead = useRef<AbortController | undefined>(undefined);
-  const heartReceipt = useRef<OverviewHeartSnapshot | undefined>(undefined);
+  const heartReceipt = useRef<OverviewHeartWorkoutSnapshot | undefined>(
+    undefined,
+  );
   const [state, setState] = useState<
     'loading' | 'ready' | 'refreshing' | 'stale' | 'failed'
   >('loading');
@@ -105,6 +107,7 @@ export function useOverviewMetrics() {
           workoutFocus,
           workoutRefreshPending,
           reads,
+          activeRead,
           loadGeneration,
           deferredRead,
         },
@@ -129,7 +132,6 @@ export function useOverviewMetrics() {
     const selectionReadGeneration = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
     setState(hasSnapshot.current ? 'refreshing' : 'loading');
-    let publishHeart: Promise<void> | undefined;
     const current = () =>
       active &&
       !controller.signal.aborted &&
@@ -147,15 +149,14 @@ export function useOverviewMetrics() {
       setQuantityTruncated(nextMetrics.quantityTruncated);
       hasSnapshot.current = true;
       setState('ready');
-      publishHeart = heartRead
-        .complete(nextMetrics.metrics, nextSelection.includes('heartRate'))
-        .then(snapshot => {
-          if (snapshot && current()) {
-            heartReceipt.current = snapshot;
-            setHeart(snapshot);
-          }
-        });
+      heartRead.acceptOrdinary(nextSelection.includes('heartRate'));
+      if (!nextSelection.includes('heartRate')) setHeart(undefined);
     };
+    const publishHeart = heartRead.settled.then(snapshot => {
+      if (!snapshot || !current()) return;
+      heartReceipt.current = snapshot;
+      setHeart(snapshot);
+    });
     const load = async (discardRetries: number) => {
       if (!current()) return;
       reads.current++;
@@ -210,7 +211,7 @@ export function useOverviewMetrics() {
       } finally {
         reads.current--;
         if (
-          (publishHeart || controller.signal.aborted) &&
+          (hasSnapshot.current || controller.signal.aborted) &&
           activeRead.current === controller
         )
           activeRead.current = undefined;

@@ -71,7 +71,7 @@ test('renders one chartless card with independently labeled real values at narro
   const data = state();
   mocked.mockReturnValue({
     ...data,
-    heart: { metrics: data.metrics, workout: reading, retire: jest.fn() },
+    heart: { workout: reading, retire: jest.fn() },
   });
   await render(<OverviewMetrics />);
   for (const width of [338, 760]) {
@@ -102,7 +102,7 @@ test('does not mount a heart card or workout read when heart is unselected', asy
 
 test('embedded rows share one parent loading state without independent admission', async () => {
   workout.mockClear();
-  mocked.mockReturnValue({ ...state(), state: 'loading' });
+  mocked.mockReturnValue({ ...state(), metrics: {}, state: 'loading' });
   const { rerender } = await render(<OverviewMetrics />);
   expectUnifiedHeartLoading();
   expect(workout).not.toHaveBeenCalled();

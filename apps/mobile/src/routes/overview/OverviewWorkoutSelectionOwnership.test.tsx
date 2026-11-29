@@ -1,7 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { t } from '../../i18n';
-import { OverviewHeartPanel } from './OverviewHeartPanel';
+import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
 
@@ -21,43 +20,42 @@ test('owns saved Heart selection independently of projection across switcher and
   const lane = await setup();
   const oldPhase = AppState.currentState;
   AppState.currentState = 'active';
-  const panel = (state: 'ready' | 'loading' | 'failed') => (
-    <OverviewHeartPanel width="100%" metrics={{}} state={state} />
-  );
+  const phase = (value: 'inactive' | 'background' | 'active') => {
+    AppState.currentState = value;
+    lane.transition(value);
+  };
   try {
-    const view = await render(panel('ready'));
+    const view = await render(<OverviewMetrics />);
     try {
       const result = () =>
         screen.getByTestId('overview-workout-heart-rate-result');
       const reads = lane.queryWorkoutPeriodHeartRate;
       await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
       expect(reads).toHaveBeenCalledTimes(1);
-      for (const state of ['loading', 'failed'] as const) {
-        await act(() => lane.transition('inactive'));
-        await view.rerender(panel(state));
-        await act(() => lane.transition('active'));
-        await view.rerender(panel('ready'));
+      for (const state of ['inactive', 'background'] as const) {
+        await act(() => phase(state));
+        await view.rerender(<OverviewMetrics />);
+        await act(() => phase('active'));
+        await view.rerender(<OverviewMetrics />);
         expect(result()).toHaveTextContent('120 BPM');
         expect(reads).toHaveBeenCalledTimes(1);
       }
-      await act(() => lane.transition('background'));
+      await act(() => phase('background'));
       expect(result()).toHaveTextContent('120 BPM');
-      await view.rerender(panel('loading'));
-      await act(() => lane.transition('active'));
+      await view.rerender(<OverviewMetrics />);
+      await act(() => phase('active'));
       await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
       expect(reads).toHaveBeenCalledTimes(1);
-      await view.rerender(panel('ready'));
+      await view.rerender(<OverviewMetrics />);
       expect(reads).toHaveBeenCalledTimes(1);
 
       await act(async () => {
-        lane.transition('background');
+        phase('background');
         await saveOverviewMetricSelection(lane.repository, ['sleep', 'steps']);
-        lane.transition('active');
+        phase('active');
       });
       await waitFor(() =>
-        expect(result()).toHaveTextContent(
-          t('healthRecords.workoutHeartRate.periodUnavailable'),
-        ),
+        expect(screen.queryByTestId('overview-heart-panel')).toBeNull(),
       );
       expect(reads).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();

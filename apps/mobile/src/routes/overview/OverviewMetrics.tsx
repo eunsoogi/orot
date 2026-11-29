@@ -129,9 +129,9 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
               <OverviewHeartPanel
                 key={metric}
                 width={gridLayout.cardWidth}
-                metrics={data.heart?.metrics ?? {}}
+                metrics={data.metrics}
                 state={
-                  data.heart
+                  data.state === 'ready' || data.state === 'stale'
                     ? 'ready'
                     : data.state === 'failed'
                       ? 'failed'

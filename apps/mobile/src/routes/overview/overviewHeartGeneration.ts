@@ -1,12 +1,10 @@
-import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import {
   readOverviewHeartWorkout,
   unavailableOverviewWorkout,
 } from './readOverviewHeartWorkout';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 
-export type OverviewHeartSnapshot = Readonly<{
-  metrics: SelectedOverviewSnapshot['chart']['metrics'];
+export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
   retire: () => void;
   revalidate?: Awaited<
@@ -15,7 +13,7 @@ export type OverviewHeartSnapshot = Readonly<{
 }>;
 
 /** Join the ordinary and workout reads once under their parent's generation.
- * Nothing from the group becomes visible until both producers settle. */
+ * Only a producer’s own independently authorized result can be published. */
 export function createOverviewHeartGeneration(
   signal: AbortSignal,
   current: () => boolean,
@@ -30,49 +28,45 @@ export function createOverviewHeartGeneration(
     acceptOrdinary(false);
     workoutOwner.abort();
   };
-  signal.addEventListener('abort', retire, { once: true });
-  if (signal.aborted) retire();
+  const ownerRetired = new Promise<undefined>(resolve => {
+    const cancel = () => {
+      retire();
+      resolve(undefined);
+    };
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+  });
   const workout = readOverviewHeartWorkout(
     workoutOwner,
     current,
     ordinaryReady,
     now,
   );
-  return {
-    now,
-    async complete(
-      metrics: OverviewHeartSnapshot['metrics'],
-      enabled: boolean,
-    ) {
-      // The native HealthKit producer already uses a 15-second deadline. Also
-      // bound any preceding local/native startup wait once ordinary data is ready.
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      if (enabled) acceptOrdinary(true);
-      else retire();
-      try {
-        const result = enabled
-          ? await Promise.race([
-              workout,
-              new Promise<Awaited<typeof workout>>(resolve => {
-                timeout = setTimeout(() => {
-                  retire();
-                  resolve({ result: unavailableOverviewWorkout });
-                }, 15_000);
-              }),
-            ])
-          : { result: unavailableOverviewWorkout };
-        return current() && !signal.aborted
-          ? {
-              metrics,
-              workout: result.result,
-              revalidate:
-                'revalidate' in result ? result.revalidate : undefined,
-              retire,
-            }
-          : undefined;
-      } finally {
-        clearTimeout(timeout);
-      }
-    },
+  const settle = async (): Promise<
+    OverviewHeartWorkoutSnapshot | undefined
+  > => {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race([
+        workout,
+        ownerRetired,
+        new Promise<Awaited<typeof workout>>(resolve => {
+          timeout = setTimeout(() => {
+            retire();
+            resolve({ result: unavailableOverviewWorkout });
+          }, 15_000);
+        }),
+      ]);
+      return result && current() && !signal.aborted
+        ? {
+            workout: result.result,
+            revalidate: 'revalidate' in result ? result.revalidate : undefined,
+            retire,
+          }
+        : undefined;
+    } finally {
+      clearTimeout(timeout);
+    }
   };
+  return { now, acceptOrdinary, settled: settle() };
 }

@@ -191,7 +191,7 @@ export function OverviewHeartPanel({
         <HeartPanelRule />
         <OverviewEmbeddedWorkoutReading
           result={workout}
-          loading={state === 'loading'}
+          loading={!workout && state !== 'failed'}
           focused={focused}
         />
       </View>

@@ -115,8 +115,7 @@ test.each([
           await waitFor(() =>
             expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
           );
-          expectUnifiedHeartLoading();
-          expect(screen.queryByText('120 BPM')).toBeNull();
+          expect(await screen.findByText('120 BPM')).toBeVisible();
         }
         await act(async () => finishRefresh?.());
         if (outcome === 'available' || outcome === 'background')
@@ -167,8 +166,9 @@ test.each(['available', 'denied'] as const)(
           outcome === 'available' ? 1 : 0,
         ),
       );
-      expectUnifiedHeartLoading();
-      expect(screen.queryByText('120 BPM')).toBeNull();
+      if (outcome === 'available')
+        expect(await screen.findByText('120 BPM')).toBeVisible();
+      else expect(screen.queryByText('120 BPM')).toBeNull();
       await act(async () => release?.());
       await waitFor(() =>
         expect(result()).toHaveTextContent(

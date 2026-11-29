@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { AppState, NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
@@ -10,17 +11,18 @@ import {
   openLocalStorage,
 } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
+import { notifyWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 import {
-  expectUnifiedHeartLoading,
+  bindFixturePhase,
   assertHeartPanel,
 } from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
+  useIsFocused: jest.fn(),
 }));
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
@@ -31,7 +33,14 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test('publishes the entire protected heart panel after the held workout completes', async () => {
+test.each([
+  'native settles',
+  'presentation deadline',
+  'source superseded',
+  'selection superseded',
+  'background during refresh',
+] as const)('mounts exact joined generation: %s', async mode => {
+  jest.mocked(useIsFocused).mockReturnValue(true);
   const lane = await setup(openOpSqliteFileQueue());
   const database = await openLocalAgentMemoryDatabase();
   const repository = bindProtectedLocalRepositories(
@@ -118,21 +127,101 @@ test('publishes the entire protected heart panel after the held workout complete
     await first;
     return resultFor(input);
   });
+  const stockSetTimeout = globalThis.setTimeout;
+  let deadline: (() => void) | undefined;
+  globalThis.setTimeout = new Proxy(stockSetTimeout, {
+    apply(target, receiver, args) {
+      if (args[1] === 15_000 && mode === 'presentation deadline')
+        deadline = args[0];
+      return Reflect.apply(target, receiver, args);
+    },
+  });
   const view = await render(<OverviewMetrics onEdit={jest.fn()} />);
   try {
     await waitFor(() => {
       expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     });
-    expectUnifiedHeartLoading();
-    expect(screen.queryByText('74 BPM')).toBeNull();
+    expect(await screen.findByText('74 BPM')).toBeVisible();
+    expect(
+      screen.getByLabelText('저장된 건강 기록을 불러오는 중…'),
+    ).toBeVisible();
     expect(screen.queryByText('120 BPM')).toBeNull();
-    await act(async () => openFirst());
-    expect(await screen.findByText('120 BPM')).toBeVisible();
-    expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+    if (mode === 'presentation deadline') {
+      expect(deadline).toBeDefined();
+      await act(async () => deadline?.());
+      expect(await screen.findByText('74 BPM')).toBeVisible();
+      expect(screen.queryByText('120 BPM')).toBeNull();
+      await act(async () => openFirst());
+      expect(screen.queryByText('120 BPM')).toBeNull();
+    } else if (mode === 'source superseded') {
+      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async input => ({
+        ...resultFor(input),
+        mean: 146,
+      }));
+      await act(async () => notifyWorkoutImportCommitted());
+      expect(await screen.findByText('146 BPM')).toBeVisible();
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+      await act(async () => openFirst());
+      expect(screen.queryByText('120 BPM')).toBeNull();
+    } else if (mode === 'selection superseded') {
+      jest.mocked(useIsFocused).mockReturnValue(false);
+      await view.rerender(<OverviewMetrics />);
+      await saveOverviewMetricSelection(repository, ['sleep', 'steps']);
+      jest.mocked(useIsFocused).mockReturnValue(true);
+      await view.rerender(<OverviewMetrics />);
+      await waitFor(() =>
+        expect(screen.queryByTestId('overview-heart-panel')).toBeNull(),
+      );
+      await act(async () => openFirst());
+      expect(screen.queryByTestId('overview-heart-panel')).toBeNull();
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    } else if (mode === 'background during refresh') {
+      await act(async () => openFirst());
+      expect(await screen.findByText('120 BPM')).toBeVisible();
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      const phase = bindFixturePhase(lane.transition);
+      try {
+        lane.queryWorkoutPeriodHeartRate
+          .mockImplementationOnce(async input => {
+            await pending;
+            return { ...resultFor(input), mean: 146 };
+          })
+          .mockImplementationOnce(async input => ({
+            ...resultFor(input),
+            mean: 153,
+          }));
+        await act(async () => notifyWorkoutImportCommitted());
+        await waitFor(() =>
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
+        );
+        expect(screen.getByText('120 BPM')).toBeVisible();
+        await act(async () => {
+          phase('background');
+        });
+        expect(screen.getByText('120 BPM')).toBeVisible();
+        await act(async () => {
+          phase('active');
+        });
+        expect(await screen.findByText('153 BPM')).toBeVisible();
+        await act(async () => release());
+        expect(screen.queryByText('146 BPM')).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(3);
+      } finally {
+        release();
+      }
+    } else {
+      await act(async () => openFirst());
+      expect(await screen.findByText('120 BPM')).toBeVisible();
+      expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+    }
   } finally {
     openFirst();
     await view.unmount();
+    globalThis.setTimeout = stockSetTimeout;
     AppState.currentState = old;
     NativeModules.OrotProviderDiagnostics = oldDiagnostics;
     await lane.close();
