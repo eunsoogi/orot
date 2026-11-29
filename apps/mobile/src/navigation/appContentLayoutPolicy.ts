@@ -78,7 +78,6 @@ export function appRouteIsScrollable(
     [
       'overview-metric-selection',
       'recent-records',
-      'medical-documents',
       'medical-document-detail',
       'saved-memory-detail',
       'manual-history',
