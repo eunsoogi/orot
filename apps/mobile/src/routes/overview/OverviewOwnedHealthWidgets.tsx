@@ -57,7 +57,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
             )
               return;
             setFailed(false);
-            void open(citation);
+            return open(citation);
           }}
         />
         {failed ? (

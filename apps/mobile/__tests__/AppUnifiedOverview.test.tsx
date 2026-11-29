@@ -44,9 +44,13 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
     );
 
     await fireEvent.press(screen.getByTestId('conversation-composer-history'));
-    expect(await screen.findByTestId('conversation-history-page')).toBeVisible();
+    expect(
+      await screen.findByTestId('conversation-history-page'),
+    ).toBeVisible();
     await fireEvent.press(screen.getByTestId('navigation-back'));
-    expect(await screen.findByTestId('overview-overview-sections')).toBeVisible();
+    expect(
+      await screen.findByTestId('overview-overview-sections'),
+    ).toBeVisible();
     expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
       'value',
       'Synthetic unsent dashboard draft',
