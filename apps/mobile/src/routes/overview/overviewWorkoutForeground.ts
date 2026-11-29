@@ -13,6 +13,7 @@ export type WorkoutForegroundOwner = {
   reconfirming?: boolean;
   recovering?: boolean;
   usable?: () => boolean;
+  waitForOwner?: () => Promise<boolean> | undefined;
   recover?: () => Promise<void>;
 };
 
@@ -23,6 +24,16 @@ export type OverviewWorkoutReadOwner = WorkoutForegroundOwner & {
   staleStartup?: boolean;
   receipt?: WorkoutChoiceReceipt;
 };
+
+/** Release all waiters and protected witnesses when the mounted owner retires. */
+export function retireOverviewWorkoutReadOwner(
+  owner?: OverviewWorkoutReadOwner,
+) {
+  owner?.foreground?.(false);
+  owner?.stopExpiry?.();
+  owner?.abort.abort();
+  owner?.epoch?.dispose();
+}
 
 export function createOverviewWorkoutForeground<
   T extends WorkoutForegroundOwner,
@@ -56,10 +67,13 @@ export function createOverviewWorkoutForeground<
       inactiveSince === undefined ? 0 : Date.now() - inactiveSince;
     inactiveSince = undefined;
     const existing = owner();
+    const temporarilyBlocked = existing?.waitForOwner?.();
     if (
       existing &&
       ((!existing.settled && pausedFor > 5_000) ||
-        (!existing.recovering && existing.usable?.() === false))
+        (!temporarilyBlocked &&
+          !existing.recovering &&
+          existing.usable?.() === false))
     ) {
       // A retired snapshot is not an empty or denied result. The parent
       // selection may still be revalidating before its successor can start.
@@ -80,6 +94,10 @@ export function createOverviewWorkoutForeground<
       target.reconfirming = true;
       confirm(target)
         .then(async valid => {
+          if (valid && temporarilyBlocked) {
+            const resumed = await temporarilyBlocked;
+            if (resumed && !(await confirm(target))) valid = false;
+          }
           if (phase() !== 'active') return;
           if (valid && current(target) && !target.usable?.()) {
             pending();

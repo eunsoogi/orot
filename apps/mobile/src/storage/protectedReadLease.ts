@@ -74,14 +74,19 @@ function acquireEpoch(
   const mutation = () => (workout ? epoch.workoutMutation : epoch.mutation);
   const start = mutation();
   let active = true;
-  const current = () =>
+  const sameGeneration = () =>
     active &&
     !epoch.detached &&
     start === mutation() &&
-    (!independent ||
-      (epoch.dirtyTransactions === 0 && !epoch.unsettledFailure));
+    (!independent || !epoch.unsettledFailure);
+  const current = () =>
+    sameGeneration() && (!independent || epoch.dirtyTransactions === 0);
   return {
     current,
+    // Waiting does not authorize a read. Recheck the exact original epoch after
+    // settlement; any real mutation, detach or failed settlement still retires it.
+    temporarilyBlocked: () =>
+      workout && sameGeneration() && epoch.dirtyTransactions !== 0,
     beforeDispatch(retire: () => void) {
       if (!independent || !current()) return;
       const listeners = (epoch.preDispatchRetirements ??= new Set());
