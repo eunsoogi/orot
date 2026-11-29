@@ -14,8 +14,10 @@ import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 import {
+  expectUnifiedHeartLoading,
   assertHeartPanel,
   bindFixturePhase,
+  captureOverviewAppState,
 } from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('@react-navigation/native', () => ({
@@ -112,6 +114,7 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
     for (const feature of features) await selectImport(feature, false);
     await selectImport('steps');
     bridge.querySampleChanges.mockClear();
+    const app = captureOverviewAppState();
     const view = await render(<OverviewMetrics />);
     const held = lane.holdFirstProtectionProbe;
     const phase = bindFixturePhase(lane.transition);
@@ -125,23 +128,28 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
       expect(assertHeartPanel()).toHaveTextContent('120 BPM');
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       if (mode === 'at-rest') {
-        const before = lane.statements.mock.calls.filter(
-          ([sql]) => sql === 'PRAGMA data_version',
-        ).length;
-        await act(async () => {
-          phase('inactive');
-          phase('background');
-          phase('active');
-        });
-        await waitFor(() =>
-          expect(
+        for (const move of [
+          phase,
+          app.move,
+          (next: 'inactive' | 'background' | 'active') => {
+            AppState.currentState = next;
+            lane.transition(next);
+          },
+        ]) {
+          const count = () =>
             lane.statements.mock.calls.filter(
               ([sql]) => sql === 'PRAGMA data_version',
-            ),
-          ).toHaveLength(before + 1),
-        );
-        expect(assertHeartPanel()).toHaveTextContent('120 BPM');
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+            ).length;
+          const before = count();
+          await act(async () => {
+            move('inactive');
+            move('background');
+            move('active');
+          });
+          await waitFor(() => expect(count()).toBe(before + 1));
+          expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        }
         return;
       }
       report.mockClear();
@@ -184,7 +192,6 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
         lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts;
       await act(async () => {
         if (mode === 'source') {
-          releaseBridge();
           await selectImport('steps', false);
           await selectImport('heartRate');
           pages.set(
@@ -215,6 +222,9 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
         }
       });
       if (mode === 'source') {
+        expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+        expect(screen.queryByText('96 BPM')).toBeNull();
+        await act(async () => releaseBridge());
         expect(await screen.findByText('146 BPM')).toBeVisible();
         expect(await screen.findByText('96 BPM')).toBeVisible();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
@@ -222,11 +232,7 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
           lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
         ).toEqual(originalCohort);
       } else {
-        await waitFor(() =>
-          expect(
-            screen.getByTestId('overview-workout-heart-rate-result'),
-          ).toHaveTextContent(/확인할 수 없어요/),
-        );
+        await waitFor(expectUnifiedHeartLoading);
         expect(screen.queryByText('120 BPM')).toBeNull();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       }
@@ -234,6 +240,7 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
       release?.(false);
       releaseBridge();
       await view.unmount();
+      app.restore();
       AppState.currentState = old;
       NativeModules.OrotProviderDiagnostics = oldDiagnostics;
       await lane.close();

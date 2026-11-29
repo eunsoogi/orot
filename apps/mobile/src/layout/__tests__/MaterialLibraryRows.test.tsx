@@ -97,21 +97,25 @@ test.each([
       expect(
         StyleSheet.flatten(frame.props.style).backgroundColor,
       ).toBeUndefined();
-      expect(group).toHaveStyle({ backgroundColor: appColors.surface });
+      expect(
+        StyleSheet.flatten(group.props.style).backgroundColor,
+      ).toBeUndefined();
       expect(appColors.surface).toMatchObject({
         dynamic: { [scheme]: appColorPalettes[scheme].surface },
       });
       const first = screen.getByTestId(rowPrefix + 'one');
       const last = screen.getByTestId(rowPrefix + 'two');
-      expect(first).toHaveStyle({
-        minHeight: 44,
-        paddingVertical: 14,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: appColors.border,
+      expect(first).toHaveStyle({ minHeight: 44, paddingVertical: 14 });
+      expect(last).toHaveStyle({ minHeight: 44, paddingVertical: 14 });
+      expect(screen.getByTestId(rowPrefix + 'one-face')).toHaveStyle({
+        backgroundColor: appColors.surface,
+        paddingHorizontal: 12,
       });
-      expect(last).not.toHaveStyle({
-        borderBottomWidth: StyleSheet.hairlineWidth,
+      expect(screen.getByTestId(rowPrefix + 'one-face-divider')).toHaveStyle({
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: appColors.border,
       });
+      expect(screen.queryByTestId(rowPrefix + 'two-face-divider')).toBeNull();
       expect(within(group).getAllByRole('button')).toHaveLength(2);
       expect(hasDecorativeChevron(first)).toBe(true);
     }

@@ -1,6 +1,6 @@
 import { createManualHistoryRepository } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, AppState, PanResponder, Share } from 'react-native';
+import { Alert, AppState, PanResponder, Share, StyleSheet } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
@@ -8,6 +8,7 @@ import {
   openLocalStorage,
 } from '../../storage/secureDatabase';
 import { SqlCipherRagEmbeddingStorage } from '../../storage/ragEmbeddingStorage';
+import { appColors } from '../../layout/appColors';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { unifySavedMemories } from '../unifiedSavedMemories';
 
@@ -103,7 +104,23 @@ test.each([
         NonNullable<typeof responder.onPanResponderRelease>
       >[1];
       expect(screen.queryByTestId(deleteID)).toBeNull();
-      await act(() => responder.onPanResponderMove?.(event, gesture));
+      const viewport = screen.getByTestId('saved-memory-swipe-' + id);
+      expect(
+        StyleSheet.flatten(viewport.parent?.props.style).backgroundColor,
+      ).toBeUndefined();
+      expect(
+        screen.getByTestId('saved-memory-entry-' + id + '-face'),
+      ).toHaveStyle({
+        backgroundColor: appColors.surface,
+        borderRadius: 0,
+      });
+      await act(() => {
+        responder.onPanResponderGrant?.(event, gesture);
+        responder.onPanResponderMove?.(event, gesture);
+      });
+      expect(
+        screen.getByTestId('saved-memory-entry-' + id + '-face'),
+      ).toHaveStyle({ borderRadius: 20 });
       expect(screen.queryByTestId(deleteID)).toBeNull();
       await act(() => responder.onPanResponderRelease?.(event, gesture));
       expect(screen.queryByTestId(shareID)).toBeNull();

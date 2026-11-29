@@ -19,6 +19,7 @@ interface MedicalDocumentSourceLibraryProps {
   readonly documents: readonly MedicalDocumentSourceRecord[];
   readonly loading: boolean;
   readonly openingSource: boolean;
+  readonly interactionDisabled?: boolean;
   readonly message: string | null;
   readonly onOpenDocument: (sourceId: string) => void;
 }
@@ -30,6 +31,7 @@ export function MedicalDocumentSourceLibrary({
   documents,
   loading,
   openingSource,
+  interactionDisabled = false,
   message,
   onOpenDocument,
 }: MedicalDocumentSourceLibraryProps) {
@@ -47,7 +49,10 @@ export function MedicalDocumentSourceLibrary({
           {t('medicalDocument.source.emptyList')}
         </Text>
       ) : documents.length > 0 ? (
-        <MaterialLibraryRows testID="medical-document-catalog-rows">
+        <MaterialLibraryRows
+          rowOwnedPaint
+          testID="medical-document-catalog-rows"
+        >
           {documents.map((document, index) => {
             const title =
               document.title ?? t('medicalDocument.source.untitled');
@@ -59,7 +64,7 @@ export function MedicalDocumentSourceLibrary({
                     ? `${title}, ${t('medicalDocument.source.importedAt', { date })}`
                     : title
                 }
-                disabled={openingSource}
+                disabled={openingSource || interactionDisabled}
                 divider={index + 1 < documents.length}
                 key={document.id}
                 onPress={() => onOpenDocument(document.id)}
