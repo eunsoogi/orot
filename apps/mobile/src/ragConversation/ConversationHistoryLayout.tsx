@@ -22,7 +22,6 @@ import { ConversationHistoryPreview } from './ConversationHistoryPreview';
 import type { ConversationSession } from './conversationSessions';
 import type { ConversationHistoryRow } from './ConversationHistoryScreen';
 import { useHistoryPageEdgeScroll } from './useConversationOwnedEdgeScroll';
-
 /** Measures this screen's usable parent so Duo panels honor the actual native regions. */
 export function ConversationHistoryLayout({
   deleted,
@@ -185,7 +184,6 @@ export function ConversationHistoryLayout({
     // Native row events can arrive after deletion; never open an unrelated session.
     if (!rows.some(row => row.id === id)) return;
     if (onSelectSession(id) === false) return;
-    // Return to the selected conversation through the existing guarded route.
     (onOpenSelectedSession ?? onBack)();
   };
   return (
