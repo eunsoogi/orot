@@ -176,6 +176,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     let ownerLost = false;
     let dispatched = false;
     const scope = { dirty: false };
+    const revoked = new Error('HealthKit metadata owner expired.');
     await track(
       async () => {
         try {
@@ -195,11 +196,13 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
             if (supported && !scope.dirty) {
               dispatched = true;
               advanced = await writeExactWorkoutReadMetadata(tx, write);
+              // A backgrounded observer must not commit its cursor after losing ownership.
+              if (!current()) throw revoked;
             }
           });
         } catch (failure) {
           // Without an exact successful native settlement no scoped witness survives.
-          if (dispatched || scope.dirty) {
+          if ((dispatched && failure !== revoked) || scope.dirty) {
             epoch.unsettledFailure = true;
             epoch.workoutMutation++;
           }
