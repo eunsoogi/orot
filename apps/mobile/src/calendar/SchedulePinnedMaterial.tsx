@@ -85,11 +85,6 @@ function useScheduleMaterialGutters(witness: {
 }) {
   const frame = useNavigationContentFrame();
   const inset = useNavigationContentInset();
-  const route = StyleSheet.flatten([
-    calendarStyles.container,
-    calendarStyles.flatContainer,
-    inset,
-  ]);
   if (
     !frame ||
     !Number.isFinite(witness.width) ||
@@ -103,14 +98,14 @@ function useScheduleMaterialGutters(witness: {
     viewportFrame: viewport,
     windowFrame: window,
   } = frame;
-  const firstGutter = route.paddingLeft ?? route.padding;
-  const lastGutter = route.paddingRight ?? route.padding;
+  const firstGutter = inset.paddingLeft ?? calendarStyles.container.padding;
+  const lastGutter = inset.paddingRight ?? calendarStyles.container.padding;
   if (Math.abs(witness.width + firstGutter + lastGutter - content.width) > 1)
     return;
   const left = Math.max(viewport.x, window.x);
   const top = Math.max(viewport.y, window.y);
   const right = Math.min(viewport.x + viewport.width, window.x + window.width);
-  const topGutter = route.paddingTop;
+  const topGutter = inset.paddingTop ?? calendarStyles.flatContainer.paddingTop;
   const bottom = Math.min(
     viewport.y + viewport.height,
     window.y + window.height,
