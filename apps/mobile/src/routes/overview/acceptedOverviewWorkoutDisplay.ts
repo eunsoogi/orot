@@ -67,7 +67,7 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
       const selection = await loadOverviewMetricSelectionProof(repository);
       if (!current()) return 'unavailable';
       // No proof admits a new selection or a different/native-owned source.
-      if (!selection.selection.includes('heartRate')) return 'unavailable';
+      if (!selection.selection.includes('heartRate')) return 'changed';
       if (selection.witness !== witness) return 'changed';
       const reread = await loadWorkoutPeriodCohort(repository, period, current);
       if (

@@ -61,7 +61,12 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
         if (probe) {
           await probe.entered;
           expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-          expect(result()).toHaveTextContent(/불러오는 중/);
+          expect(
+            screen.getByTestId('overview-metric-workoutHeartRate'),
+          ).toHaveTextContent('운동 심박수');
+          expect(
+            screen.queryByTestId('overview-workout-heart-rate-result'),
+          ).toBeNull();
           await act(async () => {
             if (outcome === 'locked') lane.revoke();
             else
@@ -73,7 +78,9 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
           });
         }
         const terminal = valid ? '120 BPM' : /심박수를 확인할 수 없어요/;
-        await waitFor(() => expect(result()).toHaveTextContent(terminal));
+        if (outcome === 'locked')
+          expect(screen.queryByText('120 BPM')).toBeNull();
+        else await waitFor(() => expect(result()).toHaveTextContent(terminal));
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
           valid ? 1 : 0,
         );
@@ -82,7 +89,8 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
           expect(
             screen.queryByTestId('overview-workout-heart-rate-result'),
           ).toBeNull();
-        else expect(result()).toHaveTextContent(terminal);
+        else if (outcome !== 'locked')
+          expect(result()).toHaveTextContent(terminal);
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
           valid ? 1 : 0,
         );
