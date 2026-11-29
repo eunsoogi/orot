@@ -1,10 +1,4 @@
-import {
-  Fragment,
-  createContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, useLayoutEffect, useRef, useState } from 'react';
 import type { DailyReportIdentity } from '@orot/domain';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
@@ -14,6 +8,7 @@ import {
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import type { AiFeatureServices } from './featureServices';
+import { DailyReportSourceGroups } from './DailyReportSourceGroups';
 import type { DailyReportCitationPresentation } from './dailyReportCitationPresentation';
 
 export const DailyReportSourceResolverContext =
@@ -110,23 +105,6 @@ export function DailyReportSourceLinks({
       }
     }
   };
-  const sourceLinks = (indices: readonly number[], group: string) =>
-    indices.map((index, position) => (
-      <DailyReportCitationControl
-        key={index}
-        testID={
-          testIDPrefix
-            ? `${testIDPrefix}-${group}-member-${position}`
-            : undefined
-        }
-        title={t('dailyReport.sourceLink', { number: position + 1 })}
-        transcript={transcript}
-        disabled={busy}
-        onPress={() => {
-          load(index).catch(() => undefined);
-        }}
-      />
-    ));
   return (
     <>
       <DailyReportCitationStrip
@@ -144,44 +122,21 @@ export function DailyReportSourceLinks({
             load().catch(() => undefined);
           }}
         />
-        {sources?.statistics.map((members, index) => (
-          <Fragment key={index}>
-            <DailyReportCitationControl
-              testID={
-                testIDPrefix ? `${testIDPrefix}-statistic-${index}` : undefined
-              }
-              title={t('dailyReport.statisticCitation', {
-                number: index + 1,
-                count: members.length,
-              })}
-              transcript={transcript}
-              expanded={expanded === index}
-              onPress={() =>
-                setExpanded(value => (value === index ? undefined : index))
-              }
-            />
-            {expanded === index
-              ? sourceLinks(members, `statistic-${index}`)
-              : null}
-          </Fragment>
-        ))}
-        {sources ? sourceLinks(sources.directSources, 'individual') : null}
-        {sources?.otherSources.length ? (
-          <>
-            <DailyReportCitationControl
-              testID={
-                testIDPrefix ? `${testIDPrefix}-other-sources` : undefined
-              }
-              title={t('dailyReport.otherBackingSources', {
-                count: sources.otherSources.length,
-              })}
-              transcript={transcript}
-              expanded={otherExpanded}
-              onPress={() => setOtherExpanded(value => !value)}
-            />
-            {otherExpanded ? sourceLinks(sources.otherSources, 'other') : null}
-          </>
-        ) : null}
+        <DailyReportSourceGroups
+          {...{
+            sources,
+            expanded,
+            setExpanded,
+            otherExpanded,
+            setOtherExpanded,
+            busy,
+            transcript,
+            testIDPrefix,
+          }}
+          onSelect={index => {
+            load(index).catch(() => undefined);
+          }}
+        />
       </DailyReportCitationStrip>
       {error ? (
         <AppText accessibilityRole="alert">

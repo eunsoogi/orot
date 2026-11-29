@@ -8,7 +8,11 @@ import {
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import { settleRecentPublication } from '../storage/settledRecentPublication';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
-import { awaitIndependentReadSettlement } from '../storage/protectedReadEpoch';
+import { awaitIndependentReadSettlementResult } from '../storage/protectedReadEpoch';
+import {
+  recentInitialReadBudgetMs,
+  RecentWriterStillSettling,
+} from '../storage/recentReadWriterSettlement';
 
 type Position = { readonly key: string; readonly clock: string };
 type Row = { readonly key: string; readonly createdAt: string };
@@ -119,8 +123,7 @@ export async function readProtectedRecentMaterialPage(
       throw error;
     }
   };
-  const budget = 2_500;
-  const deadline = performance.now() + budget;
+  const deadline = performance.now() + recentInitialReadBudgetMs;
   let probe: ReturnType<typeof enter>;
   // The native protection round trip can admit another same-owner writer
   // between settlement and reacquisition. Keep the first-page budget, not a stale witness.
@@ -137,12 +140,18 @@ export async function readProtectedRecentMaterialPage(
         !options.canRetry ||
         !current() ||
         retries >= 4 ||
-        remaining <= 0 ||
-        !(await awaitIndependentReadSettlement(
-          lease.database,
-          remaining,
-          options.signal,
-        )) ||
+        remaining <= 0
+      )
+        throw error;
+      const settlement = await awaitIndependentReadSettlementResult(
+        lease.database,
+        remaining,
+        options.signal,
+      );
+      if (settlement === 'wait_expired' && options.settledOwner && current())
+        throw new RecentWriterStillSettling(lease.database, current);
+      if (
+        settlement !== 'settled' ||
         !current() ||
         !(await options.canRetry()) ||
         !current() ||
