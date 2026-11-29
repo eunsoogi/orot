@@ -27,7 +27,13 @@ enum ComposerGlassSurfaceTestAssertions {
         XCTAssertFalse(surface.isUserInteractionEnabled)
         XCTAssertFalse(surface.isAccessibilityElement)
         surface.updateMaterial(reduceTransparencyEnabled: false)
-        XCTAssertTrue(surface.effect is UIBlurEffect)
+        if #available(iOS 26.0, *) {
+            let glass = surface.effect as? UIGlassEffect
+            XCTAssertNotNil(glass)
+            XCTAssertEqual(glass?.isInteractive, false)
+        } else {
+            XCTAssertTrue(surface.effect is UIBlurEffect)
+        }
         surface.updateMaterial(reduceTransparencyEnabled: true)
         XCTAssertNil(surface.effect)
         XCTAssertEqual(surface.backgroundColor, UIColor.secondarySystemBackground)

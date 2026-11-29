@@ -50,9 +50,18 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
         backgroundColor = .clear
         if rectangularMaterial {
-            // Let scrolling rows show through the pinned header without fading the effect view itself.
-            effect = UIBlurEffect(style: .systemThinMaterial)
+            // The pinned header fills the screen edge; keep native compositing at full alpha
+            // and select clear glass so calendar rows underneath remain more visible.
+            if #available(iOS 26.0, *) {
+                cornerConfiguration = .uniformCorners(radius: .fixed(0))
+                let glass = UIGlassEffect(style: .clear)
+                glass.isInteractive = false
+                effect = glass
+            } else {
+                effect = UIBlurEffect(style: .systemUltraThinMaterial)
+            }
         } else if #available(iOS 26.0, *) {
+            cornerConfiguration = .capsule()
             effect = UIGlassEffect(style: .regular)
         } else {
             effect = UIBlurEffect(style: .systemMaterial)
