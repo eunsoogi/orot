@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, Keyboard } from 'react-native';
 import App from '../App';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 
@@ -14,6 +14,7 @@ jest.mock(
 test('opens directly in one Overview tab with a retained composer and a dedicated history route', async () => {
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
   try {
     const appointments = createAppointmentStore();
     await render(
@@ -37,6 +38,7 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
     await fireEvent.changeText(input, 'Synthetic unsent dashboard draft');
     await fireEvent.press(screen.getByTestId('navigation-tab-records'));
     expect(screen.getByTestId('records-title')).toBeVisible();
+    expect(dismiss).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
       'value',
@@ -44,6 +46,7 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
     );
 
     await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+    expect(dismiss).toHaveBeenCalledTimes(2);
     expect(
       await screen.findByTestId('conversation-history-page'),
     ).toBeVisible();
@@ -56,6 +59,7 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
       'Synthetic unsent dashboard draft',
     );
   } finally {
+    dismiss.mockRestore();
     AppState.currentState = originalPhase;
   }
 });
