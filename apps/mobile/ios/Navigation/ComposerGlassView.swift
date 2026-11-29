@@ -66,7 +66,9 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     /// Adjust only the backdrop coverage, not the blur material or the labels above it.
     private func updateScheduleMask() {
         guard rectangularMaterial, effect is UIBlurEffect, !bounds.isEmpty else {
-            if mask != nil { mask = nil }
+            if mask != nil {
+                mask = nil
+            }
             return
         }
 
