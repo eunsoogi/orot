@@ -8,7 +8,7 @@ import {
   useNavigationPrimaryActionHost,
 } from '../../navigation/useNavigationPrimaryAction';
 
-test('keeps retired session controls absent during iPhone geometry and input focus changes', async () => {
+test('retains composer-only history across iPhone geometry and input focus changes', async () => {
   const onOpenHistory = jest.fn();
   function Fixture() {
     const { host, actions } = useNavigationPrimaryActionHost('conversation');
@@ -41,7 +41,12 @@ test('keeps retired session controls absent during iPhone geometry and input foc
   const copy = getRagConversationCopy();
   expect(screen.queryByTestId('dock-conversation-history')).toBeNull();
   expect(screen.queryByTestId('dock-new-conversation')).toBeNull();
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  const history = screen.getByTestId('conversation-composer-history');
+  const expectOnlyComposerHistory = () =>
+    expect(screen.getAllByRole('button', { name: copy.sessions })).toEqual([
+      history,
+    ]);
+  expectOnlyComposerHistory();
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
 
   await fireEvent(
@@ -58,12 +63,14 @@ test('keeps retired session controls absent during iPhone geometry and input foc
     },
   );
   expect(screen.queryByTestId('dock-conversation-history')).toBeNull();
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  expectOnlyComposerHistory();
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
 
   await fireEvent(screen.getByTestId('rag-conversation-input'), 'focus');
-  expect(screen.queryByLabelText(copy.sessions)).toBeNull();
+  expectOnlyComposerHistory();
   expect(screen.queryByLabelText(copy.newConversation)).toBeNull();
   expect(onOpenHistory).not.toHaveBeenCalled();
   expect(screen.getByTestId('rag-conversation-input').props.value).toBe('');
+  await fireEvent.press(history);
+  expect(onOpenHistory).toHaveBeenCalledTimes(1);
 });

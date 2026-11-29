@@ -19,7 +19,7 @@ interface OverviewNextVisitCardProps {
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly onRetryAppointments: () => void;
-  readonly onPrepareVisit: () => void;
+  readonly onPrepareVisit?: () => void;
   readonly onOpenSchedule: () => void;
 }
 
@@ -95,20 +95,22 @@ export function OverviewNextVisitCard({
                 time: 'overview-next-visit-time',
               }}
             />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={questionsLabel}
-              onPress={onPrepareVisit}
-              style={styles.preparationAction}
-              testID="overview-prepare-visit"
-            >
-              <Text style={styles.preparationLabel}>{questionsLabel}</Text>
-              <AppSymbol
-                name="chevron.right"
-                size={12}
-                color={appColors.primaryText}
-              />
-            </Pressable>
+            {onPrepareVisit ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={questionsLabel}
+                onPress={onPrepareVisit}
+                style={styles.preparationAction}
+                testID="overview-prepare-visit"
+              >
+                <Text style={styles.preparationLabel}>{questionsLabel}</Text>
+                <AppSymbol
+                  name="chevron.right"
+                  size={12}
+                  color={appColors.primaryText}
+                />
+              </Pressable>
+            ) : null}
             {children}
           </>
         ) : appointmentState === 'ready' ? (

@@ -15,6 +15,7 @@ import type { StagedMedicalDocument } from '../../medicalDocuments/medicalDocume
 import { RecordsRoute } from '../RecordsRoute';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { hubSpacing } from '../../layout/hubSpacing';
+import { navigationText } from '../../i18n/navigation';
 import { pressPageAction } from '../../aiFeatures/integration/testSupport/pressPageAction';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
@@ -228,7 +229,10 @@ test.each([1, 2])(
       content.queryByText(/원본 파일|PDF 파일 상태|하이라이트/),
     ).toBeNull();
     expect(content.queryByTestId('medical-document-source-back')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await pressDocumentAction(
+      'navigation-back',
+      navigationText.back.accessibilityLabel,
+    );
     expect(screen.getByTestId('medical-document-source-0')).toBeTruthy();
     expect(imports.getDocument).toHaveBeenCalledWith(detail.id);
   },

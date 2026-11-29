@@ -17,6 +17,7 @@ export const duoTests = [
   'OrotUITests/OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
   'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
   'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
+  'OrotUITests/OverviewArtifactDuoUITests/testOverviewArtifactActionsFollowNativeSections',
   'OrotUITests/RootNavigationUITests/testSettingsLayoutTracksMeasuredDuoSpaceAndLargeText',
   'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
   'OrotUITests/RootNavigationUITests/testSettingsLargeTextTargetsRemainReachableBesideDuoRail',
