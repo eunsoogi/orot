@@ -1,3 +1,4 @@
+import { healthKitAutoSyncRequestKey } from './automaticHealthMetadataKeys';
 import { trySaveHealthKitRefreshStatus } from '../storage/workoutStepAnchorContract';
 import type { RecordRepository } from '@orot/storage';
 import {
@@ -23,7 +24,7 @@ export const healthKitAutoSyncStatusCheckpointKey =
 export function healthKitAutoSyncCheckpointKey(
   feature: HealthKitAutoSyncFeature,
 ): string {
-  return `healthkit:auto-sync-requested:${feature}`;
+  return healthKitAutoSyncRequestKey(feature);
 }
 
 /** Loads only explicit opt-ins; disabled markers keep a saved off choice stable. */

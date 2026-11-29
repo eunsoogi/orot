@@ -3,16 +3,36 @@ import {
   commonObservationFeatures,
   type CommonObservationFeature,
 } from '../healthkit/commonObservations/types';
+import {
+  derivedInspectionCheckpointKey,
+  healthKitAutoSyncRequestKey,
+  type DerivedInspectionFeature,
+} from '../healthkit/automaticHealthMetadataKeys';
+import { DOSE_EVENT_CHECKPOINT_KEY } from '../healthkit/medications/syncTypes';
 import { healthKitSampleChangesCheckpointKey } from '../healthkit/sampleChangesCheckpoint';
 
-export type WorkoutReadMetadataWrite =
+export type SpecialEmptyObservationAnchor =
+  'bloodPressure' | 'sleep' | 'medications';
+type AnchorWrite = (
   | {
       kind: 'empty-common-observation-anchor';
       feature: CommonObservationFeature;
-      previous: string | null;
-      next: string;
-      at: string;
     }
+  | {
+      kind: 'empty-special-observation-anchor';
+      feature: SpecialEmptyObservationAnchor;
+    }
+) & { previous: string | null; next: string; at: string };
+export type DerivedInspectionStamp = {
+  kind: 'empty-derived-inspection';
+  feature: DerivedInspectionFeature;
+  requestedAt: string;
+  prior: { value: string; updatedAt: string } | null;
+  at: string;
+};
+export type WorkoutReadMetadataWrite =
+  | AnchorWrite
+  | DerivedInspectionStamp
   | { kind: 'auto-sync-status'; status: 'complete' | 'retryable'; at: string };
 type Advance = (
   write: WorkoutReadMetadataWrite,
@@ -75,7 +95,9 @@ export async function writeExactWorkoutReadMetadata(
        RETURNING 1 AS advanced`,
           [write.status, write.at],
         )
-      : await advanceCursor(executor, write);
+      : write.kind === 'empty-derived-inspection'
+        ? await writeDerivedInspection(executor, write)
+        : await advanceCursor(executor, write);
   if (result.rows.length === 0 && write.kind !== 'auto-sync-status')
     return false;
   if (result.rows.length !== 1 || result.rows[0]?.advanced !== 1)
@@ -83,13 +105,9 @@ export async function writeExactWorkoutReadMetadata(
   return true;
 }
 
-function advanceCursor(
-  executor: SqlExecutor,
-  write: Extract<WorkoutReadMetadataWrite, { previous: string | null }>,
-) {
-  const { feature, previous, next, at } = write;
-  assertExactWorkoutMetadataAnchor(write);
-  const key = healthKitSampleChangesCheckpointKey(feature, feature);
+function advanceCursor(executor: SqlExecutor, write: AnchorWrite) {
+  const { previous, next, at } = write;
+  const key = validateWorkoutMetadataAnchor(write);
   return executor.execute(
     `INSERT INTO main.healthkit_sync_checkpoints (checkpoint_key, value, updated_at)
      SELECT ?, ?, ?
@@ -104,12 +122,9 @@ function advanceCursor(
 }
 
 /** Malformed requests never enter even the scoped same-connection transaction. */
-export function assertExactWorkoutMetadataAnchor(
-  write: Extract<WorkoutReadMetadataWrite, { previous: string | null }>,
-) {
+export function validateWorkoutMetadataAnchor(write: AnchorWrite) {
   const { feature, previous, next, at } = write;
   if (
-    !commonObservationFeatures.includes(feature) ||
     (previous !== null && (typeof previous !== 'string' || !previous)) ||
     typeof next !== 'string' ||
     !next ||
@@ -118,4 +133,65 @@ export function assertExactWorkoutMetadataAnchor(
     !Number.isFinite(Date.parse(at))
   )
     throw new Error('HealthKit anchor metadata invalid.');
+  if (write.kind === 'empty-common-observation-anchor') {
+    if (commonObservationFeatures.includes(write.feature))
+      return healthKitSampleChangesCheckpointKey(write.feature, write.feature);
+  } else if (write.kind === 'empty-special-observation-anchor') {
+    if (feature === 'bloodPressure' || feature === 'sleep')
+      return healthKitSampleChangesCheckpointKey(feature, feature);
+    if (feature === 'medications') return DOSE_EVENT_CHECKPOINT_KEY;
+  }
+  throw new Error('HealthKit anchor metadata invalid.');
+}
+
+export function assertDerivedInspectionMetadata(write: DerivedInspectionStamp) {
+  const { feature, requestedAt, prior, at } = write;
+  const validDate = (value: unknown) =>
+    typeof value === 'string' && Number.isFinite(Date.parse(value));
+  if (
+    (feature !== 'restingHeartRate' && feature !== 'walkingHeartRateAverage') ||
+    !validDate(requestedAt) ||
+    !validDate(at) ||
+    Date.parse(at) < Date.parse(requestedAt) ||
+    (prior !== null &&
+      (!validDate(prior?.updatedAt) || typeof prior?.value !== 'string'))
+  )
+    throw new Error('HealthKit derived inspection metadata invalid.');
+}
+
+function writeDerivedInspection(
+  executor: SqlExecutor,
+  write: DerivedInspectionStamp,
+) {
+  assertDerivedInspectionMetadata(write);
+  const { feature, requestedAt, prior, at } = write;
+  const key = derivedInspectionCheckpointKey(feature);
+  // One protected write proves both exact opt-in and the retry marker snapshot.
+  // This path is never used if the importer has enrichment records to process.
+  return executor.execute(
+    `INSERT INTO main.healthkit_sync_checkpoints (checkpoint_key, value, updated_at)
+     SELECT ?, 'attempted', ?
+     WHERE EXISTS (
+       SELECT 1 FROM main.healthkit_sync_checkpoints
+       WHERE checkpoint_key=? AND value='requested' AND updated_at=?
+     ) AND (? IS NULL OR EXISTS (
+       SELECT 1 FROM main.healthkit_sync_checkpoints
+       WHERE checkpoint_key=? AND value=? AND updated_at=?
+     ))
+     ON CONFLICT(checkpoint_key) DO UPDATE SET value='attempted', updated_at=excluded.updated_at
+     WHERE healthkit_sync_checkpoints.value=? AND healthkit_sync_checkpoints.updated_at=?
+     RETURNING 1 AS advanced`,
+    [
+      key,
+      at,
+      healthKitAutoSyncRequestKey(feature),
+      requestedAt,
+      prior?.updatedAt ?? null,
+      key,
+      prior?.value ?? null,
+      prior?.updatedAt ?? null,
+      prior?.value ?? null,
+      prior?.updatedAt ?? null,
+    ],
+  );
 }
