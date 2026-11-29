@@ -12,8 +12,7 @@ final class OwnedSentPhotoFiles {
         case cleanup(file: UUID)
     }
 
-    /// The bridge must later provide exact current operation ownership and positive
-    /// protected-data availability. The synchronous predicate must not reenter this store.
+    /// Reprove exact operation and protected-data ownership without reentering this store.
     typealias Authorize = (Access) -> Bool
     struct Protection {
         let apply: (URL) throws -> Void
@@ -36,18 +35,17 @@ final class OwnedSentPhotoFiles {
     }
 
     static func prepare(pixels: Data, reply: String) throws -> Prepared {
-        guard validReply(reply) else { throw Failure.invalid }
+        guard validOwnedSentPhotoReply(reply) else { throw Failure.invalid }
         return try Prepared(jpeg: ConversationPhotoNormalizer.normalize(pixelContainer: pixels), reply: reply)
     }
 
     /// Keep the exact acknowledged bytes; never re-encode a sent image.
     static func prepare(completed: OwnedSentPhotoAcknowledgment.Completed, reply: String) throws -> Prepared {
-        guard validReply(reply), completed.reply == reply else { throw Failure.invalid }
+        guard validOwnedSentPhotoReply(reply), completed.reply == reply else { throw Failure.invalid }
         return Prepared(jpeg: completed.jpeg, reply: reply, completion: completed)
     }
 
     private static let compartment = "OwnedSentConversationPhotos"
-    private static let replyLength = 44
     private static let headerLength = OwnedSentPhotoEnvelope.headerLength
     private let container: URL
     private let protection: Protection
@@ -128,23 +126,36 @@ final class OwnedSentPhotoFiles {
 
     /// Exact single-file reopen. Reprove the caller and on-disk protection across the read.
     func read(reply: String, file: UUID, seal: OwnedSentPhotoEnvelope.Seal? = nil, authorized: Authorize) throws -> Data {
+        try withReadEnvelope(reply: reply, file: file, authorized: authorized) {
+            try OwnedSentPhotoEnvelope.decode($0, reply: reply, file: file, seal: seal)
+        }
+    }
+
+    /// An ordered cold worker can load the native envelope, never decode it without the device seal.
+    func readEnvelope(reply: String, file: UUID, authorized: Authorize) throws -> Data {
+        try withReadEnvelope(reply: reply, file: file, authorized: authorized) { $0 }
+    }
+
+    private func withReadEnvelope<T>(
+        reply: String, file: UUID, authorized: Authorize, transform: (Data) throws -> T,
+    ) throws -> T {
         try lock.withLock {
-            guard Self.validReply(reply) else { throw Failure.invalid }
+            guard validOwnedSentPhotoReply(reply) else { throw Failure.invalid }
             let access = Access.read(reply: reply, file: file)
             guard authorized(access) else { throw Failure.denied }
             let root = try directory(create: false)
             let bytes = try readPayload(Self.fileURL(root, file)) { authorized(access) }
-            let data = try OwnedSentPhotoEnvelope.decode(bytes, reply: reply, file: file, seal: seal)
+            let result = try transform(bytes)
             try verify(root, kind: .typeDirectory)
             guard authorized(access) else { throw Failure.denied }
-            return data
+            return result
         }
     }
 
     /// Rollback may remove only the exact stage it created, not another reply's file.
     func discardStage(reply: String, file: UUID, seal: OwnedSentPhotoEnvelope.Seal? = nil, authorized: Authorize) throws {
         try lock.withLock {
-            guard Self.validReply(reply) else { throw Failure.invalid }
+            guard validOwnedSentPhotoReply(reply) else { throw Failure.invalid }
             let access = Access.discardStage(reply: reply, file: file)
             try remove(file, allowed: { authorized(access) }) { url in
                 let payload = try readPayload(url) { authorized(access) }
@@ -213,7 +224,7 @@ final class OwnedSentPhotoFiles {
     }
 
     static func validGroupReply(_ reply: String) -> Bool {
-        validReply(reply)
+        validOwnedSentPhotoReply(reply)
     }
 
     func writeVerifiedGroupMember(
@@ -235,11 +246,5 @@ final class OwnedSentPhotoFiles {
 
     private static func fileURL(_ root: URL, _ id: UUID) -> URL {
         root.appendingPathComponent(id.uuidString.lowercased()).appendingPathExtension("orotphoto")
-    }
-
-    private static func validReply(_ reply: String) -> Bool {
-        let prefix = "photo-reply:"
-        return reply.utf8.count == replyLength && reply.hasPrefix(prefix)
-            && reply.utf8.dropFirst(prefix.utf8.count).allSatisfy { (48 ... 57).contains($0) || (97 ... 102).contains($0) }
     }
 }

@@ -25,3 +25,9 @@ func readVerifiedOwnedSentPhotoPayload(
     else { throw OwnedSentPhotoFiles.Failure.denied }
     return payload
 }
+
+func validOwnedSentPhotoReply(_ reply: String) -> Bool {
+    let prefix = "photo-reply:"
+    return reply.utf8.count == 44 && reply.hasPrefix(prefix)
+        && reply.utf8.dropFirst(prefix.utf8.count).allSatisfy { (48 ... 57).contains($0) || (97 ... 102).contains($0) }
+}

@@ -28,6 +28,24 @@ final class OwnedSentPhotoGroupWriter {
         }
     }
 
+    struct ColdSnapshot: Sendable {
+        let intent: Intent
+        fileprivate let envelopes: [Data]
+
+        @MainActor func authenticate(
+            _ authentication: ConversationPhotoDeviceSeal.Authentication, current: () -> Bool,
+        ) throws -> [Data] {
+            let seal = OwnedSentPhotoEnvelope.Seal(authentication).scoped(to: OwnedSentPhotoGroupWriter.manifest(intent))
+            let images = try zip(intent.files, envelopes).map { file, envelope in
+                guard current() else { throw OwnedSentPhotoFiles.Failure.denied }
+                return try OwnedSentPhotoEnvelope.decode(envelope, reply: intent.reply, file: file, seal: seal)
+            }
+            guard OwnedSentPhotoGroupWriter.validJPEGs(images, count: intent.files.count), current()
+            else { throw OwnedSentPhotoFiles.Failure.denied }
+            return images
+        }
+    }
+
     struct Member {
         let reply: String
         let file: UUID
@@ -135,6 +153,24 @@ final class OwnedSentPhotoGroupWriter {
             return try readComplete(
                 intent, seal: seal.scoped(to: Self.manifest(intent)), current: { currentlyOwns(intent) },
             )
+        }
+    }
+
+    /// No authentication/key operation occurs on this worker. An immutable
+    /// committed receipt is still required before reading *any* owned envelope.
+    func readColdSnapshot(_ intent: Intent, current: () -> Bool) throws -> ColdSnapshot {
+        guard !Thread.isMainThread else { throw OwnedSentPhotoFiles.Failure.denied }
+        return try lock.withLock {
+            guard intent.valid, current() else { throw OwnedSentPhotoFiles.Failure.denied }
+            var envelopes: [Data] = []
+            var total = 0
+            for file in intent.files {
+                let data = try files.readEnvelope(reply: intent.reply, file: file) { _ in current() }
+                total += data.count - OwnedSentPhotoEnvelope.headerLength
+                guard total <= 4 * 1024 * 1024, current() else { throw OwnedSentPhotoFiles.Failure.denied }
+                envelopes.append(data)
+            }
+            return ColdSnapshot(intent: intent, envelopes: envelopes)
         }
     }
 
