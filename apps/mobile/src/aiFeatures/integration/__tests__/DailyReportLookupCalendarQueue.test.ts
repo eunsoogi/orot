@@ -94,6 +94,14 @@ test.each([
         throw new Error('Missing saved fixture');
       expect(originalRun.context.systemCalendar).toBeDefined();
       holding = true;
+      let candidateReads = 0;
+      f.observeSubmit(query => {
+        if (
+          query.includes('FROM daily_report_heads') ||
+          query.startsWith('SELECT r.result_json, EXISTS')
+        )
+          candidateReads++;
+      });
       NativeModules.OrotProviderDiagnostics = { enabled: true, report };
       lookup = createDailyReportStorage(f.database, calendar.read).lookup(
         originalRun.context.identity,
@@ -156,6 +164,9 @@ test.each([
         releaseFinal.release();
         const result = await lookup;
         if (mode === 'current') {
+          // Initial, pre-proof and post-proof readmission still happen. Each
+          // must take only one bridge submission for the pinned head/body pair.
+          expect(candidateReads).toBe(3);
           expect(result).toMatchObject({
             status: 'saved',
             runId: originalRun.runId,
