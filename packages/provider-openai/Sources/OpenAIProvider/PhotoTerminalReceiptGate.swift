@@ -19,7 +19,7 @@ public final class PhotoTerminalReceiptGate {
         var receipt: UUID?
     }
 
-    // Only one still-owned mounted photo terminal may wait for its local echo.
+    /// Only one still-owned mounted photo terminal may wait for its local echo.
     private var entry: Entry?
 
     public init() {}

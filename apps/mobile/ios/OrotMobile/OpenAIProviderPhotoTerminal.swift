@@ -25,7 +25,9 @@ final class OpenAIProviderPhotoTerminal {
     }
 
     private static func onMain<T>(_ body: (OpenAIProviderPhotoTerminal) -> T) -> T {
-        if Thread.isMainThread { return body(shared) }
+        if Thread.isMainThread {
+            return body(shared)
+        }
         return DispatchQueue.main.sync { body(shared) }
     }
 
@@ -33,7 +35,9 @@ final class OpenAIProviderPhotoTerminal {
         guard PhotoTerminalReceiptGate.acceptsRequestID(request) else { return }
         onMain { state in
             let owner = PhotoTerminalReceiptGate.Owner(current: current)
-            if current() { state.mounted = (request, owner) }
+            if current() {
+                state.mounted = (request, owner)
+            }
         }
     }
 
@@ -66,7 +70,9 @@ final class OpenAIProviderPhotoTerminal {
         guard PhotoTerminalReceiptGate.acceptsRequestID(request) else { return }
         onMain { state in
             state.gate.retire(request: request, emitter: emitter)
-            if state.mounted?.request == request { state.mounted = nil }
+            if state.mounted?.request == request {
+                state.mounted = nil
+            }
         }
     }
 

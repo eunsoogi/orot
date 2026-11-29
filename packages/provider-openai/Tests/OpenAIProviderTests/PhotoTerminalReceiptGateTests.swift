@@ -8,9 +8,13 @@ final class PhotoTerminalReceiptGateTests: XCTestCase {
 
     private final class LifetimeProbe {
         let closed: () -> Void
-        init(_ closed: @escaping () -> Void) { self.closed = closed }
+        init(_ closed: @escaping () -> Void) {
+            self.closed = closed
+        }
+
         deinit { closed() }
     }
+
     func testReceiptRequiresSameOwnerEmitterAndExactOneUseChallenge() {
         let gate = PhotoTerminalReceiptGate()
         let emitter = NSObject()
@@ -56,13 +60,17 @@ final class PhotoTerminalReceiptGateTests: XCTestCase {
         XCTAssertFalse(gate.consume(request: otherRow, receipt: other, emitter: emitter))
     }
 
-    func testWeakEmitterAndRetiredForegroundEpochCannotRevive() {
+    func testWeakEmitterAndRetiredForegroundEpochCannotRevive() throws {
         let gate = PhotoTerminalReceiptGate()
         let owner = PhotoTerminalReceiptGate.Owner { true }
         var deallocated = false
         var emitter: LifetimeProbe? = LifetimeProbe { deallocated = true }
-        XCTAssertTrue(gate.bind(request: row, account: "local", emitter: emitter!, owner: owner))
-        let receipt = gate.offer(request: row, emitter: emitter!, owner: owner) ?? ""
+        let receipt: String
+        do {
+            let candidate = try XCTUnwrap(emitter)
+            XCTAssertTrue(gate.bind(request: row, account: "local", emitter: candidate, owner: owner))
+            receipt = try XCTUnwrap(gate.offer(request: row, emitter: candidate, owner: owner))
+        }
         emitter = nil
         XCTAssertTrue(deallocated)
         XCTAssertFalse(gate.consume(request: row, receipt: receipt, emitter: NSObject()))

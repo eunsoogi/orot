@@ -24,8 +24,9 @@ RCT_EXTERN_METHOD(steerResponse : (NSString *)requestId submissionId : (NSString
                       submissionId text : (NSString *)text resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(cancelResponse : (NSString *)requestId)
-RCT_EXTERN_METHOD(acknowledgePhotoTerminal : (NSString *)requestId receipt : (NSString *)receipt
-                      resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(acknowledgePhotoTerminal : (NSString *)requestId receipt : (NSString *)
+                      receipt resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
 // Keep fixture bridge methods out of devices and ordinary Release apps; simulator test builds opt
 // in with OROT_TESTS.
 #if (DEBUG || OROT_TESTS) && TARGET_OS_SIMULATOR
