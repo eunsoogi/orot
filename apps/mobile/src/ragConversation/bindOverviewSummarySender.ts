@@ -16,16 +16,18 @@ export function bindOverviewSummarySender(
   id: number,
   send: Send,
 ): Send {
-  const bound: Send = (question, history, signal, observer, entry) => {
+  const bound: Send = (...args) => {
+    const [question, history, signal, observer, ...entry] = args;
+    // An unadmitted source must leave ordinary and retained sends untouched.
     if (
       observer?.inputOrigin !== 'composer' ||
       !signal ||
       signal.aborted ||
       observer.photoInput
     )
-      return send(question, history, signal, observer, entry);
+      return send(...args);
     const target = captureOverviewSummary(store, id);
-    if (!target) return send(question, history, signal, observer, entry);
+    if (!target) return send(...args);
     const native = bindLocalEncounterProtection(conversationExecutionNative());
     const current = () => {
       const lease = store.savedReportLease(id);
@@ -37,24 +39,23 @@ export function bindOverviewSummarySender(
         target.current()
       );
     };
+    if (!native || !current()) return send(...args);
     return send(
       question,
       history,
       signal,
-      native && current()
-        ? {
-            ...observer,
-            overviewSummaryReceipt: {
-              ...target,
-              current,
-              confirmProtected: async () =>
-                current() &&
-                (await native.protectedDataAvailable()) === true &&
-                current(),
-            },
-          }
-        : observer,
-      entry,
+      {
+        ...observer,
+        overviewSummaryReceipt: {
+          ...target,
+          current,
+          confirmProtected: async () =>
+            current() &&
+            (await native.protectedDataAvailable()) === true &&
+            current(),
+        },
+      },
+      ...entry,
     );
   };
   return isWarmConversationSender(send)
