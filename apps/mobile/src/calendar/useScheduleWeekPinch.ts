@@ -29,7 +29,7 @@ export function useScheduleWeekPinch({
 }: {
   fontScale: number;
   caption: number;
-  scroll: (offset: number) => void;
+  scroll: (offset: number, rowHeight: number) => void;
   currentOffset: () => number;
   viewportTop: () => number;
 }) {
@@ -46,6 +46,25 @@ export function useScheduleWeekPinch({
     viewport: number;
   } | null>(null);
   const local = useRef(new Set<number>());
+  const pending = useRef<{
+    session: NonNullable<typeof session.current>;
+    sample: NonNullable<ReturnType<typeof pair>>;
+  } | null>(null);
+  const frame = useRef<number | null>(null);
+  const applied = useRef(layout);
+  const committed = useRef(layout);
+  const clearFrame = () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+  };
+  useLayoutEffect(
+    () => () => {
+      clearFrame();
+      pending.current = null;
+      session.current = null;
+    },
+    [],
+  );
   const admittedPair = (touches: readonly Touch[]) =>
     touches.every(touch => local.current.has(touch.identifier))
       ? pair(touches)
@@ -64,19 +83,15 @@ export function useScheduleWeekPinch({
     };
     setPinching(true);
   };
-  const end = () => {
-    session.current = null;
-    local.current.clear();
-    setPinching(false);
-  };
-  const track = ({ nativeEvent }: GestureResponderEvent) => {
-    const next = admittedPair(nativeEvent.touches);
-    if (!next || !session.current) return;
-    const initial = session.current;
-    if (initial.pair.id !== next.id) {
-      begin(next);
-      return;
-    }
+  // Geometry and its compensation publish at most once per display frame.
+  // Responder packets can arrive faster than the display, so consume only the
+  // newest sample for the same fingers and keep older samples out of Yoga.
+  const applyLatest = () => {
+    const update = pending.current;
+    pending.current = null;
+    if (!update || session.current !== update.session) return;
+    const initial = update.session;
+    const next = update.sample;
     const density = Math.max(
       0,
       Math.min(6, initial.density + (next.span - initial.pair.span) / 16),
@@ -87,16 +102,50 @@ export function useScheduleWeekPinch({
       caption,
       next.midpoint - initial.viewport,
     );
-    setLayout({ density, offset });
+    const previous = applied.current;
+    if (previous.density === density && previous.offset === offset) return;
+    applied.current = { density, offset };
+    setLayout(applied.current);
   };
-  // The offset and row dimensions publish in the same React layout commit.
+  const end = (commit: boolean) => {
+    clearFrame();
+    // A normal lift keeps the final sample. Termination leaves the last
+    // rendered rows in place and cannot apply a retired responder packet.
+    if (commit) applyLatest();
+    pending.current = null;
+    session.current = null;
+    local.current.clear();
+    setPinching(false);
+  };
+  const track = ({ nativeEvent }: GestureResponderEvent) => {
+    const next = admittedPair(nativeEvent.touches);
+    const owner = session.current;
+    if (!next || !owner) return;
+    if (owner.pair.id !== next.id) {
+      clearFrame();
+      pending.current = null;
+      begin(next);
+      return;
+    }
+    pending.current = { session: owner, sample: next };
+    if (frame.current === null)
+      frame.current = requestAnimationFrame(() => {
+        frame.current = null;
+        applyLatest();
+      });
+  };
+  // The compensated scroll command uses the row height of this React commit,
+  // not a later native onScroll callback from a previous frame.
   useLayoutEffect(() => {
-    if (layout.offset !== null) scroll(layout.offset);
-  }, [layout, scroll]);
+    if (committed.current === layout) return;
+    committed.current = layout;
+    if (layout.offset !== null) scroll(layout.offset, height);
+  }, [layout, height, scroll]);
   return {
     density: layout.density,
     height,
     pinching,
+    isPinching: () => session.current !== null,
     responders: {
       onStartShouldSetResponderCapture: ({
         nativeEvent,
@@ -118,8 +167,8 @@ export function useScheduleWeekPinch({
         for (const touch of nativeEvent.changedTouches)
           local.current.delete(touch.identifier);
       },
-      onResponderRelease: end,
-      onResponderTerminate: end,
+      onResponderRelease: () => end(true),
+      onResponderTerminate: () => end(false),
       onResponderTerminationRequest: () => !session.current,
     },
   };
