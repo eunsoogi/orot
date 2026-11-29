@@ -84,7 +84,7 @@ export function createConversationToolBundle(input: {
             ? withPreparedVisitView(tool, {
                 data: input.data,
                 registry: input.registry,
-                admit: receipt,
+                receipt,
                 operationRunId: turn.operationRunId,
                 current: () =>
                   !turn.signal.aborted &&

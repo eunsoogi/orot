@@ -80,11 +80,7 @@ export type RagConversationObserver = Pick<
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
   readonly inputOrigin?: 'composer' | 'shortcut';
-  readonly preparedVisitReceipt?: NonNullable<
-    ReturnType<
-      typeof import('./composerPreparedVisitReceipt').createComposerPreparedVisitReceipt
-    >
-  >;
+  readonly preparedVisitReceipt?: import('../aiFeatures/integration/prepareOwnedVisitQuestionFact').PreparedVisitReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
   /** A previously local-only input cannot acquire external search by fallback. */

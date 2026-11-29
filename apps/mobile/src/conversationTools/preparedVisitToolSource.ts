@@ -1,5 +1,3 @@
-import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { selectNextAppointment } from '../routes/nextAppointment';
 import { prepareOwnedVisitQuestionFact } from '../aiFeatures/integration/prepareOwnedVisitQuestionFact';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
@@ -12,21 +10,24 @@ import type { ConversationToolContext } from './conversationToolContext';
 export async function readPreparedVisitToolSource(input: {
   readonly data: AiFeatureLocalData;
   readonly registry: LocalEvidenceReferenceRegistry;
-  readonly admit: NonNullable<ConversationToolContext['preparedVisitReceipt']>;
+  readonly receipt: NonNullable<
+    ConversationToolContext['preparedVisitReceipt']
+  >;
   readonly signal: AbortSignal;
   readonly current: () => boolean;
 }) {
   const { data, registry, signal } = input;
   const current = () => !signal.aborted && input.current();
-  const native = bindLocalEncounterProtection(conversationExecutionNative());
+  if (!current()) return;
+  const confirmNative = input.receipt.openProtection();
   if (
-    !native ||
+    !confirmNative ||
     !data.openConversationArtifactStorage ||
     !data.conversationArtifactDiscovery
   )
     return;
   const confirm = async () =>
-    current() && (await native.protectedDataAvailable()) === true && current();
+    current() && (await confirmNative()) === true && current();
   if (!(await confirm())) return;
   const secure = await import('../storage/secureDatabase');
   if (!(await confirm())) return;
@@ -40,7 +41,7 @@ export async function readPreparedVisitToolSource(input: {
     Date.now(),
   );
   if (!appointment || !ownsDatabase() || !(await confirm())) return;
-  const capability = input.admit(appointment);
+  const capability = input.receipt.select(appointment);
   if (!capability?.current()) return;
   const ownerCurrent = () =>
     current() && ownsDatabase() && capability.current();

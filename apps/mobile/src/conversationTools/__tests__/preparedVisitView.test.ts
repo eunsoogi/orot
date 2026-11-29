@@ -52,7 +52,10 @@ test('the ordinary shared artifact catalog offers the exact prepared facet to it
       data,
       registry,
       publicSearchSucceeded: false,
-      observer: { inputOrigin: 'composer', preparedVisitReceipt: jest.fn() },
+      observer: {
+        inputOrigin: 'composer',
+        preparedVisitReceipt: { select: jest.fn(), openProtection: jest.fn() },
+      },
       researchInputs: createResearchInputTracker(registry),
       ...(owner
         ? {

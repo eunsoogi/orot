@@ -25,6 +25,15 @@ type PreparedVisitOwner = Readonly<{
   protectedDataAvailable(): Promise<boolean>;
 }>;
 
+/** Issued only by the mounted request owner. Each read receives a fresh,
+ * sticky platform protection witness without importing a channel bridge. */
+export type PreparedVisitReceipt = Readonly<{
+  select(
+    appointment: Appointment,
+  ): Omit<PreparedVisitOwner, 'protectedDataAvailable'> | undefined;
+  openProtection(): (() => Promise<boolean | null>) | undefined;
+}>;
+
 /** Re-read the exact committed prepared card through the existing protected
  * session and reviewed-question readers. Never infer current display from a query.
  * An unsaved edit or a separately saved user-edited source is not generated-only evidence. */

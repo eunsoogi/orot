@@ -1,4 +1,7 @@
 import type { Appointment } from '@orot/domain';
+import type { PreparedVisitReceipt } from '../aiFeatures/integration/prepareOwnedVisitQuestionFact';
+import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
+import { conversationExecutionNative } from './conversationExecutionNative';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import {
   latestOverviewVisitMessage,
@@ -15,10 +18,10 @@ export function createComposerPreparedVisitReceipt(input: {
   readonly messages: () => readonly DisplayMessage[] | undefined;
   readonly lease: () => Lease | undefined;
   readonly current: () => boolean;
-}) {
+}): PreparedVisitReceipt | undefined {
   const lease = input.lease();
   if (!lease) return;
-  return (appointment: Appointment) => {
+  const select = (appointment: Appointment) => {
     const turnId = latestOverviewVisitMessage(
       input.original,
       appointment,
@@ -53,5 +56,13 @@ export function createComposerPreparedVisitReceipt(input: {
         });
       },
     };
+  };
+  return {
+    select,
+    openProtection() {
+      if (!input.current()) return;
+      return bindLocalEncounterProtection(conversationExecutionNative())
+        ?.protectedDataAvailable;
+    },
   };
 }
