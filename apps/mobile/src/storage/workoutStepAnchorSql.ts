@@ -1,13 +1,19 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
+export type WorkoutReadMetadataWrite =
+  | {
+      kind: 'steps' | 'workouts';
+      previous: string | null;
+      next: string;
+      at: string;
+    }
+  | { kind: 'auto-sync-status'; status: 'complete' | 'retryable'; at: string };
 type Advance = (
-  previous: string | null,
-  next: string,
-  at: string,
+  write: WorkoutReadMetadataWrite,
   current: () => boolean,
 ) => Promise<boolean>;
 const connections = new WeakMap<SqlDatabase, Advance>();
-const key = 'healthkit:steps:steps';
+
 const table =
   'CREATE TABLE healthkit_sync_checkpoints (checkpoint_key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL, updated_at TEXT NOT NULL)';
 
@@ -48,13 +54,39 @@ export async function proveStepAnchorTable(executor: SqlExecutor) {
   return result.rows.length === 1 && result.rows[0]?.sql === table;
 }
 
-export async function advanceExactStepAnchor(
+/** Only the fixed cursor and Settings bookkeeping rows are eligible; workout rows
+ * and all generic SQL stay on the ordinary fail-closed mutation epoch. */
+export async function writeExactWorkoutReadMetadata(
   executor: SqlExecutor,
-  previous: string | null,
-  next: string,
-  at: string,
+  write: WorkoutReadMetadataWrite,
 ) {
-  const result = await executor.execute(
+  const result =
+    write.kind === 'auto-sync-status'
+      ? await executor.execute(
+          `INSERT INTO main.healthkit_sync_checkpoints (checkpoint_key, value, updated_at)
+       VALUES ('healthkit:auto-sync:last-status', ?, ?)
+       ON CONFLICT(checkpoint_key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+       RETURNING 1 AS advanced`,
+          [write.status, write.at],
+        )
+      : await advanceCursor(executor, write);
+  if (result.rows.length === 0 && write.kind !== 'auto-sync-status')
+    return false;
+  if (result.rows.length !== 1 || result.rows[0]?.advanced !== 1)
+    throw new Error('HealthKit metadata write receipt invalid.');
+  return true;
+}
+
+function advanceCursor(
+  executor: SqlExecutor,
+  write: Extract<WorkoutReadMetadataWrite, { previous: string | null }>,
+) {
+  const key =
+    write.kind === 'steps'
+      ? 'healthkit:steps:steps'
+      : 'healthkit:workouts:workouts';
+  const { previous, next, at } = write;
+  return executor.execute(
     `INSERT INTO main.healthkit_sync_checkpoints (checkpoint_key, value, updated_at)
      SELECT ?, ?, ?
      WHERE (? IS NULL OR EXISTS (
@@ -65,8 +97,4 @@ export async function advanceExactStepAnchor(
      RETURNING 1 AS advanced`,
     [key, next, at, previous, key, previous, previous],
   );
-  if (result.rows.length === 0) return false; // CAS refusal; execution completed.
-  if (result.rows.length !== 1 || result.rows[0]?.advanced !== 1)
-    throw new Error('Step cursor receipt invalid.');
-  return true;
 }

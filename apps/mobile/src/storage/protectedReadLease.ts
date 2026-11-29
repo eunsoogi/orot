@@ -9,7 +9,7 @@ export type ProtectedReadEpoch = {
   active: number;
   mutation: number;
   workoutMutation: number;
-  pendingStepAnchors: number;
+  pendingWorkoutMetadata: number;
   pending: number;
   dirtyTransactions: number;
   unsettledFailure?: boolean;
@@ -54,8 +54,8 @@ export function acquireIndependentReadEpoch(owner: SqlDatabase) {
 export function acquireWorkoutReadEpoch(owner: SqlDatabase) {
   return acquireEpoch(owner, true, true);
 }
-export function hasPendingStepAnchors(owner: SqlDatabase) {
-  return (epochs.get(owner)?.pendingStepAnchors ?? 0) > 0;
+export function hasPendingWorkoutMetadata(owner: SqlDatabase) {
+  return (epochs.get(owner)?.pendingWorkoutMetadata ?? 0) > 0;
 }
 function acquireEpoch(
   owner: SqlDatabase,

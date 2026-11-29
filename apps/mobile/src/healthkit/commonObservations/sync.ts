@@ -1,4 +1,4 @@
-import { tryStepAnchor } from './tryStepAnchor';
+import { tryWorkoutReadMetadataAnchor } from './tryStepAnchor';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { reportDerivedHeartRateShape as reportShape } from './derivedHeartRateShapeDiagnostic';
 import { refreshRecentDiscreteHeartRate } from './refreshRecentDiscreteHeartRate';
@@ -184,7 +184,12 @@ async function syncCommonObservationChangesExclusive(
       : nextCursor !== cursor
         ? nextCursor
         : null;
-    const anchor = tryStepAnchor(options, pageHasChanges, cursor, nextCursor);
+    const anchor = tryWorkoutReadMetadataAnchor(
+      options,
+      pageHasChanges,
+      cursor,
+      nextCursor,
+    );
     if ((pageHasChanges || cursorToCommit) && !(anchor && (await anchor))) {
       deleted += await measureCommonObservationOperation(
         options.instrumentation,

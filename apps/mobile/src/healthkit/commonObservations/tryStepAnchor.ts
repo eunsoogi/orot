@@ -1,28 +1,32 @@
-import { tryAdvanceStepAnchor } from '../../storage/workoutStepAnchorContract';
+import {
+  tryAdvanceEmptyWorkoutAnchor,
+  tryAdvanceStepAnchor,
+} from '../../storage/workoutStepAnchorContract';
 import {
   measureCommonObservationOperation,
   type SyncCommonObservationChangesOptions,
 } from './syncOptions';
 
-export function tryStepAnchor(
+export function tryWorkoutReadMetadataAnchor(
   options: SyncCommonObservationChangesOptions,
   pageHasChanges: boolean,
   previous: string | null,
   next: string | null,
 ) {
-  if (
-    options.feature !== 'steps' ||
-    pageHasChanges ||
-    !next ||
-    previous === next
-  )
-    return undefined;
-  const advance = tryAdvanceStepAnchor(
-    options.repository,
-    previous,
-    next,
-    options.now,
-  );
+  if (pageHasChanges || !next || previous === next) return undefined;
+  const advance =
+    options.feature === 'steps'
+      ? tryAdvanceStepAnchor(options.repository, previous, next, options.now)
+      : options.feature === 'workouts' &&
+          !options.replayWorkoutHistoryAfterReview
+        ? tryAdvanceEmptyWorkoutAnchor(
+            options.repository,
+            previous,
+            next,
+            options.now,
+            options.operationCurrent,
+          )
+        : undefined;
   return (
     advance &&
     measureCommonObservationOperation(
