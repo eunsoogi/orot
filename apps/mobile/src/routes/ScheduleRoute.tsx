@@ -5,7 +5,7 @@ import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import CalendarLinkingScreen from '../calendar/CalendarLinkingScreen';
-import type { CalendarBridge } from '../calendar/types';
+import type { CalendarBridge, CalendarRangeBridge } from '../calendar/types';
 import type { CalendarAutoSyncState } from '../calendar/calendarAutoSync';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
@@ -13,7 +13,7 @@ import { useNavigationRouteActions } from '../navigation/useNavigationRouteActio
 interface ScheduleRouteProps {
   readonly appointmentRepository: AppointmentRepository | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly bridge: CalendarBridge;
+  readonly bridge: CalendarBridge & Partial<CalendarRangeBridge>;
   readonly calendarSync: CalendarAutoSyncState;
   readonly onRetry: () => void;
   readonly onOpenAppointments: () => void;
@@ -21,7 +21,7 @@ interface ScheduleRouteProps {
   readonly onAppointmentsChanged: () => void;
 }
 
-/** Places calendar linking and appointment management in the Records stack without a second scroll host. */
+/** Places calendar linking and appointment management in the Records stack with a single virtualized calendar scroll owner. */
 export function ScheduleRoute({
   appointmentRepository,
   appointmentState,
@@ -53,8 +53,7 @@ export function ScheduleRoute({
         <CalendarLinkingScreen
           bridge={bridge}
           calendarSync={calendarSync}
-          adaptiveScheduleLayout
-          embeddedInHubScroll
+          continuousSchedule
           flatSchedulePresentation
           heading={t('schedule.title')}
           onOpenAppointments={onOpenAppointments}
@@ -102,7 +101,7 @@ function ScheduleUnavailableGuard() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flexGrow: 1, minWidth: 0 },
+  screen: { flex: 1, minWidth: 0, minHeight: 0 },
   container: {
     flexGrow: 1,
     gap: 12,

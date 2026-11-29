@@ -28,7 +28,6 @@ final class ScheduleCalendarUITests: OrotFailFastTestCase {
             XCUIDevice.shared.orientation = .portrait
         }
         try openSchedule(app)
-        ScheduleCalendarAdaptiveLayoutUITestConditions.assertMonthSwipeRoundTrip(app)
         let selectedTitle = try selectSyntheticEvent(app)
         UITestConditions.value(selectedTitle, equals: "합성 외래 방문")
         let portraitFrame = app.frame
@@ -80,8 +79,8 @@ final class ScheduleCalendarUITests: OrotFailFastTestCase {
         XCTAssertTrue(confirm.isHittable, app.debugDescription)
         confirm.tap()
 
-        let savedTitle = UITestConditions.element(app, "schedule-next-visit-title")
-        UITestConditions.value(savedTitle, equals: "합성 외래 방문")
+        let savedTitle = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
+        XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
         XCTAssertFalse(UITestConditions.element(app, "calendar-confirm-selected").exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "schedule-confirmed-appointment-landscape-dark"
@@ -110,6 +109,7 @@ final class ScheduleCalendarUITests: OrotFailFastTestCase {
             scrollID: "calendar-screen",
         )
         XCTAssertTrue(savedTitle.isHittable, app.debugDescription)
+        ScheduleCalendarAdaptiveLayoutUITestConditions.assertWeekdaysStayPinned(app)
     }
 
     @MainActor
@@ -171,8 +171,8 @@ final class ScheduleCalendarUITests: OrotFailFastTestCase {
         XCTAssertTrue(confirm.isHittable, app.debugDescription)
         confirm.tap()
 
-        let savedTitle = UITestConditions.element(app, "schedule-next-visit-title")
-        UITestConditions.value(savedTitle, equals: "합성 외래 방문")
+        let savedTitle = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
+        XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
         FormUITestConditions.reveal(
             savedTitle,
             in: app,

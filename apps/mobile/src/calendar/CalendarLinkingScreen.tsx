@@ -9,25 +9,28 @@ import { t } from '../i18n';
 import { CalendarMonthView } from './CalendarMonthView';
 import { calendarQueryWindowFromCoverage } from './calendarMonth';
 import type { CalendarQueryWindow } from './calendarMonth';
+import { CalendarLinkingHeading } from './CalendarLinkingHeading';
 import { CalendarQuickActions } from './CalendarQuickActions';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { calendarStyles as styles } from './calendarStyles';
-import type { CalendarBridge } from './types';
+import type { CalendarBridge, CalendarRangeBridge } from './types';
 import { emptyCalendarAutoSyncState } from './calendarAutoSync';
 import type { CalendarAutoSyncState } from './calendarAutoSync';
 import { useCalendarLinking } from './useCalendarLinking';
 import { CalendarSelectionSummary } from './CalendarSelectionSummary';
 import { CalendarRouteActions } from './CalendarRouteActions';
+import { ScheduleContinuousCalendar } from './ScheduleContinuousCalendar';
 import { useCalendarNavigationLeaveState } from './useCalendarNavigationLeaveState';
 
 interface CalendarLinkingScreenProps {
   scrollHeader?: ReactNode;
   repository: AppointmentRepository;
-  bridge: CalendarBridge;
+  bridge: CalendarBridge & Partial<CalendarRangeBridge>;
   calendarSync?: CalendarAutoSyncState;
   adaptiveScheduleLayout?: boolean;
   embeddedInHubScroll?: boolean;
   flatSchedulePresentation?: boolean;
+  continuousSchedule?: boolean;
   heading?: string;
   onOpenAppointments?: () => void;
   onOpenMedicalAppointments?: () => void;
@@ -44,6 +47,7 @@ export default function CalendarLinkingScreen({
   adaptiveScheduleLayout = false,
   embeddedInHubScroll = false,
   flatSchedulePresentation = false,
+  continuousSchedule = false,
   heading = t('calendar.title'),
   onOpenAppointments,
   onOpenMedicalAppointments,
@@ -71,12 +75,26 @@ export default function CalendarLinkingScreen({
   const selectionSummary = (
     <CalendarSelectionSummary
       calendar={calendar}
-      showNextVisit={adaptiveScheduleLayout}
+      showNextVisit={adaptiveScheduleLayout && !continuousSchedule}
       flat={flatSchedulePresentation}
     />
   );
 
-  const calendarMonth = (
+  const calendarMonth = continuousSchedule ? (
+    <ScheduleContinuousCalendar
+      access={calendar.access}
+      candidatesLoaded={
+        calendar.hasLoadedCandidates && !calendar.loadingAppointments
+      }
+      events={calendar.events}
+      linkedAppointment={calendar.nextVisitAppointment}
+      selectedEvent={calendar.selectedEvent}
+      selectionDisabled={calendar.saving}
+      selectEvent={calendar.selectEvent}
+      rangeBridge={bridge}
+      coverage={queryWindow}
+    />
+  ) : (
     <CalendarMonthView
       flat={flatSchedulePresentation}
       appointmentsLoading={calendar.loadingAppointments}
@@ -103,20 +121,10 @@ export default function CalendarLinkingScreen({
 
   const content = (
     <>
-      <View style={styles.heading}>
-        <Text
-          accessibilityRole="header"
-          style={styles.title}
-          testID="calendar-title"
-        >
-          {heading}
-        </Text>
-        {!flatSchedulePresentation ? (
-          <Text style={styles.subtitle} testID="schedule-subtitle">
-            {t('schedule.subtitle')}
-          </Text>
-        ) : null}
-      </View>
+      <CalendarLinkingHeading
+        heading={heading}
+        flat={flatSchedulePresentation}
+      />
       <CalendarQuickActions
         dock={flatSchedulePresentation}
         disabled={calendar.saving || hasUnsavedSelection}
@@ -161,7 +169,12 @@ export default function CalendarLinkingScreen({
         <Text accessibilityLiveRegion="polite">{calendar.notice}</Text>
       ) : null}
 
-      {adaptiveScheduleLayout ? (
+      {continuousSchedule ? (
+        <>
+          {calendarMonth}
+          {selectionSummary}
+        </>
+      ) : adaptiveScheduleLayout ? (
         // Keep selection in the hook while both sections share one measured region.
         <AdaptiveColumns
           primary={
@@ -181,7 +194,21 @@ export default function CalendarLinkingScreen({
       )}
     </>
   );
-  // The stack owns the only vertical scroll and inset for the Records calendar.
+  // The continuous Schedule owns one virtualized scroll surface inside the route.
+  if (continuousSchedule)
+    return (
+      <View
+        style={[
+          styles.screen,
+          styles.container,
+          styles.flatContainer,
+          navigationInset,
+        ]}
+      >
+        {content}
+      </View>
+    );
+  // Legacy linking can stay inside the host scroll without introducing another owner.
   if (embeddedInHubScroll)
     return (
       <View

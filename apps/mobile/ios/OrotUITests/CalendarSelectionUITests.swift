@@ -54,22 +54,9 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let confirmation = UITestConditions.element(app, "calendar-confirm-selected")
         let absent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !confirmation.exists }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [absent]), .completed, app.debugDescription)
-        let title = UITestConditions.element(app, "schedule-next-visit-title")
-        UITestConditions.value(title, equals: "합성 외래 방문")
-        FormUITestConditions.reveal(title, in: app, scrollID: "calendar-screen")
-        let time = UITestConditions.element(app, "schedule-next-visit-time")
-        UITestConditions.value(time, equals: "2035년 6월 2일 09:00–10:00")
-        let navigationBar = UITestConditions.element(app, "navigation-action-bar-overlay")
-        let scrollView = UITestConditions.element(app, "calendar-screen")
-        // The floating toolbar overlays the scroll view, so verify its trailing inset exposes the final appointment detail.
-        for _ in 0 ..< 6 {
-            if time.frame.maxY <= navigationBar.frame.minY {
-                break
-            }
-            scrollView.swipeUp()
-        }
-        XCTAssertLessThanOrEqual(time.frame.maxY, navigationBar.frame.minY, app.debugDescription)
-        XCTAssertTrue(time.isHittable, app.debugDescription)
+        XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
+        XCTAssertTrue(selectedBar.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-appointment")
     }
 

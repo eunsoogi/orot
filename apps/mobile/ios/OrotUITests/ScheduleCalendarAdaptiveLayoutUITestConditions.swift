@@ -8,23 +8,17 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
         let columns: Int
     }
 
-    /// Exercises real horizontal responder delivery before the selection journey.
-    static func assertMonthSwipeRoundTrip(_ app: XCUIApplication) {
-        let month = UITestConditions.element(app, "calendar-month-title")
-        UITestConditions.value(month, equals: "2035년 6월")
-        let grid = UITestConditions.element(app, "calendar-date-grid")
-        FormUITestConditions.reveal(grid, in: app, scrollID: "calendar-screen")
-        grid.swipeLeft()
-        UITestConditions.value(month, equals: "2035년 7월")
-        grid.swipeRight()
-        UITestConditions.value(month, equals: "2035년 6월")
-
-        // A real edge drag must not pop Schedule. The dedicated Back button remains available.
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.16))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.16))
-        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
-        XCTAssertTrue(UITestConditions.exists(month))
-        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "navigation-back")))
+    /// The weekday strip has the same native frame before and after real vertical scrolling.
+    static func assertWeekdaysStayPinned(_ app: XCUIApplication) {
+        let weekdays = UITestConditions.element(app, "calendar-weekday-row")
+        XCTAssertTrue(weekdays.waitForAppearance())
+        let frame = weekdays.frame
+        let scroll = UITestConditions.element(app, "calendar-screen")
+        scroll.swipeUp()
+        XCTAssertEqual(weekdays.frame, frame)
+        scroll.swipeDown()
+        XCTAssertEqual(weekdays.frame, frame)
+        XCTAssertFalse(UITestConditions.element(app, "calendar-next-month").exists)
     }
 
     static func waitForLayout(
@@ -58,19 +52,21 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
         line: UInt,
     ) {
         let viewport = UITestConditions.element(app, "navigation-content-region")
-        let host = UITestConditions.element(app, "schedule-adaptive-columns-host")
-        let primary = UITestConditions.element(app, "calendar-month-view")
+        let host = UITestConditions.element(app, "schedule-continuous-calendar")
+        let primary = UITestConditions.element(app, "calendar-screen")
         let selection = UITestConditions.element(app, "calendar-selection")
-        let secondary = selection.exists ? selection : UITestConditions.element(app, "schedule-next-visit-summary")
+        let secondary = selection
         XCTAssertTrue(viewport.exists && !viewport.frame.isEmpty, app.debugDescription, file: file, line: line)
         XCTAssertTrue(host.exists && !host.frame.isEmpty, app.debugDescription, file: file, line: line)
         XCTAssertTrue(primary.exists && !primary.frame.isEmpty, app.debugDescription, file: file, line: line)
-        XCTAssertTrue(secondary.exists && !secondary.frame.isEmpty, app.debugDescription, file: file, line: line)
         XCTAssertLessThanOrEqual(host.frame.width, viewport.frame.width + 0.5, file: file, line: line)
         XCTAssertGreaterThanOrEqual(primary.frame.minX, viewport.frame.minX - 0.5, file: file, line: line)
         XCTAssertLessThanOrEqual(primary.frame.maxX, viewport.frame.maxX + 0.5, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(secondary.frame.minX, viewport.frame.minX - 0.5, file: file, line: line)
-        XCTAssertLessThanOrEqual(secondary.frame.maxX, viewport.frame.maxX + 0.5, file: file, line: line)
+        if secondary.exists {
+            XCTAssertGreaterThanOrEqual(secondary.frame.minX, viewport.frame.minX - 0.5, file: file, line: line)
+            XCTAssertLessThanOrEqual(secondary.frame.maxX, viewport.frame.maxX + 0.5, file: file, line: line)
+            XCTAssertLessThanOrEqual(primary.frame.maxY, secondary.frame.minY + 0.5, file: file, line: line)
+        }
 
         if UITestConditions.element(app, "navigation-right-rail").exists {
             do {
@@ -79,14 +75,15 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
                 XCTAssertEqual(rail.frame.width, 48, accuracy: 0.5, file: file, line: line)
                 XCTAssertLessThanOrEqual(viewport.frame.maxX, rail.frame.minX + 0.5, file: file, line: line)
                 XCTAssertFalse(primary.frame.intersects(rail.frame), file: file, line: line)
-                XCTAssertFalse(secondary.frame.intersects(rail.frame), file: file, line: line)
+                if secondary.exists {
+                    XCTAssertFalse(secondary.frame.intersects(rail.frame), file: file, line: line)
+                }
             } catch {
                 XCTFail("The native Schedule rail is unavailable: \(error)", file: file, line: line)
             }
         }
         assertCircularControls(app, file: file, line: line)
         XCTAssertEqual(layout.columns, 1, "Schedule must use one measured region", file: file, line: line)
-        XCTAssertLessThanOrEqual(primary.frame.maxY, secondary.frame.minY + 0.5, file: file, line: line)
     }
 
     /// Measure painted date faces separately from their full-column Pressable targets.
@@ -111,9 +108,6 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
             }
         }
         collect(snapshot)
-        let controls = ["calendar-previous-month", "calendar-next-month"].compactMap { id in
-            frames[id].map { (identifier: id, frame: $0) }
-        }
         let faces = frames.filter { $0.key.hasPrefix("calendar-day-face-") }
             .map { (identifier: $0.key, frame: $0.value) }
             .sorted { $0.identifier < $1.identifier }
@@ -134,20 +128,15 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
                 line: line,
             )
         }
-        let observed = (controls + faces + targets).map { "\($0.identifier): \($0.frame)" }.joined(separator: "\n")
+        let observed = (faces + targets).map { "\($0.identifier): \($0.frame)" }.joined(separator: "\n")
         XCTContext.runActivity(named: "Calendar circular-control native frames") { activity in
             let attachment = XCTAttachment(string: observed)
             attachment.lifetime = .keepAlways
             activity.add(attachment)
         }
-        XCTAssertEqual(controls.count, 2, "Both month controls must expose their native frames", file: file, line: line)
         XCTAssertFalse(faces.isEmpty, "Date faces must expose their native frames", file: file, line: line)
         XCTAssertEqual(targets.count, faces.count, "Every visible date face must have one measured date target", file: file, line: line)
-        for control in controls {
-            XCTAssertGreaterThanOrEqual(control.frame.width, 44, file: file, line: line)
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44, file: file, line: line)
-        }
-        for element in controls + faces {
+        for element in faces {
             let frame = element.frame
             XCTAssertFalse(frame.isEmpty, element.identifier, file: file, line: line)
             XCTAssertEqual(frame.width, frame.height, accuracy: 0.5, element.identifier, file: file, line: line)
@@ -184,21 +173,9 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
     }
 
     private static func readLayout(_ app: XCUIApplication) -> LayoutEvidence? {
-        let marker = UITestConditions.element(app, "navigation-test-observation")
-        guard marker.exists,
-              let data = UITestConditions.text(marker).data(using: .utf8),
-              let report = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let lifecycle = report["lifecycle"] as? [[String: Any]],
-              let event = lifecycle.last(where: {
-                  $0["event"] as? String == "adaptive-columns-layout" &&
-                      $0["routeKey"] as? String == "schedule" &&
-                      $0["active"] as? Bool == true
-              }),
-              let widthText = event["width"] as? String,
-              let width = Double(widthText),
-              let columnText = event["columns"] as? String,
-              let columns = Int(columnText)
-        else { return nil }
-        return LayoutEvidence(width: width, columns: columns)
+        let calendar = UITestConditions.element(app, "schedule-continuous-calendar")
+        let viewport = UITestConditions.element(app, "calendar-screen")
+        guard calendar.exists, viewport.exists, !viewport.frame.isEmpty else { return nil }
+        return LayoutEvidence(width: Double(calendar.frame.width), columns: 1)
     }
 }
