@@ -53,7 +53,7 @@ index 23505cd4b6b5ffe0973f617fd9acc9728480c32d..8773a336ec924af73ba3eb3dd4cba4de
  
    bool isConsuming = true;
 diff --git a/cpp/OPDatabase.cpp b/cpp/OPDatabase.cpp
-index 23da58e..e4dc29b 100644
+index 23da58e..23081cd 100644
 --- a/cpp/OPDatabase.cpp
 +++ b/cpp/OPDatabase.cpp
 @@ -1,4 +1,8 @@
@@ -65,7 +65,21 @@ index 23da58e..e4dc29b 100644
  #include "OPPreparedStatementHostObject.hpp"
  #if OP_SQLITE_USE_LIBSQL
  #include "libsql/OPLibsqlBridge.hpp"
-@@ -355,6 +359,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -263,8 +267,11 @@ OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
+ OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
+                            std::string &base_path, std::string &db_name,
+                            std::string &path, bool readOnly,
+-                           bool failOnCreate, std::string &encryption_key)
+-    : base_path(base_path), db_name(db_name), delete_db_name(db_name) {
++                           bool failOnCreate, std::string &encryption_key,
++                           const std::shared_ptr<react::CallInvoker> &runtime_invoker,
++                           const std::shared_ptr<std::atomic<bool>> &runtime_alive)
++    : base_path(base_path), invoker(runtime_invoker), alive(runtime_alive),
++      db_name(db_name), delete_db_name(db_name) {
+   thread_pool = std::make_shared<ThreadPool>();
+ 
+ #ifdef OP_SQLITE_USE_SQLCIPHER
+@@ -355,6 +362,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      // Without this, a queued/running execute() on the thread pool may
      // dereference the freed sqlite3* pointer → heap corruption / SIGABRT.
      thread_pool->wait_finished();
@@ -75,7 +89,7 @@ index 23da58e..e4dc29b 100644
      release_hooks();
  #ifdef OP_SQLITE_USE_LIBSQL
      opsqlite_libsql_close(db);
-@@ -403,6 +410,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -403,6 +413,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      // Drain any in-flight async queries before closing/removing the db handle.
      // Without this, queued/running work may dereference a freed sqlite handle.
      thread_pool->wait_finished();
@@ -85,7 +99,7 @@ index 23da58e..e4dc29b 100644
  
      if (delete_db_name.empty()) {
        throw std::runtime_error("[op-sqlite][delete] delete() is not supported "
-@@ -500,15 +510,27 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -500,15 +513,27 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
          [this, query, params]() {
  #ifdef OP_SQLITE_USE_LIBSQL
            auto status = opsqlite_libsql_execute(db, query, &params);
@@ -115,7 +129,7 @@ index 23da58e..e4dc29b 100644
    }));
  
    js_object.setProperty(rt, "executeWithHostObjects", HFN(this) {
-@@ -850,6 +872,9 @@ void OPDatabase::invalidate() {
+@@ -850,6 +875,9 @@ void OPDatabase::invalidate() {
  
    // Drain in-flight thread pool work before closing the db handle.
    thread_pool->wait_finished();
@@ -126,7 +140,7 @@ index 23da58e..e4dc29b 100644
  
  #ifdef OP_SQLITE_USE_LIBSQL
 diff --git a/cpp/OPDatabase.hpp b/cpp/OPDatabase.hpp
-index 9e387a6b8b7545bdadf7fdb2f70aafda4d45b069..52433cfff29dfa6f9cb7930a784d77cf1caaf382 100644
+index 9e387a6..5199fa3 100644
 --- a/cpp/OPDatabase.hpp
 +++ b/cpp/OPDatabase.hpp
 @@ -41,6 +41,8 @@ struct ReactiveQuery {
@@ -138,7 +152,18 @@ index 9e387a6b8b7545bdadf7fdb2f70aafda4d45b069..52433cfff29dfa6f9cb7930a784d77cf
  class JSI_EXPORT OPDatabase
      : public jsi::NativeState,
        public std::enable_shared_from_this<OPDatabase> {
-@@ -80,6 +82,9 @@ public:
+@@ -49,7 +51,9 @@ public:
+   OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
+                std::string &base_path, std::string &db_name,
+                std::string &path, bool readOnly, bool failOnCreate,
+-               std::string &encryption_key);
++               std::string &encryption_key,
++               const std::shared_ptr<react::CallInvoker> &runtime_invoker,
++               const std::shared_ptr<std::atomic<bool>> &runtime_alive);
+ 
+ #ifdef OP_SQLITE_USE_LIBSQL
+   // Constructor for remoteOpen, purely for remote databases
+@@ -80,6 +84,9 @@ public:
    ~OPDatabase() override;
  
  private:
@@ -148,7 +173,18 @@ index 9e387a6b8b7545bdadf7fdb2f70aafda4d45b069..52433cfff29dfa6f9cb7930a784d77cf
    std::set<std::shared_ptr<ReactiveQuery>> pending_reactive_queries;
    void sync_update_hook_registration();
    void release_hooks();
-@@ -101,6 +106,9 @@ private:
+@@ -88,8 +95,8 @@ private:
+   void flush_pending_reactive_queries(const std::shared_ptr<jsi::Value> &resolve);
+ 
+   std::string base_path;
+-  // Bound at construction, on the JS thread, to the generation that created
+-  // this database.
++  // Local open passes its originating runtime explicitly. Optional remote/sync
++  // backends retain the legacy construction defaults below.
+   //
+   // NOTE: these deliberately shadow the process-global opsqlite::invoker and
+   // opsqlite::generation_alive inside every member function, which is what
+@@ -101,6 +108,9 @@ private:
    std::shared_ptr<react::CallInvoker> invoker = opsqlite::invoker;
    std::shared_ptr<std::atomic<bool>> alive = opsqlite::generation_alive;
    std::shared_ptr<ThreadPool> thread_pool;
@@ -158,8 +194,104 @@ index 9e387a6b8b7545bdadf7fdb2f70aafda4d45b069..52433cfff29dfa6f9cb7930a784d77cf
    std::string db_name;
    std::string delete_db_name;
    std::shared_ptr<jsi::Value> update_hook_callback;
+diff --git a/cpp/OPPreparedStatementHostObject.cpp b/cpp/OPPreparedStatementHostObject.cpp
+index b017000..18b18a9 100644
+--- a/cpp/OPPreparedStatementHostObject.cpp
++++ b/cpp/OPPreparedStatementHostObject.cpp
+@@ -32,7 +32,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+       std::vector<JSVariant> params = to_variant_vec(rt, js_params);
+ 
+       return promisify(
+-          rt, _thread_pool,
++          rt, _thread_pool, _invoker, _alive,
+           [this, params]() {
+ #ifdef OP_SQLITE_USE_LIBSQL
+             opsqlite_libsql_bind_statement(_stmt, &params);
+@@ -77,7 +77,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+       }
+ 
+       return promisify(
+-          rt, _thread_pool,
++          rt, _thread_pool, _invoker, _alive,
+           [this]() {
+             std::vector<DumbHostObject> results;
+             auto metadata = std::make_shared<std::vector<SmartHostObject>>();
+diff --git a/cpp/OPPreparedStatementHostObject.hpp b/cpp/OPPreparedStatementHostObject.hpp
+index 567364a..61c906b 100644
+--- a/cpp/OPPreparedStatementHostObject.hpp
++++ b/cpp/OPPreparedStatementHostObject.hpp
+@@ -2,6 +2,7 @@
+ 
+ #include <ReactCommon/CallInvoker.h>
+ #include <jsi/jsi.h>
++#include <atomic>
+ #include <memory>
+ #ifdef OP_SQLITE_USE_LIBSQL
+ #include "libsql.h"
+@@ -25,12 +26,18 @@ class PreparedStatementHostObject : public jsi::HostObject {
+ public:
+ #ifdef OP_SQLITE_USE_LIBSQL
+   PreparedStatementHostObject(DB const &db, libsql_stmt_t stmt,
+-                              std::shared_ptr<ThreadPool> thread_pool)
+-      : _db(db), _stmt(stmt), _thread_pool(thread_pool) {};
++                              std::shared_ptr<ThreadPool> thread_pool,
++                              std::shared_ptr<react::CallInvoker> invoker,
++                              std::shared_ptr<std::atomic<bool>> alive)
++      : _db(db), _stmt(stmt), _thread_pool(std::move(thread_pool)),
++        _invoker(std::move(invoker)), _alive(std::move(alive)) {};
+ #else
+   PreparedStatementHostObject(sqlite3 *db, sqlite3_stmt *stmt,
+-                              std::shared_ptr<ThreadPool> thread_pool)
+-      : _db(db), _stmt(stmt), _thread_pool(thread_pool) {};
++                              std::shared_ptr<ThreadPool> thread_pool,
++                              std::shared_ptr<react::CallInvoker> invoker,
++                              std::shared_ptr<std::atomic<bool>> alive)
++      : _db(db), _stmt(stmt), _thread_pool(std::move(thread_pool)),
++        _invoker(std::move(invoker)), _alive(std::move(alive)) {};
+ #endif
+ 
+   ~PreparedStatementHostObject() override;
+@@ -49,6 +56,8 @@ private:
+   sqlite3_stmt *_stmt;
+ #endif
+   std::shared_ptr<ThreadPool> _thread_pool;
++  std::shared_ptr<react::CallInvoker> _invoker;
++  std::shared_ptr<std::atomic<bool>> _alive;
+ };
+ 
+ } // namespace opsqlite
+diff --git a/cpp/OPSqlite.cpp b/cpp/OPSqlite.cpp
+index 7b914f7..afc4d9f 100644
+--- a/cpp/OPSqlite.cpp
++++ b/cpp/OPSqlite.cpp
+@@ -59,10 +59,13 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+   auto local_generation_alive = std::make_shared<std::atomic<bool>>(true);
+   opsqlite::generation_alive = local_generation_alive;
+ 
+-  auto open = HFN0 {
++  // A surviving open closure must not borrow the next runtime's globals.
++  const std::string installed_base_path(base_path);
++  const auto installed_invoker = invoker;
++  auto open = HFN3(installed_base_path, installed_invoker, local_generation_alive) {
+     jsi::Object options = args[0].asObject(rt);
+     std::string name = options.getProperty(rt, "name").asString(rt).utf8(rt);
+-    std::string path = std::string(_base_path);
++    std::string path = installed_base_path;
+     std::string location;
+     std::string encryption_key;
+     bool readOnly = false;
+@@ -97,7 +100,8 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+ 
+     jsi::Object js_db(rt);
+     std::shared_ptr<OPDatabase> db = std::make_shared<OPDatabase>(
+-        rt, js_db, path, name, path, readOnly, failOnCreate, encryption_key);
++        rt, js_db, path, name, path, readOnly, failOnCreate, encryption_key,
++        installed_invoker, local_generation_alive);
+     js_db.setNativeState(rt, db);
+     return js_db;
+   });
 diff --git a/cpp/OPUtils.cpp b/cpp/OPUtils.cpp
-index f62f7e1..cd0f268 100644
+index f62f7e1..32b7b4c 100644
 --- a/cpp/OPUtils.cpp
 +++ b/cpp/OPUtils.cpp
 @@ -1,4 +1,5 @@
@@ -168,7 +300,7 @@ index f62f7e1..cd0f268 100644
  #include "OPUtils.hpp"
  #include "OPSmartHostObject.hpp"
  #include "OPTypes.hpp"
-@@ -371,16 +372,87 @@ void log_to_console(jsi::Runtime &runtime, const std::string &message) {
+@@ -371,41 +372,117 @@ void log_to_console(jsi::Runtime &runtime, const std::string &message) {
    log.call(runtime, jsi::String::createFromUtf8(runtime, message));
  }
  
@@ -241,6 +373,8 @@ index f62f7e1..cd0f268 100644
 +
  jsi::Value
  promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool,
++          const std::shared_ptr<react::CallInvoker> &invoker,
++          const std::shared_ptr<std::atomic<bool>> &alive,
            std::function<std::any()> lambda,
            std::function<jsi::Value(jsi::Runtime &rt, std::any result)>
 -              resolve_callback) {
@@ -254,14 +388,21 @@ index f62f7e1..cd0f268 100644
 +  auto executor = jsi::Function::createFromHostFunction(
 +      rt, jsi::PropNameID::forAscii(rt, ""), 0,
 +      [lambda = std::move(lambda), resolve_callback = std::move(resolve_callback),
-+       thread_pool, trace_saved_memory_delete](
++       thread_pool, invoker, alive, trace_saved_memory_delete](
 +          jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args,
 +          size_t) -> jsi::Value {
      auto resolve = std::make_shared<jsi::Value>(rt, args[0]);
      auto reject = std::make_shared<jsi::Value>(rt, args[1]);
  
-@@ -394,18 +466,28 @@ promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool,
- 
+-    // Bind this generation's invoker and liveness flag here, on the JS thread,
+-    // while the promise is being constructed. Reading the process globals from
+-    // the worker instead lets a task queued by a torn-down runtime post into the
+-    // runtime that replaced it, and then call asFunction() on a jsi::Value that
+-    // belongs to the dead one.
+-    auto invoker = opsqlite::invoker;
+-    auto alive = opsqlite::generation_alive;
+-
++    // Promise values belong exclusively to the database's originating runtime.
      auto task = [lambda = lambda, resolve_callback = resolve_callback,
                   resolve = std::move(resolve), reject = std::move(reject),
 -                 invoker, alive]() {
@@ -290,7 +431,7 @@ index f62f7e1..cd0f268 100644
            return;
          }
  
-@@ -413,11 +495,19 @@ promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool,
+@@ -413,11 +490,19 @@ promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool,
          // so it can be safely disposed on the JS thread
          invoker->invokeAsync(
              [result = std::move(result), resolve = resolve, reject = reject,
@@ -311,7 +452,7 @@ index f62f7e1..cd0f268 100644
          // On Android RN is broken and does not correctly match
          // runtime_error to the generic exception We have to
          // explicitly catch it
-@@ -427,32 +517,51 @@ promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool,
+@@ -427,32 +512,51 @@ promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool,
          // so it can be safely disposed on the JS thread
          auto what = e.what();
          if (alive != nullptr && !alive->load()) {
@@ -366,10 +507,10 @@ index f62f7e1..cd0f268 100644
  
      return jsi::Value(nullptr);
 diff --git a/cpp/OPUtils.hpp b/cpp/OPUtils.hpp
-index 03baada..5c9463f 100644
+index 03baada..5e335cf 100644
 --- a/cpp/OPUtils.hpp
 +++ b/cpp/OPUtils.hpp
-@@ -50,10 +50,14 @@ bool folder_exists(const std::string &name);
+@@ -50,10 +50,16 @@ bool folder_exists(const std::string &name);
  bool file_exists(const std::string &path);
  
  void log_to_console(jsi::Runtime &rt, const std::string &message);
@@ -378,7 +519,10 @@ index 03baada..5c9463f 100644
 +bool orot_trace_saved_memory_delete(const std::string &statement);
  
  jsi::Value
- promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool, std::function<std::any()> lambda,
+-promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool, std::function<std::any()> lambda,
++promisify(jsi::Runtime &rt, std::shared_ptr<ThreadPool> thread_pool,
++          const std::shared_ptr<react::CallInvoker> &invoker,
++          const std::shared_ptr<std::atomic<bool>> &alive, std::function<std::any()> lambda,
            std::function<jsi::Value(jsi::Runtime &rt, std::any result)>
 -              resolve_callback);
 +              resolve_callback,
