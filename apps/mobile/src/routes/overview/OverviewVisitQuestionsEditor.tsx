@@ -1,0 +1,41 @@
+import type { ComponentProps } from 'react';
+import { ConversationVisitQuestionCard } from '../../aiFeatures/integration/ConversationVisitQuestionCard';
+
+type Props = ComponentProps<typeof ConversationVisitQuestionCard>;
+
+export function OverviewVisitQuestionsEditor({
+  current,
+  revalidate,
+  operations,
+  onOpenSource,
+  ...props
+}: Props & {
+  readonly current: () => boolean;
+  readonly revalidate: () => Promise<boolean>;
+}) {
+  return (
+    <ConversationVisitQuestionCard
+      {...props}
+      key={props.message.retainedTurnId}
+      operations={{
+        ...operations,
+        async save(input) {
+          if (!current() || !(await revalidate()) || !current())
+            throw new Error('The overview visit owner changed.');
+          return operations.save(input);
+        },
+      }}
+      services={{
+        resolveSource: source =>
+          current() ? props.services.resolveSource(source) : undefined,
+        registerVisitQuestionSource: (source, validate) =>
+          current()
+            ? props.services.registerVisitQuestionSource(source, validate)
+            : source,
+      }}
+      onOpenSource={source => {
+        if (current()) onOpenSource(source);
+      }}
+    />
+  );
+}

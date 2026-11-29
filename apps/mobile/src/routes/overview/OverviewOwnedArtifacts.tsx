@@ -1,0 +1,104 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
+import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
+import type { Appointment } from '@orot/domain';
+import { useColorScheme } from 'react-native';
+import { createNextVisitQuestionsTheme } from '../../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
+import {
+  useOverviewVisitQuestionsArtifact,
+  type OverviewVisitQuestionsOwner,
+} from './useOverviewVisitQuestionsArtifact';
+import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
+import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
+import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
+
+const OverviewOwnedTemplates = createContext<{
+  daily?: ReactElement;
+  summary?: ReactElement;
+  possibility?: ReactElement;
+}>({});
+export const useOverviewOwnedTemplates = () =>
+  useContext(OverviewOwnedTemplates);
+
+type VisitContext = Omit<OverviewVisitQuestionsOwner, 'appointment' | 'theme'>;
+const OverviewVisitOwner = createContext<VisitContext | undefined>(undefined);
+
+type VisitOutlet = {
+  readonly appointment: Appointment | null;
+  readonly render: (visit?: ReactElement) => ReactElement;
+};
+
+/** The widget is owned by the live dashboard, and its exact appointment is owned by the existing route. */
+export function OverviewVisitArtifactBoundary(props: VisitOutlet) {
+  const owner = useContext(OverviewVisitOwner);
+  return owner ? <OwnedVisit {...props} owner={owner} /> : props.render();
+}
+
+function OwnedVisit({
+  owner,
+  appointment,
+  render,
+}: VisitOutlet & { owner: VisitContext }) {
+  const dark = useColorScheme() === 'dark';
+  const visit = useOverviewVisitQuestionsArtifact({
+    ...owner,
+    appointment,
+    theme: createNextVisitQuestionsTheme(dark),
+  });
+  return render(visit);
+}
+
+/** The dashboard uses the same real request store as its composer, never a parallel generation lane. */
+export function OverviewOwnedArtifacts({
+  children,
+  isCurrent,
+  ownership,
+  services,
+  onOpenSource,
+  prepare,
+}: {
+  readonly children: ReactNode;
+  readonly isCurrent?: () => boolean;
+  readonly ownership?: NavigationRouteOwnership;
+  readonly services: AiFeatureServices;
+  readonly onOpenSource: SummarySourceNavigation['onOpenSource'];
+  readonly prepare: OverviewVisitQuestionsOwner['prepare'];
+}) {
+  const store = useConversationSessions();
+  const current = useCallback(
+    () => ownership?.isCurrent() === true && isCurrent?.() === true,
+    [ownership, isCurrent],
+  );
+  const active = current();
+  const health = useOverviewOwnedHealthWidgets({
+    active,
+    isCurrent: current,
+    ownership,
+    store,
+    services,
+    onOpenSource,
+  });
+  const daily = useOverviewDailyReportArtifact({
+    active,
+    ownership,
+    store,
+    services,
+    onOpenSource,
+  });
+  return (
+    <OverviewOwnedTemplates.Provider value={{ daily, ...health }}>
+      <OverviewVisitOwner.Provider
+        value={{ active, ownership, store, services, onOpenSource, prepare }}
+      >
+        {children}
+      </OverviewVisitOwner.Provider>
+    </OverviewOwnedTemplates.Provider>
+  );
+}
