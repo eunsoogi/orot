@@ -26,7 +26,7 @@ import {
 } from './CalendarMonthCells';
 import { calendarStyles as styles } from './calendarStyles';
 import { CalendarSelectedDateAgenda } from './CalendarSelectedDateAgenda';
-import { ScheduleMonthGrid } from './ScheduleMonthGrid';
+import { ScheduleMonthPager } from './ScheduleMonthPager';
 import type { CalendarEvent } from './types';
 interface CalendarMonthViewProps {
   flat?: boolean;
@@ -106,10 +106,10 @@ export function CalendarMonthView({
     if (linkedEvent || rangedEvents.length === 0) return;
     focusDate(rangedEvents[0].startDay);
   }, [candidatesLoaded, focusDate, linkedEvent, rangedEvents]);
-  function moveMonth(amount: number) {
+  function moveMonth(amount: number, animate = true) {
     // Only explicit paging animates; provider reconciliation can focus another month
     // without changing the user's gesture state or remounting their density setting.
-    if (flat) setSlidePage(previous => previous + amount);
+    if (flat && animate) setSlidePage(previous => previous + amount);
     const target = shiftCalendarMonth(
       visibleMonth.year,
       visibleMonth.month,
@@ -157,26 +157,28 @@ export function CalendarMonthView({
         testID="calendar-date-grid-content"
       >
         {flat ? (
-          <View style={pagingStyles.clip}>
-            <NavigationInlineTransition
-              transitionKey={String(slidePage)}
-              depth={slidePage}
-            >
-              <ScheduleMonthGrid
-                days={gridDays}
-                eventsForDay={eventsForDay}
-                focusDate={focusDate}
-                onSwipeMonth={moveMonth}
-                focusedDate={selectedDate}
-                todayDate={todayDateKey}
-                width={width}
-                largeText={accessibleDates}
-                selectedEvent={selectedEvent}
-                selectionDisabled={selectionDisabled}
-                selectEvent={onSelectEvent}
-              />
-            </NavigationInlineTransition>
-          </View>
+          <NavigationInlineTransition
+            style={pagingStyles.clip}
+            transitionKey={String(slidePage)}
+            depth={slidePage}
+          >
+            <ScheduleMonthPager
+              month={visibleMonth}
+              moveMonth={amount => moveMonth(amount, false)}
+              grid={{
+                days: gridDays,
+                eventsForDay,
+                focusDate,
+                focusedDate: selectedDate,
+                todayDate: todayDateKey,
+                width,
+                largeText: accessibleDates,
+                selectedEvent,
+                selectionDisabled,
+                selectEvent: onSelectEvent,
+              }}
+            />
+          </NavigationInlineTransition>
         ) : accessibleDates ? (
           <CalendarAccessibleDates
             days={gridDays}

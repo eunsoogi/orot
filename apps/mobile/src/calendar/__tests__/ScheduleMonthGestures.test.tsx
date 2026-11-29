@@ -77,6 +77,16 @@ it('starts compact, follows vertical finger span in layout, and releases route s
   );
   expect(StyleSheet.flatten(cell.props.style).minHeight).toBe(startCell);
 
+  // Sub-step movement should visibly interpolate instead of waiting for a density tick.
+  await fireEvent(
+    grid,
+    'responderMove',
+    touch(point(1, 10, 48), point(2, 60, 92)),
+  );
+  expect(StyleSheet.flatten(cell.props.style).minHeight).toBeCloseTo(
+    startCell + 3,
+  );
+
   await fireEvent(
     grid,
     'responderMove',
