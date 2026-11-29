@@ -172,7 +172,9 @@ test.each(['available', 'denied'] as const)(
       await act(async () => release?.());
       await waitFor(() =>
         expect(result()).toHaveTextContent(
-          outcome === 'available' ? '120 BPM' : /심박수를 확인할 수 없어요/,
+          outcome === 'available'
+            ? '120 BPM'
+            : '건강 기록을 불러오지 못했어요.',
         ),
       );
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(

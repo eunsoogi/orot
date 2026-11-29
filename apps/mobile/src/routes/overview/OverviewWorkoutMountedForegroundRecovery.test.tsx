@@ -84,8 +84,9 @@ test('replaces only a genuine workout failure after Home and app return', async 
     });
   try {
     expect(
-      await screen.findByText(/이 기간에 운동과 연결된 심박수/),
-    ).toBeVisible();
+      await screen.findByTestId('overview-workout-heart-rate-result'),
+    ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+    expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
     expect(screen.getByText('74 BPM')).toBeVisible();
     await move('inactive');
     await move('active');
@@ -105,3 +106,71 @@ test('replaces only a genuine workout failure after Home and app return', async 
     lane.close();
   }
 });
+
+test.each([false, true])(
+  'reestablishes a visible workout after transient foreground loss (ordinary initially denied: %s)',
+  async ordinaryFirstDenied => {
+    const lane = await setup();
+    const originalPhase = AppState.currentState;
+    AppState.currentState = 'active';
+    const app = captureOverviewAppState();
+    const isolated = jest.mocked(readIsolatedOverview);
+    isolated.mockReset();
+    let chartReads = 0;
+    isolated.mockImplementation(async (_date, _signal, publish) => {
+      chartReads++;
+      if (ordinaryFirstDenied && chartReads === 2) return 'discarded';
+      publish({
+        selection: ['sleep', 'heartRate'],
+        chart: {
+          metrics: {
+            heartRate: metric('heartRate', 74),
+            sleep: metric('sleep', 410),
+          },
+          quantityTruncated: false,
+        },
+      });
+      return 'published';
+    });
+    lane.queryWorkoutPeriodHeartRate.mockImplementation(async q => ({
+      ...resultFor(q),
+      mean: 122,
+    }));
+    const view = await render(
+      <OverviewRoute
+        appointment={null}
+        appointmentState="ready"
+        onRetryAppointments={jest.fn()}
+        onPrepareVisit={jest.fn()}
+        onOpenSchedule={jest.fn()}
+        onEditMetricSelection={jest.fn()}
+      />,
+    );
+    const move = (phase: 'active' | 'background') =>
+      act(async () => {
+        app.move(phase);
+        lane.transition(phase);
+      });
+    try {
+      expect(await screen.findByText('122 BPM')).toBeVisible();
+      expect(screen.getByText('74 BPM')).toBeVisible();
+      const proof = lane.holdFirstProtectionProbe();
+      await move('background');
+      await move('active');
+      await proof.entered;
+      // A fresh positive native probe follows a transient negative on the
+      // return; no protected-data-loss event or replacement is observed.
+      await act(async () => proof.release(false));
+      expect(await screen.findByText('122 BPM')).toBeVisible();
+      expect(screen.getByText('74 BPM')).toBeVisible();
+      expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
+    } finally {
+      await view.unmount();
+      app.restore();
+      AppState.currentState = originalPhase;
+      lane.close();
+    }
+  },
+);

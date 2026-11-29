@@ -217,7 +217,8 @@ test.each([
         );
         expect(await screen.findByText('76 BPM')).toBeVisible();
         if (outcome !== 'locked') {
-          expect(screen.queryByText('120 BPM')).toBeNull();
+          if (outcome === 'second-background')
+            expect(screen.queryByText('120 BPM')).toBeNull();
           expect(screen.queryByRole('alert')).toBeNull();
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         }

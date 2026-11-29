@@ -54,17 +54,23 @@ export function useOverviewDisplayState(activeRead: {
     },
     [],
   );
-  const retireWorkout = useCallback(() => {
-    heartReceipt.current?.retire();
-    heartReceipt.current = undefined;
+  // Withhold an unproved value while still allowing its exact receipt to be revalidated.
+  const retireWorkout = useCallback((keepReceipt = false) => {
+    if (!keepReceipt) {
+      heartReceipt.current?.retire();
+      heartReceipt.current = undefined;
+    }
     setHeart(retiredWorkout);
   }, []);
   const clearSnapshot = useCallback(
-    (abort = true) => {
+    (abort = true, keepWorkoutReceipt = false) => {
       hasSnapshot.current = false;
       if (abort) activeRead.current?.abort();
-      heartReceipt.current?.retire();
-      heartReceipt.current = undefined;
+      // An inconclusive re-admission may withdraw all paint without retiring the same receipt.
+      if (!keepWorkoutReceipt) {
+        heartReceipt.current?.retire();
+        heartReceipt.current = undefined;
+      }
       setHeart(undefined);
       setMetrics({});
       setQuantityTruncated(false);
