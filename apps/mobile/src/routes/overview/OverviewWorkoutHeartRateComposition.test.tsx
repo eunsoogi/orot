@@ -84,7 +84,7 @@ test('keeps one heart choice in the editor and associates workout only in the gr
     expect(
       within(c).queryByRole('button', { name: '운동 선택하기' }),
     ).toBeNull();
-    expect(within(c).getByText('오늘 포함 최근 7일')).toBeVisible();
+    expect(within(c).queryByText('오늘 포함 최근 7일')).toBeNull();
     expect(
       screen.queryByTestId('overview-metric-chart-workoutHeartRate'),
     ).toBeNull();

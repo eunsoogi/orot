@@ -25,14 +25,12 @@ import {
 type State = WorkoutPeriodResult | { status: 'idle' | 'reading' };
 const startupWriterBudgetMs = 2_500;
 const trace = workoutReadDiagnostics('records');
-
 declare const require: (
   path: '../storage/secureDatabase',
 ) => Pick<
   typeof import('../storage/secureDatabase'),
   'openLocalAgentMemoryDatabase' | 'isCurrentLocalAgentMemoryDatabase'
 >;
-
 /** Workout-category selection owns this local scope. No read while merely listing
  * all categories, and no new permission request when samples are unreadable.
  */
@@ -199,8 +197,9 @@ export function useRecordsWorkoutMonthHeartRate({
     const protectionRestored = watchRestoration();
     const visibility = AppState.addEventListener('change', phase => {
       if (phase === 'active') refocus();
-      else if (phase === 'inactive' && accepted) setState({ status: 'idle' });
-      else retire();
+      // Keep the admitted chart mounted; pending reads and access loss still retire.
+      else if (!accepted || (phase !== 'inactive' && phase !== 'background'))
+        retire();
     });
     async function refocus() {
       if (!visible()) return;
@@ -209,8 +208,8 @@ export function useRecordsWorkoutMonthHeartRate({
         read();
         return;
       }
-      if (!(await snapshot.confirm()) || accepted !== snapshot || !visible())
-        return;
+      if (snapshot.sourceCurrent() && !(await snapshot.confirm())) return;
+      if (accepted !== snapshot || !visible()) return;
       if (!snapshot.sourceCurrent()) {
         retire();
         read();
@@ -218,7 +217,7 @@ export function useRecordsWorkoutMonthHeartRate({
       }
       setState(snapshot.state);
     }
-    // Focus and a brief inactive phase both need a fresh proof before repaint.
+    // Reprove the parked snapshot; request HealthKit again only if the source changed.
     const focus = navigation?.addListener('focus', refocus);
     const blur = navigation?.addListener('blur', () => {
       if (accepted) setState({ status: 'idle' });

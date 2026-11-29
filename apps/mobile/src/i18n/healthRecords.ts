@@ -19,7 +19,6 @@ export const healthRecordsKo = {
   'healthRecords.workoutHeartRate.recordsChartUnavailable':
     '날짜별 운동 심박수를 확인할 수 없어요.',
   'healthRecords.workoutHeartRate.overviewTitle': '운동 심박수',
-  'healthRecords.workoutHeartRate.periodLabel': '오늘 포함 최근 7일',
   'healthRecords.workoutHeartRate.periodAverage': '{mean}',
   'healthRecords.workoutHeartRate.periodEmpty':
     '이 기간에 표시할 운동 심박수 기록이 없어요.',

@@ -41,13 +41,13 @@ test('owns saved Heart selection independently of projection across switcher and
         expect(reads).toHaveBeenCalledTimes(1);
       }
       await act(() => lane.transition('background'));
-      expect(result()).not.toHaveTextContent('120 BPM');
+      expect(result()).toHaveTextContent('120 BPM');
       await view.rerender(panel('loading'));
       await act(() => lane.transition('active'));
       await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
-      expect(reads).toHaveBeenCalledTimes(2);
+      expect(reads).toHaveBeenCalledTimes(1);
       await view.rerender(panel('ready'));
-      expect(reads).toHaveBeenCalledTimes(2);
+      expect(reads).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         lane.transition('background');
@@ -59,7 +59,7 @@ test('owns saved Heart selection independently of projection across switcher and
           t('healthRecords.workoutHeartRate.periodUnavailable'),
         ),
       );
-      expect(reads).toHaveBeenCalledTimes(2);
+      expect(reads).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     } finally {
       await view.unmount();

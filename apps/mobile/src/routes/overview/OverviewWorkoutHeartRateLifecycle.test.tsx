@@ -124,7 +124,7 @@ test('a failed native reply with no interruption settles without a retry', async
   }
 });
 
-test('true background clears a proven amount and resumes with one fresh query only', async () => {
+test('true background retains the proven amount without a new query', async () => {
   const lane = await setup();
   try {
     const view = await render(
@@ -132,15 +132,21 @@ test('true background clears a proven amount and resumes with one fresh query on
     );
     await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
     await act(async () => lane.transition('background'));
-    expect(result()).toHaveTextContent(/불러오는 중/);
-    expect(result()).not.toHaveTextContent('120');
+    expect(result()).toHaveTextContent('120 BPM');
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await act(async () => {
       lane.transition('active');
       lane.transition('active');
     });
     await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
-    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      lane.transition('background');
+      lane.revoke();
+      lane.transition('active');
+    });
+    expect(result()).not.toHaveTextContent('120 BPM');
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await view.unmount();
   } finally {
     lane.close();
