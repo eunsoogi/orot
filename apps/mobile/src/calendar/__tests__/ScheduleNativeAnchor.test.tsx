@@ -136,7 +136,50 @@ test('the mounted Schedule keeps one existing anchor through consecutive native 
     });
     await nativeScroll(final.targetY);
     expect(scroll).not.toHaveBeenCalled();
+
+    // A renderer/event pipeline can return valid native receipts after the
+    // following JS frame has already submitted. Drive that ordering for
+    // longer than the recovery deadline while the fingers remain held.
+    jest.useFakeTimers();
+    expect(gestures().props.onStartShouldSetResponderCapture(initial)).toBe(
+      true,
+    );
+    await fireEvent(gestures(), 'responderGrant', initial);
+    const renderMovement = async (span: number, ms: number) => {
+      await fireEvent(
+        gestures(),
+        'responderMove',
+        touch(150 - span / 2, 150 + span / 2),
+      );
+      await act(() => frame.mock.calls.at(-1)?.[0](ms));
+      return view.getByTestId('test-pinch-commit-marker').props;
+    };
+    let previous = await renderMovement(102, 0);
+    for (let packet = 1; packet <= 6; packet++) {
+      await act(() => jest.advanceTimersByTime(16));
+      const span = [104, 106, 108, 106, 104, 102][packet - 1]!;
+      const next = await renderMovement(span, packet * 16);
+      expect(next.generation).toBe(previous.generation + 1);
+      expect(next.rowHeight).not.toBe(previous.rowHeight);
+      await act(() => {
+        previous.onCommittedAnchor({
+          nativeEvent: { generation: previous.generation, y: previous.targetY },
+        });
+      });
+      await nativeScroll(previous.targetY);
+      expect(scroll).not.toHaveBeenCalled();
+      previous = next;
+    }
+    await fireEvent(gestures(), 'responderRelease');
+    await act(() => {
+      previous.onCommittedAnchor({
+        nativeEvent: { generation: previous.generation, y: previous.targetY },
+      });
+      jest.advanceTimersByTime(64);
+    });
+    expect(scroll).not.toHaveBeenCalled();
   } finally {
+    jest.useRealTimers();
     frame.mockRestore();
     scroll.mockRestore();
     listRender.mockRestore();
