@@ -29,7 +29,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 
 test.each(['changed', 'unreadable'] as const)(
   'a real second-writer change only requests a fresh workout when the foreground version is positively known (%s)',
-  async (outcome) => {
+  async outcome => {
     const directory = mkdtempSync(join(tmpdir(), 'workout-external-version-'));
     const file = join(directory, 'fixture.sqlite');
     const connection = openSqliteTestDatabase(file);
@@ -38,28 +38,39 @@ test.each(['changed', 'unreadable'] as const)(
     const sibling = openSqliteTestDatabase(file);
     const before = AppState.currentState;
     AppState.currentState = 'active';
-    jest.mocked(readIsolatedOverview).mockImplementation(async (_now, _signal, publish) => {
-      publish({ selection: ['heartRate'], chart: { metrics: {}, quantityTruncated: false } });
-      return 'published';
-    });
+    jest
+      .mocked(readIsolatedOverview)
+      .mockImplementation(async (_now, _signal, publish) => {
+        publish({
+          selection: ['heartRate'],
+          chart: { metrics: {}, quantityTruncated: false },
+        });
+        return 'published';
+      });
     try {
       const view = await render(<OverviewMetrics />);
       try {
         expect(await screen.findByText('120 BPM')).toBeVisible();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        const oldVersion = (await connection.database.execute('PRAGMA data_version')).rows[0]
-          ?.data_version;
-        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async (query) => ({
-          ...resultFor(query),
-          membershipRevision: 'v1:' + '1'.repeat(64),
-          mean: 125,
-        }));
+        const oldVersion = (
+          await connection.database.execute('PRAGMA data_version')
+        ).rows[0]?.data_version;
+        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
+          async query => ({
+            ...resultFor(query),
+            membershipRevision: 'v1:' + '1'.repeat(64),
+            mean: 125,
+          }),
+        );
         await act(async () => {
           lane.transition('inactive');
           // Real committed unrelated metadata; no synthetic source-commit notification.
-          await sibling.database.execute('CREATE TABLE fixture_unrelated(value INTEGER)');
+          await sibling.database.execute(
+            'CREATE TABLE fixture_unrelated(value INTEGER)',
+          );
           expect(
-            (await connection.database.execute('PRAGMA data_version')).rows[0]?.data_version,
+            (await connection.database.execute('PRAGMA data_version')).rows[0]
+              ?.data_version,
           ).not.toBe(oldVersion);
           if (outcome === 'unreadable') {
             lane.statements.mockImplementation((query, parameters) =>
@@ -71,9 +82,13 @@ test.each(['changed', 'unreadable'] as const)(
           lane.transition('active');
         });
         if (outcome === 'changed') {
-          await waitFor(() => expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2));
+          await waitFor(() =>
+            expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
+          );
           expect(await screen.findByText('125 BPM')).toBeVisible();
-          expect(lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts).toEqual(
+          expect(
+            lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
+          ).toEqual(
             lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts,
           );
         } else {

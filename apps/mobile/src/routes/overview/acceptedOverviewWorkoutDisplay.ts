@@ -40,14 +40,17 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
   async function localDataVersion() {
     const result = await database.execute('PRAGMA data_version');
     const value = result.rows[0]?.data_version;
-    return result.rows.length === 1 && typeof value === 'number' && Number.isSafeInteger(value)
+    return result.rows.length === 1 &&
+      typeof value === 'number' &&
+      Number.isSafeInteger(value)
       ? value
       : undefined;
   }
   target.ownsDisplay = () => target.settled === true && ownsScope();
   target.revalidateDisplay = async () => {
     const original = cohort();
-    if (!target.ownsDisplay?.() || witness === undefined || !original) return 'unavailable';
+    if (!target.ownsDisplay?.() || witness === undefined || !original)
+      return 'unavailable';
     if (originalVersion === undefined) return 'unavailable';
     const version = await localDataVersion();
     if (version === undefined || !target.ownsDisplay()) return 'unavailable';
@@ -67,7 +70,8 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
       if (!selection.selection.includes('heartRate')) return 'changed';
       if (selection.witness !== witness) return 'changed';
       const reread = await loadWorkoutPeriodCohort(repository, period, current);
-      if (!reread || !current() || !(await confirm()) || !current()) return 'unavailable';
+      if (!reread || !current() || !(await confirm()) || !current())
+        return 'unavailable';
       const after = await localDataVersion();
       if (after === undefined || !current()) return 'unavailable';
       if (after !== version) return 'changed';
