@@ -8,7 +8,7 @@ enum OverviewMetricGeometryConditions {
             "overview-health-overview-section", "overview-health-overview-heading", "overview-metric-grid",
             "overview-recent-changes-section", "overview-recent-changes-heading", "overview-recent-changes-content",
             "overview-metric-sleep", "overview-heart-panel",
-            "overview-metric-chart-sleep",
+            "overview-metric-chart-sleep", "overview-artifact-daily-report",
         ]
         var frames: [String: CGRect] = [:]
         for identifier in identifiers {
@@ -22,7 +22,7 @@ enum OverviewMetricGeometryConditions {
               let grid = frames[identifiers[2]], let recent = frames[identifiers[3]],
               let recentHeading = frames[identifiers[4]], let recentContent = frames[identifiers[5]],
               let first = frames[identifiers[6]], let second = frames[identifiers[7]],
-              let firstChart = frames[identifiers[8]] else { return }
+              let firstChart = frames[identifiers[8]], let daily = frames[identifiers[9]] else { return }
 
         // Sleep still has a measured plot; the textual heart panel must not contain one.
         XCTAssertGreaterThan(firstChart.width, 0, "sleep chart width")
@@ -48,7 +48,10 @@ enum OverviewMetricGeometryConditions {
         let recentGap = recentContent.minY - recentHeading.maxY
         XCTAssertEqual(overviewGap, 12, accuracy: 1)
         XCTAssertEqual(recentGap, overviewGap, accuracy: 1)
-        XCTAssertEqual(recent.minY - overview.maxY, 24, accuracy: 1)
+        // The Daily template is a direct sibling between Recent Changes and Health at a Glance.
+        XCTAssertEqual(daily.minY - recent.maxY, 16, accuracy: 1)
+        XCTAssertEqual(overview.minY - daily.maxY, 16, accuracy: 1)
+        XCTAssertEqual(daily.width, grid.width, accuracy: 1)
         XCTAssertEqual(recentContent.width, grid.width, accuracy: 1)
         XCTAssertGreaterThanOrEqual(first.minX, grid.minX - 1)
         XCTAssertLessThanOrEqual(first.maxX, grid.maxX + 1)
@@ -81,6 +84,23 @@ enum OverviewMetricGeometryConditions {
             attachment.lifetime = .keepAlways
             testCase.add(attachment)
         }
+    }
+
+    /// On a wide viewport either artifact may be tallest. Check both end controls at the same bottom offset.
+    @MainActor
+    static func verifyTrailingArtifactsAboveBar(
+        _ app: XCUIApplication,
+        navigation: NavigationUITestConditions.NavigationAction,
+    ) throws {
+        try NavigationUITestConditions.contentAboveBar(
+            app,
+            scrollID: "navigation-route-scroll",
+            contentID: "overview-artifact-health-summary-create",
+            navigationID: "navigation-tab-overview",
+        )
+        let possibilities = UITestConditions.element(app, "overview-artifact-possibilities-create")
+        XCTAssertTrue(possibilities.exists && !possibilities.frame.isEmpty)
+        XCTAssertLessThanOrEqual(possibilities.frame.maxY, navigation.toolbar.frame.minY - 16)
     }
 
     @MainActor

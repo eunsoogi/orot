@@ -61,6 +61,8 @@ export interface ConversationScreenProps {
   readonly onNavigationStateChange?: AiFeatureNavigationStateChange;
   readonly onBack: () => void;
   readonly onOpenHistory?: () => void;
+  /** A supplied dashboard keeps the current session and uses the stock composer. */
+  readonly overviewContent?: ReactNode;
   readonly onOpenDailyReport?: () => void;
   readonly retainedActions?: import('./ConversationRetainedActions').RetainedHealthActions;
   readonly onSend: (
