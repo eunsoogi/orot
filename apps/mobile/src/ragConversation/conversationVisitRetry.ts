@@ -2,6 +2,7 @@ import type { ConversationEntryContext } from '../aiFeatures/integration/convers
 import type { ConversationSessions } from './conversationSessions';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { conversationEntryForSession } from './useConversationEntryIntent';
+import { nominateCompletedVisitEntry } from './completedVisitEntry';
 import { entryIntentSender } from './entryIntentSender';
 
 export const pendingVisits = new WeakMap<
@@ -52,8 +53,17 @@ export function visitPreparationSender(
       !args[2]?.aborted &&
       result.status !== 'failure' &&
       result.status !== 'unavailable'
-    )
+    ) {
+      if (result.status === 'answer' && result.visitQuestions)
+        nominateCompletedVisitEntry(
+          store,
+          id,
+          context,
+          args[3]?.retentionRequestId,
+          result.visitQuestions.appointment.id,
+        );
       entries.delete(id);
+    }
     return result;
   };
 }
