@@ -1,3 +1,4 @@
+import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
 import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import {
@@ -69,30 +70,40 @@ export function createConversationToolBundle(input: {
       ? external
       : [];
   const receipt = input.observer?.preparedVisitReceipt;
+  const summary = input.observer?.overviewSummaryReceipt;
   const turn = input.preparationOwner;
   const tools = [
     ...observeLocalSearchFailures(
       input.researchInputs.wrap([
         ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag'),
-        ...generated.tools.map(tool =>
-          receipt &&
-          turn &&
-          input.observer?.inputOrigin === 'composer' &&
-          !input.observer.expectedVoiceSelection &&
-          !input.observer.photoInput &&
-          !input.literatureOnly
-            ? withPreparedVisitView(tool, {
-                data: input.data,
-                registry: input.registry,
-                receipt,
-                operationRunId: turn.operationRunId,
-                current: () =>
-                  !turn.signal.aborted &&
-                  input.observer?.expectedConversationModel?.isCurrent?.() !==
-                    false,
+        ...generated.tools.map(tool => {
+          if (
+            !turn ||
+            input.observer?.inputOrigin !== 'composer' ||
+            input.observer.expectedVoiceSelection ||
+            input.observer.photoInput ||
+            input.literatureOnly
+          )
+            return tool;
+          const common = {
+            data: input.data,
+            registry: input.registry,
+            operationRunId: turn.operationRunId,
+            current: () =>
+              !turn.signal.aborted &&
+              input.observer?.expectedConversationModel?.isCurrent?.() !==
+                false,
+          };
+          const prepared = receipt
+            ? withPreparedVisitView(tool, { ...common, receipt })
+            : tool;
+          return summary
+            ? withOverviewHealthSummaryView(prepared, {
+                ...common,
+                receipt: summary,
               })
-            : tool,
-        ),
+            : prepared;
+        }),
         ...(typed ? [typed.tool] : []),
         ...(!input.literatureOnly &&
         input.observer?.inputOrigin === 'composer' &&

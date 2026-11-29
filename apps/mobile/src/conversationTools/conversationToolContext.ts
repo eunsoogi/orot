@@ -13,6 +13,7 @@ export type ConversationToolContext = Pick<
 > & {
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly preparedVisitReceipt?: PreparedVisitReceipt;
+  readonly overviewSummaryReceipt?: import('./overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly protectedLocalInput?: true;
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;
