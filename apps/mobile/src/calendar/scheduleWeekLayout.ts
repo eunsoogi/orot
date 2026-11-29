@@ -127,3 +127,9 @@ export function schedulePinchOffset(
       midpoint,
   );
 }
+
+/** Calendar days follow the phone's local date, independently of UTC grid arithmetic. */
+export function scheduleTodayKey() {
+  const now = new Date();
+  return calendarDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+}

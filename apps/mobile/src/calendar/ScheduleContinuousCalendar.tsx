@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
 import {
   StyleSheet,
   View,
@@ -13,7 +20,6 @@ import { ScheduleMonthGrid } from './ScheduleMonthGrid';
 import { useScheduleWeekPinch } from './useScheduleWeekPinch';
 import { useScheduleVisibleEvents } from './useScheduleVisibleEvents';
 import {
-  calendarDateKey,
   calendarEventDayRange,
   formatCalendarMonth,
   type CalendarQueryWindow,
@@ -33,6 +39,7 @@ import {
   scheduleWeekDays,
   scheduleWeekIndex,
   scheduleWeekMonth,
+  scheduleTodayKey,
   scheduleVisibleWeekMonth,
   scheduleWeekOffset,
 } from './scheduleWeekLayout';
@@ -64,17 +71,12 @@ export function ScheduleContinuousCalendar({
   rangeBridge,
   coverage,
 }: Props) {
-  const now = new Date();
-  const today = calendarDateKey(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  );
+  const today = scheduleTodayKey();
   const { fontScale, width } = useWindowDimensions();
   const caption = Math.ceil(44 * Math.max(1, fontScale));
   const initial = useRef(scheduleWeekIndex(today)).current;
-  const list = useRef<VirtualizedList<number>>(null);
-  const viewport = useRef<View>(null);
+  const list = useRef<InstanceType<typeof VirtualizedList>>(null);
+  const viewport = useRef<ComponentRef<typeof View>>(null);
   const top = useRef(0);
   const offset = useRef<number | null>(null);
   const touched = useRef(false);
@@ -183,7 +185,6 @@ export function ScheduleContinuousCalendar({
           keyExtractor={keyExtractor}
           getItemLayout={getItemLayout}
           initialScrollIndex={initial}
-          initialNumToRender={14}
           windowSize={7}
           contentInsetAdjustmentBehavior="never"
           scrollEnabled={!pinching}
@@ -231,7 +232,6 @@ export function ScheduleContinuousCalendar({
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   month: {
