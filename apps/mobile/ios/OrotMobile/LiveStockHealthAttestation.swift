@@ -63,3 +63,12 @@ enum LiveStockHealthAttestation {
         SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == stockDigest
     }
 }
+
+extension LiveCanonicalContextV3Transport {
+    static func registration(_ value: LiveConversationToolsSettingsWitness) -> [String: Any] {
+        ["policy": "common-tools-v3", "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
+         "backendModel": value.backendModel, "grantID": value.grantID, "generation": value.generation,
+         "credentialEpoch": value.credentialEpoch, "voiceGeneration": value.voiceGeneration,
+         "manifestRevision": revision, "tools": [stock]]
+    }
+}

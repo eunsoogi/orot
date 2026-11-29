@@ -22,6 +22,7 @@
 		CE40B88A1C1A471D963A8A37 /* RealtimeVoiceResultDispatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7086AE11C5646CEB98BCAD8 /* RealtimeVoiceResultDispatchTests.swift */; };
 		06BD37CEE3AE4492AF36D225 /* RealtimeVoiceServerCommandDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E778E1859145A9A61F7822 /* RealtimeVoiceServerCommandDiagnosticsTests.swift */; };
 		33B4468852D9538FB3DF2E66 /* RealtimeVoiceCommonV3RepeatingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E96428728F555BAA21EA14C /* RealtimeVoiceCommonV3RepeatingTests.swift */; };
+		52E9A65202AF490490178881 /* RealtimeVoiceCommonV3BargeInAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E9A65202AF490490178882 /* RealtimeVoiceCommonV3BargeInAssertions.swift */; };
 		E73A4A9DC65F411B8186B013 /* RealtimeVoiceCanonicalHealthMailboxAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E73A4A9DC65F411B8186A013 /* RealtimeVoiceCanonicalHealthMailboxAssertions.swift */; };
 		E73A4A9DC65F411B8186B012 /* RealtimeVoiceCanonicalHealthAdmissionAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E73A4A9DC65F411B8186A012 /* RealtimeVoiceCanonicalHealthAdmissionAssertions.swift */; };
 		960E5E6DE6E89DFC8C020E76 /* RealtimeVoiceNativeRegistryAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89CCD422DF2A60D55DEABEA2 /* RealtimeVoiceNativeRegistryAssertions.swift */; };
@@ -482,6 +483,7 @@
 		B7086AE11C5646CEB98BCAD8 /* RealtimeVoiceResultDispatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceResultDispatchTests.swift; sourceTree = "<group>"; };
 		39E778E1859145A9A61F7822 /* RealtimeVoiceServerCommandDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceServerCommandDiagnosticsTests.swift; sourceTree = "<group>"; };
 		0E96428728F555BAA21EA14C /* RealtimeVoiceCommonV3RepeatingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceCommonV3RepeatingTests.swift; sourceTree = "<group>"; };
+		52E9A65202AF490490178882 /* RealtimeVoiceCommonV3BargeInAssertions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceCommonV3BargeInAssertions.swift; sourceTree = "<group>"; };
 		E73A4A9DC65F411B8186A013 /* RealtimeVoiceCanonicalHealthMailboxAssertions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceCanonicalHealthMailboxAssertions.swift; sourceTree = "<group>"; };
 		E73A4A9DC65F411B8186A012 /* RealtimeVoiceCanonicalHealthAdmissionAssertions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceCanonicalHealthAdmissionAssertions.swift; sourceTree = "<group>"; };
 		89CCD422DF2A60D55DEABEA2 /* RealtimeVoiceNativeRegistryAssertions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceNativeRegistryAssertions.swift; sourceTree = "<group>"; };
@@ -1229,6 +1231,7 @@
 				B7086AE11C5646CEB98BCAD8 /* RealtimeVoiceResultDispatchTests.swift */,
 				39E778E1859145A9A61F7822 /* RealtimeVoiceServerCommandDiagnosticsTests.swift */,
 				0E96428728F555BAA21EA14C /* RealtimeVoiceCommonV3RepeatingTests.swift */,
+				52E9A65202AF490490178882 /* RealtimeVoiceCommonV3BargeInAssertions.swift */,
 				E73A4A9DC65F411B8186A013 /* RealtimeVoiceCanonicalHealthMailboxAssertions.swift */,
 				E73A4A9DC65F411B8186A012 /* RealtimeVoiceCanonicalHealthAdmissionAssertions.swift */,
 				89CCD422DF2A60D55DEABEA2 /* RealtimeVoiceNativeRegistryAssertions.swift */,
@@ -2142,6 +2145,7 @@
 				CE40B88A1C1A471D963A8A37 /* RealtimeVoiceResultDispatchTests.swift in Sources */,
 				06BD37CEE3AE4492AF36D225 /* RealtimeVoiceServerCommandDiagnosticsTests.swift in Sources */,
 				33B4468852D9538FB3DF2E66 /* RealtimeVoiceCommonV3RepeatingTests.swift in Sources */,
+				52E9A65202AF490490178881 /* RealtimeVoiceCommonV3BargeInAssertions.swift in Sources */,
 				E73A4A9DC65F411B8186B013 /* RealtimeVoiceCanonicalHealthMailboxAssertions.swift in Sources */,
 				E73A4A9DC65F411B8186B012 /* RealtimeVoiceCanonicalHealthAdmissionAssertions.swift in Sources */,
 				960E5E6DE6E89DFC8C020E76 /* RealtimeVoiceNativeRegistryAssertions.swift in Sources */,

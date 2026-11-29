@@ -32,7 +32,6 @@ final class LiveResponsesToolBridge {
         !retired && spent && owner == request.owner && delegation?.id == request.delegationID &&
             delegation?.response == request.responseID && pending.contains(request)
     }
-
     func retire() {
         guard !retired else { return }
         retired = true
@@ -43,7 +42,6 @@ final class LiveResponsesToolBridge {
         stop?()
         discard()
     }
-
     func receive(_ envelope: [String: Any], owner: Owner, current: @escaping () -> Bool,
                  send: @escaping ([[String: Any]], @escaping () -> Bool, LiveNativeResultDispatchAuthority.Ticket?) -> Void)
     {
@@ -110,7 +108,10 @@ final class LiveResponsesToolBridge {
            let start = envelope["start_ms"] as? Int, start > delegation.offset,
            admission.serialV3?.allowsFreshSpeech(emptyTerminal) != true
         {
-            retire(); return
+            if let request = pending.first, admission.supersedeUnsentRound?(request) == true {
+                self.delegation = nil; incomingContinuation = nil; cancel = nil; resetRound(); emptyTerminal = true
+            } else { retire() }
+            return
         }
         if Self.foreignResponseCreated(envelope, delegation.id) {
             retire(); return
@@ -187,7 +188,6 @@ final class LiveResponsesToolBridge {
             runBatch([], current: current, send: send, timing: timing)
         })
     }
-
     private func resetRound() {
         pending.removeAll()
         issuedContinuation = nil; cycle = UUID()

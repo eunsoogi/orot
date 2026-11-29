@@ -1,5 +1,4 @@
 import Foundation
-
 /// Private canonical V3 transport for one existing Context read. Nothing here
 /// accepts a provider-selected schema, registers a bridge, or acquires source access.
 @MainActor
@@ -7,7 +6,6 @@ final class LiveCanonicalContextV3Transport {
     typealias Owner = LiveResponsesAdmission.Owner
     typealias Request = LiveResponsesAdmission.Request
     typealias Ticket = LiveNativeResultDispatchAuthority.Ticket
-
     static let revision = "canonical-health-context-v3"
     static let name = "local-health-context"
     private let call: String
@@ -27,7 +25,6 @@ final class LiveCanonicalContextV3Transport {
     private var bridgeDelivery: ((String?) -> Void)?
     private weak var bridgePins: LiveCommonV3SourcePins?
     private var retired = false
-
     init?(call: String, requested: [String: Any], witness: @escaping () -> LiveConversationToolsSettingsWitness?,
           startupCurrent: @escaping (String) -> Bool, owns: @escaping (Owner) -> Bool,
           ownsRequest: @escaping (Request) -> Bool, sourceTicketCurrent: @escaping (Request, String) -> Bool)
@@ -48,16 +45,13 @@ final class LiveCanonicalContextV3Transport {
         self.ownsRequest = ownsRequest
         self.sourceTicketCurrent = sourceTicketCurrent
     }
-
     /// Machine reproof of the captured Settings witness; no new approval popup.
     private func isCurrent(_ owner: Owner) -> Bool {
         !retired && owner.callID == call && owns(owner) && witness() == initial && owns(owner) && !retired
     }
-
     private func isCurrentRequest(_ request: Request) -> Bool {
         acknowledged == request.owner && isCurrent(request.owner) && ownsRequest(request) && isCurrent(request.owner)
     }
-
     /// Intended only for the exact app-native session.start acknowledgement.
     func acknowledge(_ owner: Owner) -> [String: Any]? {
         guard acknowledged == nil, RealtimeVoiceToolLease.validID(owner.sessionID), isCurrent(owner), acknowledged == nil
@@ -65,7 +59,6 @@ final class LiveCanonicalContextV3Transport {
         acknowledged = owner
         return ["callId": owner.callID, "sessionId": owner.sessionID, "registration": manifest]
     }
-
     /// Native session.start must advertise the static manifest before its positive session.started acknowledgement.
     func configurationForStartup() -> [String: Any]? {
         guard acknowledged == nil, !retired, startupCurrent(call), witness() == initial, startupCurrent(call),
@@ -77,7 +70,6 @@ final class LiveCanonicalContextV3Transport {
         tool["type"] = "function"
         return ["type": "responses", "responses": ["model": initial.backendModel, "tools": [tool]]]
     }
-
     /// Only the nested finished function from the already-owned response may enter.
     func begin(_ request: Request) -> [String: Any]? {
         guard acknowledged == request.owner, !used, pending == nil, request.name == Self.name,
@@ -186,6 +178,11 @@ final class LiveCanonicalContextV3Transport {
                 }
                 self?.retire()
             },
+            supersedeUnsentRound: { [weak self] request in
+                guard let self, let challenge = pending?.ticket.challenge, supersedeUnsentRound(request) else { return false }
+                emit("VoiceRealtimeCommonToolCancelled", ["callId": call, "challengeId": challenge])
+                return true
+            },
             canonicalConfiguration: { [weak self] in self?.configurationForStartup() },
             serialV3: LiveV3SerialTransitions(
                 reserve: { [weak self] owner, id, response, offset, empty in
@@ -223,6 +220,17 @@ final class LiveCanonicalContextV3Transport {
         wireAcknowledged || (empty && !used && pending == nil)
     }
 
+    private func supersedeUnsentRound(_ request: Request) -> Bool {
+        // A live native delivery closure has not handed any result to the wire.
+        guard let old = pending, old.request == request, bridgeDelivery != nil, !settling,
+              isCurrentRequest(request), pending?.ticket === old.ticket else { return false }
+        bridgeDelivery = nil
+        pending = nil; used = false
+        bridgePins?.retire(call: call, challenge: old.ticket.challenge)
+        old.ticket.retire()
+        return true
+    }
+
     private func advance(empty: Bool) -> Bool {
         guard canAdvance(empty: empty) else { return false }
         pending = nil
@@ -239,10 +247,4 @@ final class LiveCanonicalContextV3Transport {
         return owned.ticket
     }
 
-    static func registration(_ value: LiveConversationToolsSettingsWitness) -> [String: Any] {
-        ["policy": "common-tools-v3", "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
-         "backendModel": value.backendModel, "grantID": value.grantID, "generation": value.generation,
-         "credentialEpoch": value.credentialEpoch, "voiceGeneration": value.voiceGeneration,
-         "manifestRevision": revision, "tools": [stock]]
-    }
 }
