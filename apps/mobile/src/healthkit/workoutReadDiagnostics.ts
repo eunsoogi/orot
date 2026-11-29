@@ -2,7 +2,6 @@ import { NativeModules } from 'react-native';
 
 type Route = 'overview' | 'records' | 'shared';
 type Stage =
-  | 'cause'
   | 'route'
   | 'protection'
   | 'database'
@@ -60,18 +59,19 @@ export function workoutReadDiagnostics(route: Route) {
       return undefined;
     }
   }
-  const report = (stage: Stage, outcome: Outcome) => {
+  const emit = (stage: Stage | 'cause', outcome: Outcome | WorkoutReadCause) => {
     try {
       optInSink()?.report('workout_period', route + '_' + stage, outcome);
     } catch {
       // An opt-in observation never changes admission, read, or publication.
     }
   };
+  const report = (stage: Stage, outcome: Outcome) => emit(stage, outcome);
   return {
     report,
     /** One code-owned branch label only after this route admits a read. */
     started(cause: WorkoutReadCause) {
-      if (route !== 'shared') report('cause', cause);
+      if (route !== 'shared') emit('cause', cause);
     },
     settlement<
       T extends { status: 'available' | 'unavailable' | 'emptyVisible' },
