@@ -11,13 +11,26 @@ export const recordingLibraryStyles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  pageTitle: { fontSize: 30, lineHeight: 39 },
-  deleteIcon: {
-    marginLeft: 'auto',
-    minWidth: 44,
+  swipeActionSlot: { flex: 1, justifyContent: 'center', paddingHorizontal: 8 },
+  swipeDelete: {
+    borderRadius: 12,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 4,
+    backgroundColor: appColors.danger,
+  },
+  swipeDeleteText: {
+    color: appColors.surface,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  // The route provides the native usable width; the list adds no separate cap.
+  libraryLane: {
+    alignSelf: 'center',
+    width: '100%',
+    minWidth: 0,
+    gap: 12,
   },
   title: { color: appColors.text, fontSize: 18, fontWeight: '700' },
   copy: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
@@ -26,6 +39,8 @@ export const recordingLibraryStyles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: appColors.surface,
   },
+  // Paint the moving face; the same group surface remains behind its revealed actions.
+  materialItem: { backgroundColor: appColors.surface },
   item: {
     gap: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -37,8 +52,9 @@ export const recordingLibraryStyles = StyleSheet.create({
   summaryAction: {
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
     minHeight: 44,
   },
   listPlaybackButton: {
@@ -46,26 +62,12 @@ export const recordingLibraryStyles = StyleSheet.create({
     justifyContent: 'center',
     width: 44,
     height: 44,
+    flexShrink: 0,
     borderRadius: 22,
     overflow: 'hidden',
   },
-  summaryIcon: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: appColors.primarySoft,
-  },
-  summaryText: { flex: 1, gap: 2 },
+  summaryText: { flex: 1, minWidth: 0, gap: 2 },
   summaryTitle: { color: appColors.text, fontSize: 16, fontWeight: '700' },
-  summaryMetadata: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingLeft: 48,
-  },
   reviewBadge: {
     borderRadius: 999,
     paddingHorizontal: 10,
@@ -94,21 +96,6 @@ export const recordingLibraryStyles = StyleSheet.create({
     paddingTop: 12,
   },
   detailMetadata: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
-  selectionSummary: {
-    flexGrow: 1,
-    gap: 10,
-    borderRadius: 20,
-    borderWidth: 0,
-    borderColor: appColors.border,
-    padding: 16,
-    backgroundColor: appColors.surface,
-  },
-  selectionSummaryTitle: {
-    color: appColors.text,
-    fontSize: 22,
-    fontWeight: '700',
-    lineHeight: 29,
-  },
   playbackCard: {
     gap: 10,
     borderWidth: 0,
@@ -118,14 +105,6 @@ export const recordingLibraryStyles = StyleSheet.create({
     backgroundColor: appColors.surface,
   },
   playbackRow: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  playbackButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: appColors.primaryAction,
-  },
   playbackCopy: {
     flex: 1,
     color: appColors.text,

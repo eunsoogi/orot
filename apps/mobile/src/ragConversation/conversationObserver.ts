@@ -73,6 +73,8 @@ export type RagConversationObserver = Pick<
     | import('../storage/standingAuthoredMemoryApproval').StandingAuthoredMemoryApproval
     | undefined
   >;
+  /** Pre-dispatch capability advertisement only; the protected writer separately rechecks. */
+  readonly hasStandingAuthoredNote?: () => Promise<boolean>;
   readonly bindOrdinaryMemorySidecar?: (
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
@@ -86,6 +88,8 @@ export type RagConversationObserver = Pick<
   readonly modelTemplateAdmission?: {
     readonly current: () => boolean;
     readonly today: import('@orot/domain').DailyReportIdentity | null;
+    /** Local only; the model never receives this appointment ID. */
+    readonly visitFollowup?: { readonly appointmentId: string };
     readonly prepareVisit?: import('./ConversationScreenProps').ConversationScreenProps['prepareVisitQuestions'];
   };
   readonly templateProposalOwner?: import('./conversationTemplateOwner').ConversationTemplateOwner;

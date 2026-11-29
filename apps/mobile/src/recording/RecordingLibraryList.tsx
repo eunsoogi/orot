@@ -1,8 +1,14 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppText as Text } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { AppProgress } from '../layout/AppProgress';
+import {
+  MaterialLibraryRows,
+  MaterialLibraryScreen,
+  materialLibraryStyles,
+} from '../layout/MaterialLibraryRows';
 import { t } from '../i18n';
 import RecordingLibrarySummaryRow from './RecordingLibrarySummaryRow';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
@@ -18,6 +24,7 @@ export default function RecordingLibraryList({
   disabled,
   onOpen,
   onDelete,
+  onShare,
   onNewRecording,
   onRetry,
 }: {
@@ -26,10 +33,48 @@ export default function RecordingLibraryList({
   readonly loadError: boolean;
   readonly disabled: boolean;
   readonly onOpen: (id: string, autoPlay?: boolean) => void;
+  readonly onShare?: (id: string) => void;
   readonly onDelete: (source: RecordingSourceRecord) => void;
   readonly onNewRecording?: () => void;
   readonly onRetry?: () => void;
 }) {
+  const [revealedId, setRevealedId] = useState<string | null>(null);
+  const currentShare = useRef<((id: string) => void) | null>(null);
+  useLayoutEffect(() => {
+    // A callback from a retired row cannot export a different or no longer revealed source.
+    currentShare.current = id => {
+      if (
+        disabled ||
+        revealedId !== id ||
+        !recordings.some(item => item.source.id === id)
+      )
+        return;
+      setRevealedId(null);
+      onShare?.(id);
+    };
+    return () => {
+      currentShare.current = null;
+    };
+  }, [disabled, onShare, recordings, revealedId]);
+  useEffect(() => {
+    if (
+      revealedId !== null &&
+      (disabled || !recordings.some(item => item.source.id === revealedId))
+    ) {
+      setRevealedId(null);
+    }
+  }, [disabled, recordings, revealedId]);
+  const changeReveal = (sourceId: string, revealed: boolean) => {
+    setRevealedId(previous => {
+      if (revealed) return sourceId;
+      return previous === sourceId ? null : previous;
+    });
+  };
+  const runRowAction = (action: () => void) => {
+    if (disabled) return;
+    setRevealedId(null);
+    action();
+  };
   const label = t('recording.start');
   const hasDock = useNavigationRouteActions(
     onNewRecording
@@ -46,12 +91,15 @@ export default function RecordingLibraryList({
         ]
       : [],
   );
+  const materials = Boolean(onNewRecording || onShare);
+  const Lane = onNewRecording ? MaterialLibraryScreen : View;
+  const List = materials ? MaterialLibraryRows : View;
   return (
-    <>
+    <Lane style={styles.libraryLane} testID="recording-library-lane">
       <View style={styles.libraryHeading}>
         <Text
           accessibilityRole="header"
-          style={[styles.title, onNewRecording && styles.pageTitle]}
+          style={onNewRecording ? materialLibraryStyles.heading : styles.title}
         >
           {t('recording.library.title')}
         </Text>
@@ -68,7 +116,9 @@ export default function RecordingLibraryList({
         ) : null}
       </View>
       {onNewRecording ? (
-        <Text style={styles.copy}>{t('recording.library.description')}</Text>
+        <Text style={materialLibraryStyles.description}>
+          {t('recording.library.description')}
+        </Text>
       ) : null}
       {loading ? (
         <View>
@@ -100,19 +150,33 @@ export default function RecordingLibraryList({
         </Text>
       ) : null}
       {recordings.length > 0 ? (
-        <View style={styles.list} testID="recording-library-list">
-          {recordings.map(summary => (
+        <List
+          style={materials ? undefined : styles.list}
+          testID="recording-library-list"
+        >
+          {recordings.map((summary, index) => (
             <RecordingLibrarySummaryRow
               key={summary.source.id}
               summary={summary}
+              materialRow={materials}
+              divider={index + 1 < recordings.length}
               disabled={disabled}
-              onOpen={() => onOpen(summary.source.id)}
-              onPlay={() => onOpen(summary.source.id, true)}
-              onDelete={() => onDelete(summary.source)}
+              onOpen={() => runRowAction(() => onOpen(summary.source.id))}
+              onPlay={() => runRowAction(() => onOpen(summary.source.id, true))}
+              revealed={revealedId === summary.source.id}
+              onRevealedChange={revealed =>
+                changeReveal(summary.source.id, revealed)
+              }
+              onShare={
+                onShare
+                  ? () => currentShare.current?.(summary.source.id)
+                  : undefined
+              }
+              onDelete={() => runRowAction(() => onDelete(summary.source))}
             />
           ))}
-        </View>
+        </List>
       ) : null}
-    </>
+    </Lane>
   );
 }

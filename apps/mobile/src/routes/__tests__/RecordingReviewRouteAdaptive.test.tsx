@@ -47,7 +47,10 @@ jest.mock('../../navigation', () => ({
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {
-      summary: { source: { id: 'recording-a' }, durationMs: 3000 },
+      summary: {
+        source: { id: 'recording-a', title: 'Synthetic recording' },
+        durationMs: 3000,
+      },
       autoPlay: false,
     },
   }),
@@ -148,6 +151,14 @@ function layoutAxis(): string | undefined {
   )?.flexDirection;
 }
 
+function expectSavedSegmentPresentation(): void {
+  expect(screen.getByTestId('transcript-play-0')).toBeEnabled();
+  expect(screen.queryByTestId('transcript-play-range-0')).toBeNull();
+  expect(screen.queryByTestId('transcript-origin-0')).toBeNull();
+  expect(screen.getByTestId('transcript-range-0')).toBeVisible();
+  expect(screen.getByTestId('recording-playback-controls')).toBeVisible();
+}
+
 async function setMeasuredHostWidth(width: number): Promise<void> {
   const testID = 'recording-review-layout-frame-host';
   measuredBounds.set(testID, { x: 20, width });
@@ -160,7 +171,19 @@ async function setMeasuredHostWidth(width: number): Promise<void> {
 /** Reflow must keep the recording transcript and encounter review drafts in their mounted route panels. */
 test('reflows source and review panels without losing edits, selection, or request ownership', async () => {
   await render(<RecordingReviewRoute reviewService={encounterReviewService} />);
-  await screen.findByTestId('transcript-text-0');
+  const heading = screen.getByTestId('recording-detail-title');
+  expect(heading).toHaveTextContent('Synthetic recording');
+  const disclosure = await screen.findByTestId(
+    'recording-detail-transcript-toggle',
+  );
+  expect(disclosure).toHaveTextContent('전사');
+  expect(disclosure.props.accessibilityState.expanded).toBe(false);
+  expect(screen.queryByTestId('transcript-text-0')).toBeNull();
+  await fireEvent.press(disclosure);
+  expect(await screen.findByTestId('transcript-text-0')).toBeVisible();
+  expect(screen.queryByTestId('transcript-segment-toggle-0')).toBeNull();
+  expect(screen.queryByTestId('transcript-summary')).toBeNull();
+  expectSavedSegmentPresentation();
   await screen.findByTestId('encounter-save');
 
   expect(layoutAxis()).toBe('column');
@@ -176,6 +199,7 @@ test('reflows source and review panels without losing edits, selection, or reque
   );
 
   await setMeasuredHostWidth(1500);
+  expectSavedSegmentPresentation();
   expect(layoutAxis()).toBe('column');
   expect(
     within(screen.getByTestId('recording-review-layout-primary')).getByTestId(

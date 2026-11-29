@@ -11,9 +11,12 @@ final class RecordsSnapshotShieldTests: XCTestCase {
                 .first { $0.activationState == .foregroundActive },
         )
         XCTAssertTrue(UIApplication.shared.isProtectedDataAvailable)
+        assertForegroundBoundsCategories()
         let window = UIWindow(windowScene: scene)
         let neighbor = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 402, height: 669)
+        window.isHidden = false
+        defer { window.isHidden = true }
         let owner = UIView(frame: window.bounds)
         let other = UIView(frame: window.bounds)
         window.addSubview(owner)
@@ -32,6 +35,10 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         let cover = try XCTUnwrap(window.subviews.last)
         XCTAssertFalse(cover === owner)
         XCTAssertEqual(cover.frame, window.bounds)
+        XCTAssertEqual(shield.diagnosticCoverState, .shownInWindow)
+        window.isHidden = true
+        XCTAssertEqual(shield.diagnosticCoverState, .attachedNotShown)
+        window.isHidden = false
         XCTAssertTrue(cover.isOpaque && cover.isUserInteractionEnabled && cover.accessibilityViewIsModal)
         XCTAssertTrue(owner.accessibilityElementsHidden)
         XCTAssertEqual(cover.backgroundColor?.cgColor.alpha ?? 0, 1)
@@ -77,9 +84,14 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         XCTAssertTrue(owner.subviews.last === lockCover)
         XCTAssertTrue(owner.accessibilityElementsHidden)
         XCTAssertTrue(shield.hasLocalCover(for: owner))
+        XCTAssertEqual(shield.diagnosticCoverState, .shownInOwner)
+        owner.isHidden = true
+        XCTAssertEqual(shield.diagnosticCoverState, .attachedNotShown)
+        owner.isHidden = false
         XCTAssertTrue(changes.contains("\(locked):true"))
         XCTAssertFalse(shield.acknowledgePresented(owner: owner, generation: current))
         XCTAssertTrue(shield.acknowledgePresented(owner: owner, generation: locked))
+        XCTAssertEqual(shield.diagnosticCoverState, .absent)
         shield.sceneSuspended(in: window, scene: scene)
         owner.removeFromSuperview()
         shield.ownerDetached(owner)
@@ -89,5 +101,77 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         shield.disconnect(scene)
         shield.conceal(in: window, scene: scene)
         XCTAssertTrue(window.subviews.isEmpty)
+        try assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords()
+    }
+
+    @MainActor
+    private func assertForegroundBoundsCategories() {
+        let positive = CGRect(x: 0, y: 0, width: 402, height: 669)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(nil, attached: false), .missing)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(positive, attached: false), .detached)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(.zero, attached: true), .collapsed)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: 402, height: 0), attached: true), .collapsed)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 669), attached: true), .invalid)
+        XCTAssertEqual(NativeForegroundDiagnostics.boundsState(positive, attached: true), .positive)
+        let view = UIView()
+        XCTAssertEqual(NativeForegroundDiagnostics.modelVisibility(view), .shown)
+        view.alpha = 0
+        XCTAssertEqual(NativeForegroundDiagnostics.modelVisibility(view), .transparent)
+        view.isHidden = true
+        XCTAssertEqual(NativeForegroundDiagnostics.modelVisibility(view), .hidden)
+        let layer = CALayer()
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(nil), .missing)
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(layer), .shown)
+        layer.opacity = 0
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(layer), .transparent)
+        layer.isHidden = true
+        XCTAssertEqual(NativeForegroundDiagnostics.visibility(layer), .hidden)
+    }
+
+    @MainActor
+    private func assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let window = UIWindow(windowScene: scene)
+        let recordsOwner = UIView(frame: window.bounds)
+        let first = UIView(frame: window.bounds)
+        let second = UIView(frame: window.bounds)
+        for owner in [recordsOwner, first, second] {
+            window.addSubview(owner)
+        }
+        let records = RecordsSnapshotShield()
+        let registry = AppointmentSnapshotShields()
+        let one = registry.shield(for: first)
+        let two = registry.shield(for: second)
+        let initial = try XCTUnwrap(one.arm(owner: first, in: window, scene: scene))
+        XCTAssertNotNil(two.arm(owner: second, in: window, scene: scene))
+        XCTAssertNotNil(records.arm(owner: recordsOwner, in: window, scene: scene))
+        XCTAssertTrue(registry.shield(for: first) === one)
+        XCTAssertFalse(one === two)
+
+        registry.apply { $0.sceneSuspended(in: window, scene: scene) }
+        XCTAssertTrue(first.subviews.isEmpty && second.subviews.isEmpty)
+        XCTAssertTrue(window.subviews.last === second)
+        registry.apply { $0.sceneResumed(in: window, scene: scene) }
+        XCTAssertTrue(first.subviews.isEmpty && second.subviews.isEmpty)
+
+        registry.apply { $0.sceneSuspended(in: window, scene: scene) }
+        registry.apply { $0.protectionWillLock(in: window, scene: scene) }
+        let current = try XCTUnwrap(one.coveredGeneration(for: first))
+        XCTAssertTrue(one.hasLocalCover(for: first) && two.hasLocalCover(for: second))
+        XCTAssertFalse(one.mayPresentLocalCover(for: first))
+        XCTAssertTrue(window.subviews.last === second)
+        XCTAssertNil(records.coveredGeneration(for: recordsOwner))
+        registry.apply { $0.protectionDidUnlock(in: window, scene: scene) }
+        XCTAssertFalse(one.mayPresentLocalCover(for: first))
+        XCTAssertFalse(one.acknowledgePresented(owner: first, generation: current))
+        registry.apply { $0.sceneResumed(in: window, scene: scene) }
+        XCTAssertTrue(one.mayPresentLocalCover(for: first))
+        XCTAssertFalse(one.acknowledgePresented(owner: first, generation: initial))
+        XCTAssertFalse(one.acknowledgePresented(owner: second, generation: current))
+        XCTAssertTrue(one.acknowledgePresented(owner: first, generation: current))
+        XCTAssertTrue(first.subviews.isEmpty)
+        XCTAssertTrue(two.hasLocalCover(for: second))
     }
 }

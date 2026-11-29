@@ -31,7 +31,7 @@ test('displays the direct period average only on the opted-in visible card and n
     expect(
       screen.getByLabelText('건강 앱이 운동에 연결한 심박수, 120 BPM'),
     ).toBeTruthy();
-    expect(screen.getByText('오늘 포함 최근 7일')).toBeTruthy();
+    expect(screen.queryByText('오늘 포함 최근 7일')).toBeNull();
     expect(screen.queryByText('건강 앱이 운동에 연결한 심박수')).toBeNull();
     expect(screen.queryByRole('button', { name: '운동 선택하기' })).toBeNull();
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);

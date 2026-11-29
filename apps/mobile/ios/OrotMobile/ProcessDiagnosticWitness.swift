@@ -55,6 +55,20 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
     private var launch = false
     private var bridge = false
     private var receipts: [String] = []
+    private enum HeartLayoutRow: String { case ordinary, workout }
+    private var heartLayoutCounts: [HeartLayoutRow: Int] = [:]
+
+    private func recordHeartFirstLayout(stage: String, outcome: String) {
+        guard outcome == "laid_out", let row = HeartLayoutRow(rawValue: stage) else { return }
+        lock.lock()
+        let count = heartLayoutCounts[row, default: 0]
+        if count < 16 {
+            heartLayoutCounts[row] = count + 1
+        }
+        lock.unlock()
+        guard count < 16 else { return }
+        NSLog("OROT_PROVIDER_DIAGNOSTIC layer=js feature=overview_heart_first_layout stage=%@ outcome=laid_out", row.rawValue)
+    }
 
     func markLaunch() {
         lock.lock()
@@ -97,9 +111,12 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
     /// Accepted layout decisions stay in the opted-in process log, never the Settings ring.
     static func conversationA2UILine(stage: String, outcome: String) -> String? {
         let admissions = ["a2ui_no_frames", "a2ui_invalid_frames", "a2ui_admitted"]
+        let publicPublication = ["a2ui_no_proposal", "a2ui_citation_mismatch", "a2ui_published"]
         let envelope = ["present", "absent", "decode_failed", "presence_mismatch"]
         guard (stage == "conversation_a2ui_plan_envelope" && envelope.contains(outcome)) ||
             (stage == "conversation_a2ui_final_admission" && admissions.contains(outcome)) ||
+            (stage == "conversation_a2ui_public_proposal" && admissions.contains(outcome)) ||
+            (stage == "conversation_a2ui_public_publication" && publicPublication.contains(outcome)) ||
             (stage == "conversation_a2ui_react_commit" && outcome == "completed") else { return nil }
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=" + stage + " outcome=" + outcome
     }
@@ -115,6 +132,10 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
     }
 
     func acceptAndContinueJS(feature: String, stage: String, outcome: String) -> Bool {
+        if feature == "overview_heart_first_layout" {
+            recordHeartFirstLayout(stage: stage, outcome: outcome)
+            return false
+        }
         if feature == "voice_caption" {
             if let line = Self.voiceCaptionCloseLine(stage: stage, outcome: outcome) {
                 NSLog("%@", line)
@@ -122,7 +143,8 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
             return false
         }
         if stage == "conversation_a2ui_plan_envelope" || stage == "conversation_a2ui_final_admission" ||
-            stage == "conversation_a2ui_react_commit"
+            stage == "conversation_a2ui_react_commit" || stage == "conversation_a2ui_public_proposal" ||
+            stage == "conversation_a2ui_public_publication"
         {
             if feature == "rag", let line = Self.conversationA2UILine(stage: stage, outcome: outcome) {
                 NSLog("%@", line)

@@ -3,9 +3,11 @@ import {
   mutateChatGPTConsentCredential,
 } from './chatGPTConsentIdentity';
 import {
+  bindNativePhotoTerminalEcho,
   isNativeEnvelope,
   isPacket,
   type NativeOpenAIProviderEvent,
+  type NativePhotoTerminalEndpoint,
 } from './openaiNativeEvent';
 import { NativeEventEmitter, NativeModules } from 'react-native';
 import {
@@ -28,10 +30,8 @@ import type {
   ChatGPTPlanRequest,
   ChatGPTPlanPublicWebRequest,
 } from '@orot/provider-openai';
-
 const EVENT_NAME = 'OpenAIProviderEvent';
-
-interface NativeOpenAIProviderModule {
+interface NativeOpenAIProviderModule extends NativePhotoTerminalEndpoint {
   addListener(eventName: string): void;
   removeListeners(count: number): void;
   listAccounts(): Promise<readonly unknown[]>;
@@ -66,7 +66,6 @@ interface NativeOpenAIProviderModule {
 }
 
 export type OpenAISignOutResult = 'revoked' | 'localCredentialsCleared';
-
 const nativeModule = NativeModules.OpenAIProviderModule as
   NativeOpenAIProviderModule | undefined;
 const emitter = nativeModule
@@ -96,7 +95,8 @@ export const chatGPTPlanNativeBridge: ChatGPTPlanNativeBridge = {
           });
           return;
         }
-        listener({ requestId: value.requestId, ...value.packet });
+        // The transport envelope owns request identity, not the decoded body.
+        listener({ ...value.packet, requestId: value.requestId });
       },
     );
     return () => subscription.remove();
@@ -124,6 +124,7 @@ export const chatGPTPlanNativeBridge: ChatGPTPlanNativeBridge = {
       }
     : {}),
 
+  ...bindNativePhotoTerminalEcho(nativeModule),
   ...(nativeModule?.startSteerableResponse && nativeModule.steerResponse
     ? {
         async startSteerableResponse(

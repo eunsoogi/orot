@@ -1,7 +1,6 @@
 import Foundation
 
-/// Permit one independently approved local tool result per response. Do not
-/// continue an incomplete or ambiguous response; legacy Realtime cannot use this port.
+/// Permit one approved tool result per complete, unambiguous Live response. Legacy Realtime cannot use this port.
 final class LiveResponsesToolBridge {
     typealias Owner = LiveResponsesAdmission.Owner
     typealias Request = LiveResponsesAdmission.Request
@@ -19,8 +18,7 @@ final class LiveResponsesToolBridge {
     private var progress = 0
     private var cycle: UUID?
     private var issuedContinuation: String?, incomingContinuation: String?
-    private var emptyTerminal = false
-    private var approvalSettled = false, retired = false
+    private var emptyTerminal = false, approvalSettled = false, retired = false
     private var cancel: (() -> Void)?
     init(admission: LiveResponsesAdmission, registry: LiveNativeToolRegistry,
          sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)? = nil, discard: @escaping () -> Void)
@@ -95,11 +93,9 @@ final class LiveResponsesToolBridge {
                     return
                 }
             }
-            if let delegation {
-                if delegation.id != delegationID || delegation.response != responseID {
-                    retire()
-                }
-            } else {
+            if let delegation, delegation.id != delegationID || delegation.response != responseID {
+                retire()
+            } else if delegation == nil {
                 delegation = (delegationID, responseID, offset, LiveManagedToolLatency.start())
             }
             return
@@ -110,7 +106,12 @@ final class LiveResponsesToolBridge {
            let start = envelope["start_ms"] as? Int, start > delegation.offset,
            admission.serialV3?.allowsFreshSpeech(emptyTerminal) != true
         {
-            retire(); return
+            if let request = pending.first, admission.supersedeUnsentRound?(request) == true {
+                self.delegation = nil; incomingContinuation = nil; cancel = nil; resetRound(); emptyTerminal = true
+            } else {
+                retire()
+            }
+            return
         }
         if Self.foreignResponseCreated(envelope, delegation.id) {
             retire(); return

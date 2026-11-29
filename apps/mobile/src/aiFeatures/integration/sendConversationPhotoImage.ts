@@ -14,7 +14,7 @@ export type ConversationPhotoImageDecision = Readonly<{
   transfer: 'image';
 }>;
 type Outcome =
-  | { status: 'answer'; text: string }
+  | { status: 'answer'; text: string; acknowledge?: () => void }
   | {
       status:
         'unsupported' | 'invalid' | 'refused' | 'cancelled' | 'unavailable';
@@ -115,6 +115,7 @@ export function createConversationPhotoImageSend(input: {
       }
       if (!current()) return { status: 'cancelled' };
       if (!approved) return { status: 'refused' };
+      let acknowledge: (() => void) | undefined;
       const text = await sender.send({
         text: prompt,
         ...(jpegBase64.length === 1
@@ -122,11 +123,16 @@ export function createConversationPhotoImageSend(input: {
           : { jpegBase64s: jpegBase64 }),
         signal,
         localReplyId,
+        onTerminalAcknowledgement: candidate => {
+          acknowledge = candidate;
+        },
         isCurrent: current,
         beforeNativeStart,
       });
       if (!current()) return { status: 'cancelled' };
-      return text ? { status: 'answer', text } : { status: 'unavailable' };
+      return text
+        ? { status: 'answer', text, ...(acknowledge ? { acknowledge } : {}) }
+        : { status: 'unavailable' };
     } catch {
       return { status: current() ? 'unavailable' : 'cancelled' };
     } finally {

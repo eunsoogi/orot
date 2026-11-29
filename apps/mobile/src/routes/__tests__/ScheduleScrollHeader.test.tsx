@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { RecordsHubSection } from '../RecordsHubSection';
+import { appRouteIsScrollable } from '../../navigation/appContentLayoutPolicy';
 import { ScheduleRoute } from '../ScheduleRoute';
 import {
   bridge,
@@ -7,35 +7,41 @@ import {
   syncedCalendar,
 } from '../../calendar/calendarLinkingTestFixtures';
 
-// Recovery states must use the same header and native vertical owner as the loaded calendar.
-test('uses the same vertical scroll owner and header across Calendar recovery and loaded content', async () => {
+test('uses one vertical owner and one title across calendar recovery and loaded content', async () => {
+  expect(
+    appRouteIsScrollable({ key: 'schedule', name: 'schedule' }, 'schedule'),
+  ).toBe(false);
   const repo = repository(async () => []);
-  function hub(appointmentState: 'loading' | 'failed' | 'ready') {
+  function route(appointmentState: 'loading' | 'failed' | 'ready') {
     return (
-      <RecordsHubSection selected="schedule" onSelect={jest.fn(async () => {})}>
-        <ScheduleRoute
-          appointmentRepository={appointmentState === 'ready' ? repo : null}
-          appointmentState={appointmentState}
-          bridge={bridge()}
-          calendarSync={syncedCalendar([])}
-          onRetry={jest.fn()}
-          onOpenAppointments={jest.fn()}
-          onOpenMedicalAppointments={jest.fn()}
-          onAppointmentsChanged={jest.fn()}
-        />
-      </RecordsHubSection>
+      <ScheduleRoute
+        appointmentRepository={appointmentState === 'ready' ? repo : null}
+        appointmentState={appointmentState}
+        bridge={bridge()}
+        calendarSync={syncedCalendar([])}
+        onRetry={jest.fn()}
+        onOpenAppointments={jest.fn()}
+        onOpenMedicalAppointments={jest.fn()}
+        onAppointmentsChanged={jest.fn()}
+      />
     );
   }
-  const view = await render(hub('loading'));
-  const scroll = screen.getByTestId('calendar-screen');
-  const header = screen.getByTestId('records-hub-header');
+  const view = await render(route('loading'));
   for (const state of ['failed', 'ready'] as const) {
-    await view.rerender(hub(state));
-    expect(screen.getAllByTestId('calendar-screen')).toEqual([scroll]);
-    expect(screen.getByTestId('records-hub-header')).toBe(header);
-    expect(scroll).toContainElement(header);
-    expect(screen.getByTestId('records-hub-body')).not.toContainElement(header);
+    await view.rerender(route(state));
+    expect(screen.getAllByRole('header', { name: '일정' })).toHaveLength(1);
+    if (state === 'ready') {
+      expect(screen.getAllByTestId('calendar-screen')).toHaveLength(1);
+    } else {
+      expect(screen.queryByTestId('calendar-screen')).toBeNull();
+    }
+    expect(screen.queryByTestId('records-section-tabs')).toBeNull();
   }
-  expect(scroll).toContainElement(screen.getByTestId('calendar-month-view'));
+  const calendar = screen.getByTestId('schedule-continuous-calendar');
+  const scroll = screen.getByTestId('calendar-screen');
+  const weekdays = screen.getByTestId('calendar-weekday-row');
+  expect(calendar).toContainElement(scroll);
+  expect(calendar).toContainElement(weekdays);
+  expect(scroll).not.toContainElement(weekdays);
   expect(screen.queryByTestId('navigation-route-scroll')).toBeNull();
 });

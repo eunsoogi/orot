@@ -5,6 +5,7 @@ import type { DailyReportContextRequest } from '@orot/domain';
 import { AppointmentReminderCoordinator } from './reminderCoordinator';
 import { appointmentReminderPort } from './nativeReminderBridge';
 import { withAppointmentReminders } from './reminderRepository';
+import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
 import type { AppointmentReminderTarget } from './reminderPlan';
 import type { DailyReminderEntry } from './dailyReminderDelivery';
 import type { DailyReportConversationIntent } from '../aiFeatures/integration/conversationIntent';
@@ -23,7 +24,11 @@ export function createAppointmentReminderRuntime(load: Loader) {
   return {
     coordinator,
     list,
-    load: async () => withAppointmentReminders(await load(), coordinator),
+    load: async () =>
+      withAppointmentReminders(
+        withAppointmentChangeEvents(await load()),
+        coordinator,
+      ),
     // A route key binds a delivered tap to its own visit, never the next visit.
     targets: new Map<string, AppointmentReminderTarget>(),
     // Home can show manual or already-started visits; these read-only targets never enter reminder scheduling or inference.

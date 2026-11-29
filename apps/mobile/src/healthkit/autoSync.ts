@@ -27,6 +27,8 @@ interface RunHealthKitAutoSyncOptions {
   readonly now: () => string;
   /** Set by explicit medication access/re-import actions, never ordinary app foreground refresh. */
   readonly refreshMedicationDoseHistory?: boolean;
+  /** Only an explicit completed workout authorization request can start a replay. */
+  readonly replayWorkoutHistoryAfterReview?: boolean;
 }
 
 const pendingRuns = new WeakMap<object, Promise<HealthKitAutoSyncResult>>();
@@ -59,6 +61,20 @@ export async function refreshHealthKitAutoSyncSelection(
     await pending.catch(() => undefined);
   }
   return runHealthKitAutoSync(options);
+}
+
+/** Only an explicit manual refresh replays the already-requested workout type.
+ * Wait for an ordinary refresh first so it cannot swallow manual recovery. */
+export function runPreviouslyRequestedHealthKit(
+  options: RunHealthKitAutoSyncOptions,
+  mode: 'automatic' | 'manual',
+) {
+  return mode === 'manual'
+    ? refreshHealthKitAutoSyncSelection({
+        ...options,
+        replayWorkoutHistoryAfterReview: true,
+      })
+    : runHealthKitAutoSync(options);
 }
 
 async function runRequestedFeatures(
@@ -117,6 +133,8 @@ async function runRequestedFeatures(
           permissionPreviouslyRequested: true,
           repository: options.repository,
           now: options.now,
+          replayWorkoutHistoryAfterReview:
+            feature === 'workouts' && options.replayWorkoutHistoryAfterReview,
           ...(options.healthKit.querySamples &&
           (feature === 'restingHeartRate' ||
             feature === 'walkingHeartRateAverage')

@@ -1,4 +1,7 @@
-import { bindSelectedCurrentEvidenceChunks } from '../../healthEvidence/localEvidenceData';
+import {
+  bindSelectedCurrentEvidenceChunks,
+  loadInitialPersonalEvidenceChunks,
+} from '../../healthEvidence/localEvidenceData';
 import type { EvidenceCandidateScope } from '../../healthEvidence/evidenceCandidateScope';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { createLocalEvidenceSnapshot } from './evidenceSnapshot';
@@ -71,7 +74,9 @@ export async function loadFeatureEvidenceSnapshot(
     kind: entry.kind,
     id: entry.record.id,
   }));
-  const persistedChunks = await data.loadCurrentChunks(identities, signal);
+  const persistedChunks = await (personalRecordsOnly
+    ? loadInitialPersonalEvidenceChunks(data, identities, signal)
+    : data.loadCurrentChunks(identities, signal));
   // Linked extracted names need the same transcript-revision guard as selected clinical rows.
   const staleIdentities = [
     ...identities,

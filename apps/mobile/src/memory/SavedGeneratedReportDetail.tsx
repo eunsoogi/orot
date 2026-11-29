@@ -5,7 +5,8 @@ import { GeneratedReportContent } from '../generatedReports/GeneratedReportConte
 import { openGeneratedReportReader } from '../generatedReports/readers';
 import type { GeneratedReportDetail } from '../generatedReports/types';
 import { useLayoutEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { appColors } from '../layout/appColors';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { HealthSummaryCard } from '../ragConversation/HealthSummaryCard';
@@ -24,6 +25,7 @@ export function SavedGeneratedReportDetail({
   artifactId: string;
   reportKind?:
     | 'health_summary'
+    | 'health_summary_section'
     | 'disease_possibilities'
     | 'conversation_disease_possibilities'
     | 'visit_questions';
@@ -104,6 +106,13 @@ export function SavedGeneratedReportDetail({
           ? { bookmarkedVisitQuestions: questions }
           : null;
       }
+      if (reportKind === 'health_summary_section') {
+        const section = await storage.readBookmarkedHealthSummarySection(
+          artifactId,
+          { current: isCurrent, confirmProtected: admission.confirm },
+        );
+        return section && isCurrent() ? section.detail : null;
+      }
       if (reportKind === 'health_summary') {
         const strict = await storage.readSavedHealthSummaryReference(
           artifactId,
@@ -139,20 +148,21 @@ export function SavedGeneratedReportDetail({
   }, [artifactId, reportKind, isReadCurrent]);
   if (!isReadCurrent()) return null;
   return (
-    <View testID="saved-generated-report-detail">
-      <AppText accessibilityRole="header">
+    <View style={styles.reader} testID="saved-generated-report-detail">
+      <AppText accessibilityRole="header" style={styles.title}>
         {t(
-          reportKind === 'health_summary'
-            ? 'savedMemory.generatedReportHealthSummary'
-            : reportKind === 'disease_possibilities' ||
-                reportKind === 'conversation_disease_possibilities'
-              ? 'savedMemory.generatedReportDiseasePossibilities'
-              : reportKind === 'visit_questions'
-                ? 'savedMemory.generatedReportVisitQuestions'
-                : 'savedMemory.generatedReportDaily',
+          reportKind === 'health_summary_section'
+            ? 'savedMemory.generatedReportHealthSummarySection'
+            : reportKind === 'health_summary'
+              ? 'savedMemory.generatedReportHealthSummary'
+              : reportKind === 'disease_possibilities' ||
+                  reportKind === 'conversation_disease_possibilities'
+                ? 'savedMemory.generatedReportDiseasePossibilities'
+                : reportKind === 'visit_questions'
+                  ? 'savedMemory.generatedReportVisitQuestions'
+                  : 'savedMemory.generatedReportDaily',
         )}
       </AppText>
-      <AppText>{t('savedMemory.generatedReportOrigin')}</AppText>
       {result === undefined ? (
         <AppText>{t('savedMemory.loading')}</AppText>
       ) : !result ? (
@@ -174,12 +184,34 @@ export function SavedGeneratedReportDetail({
           )}
           <HealthSummaryCard
             result={result}
+            presentation="reader"
             showCitations={false}
             onOpenSource={() => {}}
             onLinkError={() => {}}
           />
         </>
       )}
+      <AppText style={styles.origin} testID="saved-generated-report-origin">
+        {t('savedMemory.generatedReportOrigin')}
+      </AppText>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  reader: { gap: 12, minWidth: 0 },
+  title: {
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: '600',
+    color: appColors.text,
+  },
+  origin: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: appColors.border,
+    paddingTop: 12,
+    fontSize: 14,
+    lineHeight: 21,
+    color: appColors.secondary,
+  },
+});

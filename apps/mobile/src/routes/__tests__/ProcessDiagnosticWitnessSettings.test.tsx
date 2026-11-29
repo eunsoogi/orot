@@ -26,7 +26,10 @@ function openSettings() {
       onOpenProviderSettings={jest.fn()}
       onOpenAccounts={jest.fn()}
       onOpenPrivacy={jest.fn()}
-      onOpenBackup={jest.fn()}
+      onOpenMemory={jest.fn()}
+      onOpenDisplayMode={() => {}}
+      onOpenNotifications={jest.fn()}
+      onOpenPrivacyPolicy={jest.fn()}
       onOpenHealthData={jest.fn()}
       onOpenSyncStatus={jest.fn()}
     />,

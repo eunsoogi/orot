@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -7,6 +7,7 @@ import { OverviewMetricCard } from './OverviewMetricCard';
 import type { OverviewMetricProjection } from './metricProjection';
 import {
   projectLatestSleepEpisode,
+  sleepStageTransitions,
   type SourcedSleepInterval,
 } from './overviewSleepEpisode';
 import { loadOverviewMetrics } from './metricLoader';
@@ -90,8 +91,20 @@ test.each([230, 660] as const)(
         />,
       );
     });
-    const awake = screen.getByTestId('overview-sleep-interval-awake');
-    const rem = screen.getByTestId('overview-sleep-interval-rem');
+    const plot = within(screen.getByTestId('overview-sleep-stage-plot'));
+    const awake = plot.getByTestId('overview-sleep-interval-awake');
+    const rem = plot.getByTestId('overview-sleep-interval-rem');
+    const axis = plot.getByTestId('overview-sleep-stage-axis');
+    const clock = new Intl.DateTimeFormat(undefined, {
+      timeZone: metric.timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    const start = within(axis).getByText(clock.format(samples[0]!.start));
+    const end = within(axis).getByText(clock.format(samples[3]!.end));
+    expect(StyleSheet.flatten(start.props.style).textAlign).toBe('left');
+    expect(StyleSheet.flatten(end.props.style).textAlign).toBe('right');
+    expect(within(axis).queryByText(/GMT|EST|EDT/)).toBeNull();
     expect(awake.props.accessibilityLabel).toMatch(/GMT-4/);
     expect(rem.props.accessibilityLabel).toMatch(/GMT-5/);
     expect(
@@ -101,6 +114,22 @@ test.each([230, 660] as const)(
         parseFloat(StyleSheet.flatten(awake.props.style).width),
     );
     expect(screen.queryByText(/보통|수면 점수/)).toBeNull();
+    expect(
+      screen.getByTestId('overview-sleep-duration-core'),
+    ).toHaveTextContent('2시간 0분');
+    const connectors = screen
+      .getAllByTestId('overview-sleep-stage-connector')
+      .map(node => StyleSheet.flatten(node.props.style));
+    expect(connectors).toHaveLength(2);
+    expect(connectors.map(connector => parseFloat(connector.left))).toEqual([
+      50, 75,
+    ]);
+    const endOfCore = parseFloat(
+      StyleSheet.flatten(
+        screen.getByTestId('overview-sleep-interval-core').props.style,
+      ).width,
+    );
+    expect(parseFloat(connectors[0]!.left)).toBe(endOfCore);
   },
 );
 
@@ -179,4 +208,14 @@ test('the existing SQLite owner sees actual HealthKit stages but not a second so
   } finally {
     fixture.close();
   }
+});
+
+test('does not imply a transition while a third stage is observed', () => {
+  const episode = projectLatestSleepEpisode([
+    ...samples,
+    row('deep', '2026-11-01T04:30:00Z', '2026-11-01T05:45:00Z'),
+  ])!;
+  expect(sleepStageTransitions(episode)).toEqual([
+    { from: 'rem', to: 'deep', at: Date.parse('2026-11-01T06:30:00Z') },
+  ]);
 });

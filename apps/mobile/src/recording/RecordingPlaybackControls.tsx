@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
+import { RecordingPlaybackSeekSlider } from './RecordingPlaybackSeekSlider';
+import { RecordingPlaybackButton } from './RecordingPlaybackButton';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
 import {
   formatRecordingDuration,
@@ -76,6 +78,7 @@ export default function RecordingPlaybackControls({
     localPlaying ||
     (playbackState.status === 'playing' &&
       playbackState.recordingId === recordingId);
+  const canStop = active && playing && !!playbackService.stopPlayback;
   const canPlay =
     active &&
     !playing &&
@@ -129,13 +132,14 @@ export default function RecordingPlaybackControls({
   }, [autoPlay, onAutoPlayConsumed, playRecording]);
 
   async function stopRecording(): Promise<void> {
-    if (!playbackService.stopPlayback) return;
-    requestGeneration.current += 1;
+    if (!canStop || !playbackService.stopPlayback) return;
+    const generation = ++requestGeneration.current;
     setLocalPlaying(false);
     try {
       await playbackService.stopPlayback();
     } catch (failure) {
-      setError(playbackErrorMessage(failure));
+      if (generation === requestGeneration.current && activeRef.current)
+        setError(playbackErrorMessage(failure));
     }
   }
 
@@ -147,6 +151,9 @@ export default function RecordingPlaybackControls({
       ? playbackState.durationMs
       : (fileDuration ?? durationMs ?? 0);
   const position = activePlayback ? playbackState.positionMs : 0;
+  const seekID = active && activePlayback ? playbackState.seekID : undefined;
+  const seekEnd = playbackState.seekEndMs;
+  const seek = playbackService.seekPlayback;
   const progress =
     activeDuration > 0 ? Math.min(100, (position / activeDuration) * 100) : 0;
   const durationLabel =
@@ -157,58 +164,57 @@ export default function RecordingPlaybackControls({
   return (
     <View style={styles.playbackCard} testID="recording-playback-controls">
       <View style={styles.playbackRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
+        <RecordingPlaybackButton
+          label={
             playing
-              ? t('recording.library.playingAudio')
+              ? t('recording.library.stopAudio')
               : t('recording.library.playAudio')
           }
-          accessibilityState={{ disabled: !canPlay }}
-          disabled={!canPlay}
+          stop={playing}
+          disabled={playing ? !canStop : !canPlay}
           onPress={() => {
-            playRecording();
+            if (playing) stopRecording();
+            else playRecording();
           }}
-          style={styles.playbackButton}
-          testID="recording-playback-button"
-        >
-          <AppSymbol
-            name={playing ? 'waveform' : 'play.fill'}
-            color={appColors.onPrimary}
-          />
-        </Pressable>
+          testID={
+            playing ? 'recording-playback-stop' : 'recording-playback-button'
+          }
+        />
         <Text style={styles.playbackCopy}>
           {playing
             ? t('recording.library.playingAudio')
             : t('recording.library.playAudio')}
         </Text>
-        {playing && playbackService.stopPlayback ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('recording.library.stopAudio')}
-            onPress={() => {
-              stopRecording();
-            }}
-            style={styles.playbackButton}
-            testID="recording-playback-stop"
-          >
-            <AppSymbol name="stop.fill" color={appColors.onPrimary} />
-          </Pressable>
-        ) : null}
         <AppSymbol name="waveform" color={appColors.primaryText} />
       </View>
-      <View
-        accessibilityRole="progressbar"
-        accessibilityValue={{
-          min: 0,
-          max: activeDuration,
-          now: Math.min(position, activeDuration),
-        }}
-        style={styles.progressTrack}
-        testID="recording-playback-progress"
-      >
-        <View style={[styles.progressFill, { width: `${progress}%` }]} />
-      </View>
+      {seek &&
+      seekID &&
+      typeof seekEnd === 'number' &&
+      Number.isFinite(seekEnd) &&
+      seekEnd > 0 ? (
+        <RecordingPlaybackSeekSlider
+          key={JSON.stringify([recordingId, seekID])}
+          maximum={seekEnd}
+          position={position}
+          seek={next => {
+            // No new play call, timer, or optimistic clock: native publishes the actual seek.
+            seek(recordingId, seekID, next).catch(() => undefined);
+          }}
+        />
+      ) : (
+        <View
+          accessibilityRole="progressbar"
+          accessibilityValue={{
+            min: 0,
+            max: activeDuration,
+            now: Math.min(position, activeDuration),
+          }}
+          style={styles.progressTrack}
+          testID="recording-playback-progress"
+        >
+          <View style={[styles.progressFill, { width: `${progress}%` }]} />
+        </View>
+      )}
       <View style={styles.playbackTimes}>
         <Text style={styles.copy} testID="recording-playback-position">
           {formatRecordingDuration(position)}

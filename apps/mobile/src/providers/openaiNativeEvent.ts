@@ -25,6 +25,7 @@ type NativeOpenAIProviderPacket =
   | {
       readonly type: 'completed';
       readonly text: string;
+      readonly photoTerminalReceipt?: unknown;
       readonly toolCalls?: readonly ChatGPTPlanNativeToolCall[];
       readonly continuationItems?: readonly string[];
       readonly webSearch?: ChatGPTPlanWebSearchResult;
@@ -103,4 +104,25 @@ function isToolCall(value: unknown): value is ChatGPTPlanNativeToolCall {
     typeof toolCall.name === 'string' &&
     typeof toolCall.arguments === 'string'
   );
+}
+
+export interface NativePhotoTerminalEndpoint {
+  acknowledgePhotoTerminal?(
+    requestId: string,
+    receipt: string,
+  ): void | Promise<void>;
+}
+
+/** Missing in legacy runtimes; this narrow local echo conveys no media authority. */
+export function bindNativePhotoTerminalEcho(
+  native: NativePhotoTerminalEndpoint | undefined,
+) {
+  const echo = native?.acknowledgePhotoTerminal?.bind(native);
+  return echo
+    ? {
+        async acknowledgePhotoTerminal(requestId: string, receipt: string) {
+          await echo(requestId, receipt);
+        },
+      }
+    : {};
 }

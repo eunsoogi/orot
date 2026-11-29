@@ -10,32 +10,25 @@ import {
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import {
-  acquireIndependentReadEpoch,
+  acquireWorkoutReadEpoch,
   awaitIndependentReadSettlement,
+  hasPendingWorkoutMetadata,
 } from '../storage/protectedReadEpoch';
 import { subscribeWorkoutImportCommitted } from './workoutImportEvents';
-import { workoutReadDiagnostics } from './workoutReadDiagnostics';
+import * as workoutTrace from './workoutReadDiagnostics';
 import { createWorkoutProtectionProbe } from './workoutProtectionProbe';
 import { loadWorkoutPeriodCohort } from './workoutPeriodCohort';
 import {
   readWorkoutPeriodHeartRate,
   type WorkoutPeriodResult,
 } from './workoutPeriodNativeRead';
-
 type State = WorkoutPeriodResult | { status: 'idle' | 'reading' };
 const startupWriterBudgetMs = 2_500;
-const trace = workoutReadDiagnostics('records');
-
+const trace = workoutTrace.workoutReadDiagnostics('records');
 declare const require: (
   path: '../storage/secureDatabase',
-) => Pick<
-  typeof import('../storage/secureDatabase'),
-  'openLocalAgentMemoryDatabase' | 'isCurrentLocalAgentMemoryDatabase'
->;
-
-/** Workout-category selection owns this local scope. No read while merely listing
- * all categories, and no new permission request when samples are unreadable.
- */
+) => typeof import('../storage/secureDatabase');
+/** Workout-category selection alone owns this protected, query-only scope. */
 export function useRecordsWorkoutMonthHeartRate({
   fromInclusive,
   toInclusive,
@@ -45,7 +38,7 @@ export function useRecordsWorkoutMonthHeartRate({
   useLayoutEffect(() => {
     let mounted = true;
     let active: AbortController | undefined;
-    let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
+    let epoch: ReturnType<typeof acquireWorkoutReadEpoch>;
     let accepted:
       | {
           state: WorkoutPeriodResult;
@@ -63,7 +56,7 @@ export function useRecordsWorkoutMonthHeartRate({
       epoch = undefined;
       if (mounted) setState({ status: 'idle' });
     }
-    async function read() {
+    async function read(cause: workoutTrace.WorkoutReadCause) {
       if (!mounted || active || !visible()) return;
       trace.report('route', 'started');
       const end = Date.parse(toInclusive);
@@ -78,6 +71,7 @@ export function useRecordsWorkoutMonthHeartRate({
       if (!timeZone) return trace.report('route', 'failed');
       const abort = new AbortController();
       active = abort;
+      trace.started(cause);
       const owns = () => mounted && active === abort;
       const current = () =>
         owns() &&
@@ -111,22 +105,24 @@ export function useRecordsWorkoutMonthHeartRate({
           storage.openLocalAgentMemoryDatabase,
         );
         if (!current()) return;
-        epoch = acquireIndependentReadEpoch(database);
+        const awaitWriter = () =>
+          awaitIndependentReadSettlement(
+            database,
+            startupWriterBudgetMs,
+            abort.signal,
+          );
+        epoch = acquireWorkoutReadEpoch(database);
         if (!epoch) {
           trace.report('epoch', 'started');
           if (
-            !(await awaitIndependentReadSettlement(
-              database,
-              startupWriterBudgetMs,
-              abort.signal,
-            )) ||
+            !(await awaitWriter()) ||
             !current() ||
             !(await protection.confirm()) ||
             !current() ||
             !storage.isCurrentLocalAgentMemoryDatabase(database)
           )
             return trace.report('epoch', 'failed');
-          epoch = acquireIndependentReadEpoch(database);
+          epoch = acquireWorkoutReadEpoch(database);
         }
         const sourceCurrent = () =>
           owns() &&
@@ -160,6 +156,9 @@ export function useRecordsWorkoutMonthHeartRate({
           abort.signal,
           { timeZone },
         );
+        while (admitted() && hasPendingWorkoutMetadata(database)) {
+          if (!(await awaitWriter())) return;
+        }
         if (admitted() && (await protection.confirm()) && admitted()) {
           next = value;
           if (value.status === 'available' || value.status === 'emptyVisible')
@@ -170,13 +169,12 @@ export function useRecordsWorkoutMonthHeartRate({
             };
         }
       } catch {
-        // Native/database absence is not evidence for zero workout heart rate.
+        // An unreadable sample set is unavailable, not zero.
       } finally {
         if (!current()) {
           if (owns()) retire();
         } else {
           setState(next);
-          // Only a positively proved snapshot may retain its owner.
           if (!accepted) {
             active = undefined;
             abort.abort();
@@ -189,7 +187,8 @@ export function useRecordsWorkoutMonthHeartRate({
     function watchRestoration() {
       try {
         return conversationExecutionNative()?.subscribe(event => {
-          if (event.kind === 'protectedData' && event.available) read();
+          if (event.kind === 'protectedData' && event.available)
+            read('protectedRestored');
         });
       } catch {
         // Only the per-request watcher may authorize a read.
@@ -198,28 +197,30 @@ export function useRecordsWorkoutMonthHeartRate({
     }
     const protectionRestored = watchRestoration();
     const visibility = AppState.addEventListener('change', phase => {
-      if (phase === 'active') refocus();
-      else if (phase === 'inactive' && accepted) setState({ status: 'idle' });
-      else retire();
+      if (phase === 'active') refocus('appForegroundUnowned');
+      // Keep the admitted chart mounted; pending reads and access loss still retire.
+      else if (!accepted || (phase !== 'inactive' && phase !== 'background'))
+        retire();
     });
-    async function refocus() {
+    async function refocus(cause: workoutTrace.WorkoutReadCause) {
       if (!visible()) return;
       const snapshot = accepted;
       if (!snapshot) {
-        read();
+        read(cause);
         return;
       }
-      if (!(await snapshot.confirm()) || accepted !== snapshot || !visible())
-        return;
+      if (snapshot.sourceCurrent() && !(await snapshot.confirm())) return;
+      if (accepted !== snapshot || !visible()) return;
       if (!snapshot.sourceCurrent()) {
         retire();
-        read();
+        read('sourceOwnerInvalid');
         return;
       }
       setState(snapshot.state);
     }
-    // Focus and a brief inactive phase both need a fresh proof before repaint.
-    const focus = navigation?.addListener('focus', refocus);
+    const focus = navigation?.addListener('focus', () =>
+      refocus('navigationFocus'),
+    );
     const blur = navigation?.addListener('blur', () => {
       if (accepted) setState({ status: 'idle' });
       else retire();
@@ -227,12 +228,11 @@ export function useRecordsWorkoutMonthHeartRate({
     const clear = subscribeLocalDataClear(retire);
     const remove = subscribeLocalSourceDeletion(retire);
     const importCommitted = subscribeWorkoutImportCommitted(() => {
-      // New/deleted workout identities make both cached and in-flight witnesses stale.
       retire();
-      read();
+      read('sourceCommit');
     });
     trace.report('route', 'completed');
-    read();
+    read('initial');
     return () => {
       mounted = false;
       retire();

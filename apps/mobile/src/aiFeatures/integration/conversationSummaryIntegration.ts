@@ -1,3 +1,4 @@
+import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import { hasConversationMemoryCommand } from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { proposeConversationTemplate } from '../../ragConversation/conversationTemplateProposal';
@@ -117,13 +118,28 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      if (protectedLocalInput)
+      const scopedMemory = await rememberHealthSummarySection({
+        question,
+        protectedRequest: protectedLocalInput,
+        observer: originalObserver,
+        signal: operationSignal,
+        loadData: input.loadData,
+        select: input.selectedAi,
+        consent: input.consent,
+      });
+      if (scopedMemory && typeof scopedMemory !== 'string') return scopedMemory;
+      // Ordinary discussion does not lend the last report bookmark authority.
+      // Its existing sender, intent, and current model stay unchanged.
+      let observer =
+        scopedMemory === 'ordinary' && originalObserver
+          ? { ...originalObserver, reportBookmark: undefined }
+          : originalObserver;
+      if (protectedLocalInput || scopedMemory === 'whole-summary')
         return input.sendRagMessage(question, history, signal, {
-          ...originalObserver,
+          ...observer,
           protectedLocalInput: true,
           suppressContextualOpening: true,
         });
-      let observer = originalObserver;
       let context = originalContext;
       const admission = observer?.modelTemplateAdmission;
       if (
@@ -149,13 +165,20 @@ export function createConversationSummaryIntegration(input: {
             !originalObserver?.templateProposalOwner?.current())
         )
           return { status: 'failure', kind: 'cancelled' } as const;
-        if (proposed?.spent)
-          observer = { ...observer, suppressContextualOpening: true };
         const target = conversationTemplateTarget(
           proposed?.intent,
           admission,
           Boolean(report),
         );
+        // The local Apple proposal returns an action only. When no template
+        // takes ownership, it did not display an opening and cannot replace the
+        // ordinary on-device turn's existing reviewed opening.
+        if (
+          proposed?.spent &&
+          (target ||
+            observer?.templateProposalOwner?.providerId !== APPLE_PROVIDER_ID)
+        )
+          observer = { ...observer, suppressContextualOpening: true };
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
           return admission.prepareVisit(
             question,

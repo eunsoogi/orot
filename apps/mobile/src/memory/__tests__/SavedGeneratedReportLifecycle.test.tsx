@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { type HealthSummaryResult } from '../../ragConversation/healthSummary';
 import {
@@ -89,4 +89,51 @@ test('rapid foreground return with the same selected report cannot revive the or
   expect(requests[1]!.isCurrent()).toBe(true);
   await act(async () => requests[1]!.resolve(null));
   expect(screen.getByRole('alert')).toBeTruthy();
+});
+
+test('opens an authorized summary as a full reader and removes it on source deletion', async () => {
+  const prose = 'Synthetic retained summary text. '.repeat(30).trim();
+  const reader = heldReader();
+  await render(
+    <SavedMemoryDetail memoryId={row.id} load={async () => [row]} />,
+  );
+  await act(async () => {
+    reader[0]!.resolve({
+      reference: {
+        summaryId: 'synthetic',
+        window: {
+          fromInclusive: '2026-10-01',
+          toExclusive: '2026-10-02',
+          timeZone: 'UTC',
+        },
+      },
+      analysis: {
+        hypotheses: [
+          {
+            title: 'Synthetic section',
+            summary: prose,
+            uncertainty: 'Synthetic coverage caveat',
+            missingData: ['Synthetic missing detail'],
+            supportingEvidence: [],
+            contraryEvidence: [],
+          },
+        ],
+        incompleteEvidence: true,
+      },
+    });
+  });
+  const summary = screen.getByTestId('health-summary-card');
+  expect(summary).not.toHaveStyle({ borderRadius: 16 });
+  expect(within(summary).getByText(prose).props.numberOfLines).toBeUndefined();
+  expect(within(summary).getByText('Synthetic coverage caveat')).toBeTruthy();
+  expect(within(summary).getByText('Synthetic missing detail')).toBeTruthy();
+  expect(within(summary).getByTestId('health-summary-incomplete')).toBeTruthy();
+  expect(within(summary).queryByRole('button')).toBeNull();
+  expect(
+    screen
+      .getAllByTestId(/^(health-summary-card|saved-generated-report-origin)$/)
+      .map(section => section.props.testID),
+  ).toEqual(['health-summary-card', 'saved-generated-report-origin']);
+  await act(async () => notifyLocalSourceDeleted('local'));
+  expect(screen.queryByText(prose)).toBeNull();
 });

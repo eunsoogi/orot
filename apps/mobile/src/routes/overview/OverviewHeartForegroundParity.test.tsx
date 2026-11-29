@@ -1,0 +1,242 @@
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { AppState, NativeModules } from 'react-native';
+import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
+import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
+import { healthKitAutoSyncCheckpointKey } from '../../healthkit/autoSyncCheckpoint';
+import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
+import { page } from '../../healthkit/commonObservations/testSyncSupport';
+import {
+  openLocalAgentMemoryDatabase,
+  openLocalStorage,
+} from '../../storage/secureDatabase';
+import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
+import { OverviewMetrics } from './OverviewMetrics';
+import { saveOverviewMetricSelection } from './metricSelection';
+import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+import {
+  assertHeartPanel,
+  bindFixturePhase,
+} from './testSupport/overviewHeartForegroundFixture';
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
+jest.mock('../../storage/secureDatabase', () => ({
+  openLocalStorage: jest.fn(),
+  openLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+}));
+jest.mock('../../ragConversation/conversationExecutionNative', () => ({
+  conversationExecutionNative: jest.fn(),
+}));
+
+test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
+  'mounted heart rows preserve a Steps-only foreground and retire on actual %s',
+  async mode => {
+    const lane = await setup(openOpSqliteFileQueue());
+    const database = await openLocalAgentMemoryDatabase();
+    const repository = bindProtectedLocalRepositories(
+      lane.repository,
+      database,
+      () => true,
+    );
+    jest.mocked(openLocalStorage).mockResolvedValue(repository);
+    const old = AppState.currentState;
+    const oldDiagnostics = NativeModules.OrotProviderDiagnostics;
+    const report = jest.fn();
+    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    AppState.currentState = 'active';
+    const now = new Date().toISOString();
+    const features = [
+      'heartRate',
+      'restingHeartRate',
+      'walkingHeartRateAverage',
+    ] as const;
+    const pages = new Map(
+      features.map((feature, index) => [
+        feature,
+        page({
+          addedSamples: [
+            healthKitSample(feature, {
+              id: 'sample-' + feature,
+              startDate: now,
+              endDate: now,
+              value: [74, 56, 86][index],
+            }),
+          ],
+          cursor: 'initial-' + feature,
+        }),
+      ]),
+    );
+    const steps = page({
+      addedSamples: [
+        healthKitSample('steps', {
+          id: 'real-step-1',
+          startDate: now,
+          endDate: now,
+          value: 643,
+        }),
+      ],
+      cursor: 'step-1',
+    });
+    const bridge = {
+      querySampleChanges: jest.fn(async ({ feature }: { feature: string }) => {
+        if (feature === 'steps') return steps;
+        const match = pages.get(feature as (typeof features)[number]);
+        if (!match) throw new Error('Unexpected synthetic feature.');
+        return match;
+      }),
+    };
+    const run = () =>
+      runPreviouslyRequestedHealthKit(
+        { repository, healthKit: bridge, now: () => now },
+        'automatic',
+      );
+    const selectImport = (
+      feature: Parameters<typeof healthKitAutoSyncCheckpointKey>[0],
+      enabled = true,
+    ) =>
+      repository.transaction(writer =>
+        writer.putSyncCheckpoint({
+          key: healthKitAutoSyncCheckpointKey(feature),
+          value: enabled ? 'requested' : 'disabled',
+          updatedAt: now,
+        }),
+      );
+    await saveOverviewMetricSelection(repository, ['heartRate']);
+    // Match the stock warm memory-only read path, so no setup PRAGMA is a confounder.
+    await database.execute('PRAGMA temp_store = MEMORY');
+    for (const feature of features) await selectImport(feature);
+    await run();
+    for (const feature of features) await selectImport(feature, false);
+    await selectImport('steps');
+    bridge.querySampleChanges.mockClear();
+    const view = await render(<OverviewMetrics />);
+    const held = lane.holdFirstProtectionProbe;
+    const phase = bindFixturePhase(lane.transition);
+    let release: ((value: boolean) => void) | undefined;
+    let releaseBridge!: () => void;
+    const extraBridge = new Promise<void>(resolve => {
+      releaseBridge = resolve;
+    });
+    try {
+      await screen.findByText('120 BPM');
+      expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      if (mode === 'at-rest') {
+        const before = lane.statements.mock.calls.filter(
+          ([sql]) => sql === 'PRAGMA data_version',
+        ).length;
+        await act(async () => {
+          phase('inactive');
+          phase('background');
+          phase('active');
+        });
+        await waitFor(() =>
+          expect(
+            lane.statements.mock.calls.filter(
+              ([sql]) => sql === 'PRAGMA data_version',
+            ),
+          ).toHaveLength(before + 1),
+        );
+        expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        return;
+      }
+      report.mockClear();
+      const protection = held();
+      release = protection.release;
+      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async input => {
+        await extraBridge;
+        return { ...resultFor(input), mean: 146 };
+      });
+      await act(async () => {
+        phase('inactive');
+        phase('background');
+        phase('active');
+      });
+      await protection.entered;
+      // This is the production foreground operation; its native results are
+      // synthetic, but the record, anchored cursor and status commits are not.
+      await act(async () => {
+        expect(await run()).toEqual({
+          status: 'complete',
+          attemptedFeatures: ['steps'],
+        });
+        const stepsRead = await repository.listHealthObservationPage(null, 10, {
+          category: 'steps',
+          toInclusive: now,
+        });
+        expect(stepsRead.records).toHaveLength(1);
+        protection.release(true);
+      });
+      await waitFor(() => expect(protection.probes()).toBeGreaterThan(1));
+      expect(bridge.querySampleChanges).toHaveBeenCalledTimes(1);
+      expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      expect(report).not.toHaveBeenCalledWith(
+        'workout_period',
+        'overview_cause',
+        'ownerRecheck',
+      );
+      const originalCohort =
+        lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts;
+      await act(async () => {
+        if (mode === 'source') {
+          releaseBridge();
+          await selectImport('steps', false);
+          await selectImport('heartRate');
+          pages.set(
+            'heartRate',
+            page({
+              addedSamples: [
+                healthKitSample('heartRate', {
+                  id: 'sample-heartRate',
+                  startDate: now,
+                  endDate: now,
+                  value: 96,
+                }),
+              ],
+              cursor: 'updated-heart-rate',
+            }),
+          );
+          expect(await run()).toEqual({
+            status: 'complete',
+            attemptedFeatures: ['heartRate'],
+          });
+        } else if (mode === 'lock') {
+          lane.revoke();
+        } else {
+          lane.replaceOwner();
+          phase('inactive');
+          phase('background');
+          phase('active');
+        }
+      });
+      if (mode === 'source') {
+        expect(await screen.findByText('146 BPM')).toBeVisible();
+        expect(await screen.findByText('96 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        expect(
+          lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
+        ).toEqual(originalCohort);
+      } else {
+        await waitFor(() =>
+          expect(
+            screen.getByTestId('overview-workout-heart-rate-result'),
+          ).toHaveTextContent(/확인할 수 없어요/),
+        );
+        expect(screen.queryByText('120 BPM')).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      release?.(false);
+      releaseBridge();
+      await view.unmount();
+      AppState.currentState = old;
+      NativeModules.OrotProviderDiagnostics = oldDiagnostics;
+      await lane.close();
+    }
+  },
+);

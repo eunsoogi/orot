@@ -18,8 +18,8 @@ final class ConversationComposerDockUITests: OrotFailFastTestCase {
         input.typeText("pending")
         XCTAssertEqual(input.value as? String, "pending")
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
-        XCTAssertTrue(send.isHittable)
         ConversationHitUITestObservation.assertDockGeometry(app, phase: "send-ready", session: observationSession, testCase: self)
+        XCTAssertTrue(send.isHittable, "Check geometry before relying on the Send hit target.")
         send.tap()
         let cancel = app.buttons.matching(identifier: "rag-conversation-cancel").firstMatch
         XCTAssertTrue(UITestConditions.exists(cancel) && cancel.isHittable)

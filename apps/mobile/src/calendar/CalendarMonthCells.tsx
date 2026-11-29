@@ -4,6 +4,7 @@ import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { formatCalendarEventRange } from './dateTime';
 import { calendarStyles as styles } from './calendarStyles';
+import { schedulePresentationStyles as scheduleStyles } from './schedulePresentationStyles';
 import type { CalendarGridDay } from './calendarMonth';
 import { formatCalendarDate } from './calendarMonth';
 import type { CalendarMonthDisplayEvent } from './calendarMonthEvents';
@@ -41,6 +42,10 @@ export function calendarDayAccessibilityLabel(
 }
 
 interface CalendarDayCellProps {
+  flat?: boolean;
+  fillCell?: boolean;
+  hideEventMarkers?: boolean;
+  fullDate?: boolean;
   day: CalendarGridDay;
   dayEvents: CalendarMonthDisplayEvent[];
   label: string;
@@ -50,6 +55,10 @@ interface CalendarDayCellProps {
 }
 
 export function CalendarDayCell({
+  flat = false,
+  fillCell = false,
+  hideEventMarkers = false,
+  fullDate = false,
   day,
   dayEvents,
   label,
@@ -68,6 +77,7 @@ export function CalendarDayCell({
       onPress={() => onPress(day.dateKey)}
       style={[
         styles.calendarDay,
+        fillCell && scheduleStyles.dayInGrid,
         !day.belongsToMonth && styles.calendarOutsideDay,
       ]}
       testID={`calendar-day-${day.dateKey}`}
@@ -75,21 +85,30 @@ export function CalendarDayCell({
       <View
         style={[
           styles.calendarDayFace,
-          selected && styles.calendarSelectedDay,
-          !selected && today && styles.calendarTodayDay,
+          fullDate && scheduleStyles.fullDateFace,
+          selected &&
+            (flat
+              ? scheduleStyles.flatSelectedDay
+              : styles.calendarSelectedDay),
+          !selected &&
+            today &&
+            (flat ? scheduleStyles.flatTodayDay : styles.calendarTodayDay),
         ]}
         testID={`calendar-day-face-${day.dateKey}`}
       >
         <Text
           style={[
             styles.calendarDayNumber,
-            selected && styles.calendarSelectedDayNumber,
+            selected &&
+              (flat
+                ? scheduleStyles.flatSelectedDayNumber
+                : styles.calendarSelectedDayNumber),
             !selected && today && styles.calendarTodayDayNumber,
           ]}
         >
-          {day.dayNumber}
+          {fullDate ? formatCalendarDate(day.dateKey) : day.dayNumber}
         </Text>
-        {dayEvents.length ? (
+        {!hideEventMarkers && dayEvents.length ? (
           <View
             accessibilityElementsHidden
             style={styles.calendarEventMarkers}
@@ -102,14 +121,21 @@ export function CalendarDayCell({
                   key={`${day.dateKey}-event-${index}`}
                   style={[
                     styles.calendarEventMarker,
-                    selected && styles.calendarSelectedEventMarker,
+                    hasNextVisit &&
+                      flat &&
+                      index === 0 &&
+                      scheduleStyles.flatVisitMarker,
+                    selected &&
+                      (flat
+                        ? scheduleStyles.flatSelectedEventMarker
+                        : styles.calendarSelectedEventMarker),
                   ]}
                 />
               ),
             )}
           </View>
         ) : null}
-        {hasNextVisit ? (
+        {hasNextVisit && !flat && !hideEventMarkers ? (
           <Text
             accessibilityElementsHidden
             style={styles.calendarVisitMarker}
@@ -139,8 +165,6 @@ export function CalendarMonthEventRow({
   selectionDisabled,
   onSelectEvent,
 }: CalendarMonthEventRowProps) {
-  // Selection uses explicit copy and accessibility state, not a saturated fill.
-  // The shared wrapper keeps the full event time readable in either appearance.
   const title =
     item.event.calendarEventSnapshot.title || t('calendar.eventNoTitle');
   const time = formatCalendarEventRange(item.event);
@@ -153,28 +177,30 @@ export function CalendarMonthEventRow({
           : `calendar-event-card-${item.rowKey}`
       }
     >
-      <View
-        style={styles.calendarEventHeading}
-        testID={`calendar-event-row-${item.rowKey}`}
-      >
-        <Text
-          style={styles.eventTitle}
-          testID={item.isNextVisit ? 'calendar-next-visit-title' : undefined}
+      <View>
+        <View
+          style={styles.calendarEventHeading}
+          testID={`calendar-event-row-${item.rowKey}`}
         >
-          {title}
-        </Text>
-        {item.isNextVisit ? (
-          <Text style={styles.calendarNextVisitBadge}>
-            {t('calendar.nextVisit')}
+          <Text
+            style={styles.eventTitle}
+            testID={item.isNextVisit ? 'calendar-next-visit-title' : undefined}
+          >
+            {title}
           </Text>
-        ) : null}
+          {item.isNextVisit ? (
+            <Text style={styles.calendarNextVisitBadge}>
+              {t('calendar.nextVisit')}
+            </Text>
+          ) : null}
+        </View>
+        <Text
+          style={styles.calendarEventTime}
+          testID={item.isNextVisit ? 'calendar-next-visit-time' : undefined}
+        >
+          {time}
+        </Text>
       </View>
-      <Text
-        style={styles.calendarEventTime}
-        testID={item.isNextVisit ? 'calendar-next-visit-time' : undefined}
-      >
-        {time}
-      </Text>
       {item.canSelect ? (
         <Button
           accessibilityLabel={`${title}, ${time}, ${t(selected ? 'calendar.selectedEvent' : 'calendar.selectEvent')}`}

@@ -1,14 +1,16 @@
 import { formatDateTime, t } from '../i18n';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import {
   MaterialLibraryRow,
   MaterialLibraryRows,
+  MaterialLibraryScreen,
 } from '../layout/MaterialLibraryRows';
 import { generatedReportCopy as copy } from './text';
 import type { GeneratedReportRow } from './types';
+import { GeneratedReportCatalogRemoval } from './GeneratedReportCatalogRemoval';
 import { generatedReportBrowserStyles as styles } from './generatedReportBrowserStyles';
 
 export type GeneratedReportPagination =
@@ -20,12 +22,15 @@ export function GeneratedReportRows({
   pagination,
   onOpen,
   onMore,
+  onRemove,
 }: {
   readonly rows: readonly GeneratedReportRow[];
   readonly pagination: GeneratedReportPagination;
   readonly onOpen: (row: GeneratedReportRow) => void;
+  readonly onRemove?: (row: GeneratedReportRow) => void;
   readonly onMore: () => void;
 }) {
+  const [openKey, setOpenKey] = useState<string>();
   return (
     <>
       {rows.length === 0 ? (
@@ -33,16 +38,28 @@ export function GeneratedReportRows({
       ) : (
         <MaterialLibraryRows testID="generated-report-rows">
           {rows.map((row, index) => (
-            <MaterialLibraryRow
+            <GeneratedReportCatalogRemoval
               key={row.key}
-              testID={`generated-report-${row.key}`}
-              divider={index + 1 < rows.length}
-              title={copy[row.kind]}
-              summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' · ' + copy.unavailable : ''}`}
-              onPress={() => {
-                onOpen(row);
+              row={row}
+              remove={onRemove}
+              revealed={openKey === row.key}
+              onReveal={open => {
+                setOpenKey(current =>
+                  open ? row.key : current === row.key ? undefined : current,
+                );
               }}
-            />
+            >
+              <MaterialLibraryRow
+                testID={`generated-report-${row.key}`}
+                divider={index + 1 < rows.length}
+                title={copy[row.kind]}
+                summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' · ' + copy.unavailable : ''}`}
+                onPress={() => {
+                  setOpenKey(undefined);
+                  onOpen(row);
+                }}
+              />
+            </GeneratedReportCatalogRemoval>
           ))}
         </MaterialLibraryRows>
       )}
@@ -87,9 +104,10 @@ export function GeneratedReportFrame({
   readonly children: ReactNode;
 }) {
   const library = destination && !selected;
+  const Frame = library ? MaterialLibraryScreen : View;
   return (
-    <View
-      style={library ? styles.library : styles.panel}
+    <Frame
+      style={library ? undefined : styles.panel}
       testID="generated-report-browser"
     >
       <AppText
@@ -99,7 +117,7 @@ export function GeneratedReportFrame({
         {destination ? t('records.generatedConversationMaterials') : copy.title}
       </AppText>
       {children}
-    </View>
+    </Frame>
   );
 }
 
@@ -112,5 +130,26 @@ export function GeneratedReportDescription({
     <AppText style={destination ? styles.libraryDescription : undefined}>
       {copy.description}
     </AppText>
+  );
+}
+
+/** Status copy stays separate from row identity and the catalog mutation owner. */
+export function GeneratedReportStatus({
+  state,
+  retry,
+}: {
+  readonly state: 'idle' | 'loading' | 'ready' | 'failed' | 'unavailable';
+  readonly retry: () => void;
+}) {
+  if (state === 'loading')
+    return <AppText accessibilityLiveRegion="polite">{copy.loading}</AppText>;
+  if (state === 'unavailable')
+    return <AppText accessibilityRole="alert">{copy.unavailable}</AppText>;
+  if (state !== 'failed') return null;
+  return (
+    <>
+      <AppText accessibilityRole="alert">{copy.failed}</AppText>
+      <AppButton title={copy.retry} onPress={retry} />
+    </>
   );
 }

@@ -1,12 +1,12 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
-import { overviewMetricGridGap } from './overviewMetricLayout';
+import { overviewMetricGridColumnGap } from './overviewMetricLayout';
 
 const overviewMetricCardGap = 6;
 
 /** Shared card, summary, and chart geometry stays inside Home's single scroll owner. */
 export const overviewMetricStyles = StyleSheet.create({
-  sections: { gap: 24 },
+  sections: { gap: 16 },
   section: { gap: 12 },
   heading: {
     flexDirection: 'row',
@@ -35,7 +35,8 @@ export const overviewMetricStyles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: overviewMetricGridGap,
+    columnGap: overviewMetricGridColumnGap,
+    rowGap: 16,
   },
   card: {
     backgroundColor: appColors.surface,
@@ -43,11 +44,23 @@ export const overviewMetricStyles = StyleSheet.create({
     padding: 14,
     gap: overviewMetricCardGap,
   },
+  widgetShell: {
+    backgroundColor: appColors.overviewWidgetSurface,
+    borderRadius: 19,
+    borderColor: appColors.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+  },
   /** Preserve the card's spacing when headline content is grouped for accessibility. */
   metricSummary: { gap: overviewMetricCardGap },
   heartMetric: { gap: overviewMetricCardGap },
-  heartNumber: { fontSize: 26 },
-  heartSupportingNumber: { fontSize: 17 },
+  heartNumber: {
+    color: appColors.text,
+    fontSize: 38,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  heartSupportingNumber: { fontSize: 16, fontVariant: ['tabular-nums'] },
   recentChange: { alignSelf: 'stretch', maxWidth: '100%' },
   recentChangeRow: {
     flexDirection: 'row',
@@ -189,6 +202,18 @@ export const overviewMetricStyles = StyleSheet.create({
   },
   gridCard: { flexGrow: 0, flexShrink: 0 },
   cardTitle: { color: appColors.text, fontWeight: '700' },
+  widgetTitle: {
+    color: appColors.text,
+    fontSize: 16,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  widgetRowTitle: {
+    color: appColors.text,
+    fontSize: 14,
+    fontWeight: '500',
+    flexShrink: 1,
+  },
   metricHeading: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -196,14 +221,17 @@ export const overviewMetricStyles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   metricIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: appColors.purpleSoft,
+    width: 22,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  number: { color: appColors.text, fontSize: 20, fontWeight: '700' },
+  number: {
+    color: appColors.text,
+    fontSize: 38,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   detail: { color: appColors.secondary, fontSize: 12 },
   chart: { width: '100%' },
 });

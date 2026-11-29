@@ -5,7 +5,8 @@ import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import CalendarLinkingScreen from '../calendar/CalendarLinkingScreen';
-import type { CalendarBridge } from '../calendar/types';
+import type { ScheduleTimelineCandidate } from '../calendar/ScheduleNativeTimelineCalendar';
+import type { CalendarBridge, CalendarRangeBridge } from '../calendar/types';
 import type { CalendarAutoSyncState } from '../calendar/calendarAutoSync';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
@@ -13,20 +14,22 @@ import { useNavigationRouteActions } from '../navigation/useNavigationRouteActio
 interface ScheduleRouteProps {
   readonly appointmentRepository: AppointmentRepository | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly bridge: CalendarBridge;
+  readonly bridge: CalendarBridge & Partial<CalendarRangeBridge>;
   readonly calendarSync: CalendarAutoSyncState;
+  readonly nativeTimelineCandidate?: ScheduleTimelineCandidate;
   readonly onRetry: () => void;
   readonly onOpenAppointments: () => void;
   readonly onOpenMedicalAppointments: () => void;
   readonly onAppointmentsChanged: () => void;
 }
 
-/** Places calendar linking and appointment management under the Schedule tab. */
+/** Places calendar linking and appointment management in the Records stack with a single virtualized calendar scroll owner. */
 export function ScheduleRoute({
   appointmentRepository,
   appointmentState,
   bridge,
   calendarSync,
+  nativeTimelineCandidate,
   onRetry,
   onOpenAppointments,
   onOpenMedicalAppointments,
@@ -47,33 +50,28 @@ export function ScheduleRoute({
         ]
       : [],
   );
-  useNavigationLeaveStateRegistration({
-    canLeave: true,
-    hasUnsavedChanges: false,
-    isRecording: false,
-    hasOngoingOperation: false,
-    revision: 0,
-    inputRevision: 0,
-  });
-
   if (appointmentRepository) {
     return (
-      <CalendarLinkingScreen
-        bridge={bridge}
-        calendarSync={calendarSync}
-        adaptiveScheduleLayout
-        embeddedInHubScroll
-        heading={t('schedule.title')}
-        onOpenAppointments={onOpenAppointments}
-        onOpenMedicalAppointments={onOpenMedicalAppointments}
-        onAppointmentsChanged={onAppointmentsChanged}
-        repository={appointmentRepository}
-      />
+      <View style={styles.screen}>
+        <CalendarLinkingScreen
+          bridge={bridge}
+          calendarSync={calendarSync}
+          nativeTimelineCandidate={nativeTimelineCandidate}
+          continuousSchedule
+          flatSchedulePresentation
+          heading={t('schedule.title')}
+          onOpenAppointments={onOpenAppointments}
+          onOpenMedicalAppointments={onOpenMedicalAppointments}
+          onAppointmentsChanged={onAppointmentsChanged}
+          repository={appointmentRepository}
+        />
+      </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <ScheduleUnavailableGuard />
       <Text accessibilityRole="header" style={styles.title}>
         {t('schedule.title')}
       </Text>
@@ -93,9 +91,22 @@ export function ScheduleRoute({
   );
 }
 
+/** When the calendar cannot mount, its passive recovery state still owns Back. */
+function ScheduleUnavailableGuard() {
+  useNavigationLeaveStateRegistration({
+    canLeave: true,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
+    revision: 0,
+    inputRevision: 0,
+  });
+  return null;
+}
+
 const styles = StyleSheet.create({
+  screen: { flex: 1, minWidth: 0, minHeight: 0 },
   container: {
-    backgroundColor: appColors.background,
     flexGrow: 1,
     gap: 12,
     paddingHorizontal: 24,

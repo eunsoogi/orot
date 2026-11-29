@@ -2,6 +2,8 @@ import { StyleSheet } from 'react-native';
 import { BOTTOM_NAVIGATION_CONTENT_INSET } from '../navigation/navigationLayout';
 import type { NextVisitQuestionsTheme } from './types';
 
+export const nextVisitContentGutter = 24;
+
 /** Screen spacing and colors come from the app theme so this feature adds no local palette. */
 export function createNextVisitStyles(theme: NextVisitQuestionsTheme) {
   const { colors, tokens } = theme;
@@ -10,7 +12,7 @@ export function createNextVisitStyles(theme: NextVisitQuestionsTheme) {
     container: {
       flexGrow: 1,
       gap: tokens.spacing.lg,
-      padding: 24,
+      padding: nextVisitContentGutter,
       backgroundColor: colors.canvas,
     },
     title: {

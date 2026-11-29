@@ -25,28 +25,31 @@ import { visibleSummary } from './symptomSummaryQuarantine';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 
 async function selectActiveReport(tx: SqlExecutor, key: string) {
-  const head = (
+  // Pin the head and its exact visible body in one SQLite statement. A
+  // quarantined or absent body must still read as deleted, not missing.
+  const row = (
     await tx.execute(
-      'SELECT active_run_id, revision, deleted FROM daily_report_heads WHERE identity_key = ?',
+      `SELECT h.active_run_id, h.revision, h.deleted, r.result_json,
+        EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id) AS invalid
+        FROM daily_report_heads h
+        LEFT JOIN symptom_summary_runs r ON r.id = h.active_run_id
+          AND h.deleted IS NOT 1 AND typeof(h.active_run_id) = 'text' AND ${visibleSummary}
+        WHERE h.identity_key = ?`,
       [key],
     )
   ).rows[0];
-  if (!head) return { status: 'missing' as const };
-  if (head.deleted === 1 || typeof head.active_run_id !== 'string')
+  if (!row) return { status: 'missing' as const };
+  if (
+    row.deleted === 1 ||
+    typeof row.active_run_id !== 'string' ||
+    typeof row.result_json !== 'string'
+  )
     return { status: 'deleted' as const };
-  const row = (
-    await tx.execute(
-      `SELECT r.result_json, EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id) AS invalid FROM symptom_summary_runs r WHERE r.id = ? AND ${visibleSummary}`,
-      [head.active_run_id],
-    )
-  ).rows[0];
-  if (!row || typeof row.result_json !== 'string')
-    return { status: 'deleted' as const };
-  if (typeof head.revision !== 'number') return { status: 'error' as const };
+  if (typeof row.revision !== 'number') return { status: 'error' as const };
   return {
     status: 'candidate' as const,
-    runId: head.active_run_id,
-    revision: head.revision,
+    runId: row.active_run_id,
+    revision: row.revision,
     raw: row.result_json,
     invalid: row.invalid === 1,
   };

@@ -98,3 +98,58 @@ it('does not add a vertical scroller when the Records hub owns it', async () => 
   expect(screen.queryByTestId('calendar-screen')).toBeNull();
   expect(screen.getByTestId('calendar-title')).toBeOnTheScreen();
 });
+
+it.each(['right', 'bottom'] as const)(
+  'keeps continuous Schedule full height on the %s while lending only indicator width',
+  async placement => {
+    const safeBottom = placement === 'right' ? 34 : 60;
+    const zero = { top: 0, left: 0, right: 0, bottom: 0 };
+    const screen = await render(
+      <NavigationContentFrameContext.Provider
+        value={{ ...frame, side: placement }}
+      >
+        <NavigationOcclusionContext.Provider
+          value={{
+            placement,
+            systemInsets: { ...zero, bottom: 34 },
+            viewportInsets: { ...zero, bottom: 34 },
+            scrollContentInsets: { ...zero, bottom: safeBottom },
+          }}
+        >
+          <CalendarLinkingScreen
+            continuousSchedule
+            flatSchedulePresentation
+            bridge={bridge()}
+            repository={repository(async () => [])}
+          />
+        </NavigationOcclusionContext.Provider>
+      </NavigationContentFrameContext.Provider>,
+    );
+    const list = screen.getByTestId('calendar-screen');
+    const pinned = screen.getByTestId('schedule-pinned-weekdays');
+    const heading = screen.getByTestId('calendar-month-title');
+    expect(screen.getAllByTestId('calendar-screen')).toHaveLength(1);
+    expect(StyleSheet.flatten(heading.props.style).marginBottom).toBe(14);
+    expect(StyleSheet.flatten(pinned.props.style).borderBottomWidth).toBe(
+      StyleSheet.hairlineWidth,
+    );
+    expect(pinned.parent).not.toBe(list);
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('schedule-continuous-route').props.style,
+      ).paddingBottom,
+    ).toBe(0);
+
+    const content = StyleSheet.flatten(list.props.contentContainerStyle);
+    expect(content.paddingBottom).toBe(safeBottom + 16);
+    expect(StyleSheet.flatten(list.props.style)?.marginRight).toBe(
+      placement === 'right' ? -104 : undefined,
+    );
+    expect(content.paddingRight).toBe(placement === 'right' ? 104 : undefined);
+    expect(list.props.scrollIndicatorInsets).toEqual(
+      placement === 'right'
+        ? { top: 0, right: 0, bottom: 34, left: 0 }
+        : undefined,
+    );
+  },
+);

@@ -9,7 +9,8 @@ export interface CalendarMonthDisplayEvent {
   rowKey: string;
 }
 
-function occurrenceKey(event: CalendarEvent): string {
+/** Identity shared by upcoming and explicit month reads, including recurring instances. */
+export function calendarOccurrenceKey(event: CalendarEvent): string {
   const snapshot = event.calendarEventSnapshot;
   return `${event.calendarEventIdentifier}:${snapshot.floatingOccurrenceAt ?? snapshot.occurrenceDate ?? event.effectiveAt}`;
 }
@@ -46,14 +47,14 @@ export function projectCalendarMonthEvents(
     event,
     isNextVisit: event === confirmedCandidate,
     canSelect: true,
-    rowKey: `candidate:${occurrenceKey(event)}`,
+    rowKey: `candidate:${calendarOccurrenceKey(event)}`,
   }));
   if (linkedEvent && !confirmedCandidate) {
     candidates.push({
       event: linkedEvent,
       isNextVisit: true,
       canSelect: false,
-      rowKey: `confirmed:${occurrenceKey(linkedEvent)}`,
+      rowKey: `confirmed:${calendarOccurrenceKey(linkedEvent)}`,
     });
   }
   return candidates.sort(

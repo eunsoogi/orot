@@ -1,5 +1,5 @@
 import RestoreIndicator from './ConversationRestoreIndicator';
-import { conversationHistoryScrollEvents } from './conversationHistoryScrollEvents';
+import * as scrollEvents from './conversationHistoryScrollEvents';
 import { useConversationReadingPosition } from './useConversationReadingPosition';
 import { useConversationTranscriptWindow } from './useConversationTranscriptWindow';
 import { conversationHistoryError } from './conversationHistoryError';
@@ -18,45 +18,48 @@ import { useReplyScroll } from './useReplyScroll';
 import { useConversationScrollGeometry } from './useConversationScrollGeometry';
 import { useConversationHistoryPresentation } from './conversationHistoryActivity';
 import { useTranscriptEdgeScroll } from './useConversationOwnedEdgeScroll';
-export function ConversationHistory({
-  messages,
-  savedHistoryDisplay,
-  voiceEndCards,
-  steeringInstructions,
-  pendingMessage,
-  error,
-  onOpenSource,
-  onContinueCold,
-  coldResumeBusy,
-  onLinkError,
-  bottomInset = 0,
-  header,
-  beforeMessages,
-  footer,
-  entryChoices,
-  compact = false,
-  unsavedCount = 0,
-  retryingSave = false,
-  onRetrySave,
-  restoring = false,
-  restoringHistory = false,
-  restoreFailed = false,
-  onRetryRestore,
-  sessionId,
-  historyHasMore,
-  historyLoading,
-  historyLoadFailed,
-  onLoadOlderHistory,
-  toolSourceSessionId,
-  resolveToolSource,
-  resolveColdToolSource,
-  renderVisitQuestions,
-  replyFocus,
-  requestSessionId,
-  requestActivity,
-}: import('./ConversationHistoryProps').ConversationHistoryProps) {
+export function ConversationHistory(
+  props: import('./ConversationHistoryProps').ConversationHistoryProps,
+) {
+  const {
+    messages,
+    savedHistoryDisplay,
+    voiceEndCards,
+    steeringInstructions,
+    pendingMessage,
+    error,
+    onOpenSource,
+    onContinueCold,
+    coldResumeBusy,
+    onLinkError,
+    bottomInset = 0,
+    header,
+    beforeMessages,
+    footer,
+    entryChoices,
+    compact = false,
+    unsavedCount = 0,
+    retryingSave = false,
+    onRetrySave,
+    restoring = false,
+    restoringHistory = false,
+    restoreFailed = false,
+    onRetryRestore,
+    sessionId,
+    historyHasMore,
+    historyLoading,
+    historyLoadFailed,
+    onLoadOlderHistory,
+    toolSourceSessionId,
+    resolveToolSource,
+    resolveColdToolSource,
+    renderVisitQuestions,
+    replyFocus,
+    requestSessionId,
+    requestActivity,
+  } = props;
   const composerInset = useFloatingComposerInset();
-  const edge = useTranscriptEdgeScroll(bottomInset, compact);
+  const edge = useTranscriptEdgeScroll(bottomInset, compact, props);
   const separatedActivity = useSeparatedConversationActivity();
   const historyView = useRef<ComponentRef<typeof ScrollView>>(null);
   const followsBottom = useRef(true);
@@ -85,6 +88,7 @@ export function ConversationHistory({
   const { visibleMessages, showActivityBubble } =
     useConversationHistoryPresentation({
       saved: savedHistoryDisplay,
+      previousDisplayOwner: props.previousDisplayOwner,
       messages,
       pendingMessage,
       requestSessionId,
@@ -153,7 +157,7 @@ export function ConversationHistory({
         ref={historyView}
         {...edge.scrollProps}
         keyboardShouldPersistTaps="handled"
-        {...conversationHistoryScrollEvents({
+        {...scrollEvents.conversationHistoryScrollEvents({
           reading,
           viewportHeight,
           followLatest,
@@ -221,11 +225,11 @@ export function ConversationHistory({
         </View>
         <View
           collapsable={false}
-          onLayout={event => {
-            messageEnd.current = event.nativeEvent.layout.y;
-            jumpControl.refresh();
-            if (compact) followLatest();
-          }}
+          onLayout={scrollEvents.tailLayout(
+            messageEnd,
+            jumpControl.refresh,
+            compact ? followLatest : undefined,
+          )}
           testID="rag-conversation-message-end"
         />
         {footer}

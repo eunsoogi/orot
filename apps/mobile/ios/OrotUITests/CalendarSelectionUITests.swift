@@ -38,7 +38,7 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let day = UITestConditions.element(app, "calendar-day-2035-06-02")
         UITestConditions.value(day, equals: "2035년 6월 2일, 합성 외래 방문")
         capture(app, "calendar-seven-column-grid")
-        tap(app, "calendar-day-2035-06-02")
+        tap(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
         let candidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-clinic")
         XCTAssertTrue(candidate.waitForAppearance(), app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "calendar-candidate-calendar-synthetic-unrelated").exists)
@@ -46,29 +46,17 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         XCTAssertGreaterThanOrEqual(candidate.frame.width, 44, app.debugDescription)
         XCTAssertGreaterThanOrEqual(candidate.frame.height, 44, app.debugDescription)
         tap(app, "calendar-candidate-calendar-synthetic-clinic")
-        XCTAssertTrue(candidate.isSelected, app.debugDescription)
-        XCTAssertTrue(candidate.label.contains("선택됨"), app.debugDescription)
+        let selectedBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
+        XCTAssertTrue(selectedBar.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-candidate-action")
         tap(app, "calendar-confirm-selected")
         let confirmation = UITestConditions.element(app, "calendar-confirm-selected")
         let absent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !confirmation.exists }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [absent]), .completed, app.debugDescription)
-        let title = UITestConditions.element(app, "calendar-next-visit-title")
-        UITestConditions.value(title, equals: "합성 외래 방문")
-        FormUITestConditions.reveal(title, in: app, scrollID: "calendar-screen")
-        let time = UITestConditions.element(app, "calendar-next-visit-time")
-        UITestConditions.value(time, equals: "2035년 6월 2일 09:00–10:00 · Asia/Seoul")
-        let navigationBar = UITestConditions.element(app, "navigation-action-bar-overlay")
-        let scrollView = UITestConditions.element(app, "calendar-screen")
-        // The floating toolbar overlays the scroll view, so verify its trailing inset exposes the final appointment detail.
-        for _ in 0 ..< 6 {
-            if time.frame.maxY <= navigationBar.frame.minY {
-                break
-            }
-            scrollView.swipeUp()
-        }
-        XCTAssertLessThanOrEqual(time.frame.maxY, navigationBar.frame.minY, app.debugDescription)
-        XCTAssertTrue(time.isHittable, app.debugDescription)
+        XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
+        XCTAssertTrue(selectedBar.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-appointment")
     }
 

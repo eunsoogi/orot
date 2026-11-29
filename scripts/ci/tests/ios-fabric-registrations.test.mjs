@@ -9,8 +9,8 @@ test('requires known mappings but accepts unrelated count changes', () => {
   const base = fabricRegistrationReceipt(provider(mapping));
   const extra = '@"ExtraView": NSClassFromString(@"ExtraClass"), // @scope/extra';
   const next = fabricRegistrationReceipt(provider([...mapping, extra]));
-  assert.equal(base.count, 5);
-  assert.equal(next.count, 6);
+  assert.equal(base.count, mapping.length);
+  assert.equal(next.count, mapping.length + 1);
   assert.notEqual(base.sha256, next.sha256);
 });
 
@@ -47,6 +47,38 @@ test('rejects repeated, malformed, missing and incorrectly owned registrations',
       ),
     /required Fabric registration: RNSScreen/,
   );
+});
+
+test('rejects an iOS Fabric provider missing the exact app-owned Schedule anchor', () => {
+  const expected = /required Fabric registration: OrotScheduleAnchorCommit/;
+  assert.throws(
+    () =>
+      fabricRegistrationReceipt(
+        provider(mapping.filter((line) => !line.includes('OrotScheduleAnchorCommit'))),
+      ),
+    expected,
+  );
+  for (const [from, to] of [
+    ['OrotScheduleAnchorCommitMarker', 'OtherMarker'],
+    ['@orot/mobile', 'other-package'],
+  ]) {
+    assert.throws(
+      () => fabricRegistrationReceipt(provider(mapping.map((line) => line.replace(from, to)))),
+      expected,
+    );
+  }
+});
+
+test('requires the exact app-owned native timeline even before activation', () => {
+  const expected = /required Fabric registration: OrotScheduleTimeline/;
+  const without = mapping.filter((line) => !line.includes('OrotScheduleTimeline'));
+  assert.throws(() => fabricRegistrationReceipt(provider(without)), expected);
+  for (const mappingLine of [
+    '@"OrotScheduleTimeline": NSClassFromString(@"Unrelated"), // @orot/mobile',
+    '@"OrotScheduleTimeline": NSClassFromString(@"OrotScheduleTimelineComponent"), // wrong-library',
+  ]) {
+    assert.throws(() => fabricRegistrationReceipt(provider([...without, mappingLine])), expected);
+  }
 });
 
 test('rejects comment, inactive preprocessor and alternate method decoys', () => {

@@ -13,6 +13,12 @@ RCT_EXPORT_VIEW_PROPERTY(onContentHeightChange, RCTDirectEventBlock)
 
 // The composer owns input and actions in React; this view supplies only native material.
 @interface RCT_EXTERN_MODULE (ComposerGlassViewManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)
+@end
+
+// Inner section selection is independent of composer input and the app navigation rail.
+@interface RCT_EXTERN_MODULE (SectionSelectionGlassViewManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(selectionTarget, NSDictionary)
 @end
 
 // UIKit owns the Send/Stop target; the adjacent ComposerGlassView supplies the field material.

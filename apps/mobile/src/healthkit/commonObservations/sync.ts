@@ -1,22 +1,21 @@
+import { tryWorkoutReadMetadataAnchor } from './tryStepAnchor';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
+import { commitObservedCommonPage } from './commitObservedCommonPage';
 import { reportDerivedHeartRateShape as reportShape } from './derivedHeartRateShapeDiagnostic';
 import { refreshRecentDiscreteHeartRate } from './refreshRecentDiscreteHeartRate';
-import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import {
   commonObservationRecordId,
   mapCommonObservationSample,
   toCommonObservationRecord,
 } from './mapper';
-import { preserveIngestedAt } from './syncIdentity';
 import {
   measureCommonObservationOperation,
   commonSyncResult as result,
-  type CommonObservationRepository,
   type CommonObservationSyncResult,
   type SyncCommonObservationChangesOptions,
 } from './syncOptions';
-import type { CommonObservationFeature } from './types';
+import { serializeFeatureSync } from './syncSerialQueue';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
 import { resolveHealthKitSyncAuthorization } from '../syncAuthorization';
 
@@ -29,11 +28,6 @@ export type {
 
 const PAGE_SIZE = 200;
 
-const pendingSyncs = new WeakMap<
-  CommonObservationRepository,
-  Map<CommonObservationFeature, Promise<void>>
->();
-
 /** Serializes same-feature runs because screen navigation can remount an importer. */
 export function syncCommonObservationChanges(
   options: SyncCommonObservationChangesOptions,
@@ -45,12 +39,18 @@ export function syncCommonObservationChanges(
     return outcome;
   });
 }
-
 /** Commits each complete native page before using its opaque cursor for the next one. */
 async function syncCommonObservationChangesExclusive(
   options: SyncCommonObservationChangesOptions,
 ): Promise<CommonObservationSyncResult> {
   const { feature, healthKit, repository, now } = options;
+  // Observer invalidation may arrive while queued, during native read, or
+  // before the transaction exits. Throw to leave the old anchor usable.
+  const assertCurrent = (confirmed = true) => {
+    if (!confirmed || options.operationCurrent?.() === false)
+      throw new Error('HealthKit workout observation retired.');
+  };
+  assertCurrent();
   const authorization = await resolveHealthKitSyncAuthorization({
     permissionPreviouslyRequested: options.permissionPreviouslyRequested,
     authorization: options.authorization,
@@ -78,7 +78,12 @@ async function syncCommonObservationChangesExclusive(
 
   const checkpointKey = healthKitSampleChangesCheckpointKey(feature, feature);
   const savedCheckpoint = await repository.getSyncCheckpoint(checkpointKey);
-  let cursor = savedCheckpoint?.value ?? null;
+  const previous = savedCheckpoint?.value ?? null;
+  const replay =
+    feature === 'workouts' &&
+    options.replayWorkoutHistoryAfterReview &&
+    previous !== null;
+  let cursor = replay ? null : previous;
   let upserted = 0;
   let deleted = 0;
   let skipped = 0;
@@ -86,6 +91,9 @@ async function syncCommonObservationChangesExclusive(
   let pageCount = 0;
 
   while (true) {
+    if (options.confirmOperationCurrent)
+      assertCurrent(await options.confirmOperationCurrent());
+    else assertCurrent();
     const page = await measureCommonObservationOperation(
       options.instrumentation,
       'query',
@@ -97,6 +105,9 @@ async function syncCommonObservationChangesExclusive(
           cursor,
         }),
     );
+    if (options.confirmOperationCurrent)
+      assertCurrent(await options.confirmOperationCurrent());
+    else assertCurrent();
     if (page.status !== 'completed' || page.availability !== 'available') {
       return result(
         pageCount === 0 ? page.availability : 'partial',
@@ -163,42 +174,45 @@ async function syncCommonObservationChangesExclusive(
         'HealthKit returned observation changes without advancing its cursor.',
       );
     }
-    const pageCursorAdvanced = nextCursor !== cursor;
-    if (pageHasChanges || pageCursorAdvanced) {
-      deleted += await measureCommonObservationOperation(
+    // Keep the old incremental anchor usable if a reviewed historical replay
+    // fails mid-page; only a complete replay may replace it.
+    const cursorToCommit = replay
+      ? !page.hasMore && nextCursor !== previous
+        ? nextCursor
+        : null
+      : nextCursor !== cursor
+        ? nextCursor
+        : null;
+    const anchor = tryWorkoutReadMetadataAnchor(
+      options,
+      pageHasChanges,
+      cursor,
+      nextCursor,
+    );
+    if ((pageHasChanges || cursorToCommit) && !(anchor && (await anchor))) {
+      const committed = await measureCommonObservationOperation(
         options.instrumentation,
         'persist',
         () =>
-          commitHealthKitChanges(repository, async writer => {
-            let pageDeleted = 0;
-            for (const candidate of candidates) {
-              const existing = await writer.get(
-                'health_observation',
-                candidate.id,
-              );
-              const next = preserveIngestedAt(existing, candidate);
-              if (next !== existing) {
-                await writer.put('health_observation', next);
-                upserted += 1;
-              }
-            }
-            for (const id of deletedIds)
-              if (await writer.delete('health_observation', id)) pageDeleted++;
-            if (pageCursorAdvanced && nextCursor) {
-              await writer.putSyncCheckpoint({
-                key: checkpointKey,
-                value: nextCursor,
-                updatedAt: now(),
-              });
-            }
-            return pageDeleted;
+          commitObservedCommonPage({
+            repository,
+            feature,
+            candidates,
+            deletedIds,
+            cursorToCommit,
+            checkpointKey,
+            now,
+            assertCurrent,
+            current: options.operationCurrent,
           }),
       );
+      upserted += committed.upserted;
+      deleted += committed.deleted;
     }
 
     reportShape(feature, 'derived_committed', candidates.length);
     cursor = nextCursor;
-    cursorAdvanced ||= pageCursorAdvanced;
+    cursorAdvanced ||= cursorToCommit !== null;
     pageCount += 1;
     if (!page.hasMore) {
       if (options.refreshDerivedSamples && savedCheckpoint) {
@@ -216,32 +230,4 @@ async function syncCommonObservationChangesExclusive(
       );
     }
   }
-}
-
-function serializeFeatureSync<T>(
-  options: SyncCommonObservationChangesOptions,
-  operation: () => Promise<T>,
-): Promise<T> {
-  const lockIdentity = options.repository;
-  let featureTails = pendingSyncs.get(lockIdentity);
-  if (!featureTails) {
-    featureTails = new Map();
-    pendingSyncs.set(lockIdentity, featureTails);
-  }
-
-  const previous = featureTails.get(options.feature) ?? Promise.resolve();
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  const tail = previous.then(() => gate);
-  featureTails.set(options.feature, tail);
-
-  return previous.then(operation).finally(() => {
-    release();
-    if (featureTails?.get(options.feature) === tail) {
-      featureTails.delete(options.feature);
-      if (featureTails.size === 0) pendingSyncs.delete(lockIdentity);
-    }
-  });
 }

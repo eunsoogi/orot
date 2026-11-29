@@ -12,6 +12,7 @@ export async function readOverviewWorkoutChoicePeriod(
   period: Parameters<typeof readOwnedWorkoutPeriod>[0],
   owner: Parameters<typeof readOwnedWorkoutPeriod>[1] & {
     readSavedSelection?: boolean;
+    observeSelection?(witness: string | null): Promise<void>;
     repository: Pick<
       RecordRepository,
       'listHealthObservationPage' | 'getSyncCheckpoint'
@@ -24,6 +25,8 @@ export async function readOverviewWorkoutChoicePeriod(
     const preference = await loadOverviewMetricSelectionProof(owner.repository);
     if (!owner.current() || !preference.selection.includes('heartRate'))
       return { result: undefined, stale: false, nativeUnavailable: false };
+    if (owner.observeSelection)
+      await owner.observeSelection(preference.witness ?? null);
   }
   let stale = false;
   if (startup) {

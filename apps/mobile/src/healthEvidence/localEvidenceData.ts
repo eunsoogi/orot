@@ -73,6 +73,24 @@ export interface LocalEvidenceData {
 const protectedChunkReaders = new WeakSet<
   LocalEvidenceData['loadCurrentChunks']
 >();
+const initialPersonalChunkReaders = new WeakMap<
+  LocalEvidenceData['loadCurrentChunks'],
+  LocalEvidenceData['loadCurrentChunks']
+>();
+
+/** Optimize the initial ordinary personal-record snapshot only. Subsequent
+ * source and provider reproof still use the original current-chunk reader. */
+export function loadInitialPersonalEvidenceChunks(
+  data: Pick<LocalEvidenceData, 'loadCurrentChunks'>,
+  identities: readonly EvidenceRecordIdentity[],
+  signal: AbortSignal,
+) {
+  const admitted = initialPersonalChunkReaders.get(data.loadCurrentChunks);
+  return admitted
+    ? admitted(identities, signal)
+    : data.loadCurrentChunks(identities, signal);
+}
+
 const typedKey = ({ kind, id }: EvidenceRecordIdentity) =>
   JSON.stringify([kind, id]);
 
@@ -107,6 +125,9 @@ export function createLocalEvidenceData(
     signal,
   ) => readCurrentEvidenceChunks(database, identities, signal);
   protectedChunkReaders.add(loadCurrentChunks);
+  initialPersonalChunkReaders.set(loadCurrentChunks, (identities, signal) =>
+    readCurrentEvidenceChunks(database, identities, signal, true),
+  );
   const prepare = () => {
     // SQL ranking may sort private values. Keep temporary query state off plaintext disk.
     prepared ??= database

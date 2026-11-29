@@ -1,35 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { NavigationInlineTransition } from '../navigation/NavigationInlineTransition';
 import { CalendarAccessibleDates } from './CalendarAccessibleDates';
-import { AppText as Text } from '../layout/AppText';
+import { CalendarDateCoverage } from './CalendarDateCoverage';
 import type { Appointment } from '@orot/storage';
-import { t } from '../i18n';
 import {
   calendarDateKey,
   calendarEventDayRange,
   calendarMonthGrid,
-  formatCalendarDate,
   shiftCalendarMonth,
+  type CalendarQueryWindow,
 } from './calendarMonth';
-import type { CalendarQueryWindow } from './calendarMonth';
 import {
   eventFromAppointment,
   projectCalendarMonthEvents,
+  type CalendarMonthDisplayEvent,
 } from './calendarMonthEvents';
-import type { CalendarMonthDisplayEvent } from './calendarMonthEvents';
 import {
   CalendarMonthHeader,
   CalendarWeekdayHeader,
 } from './CalendarMonthHeader';
 import {
   CalendarDayCell,
-  CalendarMonthEventRow,
   calendarDayAccessibilityLabel,
 } from './CalendarMonthCells';
 import { calendarStyles as styles } from './calendarStyles';
+import { CalendarSelectedDateAgenda } from './CalendarSelectedDateAgenda';
+import { ScheduleMonthPager } from './ScheduleMonthPager';
 import type { CalendarEvent } from './types';
-import { calendarEventsEqual } from './calendarSnapshot';
 interface CalendarMonthViewProps {
+  flat?: boolean;
   appointmentsLoading: boolean;
   candidatesLoaded: boolean;
   events: readonly CalendarEvent[];
@@ -45,6 +45,7 @@ function localDateKey(date: Date): string {
   return calendarDateKey(date.getFullYear(), date.getMonth(), date.getDate());
 }
 export function CalendarMonthView({
+  flat = false,
   appointmentsLoading,
   candidatesLoaded,
   events,
@@ -56,26 +57,26 @@ export function CalendarMonthView({
   queryWindow,
   resultsMayBeIncomplete,
 }: CalendarMonthViewProps) {
-  const { fontScale } = useWindowDimensions();
-  // Keep ordinary seven-column geometry; large-text rows share the same selection owner.
+  const { fontScale, width } = useWindowDimensions();
   const accessibleDates = fontScale > 1.5;
   const initialDateKey = localDateKey(initialDate);
-  // The today marker follows the same local civil-day key used for initial selection.
   const todayDateKey = localDateKey(new Date());
   const [selectedDate, setSelectedDate] = useState(initialDateKey);
   const [visibleMonth, setVisibleMonth] = useState(() => ({
     year: initialDate.getFullYear(),
     month: initialDate.getMonth(),
   }));
+  const [slidePage, setSlidePage] = useState(0);
   const focusedAppointment = useRef(false);
   const focusedCandidateList = useRef(false);
   const linkedEvent = useMemo(
     () => eventFromAppointment(linkedAppointment),
     [linkedAppointment],
   );
-  const displayEvents = useMemo<CalendarMonthDisplayEvent[]>(() => {
-    return projectCalendarMonthEvents(events, linkedAppointment);
-  }, [events, linkedAppointment]);
+  const displayEvents = useMemo(
+    () => projectCalendarMonthEvents(events, linkedAppointment),
+    [events, linkedAppointment],
+  );
   const rangedEvents = useMemo(
     () =>
       displayEvents.flatMap(item => {
@@ -88,30 +89,27 @@ export function CalendarMonthView({
     () => calendarMonthGrid(visibleMonth.year, visibleMonth.month),
     [visibleMonth],
   );
-  const eventsOnSelectedDate = rangedEvents.filter(
-    item => item.startDay <= selectedDate && selectedDate <= item.endDay,
-  );
   const focusDate = useCallback((dateKey: string) => {
     setSelectedDate(dateKey);
     const [year, month] = dateKey.split('-').map(Number);
     setVisibleMonth({ year, month: month - 1 });
   }, []);
-
   useEffect(() => {
     if (appointmentsLoading || focusedAppointment.current) return;
     focusedAppointment.current = true;
     const range = linkedEvent ? calendarEventDayRange(linkedEvent) : null;
     if (range) focusDate(range.startDay);
   }, [appointmentsLoading, focusDate, linkedEvent]);
-
   useEffect(() => {
     if (!candidatesLoaded || focusedCandidateList.current) return;
     focusedCandidateList.current = true;
     if (linkedEvent || rangedEvents.length === 0) return;
     focusDate(rangedEvents[0].startDay);
   }, [candidatesLoaded, focusDate, linkedEvent, rangedEvents]);
-
-  function moveMonth(amount: number) {
+  function moveMonth(amount: number, animate = true) {
+    // Only explicit paging animates; provider reconciliation can focus another month
+    // without changing the user's gesture state or remounting their density setting.
+    if (flat && animate) setSlidePage(previous => previous + amount);
     const target = shiftCalendarMonth(
       visibleMonth.year,
       visibleMonth.month,
@@ -128,13 +126,12 @@ export function CalendarMonthView({
       ),
     );
   }
-
   function eventsForDay(dateKey: string): CalendarMonthDisplayEvent[] {
     return rangedEvents.filter(
       item => item.startDay <= dateKey && dateKey <= item.endDay,
     );
   }
-
+  const eventsOnSelectedDate = eventsForDay(selectedDate);
   const selectedDateOutsideQuery =
     candidatesLoaded &&
     queryWindow !== null &&
@@ -144,10 +141,13 @@ export function CalendarMonthView({
     !selectedDateOutsideQuery &&
     !resultsMayBeIncomplete &&
     eventsOnSelectedDate.length === 0;
-
   return (
-    <View style={styles.calendarMonth} testID="calendar-month-view">
+    <View
+      style={[styles.calendarMonth, flat && styles.flatMonth]}
+      testID="calendar-month-view"
+    >
       <CalendarMonthHeader
+        flat={flat}
         year={visibleMonth.year}
         month={visibleMonth.month}
         onMoveMonth={moveMonth}
@@ -156,7 +156,30 @@ export function CalendarMonthView({
         style={styles.calendarDateGridContent}
         testID="calendar-date-grid-content"
       >
-        {accessibleDates ? (
+        {flat ? (
+          <NavigationInlineTransition
+            style={pagingStyles.clip}
+            transitionKey={String(slidePage)}
+            depth={slidePage}
+          >
+            <ScheduleMonthPager
+              month={visibleMonth}
+              moveMonth={amount => moveMonth(amount, false)}
+              grid={{
+                days: gridDays,
+                eventsForDay,
+                focusDate,
+                focusedDate: selectedDate,
+                todayDate: todayDateKey,
+                width,
+                largeText: accessibleDates,
+                selectedEvent,
+                selectionDisabled,
+                selectEvent: onSelectEvent,
+              }}
+            />
+          </NavigationInlineTransition>
+        ) : accessibleDates ? (
           <CalendarAccessibleDates
             days={gridDays}
             eventsForDay={eventsForDay}
@@ -190,60 +213,27 @@ export function CalendarMonthView({
           </>
         )}
       </View>
-      <View style={styles.calendarSelectedDateEvents}>
-        <Text
-          accessibilityRole="header"
-          style={styles.calendarSelectedDate}
-          testID="calendar-selected-date"
-        >
-          {formatCalendarDate(selectedDate)}
-        </Text>
-        {selectedDateOutsideQuery ? (
-          <Text style={styles.calendarNotice} testID="calendar-outside-query">
-            {t('calendar.outsideQueryRange')}
-          </Text>
-        ) : null}
-        {candidatesLoaded && resultsMayBeIncomplete ? (
-          <Text style={styles.calendarNotice} testID="calendar-result-limit">
-            {t('calendar.resultsMayBeIncomplete')}
-          </Text>
-        ) : null}
-        {showNoReturnedEvents ? (
-          <>
-            <Text testID="calendar-empty">{t('calendar.empty')}</Text>
-            <Text
-              style={styles.calendarNotice}
-              testID="calendar-empty-query-note"
-            >
-              {t('calendar.emptyQueryNote')}
-            </Text>
-          </>
-        ) : null}
-        <View
-          style={styles.calendarSelectedEventList}
-          testID="calendar-events-for-selected-date"
-        >
-          {eventsOnSelectedDate.map(item => {
-            // A selected recurring event is one exact snapshot, not every matching calendar identifier.
-            const selected =
-              selectedEvent !== null &&
-              calendarEventsEqual(item.event, selectedEvent);
-            return (
-              <CalendarMonthEventRow
-                item={item}
-                key={item.rowKey}
-                onSelectEvent={onSelectEvent}
-                selected={selected}
-                selectionDisabled={selectionDisabled}
-              />
-            );
-          })}
-        </View>
-        {candidatesLoaded &&
-        eventsOnSelectedDate.some(item => item.canSelect) ? (
-          <Text style={styles.message}>{t('calendar.candidateHint')}</Text>
-        ) : null}
-      </View>
+      {flat ? (
+        <CalendarDateCoverage
+          selectedDateOutsideQuery={selectedDateOutsideQuery}
+          incomplete={candidatesLoaded && resultsMayBeIncomplete}
+          empty={false}
+        />
+      ) : (
+        <CalendarSelectedDateAgenda
+          selectedDate={selectedDate}
+          selectedDateOutsideQuery={selectedDateOutsideQuery}
+          incomplete={candidatesLoaded && resultsMayBeIncomplete}
+          showNoReturnedEvents={showNoReturnedEvents}
+          eventsOnSelectedDate={eventsOnSelectedDate}
+          selectedEvent={selectedEvent}
+          onSelectEvent={onSelectEvent}
+          selectionDisabled={selectionDisabled}
+          candidatesLoaded={candidatesLoaded}
+        />
+      )}
     </View>
   );
 }
+
+const pagingStyles = StyleSheet.create({ clip: { overflow: 'hidden' } });

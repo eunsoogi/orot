@@ -6,6 +6,7 @@ export type AppNavigationRoute =
   | 'recording'
   | 'saved-recordings'
   | 'recent-records'
+  | 'medical-documents'
   | 'medical-document-detail'
   | 'saved-memory-detail'
   | 'generated-reports'
@@ -15,6 +16,7 @@ export type AppNavigationRoute =
   | 'health-records'
   | 'health-records-detail'
   | 'manual-history'
+  | 'schedule'
   | 'appointments'
   | 'appointment-preparation'
   | 'visit-day-questions'
@@ -22,8 +24,11 @@ export type AppNavigationRoute =
   | 'medical-manual'
   | 'settings-provider'
   | 'settings-accounts'
-  | 'settings-backup'
+  | 'settings-display-mode'
   | 'settings-privacy'
+  | 'settings-privacy-policy'
+  | 'settings-notifications'
+  | 'settings-memory'
   | 'settings-health-data'
   | 'settings-sync-status';
 import type { AiFeatureRouteName } from '../aiFeatures/integration/aiFeatureNavigation';

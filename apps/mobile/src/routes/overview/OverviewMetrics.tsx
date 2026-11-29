@@ -9,41 +9,29 @@ import {
   type OverviewMetricChoice,
 } from './metricSelection';
 import { useOverviewMetrics } from './useOverviewMetrics';
+import { createOverviewHeartSourceLifecycle } from './overviewHeartSourceLifecycle';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
   OverviewMetricCard,
   OverviewMetricChartPlaceholder,
-  overviewMetricTitle as title,
 } from './OverviewMetricCard';
-import {
-  resolveOverviewMetricGridLayout,
-  resolveOverviewRecentChangeLayout,
-} from './overviewMetricLayout';
-import { OverviewRecentHealthChange } from './OverviewRecentHealthChange';
-import { formatOverviewMetricValue } from './metricFormatting';
+import { resolveOverviewMetricGridLayout } from './overviewMetricLayout';
+import { OverviewCompactChanges } from './OverviewCompactChanges';
+import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import {
   OverviewHeartPanel,
   groupOverviewCardSelection,
 } from './OverviewHeartPanel';
 /** Shows saved calendar-day metrics; an isolated route owns uncommitted edits. */
 export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
-  const data = useOverviewMetrics();
+  const [heartSources] = useState(createOverviewHeartSourceLifecycle);
+  const data = useOverviewMetrics(heartSources);
   const { fontScale } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(0);
-  const comparisons = data.selection
-    .filter(isOverviewSnapshotMetric)
-    .flatMap(metric =>
-      data.metrics[metric]?.comparison ? [data.metrics[metric]!] : [],
-    )
-    .slice(0, 2);
   const cards = groupOverviewCardSelection(data.selection);
   const gridLayout = resolveOverviewMetricGridLayout(
     gridWidth,
     cards.length,
-    fontScale,
-  );
-  const recentChangeLayout = resolveOverviewRecentChangeLayout(
-    gridWidth,
     fontScale,
   );
   const placeholderStatus: Extract<
@@ -77,6 +65,7 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
       <OverviewMetricChartPlaceholder
         metric={metric}
         status={placeholderStatus}
+        initialPending={data.state === 'loading'}
         width={width}
         emptyMessage={
           data.state === 'ready'
@@ -94,7 +83,14 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
     data.state === 'stale';
   return (
     <View style={styles.sections} testID="overview-health-sections">
+      <OverviewCompactChanges
+        selected={cards}
+        metrics={data.metrics}
+        available={canShowComparisons}
+        initialPending={data.state === 'loading'}
+      />
       <View style={styles.section} testID="overview-health-overview-section">
+        {cards.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
           <Text accessibilityRole="header" style={styles.title}>
             {t('overview.healthOverview')}
@@ -137,6 +133,7 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
                 width={gridLayout.cardWidth}
                 metrics={data.metrics}
                 state={data.state}
+                heartSources={heartSources}
               />
             ) : isOverviewSnapshotMetric(metric) ? (
               <Fragment key={metric}>
@@ -144,35 +141,6 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
               </Fragment>
             ) : null,
           )}
-        </View>
-      </View>
-      <View style={styles.section} testID="overview-recent-changes-section">
-        <View style={styles.heading} testID="overview-recent-changes-heading">
-          <Text
-            accessibilityRole="header"
-            style={styles.title}
-            testID="overview-recent-changes"
-          >
-            {t('overview.recentChanges')}
-          </Text>
-        </View>
-        <View style={styles.section} testID="overview-recent-changes-content">
-          {canShowComparisons &&
-            (comparisons.length ? (
-              comparisons.map(metric => (
-                <OverviewRecentHealthChange
-                  key={metric.metric}
-                  metric={metric}
-                  title={title(metric.metric)}
-                  layout={recentChangeLayout}
-                  formatValue={(amount, unit) =>
-                    formatOverviewMetricValue(metric.metric, amount, unit)
-                  }
-                />
-              ))
-            ) : (
-              <Text>{t('overview.noChanges')}</Text>
-            ))}
         </View>
       </View>
     </View>

@@ -207,6 +207,9 @@ enum WorkoutPeriodDiagnostics {
 
     private static func approvedOutcome(route: Substring, stage: Substring, outcome: String) -> Bool {
         switch (route, stage) {
+        case ("records", "cause"), ("overview", "cause"):
+            ["initial", "appForegroundUnowned", "navigationFocus", "sourceOwnerInvalid", "ownerRecheck",
+             "sourceCommit", "protectedRestored", "periodBoundary", "interruptedRetry", "selectionChanged"].contains(outcome)
         case ("shared", "decode"):
             ["cancelled", "available", "empty", "native_unavailable", "payload_invalid",
              "cohort_mismatch", "window_mismatch", "statistics_invalid", "timestamps_invalid", "membership_invalid"].contains(outcome)

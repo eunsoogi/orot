@@ -14,15 +14,15 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
   route: NavigationRoute<string>,
   rootTabs?: NavigationRootTabs,
 ): 'scene' | 'screen' => {
-  // Root tabs keep the `home` route name while Home, Records, Schedule, or AI owns layout.
+  // Root tabs keep the root route name while their active screen owns layout.
   // Provider settings reflows local and connected models within measured regions.
   // Health detail panels resolve against the actual native usable regions.
   // Account management measures its connection and action panels within the full route lane.
   // Appointment entry routes share the screen that measures list and selected-detail panels.
   // Classification measures its overview and candidate panels from usable geometry.
   // The saved library owns a measured list and summary that share that usable geometry.
-  // Sync status measures its status and recovery panels against the actual usable regions.
-  // Health data settings pairs category choices with sync and permission status panels.
+  // Sync measures its status, backup and recovery panels against the actual usable regions.
+  // Health data settings owns its category selection and save controls.
   // Saved analysis and every conversation entry measure their own content inside the full usable lane.
   // Source detail measures its selector and saved-content panels against native usable regions.
   return route.name === 'settings-provider' ||
@@ -35,9 +35,9 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-health-data' ||
     route.name === 'saved-recordings' ||
     route.name === 'recent-records' ||
+    route.name === 'schedule' ||
+    route.name === 'medical-documents' ||
     route.name === 'medical-document-detail' ||
-    // Backup status and iCloud recovery guidance use the screen's measured regions as one layout.
-    route.name === 'settings-backup' ||
     route.name === 'visit-questions' ||
     // Literature search measures query and selected-source panels across the usable regions.
     route.name === 'external-evidence' ||
@@ -51,6 +51,10 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     // The recording review route already measures playback, transcript, and review panels together.
     route.name === 'recording-review' ||
     route.name === 'settings-privacy' ||
+    route.name === 'settings-privacy-policy' ||
+    route.name === 'settings-display-mode' ||
+    route.name === 'settings-notifications' ||
+    route.name === 'settings-memory' ||
     route.name === 'settings-sync-status' ||
     route.name === 'disease-hypotheses' ||
     route.name === 'saved-analysis' ||
@@ -59,7 +63,6 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     (route.name === 'root' &&
       (rootTabs?.activeTab === 'overview' ||
         rootTabs?.activeTab === 'records' ||
-        rootTabs?.activeTab === 'schedule' ||
         rootTabs?.activeTab === 'conversation' ||
         rootTabs?.activeTab === 'settings'))
     ? 'screen'
@@ -75,6 +78,7 @@ export function appRouteIsScrollable(
     [
       'overview-metric-selection',
       'recent-records',
+      'medical-documents',
       'medical-document-detail',
       'saved-memory-detail',
       'manual-history',

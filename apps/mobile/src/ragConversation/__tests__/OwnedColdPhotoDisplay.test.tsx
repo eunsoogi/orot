@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import { DirectPhotoPresentationScope } from '../DirectPhotoPresentationScope';
@@ -67,10 +68,15 @@ function draw(
   sessionId = 1,
   caption = false,
   available = true,
+  routeCurrent?: () => boolean,
 ) {
   return (
     <OwnedColdPhotoDisplayContext.Provider value={owner}>
-      <DirectPhotoPresentationScope sessionId={sessionId} available={available}>
+      <DirectPhotoPresentationScope
+        sessionId={sessionId}
+        available={available}
+        routeCurrent={routeCurrent}
+      >
         <Transcript sessionId={sessionId} caption={caption} />
       </DirectPhotoPresentationScope>
     </OwnedColdPhotoDisplayContext.Provider>
@@ -216,3 +222,29 @@ test.each(['current', 'admits'] as const)(
     }
   },
 );
+
+test('the stock AppState subscription withdraws a cold preview without changing session props', async () => {
+  const f = fixture();
+  const phase = AppState.currentState;
+  let signal = () => {};
+  const listener = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_, next) => {
+      signal = () => next('background');
+      return { remove: jest.fn() };
+    });
+  AppState.currentState = 'active';
+  try {
+    const isActive = () => AppState.currentState === 'active';
+    await render(draw(f.owner, 1, true, true, isActive));
+    expect(screen.getByTestId(imageID)).toBeVisible();
+    AppState.currentState = 'background';
+    await act(signal);
+    expect(f.read.mock.calls[0]?.[1].aborted).toBe(true);
+    expect(screen.queryByTestId(imageID)).toBeNull();
+    expect(screen.getByText('Synthetic authored caption')).toBeVisible();
+  } finally {
+    AppState.currentState = phase;
+    listener.mockRestore();
+  }
+});

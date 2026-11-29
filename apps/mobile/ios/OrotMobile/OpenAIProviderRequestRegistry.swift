@@ -122,7 +122,7 @@ final class OpenAIProviderRequestRegistry {
     ) -> Registration {
         lock.lock()
         defer { lock.unlock() }
-        switch lifecycle.register(requestID, issuedClientID: issuedClientID) {
+        switch lifecycle.register(requestID, issuedClientID: issuedClientID, cancelReservedTerminal: photo) {
         case let .accepted(ticket):
             let photoDelivery = photo ? PhotoDelivery() : nil
             let slot = Slot(ticket: ticket, photoDelivery: photoDelivery) { [weak self] delivery in

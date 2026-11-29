@@ -12,17 +12,12 @@ import type { conversationDirectPhotoPorts } from './conversationDirectPhotoPort
 import type { ConversationSessions } from './conversationSessionTypes';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+import {
+  ownDirectPhotoCommitEcho,
+  type DirectPhotoComposerState,
+} from './ownDirectPhotoCommitEcho';
 import { sendReviewedDirectPhotoGroup } from './sendReviewedDirectPhotoGroup';
-
-export type DirectPhotoComposerState = {
-  images?: readonly string[];
-  picking?: true;
-  sending?: true;
-  message?: string;
-};
-
-/** The settings/transport contract is unchanged. A positively admitted short
- * lease may own exactly one pending outgoing row independent of tab mounting. */
+/** An admitted short lease owns one pending photo row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
   action: { controller: AbortController; owns: () => boolean };
   images: readonly string[];
@@ -36,7 +31,7 @@ export async function performDirectPhotoSend(input: {
   retired: (controller: AbortController) => void;
 }) {
   const {
-    action,
+    action: { controller, owns },
     images,
     publish,
     sessionId,
@@ -47,7 +42,6 @@ export async function performDirectPhotoSend(input: {
     setState,
     retired,
   } = input;
-  const { controller, owns } = action;
   const submission = captureDirectPhotoPrompt(store, sessionId);
   const { prompt } = submission;
   const unavailable = t('ragConversation.photo.imageUnavailable');
@@ -58,12 +52,12 @@ export async function performDirectPhotoSend(input: {
     return;
   }
   const ownsPrompt = () => owns() && submission.current();
-  let committed = false;
+  let committed = false,
+    enteredNative = false;
   const owner = acceptedPhotoPresentation(store.directPhotoDrafts);
   let transfer: ReturnType<typeof owner.accept>;
   let lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>;
   let frame: DirectPhotoPresentation | undefined;
-  let stopObservingUnleased: (() => void) | undefined;
   const present: PublishDirectPhoto = event => {
     if (event && 'sessionId' in event && event.pending) frame = event;
     if (
@@ -73,26 +67,27 @@ export async function performDirectPhotoSend(input: {
       publish?.(event);
   };
   setState(publish ? { sending: true } : { images, sending: true });
-  let presentation: ReturnType<typeof beginDirectPhotoPresentation>;
-  let pending = false;
-  const revealPending = () => {
-    if (pending) return true;
-    if (!retain.start(prompt)) return false;
-    pending = true;
-    presentation = beginDirectPhotoPresentation(
-      publish ? present : undefined,
-      controller.signal,
-      sessionId,
-      retain.id,
-      images,
-    );
-    return true;
-  };
-  if (images.length === 1) revealPending();
+  if (!ownsPrompt() || !submission.accept(retain.start)) {
+    setState({ images, message: unavailable });
+    retired(controller);
+    return;
+  }
+  const presentation = beginDirectPhotoPresentation(
+    publish ? present : undefined,
+    controller.signal,
+    sessionId,
+    retain.id,
+    images,
+  );
+  // A locally accepted Send can be interrupted before a UIKit lease exists.
+  // Record only its identity; the registry cannot admit or restart transport.
+  const stopObservingUnleased =
+    publish && owner.observeUnleased(sessionId, controller);
   const stop = () => {
-    if (transfer ? !retain.current() : !ownsPrompt()) controller.abort();
+    if (!retain.current() || (!transfer && !ownsPrompt())) controller.abort();
   };
   const unsubscribeOwner = store.subscribe(stop);
+  const terminal = ownDirectPhotoCommitEcho(visible, controller.signal);
   const removePending = () => retain.cancel();
   controller.signal.addEventListener('abort', removePending, { once: true });
   try {
@@ -155,7 +150,6 @@ export async function performDirectPhotoSend(input: {
               if (!controller.signal.aborted) controller.abort();
             },
           });
-        // Single-photo foreground delivery has no mandatory group protection probe.
         // If it acquired a lease, require an exact fresh native proof before transfer.
         if (images.length === 1 && adapter?.bridgeAvailable) {
           const safe = lease
@@ -179,18 +173,18 @@ export async function performDirectPhotoSend(input: {
           AppState.currentState !== 'inactive' &&
           AppState.currentState !== 'background' &&
           (!lease || (AppState.currentState === 'active' && lease.current()));
-        if (!sessionCanStart() || !submission.accept() || !sessionCanStart()) {
+        if (!sessionCanStart() || !retain.hasPending()) {
           controller.abort();
           return false;
         }
-        if (!revealPending()) return false;
+        enteredNative = true;
         if (lease?.current() && frame) {
           transfer = owner.accept(frame, controller);
-          if (transfer) publish?.({ retireRequestId: retain.id });
-          else lease.close();
+          if (transfer) {
+            stopObservingUnleased?.();
+            publish?.({ retireRequestId: retain.id });
+          } else lease.close();
         }
-        if (images.length === 1 && publish && !transfer)
-          stopObservingUnleased = owner.observeUnleased(sessionId, controller);
         return admitted();
       },
     });
@@ -224,6 +218,7 @@ export async function performDirectPhotoSend(input: {
       setState(
         saved ? {} : { message: t('ragConversation.photo.imageReplyNotSaved') },
       );
+      if (saved) await terminal.publish(result.acknowledge, admitted);
     } else {
       setState({
         images,
@@ -235,13 +230,18 @@ export async function performDirectPhotoSend(input: {
   } catch {
     if (owns()) setState({ images, message: unavailable });
   } finally {
+    terminal.dispose();
     unsubscribeOwner();
     controller.signal.removeEventListener('abort', removePending);
     if (!committed) removePending();
     stopObservingUnleased?.();
     transfer?.close();
     lease?.close();
-    if (!committed && current() && AppState.currentState === 'active')
+    if (
+      !committed &&
+      ((!enteredNative && retain.current()) ||
+        (current() && AppState.currentState === 'active'))
+    )
       submission.restore();
     presentation?.dispose(true);
     if (visible() && (controller.signal.aborted || !current())) setState({});

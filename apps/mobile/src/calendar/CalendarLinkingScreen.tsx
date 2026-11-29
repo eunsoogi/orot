@@ -7,27 +7,30 @@ import { ScrollView, View } from 'react-native';
 import type { AppointmentRepository } from '@orot/storage';
 import { t } from '../i18n';
 import { CalendarMonthView } from './CalendarMonthView';
-import { formatCalendarEventRange } from './dateTime';
 import { calendarQueryWindowFromCoverage } from './calendarMonth';
-import type { CalendarQueryWindow } from './calendarMonth';
+import { CalendarLinkingHeading } from './CalendarLinkingHeading';
 import { CalendarQuickActions } from './CalendarQuickActions';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { calendarStyles as styles } from './calendarStyles';
-import type { CalendarBridge } from './types';
+import type { CalendarBridge, CalendarRangeBridge } from './types';
 import { emptyCalendarAutoSyncState } from './calendarAutoSync';
 import type { CalendarAutoSyncState } from './calendarAutoSync';
 import { useCalendarLinking } from './useCalendarLinking';
-import { eventFromAppointment } from './calendarMonthEvents';
+import { CalendarSelectionSummary } from './CalendarSelectionSummary';
 import { CalendarRouteActions } from './CalendarRouteActions';
+import { ScheduleTimelineScene } from './ScheduleTimelineScene';
+import type { ScheduleTimelineCandidate } from './ScheduleNativeTimelineCalendar';
 import { useCalendarNavigationLeaveState } from './useCalendarNavigationLeaveState';
-
 interface CalendarLinkingScreenProps {
   scrollHeader?: ReactNode;
   repository: AppointmentRepository;
-  bridge: CalendarBridge;
+  bridge: CalendarBridge & Partial<CalendarRangeBridge>;
   calendarSync?: CalendarAutoSyncState;
   adaptiveScheduleLayout?: boolean;
   embeddedInHubScroll?: boolean;
+  flatSchedulePresentation?: boolean;
+  continuousSchedule?: boolean;
+  nativeTimelineCandidate?: ScheduleTimelineCandidate;
   heading?: string;
   onOpenAppointments?: () => void;
   onOpenMedicalAppointments?: () => void;
@@ -35,7 +38,6 @@ interface CalendarLinkingScreenProps {
   onBack?: () => void;
   onOpenRecording?: () => void;
 }
-
 export default function CalendarLinkingScreen({
   scrollHeader,
   repository,
@@ -43,6 +45,9 @@ export default function CalendarLinkingScreen({
   calendarSync = emptyCalendarAutoSyncState,
   adaptiveScheduleLayout = false,
   embeddedInHubScroll = false,
+  flatSchedulePresentation = false,
+  continuousSchedule = false,
+  nativeTimelineCandidate,
   heading = t('calendar.title'),
   onOpenAppointments,
   onOpenMedicalAppointments,
@@ -51,71 +56,31 @@ export default function CalendarLinkingScreen({
   onOpenRecording,
 }: CalendarLinkingScreenProps) {
   const navigationInset = useNavigationContentInset();
+  const viewportInset = { ...navigationInset, paddingBottom: 0 };
   const edge = useNavigationEdgeVerticalScroll({
     ownerWidth: adaptiveScheduleLayout && !embeddedInHubScroll ? undefined : 0,
     trailingPadding: 20,
   });
   const calendar = useCalendarLinking(repository, bridge, calendarSync);
-  const queryWindow: CalendarQueryWindow | null = calendarSync.query
-    ? calendarQueryWindowFromCoverage(calendarSync.query)
-    : null;
-  const selectedEventIdentifier =
-    calendar.selectedEvent?.calendarEventIdentifier ?? null;
+  const coverage = calendarSync.query;
+  const queryWindow = coverage && calendarQueryWindowFromCoverage(coverage);
   const lastNotice = useRef('');
   const hasUnsavedSelection = useCalendarNavigationLeaveState({
     saving: calendar.saving,
-    selectedEventIdentifier,
+    selectedEventIdentifier:
+      calendar.selectedEvent?.calendarEventIdentifier ?? null,
     notice: calendar.notice,
   });
-  const upcomingEvent = eventFromAppointment(calendar.nextVisitAppointment);
-  // The saved-appointment panel belongs only to Schedule; other linking flows keep their prior layout.
-  const selectionSummary = calendar.selectedEvent ? (
-    <View style={styles.card} testID="calendar-selection">
-      <Text>
-        {calendar.linkedAppointment
-          ? t('calendar.reconfirmPrompt')
-          : t('calendar.confirmPrompt')}
-      </Text>
-      <Text style={styles.eventTitle} testID="calendar-selected-event-title">
-        {calendar.selectedEvent.calendarEventSnapshot.title ||
-          t('calendar.eventNoTitle')}
-      </Text>
-      <Text>{formatCalendarEventRange(calendar.selectedEvent)}</Text>
-      <Button
-        disabled={calendar.saving}
-        onPress={calendar.confirmSelectedEvent}
-        testID="calendar-confirm-selected"
-        title={
-          calendar.saving
-            ? t('calendar.saving')
-            : t(
-                calendar.linkedAppointment
-                  ? 'calendar.reconfirm'
-                  : 'calendar.confirm',
-              )
-        }
-      />
-      <Button
-        disabled={calendar.saving}
-        onPress={calendar.clearSelection}
-        title={t('calendar.cancelSelection')}
-      />
-    </View>
-  ) : adaptiveScheduleLayout && upcomingEvent ? (
-    <View style={styles.card} testID="schedule-next-visit-summary">
-      <Text accessibilityRole="header">{t('calendar.nextVisit')}</Text>
-      <Text style={styles.eventTitle} testID="schedule-next-visit-title">
-        {upcomingEvent.calendarEventSnapshot.title ||
-          t('calendar.eventNoTitle')}
-      </Text>
-      <Text testID="schedule-next-visit-time">
-        {formatCalendarEventRange(upcomingEvent)}
-      </Text>
-    </View>
-  ) : null;
-
-  const calendarMonth = (
+  const selectionSummary = (
+    <CalendarSelectionSummary
+      calendar={calendar}
+      showNextVisit={adaptiveScheduleLayout && !continuousSchedule}
+      flat={flatSchedulePresentation}
+    />
+  );
+  const month = (
     <CalendarMonthView
+      flat={flatSchedulePresentation}
       appointmentsLoading={calendar.loadingAppointments}
       candidatesLoaded={calendar.hasLoadedCandidates}
       events={calendar.events}
@@ -128,31 +93,21 @@ export default function CalendarLinkingScreen({
     />
   );
   useEffect(() => {
-    // Candidate events stay local until confirmation persists them as appointments.
     if (
       calendar.notice === t('calendar.confirmed') &&
       lastNotice.current !== calendar.notice
-    ) {
+    )
       onAppointmentsChanged?.();
-    }
     lastNotice.current = calendar.notice;
   }, [calendar.notice, onAppointmentsChanged]);
-
-  const content = (
+  const headingAndStatus = (
     <>
-      <View style={styles.heading}>
-        <Text
-          accessibilityRole="header"
-          style={styles.title}
-          testID="calendar-title"
-        >
-          {heading}
-        </Text>
-        <Text style={styles.subtitle} testID="schedule-subtitle">
-          {t('schedule.subtitle')}
-        </Text>
-      </View>
+      <CalendarLinkingHeading
+        heading={heading}
+        flat={flatSchedulePresentation}
+      />
       <CalendarQuickActions
+        dock={flatSchedulePresentation}
         disabled={calendar.saving || hasUnsavedSelection}
         onOpenAppointments={onOpenAppointments}
         onOpenMedicalAppointments={onOpenMedicalAppointments}
@@ -191,16 +146,44 @@ export default function CalendarLinkingScreen({
           {calendar.error}
         </Text>
       ) : null}
-      {calendar.notice ? (
+      {calendar.notice && (
         <Text accessibilityLiveRegion="polite">{calendar.notice}</Text>
-      ) : null}
-
-      {adaptiveScheduleLayout ? (
-        // Keep selection in the hook while both sections share one measured region.
+      )}
+    </>
+  );
+  const content = (
+    <>
+      {!continuousSchedule && headingAndStatus}
+      {continuousSchedule ? (
+        <>
+          <ScheduleTimelineScene
+            nativeCandidate={nativeTimelineCandidate}
+            sync={calendarSync}
+            pinnedHeading={headingAndStatus}
+            access={calendar.access}
+            candidatesLoaded={
+              calendar.hasLoadedCandidates && !calendar.loadingAppointments
+            }
+            events={calendar.events}
+            linkedAppointment={calendar.nextVisitAppointment}
+            selectedEvent={calendar.selectedEvent}
+            selectionDisabled={calendar.saving}
+            selectEvent={calendar.selectEvent}
+            rangeBridge={bridge}
+            coverage={queryWindow}
+            trailingGutter={navigationInset.paddingRight ?? 20}
+          />
+          {calendar.selectedEvent && (
+            <View style={{ paddingBottom: navigationInset.paddingBottom }}>
+              {selectionSummary}
+            </View>
+          )}
+        </>
+      ) : adaptiveScheduleLayout ? (
         <AdaptiveColumns
           primary={
             <View style={styles.pageSections}>
-              {calendarMonth}
+              {month}
               {selectionSummary}
             </View>
           }
@@ -210,14 +193,36 @@ export default function CalendarLinkingScreen({
       ) : (
         <>
           {selectionSummary}
-          {calendarMonth}
+          {month}
         </>
       )}
     </>
   );
-  // The Records/Schedule hub owns the only vertical scroll and its safe inset.
+  if (continuousSchedule)
+    return (
+      <View
+        style={[
+          styles.screen,
+          styles.container,
+          styles.flatContainer,
+          viewportInset,
+        ]}
+        testID="schedule-continuous-route"
+      >
+        {content}
+      </View>
+    );
   if (embeddedInHubScroll)
-    return <View style={styles.container}>{content}</View>;
+    return (
+      <View
+        style={[
+          styles.container,
+          flatSchedulePresentation && styles.flatContainer,
+        ]}
+      >
+        {content}
+      </View>
+    );
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -230,9 +235,9 @@ export default function CalendarLinkingScreen({
         {...edge.indicatorProps}
         testID="calendar-screen"
       >
-        {scrollHeader ? (
+        {scrollHeader && (
           <View style={styles.scrollHeader}>{scrollHeader}</View>
-        ) : null}
+        )}
         {content}
       </ScrollView>
       <CalendarRouteActions

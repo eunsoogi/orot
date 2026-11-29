@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 /** Keeps the bridge identity and saved hash attached to the visible original. */
-test('loads the saved original by source ID and exposes usable zoom controls', async () => {
+test('loads the saved original by source ID as a full-bleed tappable preview', async () => {
   let resolveLoad: ((photo: StoredMedicalDocumentPhoto) => void) | undefined;
   const load = jest
     .spyOn(medicalDocumentNativeBridge, 'loadOriginalPhoto')
@@ -73,7 +73,7 @@ test('loads the saved original by source ID and exposes usable zoom controls', a
   expect(imageLoading.props.source.uri).toBe(
     `data:${syntheticPhoto.mimeType};base64,${syntheticPhoto.base64Data}`,
   );
-  expect(imageLoading.props.resizeMode).toBe('contain');
+  expect(imageLoading.props.resizeMode).toBe('cover');
   expect(load).toHaveBeenCalledWith(sourceId, contentHash);
 
   await act(async () => {
@@ -86,22 +86,19 @@ test('loads the saved original by source ID and exposes usable zoom controls', a
     screen.getByTestId('medical-document-source-original-image').props
       .accessibilityLabel,
   ).toBe('저장된 원본 사진');
+  expect(screen.queryByText('원본 사진')).toBeNull();
   expect(
-    screen.getByTestId('medical-document-source-original-zoom-view').props
-      .zoomScale,
-  ).toBe(1);
-
-  await fireEvent.press(
-    screen.getByTestId('medical-document-source-original-zoom-in'),
-  );
+    screen.queryByTestId('medical-document-source-original-zoom-in'),
+  ).toBeNull();
   expect(
-    screen.getByTestId('medical-document-source-original-zoom-view').props
-      .zoomScale,
-  ).toBe(1.5);
+    screen.queryByTestId('medical-document-source-original-zoom-reset'),
+  ).toBeNull();
   expect(
-    screen.getByTestId('medical-document-source-original-zoom-reset').props
-      .accessibilityValue,
-  ).toEqual({ text: '150%' });
+    screen.queryByTestId('medical-document-source-original-zoom-out'),
+  ).toBeNull();
+  expect(
+    screen.getByTestId('medical-document-photo-open-fullscreen'),
+  ).toHaveStyle({ width: '100%', height: 440 });
 });
 
 test.each(originalErrors)(

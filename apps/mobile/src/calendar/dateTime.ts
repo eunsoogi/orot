@@ -57,7 +57,21 @@ export function formatCalendarEventCompactRange(event: CalendarEvent): string {
   return `${startDate} ${formatTime(start, timeZone)}–${endDate !== startDate ? endDate + ' ' : ''}${formatTime(end, timeZone)}`;
 }
 
-export function formatCalendarEventRange(event: CalendarEvent): string {
+/** Start time in the event's source zone, including floating and all-day events. */
+export function formatCalendarEventStart(event: CalendarEvent): string {
+  const { start, timeZone } = eventDisplayTimes(event);
+  if (!Number.isFinite(start.getTime()))
+    return t('appointments.errors.invalidTime');
+  return event.calendarEventSnapshot.isAllDay
+    ? t('calendar.allDay')
+    : formatTime(start, timeZone);
+}
+
+/** The summary can omit the label without changing the source time conversion. */
+export function formatCalendarEventRange(
+  event: CalendarEvent,
+  options?: { hideTimeZoneLabel?: boolean },
+): string {
   const { start, end, timeZone } = eventDisplayTimes(event);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
     return t('appointments.errors.invalidTime');
@@ -73,9 +87,12 @@ export function formatCalendarEventRange(event: CalendarEvent): string {
   }
 
   const startDateTime = formatDateTime(start, timeZone);
-  const endTime = formatTime(end, timeZone);
+  const endTime =
+    formatDateInZone(start, timeZone) === formatDateInZone(end, timeZone)
+      ? formatTime(end, timeZone)
+      : formatDateTime(end, timeZone);
   const timeZoneLabel =
     event.calendarEventSnapshot.timeZoneIdentifier ??
     t('appointments.localTime');
-  return `${startDateTime}–${endTime} · ${timeZoneLabel}`;
+  return `${startDateTime}–${endTime}${options?.hideTimeZoneLabel ? '' : ` · ${timeZoneLabel}`}`;
 }

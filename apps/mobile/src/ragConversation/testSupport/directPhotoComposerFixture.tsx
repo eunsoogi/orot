@@ -15,19 +15,18 @@ import { ConversationSteeringComposer } from '../ConversationSteeringComposer';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
-import { Transcript } from './savedHistoryDisplayFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
-import { DirectPhotoPresentationScope } from '../DirectPhotoPresentationScope';
-
+import { directPhotoComposerFixtureSurface } from './DirectPhotoComposerFixtureSurface';
 export const onSendText = jest.fn();
 export const onPickOCR = jest.fn();
 const date = '2026-10-05T00:00:00.000Z';
-
 export async function directPhotoComposerFixture({
   supported = true,
+  externalBridge,
   hold = false,
   granted = true,
   holdGrant = false,
+  withWorkspace = false,
   beforeWrite,
   isEntryCurrent = () => true,
   ownsDraftRoute,
@@ -37,9 +36,11 @@ export async function directPhotoComposerFixture({
   photoAnswer = '합성 이미지 설명',
 }: {
   supported?: boolean;
+  externalBridge?: ChatGPTPlanNativeBridge;
   hold?: boolean;
   granted?: boolean;
   holdGrant?: boolean;
+  withWorkspace?: boolean;
   beforeWrite?: () => Promise<void>;
   isEntryCurrent?: () => boolean;
   ownsDraftRoute?: () => boolean;
@@ -73,8 +74,7 @@ export async function directPhotoComposerFixture({
       : undefined,
   );
   const memorySave = jest.fn(saveOrdinaryConversationMemoryNote);
-  const strict = jest.fn();
-  // Each store has its own local IDs; never share a retention registry between owners.
+  // Each store has its own local IDs; recreate the retention registry for each owner.
   const createOptions = (): NonNullable<
     Parameters<typeof createConversationSessions>[0]
   > => ({
@@ -88,8 +88,8 @@ export async function directPhotoComposerFixture({
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
       async () => storage,
     ),
-    restoreSession: strict,
-    restoreSessionPage: strict,
+    restoreSession: jest.fn(),
+    restoreSessionPage: jest.fn(),
     async writeDirectPhotoReply(...args) {
       await beforeWrite?.();
       await storage.writeDirectPhotoReply(...args);
@@ -102,7 +102,6 @@ export async function directPhotoComposerFixture({
   });
   const store = createConversationSessions(createOptions());
   await store.attachExisting('selected', 0, date);
-
   let listener: ((event: ChatGPTPlanNativeEvent) => void) | undefined;
   let invalidate: (() => void) | undefined;
   let invalidateGrant: (() => void) | undefined;
@@ -140,7 +139,7 @@ export async function directPhotoComposerFixture({
   const modelId = 'gpt-6.2-sol';
   const provider = createChatGPTPlanProvider({
     issuedClientID: 'synthetic-owner',
-    bridge,
+    bridge: externalBridge ?? bridge,
     model: {
       slug: modelId,
       displayName: 'Synthetic image model',
@@ -198,26 +197,27 @@ export async function directPhotoComposerFixture({
     const active = snapshot.sessions.find(
       item => item.id === snapshot.activeId,
     )!;
-    return (
-      <DirectPhotoPresentationScope
-        sessionId={active.id}
-        ownerKey={store.directPhotoDrafts}
-        available
-      >
-        <Transcript store={store} entryChoices={entryChoices} />
-        <ConversationSteeringComposer
-          store={store}
-          session={active}
-          isEntryCurrent={Object.assign(() => isEntryCurrent(), {
-            routeOwnsDraft: ownsDraftRoute,
-          })}
-          photo={{ status: 'empty', onSelect: onPickOCR, onRemove: jest.fn() }}
-          onSend={onSendText}
-          onCancel={jest.fn()}
-          onChangeText={text => store.setDraft(session().id, text)}
-        />
-      </DirectPhotoPresentationScope>
+    const composer = (
+      <ConversationSteeringComposer
+        store={store}
+        session={active}
+        isEntryCurrent={Object.assign(() => isEntryCurrent(), {
+          routeOwnsDraft: ownsDraftRoute,
+        })}
+        photo={{ status: 'empty', onSelect: onPickOCR, onRemove: jest.fn() }}
+        onSend={onSendText}
+        onCancel={jest.fn()}
+        onChangeText={text => store.setDraft(session().id, text)}
+      />
     );
+    return directPhotoComposerFixtureSurface({
+      store,
+      session: active,
+      composer,
+      entryChoices,
+      withWorkspace,
+      isEntryCurrent,
+    });
   }
   const renderView = () => <CurrentView />;
   return {
