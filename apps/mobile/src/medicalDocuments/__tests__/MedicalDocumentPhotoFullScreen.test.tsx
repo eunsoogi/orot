@@ -52,17 +52,14 @@ test('opens verified pixels full-screen and closes repeatedly without reimportin
   expect(modal.props.presentationStyle).toBe('fullScreen');
   expect(modal.props.supportedOrientations).toContain('landscape-left');
   const viewer = within(modal);
-  expect(
-    viewer.getByTestId('medical-document-source-original-image').props.source
-      .uri,
-  ).toBe('data:image/png;base64,c3ludGhldGlj');
-  await fireEvent.press(
-    viewer.getByTestId('medical-document-source-original-zoom-in'),
-  );
-  expect(
-    viewer.getByTestId('medical-document-source-original-zoom-view').props
-      .zoomScale,
-  ).toBe(1.5);
+  const image = viewer.getByTestId('medical-document-photo-fullscreen-image');
+  expect(image.props.source.uri).toBe('data:image/png;base64,c3ludGhldGlj');
+  expect(image.props.resizeMode).toBe('contain');
+  const zoom = viewer.getByTestId('medical-document-photo-fullscreen-zoom');
+  expect(zoom.props.minimumZoomScale).toBe(1);
+  expect(zoom.props.maximumZoomScale).toBe(4);
+  expect(zoom.props.bouncesZoom).toBe(true);
+  expect(zoom.props.contentInsetAdjustmentBehavior).toBe('never');
   await fireEvent.press(
     viewer.getByTestId('medical-document-photo-fullscreen-close'),
   );
@@ -71,10 +68,6 @@ test('opens verified pixels full-screen and closes repeatedly without reimportin
     screen.getByTestId('medical-document-photo-open-fullscreen'),
   );
   modal = screen.getByTestId('medical-document-photo-fullscreen');
-  expect(
-    within(modal).getByTestId('medical-document-source-original-zoom-view')
-      .props.zoomScale,
-  ).toBe(1);
   await fireEvent(modal, 'requestClose');
   expect(screen.queryByTestId('medical-document-photo-fullscreen')).toBeNull();
   expect(medicalDocumentNativeBridge.loadOriginalPhoto).toHaveBeenCalledTimes(
@@ -114,7 +107,7 @@ test('modal decode failure closes it and shows the existing recoverable error', 
   );
   const modal = await openPhoto();
   await fireEvent(
-    within(modal).getByTestId('medical-document-source-original-image'),
+    within(modal).getByTestId('medical-document-photo-fullscreen-image'),
     'error',
   );
   expect(screen.queryByTestId('medical-document-photo-fullscreen')).toBeNull();

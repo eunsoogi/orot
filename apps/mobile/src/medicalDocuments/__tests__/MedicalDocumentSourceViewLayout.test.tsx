@@ -174,7 +174,7 @@ test('keeps saved-photo inspection and accessible controls in measured narrow la
   const viewer = () =>
     screen.getByTestId('medical-document-source-original-photo');
 
-  await screen.findByTestId('medical-document-source-original-zoom-view');
+  await screen.findByTestId('medical-document-photo-open-fullscreen');
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor'),
     'geometryChange',
@@ -205,14 +205,17 @@ test('keeps saved-photo inspection and accessible controls in measured narrow la
   });
   expect(panelWidth()).toBeLessThanOrEqual(320);
   expect(viewer()).toBeTruthy();
-  for (const testID of [
-    'medical-document-source-original-zoom-out',
-    'medical-document-source-original-zoom-reset',
-    'medical-document-source-original-zoom-in',
-  ]) {
-    const control = screen.getByTestId(testID);
-    const style = StyleSheet.flatten(control.props.style);
-    expect(style?.minWidth).toBeGreaterThanOrEqual(44);
-    expect(style?.minHeight).toBeGreaterThanOrEqual(44);
-  }
+  await fireEvent(
+    screen.getByTestId('medical-document-source-original-image-loading'),
+    'load',
+  );
+  const photo = screen.getByTestId('medical-document-photo-open-fullscreen');
+  expect(photo).toHaveStyle({ width: '100%' });
+  await fireEvent.press(photo);
+  const close = screen.getByTestId('medical-document-photo-fullscreen-close');
+  expect(close).toHaveStyle({ minWidth: 44, minHeight: 44 });
+  await fireEvent.press(close);
+  expect(
+    screen.getByTestId('medical-document-source-original-image'),
+  ).toBeTruthy();
 });
