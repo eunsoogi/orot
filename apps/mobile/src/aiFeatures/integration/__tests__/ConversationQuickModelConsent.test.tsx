@@ -27,9 +27,9 @@ jest.mock('../featureServices', () => ({
 }));
 
 test.each([
-  ['conversation', 'on-device'],
+  ['overview', 'on-device'],
   ['settings', 'on-device'],
-  ['conversation', 'remote'],
+  ['overview', 'remote'],
   ['settings', 'remote'],
 ] as const)(
   'opens the same model settings from %s for %s',
@@ -76,7 +76,7 @@ test.each([
       const priorWeb = await f.reloaded.read('conversation', 'public-web');
       const view = await render(<App loadRecordings={async () => []} />);
       try {
-        const conversation = entry === 'conversation';
+        const conversation = entry === 'overview';
         const rootId = conversation
           ? 'rag-conversation-input'
           : 'settings-title';
@@ -107,8 +107,11 @@ test.each([
         await fireEvent.press(
           await view.findByTestId('navigation-tab-' + entry),
         );
-        if (conversation)
+        if (conversation) {
+          expect(view.getByTestId('overview-screen')).toBeVisible();
+          expect(view.queryByTestId('navigation-tab-conversation')).toBeNull();
           await fireEvent.changeText(await view.findByTestId(rootId), prompt);
+        }
         await open();
         const originalSettings = view.getByTestId('settings-provider-screen');
         await fireEvent.press(view.getByTestId('chatgpt-account-details'));
