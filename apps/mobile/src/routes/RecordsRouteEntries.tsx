@@ -12,6 +12,7 @@ import { styles } from './recordsRouteEntryStyles';
 interface RecordsRouteEntriesProps {
   readonly materialsActive?: boolean;
   readonly onOpenGeneratedReports?: () => void;
+  readonly onOpenImportedMedicalDocuments?: () => void;
   readonly onOpenSavedRecordings: () => void;
   readonly onOpenSchedule?: () => void;
   readonly onOpenHealthLibrary: () => void;
@@ -66,6 +67,7 @@ export function RecordsHeading({
 export function RecordsRouteEntries({
   materialsActive = true,
   onOpenGeneratedReports,
+  onOpenImportedMedicalDocuments,
   onOpenManualHistory,
   onOpenSavedRecordings,
   onOpenSchedule,
@@ -77,7 +79,7 @@ export function RecordsRouteEntries({
 }: RecordsRouteEntriesProps) {
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale > 1.4;
-  // Keep the approved five destinations in launcher order; the tint reinforces, never replaces, their names.
+  // Keep the approved destinations in launcher order; the tint reinforces, never replaces, their names.
   const items = [
     {
       icon: 'calendar',
@@ -121,6 +123,14 @@ export function RecordsRouteEntries({
       onPress: onOpenGeneratedReports,
       disabled: !materialsActive,
       testID: 'records-open-generated-reports',
+    },
+    {
+      icon: 'doc.text',
+      iconBackground: '#447d70',
+      title: t('medicalDocument.source.importedLibraryTitle'),
+      onPress: onOpenImportedMedicalDocuments,
+      disabled: !materialsActive || medicalDocumentDisabled,
+      testID: 'records-open-imported-medical-documents',
     },
   ];
   return (

@@ -42,6 +42,7 @@ function props(overrides: Partial<RecordsRouteProps> = {}): RecordsRouteProps {
     onOpenHealthLibrary: jest.fn(),
     onOpenManualHistory: jest.fn(),
     onOpenGeneratedReports: jest.fn(),
+    onOpenImportedMedicalDocuments: jest.fn(),
     documentImportService: {
       listDocuments: jest.fn().mockResolvedValue([]),
       getDocument: jest.fn().mockResolvedValue(null),
@@ -71,6 +72,7 @@ test('keeps one primary recording action and every existing Records destination'
     '가져온 건강 기록',
     '기억',
     '대화에서 생성한 자료',
+    '가져온 의료 문서',
   ];
   expect(
     within(mine)
@@ -94,6 +96,7 @@ test('keeps one primary recording action and every existing Records destination'
     'records-open-health-library',
     'records-open-memory',
     'records-open-generated-reports',
+    'records-open-imported-medical-documents',
   ]) {
     await fireEvent.press(screen.getByTestId(id));
   }
@@ -103,6 +106,7 @@ test('keeps one primary recording action and every existing Records destination'
   expect(routeProps.onOpenSavedRecordings).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenManualHistory).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenGeneratedReports).toHaveBeenCalledTimes(1);
+  expect(routeProps.onOpenImportedMedicalDocuments).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('records-open-manual-history')).toBeNull();
   expect(routeProps.onOpenHealthLibrary).toHaveBeenCalledTimes(1);
 });
