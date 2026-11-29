@@ -71,7 +71,7 @@ test('coalesces vertical pinch packets and uses the newest anchored frame until 
   const cancel = jest
     .spyOn(globalThis, 'cancelAnimationFrame')
     .mockImplementation(id => {
-      frames.delete(id);
+      if (typeof id === 'number') frames.delete(id);
     });
   const tick = () =>
     act(async () => {
