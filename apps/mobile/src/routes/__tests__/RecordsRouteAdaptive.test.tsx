@@ -57,7 +57,6 @@ function props(overrides: Partial<RecordsRouteProps> = {}): RecordsRouteProps {
 test('keeps one primary recording action and every existing Records destination', async () => {
   const routeProps = props();
   await render(<RecordsRoute {...routeProps} />);
-
   expect(screen.getAllByTestId('records-new-recording')).toHaveLength(1);
   const mine = screen.getByTestId('records-materials');
   const headings = screen.getAllByRole('header');
@@ -100,7 +99,6 @@ test('keeps one primary recording action and every existing Records destination'
   ]) {
     await fireEvent.press(screen.getByTestId(id));
   }
-
   expect(routeProps.onOpenSchedule).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenRecording).toHaveBeenCalledTimes(1);
   expect(routeProps.onOpenSavedRecordings).toHaveBeenCalledTimes(1);
@@ -146,7 +144,6 @@ test('shows the newest loaded sources and opens their existing saved-recordings 
   ];
   const routeProps = props({ recordings });
   await render(<RecordsRoute {...routeProps} />);
-
   expect(screen.getByText('최근 상담', { exact: true })).toBeTruthy();
   expect(screen.getByText('이전 상담', { exact: true })).toBeTruthy();
   expect(screen.getByText('세 번째 상담', { exact: true })).toBeTruthy();
@@ -203,7 +200,6 @@ test('groups actual recent recordings by local day and navigates from the comple
     ];
     const routeProps = props({ recordings });
     await render(<RecordsRoute {...routeProps} />);
-
     expect(screen.getByText('11월 2일 (오늘)')).toBeTruthy();
     expect(screen.getByText('11월 1일 (어제)')).toBeTruthy();
     expect(screen.getByText('오늘 상담', { exact: true })).toBeTruthy();
@@ -243,7 +239,6 @@ test('shows loading feedback while the existing recording summary request is pen
 test('offers the existing retry action when recording summaries fail to load', async () => {
   const routeProps = props({ recordingState: 'failed' });
   await render(<RecordsRoute {...routeProps} />);
-
   expect(screen.getByTestId('records-recent-sources-error')).toHaveTextContent(
     '녹음 목록을 불러오지 못했어요.',
   );
