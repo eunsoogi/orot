@@ -1,9 +1,8 @@
 import { useVisitPreparationAdapter } from './useVisitPreparationAdapter';
 import { useOwnedOverviewContent } from './useOwnedOverviewContent';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
-import { ResolveArchivedCitationContext } from '../../ragConversation/useArchivedCitationOpen';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
-import { DailyReportSourceResolverContext } from './DailyReportSourceLinks';
+import { ConversationSourcePresentationScopes } from './ConversationSourcePresentationScopes';
 import { DailyReportFlowScreen } from './DailyReportFlowScreen';
 import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
 import { ConversationReportTask } from './ConversationReportTask';
@@ -186,15 +185,12 @@ export function AiFeatureFlowScreen({
     />
   );
   const conversation = (
-    <DailyReportSourceResolverContext.Provider
-      value={services.dailyReportSources}
+    <ConversationSourcePresentationScopes
+      owner={isEntryCurrent}
+      services={services}
     >
-      <ResolveArchivedCitationContext.Provider
-        value={services.resolveArchivedCitation}
-      >
-        {conversationScreen}
-      </ResolveArchivedCitationContext.Provider>
-    </DailyReportSourceResolverContext.Provider>
+      {conversationScreen}
+    </ConversationSourcePresentationScopes>
   );
   if (intent !== null) return conversation;
 
