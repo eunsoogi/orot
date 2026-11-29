@@ -87,7 +87,7 @@ test('keeps the rail below actual active occlusion in a continuous region', () =
 });
 
 test.each([
-  { x: 525, y: 0, width: 144, height: 700 },
+  { x: 525, y: 0, width: 144, height: 760 },
   { x: 609, y: 82, width: 60, height: 835 },
 ])(
   'keeps bottom placement when active occlusion leaves no complete rail segment',
@@ -103,6 +103,21 @@ test.each([
     ).toBe('bottom');
   },
 );
+
+test('fits the shorter three-tab rail below a tall but incomplete occlusion', () => {
+  expect(
+    layout({
+      ...rotatedGeometry,
+      reservedRegions: [
+        rotatedGeometry.reservedRegions[0]!,
+        {
+          ...rotatedGeometry.reservedRegions[2]!,
+          frame: { x: 525, y: 0, width: 144, height: 700 },
+        },
+      ],
+    }),
+  ).toEqual(expect.objectContaining({ placement: 'right', railTopInset: 704 }));
+});
 
 // The content safe edge excludes the system lane; the custom bar can use it
 // below active indicators without carving that same lane out a second time.

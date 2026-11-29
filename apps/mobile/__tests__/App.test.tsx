@@ -101,7 +101,7 @@ test('keeps Home compact and groups calendar and appointment management under th
   expect(
     screen.getByTestId('navigation-tab-overview').props.accessibilityState,
   ).toEqual(expect.objectContaining({ selected: true }));
-  await waitFor(() => expect(loadAppointments).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(loadAppointments).toHaveBeenCalledTimes(1));
 
   await selectTab('records');
   await fireEvent.press(screen.getByTestId('records-open-schedule'));

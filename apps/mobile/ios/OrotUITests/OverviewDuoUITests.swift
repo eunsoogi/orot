@@ -23,7 +23,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         let page = UITestConditions.element(app, "overview-overview-sections")
         XCTAssertTrue(page.waitForAppearance())
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
-        let identifiers = ["overview-prepare-visit", "overview-metrics-edit"]
+        let identifiers = ["overview-artifact-visit-questions-create", "overview-metrics-edit"]
         // The section exists while the appointment and metric fixtures are still loading.
         for identifier in identifiers {
             XCTAssertTrue(UITestConditions.element(app, identifier).waitForAppearance(), identifier)
@@ -87,7 +87,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
     @MainActor
     private func verifyBottomClearance(_ app: XCUIApplication) throws {
         // The endpoint must represent populated content, not an earlier loading layout.
-        for identifier in ["overview-prepare-visit", "overview-metrics-edit"] {
+        for identifier in ["overview-artifact-visit-questions-create", "overview-metrics-edit"] {
             XCTAssertTrue(UITestConditions.element(app, identifier).waitForAppearance(), identifier)
         }
         let edit = UITestConditions.element(app, "overview-metrics-edit")
@@ -95,12 +95,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [metricsReady]), .completed)
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         if navigation.toolbar.frame.height <= navigation.toolbar.frame.width {
-            try NavigationUITestConditions.contentAboveBar(
-                app,
-                scrollID: "navigation-route-scroll",
-                contentID: "overview-recent-changes",
-                navigationID: "navigation-tab-overview",
-            )
+            try OverviewMetricGeometryConditions.verifyTrailingArtifactsAboveBar(app, navigation: navigation)
         }
     }
 
@@ -196,7 +191,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(navigation.control.isSelected)
         OverviewMetricGeometryConditions.verify(app, testCase: self)
         var previousY: CGFloat = -1
-        for identifier in ["overview-prepare-visit", "overview-metrics-edit"] {
+        for identifier in ["overview-artifact-visit-questions-create", "overview-metrics-edit"] {
             let action = UITestConditions.element(app, identifier)
             XCTAssertTrue(action.waitForAppearance())
             if identifier == "overview-metrics-edit" {
@@ -228,9 +223,14 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
                 UITestConditions.scrollToAndTap(UITestConditions.element(app, "overview-metric-selection-cancel"), in: editorScroll)
                 XCTAssertTrue(page.waitForAppearance())
             } else {
-                action.tap()
-                NavigationUITestConditions.route(app, markers: ["appointment-preparation"])
-                try NavigationUITestConditions.navigationAction(app, "navigation-back").control.tap()
+                // The inline Visit action can request inference. Reveal it, but test Back via read-only History.
+                XCTAssertNotNil(FormUITestConditions.reveal(action, in: app, scroll: homeScroll,
+                                                            towardTop: true, requireHittable: false, keyboardMayBeVisible: false))
+                let history = UITestConditions.element(app, "conversation-composer-history")
+                XCTAssertTrue(history.exists && history.isHittable)
+                history.tap()
+                NavigationUITestConditions.route(app, markers: ["conversation-history-page"])
+                try NavigationUITestConditions.tapNavigation(app, "navigation-back")
                 XCTAssertTrue(page.waitForAppearance())
                 XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
             }

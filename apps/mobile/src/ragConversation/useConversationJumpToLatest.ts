@@ -183,13 +183,23 @@ export function useConversationJumpToLatest(input: {
     )
       return;
     // Only follow streamed content while the reader remains near the bottom.
-    followsBottom.current = conversationIsNearLatest(
+    const nearLatest = conversationIsNearLatest(
       compact ? messageEnd.current : null,
       layoutMeasurement.height,
       composerInset,
       contentSize.height,
       contentOffset.y,
     );
+    // A source page sheet can remeasure the underlying viewport at a
+    // temporary bottom. That does not return follow ownership to the reader.
+    if (
+      changed &&
+      !userScrolling.current &&
+      !followsBottom.current &&
+      nearLatest
+    )
+      return;
+    followsBottom.current = nearLatest;
   };
   return {
     // A new session never inherits the old session's more-latest control.
