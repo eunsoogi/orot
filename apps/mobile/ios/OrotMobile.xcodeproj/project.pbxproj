@@ -267,6 +267,19 @@
 		A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000001 /* ConversationExecutionModule.swift */; };
 		8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */; };
 		4D7C10A0000000000000C001 /* OpenAIProviderPhotoTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D7C10A0000000000000C002 /* OpenAIProviderPhotoTerminal.swift */; };
+		AC24F0BD1190173A79F2C4EF /* ConversationPhotoDeviceSeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ED045DB4A92EF91EF8B5936 /* ConversationPhotoDeviceSeal.swift */; };
+		E13F9358580F610D642AC4CC /* ConversationPhotoMountedReviewOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDBFCAE6F5D6B53030E172CD /* ConversationPhotoMountedReviewOwner.swift */; };
+		7600B9BF2D758B30CFBA7304 /* ConversationPhotoSettingsDeviceMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF6A8A00B299D316C60DE26 /* ConversationPhotoSettingsDeviceMetadata.swift */; };
+		DDFAAEBF406179E1A639520F /* ConversationPhotoSettingsEnrollmentIssuer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5149D187B1CACE68B3C1280F /* ConversationPhotoSettingsEnrollmentIssuer.swift */; };
+		B202B91AE4135F68BCB1A3E4 /* OwnedSentPhotoAcknowledgment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470A288CC259C5539BC89C01 /* OwnedSentPhotoAcknowledgment.swift */; };
+		F8927448735BBE3BDBC127DF /* OwnedSentPhotoEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 621A5AC6B29897D8824D79B6 /* OwnedSentPhotoEnvelope.swift */; };
+		131D0CCD41F586B70FA9AC4E /* OwnedSentPhotoFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */; };
+		EBC8DFD89EB5F84533B78B87 /* OwnedSentPhotoGroupComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */; };
+		56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */; };
+		E4D8D3A3A03D8C2C3C461FAF /* OwnedSentPhotoPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */; };
+		1150C8197357FAF0D6F593BA /* OwnedSentPhotoProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */; };
+		AB438E9B127D7481CB3FC2D1 /* OwnedSentPhotoWorkerLease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487CBC808F97A20F1E18AF5B /* OwnedSentPhotoWorkerLease.swift */; };
+		08E22E6EA6429FFC7118F033 /* OwnedSentPhotoWriteReservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5746AA07356440DCE72D5A84 /* OwnedSentPhotoWriteReservation.swift */; };
 		A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000006 /* RecordsSnapshotSurface.swift */; };
 		A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000002 /* RecordsSnapshotShield.swift */; };
 		A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000003 /* ConversationContinuedProcessing.swift */; };
@@ -775,6 +788,19 @@
 		B7F000000000000000000001 /* ConversationExecutionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationExecutionModule.swift; path = OrotMobile/ConversationExecutionModule.swift; sourceTree = "<group>"; };
 		174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationNativeSceneOwnership.swift; path = OrotMobile/ConversationNativeSceneOwnership.swift; sourceTree = "<group>"; };
 		4D7C10A0000000000000C002 /* OpenAIProviderPhotoTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderPhotoTerminal.swift; path = OrotMobile/OpenAIProviderPhotoTerminal.swift; sourceTree = "<group>"; };
+		0ED045DB4A92EF91EF8B5936 /* ConversationPhotoDeviceSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoDeviceSeal.swift; path = OrotMobile/ConversationPhotoDeviceSeal.swift; sourceTree = "<group>"; };
+		CDBFCAE6F5D6B53030E172CD /* ConversationPhotoMountedReviewOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoMountedReviewOwner.swift; path = OrotMobile/ConversationPhotoMountedReviewOwner.swift; sourceTree = "<group>"; };
+		FCF6A8A00B299D316C60DE26 /* ConversationPhotoSettingsDeviceMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoSettingsDeviceMetadata.swift; path = OrotMobile/ConversationPhotoSettingsDeviceMetadata.swift; sourceTree = "<group>"; };
+		5149D187B1CACE68B3C1280F /* ConversationPhotoSettingsEnrollmentIssuer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoSettingsEnrollmentIssuer.swift; path = OrotMobile/ConversationPhotoSettingsEnrollmentIssuer.swift; sourceTree = "<group>"; };
+		470A288CC259C5539BC89C01 /* OwnedSentPhotoAcknowledgment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoAcknowledgment.swift; path = OrotMobile/OwnedSentPhotoAcknowledgment.swift; sourceTree = "<group>"; };
+		621A5AC6B29897D8824D79B6 /* OwnedSentPhotoEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoEnvelope.swift; path = OrotMobile/OwnedSentPhotoEnvelope.swift; sourceTree = "<group>"; };
+		9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoFiles.swift; path = OrotMobile/OwnedSentPhotoFiles.swift; sourceTree = "<group>"; };
+		3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoGroupComposition.swift; path = OrotMobile/OwnedSentPhotoGroupComposition.swift; sourceTree = "<group>"; };
+		79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoGroupWriter.swift; path = OrotMobile/OwnedSentPhotoGroupWriter.swift; sourceTree = "<group>"; };
+		266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoPayload.swift; path = OrotMobile/OwnedSentPhotoPayload.swift; sourceTree = "<group>"; };
+		FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoProtection.swift; path = OrotMobile/OwnedSentPhotoProtection.swift; sourceTree = "<group>"; };
+		487CBC808F97A20F1E18AF5B /* OwnedSentPhotoWorkerLease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoWorkerLease.swift; path = OrotMobile/OwnedSentPhotoWorkerLease.swift; sourceTree = "<group>"; };
+		5746AA07356440DCE72D5A84 /* OwnedSentPhotoWriteReservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoWriteReservation.swift; path = OrotMobile/OwnedSentPhotoWriteReservation.swift; sourceTree = "<group>"; };
 		A19740000000000000000006 /* RecordsSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotSurface.swift; path = OrotMobile/RecordsSnapshotSurface.swift; sourceTree = "<group>"; };
 		A19740000000000000000002 /* RecordsSnapshotShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotShield.swift; path = OrotMobile/RecordsSnapshotShield.swift; sourceTree = "<group>"; };
 		B7F000000000000000000003 /* ConversationContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationContinuedProcessing.swift; path = OrotMobile/ConversationContinuedProcessing.swift; sourceTree = "<group>"; };
@@ -1028,6 +1054,19 @@
 				B7F000000000000000000001 /* ConversationExecutionModule.swift */,
 				174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */,
 				4D7C10A0000000000000C002 /* OpenAIProviderPhotoTerminal.swift */,
+				0ED045DB4A92EF91EF8B5936 /* ConversationPhotoDeviceSeal.swift */,
+				CDBFCAE6F5D6B53030E172CD /* ConversationPhotoMountedReviewOwner.swift */,
+				FCF6A8A00B299D316C60DE26 /* ConversationPhotoSettingsDeviceMetadata.swift */,
+				5149D187B1CACE68B3C1280F /* ConversationPhotoSettingsEnrollmentIssuer.swift */,
+				470A288CC259C5539BC89C01 /* OwnedSentPhotoAcknowledgment.swift */,
+				621A5AC6B29897D8824D79B6 /* OwnedSentPhotoEnvelope.swift */,
+				9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */,
+				3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */,
+				79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */,
+				266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */,
+				FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */,
+				487CBC808F97A20F1E18AF5B /* OwnedSentPhotoWorkerLease.swift */,
+				5746AA07356440DCE72D5A84 /* OwnedSentPhotoWriteReservation.swift */,
 				A19740000000000000000006 /* RecordsSnapshotSurface.swift */,
 				A19740000000000000000002 /* RecordsSnapshotShield.swift */,
 				B7F000000000000000000003 /* ConversationContinuedProcessing.swift */,
@@ -1882,6 +1921,19 @@
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
 				8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */,
 				4D7C10A0000000000000C001 /* OpenAIProviderPhotoTerminal.swift in Sources */,
+				AC24F0BD1190173A79F2C4EF /* ConversationPhotoDeviceSeal.swift in Sources */,
+				E13F9358580F610D642AC4CC /* ConversationPhotoMountedReviewOwner.swift in Sources */,
+				7600B9BF2D758B30CFBA7304 /* ConversationPhotoSettingsDeviceMetadata.swift in Sources */,
+				DDFAAEBF406179E1A639520F /* ConversationPhotoSettingsEnrollmentIssuer.swift in Sources */,
+				B202B91AE4135F68BCB1A3E4 /* OwnedSentPhotoAcknowledgment.swift in Sources */,
+				F8927448735BBE3BDBC127DF /* OwnedSentPhotoEnvelope.swift in Sources */,
+				131D0CCD41F586B70FA9AC4E /* OwnedSentPhotoFiles.swift in Sources */,
+				EBC8DFD89EB5F84533B78B87 /* OwnedSentPhotoGroupComposition.swift in Sources */,
+				56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */,
+				E4D8D3A3A03D8C2C3C461FAF /* OwnedSentPhotoPayload.swift in Sources */,
+				1150C8197357FAF0D6F593BA /* OwnedSentPhotoProtection.swift in Sources */,
+				AB438E9B127D7481CB3FC2D1 /* OwnedSentPhotoWorkerLease.swift in Sources */,
+				08E22E6EA6429FFC7118F033 /* OwnedSentPhotoWriteReservation.swift in Sources */,
 				A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */,
 				A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */,
 				A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */,

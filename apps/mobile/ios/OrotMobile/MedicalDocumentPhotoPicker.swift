@@ -89,7 +89,7 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
     func present(
         from presenter: UIViewController,
         mode: Mode = .document,
-        localOriginal: OwnedPhotoAcceptedSourceBinding.Selection? = nil,
+        localOriginal: OpenAIProviderPhotoTerminal.OriginalSource? = nil,
         completion: @escaping (Result<[String: Any]?, Error>) -> Void,
     ) {
         guard let id = requests.start({ [weak self] result in
@@ -107,7 +107,7 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
                 completion(.success(selected))
                 return
             }
-            localOriginal?.retire()
+            localOriginal?.selection.retire()
             completion(result)
         }) else {
             completion(.failure(MedicalDocumentExtractionFailure.unsupportedDocument))
@@ -135,12 +135,12 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
     }
 
     private static func captureLocalOriginal(
-        _ value: [String: Any], owner: OwnedPhotoAcceptedSourceBinding.Selection,
+        _ value: [String: Any], owner: OpenAIProviderPhotoTerminal.OriginalSource,
     ) -> [String]? {
         let encoded = (value["jpegBase64"] as? String).map { [$0] } ?? (value["jpegBase64s"] as? [String])
         guard let encoded else { return nil }
         let normalized = encoded.compactMap { Data(base64Encoded: $0) }
-        guard normalized.count == encoded.count, let tokens = owner.capture(normalized) else { return nil }
+        guard normalized.count == encoded.count, owner.authorityCurrent(), let tokens = owner.selection.capture(normalized) else { return nil }
         OpenAIProviderPhotoTerminal.retainPickSelection(owner)
         return tokens.map { $0.uuidString.lowercased() }
     }

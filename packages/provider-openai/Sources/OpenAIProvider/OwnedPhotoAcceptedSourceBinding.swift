@@ -80,7 +80,7 @@ public final class OwnedPhotoAcceptedSourceBinding {
                   current(), let originalBinding = owner.bindOriginal(), current()
             else { return nil }
             return OwnedPhotoAcceptedSourceBinding(
-                identity: ByteIdentity(reply: reply, order: selected),
+                identity: ByteIdentity(reply: reply, order: selected, original: originalBinding),
                 owner: owner, enrollment: enrollment, originalBinding: originalBinding,
                 current: { [weak self] in self?.current() == true },
             )
@@ -103,6 +103,7 @@ public final class OwnedPhotoAcceptedSourceBinding {
     public struct ByteIdentity: Sendable {
         public let reply: String
         fileprivate let order: [SHA256.Digest]
+        let original: UUID
 
         public func matchesBorrowedBytes(_ images: [Data]) -> Bool {
             images.count == order.count && validGroup(images) &&
@@ -116,6 +117,7 @@ public final class OwnedPhotoAcceptedSourceBinding {
     private let originalBinding: UUID
     private let current: () -> Bool
     private var pending = true
+    private var staged = false
 
     private init(
         identity: ByteIdentity,
@@ -129,6 +131,19 @@ public final class OwnedPhotoAcceptedSourceBinding {
         self.enrollment = enrollment
         self.originalBinding = originalBinding
         self.current = current
+    }
+
+    /// Capture only independently bound stock decoder bytes. No copy is made
+    /// in the ordinary route, where no enrolled protected writer is installed.
+    public func stageDecoded(_ request: ChatGPTResponsesRequest, expires: UInt64) -> DecodedPhotoCustody? {
+        dispatchPrecondition(condition: .onQueue(.main))
+        guard pending, !staged, current(), DispatchTime.now().uptimeNanoseconds < expires,
+              let images = Self.inputImages(request), identity.matchesBorrowedBytes(images), current()
+        else { return nil }
+        staged = true
+        // Bound the optional byte copy, not the original request or caption.
+        let absoluteLimit = (DispatchTime.now() + .seconds(300)).uptimeNanoseconds
+        return DecodedPhotoCustody(images, identity: identity, expires: min(expires, absoluteLimit))
     }
 
     public func accept(_ delivery: PhotoTerminalReceiptGate.Delivery) -> ByteIdentity? {

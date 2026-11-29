@@ -110,6 +110,74 @@ final class OwnedPhotoAcceptedSourceBindingTests: XCTestCase {
         XCTAssertNil(selection().capture(Array(repeating: originalJPEG, count: 4)))
     }
 
+    func testCustodyCallsTrustedWriterOnceWithExactDecodedBytesAndErasesAccessOnRetirement() throws {
+        let photos = try [jpeg(40), jpeg(130)]
+        let (custody, identity) = try decodedCustody(photos)
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: path, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: path) }
+        custody.writeOnce(identity) { exact, images, current in
+            XCTAssertTrue(current())
+            XCTAssertEqual(exact.reply, identity.reply)
+            let normalized = images.map { Data($0) }
+            XCTAssertTrue(exact.matchesBorrowedBytes(normalized))
+            for (ordinal, data) in normalized.enumerated() {
+                XCTAssertTrue(current())
+                do {
+                    try data.write(to: path.appendingPathComponent(String(ordinal)), options: .withoutOverwriting)
+                } catch {
+                    XCTFail("Synthetic protected writer fixture could not create its file")
+                }
+            }
+        }
+        custody.writeOnce(identity) { _, _, _ in XCTFail("Replay reached the file writer") }
+        let read = try photos.indices.map { try Data(contentsOf: path.appendingPathComponent(String($0))) }
+        XCTAssertEqual(read, photos)
+
+        let (retired, beforeStop) = try decodedCustody(photos)
+        retired.retire()
+        retired.writeOnce(beforeStop) { _, _, _ in XCTFail("Retired bytes reached the file writer") }
+    }
+
+    func testRetirementDoesNotBlockOnInFlightWriterAndRevokesCommitBeforeBorrowReturns() throws {
+        let (custody, identity) = try decodedCustody([jpeg(45)])
+        let entered = DispatchSemaphore(value: 0), retired = DispatchSemaphore(value: 0)
+        let finished = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            custody.writeOnce(identity) { _, bytes, current in
+                XCTAssertTrue(current())
+                XCTAssertEqual(bytes.count, 1)
+                entered.signal()
+                XCTAssertEqual(retired.wait(timeout: .now() + 2), .success)
+                XCTAssertFalse(current())
+            }
+            finished.signal()
+        }
+        XCTAssertEqual(entered.wait(timeout: .now() + 2), .success)
+        custody.retire()
+        retired.signal()
+        XCTAssertEqual(finished.wait(timeout: .now() + 2), .success)
+        custody.writeOnce(identity) { _, _, _ in XCTFail("Retired custody revived") }
+    }
+
+    private func decodedCustody(_ photos: [Data]) throws -> (DecodedPhotoCustody, OwnedPhotoAcceptedSourceBinding.ByteIdentity) {
+        let source = selection()
+        let tokens = try XCTUnwrap(source.capture(photos))
+        let owner = PhotoTerminalReceiptGate.Owner { true }, emitter = NSObject()
+        let request = try decode(photos)
+        let gate = PhotoTerminalReceiptGate()
+        XCTAssertTrue(gate.bind(request: reply, account: account, emitter: emitter, owner: owner))
+        let binding = try XCTUnwrap(source.bind(tokens: tokens, request: request, reply: reply, account: account, owner: owner))
+        XCTAssertNil(binding.stageDecoded(request, expires: 0))
+        let deadline = DispatchTime.now().uptimeNanoseconds + 3_000_000_000
+        let staged = try XCTUnwrap(binding.stageDecoded(request, expires: deadline))
+        XCTAssertNil(binding.stageDecoded(request, expires: deadline))
+        let receipt = try XCTUnwrap(gate.offer(request: reply, emitter: emitter, owner: owner))
+        let delivery = try XCTUnwrap(gate.consumeDelivery(request: reply, receipt: receipt, emitter: emitter))
+        let identity = try XCTUnwrap(binding.accept(delivery))
+        return (staged, identity)
+    }
+
     private func selection(current: @escaping () -> Bool = { true }) -> OwnedPhotoAcceptedSourceBinding.Selection {
         .init(enrollment: .init(account: account, model: model, current: current), routeCurrent: { true })
     }
