@@ -1,3 +1,7 @@
+import {
+  readSummarySchemaCookie,
+  summaryRetentionPreparation,
+} from './summaryRetentionPreparation';
 import { removeOrphanSummaries } from './summaryOrphanMaintenance';
 import { readSavedSummaryStatus } from './savedSummaryReadStatus';
 import {
@@ -45,14 +49,10 @@ function assertSummaryNotCancelled(signal?: AbortSignal) {
 export function createSymptomSummaryStorage(
   database: SqlDatabase,
 ): SymptomSummaryStorage & { prepareRetentionGuards(): Promise<void> } {
-  let ready: Promise<void> | undefined;
   const manualHistory = createManualHistoryRepository(database);
-  const ensure = () =>
-    (ready ??= setup().catch(error => {
-      ready = undefined;
-      throw error;
-    }));
-  async function setup() {
+  const ensure = summaryRetentionPreparation(database, setup);
+  async function setup(captureCookie: boolean) {
+    let cookie: Awaited<ReturnType<typeof readSummarySchemaCookie>>;
     // Atomic period revalidation may sort private values even when the reader adapter was not opened first.
     await database.execute('PRAGMA temp_store = MEMORY');
     await database.transaction(async tx => {
@@ -125,7 +125,9 @@ export function createSymptomSummaryStorage(
       };
       await removeOrphanSummaries(tx, sourceTables);
       await setupLegacySummaryPeriodQuarantine(tx);
+      if (captureCookie) cookie = await readSummarySchemaCookie(tx);
     });
+    return cookie;
   }
   return {
     // Dependent writes need schema and lifecycle guards, not a browse page.
