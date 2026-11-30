@@ -1,4 +1,9 @@
 import {
+  overviewWorkoutDurationLocator as durationLocator,
+  restoreOverviewWorkoutDurationEvidence as restoreDuration,
+  validOverviewWorkoutDurationSource as validDuration,
+} from './overviewWorkoutDurationEvidence';
+import {
   overviewSleepEpisodeLocator as sleepLocator,
   restoreOverviewSleepEpisodeEvidence as restoreSleep,
   validOverviewSleepEpisodeSource as validSleep,
@@ -29,11 +34,13 @@ export function overviewStepLocator(value: unknown) {
     dailyLocator(value) ||
     comparisonLocator(value) ||
     bodyLocator(value) ||
-    sleepLocator(value)
+    sleepLocator(value) ||
+    durationLocator(value)
   );
 }
 
 export function validOverviewStepSource(source: SavedRecordSummarySource) {
+  if (durationLocator(source.reference.locator)) return validDuration(source);
   if (sleepLocator(source.reference.locator)) return validSleep(source);
   if (bodyLocator(source.reference.locator)) return validBody(source);
   return comparisonLocator(source.reference.locator)
@@ -47,6 +54,13 @@ export function restoreOverviewStepEvidence(
   data: AiFeatureLocalData,
   signal: AbortSignal,
 ) {
+  if (durationLocator(source.reference.locator))
+    return restoreDuration(
+      source,
+      registry,
+      data.restoreOverviewWorkoutDurationSource,
+      signal,
+    );
   if (sleepLocator(source.reference.locator))
     return restoreSleep(
       source,

@@ -1,4 +1,8 @@
 import {
+  overviewWorkoutDurationContent,
+  registerOverviewWorkoutDurationEvidence,
+} from '../aiFeatures/integration/overviewWorkoutDurationEvidence';
+import {
   overviewSleepEpisodeContent,
   registerOverviewSleepEpisodeEvidence,
 } from '../aiFeatures/integration/overviewSleepEpisodeEvidence';
@@ -21,6 +25,7 @@ const view = 'overview_steps';
 const comparisonView = 'overview_steps_comparison';
 const bodyView = 'overview_body_mass';
 const sleepView = 'overview_sleep_episode';
+const durationView = 'overview_workout_duration';
 
 export function withOverviewStepView(
   base: EvidenceSearchTool,
@@ -33,6 +38,7 @@ export function withOverviewStepView(
   const comparison = data.readOverviewStepChangeSource;
   const bodyMass = data.readOverviewBodyMassSource;
   const sleep = data.readOverviewSleepEpisodeSource;
+  const duration = data.readOverviewWorkoutDurationSource;
   const { properties } = base.inputSchema;
   if (
     base.id !== 'local-personal-records' ||
@@ -61,7 +67,8 @@ export function withOverviewStepView(
       (value.view !== view &&
         !(comparison && value.view === comparisonView) &&
         !(bodyMass && value.view === bodyView) &&
-        !(sleep && value.view === sleepView))
+        !(sleep && value.view === sleepView) &&
+        !(duration && value.view === durationView))
     )
       return base.parseInput(value);
     if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
@@ -81,6 +88,9 @@ export function withOverviewStepView(
         : '') +
       (sleep
         ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
+        : '') +
+      (duration
+        ? ' Use view=overview_workout_duration for the latest configured Workouts headline, the selected sensor’s complete admitted local-day duration. No generic workout history or fallback.'
         : ''),
     inputSchema: {
       ...base.inputSchema,
@@ -94,6 +104,7 @@ export function withOverviewStepView(
             ...(comparison ? [comparisonView] : []),
             ...(bodyMass ? [bodyView] : []),
             ...(sleep ? [sleepView] : []),
+            ...(duration ? [durationView] : []),
           ],
         },
       },
@@ -103,10 +114,12 @@ export function withOverviewStepView(
       const comparing = request.input.view === comparisonView;
       const readingBodyMass = request.input.view === bodyView;
       const readingSleep = request.input.view === sleepView;
+      const readingDuration = request.input.view === durationView;
       if (
         !comparing &&
         !readingBodyMass &&
         !readingSleep &&
+        !readingDuration &&
         request.input.view !== view
       )
         return base.search(request);
@@ -130,7 +143,9 @@ export function withOverviewStepView(
                       ? 'overview_body_mass_unavailable'
                       : readingSleep
                         ? 'overview_sleep_episode_unavailable'
-                        : 'overview_steps_unavailable',
+                        : readingDuration
+                          ? 'overview_workout_duration_unavailable'
+                          : 'overview_steps_unavailable',
                 ],
             truncated: false,
             resultLimit: request.resultLimit,
@@ -151,6 +166,15 @@ export function withOverviewStepView(
         request.maxPayloadBytes < 2048
       )
         return batch([]);
+      if (readingDuration) {
+        const result = await duration?.(request.signal, current);
+        return result &&
+          current() &&
+          jsonByteLength(overviewWorkoutDurationContent(result)) <=
+            request.maxPayloadBytes - 1024
+          ? batch([registerOverviewWorkoutDurationEvidence(registry, result)])
+          : batch([]);
+      }
       if (readingSleep) {
         const result = await sleep?.(request.signal, current);
         return result &&
