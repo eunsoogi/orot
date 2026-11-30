@@ -1,5 +1,7 @@
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
+  // Exercise Settings persistence across app relaunches on a fresh owned Simulator.
+  'OrotUITests/RootNavigationUITests/testDisplayModeExplicitChoicesSurviveColdRelaunch',
   // Starts a clean Simulator app with synthetic appearance and never submits the draft.
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewComposerKeepsDraftAcrossTabsAndOpensDedicatedHistory',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
