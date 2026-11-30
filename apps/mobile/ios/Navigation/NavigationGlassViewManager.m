@@ -3,6 +3,7 @@
 #import <React/RCTView.h>
 #import <React/UIView+React.h>
 #import <UIKit/UIKit.h>
+#import "MaterialSwipeTableGeometry.h"
 #import "SharedTrailingSwipe.h"
 
 // React retains the actual row and its accessibility children. The one-row
@@ -30,8 +31,7 @@
         _table.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
         _table.directionalLayoutMargins = NSDirectionalEdgeInsetsZero;
         _table.sectionHeaderTopPadding = 0;
-        _table.sectionHeaderHeight = 0;
-        _table.sectionFooterHeight = 0;
+        OrotRemoveMaterialSwipeSectionSpacing(_table);
         _cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
                                        reuseIdentifier:nil];
         _cell.backgroundColor = UIColor.clearColor;

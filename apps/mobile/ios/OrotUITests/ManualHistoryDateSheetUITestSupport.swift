@@ -15,10 +15,20 @@ enum ManualHistorySwipeUITestSupport {
         XCTAssertTrue(UITestConditions.exists(row), app.debugDescription)
         FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(row.isHittable)
-        let delete = app.buttons["기록 삭제"].firstMatch
-        revealAndReverse(row, action: delete, in: app)
+        let table = app.tables.containing(.button, identifier: row.identifier).firstMatch
+        XCTAssertTrue(table.exists && table.frame.insetBy(dx: -1, dy: -1).contains(row.frame), app.debugDescription)
+        // The detail screen has its own Remove button with the same spoken name.
+        let delete = app.buttons.matching(NSPredicate(
+            format: "label == %@ AND identifier != %@", "기록 삭제", "manual-history-delete",
+        )).firstMatch
+        let verifyList = {
+            XCTAssertTrue(UITestConditions.element(app, "saved-memory-browser").exists, app.debugDescription)
+            XCTAssertFalse(UITestConditions.element(app, "saved-memory-detail").exists, app.debugDescription)
+        }
+        revealAndReverse(row, action: delete, in: app, afterDrag: verifyList)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         drag(row, from: 0.95, to: 0.05)
+        verifyList()
         XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
         XCTAssertTrue(row.exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -29,6 +39,7 @@ enum ManualHistorySwipeUITestSupport {
         confirmation.buttons["취소"].tap()
         XCTAssertTrue(UITestConditions.exists(row))
         drag(row, from: 0.9, to: 0.55)
+        verifyList()
         XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
         delete.tap()
         XCTAssertTrue(UITestConditions.exists(confirmation))
@@ -59,11 +70,15 @@ enum ManualHistorySwipeUITestSupport {
     }
 
     /// These are separate touches; continuous in-drag reversal still requires native evidence.
-    private static func revealAndReverse(_ row: XCUIElement, action: XCUIElement, in app: XCUIApplication) {
+    private static func revealAndReverse(
+        _ row: XCUIElement, action: XCUIElement, in app: XCUIApplication, afterDrag: () -> Void = {},
+    ) {
         drag(row, from: 0.9, to: 0.55)
+        afterDrag()
         XCTAssertTrue(UITestConditions.exists(action) && action.isHittable, app.debugDescription)
         XCTAssertTrue(row.exists)
         drag(row, from: 0.3, to: 0.8)
+        afterDrag()
         XCTAssertFalse(action.isHittable)
         XCTAssertTrue(row.exists)
     }
