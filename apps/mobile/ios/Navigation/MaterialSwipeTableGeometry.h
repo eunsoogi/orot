@@ -2,11 +2,25 @@
 
 #import <UIKit/UIKit.h>
 
-/// The React host measures just the row. A grouped table uses its system spacing
-/// for zero section heights, which moves the cell below that fixed viewport.
-NS_INLINE void OrotRemoveMaterialSwipeSectionSpacing(UITableView *table) {
+/// The React host supplies the full height of this single row before UIKit lays it out.
+NS_INLINE void OrotUseMeasuredMaterialSwipeRow(UITableView *table) {
+    table.estimatedRowHeight = 0;
     table.estimatedSectionHeaderHeight = 0;
     table.estimatedSectionFooterHeight = 0;
-    table.sectionHeaderHeight = CGFLOAT_MIN;
-    table.sectionFooterHeight = CGFLOAT_MIN;
+}
+
+/// Keep the grouped action presentation while fitting the actual row into the
+/// row-sized host. UIKit can reserve table chrome even without a section title.
+NS_INLINE void OrotLayoutMaterialSwipeTable(UITableView *table, CGRect viewport) {
+    table.frame = viewport;
+    table.rowHeight = CGRectGetHeight(viewport);
+    if (CGRectIsEmpty(viewport))
+        return;
+    [table layoutIfNeeded];
+    NSIndexPath *firstRow = [NSIndexPath indexPathForRow:0 inSection:0];
+    CGRect row = [table rectForRowAtIndexPath:firstRow];
+    if (!CGRectIsEmpty(row) && CGRectGetMinY(row) != CGRectGetMinY(table.bounds))
+        [table scrollToRowAtIndexPath:firstRow
+                     atScrollPosition:UITableViewScrollPositionTop
+                             animated:NO];
 }

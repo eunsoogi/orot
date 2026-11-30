@@ -31,7 +31,7 @@
         _table.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
         _table.directionalLayoutMargins = NSDirectionalEdgeInsetsZero;
         _table.sectionHeaderTopPadding = 0;
-        OrotRemoveMaterialSwipeSectionSpacing(_table);
+        OrotUseMeasuredMaterialSwipeRow(_table);
         _cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
                                        reuseIdentifier:nil];
         _cell.backgroundColor = UIColor.clearColor;
@@ -52,8 +52,7 @@
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    self.table.frame = self.bounds;
-    self.table.rowHeight = CGRectGetHeight(self.bounds);
+    OrotLayoutMaterialSwipeTable(self.table, self.bounds);
 }
 
 - (void)setMaterialDisabled:(BOOL)materialDisabled {
