@@ -34,7 +34,7 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
         app.launch()
         guard app.staticTexts["settings-title"].waitForExistence(timeout: 15) else { throw unavailable("Settings root") }
         let health = app.buttons["settings-open-health-data"]
-        guard health.exists && health.isHittable else { throw unavailable("Health Data action") }
+        guard health.exists, health.isHittable else { throw unavailable("Health Data action") }
         health.tap()
         guard app.staticTexts["health-data-title"].waitForExistence(timeout: 10) else { throw unavailable("Health Data child") }
         let page = UITestConditions.element(app, "health-data-scroll")
@@ -50,7 +50,7 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
               appearance.command == "dark", appearance.applicationScheme == "dark", appearance.windowStyle == 2
         else { throw unavailable("dark appearance in the Health Data window and React") }
         let startCapture = app.buttons["health-scroll-capture-start"]
-        guard startCapture.exists && startCapture.isHittable else { throw unavailable("capture start") }
+        guard startCapture.exists, startCapture.isHittable else { throw unavailable("capture start") }
         startCapture.tap()
         let result = app.staticTexts["health-scroll-capture-result"]
         let recording = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "recording"), object: result)
@@ -59,7 +59,7 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
         let end = page.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.25))
         start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
         let stopCapture = app.buttons["health-scroll-capture-stop"]
-        guard stopCapture.exists && stopCapture.isHittable else { throw unavailable("capture stop") }
+        guard stopCapture.exists, stopCapture.isHittable else { throw unavailable("capture stop") }
         stopCapture.tap()
         let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "frames="), object: result)
         guard XCTWaiter.wait(for: [finished], timeout: 10) == .completed else { throw unavailable("capture result") }
@@ -81,11 +81,11 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
     @MainActor
     private func expandScene(_ app: XCUIApplication, page: XCUIElement, session: String) throws {
         let control = UITestConditions.element(app, "rotation-transition-request")
-        guard control.exists && control.isHittable,
+        guard control.exists, control.isHittable,
               let window = FormWindowOwnership.resolve(app, scroll: page, target: control, reportFailure: false) else { throw unavailable("rotation control and owner") }
         let initial = window.frame
         func command(_ mode: String) throws -> [String: Any] {
-            guard control.exists && control.isHittable else { throw unavailable("rotation control: \(mode)") }
+            guard control.exists, control.isHittable else { throw unavailable("rotation control: \(mode)") }
             control.tap()
             var receipt: [String: Any] = [:]
             let updated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

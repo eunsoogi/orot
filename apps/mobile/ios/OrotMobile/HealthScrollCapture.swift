@@ -1,6 +1,6 @@
 #if OROT_TESTS
-    import UIKit
     import React
+    import UIKit
 
     /// Samples the real window only while the identified native scroll view is being dragged.
     final class HealthScrollCapture: NSObject {
@@ -61,11 +61,12 @@
             let overflow = records.first.map { ($0["contentHeight"] as? CGFloat ?? 0) - ($0["viewportHeight"] as? CGFloat ?? 0) } ?? 0
             let dark = !records.isEmpty && records.allSatisfy {
                 $0["windowStyle"] as? Int == UIUserInterfaceStyle.dark.rawValue &&
-                $0["scrollStyle"] as? Int == UIUserInterfaceStyle.dark.rawValue
+                    $0["scrollStyle"] as? Int == UIUserInterfaceStyle.dark.rawValue
             }
             return "frames=\(records.count);delta=\(range);overflow=\(overflow);appearance=\(dark ? "dark" : "unverified");directory=\(directory.lastPathComponent)"
         }
     }
+
     extension OrotTestControl {
         /// This opt-in witness records only the synthetic Health Data test route.
         @objc(startHealthScrollCapture:rejecter:)
@@ -79,10 +80,9 @@
         @objc(stopHealthScrollCapture:rejecter:)
         func stopHealthScrollCapture(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
             DispatchQueue.main.async {
-                do { resolve(try HealthScrollCapture.shared.stop()) }
+                do { try resolve(HealthScrollCapture.shared.stop()) }
                 catch { reject("capture_stop", error.localizedDescription, error) }
             }
         }
-
     }
 #endif
