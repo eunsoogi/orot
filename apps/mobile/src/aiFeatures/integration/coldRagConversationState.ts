@@ -35,12 +35,28 @@ export async function captureColdRagConversationState(input: {
         typeof locator === 'object' &&
         !Array.isArray(locator) &&
         'view' in locator &&
-        (locator.view === 'prepared_visit_questions' ||
-          locator.view === 'overview_daily_report'),
+        locator.view === 'prepared_visit_questions',
     )
   )
     throw new Error(
-      'The live artifact view requires a fresh protected lookup.',
+      'The live prepared review requires a fresh protected lookup.',
+    );
+  if (
+    registry.entries.some(({ original }) => {
+      const locator = original.locator;
+      return (
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'kind' in locator &&
+        (locator.kind === 'live_next_appointment' ||
+          locator.kind === 'overview_steps' ||
+          ('view' in locator && locator.view === 'overview_daily_report'))
+      );
+    })
+  )
+    throw new Error(
+      'The selected Overview result requires a fresh protected lookup.',
     );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
