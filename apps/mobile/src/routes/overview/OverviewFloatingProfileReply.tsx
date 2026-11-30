@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Polygon } from 'react-native-svg';
 import { AppText } from '../../layout/AppText';
 import { ConversationBubbleBody } from '../../ragConversation/ConversationMessageBubbles';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
@@ -40,7 +41,14 @@ export function OverviewFloatingProfileReply({
         importantForAccessibility="no-hide-descendants"
         style={styles.tail}
         testID="overview-assistant-reply-tail"
-      />
+      >
+        <Svg width={replyTailWidth} height={replyTailHeight}>
+          <Polygon
+            points="0,8 8,0 16,8"
+            fill={conversationStyles.assistantBody.backgroundColor}
+          />
+        </Svg>
+      </View>
       {bodyViewport === undefined ? (
         body
       ) : (
@@ -62,22 +70,18 @@ export function OverviewFloatingProfileReply({
 
 const replyMargin = 4;
 const replyTailHeight = 8;
+const replyTailWidth = 16;
 export const overviewReplyChrome = replyMargin + replyTailHeight;
 
 const styles = StyleSheet.create({
   // Leave breathing room after the measured profile, including wrapped names.
   reply: { maxWidth: '85%', alignItems: 'stretch', marginTop: replyMargin },
   boundedScroll: { flexGrow: 0 },
-  // A symmetric upward triangle points to the centered profile in either locale.
+  // The complete symmetric path has real layout bounds; its tip is the top
+  // of this box rather than paint from a zero-height border.
   tail: {
     alignSelf: 'center',
-    width: 0,
-    height: 0,
-    borderLeftWidth: 8,
-    borderRightWidth: 8,
-    borderBottomWidth: replyTailHeight,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: conversationStyles.assistantBody.backgroundColor,
+    width: replyTailWidth,
+    height: replyTailHeight,
   },
 });
