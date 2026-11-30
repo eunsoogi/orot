@@ -46,7 +46,7 @@ export function OverviewFloatingProfileReply({
       ) : (
         <ScrollView
           testID="overview-profile-reply-scroll"
-          style={{ maxHeight: bodyViewport, flexGrow: 0 }}
+          style={[styles.boundedScroll, { maxHeight: bodyViewport }]}
           scrollEnabled={scrollable}
           pointerEvents={scrollable ? 'auto' : 'none'}
           accessibilityElementsHidden={false}
@@ -67,6 +67,7 @@ export const overviewReplyChrome = replyMargin + replyTailHeight;
 const styles = StyleSheet.create({
   // Leave breathing room after the measured profile, including wrapped names.
   reply: { maxWidth: '85%', alignItems: 'stretch', marginTop: replyMargin },
+  boundedScroll: { flexGrow: 0 },
   // A symmetric upward triangle points to the centered profile in either locale.
   tail: {
     alignSelf: 'center',
