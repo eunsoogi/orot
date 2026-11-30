@@ -1,3 +1,4 @@
+import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -63,6 +64,10 @@ export function useOverviewPossibilityArtifact({
   const createdAt = latest?.committedPossibilityCreatedAt;
   const [display, setDisplay] = useState<Display>({ state: 'empty' });
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
+  const { denied, unlockVersion } = useColdPossibilityUnlock(
+    admitted,
+    isCurrent,
+  );
   useEffect(() => {
     if (
       !admitted ||
@@ -112,11 +117,21 @@ export function useOverviewPossibilityArtifact({
     });
     setDisplay({ state: 'loading' });
     // Protect the opening wait too; lock/unlock must not revive its old owner.
-    const opening = watchSavedReportNativeProtection(owner.signal, retire);
+    let initialCheck = true;
+    const opening = watchSavedReportNativeProtection(
+      owner.signal,
+      retire,
+      undefined,
+      undefined,
+      () => {
+        if (initialCheck && current()) denied.current = true;
+      },
+    );
     if (opening?.current() && current()) {
       openDatabase(owner.signal)
-        .then(database => {
-          if (!current()) return;
+        .then(async database => {
+          if (!current() || !(await opening.confirm()) || !current()) return;
+          initialCheck = false;
           let published = false;
           const load = async () => {
             try {
@@ -157,12 +172,16 @@ export function useOverviewPossibilityArtifact({
         });
     } else retire();
     return () => {
+      denied.current = false;
+
       release();
       owner.abort();
     };
   }, [
     active,
     admitted,
+    denied,
+    unlockVersion,
     isCurrent,
     isCurrentDatabase,
     artifactId,
