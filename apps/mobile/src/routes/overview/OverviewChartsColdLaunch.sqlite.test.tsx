@@ -90,11 +90,13 @@ test.each([
     const ready = jest.fn(() => writerReady.reached);
     const key = jest.fn(async () => 'synthetic-test-key');
     jest.mocked(open).mockClear();
-    jest
-      .mocked(open)
-      .mockImplementation(
-        () => readonlyOpen(fixture.filename, () => {}) as unknown as DB,
-      );
+    jest.mocked(open).mockImplementation(() => {
+      const reader = readonlyOpen(fixture.filename, () => {});
+      return {
+        ...reader,
+        closeOwnedPhysical: async () => reader.close(),
+      } as unknown as DB;
+    });
     const isolated = jest.mocked(readIsolatedOverview);
     isolated.mockClear();
     isolated.mockImplementation(

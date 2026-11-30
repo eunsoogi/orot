@@ -2,7 +2,10 @@ import { IOS_LIBRARY_PATH, open, type DB } from '@op-engineering/op-sqlite';
 import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
 import { createSecureOverviewReader } from '../secureOverviewReader';
-import { guardedNativeDatabase } from '../protectedReadEpoch';
+import {
+  awaitIndependentReadSettlementResult,
+  guardedNativeDatabase,
+} from '../protectedReadEpoch';
 
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic-library',
@@ -27,7 +30,7 @@ const preferenceValue = JSON.stringify([
 ]);
 const preferenceUpdatedAt = '2035-01-15T00:00:00Z';
 
-function fixture() {
+function fixture(physicalClose = true) {
   const events: string[] = [];
   const rawWriter = {
     execute: jest.fn(async () => ({ rows: [] })),
@@ -66,6 +69,7 @@ function fixture() {
       events.push('settled');
     },
     close,
+    ...(physicalClose && { closeOwnedPhysical: async () => close() }),
   } as unknown as DB);
   // Drive the real neutral witness through the same native event and read
   // surfaces it uses on iOS, including protection loss during DB close.
@@ -99,6 +103,7 @@ function fixture() {
     read,
     writer,
     rawWriter,
+    readerExecute: execute,
     key,
     ready,
     events,
@@ -245,4 +250,18 @@ test('the first protected chart waits for React Native to report startup phase',
   } finally {
     AppState.currentState = phase;
   }
+});
+
+test('legacy reader close does not authorize a protected projection', async () => {
+  const f = fixture(false);
+  const publish = jest.fn();
+  await expect(
+    f.read(new Date(), new AbortController().signal, publish),
+  ).resolves.toBe('discarded');
+  expect(f.readerExecute).not.toHaveBeenCalled();
+  expect(f.close).toHaveBeenCalledTimes(1);
+  expect(publish).not.toHaveBeenCalled();
+  expect(await awaitIndependentReadSettlementResult(f.writer, 25)).toBe(
+    'settlement_failed',
+  );
 });

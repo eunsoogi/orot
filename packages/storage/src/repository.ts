@@ -83,7 +83,7 @@ export interface RecordRepository extends RecordWriter, TypedSourceDeletionReade
   ): Promise<boolean>;
   listDeletedSourceReferenceIds(referenceIds: readonly string[]): Promise<readonly string[]>;
 }
-export function createRecordWriter(executor: SqlExecutor): RecordWriter {
+function createRecordWriter(executor: SqlExecutor): RecordWriter {
   return {
     async put(kind, record) {
       assertWritableRecordKind(kind);

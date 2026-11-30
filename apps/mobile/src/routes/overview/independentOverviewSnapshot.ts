@@ -2,7 +2,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
 export type OverviewReadOutcome = 'published' | 'discarded' | 'unavailable';
 
-type OverviewReadOnlyHandle = SqlDatabase & { close(): void };
+type OverviewReadOnlyHandle = SqlDatabase & { close(): void | Promise<void> };
 
 async function dataVersion(executor: SqlExecutor) {
   const { rows } = await executor.execute('PRAGMA data_version');
@@ -70,7 +70,7 @@ export async function readIndependentOverviewSnapshot<T>(
     outcome = current() && !result ? 'unavailable' : 'discarded';
   }
   try {
-    reader?.close();
+    await reader?.close();
     finishPhysicalReader?.(true);
   } catch {
     finishPhysicalReader?.(false);

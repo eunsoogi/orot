@@ -36,17 +36,23 @@ test.each([
     const nativeRejections: unknown[] = [];
     const completedRollbacks: string[] = [];
     let blockedMetadataWrites = 0;
-    const owner = guardedNativeDatabase({
-      ...f.database,
-      async transaction(operation) {
+    const owner = guardedNativeDatabase(
+      f.database,
+      undefined,
+      async (work, observe) => {
+        // Delivery is simulated; the rollback receipt depends on actual
+        // completed SQLite ROLLBACK on this fixture's serialized owner.
+        const before = completedRollbacks.length;
         try {
-          await f.database.transaction(operation);
+          await f.database.transaction(work);
+          observe('committed');
         } catch (error) {
           nativeRejections.push(error);
+          if (completedRollbacks.length === before + 1) observe('rolled_back');
           throw error;
         }
       },
-    });
+    );
     f.observeControl(query => {
       if (query === 'ROLLBACK;') completedRollbacks.push(query);
     });
@@ -201,7 +207,24 @@ test.each([
 
 test('an ambiguous error after native commit preserves the original failure and sticky guard', async () => {
   const f = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(f.database);
+  let lost: Error | undefined;
+  let completedRollback = false;
+  const owner = guardedNativeDatabase(
+    f.database,
+    undefined,
+    async (work, observe) => {
+      try {
+        await f.database.transaction(work);
+        observe('committed');
+      } catch (error) {
+        if (completedRollback) observe('rolled_back');
+        // The fixture's legacy driver can replace the original commit error
+        // with its failed cleanup error. Model the common ABI preserving the
+        // original error, not a positive terminal receipt.
+        throw lost ?? error;
+      }
+    },
+  );
   try {
     await runMigrations(owner);
     const repository = bindProtectedLocalRepositories(
@@ -211,7 +234,11 @@ test('an ambiguous error after native commit preserves the original failure and 
     );
     const failure = new Error('Synthetic post-COMMIT signal lost.');
     f.observeControl(query => {
-      if (query === 'COMMIT;') throw failure;
+      if (query === 'ROLLBACK;') completedRollback = true;
+      if (query === 'COMMIT;') {
+        lost = failure;
+        throw failure;
+      }
     });
     const advance = tryAdvanceStepAnchor(
       repository,
@@ -226,6 +253,7 @@ test('an ambiguous error after native commit preserves the original failure and 
       (await repository.getSyncCheckpoint('healthkit:steps:steps'))?.value,
     ).toBe('exact-test-cursor');
     expect(f.events.some(entry => entry.event === 'ROLLBACK;')).toBe(true);
+    expect(completedRollback).toBe(false);
     expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
       'settlement_failed',
     );

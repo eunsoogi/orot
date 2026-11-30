@@ -1,4 +1,4 @@
-import { aliasHealthKitRecordConnection } from './ownedHealthKitRecordTransaction';
+import type { NativeSettledTransaction } from './nativeTransactionSettlement';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import {
@@ -98,7 +98,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
     );
   }
   if (!opening) {
-    let initializedOwner: DB | undefined;
+    let retireOpenedDatabase: (() => Promise<void>) | undefined;
     opening = (async () => {
       // If eligibility migration fails, retain the existing key path so the current device can still read its database.
       try {
@@ -114,25 +114,54 @@ export function openLocalStorage(): Promise<RecordRepository> {
         databaseFileState: () =>
           getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
         openDatabase(name, encryptionKey, allowCreate = true) {
+          const connection = open({
+            name,
+            location: IOS_LIBRARY_PATH,
+            encryptionKey,
+            failOnCreate: !allowCreate,
+          });
+          const closeOwnedPhysical = Reflect.get(
+            connection,
+            'closeOwnedPhysical',
+          ) as (() => Promise<void>) | undefined;
+          // Retain this exact handle even if migrations or selection fail before
+          // the repository is exposed. Only native physical retirement allows
+          // the next caller to create a replacement primary.
+          retireOpenedDatabase = async () => {
+            if (typeof closeOwnedPhysical !== 'function')
+              throw new Error('Native database closure is unavailable.');
+            await closeOwnedPhysical.call(connection);
+          };
+          const nativeSettlement = Reflect.get(
+            connection,
+            'transactionWithSettlement',
+          ) as NativeSettledTransaction | undefined;
+          const selectOwnedTransactions = Reflect.get(
+            connection,
+            'selectOwnedTransactions',
+          ) as (() => void) | undefined;
+          if (
+            typeof nativeSettlement !== 'function' ||
+            typeof selectOwnedTransactions !== 'function' ||
+            typeof closeOwnedPhysical !== 'function'
+          ) {
+            throw new Error('Native database settlement is unavailable.');
+          }
+          selectOwnedTransactions.call(connection);
           const guarded = guardedNativeDatabase(
-            open({
-              name,
-              location: IOS_LIBRARY_PATH,
-              encryptionKey,
-              failOnCreate: !allowCreate,
-            }),
+            connection,
             manualDeletionNativeDiagnostics(),
+            nativeSettlement.bind(connection),
           );
           database = observeSharedDatabase(guarded);
           aliasProtectedReadEpoch(guarded, database);
-          aliasHealthKitRecordConnection(guarded, database);
           repositoryOwner = database;
           return repositoryOwner;
         },
       });
       if (!repositoryOwner)
         throw new Error('The encrypted database is not open.');
-      const owner = (initializedOwner = repositoryOwner);
+      const owner = repositoryOwner;
       await owner.transaction(setupVisitQuestionPeriods);
       await createSymptomSummaryStorage(owner).list();
       return bindProtectedLocalRepositories(
@@ -143,10 +172,10 @@ export function openLocalStorage(): Promise<RecordRepository> {
     })().catch(async error => {
       reportSecureDatabaseOpenFailure(error);
       database = null;
-      if (initializedOwner) {
+      if (retireOpenedDatabase) {
         // No caller may open a successor while retirement is pending or failed.
         try {
-          await initializedOwner.closeAsync();
+          await retireOpenedDatabase();
         } catch {
           throw error;
         }

@@ -43,17 +43,23 @@ test.each([
     const nativeRejections: unknown[] = [];
     const completedRollbacks: string[] = [];
     let submittedGenericWrites = 0;
-    const owner = guardedNativeDatabase({
-      ...f.database,
-      async transaction(operation) {
+    const owner = guardedNativeDatabase(
+      f.database,
+      undefined,
+      async (work, observe) => {
+        // Delivery is simulated; the rollback receipt depends on actual
+        // completed SQLite ROLLBACK on this fixture's serialized owner.
+        const before = completedRollbacks.length;
         try {
-          await f.database.transaction(operation);
+          await f.database.transaction(work);
+          observe('committed');
         } catch (error) {
           nativeRejections.push(error);
+          if (completedRollbacks.length === before + 1) observe('rolled_back');
           throw error;
         }
       },
-    });
+    );
     f.observeControl(query => {
       if (query === 'ROLLBACK;') completedRollbacks.push(query);
     });
@@ -188,11 +194,15 @@ test.each([
             'synthetic.sqlite',
           );
           const publish = jest.fn();
-          jest
-            .mocked(open)
-            .mockImplementation(
-              () => readonlyOpen(f.filename, () => {}) as unknown as DB,
-            );
+          jest.mocked(open).mockImplementation(() => {
+            const handle = readonlyOpen(f.filename, () => {});
+            return {
+              ...handle,
+              async closeOwnedPhysical() {
+                handle.close();
+              },
+            } as unknown as DB;
+          });
           await expect(chart(new Date(when), signal, publish)).resolves.toBe(
             'published',
           );

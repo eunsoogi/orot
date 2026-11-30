@@ -11,7 +11,26 @@ import {
   guardedNativeDatabase,
 } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
-import { ownedHealthKitRecordTransaction } from '../ownedHealthKitRecordTransaction';
+import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
+
+function fixtureReceipt(
+  f: ReturnType<typeof openOpSqliteFileQueue>,
+  loseAfterCommit?: () => Error | undefined,
+): NativeSettledTransaction {
+  return async (work, observe) => {
+    try {
+      await f.database.transaction(work);
+      const lost = loseAfterCommit?.();
+      if (lost) throw lost;
+      observe('committed');
+    } catch (error) {
+      // This host-only shim is intentionally opaque on failures, including
+      // when the test loses the actual post-COMMIT acknowledgement.
+      observe('unconfirmed');
+      throw error;
+    }
+  };
+}
 
 const checkpoint = {
   key: 'healthkit:steps:steps',
@@ -32,12 +51,11 @@ test('synchronous mutation, prepare, and close veto before native dispatch', asy
   const write = jest.fn(native.executeSync.bind(native));
   const prepare = jest.fn();
   const close = jest.fn();
-  const owner = guardedNativeDatabase({
-    ...native,
-    executeSync: write,
-    prepareStatement: prepare,
-    close,
-  });
+  const owner = guardedNativeDatabase(
+    { ...native, executeSync: write, prepareStatement: prepare, close },
+    undefined,
+    fixtureReceipt(f),
+  );
   const entered = gate();
   const afterForeign = gate();
   let stock: Promise<unknown> | undefined;
@@ -87,7 +105,12 @@ test('synchronous mutation, prepare, and close veto before native dispatch', asy
 
 test('a lost acknowledgement after an actual commit cannot authorize the writer', async () => {
   const f = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(f.database);
+  let substitute: Error | undefined;
+  const owner = guardedNativeDatabase(
+    f.database,
+    undefined,
+    fixtureReceipt(f, () => substitute),
+  );
   try {
     await runMigrations(owner);
     const repository = bindProtectedLocalRepositories(
@@ -96,9 +119,7 @@ test('a lost acknowledgement after an actual commit cannot authorize the writer'
       () => true,
     );
     const error = new Error('Synthetic post-COMMIT acknowledgement loss.');
-    f.observeControl(query => {
-      if (query === 'COMMIT;') throw error;
-    });
+    substitute = error;
     await expect(
       commitHealthKitChanges(repository, async writer => {
         await writer.putSyncCheckpoint(checkpoint);
@@ -116,12 +137,13 @@ test('a lost acknowledgement after an actual commit cannot authorize the writer'
   }
 });
 
-test('an escaped typed writer and a foreign repository are not admitted', async () => {
+test('an escaped transaction executor cannot write to the active owner', async () => {
   const f = openOpSqliteFileQueue();
   const other = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(f.database);
+  const owner = guardedNativeDatabase(f.database, undefined, fixtureReceipt(f));
   try {
     await runMigrations(owner);
+    await runMigrations(other.database);
     const local = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -132,7 +154,8 @@ test('an escaped typed writer and a foreign repository are not admitted', async 
       owner,
       () => true,
     );
-    expect(ownedHealthKitRecordTransaction(foreign)).toBeUndefined();
+    expect(await foreign.getSyncCheckpoint(checkpoint.key)).toBeNull();
+    expect(foreign).not.toBe(local);
     let escaped: RecordWriter | undefined;
     await expect(
       commitHealthKitChanges(local, async writer => {
@@ -153,9 +176,9 @@ test('an escaped typed writer and a foreign repository are not admitted', async 
   }
 });
 
-test('an already queued unawaited typed write drains before rollback but never authorizes recovery', async () => {
+test('an already queued unawaited write drains before rollback but never authorizes recovery', async () => {
   const f = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(f.database);
+  const owner = guardedNativeDatabase(f.database, undefined, fixtureReceipt(f));
   const worker = gate();
   const release = gate();
   let orphan: Promise<unknown> | undefined;
@@ -190,7 +213,7 @@ test('an already queued unawaited typed write drains before rollback but never a
     await orphan;
     expect(await finished).toEqual(
       expect.objectContaining({
-        message: 'HealthKit writer changed during its transaction.',
+        message: 'A database statement escaped its transaction.',
       }),
     );
     expect(f.events.at(-1)?.event).toBe('ROLLBACK;');
