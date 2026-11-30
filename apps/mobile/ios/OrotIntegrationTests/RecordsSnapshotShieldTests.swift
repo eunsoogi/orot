@@ -102,6 +102,37 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         shield.conceal(in: window, scene: scene)
         XCTAssertTrue(window.subviews.isEmpty)
         try assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords()
+        try assertRetainedNativeOwnerDoesNotRearm(in: scene)
+    }
+
+    @MainActor
+    private func assertRetainedNativeOwnerDoesNotRearm(in scene: UIWindowScene) throws {
+        let delegate = try XCTUnwrap(scene.delegate as? SceneDelegate)
+        let host = try XCTUnwrap(delegate.window)
+        let owner = AppointmentPreparationSnapshotSurface()
+        owner.retireOnWindowRebind = true
+        var coverage: [String] = []
+        owner.onRecordsCoverage = { event in
+            if let kind = event?["kind"] as? String {
+                coverage.append(kind)
+            }
+        }
+        host.addSubview(owner)
+        XCTAssertFalse(owner.isHidden)
+        XCTAssertEqual(coverage.last, "bound")
+        owner.removeFromSuperview()
+        XCTAssertTrue(owner.isHidden)
+        XCTAssertTrue(owner.accessibilityElementsHidden)
+        XCTAssertEqual(coverage.last, "detached")
+        // Release the UIKit barrier only by replacing this exact UIView, never
+        // by reattaching or replaying a JS generation on the retired instance.
+        host.addSubview(owner)
+        defer { owner.removeFromSuperview() }
+        owner.presentationGeneration = 1
+        owner.layoutIfNeeded()
+        XCTAssertTrue(owner.isHidden)
+        XCTAssertTrue(owner.accessibilityElementsHidden)
+        XCTAssertEqual(coverage, ["bound", "detached"])
     }
 
     @MainActor

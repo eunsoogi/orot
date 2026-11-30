@@ -16,6 +16,8 @@ export interface NavigationOcclusion {
   readonly systemInsets: NavigationEdgeInsets;
   readonly viewportInsets: NavigationEdgeInsets;
   readonly scrollContentInsets: NavigationEdgeInsets;
+  /** Remaining home-area overlap inside the current content frame, not beside its rail. */
+  readonly contentBottomSafeInset?: number;
 }
 
 export interface NavigationOcclusionInput {
@@ -79,6 +81,18 @@ export function resolveNavigationOcclusion({
       left: 0,
     },
   };
+}
+
+/** Home-area overlap remaining after the current viewport (e.g. keyboard) contracts. */
+export function measureNavigationSafeBottom(
+  viewport: NavigationLayoutFrame | undefined,
+  safeArea: NavigationLayoutFrame | undefined,
+): number | undefined {
+  if (!viewport || !safeArea) return undefined;
+  return Math.max(
+    0,
+    viewport.y + viewport.height - (safeArea.y + safeArea.height),
+  );
 }
 
 /** Measures the action's overlap with usable viewport points after its reserved system edge. */

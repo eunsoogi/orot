@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
-import { overviewMetricGridColumnGap } from './overviewMetricLayout';
 
 const overviewMetricCardGap = 6;
 
@@ -30,13 +29,6 @@ export const overviewMetricStyles = StyleSheet.create({
     fontWeight: '700',
     flexShrink: 1,
     maxWidth: '100%',
-  },
-  grid: {
-    width: '100%',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: overviewMetricGridColumnGap,
-    rowGap: 16,
   },
   card: {
     backgroundColor: appColors.surface,

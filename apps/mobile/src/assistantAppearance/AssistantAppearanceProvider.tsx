@@ -8,16 +8,12 @@ import {
   useState,
 } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { View } from 'react-native';
+import { StartupRecoveryScreen } from '../appEntry/StartupRecoveryScreen';
 import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
 import { useStartupMinimumDisplay } from '../appEntry/useStartupMinimumDisplay';
-import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
-import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { appearanceStore } from './appearanceStore';
 import type { AssistantAppearance } from './appearance';
 import { AppearanceEditor } from './AppearanceEditor';
-import { t } from '../i18n';
 
 type State =
   | { status: 'loading' | 'error' | 'unconfigured' }
@@ -97,20 +93,12 @@ export function AssistantAppearanceProvider({
     return <StartupLoadingScreen />;
   if (state.status === 'error')
     return (
-      <SafeAreaLayout>
-        <View>
-          <AppText accessibilityRole="alert">
-            {t('assistantAppearance.loadError')}
-          </AppText>
-          <AppButton
-            title={t('assistantAppearance.retry')}
-            onPress={() => {
-              setState({ status: 'loading' });
-              setRevision(value => value + 1);
-            }}
-          />
-        </View>
-      </SafeAreaLayout>
+      <StartupRecoveryScreen
+        onRetry={() => {
+          setState({ status: 'loading' });
+          setRevision(value => value + 1);
+        }}
+      />
     );
   return (
     <Context.Provider value={appearance}>

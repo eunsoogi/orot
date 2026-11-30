@@ -136,6 +136,9 @@ export function savedHistoryTranscript(
         ...origin,
         id: answerId,
         role: 'assistant',
+        ...(row.kind === 'answer' && row.answerCreatedAt
+          ? { answerCreatedAt: row.answerCreatedAt }
+          : {}),
         content: row.kind === 'answer' ? row.answer : '',
         ...(row.kind === 'answer' &&
         !incomplete &&
