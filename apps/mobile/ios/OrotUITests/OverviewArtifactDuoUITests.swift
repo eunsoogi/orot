@@ -68,11 +68,13 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(app.staticTexts["AI 답변은 진료를 대신하지 않아요."].exists)
         // Reveal the final real card's bottom edge, not an extra footer below it.
         let summary = UITestConditions.element(app, "overview-artifact-health-summary")
-        let lastReadingBand = try XCTUnwrap(FormUITestConditions.reveal(summary, in: app, scroll: scroll,
-                                                                        requireHittable: false, keyboardMayBeVisible: false,
-                                                                        readingEdgeBottom: true))
+        XCTAssertTrue(summary.exists && scroll.exists && dock.exists)
+        let final = summary.frame
+        XCTAssertGreaterThanOrEqual(final.height, 44)
+        let lastReadingBand = CGRect(x: final.minX, y: final.maxY - 44,
+                                     width: final.width, height: 44)
+        XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(lastReadingBand))
         XCTAssertLessThanOrEqual(lastReadingBand.maxY, dock.frame.minY + 1)
-        XCTAssertLessThanOrEqual(summary.frame.maxY, dock.frame.minY + 1)
     }
 
     @MainActor
@@ -81,7 +83,8 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         let ids = [
             "overview-next-visit-panel", "overview-artifact-visit-questions",
             "overview-recent-changes-section", "overview-artifact-daily-report",
-            "overview-health-overview-section", "overview-health-artifact-grid",
+            "overview-health-overview-section", "overview-metric-grid",
+            "overview-disease-widget-slot", "overview-summary-widget-slot",
             "overview-possibility-artifact", "overview-artifact-health-summary",
         ]
         let frames = ids.map { id in
@@ -100,8 +103,11 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         for index in [6, 7] {
             XCTAssertTrue(frames[5].insetBy(dx: -1, dy: -1).contains(frames[index]))
         }
-        // Accessibility text stacks the pair, even when the rail leaves enough room at default size.
+        XCTAssertTrue(frames[6].insetBy(dx: -1, dy: -1).contains(frames[8]))
+        XCTAssertTrue(frames[7].insetBy(dx: -1, dy: -1).contains(frames[9]))
+        // Accessibility text stacks the actual typed widget slots in the common grid.
         XCTAssertLessThanOrEqual(frames[6].maxY, frames[7].minY)
         XCTAssertEqual(frames[6].width, frames[7].width, accuracy: 1)
+        XCTAssertLessThanOrEqual(frames[8].maxY, frames[9].minY)
     }
 }
