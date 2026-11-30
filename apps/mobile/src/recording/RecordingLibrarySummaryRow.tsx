@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
@@ -119,6 +119,13 @@ export default function RecordingLibrarySummaryRow({
               ]
         }
         onAccessibilityAction={event => {
+          // UIKit owns the swipe lane on iOS; an explicit VoiceOver action
+          // invokes the same guarded callback because UIKit cannot reveal it programmatically.
+          if (!disabled && materialRow && Platform.OS === 'ios') {
+            if (event.nativeEvent.actionName === 'delete') onDelete();
+            else if (event.nativeEvent.actionName === 'share') onShare?.();
+            return;
+          }
           if (
             !disabled &&
             (event.nativeEvent.actionName === 'delete' ||
