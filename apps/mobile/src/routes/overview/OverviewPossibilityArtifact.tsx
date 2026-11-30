@@ -5,6 +5,7 @@ import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
+import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import type { ComponentProps } from 'react';
 import type { useOverviewPossibilityArtifact } from './useOverviewPossibilityArtifact';
 
@@ -24,18 +25,24 @@ export function OverviewPossibilityArtifact({
   >['onOpenCitation'];
 }) {
   return (
-    <View testID="overview-possibility-artifact">
+    <View style={styles.contained} testID="overview-possibility-artifact">
       <OverviewArtifactHeading intent="possibilities" />
       {artifact.state === 'ready' ? (
-        <>
-          <AppText>{copy.coverage}</AppText>
+        <View style={styles.body}>
+          <AppText style={styles.caption}>{copy.coverage}</AppText>
           <GeneratedReportContent
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}
           />
-        </>
+        </View>
       ) : (
-        <AppText accessibilityLiveRegion="polite">
+        <AppText
+          accessibilityRole={artifact.state === 'error' ? 'alert' : undefined}
+          accessibilityLiveRegion={
+            artifact.state === 'empty' ? 'none' : 'polite'
+          }
+          style={styles.caption}
+        >
           {possibilityStatus[artifact.state]}
         </AppText>
       )}
