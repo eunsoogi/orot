@@ -76,9 +76,10 @@ export function createOverviewHealthSummaryStorage(
 }
 
 export async function openOverviewHealthSummaryStorage(): Promise<Storage> {
-  const db = await import('../../storage/secureDatabase');
+  const db =
+    require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
   const { createConversationArtifactStorage } =
-    await import('../../storage/conversationArtifactStorage');
+    require('../../storage/conversationArtifactStorage') as typeof import('../../storage/conversationArtifactStorage');
   const database = await db.openLocalAgentMemoryDatabase();
   const storage = createConversationArtifactStorage(
     database,
