@@ -62,24 +62,32 @@ export function useAppOverviewData(
     };
   }, [appointments, now]);
 
-  const refreshAppointments = useCallback(async () => {
-    const request = ++appointmentRequest.current;
-    if (activeRef.current) setAppointmentState('loading');
-    try {
-      const repository = await loadAppointments();
-      if (!activeRef.current || request !== appointmentRequest.current) return;
-      const next = await repository.list();
-      if (!activeRef.current || request !== appointmentRequest.current) return;
-      setAppointmentRepository(repository);
-      setAppointments(next);
-      // Select the new snapshot against its receipt time, including visits that have already ended.
-      setNow(Date.now());
-      setAppointmentState('ready');
-    } catch {
-      if (activeRef.current && request === appointmentRequest.current)
-        setAppointmentState('failed');
-    }
-  }, [loadAppointments]);
+  const refreshAppointments = useCallback(
+    async (preserveSettled = false) => {
+      const request = ++appointmentRequest.current;
+      if (activeRef.current)
+        setAppointmentState(current =>
+          preserveSettled && current === 'ready' ? 'ready' : 'loading',
+        );
+      try {
+        const repository = await loadAppointments();
+        if (!activeRef.current || request !== appointmentRequest.current)
+          return;
+        const next = await repository.list();
+        if (!activeRef.current || request !== appointmentRequest.current)
+          return;
+        setAppointmentRepository(repository);
+        setAppointments(next);
+        // Select against receipt time, including visits that have already ended.
+        setNow(Date.now());
+        setAppointmentState('ready');
+      } catch {
+        if (activeRef.current && request === appointmentRequest.current)
+          setAppointmentState('failed');
+      }
+    },
+    [loadAppointments],
+  );
   const refreshRecordings = useCallback(async () => {
     // Only Overview still owns the baseline snapshot in the built-in app.
     if (!recordingReaderEnabled.current) return;
@@ -136,7 +144,8 @@ export function useAppOverviewData(
   useEffect(() => {
     // Root-tab scenes can remain mounted. A return to Overview must include recordings or visits saved elsewhere.
     if (overviewActive && !previousOverviewActive.current) {
-      refreshAppointments().catch(() => undefined);
+      // A tab-only refresh must not replace an already settled visit or empty slot with progress.
+      refreshAppointments(true).catch(() => undefined);
     }
     if (recordingsActive && !previousRecordingsActive.current)
       refreshRecordings().catch(() => undefined);
