@@ -1,45 +1,38 @@
-import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import { overviewProfileReply } from './overviewProfileReply';
+import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
-const assistant: DisplayMessage = {
-  id: 3,
-  role: 'assistant',
-  content: 'A final response',
-  initialResponse: { callId: 'current-opening', text: 'An opening response' },
+const initialResponse = {
+  callId: 'current-opening',
+  text: 'An opening response',
 };
+const pendingMessage = { id: 1, activity: '', content: '', initialResponse };
+const live = { pendingMessage, busy: true, error: '', messages: [] };
 
-test('selects the reviewed opening while active, then the final body of the same turn', () => {
+test('only a reviewed opening in the current eligible pending turn is visible', () => {
+  expect(overviewProfileReply(live, true)).toEqual({
+    type: 'opening',
+    text: 'An opening response',
+  });
+  expect(
+    overviewProfileReply({ ...live, pendingMessage: null }, true),
+  ).toBeUndefined();
+  expect(overviewProfileReply(live, false)).toBeUndefined();
   expect(
     overviewProfileReply(
-      [],
-      { initialResponse: assistant.initialResponse },
+      {
+        ...live,
+        pendingMessage: { ...pendingMessage, withholdHealthBody: true },
+      },
       true,
     ),
-  ).toEqual({ kind: 'opening', text: 'An opening response' });
-  expect(overviewProfileReply([assistant], undefined, true)).toEqual({
-    kind: 'final',
-    text: 'A final response',
-  });
-});
-
-test('does not backtrack to historical, withdrawn or system-only acknowledgments', () => {
-  for (const last of [
-    { ...assistant, id: 4, restoredHistory: true } as const,
-    { ...assistant, id: 4, historyUnavailable: true } as const,
-    { ...assistant, id: 4, role: 'user' } as const,
-  ])
-    expect(
-      overviewProfileReply([assistant, last], undefined, true),
-    ).toBeUndefined();
-  expect(overviewProfileReply([assistant], undefined, false)).toBeUndefined();
+  ).toBeUndefined();
   expect(
     overviewProfileReply(
-      [assistant],
       {
-        initialResponse: {
-          callId: 'receipt',
-          text: 'Local acknowledgment',
-          source: 'receipt',
+        ...live,
+        pendingMessage: {
+          ...pendingMessage,
+          initialResponse: { ...initialResponse, source: 'receipt' },
         },
       },
       true,
@@ -47,9 +40,45 @@ test('does not backtrack to historical, withdrawn or system-only acknowledgments
   ).toBeUndefined();
 });
 
-test('does not duplicate the editable visit artifact prose in the profile', () => {
-  const visit = { ...assistant, visitQuestions: {} } as DisplayMessage;
-  expect(overviewProfileReply([visit], undefined, true)?.text).not.toBe(
-    visit.content,
-  );
+test('shows the existing error once rather than retaining the old opening', () => {
+  const failed = { ...live, error: 'Existing Conversation failure' };
+  expect(overviewProfileReply(failed, true)).toEqual({
+    type: 'error',
+    text: failed.error,
+  });
+  expect(overviewProfileReply(failed, false)).toBeUndefined();
+  expect(
+    overviewProfileReply(
+      { ...failed, errorSurface: 'composerPreflight' },
+      true,
+    ),
+  ).toBeUndefined();
+});
+
+test('shows only a live exact interruption and never stopped, restored, or completed prose', () => {
+  const interrupted = {
+    id: 1,
+    role: 'assistant',
+    content: 'Abandoned partial answer',
+    activity: 'Existing interruption copy',
+    incomplete: true,
+    interruptionReason: 'provider-failed',
+  } as const;
+  const terminal = { ...live, busy: false, pendingMessage: null };
+  const replies = (messages: ConversationSession['messages']) =>
+    overviewProfileReply({ ...terminal, messages }, true);
+  expect(replies([interrupted])).toEqual({
+    type: 'error',
+    text: interrupted.activity,
+  });
+  expect(replies([{ ...interrupted, restoredHistory: true }])).toBeUndefined();
+  expect(
+    replies([{ ...interrupted, interruptionReason: 'user-stopped' }]),
+  ).toBeUndefined();
+  expect(
+    replies([
+      interrupted,
+      { id: 2, role: 'assistant', content: 'Final answer' },
+    ]),
+  ).toBeUndefined();
 });
