@@ -4,6 +4,7 @@ import type { Appointment } from '@orot/domain';
 import {
   admitOverviewVisit,
   exactOverviewAppointment,
+  isIneligibleOverviewVisit,
   latestOverviewVisitMessage,
 } from './overviewVisitAdmission';
 import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
@@ -41,7 +42,9 @@ export function useOverviewVisitQuestionsArtifact(
   const [admittedAppointment, setAdmittedAppointment] = useState<
     Appointment | undefined
   >();
-  const [read, setRead] = useState<'loading' | 'empty' | 'error'>('loading');
+  const [read, setRead] = useState<
+    'loading' | 'empty' | 'error' | 'ineligible'
+  >('loading');
   const [pending, setPending] = useState(false);
   const [admittedReceipt, setAdmittedReceipt] = useState<string>();
   const retire = useCallback(() => {
@@ -88,8 +91,8 @@ export function useOverviewVisitQuestionsArtifact(
     if (!canAccess()) return;
     setAdmittedAppointment(undefined);
     setAdmittedReceipt(undefined);
-    if (!appointment) {
-      setRead('empty');
+    if (!appointment || isIneligibleOverviewVisit(appointment)) {
+      setRead(appointment ? 'ineligible' : 'empty');
       return;
     }
     const controller = new AbortController();

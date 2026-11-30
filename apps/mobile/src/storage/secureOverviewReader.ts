@@ -1,7 +1,7 @@
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
 import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   IOS_LIBRARY_PATH,
   isSQLCipher,
@@ -18,7 +18,10 @@ import {
   selectedWorkoutChoiceProof,
   type WorkoutChoiceReceipt,
 } from '../routes/overview/earlyWorkoutChoice';
-import { createNativeProtectedDataWitness } from './nativeProtectedData';
+import {
+  awaitInitialProtectedForeground,
+  createNativeProtectedDataWitness,
+} from './nativeProtectedData';
 import {
   acquireIndependentReadEpoch,
   awaitIndependentReadSettlementResult,
@@ -46,6 +49,7 @@ async function readSecureOverviewProjection<T>(input: {
   signal: AbortSignal;
   publish: (value: T) => void;
   protectedChart: boolean;
+  onInitialProtectionDenied?: (() => void) | undefined;
 }): Promise<OverviewReadOutcome> {
   const protection = createNativeProtectedDataWitness();
   const unavailable = () =>
@@ -67,7 +71,11 @@ async function readSecureOverviewProjection<T>(input: {
   const confirm = protection.confirmAvailable;
   try {
     unsubscribe = protection.subscribeToLoss(abort);
-    if (!current() || !(await confirm()) || !current()) return 'discarded';
+    if (!current()) return 'discarded';
+    const availability = await protection.readAvailability();
+    if (!current()) return 'discarded';
+    if (availability === false) input.onInitialProtectionDenied?.();
+    if (availability !== true) return 'discarded';
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
       if (!input.protectedChart) return unavailable();
@@ -112,9 +120,18 @@ export function createSecureOverviewReader(
     signal: AbortSignal,
     publish: (value: T) => void,
     protectedChart = false,
+    onInitialProtectionDenied?: () => void,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
+    // Do not spend the chart's recovery attempts before this process has an
+    // actual foreground phase. The independent native witness still gates SQL.
+    if (
+      protectedChart &&
+      AppState.currentState !== 'active' &&
+      !(await awaitInitialProtectedForeground(signal))
+    )
+      return 'discarded';
     await readyWriter();
     const owner = currentWriter();
     if (!owner || !isSQLCipher())
@@ -143,14 +160,22 @@ export function createSecureOverviewReader(
       signal,
       publish,
       protectedChart,
+      onInitialProtectionDenied,
     });
   };
   const readOverview = (
     now: Date,
     signal: AbortSignal,
     publish: (value: SelectedOverviewSnapshot) => void,
+    onInitialProtectionDenied?: () => void,
   ) =>
-    run(tx => readSelectedOverviewProjection(tx, now), signal, publish, true);
+    run(
+      tx => readSelectedOverviewProjection(tx, now),
+      signal,
+      publish,
+      true,
+      onInitialProtectionDenied,
+    );
   const readWorkoutChoice = (
     signal: AbortSignal,
     publish: (receipt: WorkoutChoiceReceipt) => void,

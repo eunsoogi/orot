@@ -38,7 +38,7 @@ type Artifacts = {
 };
 
 type WidgetState<Intent extends OverviewArtifactIntent> =
-  | { readonly status: 'empty' | 'loading' | 'error' }
+  | { readonly status: 'empty' | 'loading' | 'error' | 'ineligible' }
   | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] };
 
 export type OverviewArtifactWidgetProps = {
@@ -148,7 +148,9 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
               ? 'overview.artifact.loading'
               : state.status === 'error'
                 ? 'overview.artifact.error'
-                : role.empty,
+                : state.status === 'ineligible' && intent === 'visit-questions'
+                  ? 'nextVisit.appointment.none'
+                  : role.empty,
           )}
         </AppText>
       )}
