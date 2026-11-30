@@ -57,17 +57,22 @@ export function FloatingAssistantSurface({
           pointerEvents="box-none"
           style={[
             styles.overlay,
-            topIndicator && styles.overlayAtSystemTop,
             identityWidth !== undefined && {
               width: identityWidth,
               right: undefined,
             },
           ]}
           testID="assistant-floating-overlay"
-          onLayout={event => setHeight(event.nativeEvent.layout.height)}
         >
-          <FloatingProfileGradient />
-          <AssistantHeader session={session} visualLift={profileVisualLift} />
+          <View
+            pointerEvents="box-none"
+            style={[styles.profile, topIndicator && styles.profileAtSystemTop]}
+            testID="assistant-floating-profile-frame"
+            onLayout={event => setHeight(event.nativeEvent.layout.height)}
+          >
+            <FloatingProfileGradient />
+            <AssistantHeader session={session} visualLift={profileVisualLift} />
+          </View>
           {reply ? (
             <View
               pointerEvents={interactiveReply ? 'box-none' : 'none'}
@@ -90,18 +95,22 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
+    zIndex: 1,
+  },
+  profile: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
-    zIndex: 1,
   },
-  // Anchor to the profile's bottom without growing its measured scroll inset.
+  // Normal flow in the floating shell follows the live profile on the same
+  // layout pass, including wrapped names and changing activity subtitles.
+  // Only the profile above owns the transcript inset.
   replyAccessory: {
-    position: 'absolute',
-    top: '100%',
-    left: 16,
-    right: 16,
+    alignSelf: 'stretch',
+    marginHorizontal: 16,
     alignItems: 'center',
   },
-  overlayAtSystemTop: { paddingTop: 0 },
+  profileAtSystemTop: { paddingTop: 0 },
 });

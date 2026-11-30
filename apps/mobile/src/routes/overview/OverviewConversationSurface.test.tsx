@@ -120,8 +120,8 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   expect(reply.props.numberOfLines).toBeUndefined();
   expect(tail).toHaveStyle({
     alignSelf: 'center',
-    borderBottomColor: conversationStyles.assistantBody.backgroundColor,
-    borderBottomWidth: 8,
+    width: 16,
+    height: 8,
   });
   expect(tail.props.accessibilityElementsHidden).toBe(true);
   expect(scroll).toContainElement(screen.getByTestId('updated-report'));
