@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import {
   PanResponder,
+  Platform,
   StyleSheet,
   type GestureResponderEvent,
   type PanResponderGestureState,
@@ -19,8 +20,14 @@ import {
   pressNativeDeletionButton,
 } from '../testSupport/nativeDeletionAlert';
 
-beforeEach(() => jest.useFakeTimers());
-afterEach(() => jest.useRealTimers());
+beforeEach(() => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 
 test('left swipe leaves an open trailing slot and never asks to delete until the button is tapped', async () => {
   if (recorded.sourceKind !== 'audio_recording') throw new Error('Bad fixture');

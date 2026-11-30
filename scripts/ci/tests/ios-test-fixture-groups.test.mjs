@@ -27,6 +27,7 @@ test('fixture groups partition conversation, appointment, document-import, and o
     'OrotUITests/ManualHistoryUITests/testKnownDateProvenanceAndCorrectionSurviveProcessRestart',
     'OrotUITests/ManualHistoryUITests/testUnknownDateAndConfirmedLineageDeletionSurviveProcessRestart',
     'OrotUITests/ManualHistoryUITests/testUnsavedDraftRequiresConfirmationBeforeLeavingManualHistory',
+    'OrotUITests/ManualHistoryUITests/testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion',
   ];
   const documentImportJourneys = original.filter((identifier) =>
     identifier.startsWith('OrotUITests/MedicalDocumentImportJourneyUITests/'),

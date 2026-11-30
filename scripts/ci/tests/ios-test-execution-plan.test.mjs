@@ -51,6 +51,10 @@ test('independent feature suites have distinct jobs and preserve all registered 
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());
+  const memorySwipe =
+    'OrotUITests/ManualHistoryUITests/testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion';
+  assert.equal(original.filter((identifier) => identifier === memorySwipe).length, 1);
+  assert.equal(actual.filter((identifier) => identifier === memorySwipe).length, 1);
   const toolEvents =
     'OrotUITests/ConversationToolEventsUITests/testSyntheticToolCallsExpandIndependentlyWithNativeTargets';
   assert.equal(original.filter((identifier) => identifier === toolEvents).length, 1);

@@ -33,6 +33,7 @@ test('integrated native inventory retains manual history, standard adapters, geo
     'testKnownDateProvenanceAndCorrectionSurviveProcessRestart',
     'testUnknownDateAndConfirmedLineageDeletionSurviveProcessRestart',
     'testUnsavedDraftRequiresConfirmationBeforeLeavingManualHistory',
+    'testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion',
   ].map((method) => 'OrotUITests/ManualHistoryUITests/' + method);
   const calendar = iosTestCohortTasks('calendar-appointments').flatMap((task) => task.identifiers);
   for (const identifier of manual)

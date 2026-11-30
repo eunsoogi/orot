@@ -29,7 +29,7 @@ export async function confirmNativeDeletion(
   });
 }
 
-/** VoiceOver reveals the trailing control; only pressing it requests confirmation. */
+/** Exercise the explicit accessibility action and preserve the fallback's tap. */
 export async function requestLibraryRowDeletion(sourceId: string) {
   const row = await screen.findByTestId(`recording-details-${sourceId}`);
   await fireEvent(row, 'accessibilityAction', {
