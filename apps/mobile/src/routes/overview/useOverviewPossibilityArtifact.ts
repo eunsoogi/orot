@@ -62,9 +62,15 @@ export function useOverviewPossibilityArtifact({
   const latest = session?.messages
     .slice()
     .reverse()
-    .find(row => row.committedPossibilityOriginal);
+    .find(
+      row =>
+        row.committedPossibilityOriginal ||
+        row.committedOverviewPossibilityCreatedAt,
+    );
   const artifactId = latest?.retainedTurnId;
-  const createdAt = latest?.committedPossibilityCreatedAt;
+  const createdAt =
+    latest?.committedPossibilityCreatedAt ??
+    latest?.committedOverviewPossibilityCreatedAt;
   const [display, setDisplay] = useState<Display>({ state: 'empty' });
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
   const { denied, unlockVersion } = useColdPossibilityUnlock(

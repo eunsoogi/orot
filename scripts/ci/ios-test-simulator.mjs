@@ -59,8 +59,24 @@ async function bootOwnedSimulator(owner, ownerPath) {
     console.error(
       JSON.stringify({ ...operation, timestamp: new Date().toISOString(), phase: 'started' }),
     );
-    // execFileSync previously discarded this stdout, hiding whether a long wait was migration or readiness.
-    const command = spawn('xcrun', ['simctl', ...args], { stdio: 'inherit' });
+    // Keep progress visible while detecting UIKit's reported failure even when simctl exits zero.
+    const command = spawn('xcrun', ['simctl', ...args], { stdio: ['inherit', 'pipe', 'pipe'] });
+    const migrationFailure = 'Data Migration Failed';
+    let failedMigration = false;
+    for (const [stream, destination] of [
+      [command.stdout, process.stdout],
+      [command.stderr, process.stderr],
+    ]) {
+      let previous = '';
+      stream.setEncoding('utf8');
+      stream.on('data', (chunk) => {
+        destination.write(chunk);
+        const text = previous + chunk;
+        if (text.includes(migrationFailure)) failedMigration = true;
+        // A marker may cross chunks; retain only the prefix needed to detect it.
+        previous = text.slice(-(migrationFailure.length - 1));
+      });
+    }
     const outcome = await new Promise((accept, reject) => {
       command.once('error', reject);
       command.once('close', (status, signal) => accept({ status, signal }));
@@ -79,6 +95,7 @@ async function bootOwnedSimulator(owner, ownerPath) {
         new Error(`iOS bootstatus failed: ${outcome.signal ?? outcome.status}`),
         outcome,
       );
+    if (failedMigration) throw new Error('iOS bootstatus failed: Data Migration Failed');
     bootReadinessConfirmed = true;
   } catch (error) {
     failure = error;

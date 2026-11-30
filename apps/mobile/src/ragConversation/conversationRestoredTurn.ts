@@ -12,6 +12,7 @@ export type RestoredTurn = {
   readonly submittedInput?: import('./conversationSubmittedInput').ConversationSubmittedInput;
   readonly delivery?: import('./conversationMessageDelivery').ConversationMessageDelivery;
   readonly answer: string;
+  readonly answerCreatedAt?: string;
   readonly initialResponse?: import('../storage/conversationArtifactTypes').ConversationArtifact['initialResponse'];
   readonly preview?: string;
   readonly interrupted?: true;

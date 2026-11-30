@@ -107,14 +107,18 @@ final class ResponsesPublicWebSearchTests: XCTestCase {
         XCTAssertThrowsError(try normalizer.consume(completion(annotations: [])))
     }
 
-    func testPublicSearchRejectsFunctionCallsAndUnmatchedCompletionText() throws {
+    func testPublicSearchRejectsFunctionCallsButUsesFinalAnnotatedBody() throws {
         var normalizer = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
         XCTAssertThrowsError(try normalizer.consume(frame("response.output_item.added", [
             "item": ["type": "function_call", "id": "private-call"],
         ])))
         var mismatched = ResponsesEventNormalizer(requestID: nil, publicWebSearch: true)
         _ = try mismatched.consume(frame("response.output_text.delta", ["delta": "Different text"]))
-        XCTAssertThrowsError(try mismatched.consume(completion()))
+        try addSearch(&mismatched, id: "ws_1")
+        let event = try mismatched.consume(completion())
+        guard case let .completed(result) = event else { return XCTFail("Expected final public evidence") }
+        XCTAssertEqual(result.text, "A public explanation.")
+        XCTAssertEqual(result.webSearch?.citations.count, 1)
     }
 
     func testCompletedCallMayOmitActionWhenPublicCitationsAreValid() throws {

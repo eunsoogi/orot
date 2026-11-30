@@ -5,6 +5,8 @@ import { name as appName } from '../app.json';
 import { SavedMemoryLoaderContext } from '../src/memory/SavedMemoryLoaderContext';
 import { loadUnifiedLocalMemories } from '../src/memory/unifiedSavedMemories';
 import { seedMemoryHistory } from './memoryHistorySeed';
+import { readingMemories, seedRecordsReading } from './recordsReadingFixture';
+import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 const manager = NativeModules.SettingsManager;
 const settings = manager?.settings ?? manager?.getConstants?.().settings ?? {};
 
@@ -13,7 +15,13 @@ function MemoryHistoryEntry() {
   const [state, setState] = useState('loading');
   const attempts = useRef(0);
   useEffect(() => {
-    seedMemoryHistory(settings.OROT_TEST_MEMORY_SEED).then(
+    const seed = async () => {
+      await seedMemoryHistory(settings.OROT_TEST_MEMORY_SEED);
+      if (settings.OROT_TEST_MEMORY_SEED !== 'reading') return;
+      const database = await openLocalAgentMemoryDatabase();
+      await seedRecordsReading(database);
+    };
+    seed().then(
       () => setState('ready'),
       () => setState('failed'),
     );
@@ -25,7 +33,10 @@ function MemoryHistoryEntry() {
       attempts.current === 1
     )
       throw new Error('Synthetic test-only memory-read failure.');
-    return loadUnifiedLocalMemories();
+    const rows = await loadUnifiedLocalMemories();
+    return settings.OROT_TEST_MEMORY_SEED === 'reading'
+      ? [...readingMemories, ...rows]
+      : rows;
   }, []);
   if (state !== 'ready')
     return <Text testID="memory-fixture-state">{state}</Text>;

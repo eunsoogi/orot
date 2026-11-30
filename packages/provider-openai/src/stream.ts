@@ -49,7 +49,6 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
   private terminal = false;
   private responseStarted = false;
   private nativeCancellationSent = false;
-  private streamedText = '';
   private readonly streamedToolCalls = new Map<string, ToolCall>();
   private pendingToolCalls: ToolCall[] = [];
   private pendingResponse: LanguageModelResponse | undefined;
@@ -127,11 +126,9 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
       if (event.type === 'text_snapshot') {
         if (!this.steering.permitsSnapshot() || this.streamedToolCalls.size)
           return this.finish(malformedResponse());
-        this.streamedText = event.text;
         return { done: false, value: providerSuccess({ type: 'text_snapshot', text: event.text }) };
       }
       if (event.type === 'text_delta') {
-        this.streamedText += event.text;
         return { done: false, value: providerSuccess({ type: 'text_delta', text: event.text }) };
       }
       if (event.type === 'tool_call') {
@@ -143,12 +140,8 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
       }
       if (event.type === 'failed')
         return this.finish(providerFailure(toProviderError(event.error)), true);
-      if (event.text !== this.streamedText) {
-        return this.finish(
-          malformedResponse('ChatGPT completion did not match the streamed text.'),
-          true,
-        );
-      }
+      // Deltas are previews. The validated terminal packet owns private text.
+      if (typeof event.text !== 'string') return this.finish(malformedResponse(), true);
       const toolCalls = normalizeToolCalls(event.toolCalls ?? []);
       if (!toolCalls || !this.streamedCallsMatch(toolCalls))
         return this.finish(malformedResponse(), true);
@@ -243,4 +236,4 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
 }
 
 const malformedResponse = (message = 'ChatGPT returned malformed function-call data.') =>
-  providerFailure({ code: 'internal_error', message, retryable: false });
+  providerFailure({ code: 'malformed_response', message, retryable: false });

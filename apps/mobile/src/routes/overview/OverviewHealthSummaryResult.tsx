@@ -10,8 +10,9 @@ import {
 import type { readOverviewHealthSummary } from './overviewHealthSummaryRead';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 
-export type ReadSummary = NonNullable<
-  Awaited<ReturnType<typeof readOverviewHealthSummary>>
+export type ReadSummary = Extract<
+  Awaited<ReturnType<typeof readOverviewHealthSummary>>,
+  { status: 'saved' }
 >;
 
 export type SummarySourceNavigation = {

@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
+import { conversationMessageTimestamp } from './conversationMessageTimestamp';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import {
   parseConversationMessageDelivery,
@@ -10,10 +11,12 @@ import {
 /** Show local submission time separately from observed receipt times; no time-based success inference. */
 export function ConversationMessageReceipt({
   delivery,
+  now,
   pending = false,
   localChoicePending = false,
 }: {
   readonly delivery?: ConversationMessageDelivery;
+  readonly now?: number;
   readonly pending?: boolean;
   readonly localChoicePending?: boolean;
 }) {
@@ -30,11 +33,6 @@ export function ConversationMessageReceipt({
       </AppText>
     ) : null;
   }
-  const format = (at: string) =>
-    new Intl.DateTimeFormat('ko-KR', {
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(new Date(at));
   const label = value.readAt
     ? t('conversationDelivery.read')
     : value.acceptedAt
@@ -43,20 +41,31 @@ export function ConversationMessageReceipt({
         ? t('conversationDelivery.sending')
         : '';
   const observed = value.readAt ?? value.acceptedAt;
-  const submission = format(value.submittedAt);
+  const submission = conversationMessageTimestamp(value.submittedAt, now);
+  // Keep the observation only when it uses the same date or time mode.
+  const clock = now ?? Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const sameMode =
+    observed &&
+    clock - Date.parse(observed) < day ===
+      clock - Date.parse(value.submittedAt) < day;
+  const observedDisplay =
+    sameMode && observed
+      ? conversationMessageTimestamp(observed, clock)
+      : undefined;
   return (
     <AppText
       testID="conversation-message-receipt"
       style={styles.receipt}
       accessibilityLiveRegion="polite"
-      accessibilityLabel={`${t('conversationDelivery.submitted')} ${new Date(value.submittedAt).toLocaleString('ko-KR')}${label ? ` · ${label}${observed ? ` ${new Date(observed).toLocaleString('ko-KR')}` : ''}` : ''}`}
+      accessibilityLabel={`${t('conversationDelivery.submitted')} ${submission}${label ? ` · ${label}${observedDisplay ? ` ${observedDisplay}` : ''}` : ''}`}
       accessibilityHint={
         value.readAt ? t('conversationDelivery.readMeaning') : undefined
       }
     >
       {submission}
       {label
-        ? ` · ${label}${observed && format(observed) !== submission ? ` ${format(observed)}` : ''}`
+        ? ` · ${label}${observedDisplay && observedDisplay !== submission ? ` ${observedDisplay}` : ''}`
         : ''}
     </AppText>
   );

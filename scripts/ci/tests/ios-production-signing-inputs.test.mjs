@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { productionSigningInputDigest } from '../ios-production-signing-inputs.mjs';
 
 test('actual generated settings and tracked entitlements bind hosts despite equal HEAD inputs', () => {
+  // macOS tmpdir can be a symlink; fixture contents must use the resolved checkout path.
   const roots = [
-    mkdtempSync(join(tmpdir(), 'signing-a-')),
-    mkdtempSync(join(tmpdir(), 'signing-b-')),
+    realpathSync(mkdtempSync(join(tmpdir(), 'signing-a-'))),
+    realpathSync(mkdtempSync(join(tmpdir(), 'signing-b-'))),
   ];
   const files = [
     'Podfile.lock',

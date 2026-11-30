@@ -9,6 +9,7 @@ export type RagConversationFailureKind =
   | 'provider_configuration'
   | 'provider_refused'
   | 'provider_unavailable'
+  | 'provider_response_malformed'
   | 'consent_required'
   | 'cancelled'
   | 'retrieval_failed'
@@ -38,6 +39,7 @@ export type RagConversationOutcome =
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
+      readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;
       readonly replyPreferenceSpan?: string;
@@ -101,6 +103,8 @@ export function providerFailureKind(
       return 'provider_configuration';
     case 'safety_refusal':
       return 'provider_refused';
+    case 'malformed_response':
+      return 'provider_response_malformed';
     case 'internal_error':
     case 'provider_unavailable':
       return 'provider_unavailable';

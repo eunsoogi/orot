@@ -100,7 +100,7 @@ struct ResponsesEventNormalizer {
             let finalText = try ResponsesOutputText.resolve(
                 response, fallback: accumulatedText, publicWebSearch: webSearch.enabled,
             )
-            guard finalText == accumulatedText else { throw Self.malformed("completion_text") }
+            // Deltas are previews; public annotations are bound to the completed message itself.
             let functionCalls = try Self.functionCalls(in: output)
             guard Self.emittedCallsMatch(emittedFunctionCalls, final: functionCalls),
                   Self.functionCallItemsMatch(functionCallsByItemID, final: functionCalls)

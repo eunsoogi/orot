@@ -86,6 +86,7 @@ export function HealthSummaryCard({
         : null}
       <HealthSummarySections
         sections={result.analysis.hypotheses}
+        bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
         renderSectionTail={
           showCitations
             ? (section, index) => (

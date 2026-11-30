@@ -11,7 +11,11 @@ import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { useNavigationOcclusion } from '../navigation/useNavigationContentInset';
 import { MedicalDocumentLibraryGrid } from './MedicalDocumentLibraryGrid';
-import { MedicalDocumentLibraryHeader } from './MedicalDocumentLibraryHeader';
+import {
+  MedicalDocumentLibraryHeader,
+  medicalDocumentLibraryInitialTitleHeight,
+  medicalDocumentLibraryTitleGap,
+} from './MedicalDocumentLibraryHeader';
 import type { MedicalDocumentThumbnailScope } from './medicalDocumentThumbnailOwnership';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
 
@@ -41,7 +45,9 @@ export function MedicalDocumentSourceLibrary({
   message,
   onOpenDocument,
 }: MedicalDocumentSourceLibraryProps) {
-  const [headerHeight, setHeaderHeight] = useState(58);
+  const [headerHeight, setHeaderHeight] = useState(
+    medicalDocumentLibraryInitialTitleHeight,
+  );
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const lastGoodOffset = useRef(0);
   const restoringPosition = useRef(false);
@@ -49,6 +55,9 @@ export function MedicalDocumentSourceLibrary({
   const [viewport, setViewport] = useState({ height: 0, y: 0 });
   const { scrollContentInsets } = useNavigationOcclusion();
   const hasRows = !loading && documents.length > 0;
+  // This space moves with the scroll content: the first row is complete at
+  // rest and can pass behind the pinned title once the user scrolls.
+  const contentTop = headerHeight + medicalDocumentLibraryTitleGap;
   useLayoutEffect(() => {
     if (!hasRows) restoringPosition.current = true;
   }, [hasRows]);
@@ -65,7 +74,7 @@ export function MedicalDocumentSourceLibrary({
           bottom: scrollContentInsets.bottom,
         }}
         contentContainerStyle={{
-          paddingTop: headerHeight,
+          paddingTop: contentTop,
           paddingBottom: scrollContentInsets.bottom + 12,
         }}
         onLayout={({ nativeEvent }) => {
@@ -120,7 +129,7 @@ export function MedicalDocumentSourceLibrary({
             thumbnailScope={
               restoringPosition.current ? undefined : thumbnailScope
             }
-            viewport={{ ...viewport, headerHeight }}
+            viewport={{ ...viewport, y: viewport.y - contentTop }}
             onOpenDocument={onOpenDocument}
           />
         ) : null}

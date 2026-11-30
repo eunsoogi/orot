@@ -25,7 +25,7 @@ type Service = Pick<
 >;
 
 export interface OverviewDailyReportOwner {
-  /** True only for the actual foreground Overview presentation owner. */
+  /** A mounted read owner may outlive sibling-tab focus; actions may not. */
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly actionsCurrent?: () => boolean;

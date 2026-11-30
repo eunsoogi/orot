@@ -28,6 +28,7 @@ export function conversationFailureReporter(
     const failureCopy = getRagConversationFailureCopy(kind);
     if (
       kind === 'validation_failed' ||
+      kind === 'provider_response_malformed' ||
       kind === 'provider_refused' ||
       kind === 'protected_memory_not_saved' ||
       (typeof failure !== 'string'

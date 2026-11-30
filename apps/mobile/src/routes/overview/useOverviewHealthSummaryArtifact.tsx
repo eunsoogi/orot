@@ -38,7 +38,6 @@ export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   >;
   readonly openStorage?: typeof openOverviewHealthSummaryStorage;
 };
-
 export function useOverviewHealthSummaryArtifact({
   active,
   ownership,
@@ -54,6 +53,7 @@ export function useOverviewHealthSummaryArtifact({
   const [state, setState] = useState<
     | { status: 'loading' | 'empty' | 'error' }
     | { status: 'saved'; value: ReadSummary; key: string }
+    | { status: 'source-changed'; key: string }
   >({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const [busy, setBusy] = useState(false);
@@ -125,16 +125,16 @@ export function useOverviewHealthSummaryArtifact({
           current,
         );
         if (!(await native.confirm()) || !current()) return;
-        setState(
-          value
-            ? { status: 'saved', value, key: asked.key }
-            : {
-                status:
-                  value === null && failed.current !== asked.key
-                    ? 'empty'
-                    : 'error',
-              },
-        );
+        if (value?.status === 'saved')
+          setState({ status: 'saved', value, key: asked.key });
+        else if (value) setState({ status: value.status, key: asked.key });
+        else
+          setState({
+            status:
+              value === null && failed.current !== asked.key
+                ? 'empty'
+                : 'error',
+          });
       } catch {
         if (current()) setState({ status: 'error' });
       }
@@ -154,7 +154,6 @@ export function useOverviewHealthSummaryArtifact({
     store,
     ver,
   ]);
-
   const renderedEpoch = epoch.current;
   const current = useCallback(
     () =>
@@ -180,6 +179,7 @@ export function useOverviewHealthSummaryArtifact({
   const create = async () => {
     const native = protect.current;
     if (disabled || start.current || !native || !canAct()) return;
+    // Own the synchronous tap before the protected native probe yields.
     const operation = (async () => {
       if (!(await native.confirm()) || !canAct()) return;
       if (!selectConversationChoice(store, 'health-summary', canAct)) return;
@@ -241,7 +241,11 @@ export function useOverviewHealthSummaryArtifact({
       disabled={disabled}
       state={{
         status:
-          busy || state.status === 'saved' || session?.restoring
+          busy ||
+          state.status === 'saved' ||
+          session?.restoring ||
+          (state.status === 'source-changed' &&
+            (state.key !== key || !current()))
             ? 'loading'
             : state.status,
       }}
