@@ -21,10 +21,12 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
+        let conversation = node(app, "rag-conversation-screen")
+        let seedError = node(app, "ai-feature-appearance-seed-error")
         try ConversationHitUITestObservation.require("Conversation launch or synthetic appearance seed failed") {
-            node(app, "rag-conversation-screen").exists || node(app, "ai-feature-appearance-seed-error").exists
+            conversation.exists || seedError.exists
         }
-        guard !node(app, "ai-feature-appearance-seed-error").exists else {
+        guard !seedError.exists else {
             XCTFail("Synthetic appearance seed failed")
             return
         }
