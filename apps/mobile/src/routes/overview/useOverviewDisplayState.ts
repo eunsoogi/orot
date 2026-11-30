@@ -3,6 +3,7 @@ import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
   defaultOverviewMetrics,
+  saveOverviewMetricSelection,
   type OverviewMetric,
   type OverviewMetricChoice,
   type OverviewWidgetChoice,
@@ -22,6 +23,7 @@ export function useOverviewDisplayState(activeRead: {
 }) {
   const [selection, setSelection] = useState<readonly OverviewMetricChoice[]>(
     defaultOverviewMetrics,
+    saveOverviewMetricSelection,
   );
   const [widgets, setWidgets] = useState<readonly OverviewWidgetChoice[]>();
   const [metrics, setMetrics] = useState<
@@ -82,17 +84,22 @@ export function useOverviewDisplayState(activeRead: {
     },
     [activeRead],
   );
-  const discardOrdinaryChart = useCallback(() => {
-    const refusal = heartReceipt.current;
-    // A chart retry cannot publish any prior value. The same workout owner may
-    // retain only its unavailable state and a later, fully re-proved recovery.
-    const keep =
-      refusal?.workout.status === 'unavailable' &&
-      refusal.recoverWorkoutOnForeground !== undefined &&
-      refusal.recoveryOwnerCurrent?.() === true;
-    clearSnapshot(false, keep);
-    if (keep) setHeart(refusal);
-  }, [clearSnapshot]);
+  const discardOrdinaryChart = useCallback(
+    (pending?: OverviewHeartWorkoutSnapshot) => {
+      const receipt = heartReceipt.current;
+      // An available result is hidden until independently re-proved. The
+      // existing explicit native refusal can retain its own later recovery.
+      const park = pending !== undefined && receipt === pending;
+      const refusal =
+        receipt?.workout.status === 'unavailable' &&
+        receipt.recoverWorkoutOnForeground !== undefined &&
+        receipt.recoveryOwnerCurrent?.() === true;
+      clearSnapshot(false, park || refusal);
+      if (park) heartReceipt.current = undefined;
+      if (refusal) setHeart(receipt);
+    },
+    [clearSnapshot],
+  );
   const reportUnavailable = useCallback(() => setState('failed'), []);
   const readOrdinary = useCallback(
     async (signal: AbortSignal, current: () => boolean) => {
@@ -122,10 +129,16 @@ export function useOverviewDisplayState(activeRead: {
     },
     [publishChart],
   );
+  const save = useCallback(async (next: readonly OverviewMetricChoice[]) => {
+    const storage = require('../../storage/secureDatabase');
+    await saveOverviewMetricSelection(await storage.openLocalStorage(), next);
+    selectionGeneration.current += 1;
+    setSelection(next);
+  }, []);
   return {
     selection,
     widgets,
-    setSelection,
+    save,
     metrics,
     quantityTruncated,
     heart,
