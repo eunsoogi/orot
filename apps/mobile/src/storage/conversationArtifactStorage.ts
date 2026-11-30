@@ -36,10 +36,15 @@ export function createConversationArtifactStorage(
   database: SqlDatabase,
   isCurrentDatabase?: (owner: SqlDatabase) => boolean,
 ) {
+  let ready: Promise<void> | undefined;
   const ensure = async () => {
     if (isCurrentDatabase?.(database) === false)
       throw new Error('Conversation archive database owner retired.');
-    await ensureConversationArtifactSchema(database);
+    ready ??= ensureConversationArtifactSchema(database).catch(error => {
+      ready = undefined;
+      throw error;
+    });
+    await ready;
     if (isCurrentDatabase?.(database) === false)
       throw new Error('Conversation archive database owner retired.');
   };

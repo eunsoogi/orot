@@ -1,22 +1,50 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { setupConversationArtifactSchema } from './conversationArtifactSchema';
 
-const attempts = new WeakMap<SqlDatabase, Promise<void>>();
+type Readiness = { version?: number; pending?: Promise<void> };
+const readiness = new WeakMap<SqlDatabase, Readiness>();
 
-/** Schema setup is a writer; sharing its settled proof across wrappers on the
- * identical connection avoids retiring unrelated authorized readers. Nothing
- * is reused on another connection or after a failed setup. */
+async function schemaVersion(executor: SqlExecutor) {
+  const { rows } = await executor.execute('PRAGMA schema_version');
+  const version = rows[0]?.schema_version;
+  if (typeof version !== 'number' || !Number.isSafeInteger(version))
+    throw new Error('Conversation archive schema version is unavailable.');
+  return version;
+}
+
+/** Reuse initialization only on the identical connection and SQLite schema.
+ * An import that changes triggers/indexes must reinitialize even on the same
+ * connection; ordinary row changes do not change SQLite's schema version. */
 export function ensureConversationArtifactSchema(database: SqlDatabase) {
-  const existing = attempts.get(database);
-  if (existing) return existing;
+  const state = readiness.get(database) ?? {};
+  if (state.pending) return state.pending;
   const pending = Promise.resolve()
-    // Period validation can sort private health values; keep them in memory.
-    .then(() => database.execute('PRAGMA temp_store = MEMORY'))
-    .then(() => database.transaction(setupConversationArtifactSchema))
+    .then(async () => {
+      if (
+        state.version !== undefined &&
+        (await schemaVersion(database)) === state.version
+      )
+        return;
+      // Period checks sort protected health values in SQLite temporary storage.
+      await database.execute('PRAGMA temp_store = MEMORY');
+      let version: number | undefined;
+      await database.transaction(async tx => {
+        await setupConversationArtifactSchema(tx);
+        version = await schemaVersion(tx);
+      });
+      // Publish only the schema observed inside the acknowledged transaction.
+      if (version === undefined || (await schemaVersion(database)) !== version)
+        throw new Error('Conversation archive schema changed during setup.');
+      state.version = version;
+    })
     .catch(error => {
-      if (attempts.get(database) === pending) attempts.delete(database);
+      readiness.delete(database);
       throw error;
+    })
+    .finally(() => {
+      delete state.pending;
     });
-  attempts.set(database, pending);
+  state.pending = pending;
+  readiness.set(database, state);
   return pending;
 }

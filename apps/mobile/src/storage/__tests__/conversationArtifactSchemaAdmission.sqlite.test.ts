@@ -23,6 +23,7 @@ test('shares one successful schema transaction only for the exact owner', async 
   };
   let current = true;
   try {
+    await first.execute('CREATE TABLE synthetic_ordinary_row (value INTEGER)');
     const wrap = () => createConversationArtifactStorage(first, () => current);
     first.transaction.mockRejectedValueOnce(
       new Error('Synthetic failed setup'),
@@ -36,6 +37,24 @@ test('shares one successful schema transaction only for the exact owner', async 
     expect(values[0]).toBe(values[1]);
     await wrap().currentGeneration();
     expect(first.transaction.mock.calls.length - baseline).toBe(1);
+    const version = () => first.execute('PRAGMA schema_version');
+    const before = await version();
+    await first.execute('INSERT INTO synthetic_ordinary_row VALUES (1)');
+    await expect(
+      first.transaction(async tx => {
+        await tx.execute('CREATE TABLE synthetic_rollback (value INTEGER)');
+        throw new Error('synthetic rollback');
+      }),
+    ).rejects.toThrow('synthetic rollback');
+    expect(await version()).toEqual(before);
+    const beforeReuse = first.transaction.mock.calls.length;
+    await wrap().currentGeneration();
+    expect(first.transaction.mock.calls.length).toBe(beforeReuse);
+    await first.execute('CREATE TABLE synthetic_schema_change (value INTEGER)');
+    expect(await version()).not.toEqual(before);
+    await Promise.all([wrap().currentGeneration(), wrap().currentGeneration()]);
+    expect(first.transaction.mock.calls.length - beforeReuse).toBe(1);
+
     current = false;
     await expect(wrap().currentGeneration()).rejects.toThrow('owner retired');
     await expect(
@@ -91,6 +110,34 @@ test('a caller cannot receive a ready facade retired during real migration', asy
     ]);
   } finally {
     release();
+    fixture.close();
+  }
+});
+
+test('schema replacement between migration and acknowledgement cannot publish readiness', async () => {
+  const fixture = await healthContextFixture();
+  const raw = fixture.database;
+  let replace = true;
+  const owner: typeof raw = {
+    execute: raw.execute,
+    transaction: async operation => {
+      await raw.transaction(operation);
+      if (!replace) return;
+      replace = false;
+      await raw.execute(
+        'CREATE TABLE synthetic_late_schema_change (value INTEGER)',
+      );
+    },
+  };
+  try {
+    const wrap = () => createConversationArtifactStorage(owner);
+    await expect(wrap().currentGeneration()).rejects.toThrow(
+      'schema changed during setup',
+    );
+    await expect(wrap().currentGeneration()).resolves.toEqual(
+      expect.any(Number),
+    );
+  } finally {
     fixture.close();
   }
 });
