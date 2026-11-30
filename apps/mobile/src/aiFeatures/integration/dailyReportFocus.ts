@@ -69,7 +69,11 @@ export function composeDailyReportFocus(input: {
   const grouped = exceptions.length
     ? [
         {
-          text: exceptions.map(item => item.text).join(' '),
+          text: exceptions
+            .map(item =>
+              exceptions.length > 1 ? (item.focusText ?? item.text) : item.text,
+            )
+            .join(' '),
           sourceReferences: [
             ...new Map(
               exceptions.flatMap(item =>
