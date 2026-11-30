@@ -41,6 +41,31 @@ enum ComposerGlassSurfaceTestAssertions {
         surface.rectangularMaterial = false
         surface.updateMaterial(reduceTransparencyEnabled: false)
         XCTAssertNil(surface.mask)
+
+        surface.taperedMaterialHeight = 54
+        surface.updateMaterial(reduceTransparencyEnabled: false)
+        surface.frame.size = CGSize(width: 600, height: 120)
+        surface.layoutIfNeeded()
+        XCTAssertTrue(surface.effect is UIBlurEffect)
+        XCTAssertEqual(surface.layer.cornerRadius, 0)
+        guard let gradient = surface.mask?.layer as? CAGradientLayer,
+              let stops = gradient.locations?.map(\.doubleValue),
+              stops.count == 4,
+              let colors = gradient.colors as? [CGColor],
+              colors.count == 4 else {
+            return XCTFail("The material must use a progressive alpha mask")
+        }
+        XCTAssertEqual(stops[1], 0.55, accuracy: 0.001)
+        XCTAssertEqual(stops[2], 0.775, accuracy: 0.001)
+        XCTAssertEqual(stops.last, 1)
+        for (color, alpha) in zip(colors, [CGFloat(1), 1, 0.32, 0]) {
+            XCTAssertEqual(color.alpha, alpha, accuracy: 0.001)
+        }
+        XCTAssertEqual(surface.mask?.frame, surface.bounds)
+        surface.updateMaterial(reduceTransparencyEnabled: true)
+        XCTAssertNil(surface.effect)
+        XCTAssertEqual(surface.backgroundColor, UIColor.secondarySystemBackground)
+        XCTAssertEqual(surface.mask?.frame, surface.bounds)
     }
 }
 

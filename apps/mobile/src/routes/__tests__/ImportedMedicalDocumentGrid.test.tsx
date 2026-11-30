@@ -126,20 +126,25 @@ test.each([
       top: -safeTop,
       start: 0,
       end: usable - width,
+      bottom: -54,
     });
     expect(material).toHaveProp('pointerEvents', 'none');
     expect(
       within(material).getByTestId('medical-document-header-material', {
         includeHiddenElements: true,
       }),
-    ).toHaveProp('rectangularMaterial', true);
+    ).toHaveProp('taperedMaterialHeight', 54);
     expect(header.parent).toBe(scroll.parent);
     expect(scroll.props.contentContainerStyle).toMatchObject({
-      paddingTop: headerHeight,
+      paddingTop: 0,
     });
-    expect(
-      within(header).getByRole('header', { name: '가져온 의료 문서' }),
-    ).toBeVisible();
+    const title = within(header).getByRole('header', {
+      name: '가져온 의료 문서',
+    });
+    expect(title).toBeVisible();
+    expect(title).toHaveStyle({ fontSize: 34, fontWeight: '700' });
+    expect(title.parent).toHaveStyle({ paddingHorizontal: 20, paddingTop: 24 });
+    expect(title.parent).toHaveProp('pointerEvents', 'none');
     expect(within(scroll).queryByRole('header')).toBeNull();
     expect(grid).toHaveStyle({
       gap: StyleSheet.hairlineWidth,

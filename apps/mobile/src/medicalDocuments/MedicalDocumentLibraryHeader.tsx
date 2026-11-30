@@ -5,7 +5,8 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
 import {
   useNavigationContentFrame,
@@ -62,8 +63,11 @@ function materialBleed(
   };
 }
 
-/** One fixed, touch-transparent, rectangular UIKit material. The title is its
- * sibling, and the navigation rail stays above the route in the shell. */
+// The mask stays solid through the title and tapers over actual first-row content.
+const materialFadeHeight = 54;
+
+/** One fixed, touch-transparent material over the scrolling photos. The sharp
+ * heading is a sibling, and the navigation rail stays above the route. */
 export function MedicalDocumentLibraryHeader({
   title,
   onHeight,
@@ -137,25 +141,24 @@ export function MedicalDocumentLibraryHeader({
         testID="medical-document-header-material-frame"
       >
         <NativeGlassBackdrop
-          rectangularMaterial
+          taperedMaterialHeight={materialFadeHeight}
           testID="medical-document-header-material"
         />
       </View>
-      <AppText accessibilityRole="header" style={styles.title}>
-        {title}
-      </AppText>
+      <View pointerEvents="none" style={pageHeadingStyles.inset}>
+        <PageHeading>{title}</PageHeading>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
-  material: { position: 'absolute', top: 0, start: 0, end: 0, bottom: 0 },
-  title: {
-    fontSize: 30,
-    fontWeight: '700',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 12,
+  material: {
+    position: 'absolute',
+    top: 0,
+    start: 0,
+    end: 0,
+    bottom: -materialFadeHeight,
   },
 });
