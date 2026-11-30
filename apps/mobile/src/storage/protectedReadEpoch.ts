@@ -1,4 +1,8 @@
 import {
+  commitScopedHealthKitMetadata,
+  type ScopedHealthKitCommitFailure,
+} from './scopedHealthKitCommit';
+import {
   dispatchGuardedMutation,
   withOwnedMemoryDelete,
   manualHistoryMemoryDelete,
@@ -14,6 +18,7 @@ export { protectedSqlRead } from './guardedMutationBoundary';
 import type { SqlDatabase } from '@orot/storage';
 import {
   attachProtectedReadEpoch,
+  drainPhysicalReaders,
   type ProtectedReadEpoch,
 } from './protectedReadLease';
 export {
@@ -175,11 +180,17 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     let advanced: boolean | undefined;
     let ownerLost = false;
     let dispatched = false;
+    let commitFailure: ScopedHealthKitCommitFailure | undefined;
     const scope = { dirty: false };
+    const exact = () =>
+      current() && !scope.dirty && !epoch.detached && !epoch.unsettledFailure;
     const revoked = new Error('HealthKit metadata owner expired.');
     await track(
       async () => {
         try {
+          // Writer admission bars new readers while exact handles close before BEGIN.
+          const draining = drainPhysicalReaders(epoch);
+          if ((draining && !(await draining)) || !exact()) throw revoked;
           await native.transaction(async tx => {
             // Pinned op-sqlite serializes callbacks, not direct execute calls.
             openTransactions.add(scope);
@@ -198,15 +209,28 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
               advanced = await writeExactWorkoutReadMetadata(tx, write);
               // A backgrounded observer must not commit its cursor after losing ownership.
               if (!current()) throw revoked;
+              if (!exact())
+                throw new Error('Step cursor transaction owner changed.');
+              if (advanced) {
+                commitFailure = commitScopedHealthKitMetadata(tx, exact);
+                if (commitFailure) throw commitFailure.original;
+              }
             }
           });
         } catch (failure) {
           // Without an exact successful native settlement no scoped witness survives.
-          if ((dispatched && failure !== revoked) || scope.dirty) {
+          const acknowledged =
+            commitFailure?.rolledBack &&
+            commitFailure.original === failure &&
+            exact();
+          if (
+            (dispatched && failure !== revoked && !acknowledged) ||
+            scope.dirty
+          ) {
             epoch.unsettledFailure = true;
             epoch.workoutMutation++;
           }
-          throw failure;
+          throw commitFailure ? commitFailure.original : failure;
         } finally {
           openTransactions.delete(scope);
           if (scope.dirty) epoch.dirtyTransactions--;
