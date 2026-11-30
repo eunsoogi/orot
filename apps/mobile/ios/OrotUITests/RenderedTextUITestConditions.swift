@@ -21,7 +21,7 @@ enum RenderedTextUITestConditions {
         try verify(sample(element, in: app), equals: expected, attachmentName: "rendered-synthetic-review-question", testCase: testCase)
     }
 
-    static func verify(_ sample: Sample, equals expected: String, accessibleText: String? = nil, attachmentName: String, testCase: XCTestCase) throws {
+    static func verify(_ sample: Sample, equals expected: String, accessibleText: String? = nil, ocrAlternative: String? = nil, attachmentName: String, testCase: XCTestCase) throws {
         let elementFrame = sample.frame
         let applicationFrame = sample.appFrame
         let screenshot = sample.screenshot
@@ -54,6 +54,12 @@ enum RenderedTextUITestConditions {
         func compact(_ value: String) -> String {
             value.components(separatedBy: .whitespacesAndNewlines).joined()
         }
-        XCTAssertEqual(compact(strings.joined(separator: " ")), compact(expected), "Observed rendered text: \(strings)")
+        // Vision can read a painted middle dot as a bullet. Any alternative still compares the entire OCR sample.
+        let observed = compact(strings.joined(separator: " "))
+        if let ocrAlternative {
+            XCTAssertTrue([compact(expected), compact(ocrAlternative)].contains(observed), "Observed rendered text: \(strings)")
+        } else {
+            XCTAssertEqual(observed, compact(expected), "Observed rendered text: \(strings)")
+        }
     }
 }

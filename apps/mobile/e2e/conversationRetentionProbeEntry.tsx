@@ -24,6 +24,7 @@ import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../src/navigation/navigationController';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
+import { createNavigationRootTabs } from '../src/navigation/rootTabs';
 import type { ConversationSender } from '../src/ragConversation/conversationSessionTypes';
 import { conversationRetentionTimestampClock } from './conversationRetentionTimestampClock';
 import { ContinuousRetentionProbeStatus } from './ContinuousRetentionProbeStatus';
@@ -185,7 +186,7 @@ function Probe() {
               }
               rootTabs={
                 rootTabEntry
-                  ? { activeTab: 'conversation', onSelect: () => {} }
+                  ? createNavigationRootTabs('conversation', () => {})
                   : undefined
               }
               leaveState={{

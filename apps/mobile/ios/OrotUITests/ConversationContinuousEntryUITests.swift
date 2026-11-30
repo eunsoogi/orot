@@ -32,8 +32,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let divider = UITestConditions.element(app, "conversation-choices-divider")
         let choices = UITestConditions.element(app, "conversation-quick-choices")
         let history = UITestConditions.element(app, "rag-conversation-history")
-        XCTAssertTrue(UITestConditions.exists(divider))
-        XCTAssertEqual(divider.frame.height, 1, accuracy: 0.5)
+        let boundaryHeading = app.staticTexts["이전 대화"] // The test ID covers the restored heading and its two decorative rules.
+        XCTAssertTrue(UITestConditions.exists(divider) && boundaryHeading.exists && divider.frame.contains(boundaryHeading.frame))
         XCTAssertGreaterThan(divider.frame.width, 200)
         XCTAssertLessThanOrEqual(restored.frame.maxY, divider.frame.minY)
         for identifier in ["conversation-open-possibilities", "conversation-open-visit-questions", "conversation-open-health-summary", "daily-report-request"] {
@@ -116,20 +116,20 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(question.frame.maxY, receiptSample.frame.minY)
         XCTAssertLessThanOrEqual(receiptSample.frame.maxY, answer.frame.minY)
         XCTAssertLessThanOrEqual(answer.frame.maxY, timestampSample.frame.minY)
-        try RenderedTextUITestConditions.verify(receiptSample, equals: "\(user) · 보냄", accessibleText: "질문 제출 시각 \(user) · 보냄 \(user)", attachmentName: "\(phase)-user-timestamp", testCase: self)
+        try RenderedTextUITestConditions.verify(receiptSample, equals: "\(user) · 보냄", accessibleText: "질문 제출 시각 \(user) · 보냄 \(user)", ocrAlternative: "\(user) • 보냄", attachmentName: "\(phase)-user-timestamp", testCase: self)
         try RenderedTextUITestConditions.verify(timestampSample, equals: assistant, accessibleText: assistant, attachmentName: "\(phase)-assistant-timestamp", testCase: self)
     }
 
-    /// Exercise the production root-tab shell separately from the standalone retention route.
+    /// Exercise the nested Conversation composer with its parent Overview tab selected.
     private func assertRootTabComposer(_ app: XCUIApplication) {
         app.terminate()
         app.launchArguments += ["-OROT_TEST_RETENTION_ROOT_TABS", "YES"]
         app.launch()
         let input = UITestConditions.element(app, "rag-conversation-input")
-        let tab = app.buttons["navigation-tab-conversation"]
+        let tab = app.buttons["navigation-tab-overview"]
         XCTAssertTrue(UITestConditions.exists(input))
         XCTAssertTrue(UITestConditions.exists(tab))
-        XCTAssertTrue(tab.isHittable)
+        XCTAssertTrue(tab.isSelected && tab.isHittable)
         XCTAssertTrue(input.isHittable)
         // On this ordinary portrait iPhone, navigation must actually be below the composer.
         XCTAssertGreaterThan(tab.frame.minY, app.frame.midY)
