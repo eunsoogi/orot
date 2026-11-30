@@ -100,7 +100,7 @@ async function fixture() {
   const loadAppointment = jest.fn(async (_now: string, id?: string) =>
     id === upcoming.id ? upcoming : null,
   );
-  const props: OverviewVisitQuestionsOwner = {
+  const props = {
     active: true,
     appointment: upcoming,
     store,
@@ -126,7 +126,7 @@ async function fixture() {
         memoryStatus: 'saved',
       }),
     },
-  };
+  } satisfies OverviewVisitQuestionsOwner;
   return {
     props,
     store,

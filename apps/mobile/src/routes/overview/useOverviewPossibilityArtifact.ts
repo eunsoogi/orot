@@ -134,7 +134,7 @@ export function useOverviewPossibilityArtifact({
             !isCurrentDatabase(database)
           )
             throw new Error('Report database owner is unavailable.');
-          const lease = { id: leaseId, version: leaseVersion };
+          const activeLease = { id: leaseId, version: leaseVersion };
           const admission = {
             isCurrentDatabase: (candidate: SqlDatabase) =>
               current() && isCurrentDatabase(candidate),
@@ -144,7 +144,7 @@ export function useOverviewPossibilityArtifact({
             artifactId && createdAt ? { artifactId, createdAt } : undefined;
           const detail = await readLatestOwnedPossibility(
             database,
-            lease,
+            activeLease,
             owner.signal,
             admission,
             stamp,
@@ -153,7 +153,7 @@ export function useOverviewPossibilityArtifact({
             ? detail
             : readOverviewPredecessorPossibility(
                 database,
-                lease,
+                activeLease,
                 owner.signal,
                 admission,
                 opening.confirm,
