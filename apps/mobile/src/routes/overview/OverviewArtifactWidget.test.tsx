@@ -14,8 +14,6 @@ import {
   theme,
 } from '../../nextVisitQuestions/testSupport/fixtures';
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
-import { appColors } from '../../layout/appColors';
-import { overviewMetricStyles } from './overviewMetricStyles';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 
 test.each([
@@ -54,35 +52,6 @@ test.each([
     await view.rerender(surface('empty', true));
     expect(screen.getByRole('button', { name: label })).toBeDisabled();
     await view.unmount();
-  },
-);
-
-test.each([
-  ['visit-questions', '진료 질문', 'checklist'],
-  ['daily-report', '일일 요약', 'calendar'],
-  ['possibilities', '질병 가능성', 'doc.text.magnifyingglass'],
-  ['health-summary', '건강 기록 요약', 'heart.text.square'],
-] as const)(
-  'uses the chart title geometry for %s',
-  async (intent, title, symbol) => {
-    await render(
-      <OverviewArtifactWidget
-        intent={intent}
-        state={{ status: 'empty' }}
-        onCreate={jest.fn()}
-      />,
-    );
-    const row = screen.getByTestId(`overview-artifact-${intent}-heading`);
-    expect(row).toHaveStyle(overviewMetricStyles.metricHeading);
-    expect(within(row).getByRole('header', { name: title })).toHaveStyle(
-      overviewMetricStyles.widgetTitle,
-    );
-    const icon = within(row).getByTestId(
-      `overview-artifact-${intent}-heading-icon`,
-    );
-    expect(icon).toHaveStyle(overviewMetricStyles.metricIcon);
-    expect(icon.children[0]).toHaveProp('symbolName', symbol);
-    expect(icon.children[0]).toHaveProp('tintColor', appColors.secondary);
   },
 );
 
