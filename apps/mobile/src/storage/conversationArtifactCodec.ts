@@ -2,7 +2,7 @@ import {
   overviewStepLocator,
   validOverviewStepSource,
 } from '../aiFeatures/integration/overviewStepRetainedEvidence';
-import { validPossibilityOriginalArtifact } from '../conversationTools/possibilityOriginalReceipt';
+import { validOverviewPossibilityOriginalArtifact } from '../conversationTools/overviewPossibilityOriginal';
 import { recoverArchiveLayout } from './conversationArchiveA2UI';
 import { validHistoricalDialogueParents } from './conversationHistoricalDialogue';
 import { parseConversationMessageDelivery } from '../ragConversation/conversationMessageDelivery';
@@ -84,7 +84,7 @@ export function decodeConversationArtifact(
         ))
     )
       return null;
-    if (!validPossibilityOriginalArtifact(value)) return null;
+    if (!validOverviewPossibilityOriginalArtifact(value)) return null;
     if (!validConversationArtifactInput(value)) return null;
     for (const source of value.sources) {
       if (!object(source) || !object(source.reference)) return null;

@@ -161,6 +161,13 @@ export function conversationCompletedAnswer(input: {
                       input.retainedRequest?.requestCreatedAt,
                   }
                 : {}),
+              ...(input.retainedTurnId &&
+              outcome.committedOverviewPossibilityOriginal
+                ? {
+                    committedOverviewPossibilityCreatedAt:
+                      input.retainedRequest?.requestCreatedAt,
+                  }
+                : {}),
               citations: outcome.citations,
               ...(!input.retentionUnavailable &&
               !outcome.completion &&

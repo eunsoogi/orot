@@ -35,6 +35,8 @@ export async function readOverviewPossibilitySelection({
     signal,
     admission,
     stamp,
+    undefined,
+    'overview',
   );
   return detail || stamp || !admission.isCurrentDatabase(database)
     ? detail

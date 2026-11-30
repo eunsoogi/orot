@@ -11,6 +11,7 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Rendering marker for an already admitted saved Possibility artifact. */
   readonly committedPossibilityOriginal?: true;
   readonly committedPossibilityCreatedAt?: string;
+  readonly committedOverviewPossibilityCreatedAt?: string;
   readonly savedPossibilityNarrative?: true;
   /** App-owned terminal clarification and its question are for display only. */
   readonly localClarification?: true;
