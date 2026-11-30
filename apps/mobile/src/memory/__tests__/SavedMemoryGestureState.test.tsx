@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { PanResponder, StyleSheet } from 'react-native';
+import { t } from '../../i18n';
 import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
 import { SavedMemorySwipeRow } from '../SavedMemorySwipeRow';
 import { unifySavedMemories } from '../unifiedSavedMemories';
@@ -17,6 +18,39 @@ const record: ManualHistoryScreenRecord = {
   reviewState: { status: 'unreviewed' },
 };
 const manual = unifySavedMemories([], [record])[0]!;
+
+test('manual Memory keeps its full accessible name, detail hint and row geometry', async () => {
+  const long = {
+    ...manual,
+    text: 'Synthetic memory text '.repeat(20),
+  };
+  const open = jest.fn();
+  await render(
+    <SavedMemorySwipeRow
+      row={long}
+      enabled
+      disabled={false}
+      revealed={false}
+      onReveal={jest.fn()}
+      divider={false}
+      onDelete={jest.fn()}
+      onOpen={open}
+    />,
+  );
+  const title = long.text.trim();
+  const button = screen.getByTestId(`saved-memory-entry-${long.id}`);
+  expect(button.props.accessibilityLabel).toContain(title);
+  expect(button.props.accessibilityHint).toBe(t('savedMemory.openDetail'));
+  expect(button).toHaveStyle({ minHeight: 44, paddingVertical: 14 });
+  expect(screen.getByText(title)).toHaveStyle({
+    fontSize: 16,
+    fontWeight: '500',
+    lineHeight: 22,
+  });
+  expect(screen.getByText(title).props.numberOfLines).toBe(2);
+  await fireEvent.press(button);
+  expect(open).toHaveBeenCalledTimes(1);
+});
 
 test('manual Memory follows a reversal during the same drag and never deletes on release', async () => {
   jest.useFakeTimers();
