@@ -28,6 +28,7 @@ export interface OverviewDailyReportOwner {
   /** True only for the actual foreground Overview presentation owner. */
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
+  readonly actionsCurrent?: () => boolean;
   readonly store: ConversationSessions;
   readonly services: Service;
   readonly onOpenSource?: (source: EvidenceReference) => void;
@@ -38,7 +39,8 @@ export interface OverviewDailyReportOwner {
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
-  const { active, ownership, store, services, onOpenSource } = input;
+  const { active, ownership, actionsCurrent, store, services, onOpenSource } =
+    input;
   const { dailyReport, dailyReportSources } = services;
   const [read, setRead] = useState<State>({ status: 'loading' });
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
@@ -150,17 +152,17 @@ export function useOverviewDailyReportArtifact(
     todayKey,
   ]);
 
+  const canAct = () => canAccess() && actionsCurrent?.() !== false;
   const canCreate =
-    canAccess() &&
+    canAct() &&
     allowed.current &&
     Boolean(todayKey) &&
     Boolean(session && canSelectConversationChoice(store, session));
   const start = () => {
-    if (!canCreate || creating.current || !canAccess() || !allowed.current)
-      return;
+    if (!canCreate || creating.current || !canAct() || !allowed.current) return;
     const operation = startConversationReportTurn(
       store,
-      canAccess,
+      canAct,
       services.sendRagMessage,
       undefined,
       'direct-user-tap',
@@ -224,7 +226,7 @@ export function useOverviewDailyReportArtifact(
                       resolve={dailyReportSources}
                       onOpen={source => {
                         if (
-                          canAccess() &&
+                          canAct() &&
                           displaying.current?.signal.aborted === false &&
                           allowed.current
                         )

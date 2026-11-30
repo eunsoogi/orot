@@ -25,6 +25,7 @@ export type SummarySourceNavigation = {
 type Props = SummarySourceNavigation & {
   readonly validated: ReadSummary;
   readonly current: () => boolean;
+  readonly canAct?: () => boolean;
   readonly create: () => void;
   readonly disabled: boolean;
   readonly visibleOwner?: {
@@ -36,14 +37,15 @@ type Props = SummarySourceNavigation & {
 function Card({
   validated,
   current,
+  canAct = current,
   create,
   disabled,
   onOpenSource,
   onLinkError,
   visibleOwner,
 }: Props) {
-  const latest = useRef(current);
-  latest.current = current;
+  const latest = useRef({ read: current, canAct });
+  latest.current = { read: current, canAct };
   const store = visibleOwner?.store;
   const mountedSession = visibleOwner?.mountedSession;
   useLayoutEffect(() => {
@@ -52,7 +54,7 @@ function Card({
       !store ||
       mountedSession === undefined ||
       !target.summary ||
-      !latest.current()
+      !latest.current.read()
     )
       return;
     return attachOverviewSummary(store, {
@@ -62,16 +64,16 @@ function Card({
       summaryId: target.summary.id,
       revision: target.summary.revision,
       window: result.reference.window,
-      current: () => latest.current(),
+      current: () => latest.current.canAct(),
     });
   }, [mountedSession, store, validated]);
   const open = useArchivedCitationOpen(
     validated.target,
     (reference, owner) => {
-      if (current()) onOpenSource(reference, owner);
+      if (latest.current.canAct()) onOpenSource(reference, owner);
     },
     () => {
-      if (current()) onLinkError();
+      if (latest.current.canAct()) onLinkError();
     },
   );
   return (
@@ -87,7 +89,7 @@ function Card({
             onOpenSource,
             onLinkError,
             openArchivedCitation: citation => {
-              if (current()) open(citation);
+              if (latest.current.canAct()) open(citation);
             },
           },
         },
@@ -99,14 +101,14 @@ function Card({
 export function OverviewHealthSummaryResult(
   props: Props & { readonly resolve?: ResolveArchivedCitation },
 ) {
-  const { current, resolve } = props;
+  const { current, canAct = current, resolve } = props;
   const guarded = useCallback<ResolveArchivedCitation>(
     async (target, ordinal, signal) => {
-      if (!current() || signal.aborted) return;
+      if (!canAct() || signal.aborted) return;
       const selected = await resolve?.(target, ordinal, signal);
-      return current() && !signal.aborted ? selected : undefined;
+      return canAct() && !signal.aborted ? selected : undefined;
     },
-    [current, resolve],
+    [canAct, resolve],
   );
   return (
     <ResolveArchivedCitationContext.Provider value={guarded}>
