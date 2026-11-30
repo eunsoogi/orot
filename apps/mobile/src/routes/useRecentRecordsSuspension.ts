@@ -47,7 +47,8 @@ export function useRecentRecordsSuspension(
           held.current = {
             owner,
             ticket: ticket.current,
-            restore: position.capture(),
+            // A new touch on the returning route takes priority over late reproof.
+            restore: position.capture(true),
           };
       } else if (
         next !== 'inactive' &&
