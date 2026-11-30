@@ -174,9 +174,11 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         }
         _ = try AppearanceUITestConditions.select(dark, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         let row = try RecordingFixtureUITestConditions.select(app, testCase: self, allowTallRow: allowTallRow)
-        XCTAssertTrue(row.label.contains("Synthetic transcription test recording"))
-        XCTAssertTrue(app.staticTexts["전사 전"].exists)
-        XCTAssertTrue(app.staticTexts["00:02"].exists)
+        // The accessible row groups its metadata; UIKit need not expose each visual label separately.
+        let rowLabel = row.label
+        XCTAssertTrue(rowLabel.contains("Synthetic transcription test recording"), rowLabel)
+        XCTAssertTrue(rowLabel.contains("전사 전"), rowLabel)
+        XCTAssertTrue(rowLabel.contains("00:02"), rowLabel)
         if suffix == "320pt" {
             XCTAssertEqual(UITestConditions.element(app, "recording-review-scroll").frame.width, 320, accuracy: 0.5)
         }
