@@ -16,6 +16,7 @@ export type ProviderErrorCode =
   | 'credential_unavailable'
   | 'duplicate_provider'
   | 'internal_error'
+  | 'malformed_response'
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'

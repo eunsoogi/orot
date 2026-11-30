@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { createChatGPTPlanProvider } from '@orot/provider-openai';
 import { FakeBridge } from '../../../../../../packages/provider-openai/__tests__/providerTestSupport';
@@ -5,16 +6,27 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
 import { runRagConversationTurn } from '../../../ragConversation/service';
+import { assertPossibilityTransportFailure } from '../testSupport/possibilityTransportFailureFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { localData } from '../featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 // The native transport emits scripted packets only. JS provider mapping, consent,
 // durable graph, evidence validation and protected SQLite storage are production code.
-test.each(['complete', 'denied', 'invalid-citation'] as const)(
+test.each([
+  'complete',
+  'denied',
+  'invalid-citation',
+  'revised-final',
+  'transport-final',
+  'native-malformed-final',
+] as const)(
   'runs the possibility request across the native contract (%s)',
   async mode => {
     const opened = openSqliteTestDatabase(':memory:');
+    const original = NativeModules.OrotProviderDiagnostics;
+    const report = jest.fn();
+    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
     try {
       await runMigrations(opened.database);
       const artifacts = createConversationArtifactStorage(opened.database);
@@ -40,6 +52,25 @@ test.each(['complete', 'denied', 'invalid-citation'] as const)(
           responseId: `response-${id}`,
         });
         const call = target.started.length;
+        if (call === 3 && mode === 'transport-final') {
+          target.emit({
+            requestId: id,
+            type: 'failed',
+            error: { kind: 'transport', message: 'synthetic closed transport' },
+          });
+          return;
+        }
+        if (call === 3 && mode === 'native-malformed-final') {
+          target.emit({
+            requestId: id,
+            type: 'failed',
+            error: {
+              kind: 'malformed_response',
+              message: 'synthetic native parser rejected',
+            },
+          });
+          return;
+        }
         let text = call === 1 ? '요청하신 내용을 살펴볼게요.' : 'ALLOW';
         if (call > 2) {
           const evidence = target.started
@@ -69,7 +100,11 @@ test.each(['complete', 'denied', 'invalid-citation'] as const)(
                 : evidence.map(item => item.evidenceId),
           });
         }
-        target.emit({ requestId: id, type: 'text_delta', text });
+        const preview =
+          mode === 'revised-final' && call === 3
+            ? '아직 끝나지 않은 미리보기'
+            : text;
+        target.emit({ requestId: id, type: 'text_delta', text: preview });
         target.emit({ requestId: id, type: 'completed', text });
       });
       const search = jest.fn(async (id: string) => {
@@ -158,10 +193,22 @@ test.each(['complete', 'denied', 'invalid-citation'] as const)(
       expect(events).toContainEqual(
         expect.objectContaining({ type: 'initial_response' }),
       );
-      if (mode === 'complete') {
+      if (mode === 'transport-final' || mode === 'native-malformed-final') {
+        assertPossibilityTransportFailure(
+          result,
+          mode === 'transport-final',
+          report,
+        );
+        expect(await artifacts.read('request')).toBeNull();
+        expect(bridge.started).toHaveLength(3);
+        return;
+      }
+      if (mode === 'complete' || mode === 'revised-final') {
         expect(result.status).toBe('answer');
         expect(failure).not.toHaveBeenCalled();
-        expect(await artifacts.read('request')).toMatchObject({
+        const saved = await artifacts.read('request');
+        expect(saved?.answer).not.toContain('아직 끝나지 않은 미리보기');
+        expect(saved).toMatchObject({
           entryIntent: 'possibilities',
           answer: expect.stringContaining('합성 공개 자료'),
           citations: [
@@ -184,6 +231,7 @@ test.each(['complete', 'denied', 'invalid-citation'] as const)(
       expect(evidenceCounts).toEqual(mode === 'denied' ? [0] : [1]);
       expect(search).toHaveBeenCalledTimes(mode === 'denied' ? 0 : 1);
     } finally {
+      NativeModules.OrotProviderDiagnostics = original;
       opened.close();
     }
   },
