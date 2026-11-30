@@ -13,6 +13,7 @@ export function FloatingAssistantSurface({
   children,
   identityWidth,
   profileVisualLift = 0,
+  bottomViewportClearance = 0,
   reply,
   replyBottomClearance,
   onReplyViewport,
@@ -22,6 +23,7 @@ export function FloatingAssistantSurface({
   children: ReactNode;
   identityWidth?: number;
   profileVisualLift?: number;
+  bottomViewportClearance?: number;
   reply?: ReactNode;
   replyBottomClearance?: number | null;
   onReplyViewport?: (height: number | null) => void;
@@ -41,7 +43,12 @@ export function FloatingAssistantSurface({
   }, [onReplyViewport, replyBottomClearance, reservedHeight, surfaceHeight]);
   return (
     <View
-      style={styles.surface}
+      style={[
+        styles.surface,
+        bottomViewportClearance > 0 && {
+          marginBottom: bottomViewportClearance,
+        },
+      ]}
       testID="assistant-floating-surface"
       onLayout={
         onReplyViewport
