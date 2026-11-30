@@ -26,7 +26,6 @@ import { restoreResearchSource } from './restoreResearchSource';
 import { rebindConversationVisitCandidates } from './rebindConversationVisitCandidates';
 import { registerConversationPhotoEvidence } from './conversationPhotoEvidence';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
-
 type ParentHydration = (
   id: string,
   discovery: Parameters<ParentSnapshot>[0],
@@ -109,6 +108,7 @@ async function hydrate(
     // Conversation rebinds aliases; it never reviews the saved prose as a summary.
     'omit',
     input.observationHydration?.current() ? initial : undefined,
+    input.signal,
   );
   if (restored.sourceChanged || input.signal.aborted) return null;
   const photoSources = saved.sources.filter(isConversationPhotoSource);

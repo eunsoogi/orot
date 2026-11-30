@@ -1,3 +1,4 @@
+import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
 import {
   IOS_LIBRARY_PATH,
   isSQLCipher,
@@ -119,5 +120,17 @@ export function createSecureOverviewReader(
       const receipt = selectedWorkoutChoiceProof(preference);
       if (receipt) publish(receipt);
     });
-  return Object.assign(readOverview, { readWorkoutChoice });
+  const readSteps = (
+    now: Date,
+    signal: AbortSignal,
+    publish: (
+      value: Awaited<ReturnType<typeof readSelectedOverviewStepEvidence>>,
+    ) => void,
+  ) =>
+    run(
+      tx => readSelectedOverviewStepEvidence(tx, now, signal),
+      signal,
+      publish,
+    );
+  return Object.assign(readOverview, { readWorkoutChoice, readSteps });
 }
