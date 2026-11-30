@@ -149,6 +149,7 @@ async function fixture() {
 
 test('the actual Home action starts one typed request and displays the editable retained Visit without a duplicate action', async () => {
   const f = await fixture();
+  const save = jest.spyOn(f.props.operations, 'save');
   const view = await render(<Mounted {...f.props} />);
   try {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
@@ -164,6 +165,9 @@ test('the actual Home action starts one typed request and displays the editable 
       ).rows,
     ).toHaveLength(1);
     expect(screen.queryByTestId(create)).toBeNull();
+    expect(screen.queryByText('진료에서 물어볼 질문')).toBeNull();
+    expect(screen.queryByTestId('next-visit-appointment-icon')).toBeNull();
+    expect(screen.queryByTestId('inline-visit-generation-details')).toBeNull();
     expect(screen.getAllByTestId('inline-visit-regenerate')).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
     await fireEvent.press(screen.getByTestId('inline-visit-save'));
@@ -172,6 +176,14 @@ test('the actual Home action starts one typed request and displays the editable 
         f.store.getSnapshot().sessions[0]?.messages[1]?.visitQuestions?.review
           .expectedSavedQuestions,
       ).toEqual([{ id: 'question-1', revision: 'saved-1' }]),
+    );
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appointment: expect.objectContaining({
+          id: upcoming.id,
+          effectiveAt: upcoming.effectiveAt,
+        }),
+      }),
     );
     await act(async () => {
       f.protect(false);

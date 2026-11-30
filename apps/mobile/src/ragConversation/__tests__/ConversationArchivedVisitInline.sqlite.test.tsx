@@ -131,11 +131,8 @@ test.each(['valid', 'locked', 'replaced'] as const)(
         />,
       );
       if (mode === 'valid') {
-        expect(
-          await screen.findByRole('header', {
-            name: t('visitQuestions.inline.title'),
-          }),
-        ).toBeVisible();
+        expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+        expect(screen.queryByText(t('visitQuestions.inline.title'))).toBeNull();
         expect(screen.getByTestId('next-visit-question-0')).toBeTruthy();
         expect(screen.getByText('Synthetic selected question')).toBeVisible();
         expect(screen.getByText('Synthetic retained reason')).toBeVisible();

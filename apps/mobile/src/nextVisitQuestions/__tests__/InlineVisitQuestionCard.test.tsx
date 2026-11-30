@@ -157,7 +157,7 @@ test('locks selection and edits during save while keeping source controls availa
   expect(onOpenSource).toHaveBeenCalledWith(questions[0]!.citations[0]);
 });
 
-test('keeps completed-result limits in quiet details but leaves save failures visible', async () => {
+test('omits the inline heading and generation details while keeping save failures visible', async () => {
   const state = createInlineVisitReview(
     'details-owner',
     [],
@@ -184,12 +184,6 @@ test('keeps completed-result limits in quiet details but leaves save failures vi
     screen.queryByTestId('next-visit-caveat-public_search_not_retained'),
   ).toBeNull();
   expect(screen.getByRole('alert')).toHaveTextContent('저장 실패');
-  await fireEvent.press(screen.getByTestId('inline-visit-generation-details'));
-  expect(
-    screen.getByTestId('next-visit-caveat-public_search_not_retained'),
-  ).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('inline-visit-generation-details'));
-  expect(
-    screen.queryByTestId('next-visit-caveat-public_search_not_retained'),
-  ).toBeNull();
+  expect(screen.queryByText('진료에서 물어볼 질문')).toBeNull();
+  expect(screen.queryByText('질문 생성 정보')).toBeNull();
 });
