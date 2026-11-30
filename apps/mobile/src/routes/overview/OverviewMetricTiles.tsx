@@ -69,11 +69,8 @@ export function OverviewMetricTiles({
             style={[
               styles.tile,
               { width: layout.cardWidth },
-              placement && {
-                position: 'absolute',
-                start: placement.x,
-                top: placement.y,
-              },
+              placement && styles.placed,
+              placement && { start: placement.x, top: placement.y },
             ]}
             onLayout={({ nativeEvent }) => {
               const { width: observedWidth, height } = nativeEvent.layout;
@@ -104,4 +101,5 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   tile: { flexShrink: 0 },
+  placed: { position: 'absolute' },
 });
