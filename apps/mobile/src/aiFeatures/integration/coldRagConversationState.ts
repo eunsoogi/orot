@@ -41,6 +41,21 @@ export async function captureColdRagConversationState(input: {
     throw new Error(
       'The live prepared review requires a fresh protected lookup.',
     );
+  if (
+    registry.entries.some(({ original }) => {
+      const locator = original.locator;
+      return (
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'kind' in locator &&
+        locator.kind === 'live_next_appointment'
+      );
+    })
+  )
+    throw new Error(
+      'The current next appointment requires a fresh protected lookup.',
+    );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
     input.registry,
