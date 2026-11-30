@@ -26,7 +26,7 @@ final class ConversationBackgroundRoutingUITests: OrotFailFastTestCase {
         }
         let app = XCUIApplication()
         app.launchArguments = ["-OROT_TEST_SCENARIO", "conversation-background-retention", "-OROT_TEST_BACKGROUND_TOKEN", token,
-                               "-OROT_TEST_CONTINUED_GRANT", "1", "-OROT_TEST_BACKGROUND_ROUTING", "1"]
+                               "-OROT_TEST_CONTINUED_GRANT", "1", "-OROT_TEST_BACKGROUND_ROUTING", "1", "-OROT_CONVERSATION_EXECUTION_DIAGNOSTICS"]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         let input = UITestConditions.element(app, "rag-conversation-input")

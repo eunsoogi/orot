@@ -195,6 +195,12 @@ func conversationContinuedWorkIsActive(_ work: Any?) -> Bool {
 }
 
 #if OROT_TESTS && targetEnvironment(simulator)
+    /// Routing needs a live continued grant even while UIKit's short lease remains active.
+    func conversationFixtureGrant<Grant>(routing: Bool, owned: Bool, shortLease: Bool, grant: Grant?) -> Grant? {
+        guard owned, routing || !shortLease else { return nil }
+        return grant
+    }
+
     extension ConversationExecutionModule {
         private func fixtureContinuedGrant(_ requestId: String, token: String) -> String? {
             let settings = UserDefaults.standard
@@ -206,7 +212,10 @@ func conversationContinuedWorkIsActive(_ work: Any?) -> Bool {
                   UUID(uuidString: token) != nil, app.applicationState == .background,
                   app.isProtectedDataAvailable
             else { return nil }
-            return (continuedGrantWithoutShortLease(requestId) as? ConversationContinuedProcessing)?.activeFixtureGrant
+            let grant = (continued[requestId] as? ConversationContinuedProcessing)?.activeFixtureGrant
+            let routing = settings.string(forKey: "OROT_TEST_BACKGROUND_ROUTING") == "1"
+            return conversationFixtureGrant(routing: routing, owned: !routing || ownsContinuedWork(requestId),
+                                            shortLease: ownsShortLease(requestId), grant: grant)
         }
 
         /// A test failure wakes the host without exposing request text or changing production behavior.
