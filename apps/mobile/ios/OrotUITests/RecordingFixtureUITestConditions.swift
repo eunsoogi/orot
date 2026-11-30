@@ -112,6 +112,14 @@ enum RecordingFixtureUITestConditions {
             XCTAssertFalse(editor.contains(absolute))
         }
         XCTAssertNil(geometry.gestureOutsideEditor(viewport, target: footer, towardTop: false, maximumScrollFraction: 0.45))
+        // The recorded cancel drag at x=400.2 hit the rail outside this portrait content panel.
+        let panel = CGRect(x: 20, y: -120, width: 342, height: 638)
+        let focusedEditor = CGRect(x: 47.5, y: 259.5, width: 287, height: 93)
+        let bounded = try XCTUnwrap(FormScrollGeometry(application: application, scroll: viewport.intersection(panel), keyboard: nil))
+        let drag = try XCTUnwrap(bounded.gestureOutsideEditor(focusedEditor, target: footer, towardTop: false, maximumScrollFraction: 0.45))
+        for point in [drag.start, drag.end].map({ CGPoint(x: $0.dx, y: $0.dy) }) {
+            XCTAssertTrue(bounded.viewport.contains(point) && !focusedEditor.contains(point))
+        }
     }
 
     /// Export the saved correction through the actual review route and native share sheet.
@@ -127,7 +135,7 @@ enum RecordingFixtureUITestConditions {
         let correction = "공유할 최신 합성 전사"
         guard FormUITestConditions.replace(input, with: correction, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: true) else { return }
         let save = UITestConditions.element(app, "transcript-save-0")
-        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, useEditorExterior: true)
+        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: UITestConditions.element(app, "recording-review-layout-primary"))
         save.tap()
         UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
         NavigationPageActionUITestConditions.tap(app, id: "recording-export-menu", label: "녹음 내보내기")

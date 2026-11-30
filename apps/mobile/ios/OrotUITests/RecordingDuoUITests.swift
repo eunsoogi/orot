@@ -146,7 +146,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(selection.isSelected)
         // Finish the original draft before checking the production sidebar export route.
         let cancel = UITestConditions.element(app, "transcript-cancel-0")
-        FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, useEditorExterior: true)
+        FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary)
         cancel.tap()
         try RecordingFixtureUITestConditions.verifySavedTranscriptExport(app)
     }
