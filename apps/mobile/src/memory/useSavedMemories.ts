@@ -10,6 +10,7 @@ import {
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import {
+  isGeneratedReportMemory,
   loadUnifiedLocalMemories,
   type SavedMemory,
 } from './unifiedSavedMemories';
@@ -92,27 +93,24 @@ export function useSavedMemories(
         if (!isCurrent()) return;
         // Historical read-only access is a selected-detail capability, never a list,
         // evidence, export, or injected fixture loader capability.
+        const selectedDetail = rows.find(row => row.id === historicalDetailId);
         const missingCurrentSource =
           load === loadUnifiedLocalMemories &&
-          historicalDetailId &&
-          rows.find(
-            row =>
-              row.id === historicalDetailId &&
-              'unavailableReason' in row &&
-              row.unavailableReason,
-          );
+          selectedDetail &&
+          'unavailableReason' in selectedDetail &&
+          selectedDetail.unavailableReason;
         let result = rows;
         if (missingCurrentSource) {
           const { readHistoricalSavedMemory } =
             await import('../storage/readHistoricalSavedMemory');
           if (!isCurrent()) return;
           const snapshot = await readHistoricalSavedMemory(
-            missingCurrentSource.id,
+            selectedDetail.id,
             isCurrent,
           );
           if (snapshot) {
             result = rows.map(row =>
-              row === missingCurrentSource
+              row === selectedDetail
                 ? { ...row, ...snapshot, historicalSnapshot: true as const }
                 : row,
             );
@@ -122,10 +120,20 @@ export function useSavedMemories(
         reportSavedMemoryRead('saved_memory_wait', 'completed');
         setRead({ rows: result, request, load, isCurrent, historicalDetailId });
         setState('ready');
+        // A missing selection or a saved Health Summary can only resolve a
+        // protected local presentation. Keep statement embedding out of that open.
+        const canResumeMaintenance =
+          historicalDetailId === undefined ||
+          (selectedDetail &&
+            !missingCurrentSource &&
+            !(
+              isGeneratedReportMemory(selectedDetail) &&
+              selectedDetail.reportKind === 'health_summary'
+            ));
         if (
           resumeMaintenance &&
           load === loadUnifiedLocalMemories &&
-          !missingCurrentSource
+          canResumeMaintenance
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {

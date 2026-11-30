@@ -8,9 +8,18 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
+import { loadUnifiedLocalMemories } from '../unifiedSavedMemories';
+import { resumeStatementMemoryAfterRead } from '../resumeStatementMemoryAfterRead';
 
 jest.mock('../openSavedGeneratedReportReferences');
 jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock('../unifiedSavedMemories', () => ({
+  ...jest.requireActual('../unifiedSavedMemories'),
+  loadUnifiedLocalMemories: jest.fn(),
+}));
+jest.mock('../resumeStatementMemoryAfterRead', () => ({
+  resumeStatementMemoryAfterRead: jest.fn(),
+}));
 
 const artifactId = 'saved-health-summary';
 const current = () => true;
@@ -49,16 +58,16 @@ test('the mounted Memory detail reads the exact original after model replacement
   AppState.currentState = 'active';
   type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
   type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
-  let listener: ((event: Event) => void) | undefined;
+  const listeners = new Set<(event: Event) => void>();
   const verify = jest.fn().mockResolvedValue(true);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => 'active',
     protectedDataAvailable: verify,
     subscribe(next: (event: Event) => void) {
-      listener = next;
+      listeners.add(next);
       return () => {
-        listener = undefined;
+        listeners.delete(next);
       };
     },
   } as unknown as Native);
@@ -84,7 +93,9 @@ test('the mounted Memory detail reads the exact original after model replacement
     jest
       .mocked(openSavedGeneratedReportReferences)
       .mockResolvedValue(f.storage);
-    const load = async () =>
+    // Supply the SQLite listing at the default loader seam so the route uses
+    // the same maintenance admission as a regular Memory detail open.
+    jest.mocked(loadUnifiedLocalMemories).mockImplementationOnce(async () =>
       (await f.storage.listSavedGeneratedReportReferences()).map(row => ({
         sourceKind: 'saved_generated_report' as const,
         id: 'generated-report:' + row.artifactId,
@@ -92,11 +103,10 @@ test('the mounted Memory detail reads the exact original after model replacement
         reportKind: row.reportKind,
         text: 'Synthetic report',
         createdAt: Date.parse(row.savedAt),
-      }));
-    const memoryId = 'generated-report:' + artifactId;
-    const view = await render(
-      <SavedMemoryDetail memoryId={memoryId} load={load} />,
+      })),
     );
+    const memoryId = 'generated-report:' + artifactId;
+    const view = await render(<SavedMemoryDetail memoryId={memoryId} />);
     try {
       const original = f.saved.analysis.hypotheses[0]!.summary;
       expect(await screen.findByText(original)).toBeVisible();
@@ -104,9 +114,12 @@ test('the mounted Memory detail reads the exact original after model replacement
         screen.getByText(generatedReportCopy.historicalHealthSummary),
       ).toBeVisible();
       expect(screen.queryByRole('link')).toBeNull();
+      expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
       expect(verify).toHaveBeenCalledTimes(2);
       await act(() =>
-        listener?.({ kind: 'protectedData', available: false } as Event),
+        listeners.forEach(listener =>
+          listener({ kind: 'protectedData', available: false }),
+        ),
       );
       expect(screen.queryByText(original)).toBeNull();
     } finally {
