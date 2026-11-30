@@ -11,15 +11,25 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
     func testOnlyTheSelectedSyntheticEventIsConfirmedFromTheScheduleTab() throws {
         let app = XCUIApplication()
         defer { app.terminate() }
-        app.launchArguments = ["-OROT_TEST_SCENARIO", "calendar", "-OROT_CALENDAR_PROBE", "synthetic", "-OROT_CALENDAR_DENSE_DAY", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-AppleTimeZone", "UTC"]
+        // Match the expected Calendar labels while keeping the source event's zone distinct.
+        app.launchArguments = ["-OROT_TEST_SCENARIO", "calendar", "-OROT_CALENDAR_PROBE", "synthetic", "-OROT_CALENDAR_DENSE_DAY", "YES", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR", "-AppleTimeZone", "UTC"]
         app.launch()
         try openScheduleFromFreshFixture(app)
         XCTAssertFalse(UITestConditions.element(app, "calendar-connect").exists)
         UITestConditions.value(UITestConditions.element(app, "calendar-title"), equals: "일정")
-        let scene = UITestConditions.element(app, "navigation-route-scene-route-1")
-        XCTAssertTrue(scene.exists && !scene.frame.isEmpty)
+        // Records pushes Schedule onto the stack. Find the scene that owns its calendar, independent of stack order.
+        let scheduleScenes = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "navigation-route-scene-"))
+            .containing(.any, identifier: "schedule-continuous-route")
+            .containing(.any, identifier: "calendar-title")
+        let matchingScenes = scheduleScenes.allElementsBoundByIndex
+        XCTAssertEqual(matchingScenes.count, 1, app.debugDescription)
+        let scene = try XCTUnwrap(matchingScenes.first, app.debugDescription)
+        XCTAssertTrue(scene.exists && !scene.frame.isEmpty && scene.frame.intersects(app.frame), app.debugDescription)
+        let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
+        XCTAssertTrue(back.control.isEnabled && back.control.isHittable, app.debugDescription)
         for identifier in ["calendar-screen", "calendar-title"] {
-            let target = UITestConditions.element(app, identifier)
+            let target = scene.descendants(matching: .any).matching(identifier: identifier).firstMatch
             XCTAssertTrue(target.exists && !target.frame.isEmpty)
             XCTAssertGreaterThanOrEqual(target.frame.minY - scene.frame.minY, 44)
         }
