@@ -11,6 +11,41 @@ type NativeProtectedData = {
   removeListeners(count: number): void;
 };
 
+/** React Native can mount the first screen before its asynchronous AppState
+ * snapshot arrives. A missing startup phase is not a denied read, and the
+ * notification only wakes the caller: it never grants protected-data access. */
+export function awaitInitialProtectedForeground(signal: AbortSignal) {
+  const phase = AppState.currentState;
+  if (signal.aborted || phase === 'active' || (phase && phase !== 'unknown'))
+    return Promise.resolve(!signal.aborted && phase === 'active');
+
+  return new Promise<boolean>(resolve => {
+    let settled = false;
+    let subscription: ReturnType<typeof AppState.addEventListener> | undefined;
+    const finish = (active: boolean) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', abort);
+      subscription?.remove();
+      resolve(active);
+    };
+    const abort = () => finish(false);
+    const inspect = () => {
+      const current = AppState.currentState;
+      if (signal.aborted) abort();
+      else if (current && current !== 'unknown') finish(current === 'active');
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    try {
+      subscription = AppState.addEventListener('change', inspect);
+      if (settled) subscription.remove();
+      else inspect();
+    } catch {
+      abort();
+    }
+  });
+}
+
 /** Expose only the existing iOS protected-data signal to storage. This bridge
  * does not grant database access or allow Conversation execution requests. */
 export function createNativeProtectedDataWitness() {

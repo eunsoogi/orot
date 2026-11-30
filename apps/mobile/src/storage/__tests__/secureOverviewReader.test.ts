@@ -221,3 +221,28 @@ test('keeps the non-iOS chart compatibility route without borrowing native stora
     platform.OS = 'ios';
   }
 });
+
+test('the first protected chart waits for React Native to report startup phase', async () => {
+  const f = fixture();
+  const phase = AppState.currentState;
+  AppState.currentState = 'unknown';
+  let change: (state: typeof phase) => void = () => {};
+  jest.mocked(AppState.addEventListener).mockImplementation((_, listener) => {
+    change = listener;
+    return { remove: jest.fn() };
+  });
+  try {
+    const publish = jest.fn();
+    const result = f.read(new Date(), new AbortController().signal, publish);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(f.ready).not.toHaveBeenCalled();
+    expect(f.protectedDataAvailable).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    AppState.currentState = 'active';
+    change('active');
+    await expect(result).resolves.toBe('published');
+    expect(publish).toHaveBeenCalledTimes(1);
+  } finally {
+    AppState.currentState = phase;
+  }
+});

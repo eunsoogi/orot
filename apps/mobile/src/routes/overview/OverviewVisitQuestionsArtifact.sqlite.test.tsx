@@ -23,11 +23,9 @@ import {
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
-
 function Mounted(props: OverviewVisitQuestionsOwner) {
   return useOverviewVisitQuestionsArtifact(props) ?? null;
 }
-
 const upcoming = { ...appointment, effectiveAt: '2038-01-01T12:00:00.000Z' };
 const create = 'overview-artifact-visit-questions-create';
 const originalPhase = AppState.currentState;
@@ -37,7 +35,6 @@ beforeEach(() => {
 afterEach(() => {
   AppState.currentState = originalPhase;
 });
-
 async function fixture() {
   let unlocked = true;
   const observers = new Set<
@@ -227,6 +224,25 @@ test('a changed appointment at explicit tap does not prepare another appointment
         )
       ).rows,
     ).toHaveLength(0);
+  } finally {
+    await view.unmount();
+    f.close();
+  }
+});
+
+test('opening with a manual upcoming visit does not report a failed result', async () => {
+  const f = await fixture();
+  const visit = {
+    ...upcoming,
+    calendarEventIdentifier: undefined,
+    calendarEventSnapshot: undefined,
+  };
+  const view = await render(<Mounted {...f.props} appointment={visit} />);
+  try {
+    await screen.findByText('다가오는 확정 캘린더 예약을 찾지 못했어요.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId(create)).toBeDisabled();
+    expect(f.loadAppointment).not.toHaveBeenCalled();
   } finally {
     await view.unmount();
     f.close();

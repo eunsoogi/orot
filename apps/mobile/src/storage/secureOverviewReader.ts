@@ -1,7 +1,7 @@
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
 import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   IOS_LIBRARY_PATH,
   isSQLCipher,
@@ -18,7 +18,10 @@ import {
   selectedWorkoutChoiceProof,
   type WorkoutChoiceReceipt,
 } from '../routes/overview/earlyWorkoutChoice';
-import { createNativeProtectedDataWitness } from './nativeProtectedData';
+import {
+  awaitInitialProtectedForeground,
+  createNativeProtectedDataWitness,
+} from './nativeProtectedData';
 import {
   acquireIndependentReadEpoch,
   awaitIndependentReadSettlementResult,
@@ -115,6 +118,14 @@ export function createSecureOverviewReader(
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
+    // Do not spend the chart's recovery attempts before this process has an
+    // actual foreground phase. The independent native witness still gates SQL.
+    if (
+      protectedChart &&
+      AppState.currentState !== 'active' &&
+      !(await awaitInitialProtectedForeground(signal))
+    )
+      return 'discarded';
     await readyWriter();
     const owner = currentWriter();
     if (!owner || !isSQLCipher())
