@@ -1,3 +1,7 @@
+import {
+  bindOverviewReadContinuity,
+  type OverviewProjectionPublication,
+} from './overviewReadContinuity';
 import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
 import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
@@ -43,7 +47,7 @@ async function readSecureOverviewProjection<T>(input: {
   open: Parameters<typeof readIndependentOverviewSnapshot>[0];
   project: (tx: SqlExecutor) => Promise<T>;
   signal: AbortSignal;
-  publish: (value: T) => void;
+  publish: OverviewProjectionPublication<T>;
   protectedChart: boolean;
   onInitialProtectionDenied?: (() => void) | undefined;
 }): Promise<OverviewReadOutcome> {
@@ -93,12 +97,13 @@ async function readSecureOverviewProjection<T>(input: {
     if (!current()) return 'discarded';
     const physicalReader = epoch.beginPhysicalReader();
     if (!physicalReader) return 'discarded';
+    const snapshot = bindOverviewReadContinuity(input, confirm);
     const outcome = await readIndependentOverviewSnapshot(
       input.open,
       current,
-      confirm,
+      snapshot.confirm,
       input.project,
-      input.publish,
+      snapshot.publish,
       physicalReader,
     );
     return outcome === 'unavailable' ? unavailable() : outcome;
@@ -121,7 +126,7 @@ export function createSecureOverviewReader(
   const run = async <T>(
     project: (tx: SqlExecutor) => Promise<T>,
     signal: AbortSignal,
-    publish: (value: T) => void,
+    publish: OverviewProjectionPublication<T>,
     protectedChart = false,
     onInitialProtectionDenied?: () => void,
   ): Promise<OverviewReadOutcome> => {
@@ -162,7 +167,7 @@ export function createSecureOverviewReader(
   const readOverview = (
     now: Date,
     signal: AbortSignal,
-    publish: (value: SelectedOverviewSnapshot) => void,
+    publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
     onInitialProtectionDenied?: () => void,
   ) =>
     run(

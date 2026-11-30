@@ -1,3 +1,4 @@
+import type { OverviewInterruptedWorkout } from './overviewInterruptedWorkout';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 
 export type OverviewProtectedParentActivityInput = {
@@ -7,6 +8,7 @@ export type OverviewProtectedParentActivityInput = {
   loadGeneration: { current: number };
   activeRead: { current: AbortController | undefined };
   heartReceipt: { current: OverviewHeartWorkoutSnapshot | undefined };
+  interruptedWorkout: { current: OverviewInterruptedWorkout | undefined };
   deferredRead: { current: number | undefined };
   retry: () => void;
   clearSnapshot: (abort?: boolean, keepWorkoutReceipt?: boolean) => void;

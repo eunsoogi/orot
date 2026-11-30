@@ -1,10 +1,13 @@
+import {
+  createOverviewInterruptedWorkout,
+  type OverviewInterruptedWorkout,
+} from './overviewInterruptedWorkout';
+import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { AppState } from 'react-native';
-import { createOverviewHeartGeneration } from './overviewHeartGeneration';
-import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
-import { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
+import { useOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
 import { armOverviewMetricDayBoundary } from './overviewForegroundReadPolicy';
@@ -50,6 +53,9 @@ export function useOverviewMetrics() {
   const startupProtection = useRef({ generation: -1, woke: false });
   const workoutRefreshPending = useRef(false);
   const workoutFocus = useRef(false);
+  const interruptedWorkout = useRef<OverviewInterruptedWorkout | undefined>(
+    undefined,
+  );
   const deferredRead = useRef<number | undefined>(undefined);
   const retry = useCallback(() => {
     loadGeneration.current += 1;
@@ -73,6 +79,7 @@ export function useOverviewMetrics() {
     protectedDataLocked,
     loadGeneration,
     activeRead,
+    interruptedWorkout,
     heartReceipt,
     deferredRead,
     retry,
@@ -84,24 +91,14 @@ export function useOverviewMetrics() {
     setProtectedDataLocked,
     startupProtection,
   });
-  useEffect(
-    () =>
-      subscribeOverviewHeartImports({
-        focused,
-        protectedDataLocked,
-        isForeground: () => AppState.currentState === 'active',
-        retry,
-        refs: {
-          workoutFocus,
-          workoutRefreshPending,
-          reads,
-          activeRead,
-          loadGeneration,
-          deferredRead,
-        },
-      }),
-    [focused, protectedDataLocked, retry],
-  );
+  useOverviewHeartImports(focused, protectedDataLocked, retry, {
+    workoutFocus,
+    workoutRefreshPending,
+    reads,
+    activeRead,
+    loadGeneration,
+    deferredRead,
+  });
   useEffect(
     () => (focused ? armOverviewMetricDayBoundary(retry) : undefined),
     [focused, attempt, retry],
@@ -124,23 +121,30 @@ export function useOverviewMetrics() {
       active &&
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
-    const heartRead = createOverviewHeartGeneration(controller.signal, current);
-    const workoutChart = bindWorkoutChartDiscard({
-      current: () =>
-        current() && selectionGeneration.current === selectionReadGeneration,
-      publish: publishWorkout,
-      decline: retireWorkout,
-    });
-    const publish = (snapshot: Parameters<typeof publishChart>[0]) => {
+    const { interruption, heartRead, workoutChart, finish } =
+      createOverviewInterruptedWorkout({
+        signal: controller.signal,
+        current,
+        publish: publishWorkout,
+        selectionCurrent: () =>
+          selectionGeneration.current === selectionReadGeneration,
+        invalidate: invalidateSnapshot,
+        decline: retireWorkout,
+      });
+    interruptedWorkout.current = interruption;
+    const publish = (
+      snapshot: Parameters<typeof publishChart>[0],
+      continuity?: OverviewReadContinuity,
+    ) => {
       if (!current()) return;
       startupProtection.current = { generation: -1, woke: false };
       publishChart(snapshot, selectionReadGeneration);
       const selected = snapshot.selection.includes('heartRate');
+      interruption.accept(selected, continuity);
       heartRead.acceptOrdinary(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) setHeart(undefined);
     };
-    const finish = workoutChart.follow(heartRead.settled);
     const load = async (discardRetries: number) => {
       if (!current()) return;
       reads.current++;
@@ -210,6 +214,7 @@ export function useOverviewMetrics() {
     Promise.resolve().then(() => load(resumeAttempt));
     return () => {
       active = false;
+      interruptedWorkout.current = undefined;
       clearTimeout(retryTimer);
       controller.abort();
       if (activeRead.current === controller) activeRead.current = undefined;
@@ -228,6 +233,7 @@ export function useOverviewMetrics() {
     publishWorkout,
     retireWorkout,
     discardOrdinaryChart,
+    invalidateSnapshot,
   ]);
   return {
     selection,

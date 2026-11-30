@@ -84,5 +84,5 @@ export function createOverviewHeartGeneration(
       clearTimeout(timeout);
     }
   };
-  return { now, acceptOrdinary, settled: settle() };
+  return { now, acceptOrdinary, retire, settled: settle() };
 }

@@ -22,6 +22,7 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     heartReceipt,
     deferredRead,
+    interruptedWorkout,
     retry,
     clearSnapshot,
     retireWorkout,
@@ -85,7 +86,7 @@ export function useOverviewProtectedParentActivity(
         recovery.pause();
         phaseRevision++;
         parked = true;
-        if (activeRead.current) {
+        if (!interruptedWorkout.current?.pause() && activeRead.current) {
           deferredRead.current ??= 0;
           activeRead.current.abort();
           activeRead.current = undefined;
@@ -100,7 +101,7 @@ export function useOverviewProtectedParentActivity(
           recovery.clear();
           markResumed();
           retry();
-        } else if (recovery.resume()) {
+        } else if (interruptedWorkout.current?.resume() || recovery.resume()) {
           markResumed();
         } else if (fromBackground && receipt?.recoverWorkoutOnForeground) {
           markResumed();
@@ -233,6 +234,7 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     heartReceipt,
     deferredRead,
+    interruptedWorkout,
     retry,
     clearSnapshot,
     retireWorkout,
