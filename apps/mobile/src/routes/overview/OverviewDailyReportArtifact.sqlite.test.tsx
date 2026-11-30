@@ -151,6 +151,7 @@ test('native protection loss masks the exact saved body until a new positive rea
 test.each([
   'first sample',
   'revalidation',
+  'store notification',
   'changed',
   'revoked',
   'older',
@@ -177,6 +178,7 @@ test.each([
           ['calendar-report'],
         )
       ).rows;
+    let releaseSample: (() => void) | undefined;
     if (scenario === 'changed') calendar.change();
     else if (scenario === 'revoked') calendar.revoke();
     else if (scenario === 'older')
@@ -186,15 +188,28 @@ test.each([
     else {
       let read = 0;
       calendar.bridge.listEventsInRange = async (...args) => {
-        if (++read === (scenario === 'first sample' ? 1 : 2))
+        if (++read !== (scenario === 'first sample' ? 1 : 2))
+          return initial(...args);
+        if (scenario !== 'store notification')
           throw new Error('synthetic bridge unavailable once');
-        return initial(...args);
+        const unchanged = await initial(...args);
+        await new Promise<void>(resolve => {
+          releaseSample = resolve;
+        });
+        return unchanged;
       };
     }
 
     view = await render(
       <Mounted active store={f.store} services={f.services} />,
     );
+    if (scenario === 'store notification') {
+      await waitFor(() => expect(releaseSample).toBeDefined());
+      await act(async () => {
+        for (const listener of calendar.listeners) listener();
+        releaseSample?.();
+      });
+    }
     if (scenario === 'older') {
       await screen.findByText(
         '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',

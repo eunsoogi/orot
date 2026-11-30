@@ -178,7 +178,10 @@ export function dailyReportStorageLookup(
             manualHistory,
           );
           if (signal?.aborted) return;
-          if (binding && !lease.current?.isCurrent()) calendarCurrent = false;
+          if (calendarCurrent && binding && !lease.current?.isCurrent()) {
+            calendarCurrent = false;
+            calendarUnavailable = true;
+          }
           if (
             sourceStatus !== 'current' ||
             (!calendarCurrent && !calendarUnavailable)
@@ -231,13 +234,9 @@ export function dailyReportStorageLookup(
         completed.context.systemCalendar &&
         !lease.current?.isCurrent()
       ) {
-        await invalidateDailyReportRun(database, completed.runId);
-        return {
-          status: 'stale',
-          runId: completed.runId,
-          revision: completed.revision,
-          sourceStatus: 'stale',
-        };
+        // A notification after the last proof blocks publication but does
+        // not prove that this saved report's own Calendar range changed.
+        return { status: 'error' };
       }
       return completed;
     } catch {

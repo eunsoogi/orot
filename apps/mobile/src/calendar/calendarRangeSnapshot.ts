@@ -197,7 +197,12 @@ export async function readCalendarRangeSnapshot(
       events,
       isCurrent,
       async revalidate(revalidationSignal = signal, onUnavailable) {
-        if (!isCurrent()) return invalidate();
+        const unavailable = () => {
+          onUnavailable?.();
+          return invalidate();
+        };
+        // A store-wide notification does not identify what changed in range.
+        if (!isCurrent()) return unavailable();
         const abortRevalidation = () => dispose();
         revalidationSignal?.addEventListener('abort', abortRevalidation, {
           once: true,
@@ -205,13 +210,13 @@ export async function readCalendarRangeSnapshot(
         if (revalidationSignal?.aborted) dispose();
         try {
           const current = await read(revalidationSignal);
-          if (invalidated || disposed || canonical(current) !== original)
-            return invalidate();
+          if (invalidated || disposed) return unavailable();
+          if (canonical(current) !== original) return invalidate();
           return true;
         } catch (error) {
-          if (!invalidated && !(error instanceof CalendarRangeAccessLost))
-            onUnavailable?.();
-          return invalidate();
+          return error instanceof CalendarRangeAccessLost
+            ? invalidate()
+            : unavailable();
         } finally {
           revalidationSignal?.removeEventListener('abort', abortRevalidation);
         }
