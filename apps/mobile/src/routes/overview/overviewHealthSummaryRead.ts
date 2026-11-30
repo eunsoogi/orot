@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
 import type { HealthSummaryReference } from '../../ragConversation/healthSummary';
@@ -76,10 +77,11 @@ export function createOverviewHealthSummaryStorage(
 }
 
 export async function openOverviewHealthSummaryStorage(): Promise<Storage> {
-  const db = await import('../../storage/secureDatabase');
+  const db =
+    require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
   const { createConversationArtifactStorage } =
-    await import('../../storage/conversationArtifactStorage');
-  const database = await db.openLocalAgentMemoryDatabase();
+    require('../../storage/conversationArtifactStorage') as typeof import('../../storage/conversationArtifactStorage');
+  const database = await openLocalConversationArchiveDatabase();
   const storage = createConversationArtifactStorage(
     database,
     db.isCurrentLocalAgentMemoryDatabase,
