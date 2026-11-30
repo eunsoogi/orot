@@ -31,6 +31,7 @@ export async function readOwnedWorkoutPeriod(
 ) {
   const scope = Object.freeze({ ...period });
   let nativeUnavailable = false;
+  let explicitNativeRefusal = false;
   type OwnedRead = { result: WorkoutPeriodResult; cohortKey?: string };
   const read = async (): Promise<OwnedRead | undefined> => {
     const current = () => !owner.signal.aborted && owner.current();
@@ -68,6 +69,9 @@ export async function readOwnedWorkoutPeriod(
         requireVisiblePeriodMatch
           ? { requireVisiblePeriodMatch: true }
           : undefined,
+        () => {
+          explicitNativeRefusal = true;
+        },
       );
       // Settlement may be superseded, but an actual native rejection is not a writer wait.
       nativeUnavailable = result.status === 'unavailable';
@@ -116,7 +120,7 @@ export async function readOwnedWorkoutPeriod(
       owner.current()
     );
   };
-  return { result, reprove, nativeUnavailable };
+  return { result, reprove, nativeUnavailable, explicitNativeRefusal };
 }
 
 /** Candidate local proof for an explicitly scoped Conversation workout read.

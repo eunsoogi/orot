@@ -58,17 +58,23 @@ export function useOverviewDisplayState(activeRead: {
     },
     [],
   );
-  const retireWorkout = useCallback(() => {
-    heartReceipt.current?.retire();
-    heartReceipt.current = undefined;
+  // Withhold an unproved value while still allowing its exact receipt to be revalidated.
+  const retireWorkout = useCallback((keepReceipt = false) => {
+    if (!keepReceipt) {
+      heartReceipt.current?.retire();
+      heartReceipt.current = undefined;
+    }
     setHeart(retiredWorkout);
   }, []);
   const clearSnapshot = useCallback(
-    (abort = true) => {
+    (abort = true, keepWorkoutReceipt = false) => {
       hasSnapshot.current = false;
       if (abort) activeRead.current?.abort();
-      heartReceipt.current?.retire();
-      heartReceipt.current = undefined;
+      // An inconclusive re-admission may withdraw all paint without retiring the same receipt.
+      if (!keepWorkoutReceipt) {
+        heartReceipt.current?.retire();
+        heartReceipt.current = undefined;
+      }
       setHeart(undefined);
       setMetrics({});
       setQuantityTruncated(false);
@@ -76,6 +82,17 @@ export function useOverviewDisplayState(activeRead: {
     },
     [activeRead],
   );
+  const discardOrdinaryChart = useCallback(() => {
+    const refusal = heartReceipt.current;
+    // A chart retry cannot publish any prior value. The same workout owner may
+    // retain only its unavailable state and a later, fully re-proved recovery.
+    const keep =
+      refusal?.workout.status === 'unavailable' &&
+      refusal.recoverWorkoutOnForeground !== undefined &&
+      refusal.recoveryOwnerCurrent?.() === true;
+    clearSnapshot(false, keep);
+    if (keep) setHeart(refusal);
+  }, [clearSnapshot]);
   const reportUnavailable = useCallback(() => setState('failed'), []);
   const readOrdinary = useCallback(
     async (signal: AbortSignal, current: () => boolean) => {
@@ -120,6 +137,7 @@ export function useOverviewDisplayState(activeRead: {
     hasSnapshot,
     publishChart,
     clearSnapshot,
+    discardOrdinaryChart,
     reportUnavailable,
     retireWorkout,
     publishWorkout,

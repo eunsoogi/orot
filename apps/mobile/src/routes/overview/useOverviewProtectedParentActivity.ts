@@ -1,10 +1,16 @@
+import {
+  resumeUnavailableWorkout,
+  restoreOverviewWorkoutProof,
+} from './restoreOverviewWorkoutProof';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
-import { createOverviewForegroundRecovery } from './overviewForegroundReadPolicy';
-
+import {
+  captureOverviewForegroundOffset,
+  createOverviewForegroundRecovery,
+} from './overviewForegroundReadPolicy';
 /** Reconcile both foreground signals. A settled panel reuses unchanged data;
  * only unfinished or invalidated work can request a fresh protected read. */
 export function useOverviewProtectedParentActivity(input: {
@@ -15,8 +21,8 @@ export function useOverviewProtectedParentActivity(input: {
   heartReceipt: { current: OverviewHeartWorkoutSnapshot | undefined };
   deferredRead: { current: number | undefined };
   retry: () => void;
-  clearSnapshot: () => void;
-  retireWorkout: () => void;
+  clearSnapshot: (abort?: boolean, keepWorkoutReceipt?: boolean) => void;
+  retireWorkout: (keepReceipt?: boolean) => void;
   publishWorkout: (snapshot: OverviewHeartWorkoutSnapshot) => void;
   readOrdinary: (
     signal: AbortSignal,
@@ -27,7 +33,6 @@ export function useOverviewProtectedParentActivity(input: {
 }) {
   const {
     focused,
-    protectedDataLocked,
     loadGeneration,
     activeRead,
     heartReceipt,
@@ -43,8 +48,8 @@ export function useOverviewProtectedParentActivity(input: {
   const position = useNavigationRouteScrollPosition();
   const presentationFocused = useRef(focused);
   presentationFocused.current = focused;
-  const locked = useRef(protectedDataLocked);
-  locked.current = protectedDataLocked;
+  const locked = useRef(input.protectedDataLocked);
+  locked.current = input.protectedDataLocked;
   useEffect(() => {
     const native = conversationExecutionNative();
     let sawLock = locked.current;
@@ -53,12 +58,7 @@ export function useOverviewProtectedParentActivity(input: {
     let wentToBackground = false;
     let phaseRevision = 0;
     let mounted = true;
-    let offset:
-      | {
-          generation: number;
-          restore: ReturnType<NonNullable<typeof position>['capture']>;
-        }
-      | undefined;
+    let offset: ReturnType<typeof captureOverviewForegroundOffset>;
     const recovery = createOverviewForegroundRecovery();
     const foreground = () =>
       AppState.currentState === 'active' &&
@@ -67,10 +67,8 @@ export function useOverviewProtectedParentActivity(input: {
       const saved = offset;
       offset = undefined;
       const revision = phaseRevision;
-      if (!saved) return;
-      // The route can lose content height while inactive or awaiting protected
-      // re-admission. Restore only geometry, after the same owner has settled.
-      saved.restore(
+      // Restore only geometry, after the same owner has settled.
+      saved?.restore(
         () =>
           mounted &&
           presentationFocused.current &&
@@ -81,14 +79,21 @@ export function useOverviewProtectedParentActivity(input: {
           ownerCurrent(),
       );
     };
+    const markResumed = () => {
+      resumed = true;
+      parked = false;
+    };
     const phaseChanged = (phase: string) => {
       if (!focused || sawLock) return;
+      const receipt = heartReceipt.current;
       if (phase === 'inactive' || phase === 'background') {
-        if (!parked && !offset && position && heartReceipt.current?.revalidate)
-          offset = {
-            generation: loadGeneration.current,
-            restore: position.capture(true),
-          };
+        const canPark =
+          receipt?.revalidate ?? receipt?.recoverWorkoutOnForeground;
+        if (canPark)
+          offset ??= captureOverviewForegroundOffset(
+            position,
+            loadGeneration.current,
+          );
         resumed = false;
         if (phase === 'background') wentToBackground = true;
         recovery.pause();
@@ -102,42 +107,31 @@ export function useOverviewProtectedParentActivity(input: {
       } else if (phase === 'active' && !resumed && foreground()) {
         const fromBackground = wentToBackground;
         wentToBackground = false;
-        const workout = heartReceipt.current;
+        const generation = loadGeneration.current;
+        const revision = phaseRevision;
         if (deferredRead.current !== undefined) {
           offset = undefined;
           recovery.clear();
-          resumed = true;
-          parked = false;
+          markResumed();
           retry();
         } else if (recovery.resume()) {
-          resumed = true;
-          parked = false;
-        } else if (fromBackground && workout?.recoverWorkoutOnForeground) {
-          resumed = true;
-          parked = false;
-          const generation = loadGeneration.current;
-          const revision = phaseRevision;
-          workout.recoverWorkoutOnForeground().then(
-            next => {
-              if (
-                next?.revalidate &&
-                mounted &&
-                !sawLock &&
-                generation === loadGeneration.current &&
-                revision === phaseRevision &&
-                workout === heartReceipt.current &&
-                foreground()
-              )
-                publishWorkout(next);
-            },
-            () => undefined,
+          markResumed();
+        } else if (fromBackground && receipt?.recoverWorkoutOnForeground) {
+          markResumed();
+          resumeUnavailableWorkout(
+            receipt,
+            owner =>
+              mounted &&
+              !sawLock &&
+              generation === loadGeneration.current &&
+              revision === phaseRevision &&
+              owner === heartReceipt.current &&
+              foreground(),
+            publishWorkout,
+            restoreOffset,
           );
-        } else if (parked && heartReceipt.current?.revalidate) {
-          resumed = true;
-          parked = false;
-          const receipt = heartReceipt.current;
-          const generation = loadGeneration.current;
-          const revision = phaseRevision;
+        } else if (parked && receipt?.revalidate) {
+          markResumed();
           const stillOwned = () =>
             mounted && generation === loadGeneration.current && !sawLock;
           const finish = (
@@ -169,8 +163,7 @@ export function useOverviewProtectedParentActivity(input: {
               if (verdict === 'changed') retry();
               return;
             }
-            // The workout verdict does not speak for sleep or ordinary charts.
-            retireWorkout();
+            retireWorkout(true);
             const current = () =>
               stillOwned() &&
               foreground() &&
@@ -188,16 +181,28 @@ export function useOverviewProtectedParentActivity(input: {
                   clearSnapshot();
                 return accepted;
               },
-              reject: clearSnapshot,
-              accept: () => restoreOffset(current),
+              reject: () => clearSnapshot(false, true),
+              accept() {
+                restoreOffset(current);
+                restoreOverviewWorkoutProof(receipt, {
+                  current: () =>
+                    current() &&
+                    revision === phaseRevision &&
+                    receipt === heartReceipt.current,
+                  publish: publishWorkout,
+                  retire: retireWorkout,
+                  sourceChanged: retry,
+                });
+              },
               reportUnavailable() {
                 offset = undefined;
+                retireWorkout();
                 reportUnavailable();
               },
             });
           };
-          receipt.revalidate!().then(finish, () => finish('unavailable'));
-        }
+          receipt.revalidate().then(finish, () => finish('unavailable'));
+        } else offset = undefined;
       }
     };
     const app = AppState.addEventListener('change', phaseChanged);

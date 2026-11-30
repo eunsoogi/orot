@@ -40,6 +40,7 @@ export function useOverviewMetrics() {
     hasSnapshot,
     publishChart,
     clearSnapshot,
+    discardOrdinaryChart,
     reportUnavailable,
     retireWorkout,
     publishWorkout,
@@ -149,15 +150,14 @@ export function useOverviewMetrics() {
         if (result === 'published' || controller.signal.aborted)
           return await publishHeart;
         if (result === 'discarded' || discardRetries > 0) {
-          // A revoked or changed snapshot must not leave older values visible.
           if (!current()) return;
-          clearSnapshot(false);
           const delay = discardedReadRetryDelays[discardRetries];
           if (delay === undefined) {
+            clearSnapshot(false);
             controller.abort();
             setState('failed');
           } else {
-            setState('loading');
+            discardOrdinaryChart();
             retryTimer = setTimeout(() => {
               if (
                 AppState.currentState !== 'inactive' &&
@@ -218,6 +218,7 @@ export function useOverviewMetrics() {
     selectionGeneration,
     hasSnapshot,
     heartReceipt,
+    discardOrdinaryChart,
   ]);
   const save = useCallback(
     async (next: readonly OverviewMetricChoice[]) => {

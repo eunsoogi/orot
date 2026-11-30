@@ -93,3 +93,16 @@ export function createOverviewForegroundRecovery() {
     },
   };
 }
+
+/** Hold only the display offset and generation, never any protected data. */
+export function captureOverviewForegroundOffset(
+  position:
+    | {
+        capture: (yieldToNewTouch: boolean) => (current: () => boolean) => void;
+      }
+    | null
+    | undefined,
+  generation: number,
+) {
+  if (position) return { generation, restore: position.capture(true) };
+}
