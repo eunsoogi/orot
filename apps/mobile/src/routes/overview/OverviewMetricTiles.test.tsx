@@ -4,6 +4,17 @@ import { StyleSheet, Text } from 'react-native';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import type { OverviewWidgetChoice } from './metricSelection';
 
+beforeEach(() => {
+  jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({
+    width: 654,
+    height: 800,
+    scale: 3,
+    fontScale: 1,
+  });
+});
+
+afterEach(() => jest.restoreAllMocks());
+
 const choices = ['health-summary', 'possibilities', 'sleep', 'steps'] as const;
 const grid = () => screen.getByTestId('overview-metric-grid');
 const tile = (choice: OverviewWidgetChoice) =>
