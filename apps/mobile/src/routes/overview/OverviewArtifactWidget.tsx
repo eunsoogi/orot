@@ -1,13 +1,13 @@
 import { useContext } from 'react';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { AppText } from '../../layout/AppText';
-import { appColors } from '../../layout/appColors';
+import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
 import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
@@ -139,18 +139,3 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  contained: { gap: 12, minWidth: 0 },
-  widget: {
-    backgroundColor: appColors.overviewWidgetSurface,
-    borderColor: appColors.border,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
-    minWidth: 0,
-  },
-  body: { minWidth: 0, gap: 10 },
-  caption: { color: appColors.secondary },
-});
