@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, View as MockView } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
@@ -8,11 +8,16 @@ jest.mock('../../assistantAppearance/FloatingAssistantSurface', () => ({
   FloatingAssistantSurface: ({
     children,
     reply,
+    onReplyViewport,
   }: {
     children: React.ReactNode;
     reply?: React.ReactNode;
+    onReplyViewport?: (height: number) => void;
   }) => (
-    <MockView testID="profile-frame">
+    <MockView
+      testID="profile-frame"
+      onLayout={event => onReplyViewport?.(event.nativeEvent.layout.height)}
+    >
       {children}
       {reply}
     </MockView>
@@ -40,6 +45,10 @@ jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   NavigationRouteScrollView: ({ children }: { children: React.ReactNode }) => (
     <MockView testID="overview-scroll">{children}</MockView>
   ),
+}));
+
+jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
+  useAssistantAppearance: () => ({ ready: true }),
 }));
 
 const originalWindow = Dimensions.get('window');
@@ -108,6 +117,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   expect(bubble).toContainElement(reply);
   expect(bubble).toHaveStyle(conversationStyles.assistantBody);
   expect(reply).toHaveStyle(conversationStyles.messageText);
+  expect(reply.props.numberOfLines).toBeUndefined();
   expect(tail).toHaveStyle({
     alignSelf: 'center',
     borderBottomColor: conversationStyles.assistantBody.backgroundColor,
@@ -115,6 +125,47 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   });
   expect(tail.props.accessibilityElementsHidden).toBe(true);
   expect(scroll).toContainElement(screen.getByTestId('updated-report'));
+
+  const error = 'Synthetic scoped error with a longer message '
+    .repeat(5)
+    .trim();
+  await rerender(
+    <OverviewConversationSurface
+      session={{ ...session, pendingMessage: pending, busy: true, error }}
+      composer={composer}
+      mayShowReply
+    >
+      <MockView testID="updated-report" />
+    </OverviewConversationSurface>,
+  );
+  const alert = screen.getByRole('alert');
+  expect(alert).toHaveTextContent(error);
+  expect(alert.props.numberOfLines).toBeUndefined();
+  expect(
+    screen.getByTestId('overview-assistant-reply-bubble'),
+  ).toContainElement(alert);
+  expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+  expect(scroll).not.toContainElement(alert);
+
+  const profile = screen.getByTestId('profile-frame');
+  await fireEvent(profile, 'layout', {
+    nativeEvent: { layout: { height: 112 } },
+  });
+  const overflow = screen.getByTestId('overview-profile-reply-scroll');
+  expect(overflow).toHaveStyle({ maxHeight: 100 });
+  expect(overflow.props.scrollEnabled).toBe(false);
+  expect(overflow.props.pointerEvents).toBe('none');
+  await fireEvent(overflow, 'contentSizeChange', 200, 210);
+  expect(overflow.props.scrollEnabled).toBe(true);
+  expect(overflow.props.pointerEvents).toBe('auto');
+  expect(screen.getByRole('alert')).toHaveTextContent(error);
+  await fireEvent(profile, 'layout', {
+    nativeEvent: { layout: { height: 52 } },
+  });
+  expect(screen.queryByTestId('overview-profile-reply-scroll')).toBeNull();
+  expect(scroll).toContainElement(screen.getByRole('alert'));
+  expect(screen.getByRole('alert')).toHaveTextContent(error);
+  expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
 
   const final = {
     id: 2,
@@ -133,6 +184,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
       </OverviewConversationSurface>,
     );
     expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
   }
 });

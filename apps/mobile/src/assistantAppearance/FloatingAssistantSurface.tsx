@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
@@ -14,19 +14,41 @@ export function FloatingAssistantSurface({
   identityWidth,
   profileVisualLift = 0,
   reply,
+  replyBottomClearance,
+  onReplyViewport,
+  interactiveReply = false,
 }: {
   session: ConversationSession;
   children: ReactNode;
   identityWidth?: number;
   profileVisualLift?: number;
   reply?: ReactNode;
+  replyBottomClearance?: number | null;
+  onReplyViewport?: (height: number | null) => void;
+  interactiveReply?: boolean;
 }) {
   const [height, setHeight] = useState(0);
+  const [surfaceHeight, setSurfaceHeight] = useState(0);
   const appearance = useAssistantAppearance();
   const topIndicator = useNavigationContentFrame()?.systemIndicatorAtTop;
   const reservedHeight = appearance?.ready ? height : 0;
+  useEffect(() => {
+    onReplyViewport?.(
+      surfaceHeight > 0 && reservedHeight > 0 && replyBottomClearance != null
+        ? Math.max(0, surfaceHeight - reservedHeight - replyBottomClearance)
+        : null,
+    );
+  }, [onReplyViewport, replyBottomClearance, reservedHeight, surfaceHeight]);
   return (
-    <View style={styles.surface} testID="assistant-floating-surface">
+    <View
+      style={styles.surface}
+      testID="assistant-floating-surface"
+      onLayout={
+        onReplyViewport
+          ? event => setSurfaceHeight(event.nativeEvent.layout.height)
+          : undefined
+      }
+    >
       <FloatingIdentityInset.Provider value={reservedHeight}>
         {children}
       </FloatingIdentityInset.Provider>
@@ -48,7 +70,7 @@ export function FloatingAssistantSurface({
           <AssistantHeader session={session} visualLift={profileVisualLift} />
           {reply ? (
             <View
-              pointerEvents="none"
+              pointerEvents={interactiveReply ? 'box-none' : 'none'}
               style={styles.replyAccessory}
               testID="assistant-floating-reply-accessory"
             >

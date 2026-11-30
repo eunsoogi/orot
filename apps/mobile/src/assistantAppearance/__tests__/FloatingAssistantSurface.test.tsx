@@ -147,3 +147,27 @@ test.each([320, 720])(
     expect(screen.getByTestId('transcript')).toBe(transcript);
   },
 );
+
+test('reports exact reply space after measured surface, full profile and dock', async () => {
+  const onReplyViewport = jest.fn();
+  const surface = (dock: number) => (
+    <FloatingAssistantSurface
+      session={session}
+      replyBottomClearance={dock}
+      onReplyViewport={onReplyViewport}
+    >
+      <Transcript />
+    </FloatingAssistantSurface>
+  );
+  const app = await render(surface(70));
+  expect(onReplyViewport).toHaveBeenLastCalledWith(null);
+  await fireEvent(screen.getByTestId('assistant-floating-surface'), 'layout', {
+    nativeEvent: { layout: { height: 380 } },
+  });
+  await fireEvent(screen.getByTestId('assistant-floating-overlay'), 'layout', {
+    nativeEvent: { layout: { height: 170 } },
+  });
+  expect(onReplyViewport).toHaveBeenLastCalledWith(140);
+  await app.rerender(surface(180));
+  expect(onReplyViewport).toHaveBeenLastCalledWith(30);
+});

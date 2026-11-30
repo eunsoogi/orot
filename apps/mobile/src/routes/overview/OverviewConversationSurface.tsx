@@ -1,6 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { AppText } from '../../layout/AppText';
+import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { View, useWindowDimensions } from 'react-native';
-import { OverviewFloatingProfileReply } from './OverviewFloatingProfileReply';
+import {
+  OverviewFloatingProfileReply,
+  overviewReplyChrome,
+} from './OverviewFloatingProfileReply';
 import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
 import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
@@ -28,27 +33,79 @@ export function OverviewConversationSurface({
   readonly mayShowReply?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
+  const [dockHeight, setDockHeight] = useState<number | null>(null);
+  const [replyViewport, setReplyViewport] = useState<number | null>(null);
+  const [measured, setMeasured] = useState<{
+    replyKey: string;
+    height: number;
+  } | null>(null);
   // At accessibility sizes the dock and dashboard need separate hit-tested bands.
   const docked = fontScale >= 2;
-  const reply = overviewProfileReply(
-    session.pendingMessage,
-    mayShowReply && session.busy,
-  );
+  const reply = overviewProfileReply(session, mayShowReply);
+  const appearance = useAssistantAppearance();
+  const bodyViewport =
+    replyViewport == null
+      ? undefined
+      : Math.max(0, replyViewport - overviewReplyChrome);
+  // A shorter lane cannot host a usable scrolling control. Keep the full
+  // message in the existing reading scroll until the viewport reopens.
+  const inReadingFlow = bodyViewport !== undefined && bodyViewport < 44;
+  const replyKey = reply ? reply.type + ':' + reply.text : '';
+  const overflowing =
+    bodyViewport !== undefined &&
+    measured?.replyKey === replyKey &&
+    measured.height > bodyViewport + 1;
+  const floating = reply && !inReadingFlow;
+  const fallbackAlert = reply?.type === 'error' && !appearance?.ready;
   return (
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
-      reply={reply ? <OverviewFloatingProfileReply text={reply} /> : null}
+      reply={
+        floating ? (
+          <OverviewFloatingProfileReply
+            key={replyKey}
+            text={reply.text}
+            error={reply.type === 'error'}
+            bodyViewport={bodyViewport}
+            scrollable={overflowing}
+            onContentHeight={height =>
+              setMeasured(current =>
+                current?.replyKey === replyKey && current.height === height
+                  ? current
+                  : { replyKey, height },
+              )
+            }
+          />
+        ) : null
+      }
+      replyBottomClearance={dockHeight}
+      onReplyViewport={setReplyViewport}
+      interactiveReply={overflowing}
     >
       <FloatingComposerSurface
         docked={docked}
+        onDockLayout={setDockHeight}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
             {composer}
           </OverviewComposerOmitsFooter.Provider>
         }
       >
-        <OverviewConversationScroll>{children}</OverviewConversationScroll>
+        <OverviewConversationScroll>
+          {fallbackAlert && reply ? (
+            <AppText accessibilityRole="alert" testID="rag-conversation-error">
+              {reply.text}
+            </AppText>
+          ) : null}
+          {inReadingFlow && reply && appearance?.ready ? (
+            <OverviewFloatingProfileReply
+              text={reply.text}
+              error={reply.type === 'error'}
+            />
+          ) : null}
+          {children}
+        </OverviewConversationScroll>
       </FloatingComposerSurface>
     </FloatingAssistantSurface>
   );
