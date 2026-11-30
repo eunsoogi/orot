@@ -70,8 +70,10 @@ test('hosted build captures both phases and preserves diagnostics on failure', (
   const cleanup = index('Remove unavailable Simulator devices');
   const after = index('Record inventory after cleanup');
   const before = index('Record inventory before build');
+  const finalCleanup = index('Remove unavailable Simulator devices before build');
   const build = index('Build without booting a Simulator');
-  assert.ok(cleanup >= 0 && after === cleanup + 1 && before === build - 1);
+  assert.ok(cleanup >= 0 && after === cleanup + 1 && before === finalCleanup - 1);
+  assert.equal(finalCleanup, build - 1);
   assert.equal(
     steps[after].run,
     'node scripts/ci/ios-build-inventory.mjs after-cleanup artifacts/ios-focus/inventory.jsonl',
