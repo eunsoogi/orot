@@ -192,11 +192,19 @@ test('removes unavailable Simulator devices before preparing iOS test products',
   const dependenciesIndex = steps.findIndex(
     (step) => step.uses === './.github/actions/ios-platform-dependencies',
   );
+  const finalCleanupIndex = steps.findIndex(
+    (step) => step.name === 'Remove unavailable Simulator devices before build',
+  );
   const buildIndex = steps.findIndex((step) => step.name === 'Build without booting a Simulator');
 
   // Keep Xcode's device scan after unavailable runtime records have been removed and warning-checked.
   assert.ok(toolchainIndex < cleanupIndex && cleanupIndex < dependenciesIndex);
-  assert.ok(dependenciesIndex < buildIndex);
+  assert.ok(dependenciesIndex < finalCleanupIndex && finalCleanupIndex === buildIndex - 1);
+  assert.equal(steps[finalCleanupIndex].shell, 'bash');
+  assert.equal(
+    steps[finalCleanupIndex].run,
+    'scripts/ci/run-command.sh ios-simulator-cleanup-before-build artifacts/ios-focus/simulator-cleanup-before-build.log -- node scripts/ci/fail-on-warning.mjs -- xcrun simctl delete unavailable',
+  );
   assert.equal(steps[cleanupIndex].shell, 'bash');
   assert.equal(
     steps[cleanupIndex].run,
