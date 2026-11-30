@@ -80,7 +80,9 @@ export function useOverviewVisitQuestionsArtifact(
     );
   useEffect(() => {
     const stop = subscribeAppointmentChanges(invalidate);
-    return () => void stop();
+    return () => {
+      stop();
+    };
   }, [invalidate]);
   useOverviewVisitUnlock(active, canAccess, invalidate);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);

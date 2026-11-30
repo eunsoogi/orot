@@ -64,7 +64,9 @@ for (const retire of [
       isCurrent: () => sameRoute,
       subscribe: (listener: () => void) => {
         routeListeners.add(listener);
-        return () => void routeListeners.delete(listener);
+        return () => {
+          routeListeners.delete(listener);
+        };
       },
     };
     const view = await render(<Mounted {...f.props} ownership={current} />);
