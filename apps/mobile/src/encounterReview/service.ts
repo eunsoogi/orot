@@ -35,6 +35,7 @@ import {
   requireCurrentEncounterRecording,
 } from './openSessions';
 import { createLongEncounterReview } from './longEncounterReview';
+import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 // Missing checkpoints must never initiate extraction on restore.
 async function readSessionResult(
   sourceId: string,
@@ -126,13 +127,14 @@ export function createEncounterReviewService(
   observations?: ReviewDiagnostics,
   nativePlan?: Parameters<typeof createLongEncounterReview>[1],
 ): EncounterReviewService {
+  const productionSelection = resolveSelected === resolveSelectedAiProvider;
   const restore = createProtectedEncounterRestore(
-    resolveSelected === resolveSelectedAiProvider,
+    productionSelection,
     (sourceId, signal) =>
       resume(sourceId, signal, undefined, observations?.current()),
   );
   const long =
-    resolveSelected === resolveSelectedAiProvider &&
+    productionSelection &&
     createLongEncounterReview(resolveSelected, nativePlan);
   return {
     diagnostics: observations,
@@ -146,6 +148,8 @@ export function createEncounterReviewService(
     async start(sourceId, consent, signal, lifetime, step) {
       const production = createEncounterStartDiagnostics();
       const diagnostics = observations?.current() ?? production;
+      // Long review must not adopt a selection changed while storage is opening.
+      const startOwner = long && providerSelectionStore.liveWitness();
       diagnostics?.stage('source_lookup');
       const repo = await openLocalStorage();
       const source = await repo.get('source_record', sourceId);
@@ -166,7 +170,9 @@ export function createEncounterReviewService(
           return { status: 'no-transcript' };
         if (!(error instanceof EncounterTranscriptTooLong)) throw error;
         if (lifetime && long)
-          return long.start(sourceId, repo, consent, signal, lifetime, step);
+          return startOwner && startOwner()
+            ? long.start(sourceId, repo, consent, signal, lifetime, step)
+            : { status: 'unavailable' };
         diagnostics?.unavailable('transcript_read');
         return { status: 'transcript-too-long' };
       }
@@ -176,23 +182,17 @@ export function createEncounterReviewService(
       if (selected.status !== 'ready') {
         if (selected.status !== 'selection-required')
           diagnostics?.unavailable('provider_selection');
-        return {
-          status:
-            selected.status === 'selection-required'
-              ? 'selection-required'
-              : 'unavailable',
-        };
+        return { status: selected.status };
       }
       if (signal.aborted) return { status: 'cancelled' };
       const admission = createEncounterStartAdmission(
         selected,
         consent,
-        resolveSelected === resolveSelectedAiProvider,
+        productionSelection,
       );
       if (!admission.selectionCurrent()) return { status: 'unavailable' };
       return runWithEncounterNativeAdmission(
-        !selected.remoteProcessing &&
-          resolveSelected === resolveSelectedAiProvider,
+        !selected.remoteProcessing && productionSelection,
         signal,
         admission.selectionCurrent,
         async (executionSignal, confirm) => {
