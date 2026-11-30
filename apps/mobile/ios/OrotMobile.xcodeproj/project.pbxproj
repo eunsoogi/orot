@@ -171,6 +171,7 @@
 		A1BC2D3E4F5061728394A5B6 /* ConversationComposerDockUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1CD2E3F405162738495A6B7 /* ConversationComposerDockUITests.swift */; };
 		B468C3F7915A4E2FB7C153A8 /* ConversationHistoryDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B468C3F7915A4E2FB7C153A9 /* ConversationHistoryDuoUITests.swift */; };
 		21A24453D60B4A0F9A226606 /* OverviewComposerHistoryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21A24453D60B4A0F9A226607 /* OverviewComposerHistoryUITests.swift */; };
+		A8D671CA2BDB4D479B407E31 /* ConversationBackgroundRoutingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8D671CA2BDB4D479B407E32 /* ConversationBackgroundRoutingUITests.swift */; };
 		F186C37142B34DA58E9A1470 /* ConversationRetentionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F186C37142B34DA58E9A1471 /* ConversationRetentionUITests.swift */; };
 		C0120A764E8F48AE9DA831A0 /* ConversationContinuousEntryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0120A764E8F48AE9DA831A1 /* ConversationContinuousEntryUITests.swift */; };
 		F186C37142B34DA58E9A1472 /* BackgroundCommitSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = F186C37142B34DA58E9A1473 /* BackgroundCommitSignal.swift */; };
@@ -916,6 +917,7 @@
 		B1CD2E3F405162738495A6B7 /* ConversationComposerDockUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationComposerDockUITests.swift; sourceTree = "<group>"; };
 		B468C3F7915A4E2FB7C153A9 /* ConversationHistoryDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationHistoryDuoUITests.swift; sourceTree = "<group>"; };
 		21A24453D60B4A0F9A226607 /* OverviewComposerHistoryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewComposerHistoryUITests.swift; sourceTree = "<group>"; };
+		A8D671CA2BDB4D479B407E32 /* ConversationBackgroundRoutingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationBackgroundRoutingUITests.swift; sourceTree = "<group>"; };
 		F186C37142B34DA58E9A1471 /* ConversationRetentionUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationRetentionUITests.swift; sourceTree = "<group>"; };
 		C0120A764E8F48AE9DA831A1 /* ConversationContinuousEntryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationContinuousEntryUITests.swift; sourceTree = "<group>"; };
 		F186C37142B34DA58E9A1473 /* BackgroundCommitSignal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackgroundCommitSignal.swift; sourceTree = "<group>"; };
@@ -1501,6 +1503,7 @@
 				B1CD2E3F405162738495A6B7 /* ConversationComposerDockUITests.swift */,
 				B468C3F7915A4E2FB7C153A9 /* ConversationHistoryDuoUITests.swift */,
 				21A24453D60B4A0F9A226607 /* OverviewComposerHistoryUITests.swift */,
+				A8D671CA2BDB4D479B407E32 /* ConversationBackgroundRoutingUITests.swift */,
 				F186C37142B34DA58E9A1471 /* ConversationRetentionUITests.swift */,
 				C0120A764E8F48AE9DA831A1 /* ConversationContinuousEntryUITests.swift */,
 				F186C37142B34DA58E9A1473 /* BackgroundCommitSignal.swift */,
@@ -2156,6 +2159,7 @@
 				A1BC2D3E4F5061728394A5B6 /* ConversationComposerDockUITests.swift in Sources */,
 				B468C3F7915A4E2FB7C153A8 /* ConversationHistoryDuoUITests.swift in Sources */,
 				21A24453D60B4A0F9A226606 /* OverviewComposerHistoryUITests.swift in Sources */,
+				A8D671CA2BDB4D479B407E31 /* ConversationBackgroundRoutingUITests.swift in Sources */,
 				F186C37142B34DA58E9A1470 /* ConversationRetentionUITests.swift in Sources */,
 				C0120A764E8F48AE9DA831A0 /* ConversationContinuousEntryUITests.swift in Sources */,
 				F186C37142B34DA58E9A1472 /* BackgroundCommitSignal.swift in Sources */,

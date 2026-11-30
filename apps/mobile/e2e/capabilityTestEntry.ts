@@ -79,7 +79,9 @@ export function registerCapabilityTestEntry(
       require('./conversationRetentionProbeEntry');
       break;
     case 'conversation-background-retention':
-      require('./conversationBackgroundRetentionProbeEntry');
+      if (settings.OROT_TEST_BACKGROUND_ROUTING === '1')
+        require('./conversationBackgroundRoutingProbeEntry');
+      else require('./conversationBackgroundRetentionProbeEntry');
       break;
     case 'conversation-lease-release':
       require('./conversationLeaseReleaseProbeEntry');
