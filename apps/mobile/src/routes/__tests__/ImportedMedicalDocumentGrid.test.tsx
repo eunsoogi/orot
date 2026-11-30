@@ -126,7 +126,7 @@ test.each([
       top: -safeTop,
       start: 0,
       end: usable - width,
-      bottom: 0,
+      bottom: -12,
       opacity: 0,
     });
     expect(material()).toHaveProp('pointerEvents', 'none');
@@ -134,7 +134,7 @@ test.each([
       within(material()).getByTestId('medical-document-header-material', {
         includeHiddenElements: true,
       }),
-    ).toHaveProp('taperedMaterialHeight', headerHeight);
+    ).toHaveProp('taperedMaterialHeight', headerHeight + 12);
     expect(header.parent).toBe(scroll.parent);
     expect(scroll.props.contentContainerStyle).toMatchObject({
       paddingTop: headerHeight + 12,

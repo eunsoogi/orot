@@ -58,7 +58,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     func updateMaterial(reduceTransparencyEnabled: Bool) {
         // The gallery mask feathers both the system blur and its contrast scrim.
         contentView.backgroundColor = tapered && !reduceTransparencyEnabled
-            ? UIColor.systemBackground.withAlphaComponent(0.32)
+            ? UIColor.systemBackground.withAlphaComponent(0.48)
             : .clear
         guard !reduceTransparencyEnabled else {
             effect = nil
@@ -124,8 +124,8 @@ private final class HeaderMaterialMask: UIView {
         CATransaction.setDisableActions(true)
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.colors = [1.0, 1.0, 0.74, 0.29, 0.08, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
-        gradient.locations = [0, Double(start), Double(start + fade * 0.2), Double(start + fade * 0.5), Double(start + fade * 0.8), 1]
+        gradient.colors = [1.0, 1.0, 1.0, 0.85, 0.45, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
+        gradient.locations = [0, Double(start), Double(start + fade * 0.4), Double(start + fade * 0.6), Double(start + fade * 0.83), 1]
             .map { NSNumber(value: $0) }
         CATransaction.commit()
     }

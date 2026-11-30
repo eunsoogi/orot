@@ -145,7 +145,8 @@ export function MedicalDocumentLibraryHeader({
       >
         <NativeGlassBackdrop
           taperedMaterialHeight={
-            local?.height ?? medicalDocumentLibraryInitialTitleHeight
+            (local?.height ?? medicalDocumentLibraryInitialTitleHeight) +
+            medicalDocumentLibraryTitleGap
           }
           testID="medical-document-header-material"
         />
@@ -164,7 +165,7 @@ const styles = StyleSheet.create({
     top: 0,
     start: 0,
     end: 0,
-    bottom: 0,
+    bottom: -medicalDocumentLibraryTitleGap,
   },
   hidden: { opacity: 0 },
 });

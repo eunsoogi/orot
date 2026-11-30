@@ -57,15 +57,15 @@ enum ComposerGlassSurfaceTestAssertions {
             return XCTFail("The material must use a progressive alpha mask")
         }
         XCTAssertEqual(stops[1], 0.55, accuracy: 0.001)
-        XCTAssertEqual(stops[2], 0.64, accuracy: 0.001)
-        XCTAssertEqual(stops[3], 0.775, accuracy: 0.001)
-        XCTAssertEqual(stops[4], 0.91, accuracy: 0.001)
+        XCTAssertEqual(stops[2], 0.73, accuracy: 0.001)
+        XCTAssertEqual(stops[3], 0.82, accuracy: 0.001)
+        XCTAssertEqual(stops[4], 0.9235, accuracy: 0.001)
         XCTAssertEqual(stops.last, 1)
-        for (color, alpha) in zip(colors, [CGFloat(1), 1, 0.74, 0.29, 0.08, 0]) {
+        for (color, alpha) in zip(colors, [CGFloat(1), 1, 1, 0.85, 0.45, 0]) {
             XCTAssertEqual(color.alpha, alpha, accuracy: 0.001)
         }
         XCTAssertEqual(surface.mask?.frame, surface.bounds)
-        XCTAssertEqual(surface.contentView.backgroundColor?.cgColor.alpha ?? 0, 0.32, accuracy: 0.001)
+        XCTAssertEqual(surface.contentView.backgroundColor?.cgColor.alpha ?? 0, 0.48, accuracy: 0.001)
         surface.updateMaterial(reduceTransparencyEnabled: true)
         XCTAssertNil(surface.effect)
         XCTAssertEqual(surface.backgroundColor, UIColor.secondarySystemBackground)
