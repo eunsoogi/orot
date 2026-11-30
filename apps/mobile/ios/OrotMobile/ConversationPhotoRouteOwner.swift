@@ -12,6 +12,7 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
     private var generation = UUID()
     private var claimed = false
     private var witness: Witness?
+    private var liveView: (@MainActor () -> Bool)?
     #if OROT_TESTS
         private var observedOwner = 0
     #endif
@@ -36,6 +37,7 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
             generation = UUID()
             claimed = false
             witness = nil
+            liveView = nil
             #if OROT_TESTS
                 if let retired {
                     TestLifecycleObservation.record("photo-route-native-retired", fields: [
@@ -48,12 +50,16 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
 
     /// Only the UIKit mount calls this after checking its attached, visible
     /// app window and protection. A detached view cannot re-use the epoch.
-    func claimAttachedView(generation expected: UUID) -> Witness? {
+    func claimAttachedView(
+        generation expected: UUID,
+        liveView: @escaping @MainActor () -> Bool,
+    ) -> Witness? {
         isolated {
             guard generation == expected, !claimed else { return nil }
             claimed = true
             let native = Witness()
             witness = native
+            self.liveView = liveView
             #if OROT_TESTS
                 observedOwner += 1
             #endif
@@ -63,10 +69,25 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
 
     func detach(_ expected: Witness) {
         isolated {
-            if witness == expected {
-                witness = nil
-            }
+            guard witness == expected else { return }
+            witness = nil
+            liveView = nil
         }
+    }
+
+    /// Receipt consumers keep the exact weak UIKit probe captured at admission.
+    /// A later mount cannot substitute for it, and an observed loss stays lost.
+    @MainActor
+    func captureCurrentAttachment() -> (@MainActor () -> Bool)? {
+        let attachment = isolated { (witness, liveView) }
+        guard let expected = attachment.0, let liveView = attachment.1 else { return nil }
+        let current: @MainActor () -> Bool = { [weak self] in
+            guard let self, isCurrent(expected) else { return false }
+            // UIKit may synchronously trigger retirement; never call it under the ownership lock.
+            guard liveView() else { detach(expected); return false }
+            return isCurrent(expected)
+        }
+        return current() ? current : nil
     }
 
     func isCurrent(_ expected: Witness) -> Bool {

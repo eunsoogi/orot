@@ -2,7 +2,7 @@ import Foundation
 import OpenAIProvider
 import UIKit
 
-/// Owns only one foreground photo echo, bound to the exact already admitted UIKit execution lease.
+/// Owns one foreground photo echo. Both its UIKit execution lease and mounted Conversation view must still belong.
 /// A native echo never stores bytes and is not a protected SQL/original-source commit receipt.
 final class OpenAIProviderPhotoTerminal {
     private static let shared = OpenAIProviderPhotoTerminal()
@@ -57,13 +57,25 @@ final class OpenAIProviderPhotoTerminal {
     static func register(_ request: String, current: @escaping () -> Bool) {
         guard PhotoTerminalReceiptGate.acceptsRequestID(request) else { return }
         onMain { state in
-            let owner = PhotoTerminalReceiptGate.Owner(current: current)
-            guard current() else { return }
-            if let prior = state.boundOriginal, prior.request != request {
-                state.retireOriginal()
+            // A short lease is not proof the Conversation view is still attached.
+            // All receipt-gate callbacks run on main; the ordinary caption does
+            // not require a mount witness or a local terminal acknowledgement.
+            MainActor.assumeIsolated {
+                guard let mounted = ConversationPhotoRouteOwner.shared.captureCurrentAttachment() else { return }
+                state.register(request, current: {
+                    MainActor.assumeIsolated { current() && mounted() }
+                })
             }
-            state.mounted = (request, owner)
         }
+    }
+
+    private func register(_ request: String, current: @escaping () -> Bool) {
+        let owner = PhotoTerminalReceiptGate.Owner(current: current)
+        guard current() else { return }
+        if let prior = boundOriginal, prior.request != request {
+            retireOriginal()
+        }
+        mounted = (request, owner)
     }
 
     static func bind(_ request: String, account: String, emitter: AnyObject) -> PhotoTerminalReceiptGate.Owner? {

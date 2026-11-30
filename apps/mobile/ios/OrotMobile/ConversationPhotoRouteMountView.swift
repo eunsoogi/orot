@@ -60,7 +60,9 @@ final class ConversationPhotoRouteMountView: UIView {
         guard let window = currentWindow() else { detachWitness(); return }
         guard witness == nil, let logicalGeneration,
               let expected = UUID(uuidString: logicalGeneration as String) else { return }
-        witness = ConversationPhotoRouteOwner.shared.claimAttachedView(generation: expected)
+        witness = ConversationPhotoRouteOwner.shared.claimAttachedView(generation: expected) { [weak self] in
+            self?.currentWitness != nil
+        }
         if witness != nil {
             witnessWindow = window
         }
@@ -71,8 +73,7 @@ final class ConversationPhotoRouteMountView: UIView {
         #endif
     }
 
-    /// This remains unreachable from the photo transport. A later consumer
-    /// must recheck the native view, not treat its opaque epoch as permission.
+    /// Rechecked by the same native mount probe when the photo terminal is bound, offered or echoed.
     var currentWitness: ConversationPhotoRouteOwner.Witness? {
         guard let witness, let window = currentWindow(),
               witnessWindow === window,
