@@ -144,6 +144,25 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         }
         UITestConditions.value(input, equals: draft)
         XCTAssertFalse(selection.isSelected)
+
+        // Keep the editor drag inside the scrollable content, clear of the Duo action rail.
+        let cancel = UITestConditions.element(app, "transcript-cancel-0")
+        guard FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
+        cancel.tap()
+
+        // Resolve the existing candidate before reopening and saving a transcript correction.
+        NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
+        let status = UITestConditions.element(app, "encounter-status")
+        let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
+        XCTAssertEqual(UITestConditions.wait(for: [denied]), .completed)
+        guard FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll") != nil else { return }
+        edit.tap()
+        let correction = "수정한 합성 전사"
+        guard FormUITestConditions.replace(input, with: correction, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: true) else { return }
+        let save = UITestConditions.element(app, "transcript-save-0")
+        guard FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
+        save.tap()
+        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
     }
 
     @MainActor
@@ -156,6 +175,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_REVIEW_MODE", "seed",
             "-OROT_TEST_UI_GEOMETRY", "YES",
             "-OROT_TEST_ROTATION_GEOMETRY_SESSION", rotationSession,
+            "-OROT_TEST_REVIEW_SAVED_TITLE", "YES",
         ]
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
@@ -163,8 +183,11 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let row = app.buttons.matching(identifier: "recording-details-\(fixture):ui-review").firstMatch
         FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(row.isHittable)
+        let listedTitle = row.label.components(separatedBy: ", ").first ?? ""
+        XCTAssertEqual(listedTitle, "합성 저장 녹음 제목")
         row.tap()
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "encounter-review-panel")))
+        XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-detail-title")), listedTitle)
     }
 
     @MainActor

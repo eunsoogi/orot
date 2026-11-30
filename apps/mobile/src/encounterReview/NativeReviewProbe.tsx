@@ -57,6 +57,7 @@ function ProbeRoute() {
   const configured = useMemo(settings, []);
   const sourceId = String(configured.OROT_REVIEW_FIXTURE ?? '') + ':ui-review';
   const mode = configured.OROT_REVIEW_MODE;
+  const seedSavedTitle = configured.OROT_TEST_REVIEW_SAVED_TITLE === 'YES';
   const synthetic = useMemo(
     () => syntheticEncounterModel(sourceId, mode !== 'restore'),
     [sourceId, mode],
@@ -107,6 +108,12 @@ function ProbeRoute() {
       }
       if (source?.sourceKind !== 'audio_recording')
         throw new Error('Recording fixture missing.');
+      // Persist the fixture title before the list reads it and opens recording details.
+      if (seedSavedTitle && mode === 'seed')
+        await repository.put('source_record', {
+          ...source,
+          title: '합성 저장 녹음 제목',
+        });
       if (active) setReady(true);
     })().catch(() => {
       if (active) setFailure(true);
@@ -114,7 +121,7 @@ function ProbeRoute() {
     return () => {
       active = false;
     };
-  }, [sourceId, mode]);
+  }, [sourceId, mode, seedSavedTitle]);
   async function readback() {
     const sequence = ++readbackSequence.current;
     setReport(
