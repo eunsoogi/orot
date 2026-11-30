@@ -8,7 +8,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    func testMemorySlowSwipeReverseAndConfirmedDeletion() throws {
+    func testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion() throws {
         try ManualHistorySwipeUITestSupport.verify()
     }
 

@@ -4,6 +4,7 @@ import XCTest
 @MainActor
 enum ManualHistorySwipeUITestSupport {
     static func verify() throws {
+        verifyHistorySettlement()
         let app = XCUIApplication()
         ManualHistoryUITestSupport.launch(app, seed: "known")
         defer { app.terminate() }
@@ -15,13 +16,8 @@ enum ManualHistorySwipeUITestSupport {
         FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(row.isHittable)
         let delete = app.buttons["기록 삭제"].firstMatch
-        drag(row, from: 0.9, to: 0.55)
-        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable, app.debugDescription)
-        XCTAssertTrue(row.exists)
+        revealAndReverse(row, action: delete, in: app)
         XCTAssertFalse(app.alerts.firstMatch.exists)
-        drag(row, from: 0.3, to: 0.8)
-        XCTAssertFalse(delete.isHittable)
-        XCTAssertTrue(row.exists)
         drag(row, from: 0.95, to: 0.05)
         XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
         XCTAssertTrue(row.exists)
@@ -39,6 +35,34 @@ enum ManualHistorySwipeUITestSupport {
         confirmation.buttons["기록과 수정 이력 삭제"].tap()
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         XCTAssertEqual(UITestConditions.wait(for: [removed]), .completed)
+    }
+
+    private static func verifyHistorySettlement() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-OROT_TEST_SCENARIO", "conversation-visual", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "rag-conversation-screen")))
+        let input = UITestConditions.element(app, "rag-conversation-input")
+        input.tap()
+        input.typeText("Synthetic swipe comparison")
+        app.buttons["rag-conversation-send"].tap()
+        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "conversation-history-session-"),
+        ).firstMatch
+        XCTAssertTrue(UITestConditions.exists(row) && row.isHittable, app.debugDescription)
+        revealAndReverse(row, action: app.buttons["삭제"].firstMatch, in: app)
+    }
+
+    /// These are separate touches; continuous in-drag reversal still requires native evidence.
+    private static func revealAndReverse(_ row: XCUIElement, action: XCUIElement, in app: XCUIApplication) {
+        drag(row, from: 0.9, to: 0.55)
+        XCTAssertTrue(UITestConditions.exists(action) && action.isHittable, app.debugDescription)
+        XCTAssertTrue(row.exists)
+        drag(row, from: 0.3, to: 0.8)
+        XCTAssertFalse(action.isHittable)
+        XCTAssertTrue(row.exists)
     }
 
     private static func drag(_ row: XCUIElement, from: CGFloat, to: CGFloat) {
