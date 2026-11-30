@@ -3,6 +3,7 @@ import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
   defaultOverviewMetrics,
+  saveOverviewMetricSelection,
   type OverviewMetric,
   type OverviewMetricChoice,
   type OverviewWidgetChoice,
@@ -58,23 +59,45 @@ export function useOverviewDisplayState(activeRead: {
     },
     [],
   );
-  const retireWorkout = useCallback(() => {
-    heartReceipt.current?.retire();
-    heartReceipt.current = undefined;
+  // Withhold an unproved value while still allowing its exact receipt to be revalidated.
+  const retireWorkout = useCallback((keepReceipt = false) => {
+    if (!keepReceipt) {
+      heartReceipt.current?.retire();
+      heartReceipt.current = undefined;
+    }
     setHeart(retiredWorkout);
   }, []);
   const clearSnapshot = useCallback(
-    (abort = true) => {
+    (abort = true, keepWorkoutReceipt = false) => {
       hasSnapshot.current = false;
       if (abort) activeRead.current?.abort();
-      heartReceipt.current?.retire();
-      heartReceipt.current = undefined;
+      // An inconclusive re-admission may withdraw all paint without retiring the same receipt.
+      if (!keepWorkoutReceipt) {
+        heartReceipt.current?.retire();
+        heartReceipt.current = undefined;
+      }
       setHeart(undefined);
       setMetrics({});
       setQuantityTruncated(false);
       setState('loading');
     },
     [activeRead],
+  );
+  const discardOrdinaryChart = useCallback(
+    (pending?: OverviewHeartWorkoutSnapshot) => {
+      const receipt = heartReceipt.current;
+      // An available result is hidden until independently re-proved. The
+      // existing explicit native refusal can retain its own later recovery.
+      const park = pending !== undefined && receipt === pending;
+      const refusal =
+        receipt?.workout.status === 'unavailable' &&
+        receipt.recoverWorkoutOnForeground !== undefined &&
+        receipt.recoveryOwnerCurrent?.() === true;
+      clearSnapshot(false, park || refusal);
+      if (park) heartReceipt.current = undefined;
+      if (refusal) setHeart(receipt);
+    },
+    [clearSnapshot],
   );
   const reportUnavailable = useCallback(() => setState('failed'), []);
   const readOrdinary = useCallback(
@@ -105,10 +128,16 @@ export function useOverviewDisplayState(activeRead: {
     },
     [publishChart],
   );
+  const save = useCallback(async (next: readonly OverviewMetricChoice[]) => {
+    const storage = require('../../storage/secureDatabase');
+    await saveOverviewMetricSelection(await storage.openLocalStorage(), next);
+    selectionGeneration.current += 1;
+    setSelection(next);
+  }, []);
   return {
     selection,
     widgets,
-    setSelection,
+    save,
     metrics,
     quantityTruncated,
     heart,
@@ -120,6 +149,7 @@ export function useOverviewDisplayState(activeRead: {
     hasSnapshot,
     publishChart,
     clearSnapshot,
+    discardOrdinaryChart,
     reportUnavailable,
     retireWorkout,
     publishWorkout,

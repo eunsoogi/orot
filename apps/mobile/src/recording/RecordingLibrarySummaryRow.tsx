@@ -162,6 +162,7 @@ export default function RecordingLibrarySummaryRow({
   if (materialRow) {
     const deleteTile: SwipeActionIconTile = {
       label: deleteLabel,
+      caption: t('ragConversation.history.deleteAction'),
       symbol: 'trash',
       tone: 'destructive',
       onPress: onDelete,
@@ -178,6 +179,7 @@ export default function RecordingLibrarySummaryRow({
             ? [
                 {
                   label: t('recording.library.share'),
+                  caption: t('recording.library.share'),
                   hint: t('recording.export.audioHint'),
                   symbol: 'square.and.arrow.up',
                   tone: 'primary',

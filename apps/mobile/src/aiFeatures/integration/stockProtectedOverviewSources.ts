@@ -15,5 +15,6 @@ export function createCurrentProtectedOverviewSources(database: SqlDatabase) {
     readIsolatedOverview.readSteps,
     readIsolatedOverview.readStepChange,
     readIsolatedOverview.readBodyMass,
+    readIsolatedOverview.readSleepEpisode,
   );
 }

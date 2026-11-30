@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
-import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
@@ -36,7 +35,6 @@ export function OverviewMetricSelectionRoute({
   const [draft, setDraft] = useState<readonly OverviewWidgetChoice[] | null>(
     null,
   );
-  const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -77,7 +75,7 @@ export function OverviewMetricSelectionRoute({
     return () => {
       reading = false;
     };
-  }, [attempt, focused, owner]);
+  }, [focused, owner]);
   const toggle = (metric: OverviewWidgetChoice) => {
     if (!current() || savingRef.current) return;
     setDraft(previous =>
@@ -143,15 +141,9 @@ export function OverviewMetricSelectionRoute({
           title={overviewMetricTitle}
         />
       ) : loadFailed ? (
-        <>
-          <AppText accessibilityRole="alert">
-            {t('overview.metricSelectionLoadError')}
-          </AppText>
-          <AppButton
-            title={t('appointments.retry')}
-            onPress={() => current() && setAttempt(previous => previous + 1)}
-          />
-        </>
+        <AppText accessibilityRole="alert">
+          {t('overview.metricSelectionLoadError')}
+        </AppText>
       ) : (
         <AppText accessibilityLiveRegion="polite">
           {t('overview.metricSelectionLoading')}

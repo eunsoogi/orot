@@ -43,7 +43,6 @@ function props(
     appointmentState: 'ready',
     loadSavedVisitQuestions: async id =>
       savedOverviewQuestions(id, ['진료 전 확인할 합성 질문']),
-    onRetryAppointments: jest.fn(),
     onPrepareVisit: jest.fn(),
     onOpenSchedule: jest.fn(),
     onEditMetricSelection: jest.fn(),
@@ -72,7 +71,7 @@ test('keeps one home end gutter beyond the navigation overlap', async () => {
   const page = StyleSheet.flatten(
     screen.getByTestId('overview-screen').props.style,
   );
-  expect(scroll.paddingBottom + page.paddingBottom).toBe(84);
+  expect(scroll.paddingBottom + (page.paddingBottom ?? 0)).toBe(68);
 });
 
 test('shows saved questions without a symptom journal shortcut', async () => {
@@ -130,8 +129,9 @@ test('keeps the confirmed visit and preparation visible during a refresh and fai
 
   await route.rerender(<OverviewRoute {...input} appointmentState="failed" />);
   expect(screen.getByTestId('overview-next-appointment-clinic')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('overview-appointments-retry'));
-  expect(input.onRetryAppointments).toHaveBeenCalledTimes(1);
+  const nextVisit = within(screen.getByTestId('overview-next-visit-panel'));
+  expect(nextVisit.getByRole('alert')).toBeVisible();
+  expect(nextVisit.queryByRole('button', { name: '다시 시도' })).toBeNull();
 });
 
 // Mount the actual route at compact/large text and expanded widths; layout geometry is native-only.

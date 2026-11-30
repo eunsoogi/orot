@@ -32,6 +32,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   saveMessage,
   restorationNotice,
   restorationWarning,
+  presentation,
 }: {
   readonly state: InlineVisitReview<T>;
   readonly onChange: (state: InlineVisitReview<T>) => void;
@@ -42,6 +43,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly saveMessage?: string | null;
   readonly restorationNotice?: string;
   readonly restorationWarning?: boolean;
+  readonly presentation?: 'overview-widget';
 }) {
   const pending = useRef<string | null>(null);
   const selection = inlineReviewSelection(state);
@@ -65,6 +67,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           <QuestionCard
             key={id}
             compact
+            presentation={presentation}
             priorityInDetails
             selectionControl={
               <Pressable

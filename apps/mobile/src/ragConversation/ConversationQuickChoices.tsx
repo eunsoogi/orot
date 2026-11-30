@@ -10,10 +10,13 @@ export const ConversationChoiceBoundary = createContext(false);
 /** Mark only the actual restored boundary; fresh choices keep their plain rule. */
 export function ConversationQuickChoices({
   children,
+  restoredOnly = false,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
+  restoredOnly?: boolean;
 }) {
   const restored = useContext(ConversationChoiceBoundary);
+  if (restoredOnly && !restored) return null;
   return (
     <View
       style={[styles.choices, !restored && styles.freshChoices]}

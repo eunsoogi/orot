@@ -60,6 +60,7 @@ export function SavedMemorySwipeRow({
       actions={[
         {
           label: t('manualHistory.detail.delete'),
+          caption: t('ragConversation.history.deleteAction'),
           onPress: onDelete,
           symbol: 'trash',
           tone: 'destructive',

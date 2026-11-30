@@ -22,6 +22,7 @@ import {
   invalidateDailyReportRun,
 } from './dailyReportInvalidation';
 import { visibleSummary } from './symptomSummaryQuarantine';
+import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 
 async function selectActiveReport(tx: SqlExecutor, key: string) {
@@ -55,6 +56,35 @@ async function selectActiveReport(tx: SqlExecutor, key: string) {
   };
 }
 
+/** The empty widget needs only absence of the exact head. Do not start
+ * shared schema maintenance while an independent Overview read is admitted.
+ * Existing heads (including tombstones) still take the complete lookup path. */
+async function noOverviewReportHead(
+  database: SqlDatabase,
+  key: string,
+  signal?: AbortSignal,
+) {
+  const epoch = acquireIndependentReadEpoch(database);
+  if (!epoch) return false;
+  try {
+    let absent = false;
+    await database.transaction(async tx => {
+      if (signal?.aborted || !epoch.current()) return;
+      const result = await tx.execute(
+        'SELECT 1 FROM daily_report_heads WHERE identity_key = ?',
+        [key],
+      );
+      absent = result.rows.length === 0;
+    });
+    return absent && !signal?.aborted && epoch.current();
+  } catch {
+    // A missing migration or failed probe cannot establish an empty result.
+    return false;
+  } finally {
+    epoch.dispose();
+  }
+}
+
 type CalendarCandidate = NonNullable<
   Awaited<ReturnType<typeof openReportCalendarCandidate>>
 >;
@@ -72,6 +102,7 @@ export function dailyReportStorageLookup(
   return async function lookup(
     identity: DailyReportIdentity,
     signal?: AbortSignal,
+    mode?: 'overview-presentation',
   ): Promise<DailyReportLookup> {
     if (signal?.aborted) return { status: 'error' };
     const parsed = DailyReportIdentitySchema.safeParse(identity);
@@ -79,6 +110,12 @@ export function dailyReportStorageLookup(
     const key = parsed.data.key;
     const lease: { current: CalendarCandidate | null } = { current: null };
     try {
+      if (
+        mode === 'overview-presentation' &&
+        (await noOverviewReportHead(database, key, signal))
+      )
+        return { status: 'missing' };
+      if (signal?.aborted) return { status: 'error' };
       await ensure();
       let result: DailyReportLookup = { status: 'error' };
       const state: { finish?: () => Promise<void> } = {};

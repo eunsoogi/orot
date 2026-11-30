@@ -6,7 +6,7 @@ import {
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import {
   overviewSleepStage,
-  projectLatestSleepEpisode,
+  selectLatestSleepEpisode,
 } from './overviewSleepEpisode';
 
 const readLimit = 512;
@@ -18,6 +18,7 @@ export async function readOverviewSleepEpisode(
   tx: SqlExecutor,
   latestAsleepStart: string,
   window: { fromInclusive: string; toExclusive: string },
+  observeMembers?: (ids: readonly string[]) => void,
 ) {
   const newest = Date.parse(latestAsleepStart);
   const through = Date.parse(window.toExclusive);
@@ -32,7 +33,7 @@ export async function readOverviewSleepEpisode(
     "json_extract(r.payload_json, '$.endedAt')",
   );
   const r = await tx.execute(
-    `SELECT r.effective_at AS start_at,
+    `SELECT r.id, r.effective_at AS start_at,
         json_extract(r.payload_json, '$.endedAt') AS end_at,
         json_extract(r.payload_json, '$.value.text') AS stage,
         json_array(json_extract(r.payload_json, '$.provenance.source.sourceIdentifier'),
@@ -57,18 +58,35 @@ export async function readOverviewSleepEpisode(
   );
   // A truncated snapshot is not evidence of a complete episode.
   if (r.rows.length > readLimit) return undefined;
-  const episode = projectLatestSleepEpisode(
-    r.rows.flatMap(row => {
-      const stage = overviewSleepStage(String(row.stage));
-      const startAt = Date.parse(String(row.start_at));
-      const endAt = Math.min(Date.parse(String(row.end_at)), through);
-      return stage && typeof row.source === 'string'
-        ? [{ stage, start: startAt, end: endAt, source: row.source }]
-        : [];
-    }),
-  );
+  const samples = r.rows.flatMap(row => {
+    const stage = overviewSleepStage(String(row.stage));
+    const startAt = Date.parse(String(row.start_at));
+    const endAt = Math.min(Date.parse(String(row.end_at)), through);
+    return stage && typeof row.source === 'string' && typeof row.id === 'string'
+      ? [{ id: row.id, stage, start: startAt, end: endAt, source: row.source }]
+      : [];
+  });
+  const selected = selectLatestSleepEpisode(samples);
   // Don't show an older device episode if the actual latest reading lacked a reliable source.
-  return episode && newest >= episode.from && newest < episode.to
-    ? episode
-    : undefined;
+  if (
+    !selected ||
+    newest < selected.episode.from ||
+    newest >= selected.episode.to
+  )
+    return;
+  const { episode, source } = selected;
+  if (observeMembers)
+    observeMembers(
+      samples
+        .filter(
+          sample =>
+            sample.source === source &&
+            sample.end > sample.start &&
+            sample.end > episode.from &&
+            sample.start < episode.to,
+        )
+        .map(sample => sample.id)
+        .sort(),
+    );
+  return episode;
 }

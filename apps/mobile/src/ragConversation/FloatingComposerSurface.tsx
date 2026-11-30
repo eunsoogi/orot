@@ -23,10 +23,12 @@ export function FloatingComposerSurface({
   children,
   composer,
   docked = false,
+  onDockLayout,
 }: {
   children: ReactNode;
   composer?: ReactNode;
   docked?: boolean;
+  onDockLayout?: (height: number) => void;
 }) {
   const [height, setHeight] = useState<number | null>(null);
   const [frameTop, setFrameTop] = useState<number | null>(null);
@@ -67,7 +69,11 @@ export function FloatingComposerSurface({
         pointerEvents="box-none"
         style={docked ? styles.docked : styles.overlay}
         testID="conversation-floating-composer-overlay"
-        onLayout={event => setHeight(event.nativeEvent.layout.height)}
+        onLayout={event => {
+          const nextHeight = event.nativeEvent.layout.height;
+          setHeight(nextHeight);
+          onDockLayout?.(nextHeight);
+        }}
       >
         <ComposerFieldGeometry.Provider value={geometry}>
           {composer}

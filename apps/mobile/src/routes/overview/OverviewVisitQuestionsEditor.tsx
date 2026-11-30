@@ -17,6 +17,7 @@ export function OverviewVisitQuestionsEditor({
     <ConversationVisitQuestionCard
       {...props}
       key={props.message.retainedTurnId}
+      presentation="overview-widget"
       operations={{
         ...operations,
         async save(input) {
