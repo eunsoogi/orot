@@ -14,24 +14,37 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "conversation-visual",
+            "-OROT_TEST_CONVERSATION_A2UI", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        let input = UITestConditions.element(app, "rag-conversation-input")
-        let send = app.buttons.matching(identifier: "rag-conversation-send").firstMatch
-        XCTAssertTrue(UITestConditions.exists(input) && input.isHittable)
-        input.tap()
-        input.typeText("a2ui-probe")
-        XCTAssertTrue(send.isHittable)
-        send.tap()
-        let first = app.staticTexts["합성 첫 번째 문장"]
-        let second = app.staticTexts["합성 두 번째 문장"]
-        XCTAssertTrue(UITestConditions.exists(first) && first.isHittable)
-        XCTAssertTrue(UITestConditions.exists(second) && second.isHittable)
+        // The seed exercises completed-turn publication independently of the keyboard journey.
+        let bubbles = app.descendants(matching: .any).matching(identifier: "conversation-assistant-message")
+        XCTAssertTrue(UITestConditions.exists(bubbles.firstMatch))
+        XCTAssertEqual(bubbles.count, 1)
+        let bubble = bubbles.firstMatch
+        let firstMatches = bubble.staticTexts.matching(identifier: "합성 첫 번째 문장")
+        let secondMatches = bubble.staticTexts.matching(identifier: "합성 두 번째 문장")
+        let first = firstMatches.firstMatch
+        let second = secondMatches.firstMatch
+        XCTAssertTrue(UITestConditions.exists(first))
+        XCTAssertTrue(UITestConditions.exists(second))
+        // XCTest exposes React Native text as an outer element with an identically labelled child.
+        // Check that structure explicitly, then use VoiceOver traversal to detect duplicate spoken stops.
+        XCTAssertEqual(firstMatches.count, 2)
+        XCTAssertEqual(secondMatches.count, 2)
+        XCTAssertEqual(first.staticTexts.matching(identifier: "합성 첫 번째 문장").count, 1)
+        XCTAssertEqual(second.staticTexts.matching(identifier: "합성 두 번째 문장").count, 1)
+        FormUITestConditions.reveal(first, in: app, scrollID: "rag-conversation-history", keyboardMayBeVisible: false)
+        XCTAssertTrue(first.isHittable)
+        FormUITestConditions.reveal(second, in: app, scrollID: "rag-conversation-history", keyboardMayBeVisible: false)
+        XCTAssertTrue(second.isHittable)
         XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        FormUITestConditions.reveal(first, in: app, scrollID: "rag-conversation-history", keyboardMayBeVisible: false)
         try voiceOver.assertSpeech(from: first, expected: "합성 첫 번째 문장", forbiddenTerms: ["A2UI"], phase: "a2ui-first", testCase: self)
-        try voiceOver.assertSpeech(from: second, expected: "합성 두 번째 문장", forbiddenTerms: ["A2UI"], phase: "a2ui-second", testCase: self)
+        let next = try XCUIDevice.shared.voiceOverService.moveForward()
+        assertVoiceOverSpeechOutput(next, expected: "합성 두 번째 문장", phase: "a2ui-next", testCase: self)
     }
 }
