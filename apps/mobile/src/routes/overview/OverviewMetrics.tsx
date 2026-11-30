@@ -5,6 +5,8 @@ import { AppButton } from '../../layout/AppButton';
 import { t } from '../../i18n';
 import type { ChartStatus } from '../../ui/charts';
 import {
+  appendDefaultOverviewArtifacts,
+  isOverviewArtifactChoice,
   isOverviewSnapshotMetric,
   type OverviewMetricChoice,
 } from './metricSelection';
@@ -15,6 +17,7 @@ import {
   OverviewMetricChartPlaceholder,
 } from './OverviewMetricCard';
 import { resolveOverviewMetricGridLayout } from './overviewMetricLayout';
+import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import {
@@ -36,40 +39,38 @@ export function OverviewMetrics({
   const data = useOverviewMetrics();
   const { fontScale } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(0);
-  const [artifactWidth, setArtifactWidth] = useState(0);
-  const artifactCount =
-    Number(Boolean(diseasePossibilityWidget)) +
-    Number(Boolean(healthSummaryWidget));
-  // Report text has its own measured slots; chart count and viewport width do
-  // not establish whether two readable, Dynamic Type columns fit.
-  const artifactGrid = resolveOverviewMetricGridLayout(
-    artifactWidth,
-    artifactCount,
-    fontScale,
-  );
   const cards = groupOverviewCardSelection(data.selection);
+  const reports = {
+    possibilities: diseasePossibilityWidget,
+    'health-summary': healthSummaryWidget,
+  };
+  // Reports already have an independent protected owner. A terminal chart
+  // failure must not remove the legacy report actions.
+  const widgets = (
+    data.widgets ??
+    (data.state === 'loading' ? cards : appendDefaultOverviewArtifacts(cards))
+  ).filter(
+    choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
+  );
   const gridLayout = resolveOverviewMetricGridLayout(
     gridWidth,
-    cards.length,
+    widgets.length,
     fontScale,
   );
   const placeholderStatus: Extract<
     ChartStatus,
     'loading' | 'stale' | 'error' | 'empty'
   > =
-    data.state === 'loading' || data.state === 'refreshing'
+    data.state === 'loading'
       ? 'loading'
       : data.state === 'failed'
         ? 'error'
         : data.state === 'stale'
           ? 'stale'
           : 'empty';
-  const chartStatus =
-    data.state === 'refreshing'
-      ? 'loading'
-      : data.state === 'stale'
-        ? 'stale'
-        : undefined;
+  // The producer enters refreshing only with a settled snapshot. A
+  // second read should not hide that snapshot's plotted or empty values.
+  const chartStatus = data.state === 'stale' ? 'stale' : undefined;
   const metricCard = (
     metric: Exclude<OverviewMetricChoice, 'workoutHeartRate'>,
     width: number | '100%',
@@ -87,7 +88,7 @@ export function OverviewMetrics({
         initialPending={data.state === 'loading'}
         width={width}
         emptyMessage={
-          data.state === 'ready'
+          data.state === 'ready' || data.state === 'refreshing'
             ? metric !== 'sleep' && data.quantityTruncated
               ? t('overview.metricTruncated')
               : t('overview.metricWindowEmpty')
@@ -110,7 +111,7 @@ export function OverviewMetrics({
       />
       {dailyReportTemplate}
       <View style={styles.section} testID="overview-health-overview-section">
-        {cards.length > 0 ? <OverviewWidgetAmbient /> : null}
+        {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
           <Text accessibilityRole="header" style={styles.title}>
             {t('overview.healthOverview')}
@@ -146,8 +147,20 @@ export function OverviewMetrics({
             setGridWidth(current => (current === width ? current : width));
           }}
         >
-          {cards.map(metric =>
-            metric === 'heartRate' ? (
+          {widgets.map(metric =>
+            isOverviewArtifactChoice(metric) ? (
+              <OverviewReportGridCard
+                key={metric}
+                testID={
+                  metric === 'possibilities'
+                    ? 'overview-disease-widget-slot'
+                    : 'overview-summary-widget-slot'
+                }
+                width={gridLayout.cardWidth}
+              >
+                {reports[metric]}
+              </OverviewReportGridCard>
+            ) : metric === 'heartRate' ? (
               <OverviewHeartPanel
                 key={metric}
                 width={gridLayout.cardWidth}
@@ -168,30 +181,6 @@ export function OverviewMetrics({
             ) : null,
           )}
         </View>
-        {artifactCount ? (
-          <View
-            style={styles.grid}
-            testID="overview-health-artifact-grid"
-            onLayout={event => setArtifactWidth(event.nativeEvent.layout.width)}
-          >
-            {diseasePossibilityWidget ? (
-              <View
-                style={{ width: artifactGrid.cardWidth }}
-                testID="overview-disease-widget-slot"
-              >
-                {diseasePossibilityWidget}
-              </View>
-            ) : null}
-            {healthSummaryWidget ? (
-              <View
-                style={{ width: artifactGrid.cardWidth }}
-                testID="overview-summary-widget-slot"
-              >
-                {healthSummaryWidget}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
       </View>
     </View>
   );

@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-test('keeps the conversation mounted underneath provider selection and restores its draft', async () => {
+test('keeps the conversation mounted underneath the assistant appearance overlay and restores its draft', async () => {
   jest
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
@@ -68,13 +68,15 @@ test('keeps the conversation mounted underneath provider selection and restores 
   const originalInstance = mockConversationMount.mock.calls[0]?.[0];
   const originalInput = screen.getByTestId('rag-conversation-input');
   await fireEvent.changeText(originalInput, '보존할 초안');
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
-  expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
-  // Provider selection must push over the retained conversation in the same native stack.
+  await fireEvent.press(
+    await screen.findByTestId('assistant-floating-identity'),
+  );
+  expect(await screen.findByTestId('assistant-appearance-scroll')).toBeTruthy();
+  // The real same-stack overlay must not unmount the retained composer.
   expect(screen.queryByTestId('ai-feature-overlay')).toBeNull();
   expect(mockConversationUnmount).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByRole('button', { name: '취소' }));
   await waitFor(() =>
     expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
       'value',

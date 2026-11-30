@@ -18,6 +18,7 @@ import {
   loadOverviewMetricSelection,
   saveOverviewMetricSelection,
   type OverviewMetricChoice,
+  isOverviewArtifactChoice,
 } from './metricSelection';
 
 jest.mock('@react-navigation/native', () => ({
@@ -41,6 +42,8 @@ test('keeps one heart choice in the editor and associates workout only in the gr
         canSave
         onCancel={jest.fn()}
         onMove={(metric, index) => {
+          if (isOverviewArtifactChoice(metric))
+            throw new Error('Expected metric');
           moved = selected.filter(item => item !== metric);
           moved.splice(index, 0, metric);
         }}

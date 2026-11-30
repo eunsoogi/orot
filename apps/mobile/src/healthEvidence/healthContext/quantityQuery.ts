@@ -1,3 +1,4 @@
+import { quantitySensorSourceSql } from './quantitySensorSourceSql';
 import { defaultQuantityObservationEvidence } from '../defaultObservationEvidence';
 import {
   healthContextCalendarParameter,
@@ -64,10 +65,7 @@ export async function readHealthQuantityContext(
             ELSE ${concept} END`;
   const unit = "json_extract(r.payload_json, '$.value.unit')";
   const amount = "json_extract(r.payload_json, '$.value.amount')";
-  const sensor = `COALESCE(json_extract(r.payload_json, '$.provenance.source.sourceIdentifier'),
-                   json_extract(r.payload_json, '$.provenance.origin')) || ':' ||
-          COALESCE(json_extract(r.payload_json, '$.provenance.source.productType'),
-                   json_extract(r.payload_json, '$.provenance.source.device.model'), '')`;
+  const sensor = quantitySensorSourceSql;
   const kind = "json_extract(r.payload_json, '$.observationKind')";
   // A measurements-only history read already excludes workout_duration.
   // There, the equivalent kind equality also rejects the clinical kinds.

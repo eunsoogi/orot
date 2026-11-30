@@ -56,7 +56,22 @@ test.each(['live', 'reopened'] as const)(
     let dispose: (() => void) | undefined;
     let unmount: (() => Promise<void>) | undefined;
     try {
-      const { newStore, Screen, storage, database } = await openFixture(f);
+      // Match the native transaction queue when the displayed card and a
+      // newly submitted composer request overlap on this one SQLite owner.
+      let transactionTail = Promise.resolve();
+      const { newStore, Screen, storage, database } = await openFixture({
+        ...f,
+        database: {
+          ...f.database,
+          transaction(operation) {
+            const next = transactionTail.then(() =>
+              f.database.transaction(operation),
+            );
+            transactionTail = next.catch(() => {});
+            return next;
+          },
+        },
+      });
       const localOpen = jest
         .spyOn(secure, 'openLocalAgentMemoryDatabase')
         .mockResolvedValue(database);

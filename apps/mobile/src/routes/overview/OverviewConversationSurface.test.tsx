@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { Dimensions, View as MockView } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
+import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 import { OverviewConversationSurface } from './OverviewConversationSurface';
 
 jest.mock('../../assistantAppearance/FloatingAssistantSurface', () => ({
@@ -91,5 +92,19 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   expect(scroll).not.toContainElement(
     screen.getByTestId('overview-assistant-reply'),
   );
+  const bubble = screen.getByTestId('conversation-message-body');
+  const reply = screen.getByTestId('overview-assistant-reply');
+  const tail = screen.getByTestId('overview-assistant-reply-tail', {
+    includeHiddenElements: true,
+  });
+  expect(bubble).toContainElement(reply);
+  expect(bubble).toHaveStyle(conversationStyles.assistantBody);
+  expect(reply).toHaveStyle(conversationStyles.messageText);
+  expect(tail).toHaveStyle({
+    alignSelf: 'center',
+    borderBottomColor: conversationStyles.assistantBody.backgroundColor,
+    borderBottomWidth: 8,
+  });
+  expect(tail.props.accessibilityElementsHidden).toBe(true);
   expect(scroll).toContainElement(screen.getByTestId('updated-report'));
 });

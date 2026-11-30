@@ -1,3 +1,9 @@
+import type { OverviewMetricLocalData } from './overviewStepChangeEvidence';
+import { createProtectedNextAppointmentSource } from './conversationNextAppointment';
+import {
+  createCurrentProtectedOverviewSources,
+  type createProtectedOverviewStepSource,
+} from './stockProtectedOverviewSources';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { createConversationLocalAccess } from './conversationLocalAccess';
 import { registerConversationReadOperation } from './conversationReadOperation';
@@ -22,10 +28,16 @@ import type { createConversationArtifactDiscovery } from './conversationArtifact
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { createResearchArtifactStorage } from '../../storage/researchArtifactStorage';
 import type { createResearchArtifactDiscovery } from './researchArtifactDiscovery';
-
 export type { StaleEvidenceArtifact } from './transcriptInvalidations';
-
-export interface AiFeatureLocalData extends LocalEvidenceData {
+export interface AiFeatureLocalData
+  extends LocalEvidenceData, OverviewMetricLocalData {
+  readonly restoreOverviewStepSource?: import('./overviewStepEvidence').RestoreOverviewStepSource;
+  readonly readOverviewStepSource?: ReturnType<
+    typeof createProtectedOverviewStepSource
+  >['readOverviewStepSource'];
+  readonly nextAppointmentSource?: ReturnType<
+    typeof createProtectedNextAppointmentSource
+  >;
   /** Lend currentness only for the existing staged Live health source read. */
   readonly borrowLiveHealthProof?: ReturnType<
     typeof createLiveHealthProofLease
@@ -77,9 +89,7 @@ export interface AiFeatureLocalData extends LocalEvidenceData {
     ReturnType<typeof createResearchArtifactDiscovery>
   >;
 }
-
 let opening: Promise<AiFeatureLocalData> | null = null;
-
 /** Shares one SQLCipher-backed local data surface across record, transcript, and reviewed-memory reads. */
 export function openAiFeatureLocalData(): Promise<AiFeatureLocalData> {
   if (!opening) {
@@ -90,7 +100,6 @@ export function openAiFeatureLocalData(): Promise<AiFeatureLocalData> {
   }
   return opening;
 }
-
 async function openDefault(): Promise<AiFeatureLocalData> {
   const database = await openLocalAgentMemoryDatabase();
   const repository = createLocalHealthEvidenceRepository(database);
@@ -117,7 +126,12 @@ async function openDefault(): Promise<AiFeatureLocalData> {
       registry,
     });
   };
+  const current = () => isCurrentLocalAgentMemoryDatabase(database);
   const data: AiFeatureLocalData = {
+    // Only advertise Steps when this local storage adapter can issue its
+    // guarded projection; unrelated startup/restore never needs that port.
+    ...createCurrentProtectedOverviewSources(database),
+    nextAppointmentSource: createProtectedNextAppointmentSource(current),
     borrowLiveHealthProof: createLiveHealthProofLease(
       database,
       isCurrentLocalAgentMemoryDatabase,

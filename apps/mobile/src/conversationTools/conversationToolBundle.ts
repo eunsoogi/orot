@@ -5,6 +5,8 @@ import {
 } from './overviewDailyReportView';
 import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
 import { withOverviewPossibilityView } from './overviewPossibilityView';
+import { withOverviewStepView } from './overviewStepView';
+import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import {
@@ -84,7 +86,31 @@ export function createConversationToolBundle(input: {
   const tools = [
     ...observeLocalSearchFailures(
       input.researchInputs.wrap([
-        ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag'),
+        ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag').map(
+          tool =>
+            turn &&
+            input.observer?.inputOrigin === 'composer' &&
+            !input.observer.expectedVoiceSelection &&
+            !input.observer.photoInput
+              ? withOverviewStepView(
+                  withNextAppointmentView(
+                    tool,
+                    input.data,
+                    input.registry,
+                    turn,
+                    () =>
+                      input.observer?.expectedConversationModel?.isCurrent?.() !==
+                      false,
+                  ),
+                  input.data,
+                  input.registry,
+                  turn,
+                  () =>
+                    input.observer?.expectedConversationModel?.isCurrent?.() !==
+                    false,
+                )
+              : tool,
+        ),
         ...generated.tools.map(tool => {
           if (
             !turn ||

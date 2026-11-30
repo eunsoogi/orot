@@ -32,7 +32,7 @@ test.each([
   ['overview', 'remote'],
   ['settings', 'remote'],
 ] as const)(
-  'opens the same model settings from %s for %s',
+  'uses model Settings and returns to %s for %s',
   async (entry, boundary) => {
     const f = openSavedWebSettingsFixture();
     const local = boundary === 'on-device';
@@ -80,12 +80,14 @@ test.each([
         const rootId = conversation
           ? 'rag-conversation-input'
           : 'settings-title';
-        const openId = conversation
-          ? 'ai-feature-select-provider'
-          : 'settings-open-provider';
         const prompt = '보존할 합성 대화 초안';
         const open = async () => {
-          await fireEvent.press(await view.findByTestId(openId));
+          await fireEvent.press(
+            await view.findByTestId('navigation-tab-settings'),
+          );
+          await fireEvent.press(
+            await view.findByTestId('settings-open-provider'),
+          );
           expect(
             await view.findByTestId('settings-provider-screen'),
           ).toBeTruthy();
@@ -110,6 +112,7 @@ test.each([
         if (conversation) {
           expect(view.getByTestId('overview-screen')).toBeVisible();
           expect(view.queryByTestId('navigation-tab-conversation')).toBeNull();
+          expect(view.queryByTestId('ai-feature-select-provider')).toBeNull();
           await fireEvent.changeText(await view.findByTestId(rootId), prompt);
         }
         await open();
@@ -148,6 +151,9 @@ test.each([
         await fireEvent.press(
           await view.findByTestId('inference-disclosure-allow'),
         );
+        await view.findByTestId('settings-title');
+        if (conversation)
+          await fireEvent.press(view.getByTestId('navigation-tab-overview'));
         await view.findByTestId(rootId);
         expect(await providerSelectionStore.load()).toEqual(next);
         if (conversation)
@@ -175,6 +181,9 @@ test.each([
         expect(view.getByTestId('provider-selection-confirm')).toBeDisabled();
         expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
         await fireEvent.press(view.getByTestId('navigation-back'));
+        await view.findByTestId('settings-title');
+        if (conversation)
+          await fireEvent.press(view.getByTestId('navigation-tab-overview'));
         await view.findByTestId(rootId);
         expect(f.execution.search).not.toHaveBeenCalled();
       } finally {
