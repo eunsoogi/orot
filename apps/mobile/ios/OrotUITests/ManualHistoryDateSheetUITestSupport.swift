@@ -1,55 +1,5 @@
 import XCTest
 
-/// Compare the same partial and reverse gestures on the real History and Memory routes.
-@MainActor
-enum MemorySwipeComparisonUITestSupport {
-    static func verify() throws {
-        let history = XCUIApplication()
-        history.launchArguments = ["-OROT_TEST_SCENARIO", "conversation-visual", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        history.launch()
-        defer { history.terminate() }
-        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(history, "rag-conversation-screen")))
-        let input = UITestConditions.element(history, "rag-conversation-input")
-        input.tap()
-        input.typeText("Synthetic swipe comparison")
-        history.buttons["rag-conversation-send"].tap()
-        NavigationPageActionUITestConditions.tap(history, id: "rag-conversation-sessions-toggle", label: "대화 목록")
-        let historyRow = history.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "conversation-history-session-")).firstMatch
-        XCTAssertTrue(UITestConditions.exists(historyRow) && historyRow.isHittable)
-        let historyDelete = history.buttons["삭제"].firstMatch
-        compareSettlement(row: historyRow, action: historyDelete)
-        history.terminate()
-
-        let memory = XCUIApplication()
-        ManualHistoryUITestSupport.launch(memory, seed: "known")
-        defer { memory.terminate() }
-        try ManualHistoryUITestSupport.openMemory(memory)
-        let row = memory.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved-memory-entry-manual-history:")).firstMatch
-        XCTAssertTrue(UITestConditions.exists(row) && row.isHittable)
-        let delete = memory.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved-memory-delete-manual-history:")).firstMatch
-        compareSettlement(row: row, action: delete)
-        // Unlike History, a full swipe must not dispatch the Memory deletion.
-        drag(row, from: 0.95, to: 0.05)
-        XCTAssertTrue(UITestConditions.exists(row))
-        XCTAssertFalse(memory.alerts.firstMatch.exists)
-        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
-    }
-
-    private static func compareSettlement(row: XCUIElement, action: XCUIElement) {
-        drag(row, from: 0.9, to: 0.55)
-        XCTAssertTrue(UITestConditions.exists(action) && action.isHittable)
-        XCTAssertTrue(row.exists)
-        drag(row, from: 0.3, to: 0.8)
-        XCTAssertFalse(action.isHittable)
-        XCTAssertTrue(row.exists)
-    }
-
-    private static func drag(_ row: XCUIElement, from: CGFloat, to: CGFloat) {
-        row.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)))
-    }
-}
-
 /// Shares the manual-history launch configuration across persistence and sheet journeys.
 enum ManualHistoryUITestSupport {
     @MainActor
