@@ -17,6 +17,9 @@ const session: ConversationSession = {
   createdAt: '2026-01-01T00:00:00Z',
   draft: '',
   messages: [],
+  pendingMessage: null,
+  busy: false,
+  error: '',
 };
 
 function Surface({ selected = true, covered = false }) {
