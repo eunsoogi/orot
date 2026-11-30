@@ -51,22 +51,4 @@ export async function admitOverviewVisit(input: {
   return 'current';
 }
 
-export function latestOverviewVisitMessage(
-  messages: readonly DisplayMessage[] | undefined,
-  appointment: Appointment | null | undefined,
-) {
-  if (!appointment) return undefined;
-  return messages
-    ?.slice()
-    .reverse()
-    .find(
-      item =>
-        item.visitQuestions &&
-        samePreparedVisit(item.visitQuestions.appointment, appointment) &&
-        item.retainedTurnId &&
-        !item.savedHistoryDisplayOnly &&
-        !item.visitQuestionsUnavailable &&
-        !item.incomplete &&
-        item.completion !== 'partial',
-    );
-}
+export { latestOverviewVisitMessage } from './overviewVisitDisplayReceipt';

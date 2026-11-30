@@ -1,5 +1,6 @@
 import { STORAGE_TABLES } from '@orot/storage';
-import type { RecordKind, SqlDatabase, SqlResult } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
+import { checkHealthEvidenceAbort } from './localEvidenceQueries';
 
 /**
  * Exact substring lookup without testing a long payload against every stored ID.
@@ -9,19 +10,9 @@ import type { RecordKind, SqlDatabase, SqlResult } from '@orot/storage';
  * Spaces, punctuation, Unicode and overlapping IDs retain instr semantics.
  * Table names come only from the fixed storage registry.
  */
-export async function findIdentifiersInTable(
-  database: SqlDatabase,
-  kind: RecordKind,
-  text: string,
-): Promise<SqlResult> {
-  if (!Object.hasOwn(STORAGE_TABLES, kind))
-    throw new Error('Invalid evidence kind.');
-  const table = STORAGE_TABLES[kind].table;
-  // One SQLite statement pins branch selection to the same snapshot as the
-  // actual lookup and avoids a second bridge hop for each populated table.
+function identifiersInTable(table: string): string {
   // Scalar gates keep the unused scan/search arm empty.
-  return database.execute(
-    `SELECT id FROM (
+  return `SELECT id FROM (
       WITH RECURSIVE cardinality(total) AS MATERIALIZED (
         SELECT count(*) FROM ${table}
       ), positions(position) AS (
@@ -39,7 +30,46 @@ export async function findIdentifiersInTable(
       SELECT DISTINCT r.id FROM lengths CROSS JOIN positions CROSS JOIN ${table} r
         ON r.id = CAST(substr(CAST(? AS BLOB), positions.position, lengths.size) AS TEXT)
       WHERE positions.position + lengths.size - 1 <= length(CAST(? AS BLOB))
-    ) AS exact_identifier_candidates`,
-    [text, text, text, text, text],
-  );
+    ) AS exact_identifier_candidates`;
+}
+
+const tableQueries = [
+  ...Object.values(STORAGE_TABLES).map(({ table }) => ({
+    select: identifiersInTable(table),
+    bindCount: 5,
+  })),
+  {
+    select: 'SELECT id FROM manual_history_entries WHERE instr(?, id) > 0',
+    bindCount: 1,
+  },
+];
+const tablesPerRead = 4;
+
+/** Keep the same exhaustive exact redaction on a bounded number of SELECT-only
+ * bridge calls. Each compound statement covers independent fixed tables;
+ * a cancelled batch never publishes a partial identifier set. */
+export async function findEvidenceIdentifiers(
+  database: SqlDatabase,
+  text: string,
+  signal?: AbortSignal,
+): Promise<readonly string[]> {
+  if (!text) return [];
+  const identifiers = new Set<string>();
+  for (let offset = 0; offset < tableQueries.length; offset += tablesPerRead) {
+    checkHealthEvidenceAbort(signal);
+    const batch = tableQueries.slice(offset, offset + tablesPerRead);
+    const { rows } = await database.execute(
+      batch.map(query => query.select).join(' UNION ALL '),
+      batch.flatMap(query =>
+        Array.from({ length: query.bindCount }, () => text),
+      ),
+    );
+    checkHealthEvidenceAbort(signal);
+    for (const row of rows) {
+      if (typeof row.id !== 'string')
+        throw new Error('Invalid local evidence identifier.');
+      identifiers.add(row.id);
+    }
+  }
+  return [...identifiers];
 }
