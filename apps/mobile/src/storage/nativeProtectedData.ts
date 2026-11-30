@@ -54,14 +54,19 @@ export function createNativeProtectedDataWitness() {
   if (Platform.OS !== 'ios' || !module) return null;
   const emitter = new NativeEventEmitter(module);
 
+  const readAvailability = async (): Promise<boolean | null> => {
+    try {
+      const value = await module.protectedDataAvailable();
+      return typeof value === 'boolean' ? value : null;
+    } catch {
+      return null;
+    }
+  };
   return {
     isForeground: () => AppState.currentState === 'active',
+    readAvailability,
     async confirmAvailable() {
-      try {
-        return (await module.protectedDataAvailable()) === true;
-      } catch {
-        return false;
-      }
+      return (await readAvailability()) === true;
     },
     // A positive or unrelated execution event cannot re-admit a stopped read.
     subscribeToLoss(onLoss: () => void) {

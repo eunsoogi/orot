@@ -49,6 +49,7 @@ async function readSecureOverviewProjection<T>(input: {
   signal: AbortSignal;
   publish: (value: T) => void;
   protectedChart: boolean;
+  onInitialProtectionDenied?: (() => void) | undefined;
 }): Promise<OverviewReadOutcome> {
   const protection = createNativeProtectedDataWitness();
   const unavailable = () =>
@@ -70,7 +71,11 @@ async function readSecureOverviewProjection<T>(input: {
   const confirm = protection.confirmAvailable;
   try {
     unsubscribe = protection.subscribeToLoss(abort);
-    if (!current() || !(await confirm()) || !current()) return 'discarded';
+    if (!current()) return 'discarded';
+    const availability = await protection.readAvailability();
+    if (!current()) return 'discarded';
+    if (availability === false) input.onInitialProtectionDenied?.();
+    if (availability !== true) return 'discarded';
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
       if (!input.protectedChart) return unavailable();
@@ -115,6 +120,7 @@ export function createSecureOverviewReader(
     signal: AbortSignal,
     publish: (value: T) => void,
     protectedChart = false,
+    onInitialProtectionDenied?: () => void,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
@@ -154,14 +160,22 @@ export function createSecureOverviewReader(
       signal,
       publish,
       protectedChart,
+      onInitialProtectionDenied,
     });
   };
   const readOverview = (
     now: Date,
     signal: AbortSignal,
     publish: (value: SelectedOverviewSnapshot) => void,
+    onInitialProtectionDenied?: () => void,
   ) =>
-    run(tx => readSelectedOverviewProjection(tx, now), signal, publish, true);
+    run(
+      tx => readSelectedOverviewProjection(tx, now),
+      signal,
+      publish,
+      true,
+      onInitialProtectionDenied,
+    );
   const readWorkoutChoice = (
     signal: AbortSignal,
     publish: (receipt: WorkoutChoiceReceipt) => void,

@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
@@ -35,14 +35,21 @@ jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
 }));
 
-test.each(['healthy', 'denied', 'empty'] as const)(
+test.each([
+  'healthy',
+  'denied',
+  'empty',
+  'late-unlock',
+  'wake-still-denied',
+] as const)(
   'stock selected charts and Recent Changes distinguish cold readiness, empty, and denial [%s]',
   async mode => {
     const previous = NativeModules.ConversationExecutionModule;
     const initialPhase = AppState.currentState;
     const fixture = openOpSqliteFileQueue();
     const app = captureOverviewAppState();
-    const protectedDataAvailable = jest.fn(async () => mode !== 'denied');
+    let unlocked = mode === 'healthy' || mode === 'empty';
+    const protectedDataAvailable = jest.fn(async () => unlocked);
     NativeModules.ConversationExecutionModule = {
       addListener: jest.fn(),
       removeListeners: jest.fn(),
@@ -51,7 +58,7 @@ test.each(['healthy', 'denied', 'empty'] as const)(
     await fixture.database.execute('PRAGMA journal_mode=WAL');
     const repo = await seed(fixture.database);
     await saveOverviewMetricSelection(repo, ['sleep', 'steps', 'bodyMass']);
-    if (mode === 'healthy') {
+    if (mode === 'healthy' || mode === 'late-unlock') {
       for (const delta of [1, 8]) {
         const date = new Date(Date.now() - delta * 86_400_000).toISOString();
         for (const [concept, amount, unit] of [
@@ -115,12 +122,51 @@ test.each(['healthy', 'denied', 'empty'] as const)(
       expect(open).not.toHaveBeenCalled();
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       await act(async () => writerReady.release());
-      if (mode === 'denied') {
+      if (
+        mode === 'denied' ||
+        mode === 'late-unlock' ||
+        mode === 'wake-still-denied'
+      ) {
         expect(
           await screen.findByTestId('overview-metric-load-error'),
         ).toBeVisible();
         expect(open).not.toHaveBeenCalled();
         expect(screen.queryByTestId('overview-recent-change-steps')).toBeNull();
+        const deniedProbes = protectedDataAvailable.mock.calls.length;
+        if (mode === 'late-unlock' || mode === 'wake-still-denied') {
+          unlocked = mode === 'late-unlock';
+          await act(async () =>
+            DeviceEventEmitter.emit('ConversationExecutionChanged', {
+              kind: 'protectedData',
+              available: true,
+            }),
+          );
+          if (mode === 'late-unlock') {
+            expect(
+              await screen.findByTestId('overview-recent-change-steps'),
+            ).toBeVisible();
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(
+              screen.queryByTestId('overview-metric-load-error'),
+            ).toBeNull();
+          } else {
+            expect(
+              await screen.findByTestId('overview-metric-load-error'),
+            ).toBeVisible();
+            expect(open).not.toHaveBeenCalled();
+            const attempts = isolated.mock.calls.length;
+            await act(async () =>
+              DeviceEventEmitter.emit('ConversationExecutionChanged', {
+                kind: 'protectedData',
+                available: true,
+              }),
+            );
+            expect(isolated).toHaveBeenCalledTimes(attempts);
+          }
+          expect(protectedDataAvailable.mock.calls.length).toBeGreaterThan(
+            deniedProbes,
+          );
+        }
       } else {
         await waitFor(() =>
           expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled(),

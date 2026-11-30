@@ -6,31 +6,16 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
+import type { OverviewProtectedParentActivityInput } from './overviewProtectedParentActivityInput';
 import {
   captureOverviewForegroundOffset,
   createOverviewForegroundRecovery,
 } from './overviewForegroundReadPolicy';
 /** Reconcile both foreground signals. A settled panel reuses unchanged data;
  * only unfinished or invalidated work can request a fresh protected read. */
-export function useOverviewProtectedParentActivity(input: {
-  focused: boolean;
-  protectedDataLocked: boolean;
-  loadGeneration: { current: number };
-  activeRead: { current: AbortController | undefined };
-  heartReceipt: { current: OverviewHeartWorkoutSnapshot | undefined };
-  deferredRead: { current: number | undefined };
-  retry: () => void;
-  clearSnapshot: (abort?: boolean, keepWorkoutReceipt?: boolean) => void;
-  retireWorkout: (keepReceipt?: boolean) => void;
-  publishWorkout: (snapshot: OverviewHeartWorkoutSnapshot) => void;
-  readOrdinary: (
-    signal: AbortSignal,
-    current: () => boolean,
-  ) => Promise<boolean>;
-  reportUnavailable: () => void;
-  setProtectedDataLocked: (locked: boolean) => void;
-}) {
+export function useOverviewProtectedParentActivity(
+  input: OverviewProtectedParentActivityInput,
+) {
   const {
     focused,
     loadGeneration,
@@ -44,6 +29,7 @@ export function useOverviewProtectedParentActivity(input: {
     readOrdinary,
     reportUnavailable,
     setProtectedDataLocked,
+    startupProtection,
   } = input;
   const position = useNavigationRouteScrollPosition();
   const presentationFocused = useRef(focused);
@@ -220,6 +206,16 @@ export function useOverviewProtectedParentActivity(input: {
             } else if (sawLock) {
               sawLock = false;
               retry();
+            } else if (focused && foreground()) {
+              const pending = startupProtection.current;
+              if (
+                !pending.woke &&
+                pending.generation === loadGeneration.current
+              ) {
+                // Unlock is only a wake. The replacement rechecks protection and ownership.
+                pending.woke = true;
+                retry();
+              }
             }
             setProtectedDataLocked(!event.available);
           }
@@ -245,5 +241,6 @@ export function useOverviewProtectedParentActivity(input: {
     reportUnavailable,
     setProtectedDataLocked,
     position,
+    startupProtection,
   ]);
 }

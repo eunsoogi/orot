@@ -50,6 +50,7 @@ export function useOverviewMetrics() {
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const loadGeneration = useRef(0);
   const reads = useRef(0);
+  const startupProtection = useRef({ generation: -1, woke: false });
   const workoutRefreshPending = useRef(false);
   const workoutFocus = useRef(false);
   const deferredRead = useRef<number | undefined>(undefined);
@@ -84,6 +85,7 @@ export function useOverviewMetrics() {
     publishWorkout,
     reportUnavailable,
     setProtectedDataLocked,
+    startupProtection,
   });
   useEffect(
     () =>
@@ -128,6 +130,7 @@ export function useOverviewMetrics() {
     const heartRead = createOverviewHeartGeneration(controller.signal, current);
     const publish = (snapshot: Parameters<typeof publishChart>[0]) => {
       if (!current()) return;
+      startupProtection.current = { generation: -1, woke: false };
       publishChart(snapshot, selectionReadGeneration);
       heartRead.acceptOrdinary(snapshot.selection.includes('heartRate'));
       if (!snapshot.selection.includes('heartRate')) setHeart(undefined);
@@ -146,6 +149,10 @@ export function useOverviewMetrics() {
           heartRead.now,
           controller.signal,
           publish,
+          () => {
+            if (current() && !hasSnapshot.current)
+              startupProtection.current.generation = currentLoadGeneration;
+          },
         );
         if (result === 'published' || controller.signal.aborted)
           return await publishHeart;
