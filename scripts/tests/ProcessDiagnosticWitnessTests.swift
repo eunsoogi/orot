@@ -5,7 +5,7 @@ final class ProcessDiagnosticWitnessTests: XCTestCase {
     func testStorageSettlementAcceptsOnlyClosedBoundaryPairs() {
         XCTAssertEqual(
             ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_generic", outcome: "native_unconfirmed"),
-            "OROT_PROVIDER_DIAGNOSTIC layer=app feature=storage_settlement stage=writer_generic outcome=native_unconfirmed"
+            "OROT_PROVIDER_DIAGNOSTIC layer=app feature=storage_settlement stage=writer_generic outcome=native_unconfirmed",
         )
         XCTAssertNotNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_healthkit", outcome: "mixed_write"))
         XCTAssertNotNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_healthkit_records", outcome: "native_unconfirmed"))
