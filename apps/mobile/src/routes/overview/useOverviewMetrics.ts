@@ -52,7 +52,7 @@ export function useOverviewMetrics() {
     pendingRead.current = false;
     loadGeneration.current += 1;
     setAttempt(value => value + 1);
-  }, [pendingRead]);
+  }, [loadGeneration, pendingRead]);
   const invalidateSnapshot = useCallback(() => {
     clearSnapshot();
     retry();
@@ -216,6 +216,9 @@ export function useOverviewMetrics() {
     protectedDataLocked,
     attempt,
     readRefs,
+    deferredRead,
+    loadGeneration,
+    reads,
     pendingRead,
     visible,
     retry,
