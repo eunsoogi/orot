@@ -37,6 +37,7 @@ test('blocks legitimate Read until projection and provider output without counti
     const authorize = jest.fn(async () => 'authorized' as const);
     const onProviderReceipt = jest.fn();
     const identifierReads: string[] = [];
+    const identifierParams: (readonly unknown[])[] = [];
     const run = createDailyReportService({
       database: {
         ...fixture.database,
@@ -48,6 +49,8 @@ test('blocks legitimate Read until projection and provider output without counti
             )
           ) {
             identifierReads.push(sql);
+            identifierParams.push(params ?? []);
+
             if (identifierReads.length === 1) {
               entered();
               await held;
@@ -87,6 +90,10 @@ test('blocks legitimate Read until projection and provider output without counti
     expect(onProviderReceipt).toHaveBeenCalledWith('response_started');
     // Batches reduce bridge crossings, not the exact source set to redact.
     expect(identifierReads).toHaveLength(4);
+    expect(identifierParams.map(params => params.length)).toEqual([1, 1, 1, 1]);
+    const payload = identifierParams[0]?.[0];
+    expect(typeof payload).toBe('string');
+    expect(identifierParams.every(params => params[0] === payload)).toBe(true);
     const probedTables = identifierReads.flatMap(sql =>
       [
         ...sql.matchAll(
