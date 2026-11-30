@@ -26,6 +26,7 @@ export type ConversationLifetimeEntry = {
   >;
   continuedRequested?: boolean;
   continuedDeferred?: boolean;
+  continuedGranted?: string;
   continuedRefused?: string;
   diagnose: import('./conversationExecutionDiagnostics').ExecutionDiagnostic;
 };

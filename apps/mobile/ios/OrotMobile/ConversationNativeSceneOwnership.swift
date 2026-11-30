@@ -25,6 +25,10 @@ final class ConversationNativeSceneOwnership {
             window.windowScene === scene
     }
 
+    var hasAttachedScene: Bool {
+        hasCurrentWindow && scene?.activationState != .unattached
+    }
+
     var hasVisibleForegroundOwner: Bool {
         guard UIApplication.shared.isProtectedDataAvailable,
               let window,
@@ -161,6 +165,24 @@ func observeConversationBackgroundFixtureFailure(_ module: ConversationExecution
 private let conversationProcessInstance = UUID().uuidString
 
 extension ConversationExecutionModule {
+    /// Unlike isActive, this is a real granted continued task, never a
+    /// foreground visibility heuristic or a short-only UIKit reservation.
+    @objc(isContinuedWorkCurrent:resolver:rejecter:)
+    func isContinuedWorkCurrent(_ requestId: String, resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
+        resolve(ownsContinuedWork(requestId))
+    }
+
+    #if OROT_TESTS && targetEnvironment(simulator)
+        func ownsShortLease(_ requestId: String) -> Bool {
+            nativeOwnership.hasShortLease(requestId)
+        }
+
+        /// Read-only fixture access; the original UIKit lease must have been released.
+        func continuedGrantWithoutShortLease(_ requestId: String) -> Any? {
+            !nativeOwnership.hasShortLease(requestId) ? continued[requestId] : nil
+        }
+
+    #endif
     @objc(protectedDataAvailable:rejecter:)
     func protectedDataAvailable(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
         resolve(UIApplication.shared.isProtectedDataAvailable)

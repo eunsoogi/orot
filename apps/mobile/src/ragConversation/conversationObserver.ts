@@ -79,6 +79,8 @@ export type RagConversationObserver = Pick<
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
+  /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
+  readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly preparedVisitReceipt?: import('../aiFeatures/integration/prepareOwnedVisitQuestionFact').PreparedVisitReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
@@ -88,6 +90,7 @@ export type RagConversationObserver = Pick<
   /** Exact live composer capability to ask the selected model for a presentation hint. */
   readonly modelTemplateAdmission?: {
     readonly current: () => boolean;
+    readonly retainedRouteCurrent?: () => boolean;
     readonly today: import('@orot/domain').DailyReportIdentity | null;
     /** Local only; the model never receives this appointment ID. */
     readonly visitFollowup?: { readonly appointmentId: string };
