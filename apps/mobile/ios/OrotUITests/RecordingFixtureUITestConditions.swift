@@ -96,6 +96,41 @@ enum RecordingFixtureUITestConditions {
         XCTAssertEqual(UITestConditions.wait(for: [state]), .completed)
     }
 
+    /// Export the saved correction through the actual review route and native share sheet.
+    static func verifySavedTranscriptExport(_ app: XCUIApplication) {
+        NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
+        let status = UITestConditions.element(app, "encounter-status")
+        let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
+        XCTAssertEqual(UITestConditions.wait(for: [denied]), .completed)
+        let edit = UITestConditions.element(app, "transcript-edit-0")
+        FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll")
+        edit.tap()
+        let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
+        let correction = "공유할 최신 합성 전사"
+        guard FormUITestConditions.replace(input, with: correction, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: true) else { return }
+        let save = UITestConditions.element(app, "transcript-save-0")
+        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input)
+        save.tap()
+        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
+        NavigationPageActionUITestConditions.tap(app, id: "recording-export-menu", label: "녹음 내보내기")
+        let choice = app.sheets.buttons["최신 전사 텍스트 내보내기"]
+        XCTAssertTrue(choice.waitForAppearance() && choice.isHittable)
+        choice.tap()
+        let dismissal = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "dismiss popup")).firstMatch
+        XCTAssertTrue(dismissal.waitForAppearance())
+        dismissal.swipeDown()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dismissal)
+        XCTAssertEqual(UITestConditions.wait(for: [dismissed]), .completed)
+        UITestConditions.value(UITestConditions.element(app, "recording-export-status"), equals: "내보내기를 취소했어요.")
+        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
+        XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-detail-title")), "합성 저장 녹음 제목")
+        setReviewTools(app, open: true)
+        let payload = UITestConditions.text(UITestConditions.element(app, "encounter-probe-shared-text"))
+        XCTAssertTrue(payload.contains(correction))
+        XCTAssertFalse(payload.contains("합성약 5 mg을 논의했어요."))
+        setReviewTools(app, open: false)
+    }
+
     /// Start only the stock analysis action, whether the route exposes it directly or in its shared menu.
     static func startSavedAnalysis(_ app: XCUIApplication) -> Bool {
         let direct = UITestConditions.element(app, "encounter-start")

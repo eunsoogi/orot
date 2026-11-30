@@ -138,12 +138,16 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         }
         UITestConditions.value(input, equals: draft)
         XCTAssertFalse(selection.isSelected)
-
         _ = try NavigationRotationUITestConditions.rotateRecordingScene(app, session: rotationSession, landscape: false, initialAX: landscape.window, testCase: self) {
             RecordingFixtureUITestConditions.reviewReflow(app, from: landscape, landscape: false, testCase: self)
         }
         UITestConditions.value(input, equals: draft)
         XCTAssertFalse(selection.isSelected)
+        // Finish the original draft before checking the production sidebar export route.
+        let cancel = UITestConditions.element(app, "transcript-cancel-0")
+        FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input)
+        cancel.tap()
+        RecordingFixtureUITestConditions.verifySavedTranscriptExport(app)
     }
 
     @MainActor
@@ -156,6 +160,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_REVIEW_MODE", "seed",
             "-OROT_TEST_UI_GEOMETRY", "YES",
             "-OROT_TEST_ROTATION_GEOMETRY_SESSION", rotationSession,
+            "-OROT_TEST_REVIEW_EXPORT", "YES",
         ]
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
@@ -163,8 +168,11 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let row = app.buttons.matching(identifier: "recording-details-\(fixture):ui-review").firstMatch
         FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(row.isHittable)
+        let listedTitle = row.label.components(separatedBy: ", ").first ?? ""
+        XCTAssertEqual(listedTitle, "합성 저장 녹음 제목")
         row.tap()
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "encounter-review-panel")))
+        XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-detail-title")), listedTitle)
     }
 
     @MainActor
