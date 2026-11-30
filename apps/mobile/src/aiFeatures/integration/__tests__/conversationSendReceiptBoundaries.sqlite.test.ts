@@ -52,14 +52,12 @@ test.each([
         artifactStorage,
         'continuousSession',
       );
-      const storage = {
+      const storage: typeof artifactStorage = {
         ...artifactStorage,
-        async readProtectedPromptHistory(
-          ...args: Parameters<typeof artifactStorage.readProtectedPromptHistory>
-        ) {
+        async readProtectedPromptHistoryWindow(...args) {
           f.mark('protected_history_enter');
           await f.history.hold();
-          const result = await artifactStorage.readProtectedPromptHistory(
+          const result = await artifactStorage.readProtectedPromptHistoryWindow(
             ...args,
           );
           f.mark('protected_history_ready');

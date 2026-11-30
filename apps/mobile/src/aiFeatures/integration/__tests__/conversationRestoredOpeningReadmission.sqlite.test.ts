@@ -37,7 +37,7 @@ test.each([
     jest
       .mocked(startPreparedRagOpening)
       .mockReturnValue({ done: pending, ready, dispose });
-    const recheck = jest.spyOn(f.storage, 'readProtectedPromptHistory');
+    const recheck = jest.spyOn(f.storage, 'readProtectedPromptHistoryWindow');
     const provider = publicEvidenceFixture();
     const generate = jest.fn(async () => {
       throw new Error('Unexpected model dispatch.');

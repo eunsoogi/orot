@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
@@ -116,9 +118,10 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled } = props;
   const role = roles[intent];
   const testID = `overview-artifact-${intent}`;
+  const contained = useContext(OverviewReportInGridCard);
   const loading = state.status === 'loading';
   return (
-    <View style={styles.widget} testID={testID}>
+    <View style={contained ? styles.contained : styles.widget} testID={testID}>
       {/* The established Visit editor already supplies its own heading. */}
       {intent !== 'visit-questions' || state.status !== 'settled' ? (
         <View style={styles.heading}>
@@ -162,6 +165,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
 }
 
 const styles = StyleSheet.create({
+  contained: { gap: 12, minWidth: 0 },
   widget: {
     backgroundColor: appColors.overviewWidgetSurface,
     borderColor: appColors.border,

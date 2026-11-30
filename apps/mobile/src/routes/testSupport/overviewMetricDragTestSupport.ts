@@ -51,7 +51,9 @@ export async function verifyMeasuredMetricDrop(
       [
         ['sleep', 0, 80],
         ['heartRate', 80, 110],
-        ['steps', 190, 70],
+        ['possibilities', 190, 80],
+        ['health-summary', 270, 80],
+        ['steps', 350, 70],
       ],
       280,
     );
@@ -60,16 +62,16 @@ export async function verifyMeasuredMetricDrop(
     expect(scroll().props.scrollEnabled).toBe(true);
     await fireEvent(handle, 'responderGrant', pointer(90));
     expect(scroll().props.scrollEnabled).toBe(false);
-    await fireEvent(handle, 'responderMove', pointer(285));
+    await fireEvent(handle, 'responderMove', pointer(445));
     expect(screen.getByTestId('overview-metric-reorder-target')).toBeTruthy();
-    await fireEvent(handle, 'responderTerminate', pointer(285, false));
+    await fireEvent(handle, 'responderTerminate', pointer(445, false));
     expect(scroll().props.scrollEnabled).toBe(true);
-    await fireEvent(handle, 'responderRelease', pointer(285, false));
+    await fireEvent(handle, 'responderRelease', pointer(445, false));
     expect(selectedMetricOrder()).toEqual(['sleep', 'heartRate', 'steps']);
 
     await fireEvent(handle, 'responderGrant', pointer(90));
-    await fireEvent(handle, 'responderMove', pointer(285));
-    await fireEvent(handle, 'responderRelease', pointer(285, false));
+    await fireEvent(handle, 'responderMove', pointer(445));
+    await fireEvent(handle, 'responderRelease', pointer(445, false));
     expect(scroll().props.scrollEnabled).toBe(true);
     expect(selectedMetricOrder()).toEqual(['heartRate', 'steps', 'sleep']);
     await fireEvent.press(cancel());
@@ -81,6 +83,8 @@ export async function verifyMeasuredMetricDrop(
       [
         ['sleep', 0, 68],
         ['heartRate', 68, 68],
+        ['possibilities', 136, 68],
+        ['health-summary', 204, 68],
       ],
       460,
     );
@@ -91,6 +95,8 @@ export async function verifyMeasuredMetricDrop(
       [
         ['sleep', 0, 82],
         ['heartRate', 82, 68],
+        ['possibilities', 150, 68],
+        ['health-summary', 218, 68],
       ],
       280,
     );

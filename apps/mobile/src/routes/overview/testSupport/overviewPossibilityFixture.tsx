@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { createConversationRetentionBridge } from '../../../aiFeatures/integration/conversationRetentionBridge';
 import type { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
@@ -25,7 +26,12 @@ export function installProtection() {
   const probe = jest.fn(async () => true);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
-    currentPhase: () => 'active',
+    currentPhase: () =>
+      AppState.currentState === 'active' ||
+      AppState.currentState === 'inactive' ||
+      AppState.currentState === 'background'
+        ? AppState.currentState
+        : 'unknown',
     begin: async () => false,
     end: () => {},
     isActive: async () => false,
@@ -39,6 +45,9 @@ export function installProtection() {
   });
   return {
     probe,
+    phase() {
+      for (const listener of [...listeners]) listener({ kind: 'phase' });
+    },
     protect(available: boolean) {
       for (const listener of [...listeners])
         listener({ kind: 'protectedData', available });

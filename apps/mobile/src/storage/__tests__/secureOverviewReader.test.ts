@@ -204,3 +204,20 @@ test('legacy workout choice yields a protected receipt for the grouped heart car
   expect(projectOverviewMetricSnapshot).not.toHaveBeenCalled();
   expect(f.events).toEqual(['begin', 'settled', 'close', 'publish']);
 });
+
+test('keeps the non-iOS chart compatibility route without borrowing native storage', async () => {
+  const platform = jest.requireMock('react-native').Platform;
+  platform.OS = 'android';
+  try {
+    const f = fixture();
+    const publish = jest.fn();
+    await expect(
+      f.read(new Date(), new AbortController().signal, publish),
+    ).resolves.toBe('unavailable');
+    expect(f.ready).not.toHaveBeenCalled();
+    expect(f.protectedDataAvailable).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  } finally {
+    platform.OS = 'ios';
+  }
+});

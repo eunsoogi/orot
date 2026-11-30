@@ -7,6 +7,12 @@ import { t } from '../../i18n';
 import type { ComponentProps } from 'react';
 import type { useOverviewPossibilityArtifact } from './useOverviewPossibilityArtifact';
 
+const possibilityStatus = {
+  loading: '저장한 질병 가능성 보고서를 확인하고 있어요.',
+  empty: '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+  error: '저장한 질병 가능성 보고서를 불러오지 못했어요.',
+} as const;
+
 export function OverviewPossibilityArtifact({
   artifact,
   onOpenCitation,
@@ -29,11 +35,7 @@ export function OverviewPossibilityArtifact({
         </>
       ) : (
         <AppText accessibilityLiveRegion="polite">
-          {artifact.state === 'loading'
-            ? copy.loading
-            : artifact.state === 'error'
-              ? copy.failed
-              : copy.empty}
+          {possibilityStatus[artifact.state]}
         </AppText>
       )}
       {artifact.state === 'error' ? (

@@ -5,6 +5,7 @@ import {
   defaultOverviewMetrics,
   type OverviewMetric,
   type OverviewMetricChoice,
+  type OverviewWidgetChoice,
 } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
@@ -22,6 +23,7 @@ export function useOverviewDisplayState(activeRead: {
   const [selection, setSelection] = useState<readonly OverviewMetricChoice[]>(
     defaultOverviewMetrics,
   );
+  const [widgets, setWidgets] = useState<readonly OverviewWidgetChoice[]>();
   const [metrics, setMetrics] = useState<
     Partial<Record<OverviewMetric, OverviewMetricProjection>>
   >({});
@@ -38,8 +40,10 @@ export function useOverviewDisplayState(activeRead: {
 
   const publishChart = useCallback(
     (snapshot: SelectedOverviewSnapshot, revision: number) => {
-      if (selectionGeneration.current === revision)
+      if (selectionGeneration.current === revision) {
         setSelection(snapshot.selection);
+        setWidgets(snapshot.widgets);
+      }
       setMetrics(snapshot.chart.metrics);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
@@ -103,6 +107,7 @@ export function useOverviewDisplayState(activeRead: {
   );
   return {
     selection,
+    widgets,
     setSelection,
     metrics,
     quantityTruncated,

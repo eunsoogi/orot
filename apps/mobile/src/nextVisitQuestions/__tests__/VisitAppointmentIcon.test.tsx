@@ -7,7 +7,6 @@ import {
 import { View } from 'react-native';
 import { InlineVisitQuestionCard } from '../InlineVisitQuestionCard';
 import { VisitAppointmentCard } from '../VisitContextCards';
-import { formatNextVisitTime } from '../format';
 import { createInlineVisitReview } from '../inlineVisitReview';
 import { appointment, questions, theme } from '../testSupport/fixtures';
 
@@ -24,10 +23,10 @@ test.each([
   ['compact', 320],
   ['Duo', 620],
 ] as const)(
-  'keeps one decorative calendar in the %s appointment row and saves the selected question',
+  'omits appointment decoration in the %s inline result and saves the selected question',
   async (_layout, width) => {
     const onSave = jest.fn(async () => undefined);
-    const layout = await render(
+    await render(
       <View style={{ width }}>
         <InlineVisitQuestionCard
           state={createInlineVisitReview(
@@ -37,7 +36,6 @@ test.each([
             [],
             () => 'fixture-question',
           )}
-          appointment={appointment}
           onChange={jest.fn()}
           onSave={onSave}
           onOpenSource={jest.fn()}
@@ -46,34 +44,12 @@ test.each([
         />
       </View>,
     );
-    const slot = screen.getByTestId('next-visit-appointment-icon', {
-      includeHiddenElements: true,
-    });
-    expect(slot).toHaveStyle({
-      width: 40,
-      height: 40,
-      alignItems: 'center',
-      justifyContent: 'center',
-    });
     expect(
-      within(slot).getByTestId('next-visit-appointment-calendar', {
-        includeHiddenElements: true,
-      }),
-    ).toBeTruthy();
-    expect(
-      layout.getAllByTestId('next-visit-appointment-calendar', {
-        includeHiddenElements: true,
-      }),
-    ).toHaveLength(1);
-    expect(
-      layout.queryByTestId('legacy-symbol-calendar', {
+      screen.queryByTestId('next-visit-appointment-icon', {
         includeHiddenElements: true,
       }),
     ).toBeNull();
-    expect(screen.getByText(appointment.clinicLabel!)).toBeVisible();
-    expect(
-      screen.getByText(formatNextVisitTime(appointment)!.label),
-    ).toBeVisible();
+    expect(screen.queryByText(appointment.clinicLabel!)).toBeNull();
     await fireEvent.press(screen.getByTestId('inline-visit-save'));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ questions: [questions[0]!] }),

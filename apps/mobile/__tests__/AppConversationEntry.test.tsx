@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../App';
 import * as sessions from '../src/ragConversation/conversationSessions';
 
-// The Conversation tab assertion does not exercise persistence, so native storage stays unopened.
+// The Overview composer assertion does not exercise persistence, so native storage stays unopened.
 jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
   importLocalCommonObservations: jest.fn(),
 }));
@@ -21,7 +21,7 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-test('opens conversation directly on the Conversation tab with the app-owned session store', async () => {
+test('opens conversation directly on the Overview tab with the app-owned session store', async () => {
   const createSessions = jest.spyOn(sessions, 'createConversationSessions');
   await render(<App />);
 
@@ -35,7 +35,7 @@ test('opens conversation directly on the Conversation tab with the app-owned ses
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(screen.getByTestId('rag-conversation-screen')).toBeTruthy();
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue('');
-  expect(screen.getByTestId('ai-feature-select-provider')).toBeTruthy();
+  expect(screen.queryByTestId('ai-feature-select-provider')).toBeNull();
   expect(screen.queryByTestId('rag-conversation-sessions-toggle')).toBeNull();
   expect(screen.queryByTestId('rag-conversation-new-session')).toBeNull();
   expect(screen.queryByTestId('ai-features-screen')).toBeNull();

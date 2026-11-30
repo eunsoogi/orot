@@ -46,7 +46,15 @@ export function FloatingAssistantSurface({
         >
           <FloatingProfileGradient />
           <AssistantHeader session={session} visualLift={profileVisualLift} />
-          {reply}
+          {reply ? (
+            <View
+              pointerEvents="none"
+              style={styles.replyAccessory}
+              testID="assistant-floating-reply-accessory"
+            >
+              {reply}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -64,6 +72,14 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 8,
     zIndex: 1,
+  },
+  // Anchor to the profile's bottom without growing its measured scroll inset.
+  replyAccessory: {
+    position: 'absolute',
+    top: '100%',
+    left: 16,
+    right: 16,
+    alignItems: 'center',
   },
   overlayAtSystemTop: { paddingTop: 0 },
 });
