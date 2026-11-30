@@ -29,7 +29,9 @@ final class ConversationPhotoRouteMountView: UIView {
         )
     }
 
-    required init?(coder: NSCoder) { nil }
+    required init?(coder _: NSCoder) {
+        nil
+    }
 
     static func retire(in scene: UIScene, window: UIWindow?) {
         guard let window, window.windowScene === scene,
@@ -39,8 +41,12 @@ final class ConversationPhotoRouteMountView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if witnessWindow !== window { detachWitness() }
-        if window != nil { setNeedsLayout() }
+        if witnessWindow !== window {
+            detachWitness()
+        }
+        if window != nil {
+            setNeedsLayout()
+        }
     }
 
     @objc private func activateLayout(_ note: Notification) {
@@ -55,7 +61,9 @@ final class ConversationPhotoRouteMountView: UIView {
         guard witness == nil, let logicalGeneration,
               let expected = UUID(uuidString: logicalGeneration as String) else { return }
         witness = ConversationPhotoRouteOwner.shared.claimAttachedView(generation: expected)
-        if witness != nil { witnessWindow = window }
+        if witness != nil {
+            witnessWindow = window
+        }
         #if OROT_TESTS
             if let currentWitness {
                 ConversationPhotoRouteOwner.shared.observeProvenNativeMount(currentWitness)
@@ -73,7 +81,9 @@ final class ConversationPhotoRouteMountView: UIView {
     }
 
     private func detachWitness() {
-        if let witness { ConversationPhotoRouteOwner.shared.detach(witness) }
+        if let witness {
+            ConversationPhotoRouteOwner.shared.detach(witness)
+        }
         witnessWindow = nil
         witness = nil
     }
@@ -91,7 +101,9 @@ final class ConversationPhotoRouteMountView: UIView {
         var ancestor: UIView? = self
         while let view = ancestor {
             guard !view.isHidden, view.alpha > 0 else { return nil }
-            if view === window { return window }
+            if view === window {
+                return window
+            }
             ancestor = view.superview
         }
         return nil
@@ -100,7 +112,9 @@ final class ConversationPhotoRouteMountView: UIView {
 
 @objc(ConversationPhotoRouteMountViewManager)
 final class ConversationPhotoRouteMountViewManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool { true }
+    override static func requiresMainQueueSetup() -> Bool {
+        true
+    }
 
     override func view() -> UIView! {
         MainActor.assumeIsolated { ConversationPhotoRouteMountView() }
@@ -108,8 +122,8 @@ final class ConversationPhotoRouteMountViewManager: RCTViewManager {
 }
 
 extension ConversationExecutionModule {
-    // Both blocking methods are lock-only. Calling UIKit here could deadlock
-    // React's synchronous native bridge while it waits for this return.
+    /// Both blocking methods are lock-only. Calling UIKit here could deadlock
+    /// React's synchronous native bridge while it waits for this return.
     @objc func capturePhotoRouteGeneration() -> NSString {
         ConversationPhotoRouteOwner.shared.captureLogicalGeneration().uuidString as NSString
     }

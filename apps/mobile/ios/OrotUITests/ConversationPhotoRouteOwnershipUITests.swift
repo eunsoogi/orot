@@ -9,8 +9,13 @@ import XCTest
             let ownerOrdinal: Int
             let current: Bool
 
-            var mounted: Bool { event == "photo-route-native-mounted" && current }
-            var retired: Bool { event == "photo-route-native-retired" && !current }
+            var mounted: Bool {
+                event == "photo-route-native-mounted" && current
+            }
+
+            var retired: Bool {
+                event == "photo-route-native-retired" && !current
+            }
         }
 
         @MainActor

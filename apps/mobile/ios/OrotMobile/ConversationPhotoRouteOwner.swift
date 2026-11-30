@@ -22,7 +22,9 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
         return body()
     }
 
-    func captureLogicalGeneration() -> UUID { isolated { generation } }
+    func captureLogicalGeneration() -> UUID {
+        isolated { generation }
+    }
 
     /// Serialize the exact logical retirement even while React still paints
     /// the old Conversation root or has a pending native layout event.
@@ -61,7 +63,9 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
 
     func detach(_ expected: Witness) {
         isolated {
-            if witness == expected { witness = nil }
+            if witness == expected {
+                witness = nil
+            }
         }
     }
 
@@ -70,8 +74,8 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
     }
 
     #if OROT_TESTS
-        // Only the already-validated UIKit mount calls this function. Keeping
-        // the observation under the existing lock preserves retire order.
+        /// Only the already-validated UIKit mount calls this function. Keeping
+        /// the observation under the existing lock preserves retire order.
         func observeProvenNativeMount(_ expected: Witness) {
             isolated {
                 guard witness == expected else { return }
