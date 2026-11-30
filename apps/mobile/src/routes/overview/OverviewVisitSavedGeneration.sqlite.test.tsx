@@ -4,6 +4,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { overviewVisitCard } from './testSupport/overviewVisitCardAssertions';
 import { AppState } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
@@ -200,7 +201,7 @@ test.each([
         </AppointmentReminderProvider>,
       );
       if (mode !== 'empty success')
-        expect(await screen.findByText(f.question.questionText)).toBeVisible();
+        await overviewVisitCard.saved(f.question.questionText);
       const action = screen.getByTestId(
         'overview-artifact-visit-questions-create',
       );
@@ -225,10 +226,7 @@ test.each([
             ).rows,
           ).toHaveLength(1),
         );
-        expect(await screen.findByDisplayValue(generatedText)).toBeVisible();
-        expect(
-          screen.queryByTestId('overview-saved-visit-questions'),
-        ).toBeNull();
+        await overviewVisitCard.generated(generatedText);
         if (mode === 'saved success')
           expect(
             screen.getByDisplayValue(f.question.questionText),

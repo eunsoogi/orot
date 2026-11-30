@@ -1,3 +1,4 @@
+import { overviewVisitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   act,
   fireEvent,
@@ -143,7 +144,6 @@ async function fixture() {
     },
   };
 }
-
 test('the actual Home action starts one typed request and displays the editable retained Visit without a duplicate action', async () => {
   const f = await fixture();
   const save = jest.spyOn(f.props.operations, 'save');
@@ -161,7 +161,6 @@ test('the actual Home action starts one typed request and displays the editable 
         )
       ).rows,
     ).toHaveLength(1);
-    expect(screen.queryByTestId(create)).toBeNull();
     expect(screen.queryByText('진료에서 물어볼 질문')).toBeNull();
     expect(screen.queryByTestId('next-visit-appointment-icon')).toBeNull();
     expect(screen.queryByTestId('inline-visit-generation-details')).toBeNull();
@@ -174,6 +173,7 @@ test('the actual Home action starts one typed request and displays the editable 
           .expectedSavedQuestions,
       ).toEqual([{ id: 'question-1', revision: 'saved-1' }]),
     );
+    overviewVisitCard.afterSave();
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
         appointment: expect.objectContaining({

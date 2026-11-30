@@ -17,7 +17,7 @@ import { canSelectConversationChoice } from '../../ragConversation/selectConvers
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { selectOverviewVisitDisplayReceipt } from './overviewVisitDisplayReceipt';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
-import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import * as visitWidget from './OverviewArtifactWidget';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export function useOverviewVisitQuestionsArtifact(
@@ -213,8 +213,8 @@ export function useOverviewVisitQuestionsArtifact(
         : undefined,
     savedPreviewVisible: Boolean(savedPreview),
   });
-  if (displayed?.role === 'live_generated' && settled && appointment) {
-    return (
+  const editor =
+    displayed?.role === 'live_generated' && settled && appointment ? (
       <OverviewVisitQuestionsEditor
         message={message}
         sessionId={session.id}
@@ -231,17 +231,19 @@ export function useOverviewVisitQuestionsArtifact(
         theme={theme}
         onRegenerate={start}
       />
-    );
-  }
+    ) : displayed?.role === 'saved_local_preview' ? (
+      savedPreview
+    ) : undefined;
   return (
-    <>
-      <OverviewArtifactWidget
-        intent="visit-questions"
-        disabled={!canCreate || pending}
-        onCreate={start}
-        state={{ status: pending ? 'loading' : read }}
-      />
-      {displayed?.role === 'saved_local_preview' && savedPreview}
-    </>
+    <visitWidget.OverviewArtifactWidget
+      intent="visit-questions"
+      disabled={!canCreate || pending}
+      onCreate={start}
+      state={visitWidget.overviewVisitWidgetState(
+        pending ? 'loading' : read,
+        editor,
+        displayed?.role === 'live_generated',
+      )}
+    />
   );
 }
