@@ -1,8 +1,10 @@
+import { readOverviewPredecessorPossibility } from './readOverviewPredecessorPossibility';
 import type { SqlDatabase } from '@orot/storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { readLatestOwnedPossibility } from '../../generatedReports/readLatestOwnedPossibility';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
+import { awaitIndependentReadSettlement } from '../../storage/protectedReadEpoch';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -71,7 +73,7 @@ export function useOverviewPossibilityArtifact({
       !leaseId ||
       leaseVersion === undefined
     ) {
-      setDisplay({ state: 'empty' });
+      setDisplay({ state: active && leaseId ? 'loading' : 'empty' });
       return;
     }
     const owner = new AbortController();
@@ -102,7 +104,11 @@ export function useOverviewPossibilityArtifact({
     const retire = () => {
       if (owner.signal.aborted) return;
       owner.abort();
-      setDisplay({ state: 'error' });
+      // The same report may be re-admitted on return; a normal phase change
+      // is not a failed read and never leaves the old protected pixels visible.
+      setDisplay({
+        state: AppState.currentState === 'active' ? 'error' : 'loading',
+      });
     };
     const release = store.subscribe(() => {
       if (!current()) retire();
@@ -112,21 +118,47 @@ export function useOverviewPossibilityArtifact({
     const opening = watchSavedReportNativeProtection(owner.signal, retire);
     if (opening?.current() && current()) {
       openDatabase(owner.signal)
-        .then(database =>
-          current()
-            ? readLatestOwnedPossibility(
+        .then(async database => {
+          if (!current()) return null;
+          if (!isCurrentDatabase(database))
+            throw new Error('Report database owner is unavailable.');
+          // A writer held during foreground entry is not a failed read.
+          // Wait once for this same protected owner, cancellable with this mount.
+          if (
+            !(await awaitIndependentReadSettlement(
+              database,
+              undefined,
+              owner.signal,
+            )) ||
+            !current() ||
+            !isCurrentDatabase(database)
+          )
+            throw new Error('Report database owner is unavailable.');
+          const activeLease = { id: leaseId, version: leaseVersion };
+          const admission = {
+            isCurrentDatabase: (candidate: SqlDatabase) =>
+              current() && isCurrentDatabase(candidate),
+            retireSelection: retire,
+          };
+          const stamp =
+            artifactId && createdAt ? { artifactId, createdAt } : undefined;
+          const detail = await readLatestOwnedPossibility(
+            database,
+            activeLease,
+            owner.signal,
+            admission,
+            stamp,
+          );
+          return detail || stamp || !current()
+            ? detail
+            : readOverviewPredecessorPossibility(
                 database,
-                { id: leaseId, version: leaseVersion },
+                activeLease,
                 owner.signal,
-                {
-                  isCurrentDatabase: candidate =>
-                    current() && isCurrentDatabase(candidate),
-                  retireSelection: retire,
-                },
-                artifactId && createdAt ? { artifactId, createdAt } : undefined,
-              )
-            : null,
-        )
+                admission,
+                opening.confirm,
+              );
+        })
         .then(detail => {
           if (!current()) return;
           setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
@@ -141,6 +173,7 @@ export function useOverviewPossibilityArtifact({
       owner.abort();
     };
   }, [
+    active,
     admitted,
     isCurrent,
     isCurrentDatabase,
@@ -192,7 +225,10 @@ export function useOverviewPossibilityArtifact({
   const visible: Display = !admitted
     ? {
         state:
-          active && (session?.restoring || session?.modelSelectionPending)
+          active &&
+          (session?.restoring ||
+            session?.modelSelectionPending ||
+            (phase !== 'active' && lease))
             ? 'loading'
             : 'empty',
       }

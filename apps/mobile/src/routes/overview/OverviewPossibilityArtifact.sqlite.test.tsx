@@ -67,7 +67,9 @@ test.each(['typed', 'identical legacy'] as const)(
       ).toEqual([]);
       ({ unmount } = await render(<Screen store={cold} send={send} />));
       if (mode !== 'typed') {
-        await screen.findByText('저장된 보고서나 진료 질문이 없어요.');
+        await screen.findByText(
+          '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+        );
         expect(screen.queryByText(answer.observations)).toBeNull();
         expect(onOpenCitation).not.toHaveBeenCalled();
         return;
@@ -99,7 +101,9 @@ test.each(['typed', 'identical legacy'] as const)(
         screen.queryByTestId('generated-report-source-citation-0'),
       ).toBeNull();
       expect(generate).toHaveBeenCalledTimes(1);
-      expect(screen.getByText('저장한 결과를 불러오지 못했어요.')).toBeTruthy();
+      expect(
+        screen.getByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
+      ).toBeTruthy();
       await fireEvent.press(screen.getByRole('button', { name: '다시 확인' }));
       expect(await screen.findByText(answer.observations)).toBeTruthy();
       await act(async () => {
@@ -157,12 +161,16 @@ test('unattached, wrong and interrupted opening owners do not query or create', 
     });
     expect(protection.probe).not.toHaveBeenCalled();
     expect(screen.queryByText(answer.observations)).toBeNull();
-    expect(screen.getByText('저장한 결과를 불러오지 못했어요.')).toBeTruthy();
+    expect(
+      screen.getByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
+    ).toBeTruthy();
     await act(async () => {
       await store.attachExisting('other', 0, now);
     });
     expect(
-      await screen.findByText('저장된 보고서나 진료 질문이 없어요.'),
+      await screen.findByText(
+        '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+      ),
     ).toBeTruthy();
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(send).not.toHaveBeenCalled();
