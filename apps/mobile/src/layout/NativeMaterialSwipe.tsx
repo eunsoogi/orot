@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   requireNativeComponent,
+  Platform,
   type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native';
@@ -9,7 +10,7 @@ import type { SwipeActionIconTile } from './SwipeActionIconTiles';
 interface NativeProps extends ViewProps {
   readonly materialActions: readonly Pick<
     SwipeActionIconTile,
-    'caption' | 'symbol' | 'tone' | 'testID'
+    'caption' | 'label' | 'symbol' | 'tone' | 'testID'
   >[];
   readonly materialDisabled: boolean;
   readonly materialRevealed: boolean;
@@ -21,9 +22,10 @@ interface NativeProps extends ViewProps {
   ) => void;
 }
 
-const NativeSurface = requireNativeComponent<NativeProps>(
-  'MaterialSwipeSurface',
-);
+const NativeSurface =
+  Platform.OS === 'ios'
+    ? requireNativeComponent<NativeProps>('MaterialSwipeSurface')
+    : null;
 
 /** Keep capability and confirmation with the owning React route, never the native gesture. */
 export function NativeMaterialSwipe({
@@ -41,12 +43,15 @@ export function NativeMaterialSwipe({
   readonly onRevealedChange: (revealed: boolean) => void;
   readonly testID: string;
 }) {
+  if (!NativeSurface) return <>{children}</>;
   return (
     <NativeSurface
       testID={testID}
+      // UIKit exposes one title for display and VoiceOver, so retain the full action label.
       materialActions={actions.map(
-        ({ caption, symbol, tone, testID: actionID }) => ({
+        ({ caption, label, symbol, tone, testID: actionID }) => ({
           caption,
+          label,
           symbol,
           tone,
           testID: actionID,

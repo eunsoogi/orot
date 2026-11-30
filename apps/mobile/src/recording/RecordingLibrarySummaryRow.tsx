@@ -11,6 +11,7 @@ import { formatRecordedAt } from './formatRecordedAt';
 import { formatRecordingDuration } from './recordingTypes';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
+import { useRecordingAccessibleSwipe } from './useRecordingAccessibleSwipe';
 
 interface RecordingLibrarySummaryRowProps {
   readonly summary: RecordingLibrarySummary;
@@ -75,6 +76,10 @@ export default function RecordingLibrarySummaryRow({
   onRevealedChange,
 }: RecordingLibrarySummaryRowProps) {
   const { source } = summary;
+  const accessibleSwipe = useRecordingAccessibleSwipe(
+    revealed,
+    onRevealedChange,
+  );
   const title = source.title ?? t('recording.library.untitled');
   const recordedAt = formatRecordedAt(source.recordedAt);
   const duration =
@@ -119,11 +124,14 @@ export default function RecordingLibrarySummaryRow({
               ]
         }
         onAccessibilityAction={event => {
-          // UIKit owns the swipe lane on iOS; an explicit VoiceOver action
-          // invokes the same guarded callback because UIKit cannot reveal it programmatically.
+          // UIKit cannot programmatically open its swipe lane; keep the
+          // existing accessible reveal before either action can be selected.
           if (!disabled && materialRow && Platform.OS === 'ios') {
-            if (event.nativeEvent.actionName === 'delete') onDelete();
-            else if (event.nativeEvent.actionName === 'share') onShare?.();
+            if (
+              event.nativeEvent.actionName === 'delete' ||
+              (onShare && event.nativeEvent.actionName === 'share')
+            )
+              accessibleSwipe.reveal();
             return;
           }
           if (
@@ -178,6 +186,7 @@ export default function RecordingLibrarySummaryRow({
     return (
       <MaterialLibrarySwipeRow
         {...swipeProps}
+        accessibleFallback={accessibleSwipe.fallback}
         divider={divider}
         faceTestID={faceID}
         tileTestID={laneID}

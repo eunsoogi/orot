@@ -78,6 +78,7 @@ export function MaterialLibrarySwipeRow({
   testID,
   faceTestID,
   tileTestID = `${testID}-tiles`,
+  accessibleFallback = false,
 }: {
   readonly actions: RowActions;
   readonly children: ReactNode;
@@ -88,8 +89,9 @@ export function MaterialLibrarySwipeRow({
   readonly testID: string;
   readonly faceTestID: string;
   readonly tileTestID?: string;
+  readonly accessibleFallback?: boolean;
 }) {
-  if (Platform.OS === 'ios') {
+  if (Platform.OS === 'ios' && !accessibleFallback) {
     return (
       <NativeMaterialSwipe
         actions={actions}

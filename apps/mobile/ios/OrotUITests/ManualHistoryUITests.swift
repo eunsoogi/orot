@@ -8,6 +8,11 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
+    func testMemorySlowSwipeReverseAndConfirmedDeletion() throws {
+        try ManualHistorySwipeUITestSupport.verify()
+    }
+
+    @MainActor
     func testKnownDateProvenanceAndCorrectionSurviveProcessRestart() throws {
         let app = XCUIApplication()
         ManualHistoryUITestSupport.launch(app, largeText: true, initialDate: "2024-02-01")

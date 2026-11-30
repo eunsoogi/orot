@@ -33,6 +33,7 @@ test('integrated native inventory retains manual history, standard adapters, geo
     'testKnownDateProvenanceAndCorrectionSurviveProcessRestart',
     'testUnknownDateAndConfirmedLineageDeletionSurviveProcessRestart',
     'testUnsavedDraftRequiresConfirmationBeforeLeavingManualHistory',
+    'testMemorySlowSwipeReverseAndConfirmedDeletion',
   ].map((method) => 'OrotUITests/ManualHistoryUITests/' + method);
   const calendar = iosTestCohortTasks('calendar-appointments').flatMap((task) => task.identifiers);
   for (const identifier of manual)
@@ -40,8 +41,8 @@ test('integrated native inventory retains manual history, standard adapters, geo
   const full = ['release', 'debug', 'speech'].flatMap((cohort) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(full.length, 301);
-  assert.equal(new Set(full).size, 294);
+  assert.equal(full.length, 302);
+  assert.equal(new Set(full).size, 295);
   for (const identifier of [
     ...manual,
     'OrotIntegrationTests/StandardAdapterIntegrationTests/testStandardAdaptersPreserveNativeDispatchSchemasToolsUsageAndCancellation',

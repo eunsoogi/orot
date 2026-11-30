@@ -97,7 +97,7 @@
     [self.materialActions
         enumerateObjectsWithOptions:NSEnumerationReverse
                          usingBlock:^(NSDictionary *descriptor, NSUInteger index, BOOL *stop) {
-                           NSString *caption = descriptor[@"caption"];
+                           NSString *label = descriptor[@"label"];
                            NSString *symbol = descriptor[@"symbol"];
                            BOOL destructive = [descriptor[@"tone"] isEqual:@"destructive"];
                            __weak MaterialSwipeSurface *weakSelf = self;
@@ -105,7 +105,7 @@
                                contextualActionWithStyle:destructive
                                                              ? UIContextualActionStyleDestructive
                                                              : UIContextualActionStyleNormal
-                                                   title:caption
+                                                   title:label
                                                  handler:^(UIContextualAction *ignored,
                                                            UIView *view, void (^complete)(BOOL)) {
                                                    MaterialSwipeSurface *owner = weakSelf;

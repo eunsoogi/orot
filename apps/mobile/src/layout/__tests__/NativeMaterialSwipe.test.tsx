@@ -38,8 +38,9 @@ test('native dispatch stays with the owning callbacks and ignores disabled or in
   const row = screen.getByTestId('row');
   expect(screen.getByText('Original row')).toBeTruthy();
   expect(row.props.materialActions).toEqual(
-    actions.map(({ caption, symbol, tone, testID }) => ({
+    actions.map(({ caption, label, symbol, tone, testID }) => ({
       caption,
+      label,
       symbol,
       tone,
       testID,

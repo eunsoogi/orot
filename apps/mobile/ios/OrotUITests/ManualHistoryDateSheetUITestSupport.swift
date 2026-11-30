@@ -1,5 +1,53 @@
 import XCTest
 
+/// Exercises the real native row, confirmation and source removal with a synthetic original.
+@MainActor
+enum ManualHistorySwipeUITestSupport {
+    static func verify() throws {
+        let app = XCUIApplication()
+        ManualHistoryUITestSupport.launch(app, seed: "known")
+        defer { app.terminate() }
+        try ManualHistoryUITestSupport.openMemory(app)
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "saved-memory-entry-manual-history:"),
+        ).firstMatch
+        XCTAssertTrue(UITestConditions.exists(row), app.debugDescription)
+        FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
+        XCTAssertTrue(row.isHittable)
+        let delete = app.buttons["기록 삭제"].firstMatch
+        drag(row, from: 0.9, to: 0.55)
+        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable, app.debugDescription)
+        XCTAssertTrue(row.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        drag(row, from: 0.3, to: 0.8)
+        XCTAssertFalse(delete.isHittable)
+        XCTAssertTrue(row.exists)
+        drag(row, from: 0.95, to: 0.05)
+        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
+        XCTAssertTrue(row.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        delete.tap()
+        let confirmation = app.alerts["기록 삭제"]
+        XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
+        XCTAssertTrue(row.exists)
+        confirmation.buttons["취소"].tap()
+        XCTAssertTrue(UITestConditions.exists(row))
+        drag(row, from: 0.9, to: 0.55)
+        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
+        delete.tap()
+        XCTAssertTrue(UITestConditions.exists(confirmation))
+        confirmation.buttons["기록과 수정 이력 삭제"].tap()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
+        XCTAssertEqual(UITestConditions.wait(for: [removed]), .completed)
+    }
+
+    private static func drag(_ row: XCUIElement, from: CGFloat, to: CGFloat) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)),
+                   withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.5)
+    }
+}
+
 /// Shares the manual-history launch configuration across persistence and sheet journeys.
 enum ManualHistoryUITestSupport {
     @MainActor
