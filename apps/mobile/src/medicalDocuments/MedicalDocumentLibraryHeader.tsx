@@ -63,8 +63,9 @@ function materialBleed(
   };
 }
 
-// The mask stays solid through the title and tapers over actual first-row content.
-const materialFadeHeight = 54;
+// Match the shared native title's initial 24pt inset and 42pt line box.
+export const medicalDocumentLibraryInitialTitleHeight = 66;
+export const medicalDocumentLibraryTitleGap = 12;
 
 /** One fixed, touch-transparent material over the scrolling photos. The sharp
  * heading is a sibling, and the navigation rail stays above the route. */
@@ -141,7 +142,10 @@ export function MedicalDocumentLibraryHeader({
         testID="medical-document-header-material-frame"
       >
         <NativeGlassBackdrop
-          taperedMaterialHeight={materialFadeHeight}
+          taperedMaterialHeight={
+            (local?.height ?? medicalDocumentLibraryInitialTitleHeight) +
+            medicalDocumentLibraryTitleGap
+          }
           testID="medical-document-header-material"
         />
       </View>
@@ -159,6 +163,6 @@ const styles = StyleSheet.create({
     top: 0,
     start: 0,
     end: 0,
-    bottom: -materialFadeHeight,
+    bottom: -medicalDocumentLibraryTitleGap,
   },
 });

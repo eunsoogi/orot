@@ -118,25 +118,29 @@ test.each([
     await fireEvent(grid, 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: usable, height: 300 } },
     });
-    const material = screen.getByTestId(
-      'medical-document-header-material-frame',
-      { includeHiddenElements: true },
-    );
-    expect(material).toHaveStyle({
+    const material = () =>
+      screen.getByTestId('medical-document-header-material-frame', {
+        includeHiddenElements: true,
+      });
+    const materialFrame = material();
+    const frameStyle = {
       top: -safeTop,
       start: 0,
       end: usable - width,
-      bottom: -54,
-    });
-    expect(material).toHaveProp('pointerEvents', 'none');
-    expect(
-      within(material).getByTestId('medical-document-header-material', {
+      bottom: -12,
+    };
+    expect(materialFrame).toHaveStyle(frameStyle);
+    expect(materialFrame).not.toHaveStyle({ opacity: 0 });
+    expect(materialFrame).toHaveProp('pointerEvents', 'none');
+    const backdrop = () =>
+      within(material()).getByTestId('medical-document-header-material', {
         includeHiddenElements: true,
-      }),
-    ).toHaveProp('taperedMaterialHeight', 54);
+      });
+    const gradient = backdrop();
+    expect(gradient).toHaveProp('taperedMaterialHeight', headerHeight + 12);
     expect(header.parent).toBe(scroll.parent);
     expect(scroll.props.contentContainerStyle).toMatchObject({
-      paddingTop: 0,
+      paddingTop: headerHeight + 12,
     });
     const title = within(header).getByRole('header', {
       name: '가져온 의료 문서',
@@ -168,11 +172,22 @@ test.each([
       );
     }
     expect(readOriginal).not.toHaveBeenCalled();
+    await fireEvent(scroll, 'contentSizeChange', usable, 378);
     await fireEvent.scroll(scroll, {
       nativeEvent: { contentOffset: { x: 0, y: 100 } },
     });
     expect(screen.getByTestId('medical-document-library-header')).toBe(header);
-    expect(material).toHaveStyle({ top: -safeTop, end: usable - width });
+    expect(material()).toBe(materialFrame);
+    expect(material()).toHaveStyle(frameStyle);
+    expect(backdrop()).toBe(gradient);
+    expect(material()).not.toHaveStyle({ opacity: 0 });
+    await fireEvent.scroll(scroll, {
+      nativeEvent: { contentOffset: { x: 0, y: 0 } },
+    });
+    expect(material()).toBe(materialFrame);
+    expect(material()).toHaveStyle(frameStyle);
+    expect(material()).not.toHaveStyle({ opacity: 0 });
+    expect(backdrop()).toBe(gradient);
     await fireEvent.press(
       within(grid).getByTestId('medical-document-source-2'),
     );

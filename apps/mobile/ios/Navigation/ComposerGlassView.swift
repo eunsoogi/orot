@@ -47,7 +47,6 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // Multiline input grows vertically while keeping the same rounded capsule ends.
         layer.cornerRadius = rectangularMaterial || tapered ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
         updateBackdropMask()
     }
@@ -56,8 +55,11 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         NotificationCenter.default.removeObserver(self)
     }
 
-    /// Reduced Transparency replaces translucent effects with a dynamic, opaque system surface.
     func updateMaterial(reduceTransparencyEnabled: Bool) {
+        // The gallery mask feathers both the system blur and its contrast scrim.
+        contentView.backgroundColor = tapered && !reduceTransparencyEnabled
+            ? UIColor.systemBackground.withAlphaComponent(0.48)
+            : .clear
         guard !reduceTransparencyEnabled else {
             effect = nil
             backgroundColor = .secondarySystemBackground
@@ -67,7 +69,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
         backgroundColor = .clear
         if tapered {
-            effect = UIBlurEffect(style: .systemThickMaterial)
+            effect = UIBlurEffect(style: .systemMaterial)
         } else if rectangularMaterial {
             effect = UIBlurEffect(style: .systemUltraThinMaterial)
         } else if #available(iOS 26.0, *) {
@@ -78,7 +80,6 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         updateBackdropMask()
     }
 
-    /// Adjust only the backdrop coverage, not the blur material or the labels above it.
     private func updateBackdropMask() {
         if tapered, !bounds.isEmpty {
             let frame = CGRect(origin: .zero, size: bounds.size)
@@ -118,13 +119,14 @@ private final class HeaderMaterialMask: UIView {
 
     func setTaper(start: CGFloat) {
         guard let gradient = layer as? CAGradientLayer else { return }
-        let middle = start + (1 - start) * 0.5
+        let fade = 1 - start
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.colors = [1.0, 1.0, 0.32, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
-        gradient.locations = [0, Double(start), Double(middle), 1].map { NSNumber(value: $0) }
+        gradient.colors = [1.0, 1.0, 1.0, 0.85, 0.45, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
+        gradient.locations = [0, Double(start), Double(start + fade * 0.4), Double(start + fade * 0.6), Double(start + fade * 0.83), 1]
+            .map { NSNumber(value: $0) }
         CATransaction.commit()
     }
 }
@@ -181,7 +183,6 @@ final class ComposerGlassActionView: UIView {
         button.configurationUpdateHandler = { [weak self] button in
             self?.updateIconTint(for: button)
         }
-        // Keep the action at 44pt while anchoring it to the bottom-right of the multiline field.
         NSLayoutConstraint.activate([
             button.trailingAnchor.constraint(equalTo: trailingAnchor),
             button.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -230,7 +231,6 @@ final class ComposerGlassActionView: UIView {
         updateIconTint(for: button)
     }
 
-    /// Uses UIKit's state-updated foreground color for the custom constrained symbol view.
     private func updateIconTint(for button: UIButton) {
         let stateConfiguration = button.configuration?.updated(for: button)
         let baseTint = stateConfiguration?.baseForegroundColor ?? button.tintColor ?? .label
