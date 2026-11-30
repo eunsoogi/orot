@@ -13,9 +13,8 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         app.launchArguments = ["-OROT_TEST_SCENARIO", "calendar", "-OROT_CALENDAR_PROBE", "synthetic", "-OROT_CALENDAR_DENSE_DAY", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-AppleTimeZone", "UTC"]
         app.launch()
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        try openScheduleFromFreshFixture(app)
         XCTAssertFalse(UITestConditions.element(app, "calendar-connect").exists)
-        try NavigationUITestConditions.openTab(app, "schedule", markers: ["calendar-title"])
         UITestConditions.value(UITestConditions.element(app, "calendar-title"), equals: "일정")
         let scene = UITestConditions.element(app, "navigation-route-scene-route-1")
         XCTAssertTrue(scene.exists && !scene.frame.isEmpty)
@@ -88,6 +87,43 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let draftBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-followup")
         XCTAssertTrue(draftBar.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(draftBar.isSelected, app.debugDescription)
+    }
+
+    @MainActor
+    private func openScheduleFromFreshFixture(_ app: XCUIApplication) throws {
+        // Save only a neutral appearance through the stock editor after fixture reset.
+        let onboarding = UITestConditions.element(app, "assistant-appearance-scroll")
+        let conversation = UITestConditions.element(app, "rag-conversation-screen")
+        let disabled = UITestConditions.element(app, "calendar-probe-disabled")
+        let startup = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            onboarding.exists || conversation.exists || disabled.exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [startup], timeout: 20), .completed, app.debugDescription)
+        XCTAssertFalse(disabled.exists, "The synthetic Calendar bridge must be available")
+        if onboarding.exists {
+            let neutral = UITestConditions.element(app, "assistant-appearance-avatar-neutral")
+            let save = UITestConditions.element(app, "assistant-appearance-save")
+            XCTAssertTrue(neutral.isHittable, app.debugDescription)
+            neutral.tap()
+            _ = try XCTUnwrap(FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll"))
+            XCTAssertTrue(save.isEnabled && save.isHittable, app.debugDescription)
+            save.tap()
+        }
+        XCTAssertTrue(conversation.waitForExistence(timeout: 20), app.debugDescription)
+
+        let records = app.buttons["navigation-tab-records"]
+        let more = app.buttons["navigation-page-action-overflow"]
+        let rail = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in records.exists || more.exists }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [rail], timeout: 10), .completed, app.debugDescription)
+        if try !NavigationPageActionUITestConditions.openOverflowTab(app, tab: "records") {
+            try NavigationUITestConditions.tapNavigation(app, "navigation-tab-records")
+        }
+        let schedule = UITestConditions.element(app, "records-open-schedule")
+        XCTAssertTrue(schedule.waitForExistence(timeout: 15), app.debugDescription)
+        _ = try XCTUnwrap(FormUITestConditions.reveal(schedule, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(schedule.isEnabled && schedule.isHittable, app.debugDescription)
+        schedule.tap()
+        XCTAssertTrue(UITestConditions.element(app, "calendar-title").waitForExistence(timeout: 15), app.debugDescription)
     }
 
     @MainActor
