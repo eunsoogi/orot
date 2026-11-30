@@ -19,7 +19,8 @@ export function ConversationOverviewWorkspace({
   photoPresentationAllowed,
   photoOwnerKey,
   routeKey,
-}: ComponentProps<typeof ConversationWorkspace> & {
+}: Omit<ComponentProps<typeof ConversationWorkspace>, 'isEntryCurrent'> & {
+  isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   overviewContent?: ReactNode;
 }) {
   const { ref, measure, profileVisualLift } =
@@ -52,7 +53,11 @@ export function ConversationOverviewWorkspace({
             registerLeaveState={ignoreDashboardLeaveRegistration}
           >
             <ConversationOverviewVisibility.Provider
-              value={isEntryCurrent?.() !== false}
+              // Keep the mounted dashboard listening for foreground transitions;
+              // only interaction uses the stricter foreground action callback.
+              value={
+                (isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent)?.() !== false
+              }
             >
               <ConversationRestoreIndicator
                 restoringHistory={session.restoring === true}

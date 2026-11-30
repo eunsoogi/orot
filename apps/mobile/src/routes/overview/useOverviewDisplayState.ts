@@ -78,6 +78,17 @@ export function useOverviewDisplayState(activeRead: {
     },
     [activeRead],
   );
+  const discardOrdinaryChart = useCallback(() => {
+    const refusal = heartReceipt.current;
+    // A chart retry cannot publish any prior value. The same workout owner may
+    // retain only its unavailable state and a later, fully re-proved recovery.
+    const keep =
+      refusal?.workout.status === 'unavailable' &&
+      refusal.recoverWorkoutOnForeground !== undefined &&
+      refusal.recoveryOwnerCurrent?.() === true;
+    clearSnapshot(false, keep);
+    if (keep) setHeart(refusal);
+  }, [clearSnapshot]);
   const reportUnavailable = useCallback(() => setState('failed'), []);
   const readOrdinary = useCallback(
     async (signal: AbortSignal, current: () => boolean) => {
@@ -121,6 +132,7 @@ export function useOverviewDisplayState(activeRead: {
     hasSnapshot,
     publishChart,
     clearSnapshot,
+    discardOrdinaryChart,
     reportUnavailable,
     retireWorkout,
     publishWorkout,

@@ -1,10 +1,21 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { NativeModules } from 'react-native';
+import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
+import { createResearchInputTracker } from '../researchInputTracker';
+import {
+  createAppointmentRepository,
+  createRecordRepository,
+  runMigrations,
+} from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 import { prepareConversationVisitTarget } from '../conversationVisitTarget';
+import {
+  createProtectedNextAppointmentSource,
+  readConversationNextAppointment,
+} from '../conversationNextAppointment';
 
 test('binds the exact current appointment, redacts its identifiers and rejects later changes', async () => {
   const connection = openSqliteTestDatabase(':memory:');
@@ -52,6 +63,120 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
     const registry = new LocalEvidenceReferenceRegistry();
     const signal = new AbortController().signal;
     const now = () => Date.parse('2035-06-01T00:00:00.000Z');
+    const stockAppointments = createAppointmentRepository(
+      records,
+      connection.database,
+    );
+    const list = jest.fn(() => stockAppointments.list());
+    const protectedDataAvailable = jest.fn(async () => true);
+    const owner = { current: () => true, protectedDataAvailable };
+    const next = () =>
+      readConversationNextAppointment({
+        data,
+        registry,
+        repository: { list },
+        owner,
+        signal,
+        now,
+      });
+    protectedDataAvailable.mockResolvedValueOnce(false);
+    expect(await next()).toEqual({ status: 'unavailable' });
+    expect(list).not.toHaveBeenCalled();
+    const selected = await next();
+    if (selected.status !== 'available')
+      throw Error('Expected the earliest saved visit');
+    expect(selected.item.content).toContain('합성 예약');
+    expect(selected.item.content).not.toContain(
+      appointment.calendarEventIdentifier,
+    );
+    expect(await registry.revalidateEvidence([selected.item], signal)).toBe(
+      true,
+    );
+
+    const previous = NativeModules.ConversationExecutionModule;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(now);
+    let nativeEpoch = '00000000-0000-4000-8000-000000000001';
+    NativeModules.ConversationExecutionModule = {
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
+      encounterProtectedDataGeneration: async () => nativeEpoch,
+    };
+    try {
+      const bound = {
+        data: {
+          ...data,
+          nextAppointmentSource: {
+            ...createProtectedNextAppointmentSource(() => true),
+            list,
+          },
+        },
+        registry,
+        observer: { inputOrigin: 'composer' as const },
+        researchInputs: createResearchInputTracker(registry),
+        publicSearchSucceeded: false,
+      };
+      const personal = (live: boolean) =>
+        createConversationToolBundle({
+          ...bound,
+          ...(live
+            ? { preparationOwner: { operationRunId: 'turn', signal } }
+            : {}),
+        }).tools.find(tool => tool.id === 'local-personal-records')!;
+      const input = {
+        view: 'next_appointment',
+        query: 'next appointment shown',
+      };
+      expect(personal(false).parseInput(input)).toBeUndefined();
+      const tool = personal(true);
+      expect(tool.parseInput(input)).toEqual(input);
+      expect(tool.parseInput({ ...input, id: appointment.id })).toBeUndefined();
+      const request = {
+        operationRunId: 'turn',
+        operationKey: 'next',
+        input,
+        allowedScope: { sourceKinds: ['personal_record' as const] },
+        signal,
+        resultLimit: 1,
+        maxPayloadBytes: 4096,
+      };
+      list.mockClear();
+      const denied = await tool.search({
+        ...request,
+        allowedScope: { sourceKinds: ['reviewed_memory'] },
+      });
+      expect('items' in denied && denied.items).toEqual([]);
+      expect(list).not.toHaveBeenCalled();
+      const result = await tool.search(request);
+      if ('status' in result || !result.items[0])
+        throw Error('Expected bound next appointment.');
+      expect(result.items[0].content).toContain('합성 예약');
+      const providerResult = JSON.stringify(result);
+      expect(providerResult).not.toContain(appointment.id);
+      expect(providerResult).not.toContain(appointment.calendarEventIdentifier);
+      nativeEpoch = '00000000-0000-4000-8000-000000000002';
+      expect(await registry.revalidateEvidence(result.items, signal)).toBe(
+        false,
+      );
+      const retired = await tool.search(request);
+      expect('items' in retired && retired.items).toEqual([]);
+    } finally {
+      NativeModules.ConversationExecutionModule = previous;
+      clock.mockRestore();
+    }
+
+    await records.put('appointment', {
+      ...appointment,
+      calendarEventIdentifier: undefined,
+      calendarEventSnapshot: undefined,
+      id: 'synthetic-manual-first',
+      effectiveAt: '2035-06-01T07:00:00.000Z',
+    });
+    expect(await registry.revalidateEvidence([selected.item], signal)).toBe(
+      false,
+    );
+    expect(await next()).toEqual({ status: 'unavailable' });
+    await records.delete('appointment', 'synthetic-manual-first');
+
     const item = await prepareConversationVisitTarget({
       data,
       registry,
