@@ -1,4 +1,3 @@
-import { entryIntentSender } from './entryIntentSender';
 import { createConversationScreenHeader } from './ConversationScreenHeader';
 import { conversationHistoryRecoveryProps } from './conversationHistoryRecoveryProps';
 import { useConversationPresentationSnapshot } from './useConversationPresentationSnapshot';
@@ -83,10 +82,7 @@ export function ConversationScreen({
   ]);
   const preflightError =
     session.errorSurface === 'composerPreflight' ? error : '';
-  // Confirmed retries retain feature scope instead of becoming ordinary chat.
-  const restart = (question: string) =>
-    store.sendPrompt(id, question, entryIntentSender(store, id, onSend));
-  const { photo, focus, quickChoices, ...composer } =
+  const { photo, focus, quickChoices, restart, ...composer } =
     useConversationScreenControls(
       store,
       id,
