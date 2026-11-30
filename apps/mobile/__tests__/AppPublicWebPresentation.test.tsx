@@ -144,14 +144,9 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
       // The short Overview reply omits sources. Open the same selected session's
       // full transcript through the real composer history action to verify them.
       await press('conversation-composer-history');
-      const list = await screen.findByTestId('conversation-history-list');
-      const selected = list.props.rows.find(
-        (row: { selected: boolean }) => row.selected,
-      );
-      expect(selected).toBeDefined();
-      await fireEvent(list, 'selectSession', {
-        nativeEvent: { id: selected.id },
-      });
+      expect(
+        await screen.findByTestId('conversation-read-only-transcript'),
+      ).toBeVisible();
     }
     if (invalidCitation) {
       const copy = /답변을 확인하지 못해 표시하지 않았어요/;
