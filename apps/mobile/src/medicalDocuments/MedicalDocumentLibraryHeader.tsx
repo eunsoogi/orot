@@ -72,11 +72,9 @@ export const medicalDocumentLibraryTitleGap = 12;
 export function MedicalDocumentLibraryHeader({
   title,
   onHeight,
-  scrolledUnder,
 }: {
   readonly title: string;
   readonly onHeight: (height: number) => void;
-  readonly scrolledUnder: boolean;
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const frame = useNavigationContentFrame();
@@ -140,7 +138,7 @@ export function MedicalDocumentLibraryHeader({
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.material, bleed, !scrolledUnder && styles.hidden]}
+        style={[styles.material, bleed]}
         testID="medical-document-header-material-frame"
       >
         <NativeGlassBackdrop
@@ -167,5 +165,4 @@ const styles = StyleSheet.create({
     end: 0,
     bottom: -medicalDocumentLibraryTitleGap,
   },
-  hidden: { opacity: 0 },
 });

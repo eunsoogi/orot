@@ -148,7 +148,6 @@ export function MedicalDocumentSourceLibrary({
       <MedicalDocumentLibraryHeader
         title={heading ?? t('medicalDocument.source.libraryTitle')}
         onHeight={setHeaderHeight}
-        scrolledUnder={hasRows && viewport.y > medicalDocumentLibraryTitleGap}
       />
     </View>
   );

@@ -122,19 +122,22 @@ test.each([
       screen.getByTestId('medical-document-header-material-frame', {
         includeHiddenElements: true,
       });
-    expect(material()).toHaveStyle({
+    const materialFrame = material();
+    const frameStyle = {
       top: -safeTop,
       start: 0,
       end: usable - width,
       bottom: -12,
-      opacity: 0,
-    });
-    expect(material()).toHaveProp('pointerEvents', 'none');
-    expect(
+    };
+    expect(materialFrame).toHaveStyle(frameStyle);
+    expect(materialFrame).not.toHaveStyle({ opacity: 0 });
+    expect(materialFrame).toHaveProp('pointerEvents', 'none');
+    const backdrop = () =>
       within(material()).getByTestId('medical-document-header-material', {
         includeHiddenElements: true,
-      }),
-    ).toHaveProp('taperedMaterialHeight', headerHeight + 12);
+      });
+    const gradient = backdrop();
+    expect(gradient).toHaveProp('taperedMaterialHeight', headerHeight + 12);
     expect(header.parent).toBe(scroll.parent);
     expect(scroll.props.contentContainerStyle).toMatchObject({
       paddingTop: headerHeight + 12,
@@ -174,12 +177,17 @@ test.each([
       nativeEvent: { contentOffset: { x: 0, y: 100 } },
     });
     expect(screen.getByTestId('medical-document-library-header')).toBe(header);
-    expect(material()).toHaveStyle({ top: -safeTop, end: usable - width });
+    expect(material()).toBe(materialFrame);
+    expect(material()).toHaveStyle(frameStyle);
+    expect(backdrop()).toBe(gradient);
     expect(material()).not.toHaveStyle({ opacity: 0 });
     await fireEvent.scroll(scroll, {
       nativeEvent: { contentOffset: { x: 0, y: 0 } },
     });
-    expect(material()).toHaveStyle({ opacity: 0 });
+    expect(material()).toBe(materialFrame);
+    expect(material()).toHaveStyle(frameStyle);
+    expect(material()).not.toHaveStyle({ opacity: 0 });
+    expect(backdrop()).toBe(gradient);
     await fireEvent.press(
       within(grid).getByTestId('medical-document-source-2'),
     );
