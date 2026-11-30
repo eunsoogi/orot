@@ -30,10 +30,8 @@ import {
 } from '../backup/nativeBackupMigration';
 import { reportSecureDatabaseOpenFailure } from './secureDatabaseOpenDiagnostics';
 import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
-import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
-import { createSymptomSummaryStorage } from './symptomSummaryStorage';
-import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
+import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 const DATABASE_NAME = 'orot-secure.db';
 const KEYCHAIN_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
 const KEYCHAIN_ACCOUNT = 'database';
@@ -138,11 +136,9 @@ export function openLocalStorage(): Promise<RecordRepository> {
       if (!repositoryOwner)
         throw new Error('The encrypted database is not open.');
       const owner = repositoryOwner;
-      await owner.transaction(setupVisitQuestionPeriods);
-      await createSymptomSummaryStorage(owner).list();
-      return bindProtectedLocalRepositories(
-        records,
+      return completeCanonicalLocalStorageSetup(
         owner,
+        records,
         () => database === owner,
       );
     })().catch(async error => {
