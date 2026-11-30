@@ -38,13 +38,6 @@ export function OverviewPossibilityArtifact({
           {possibilityStatus[artifact.state]}
         </AppText>
       )}
-      {artifact.state === 'error' ? (
-        <AppButton
-          title={copy.retry}
-          onPress={artifact.retry}
-          variant="secondary"
-        />
-      ) : null}
       <AppButton
         title={t('conversationActions.possibilities')}
         testID="overview-create-possibility"

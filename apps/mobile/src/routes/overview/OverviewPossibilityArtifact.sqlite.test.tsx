@@ -104,8 +104,12 @@ test.each(['typed', 'identical legacy'] as const)(
       expect(
         screen.getByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
       ).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: '다시 확인' }));
-      expect(await screen.findByText(answer.observations)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '다시 확인' })).toBeNull();
+      // Reenter with a new mounted read owner; unlocking the old one does not revive it.
+      await unmount?.();
+      ({ unmount } = await render(<Screen store={cold} send={send} />));
+      expect(await screen.findByText(answer.observations)).toBeVisible();
+      expect(generate).toHaveBeenCalledTimes(1);
       await act(async () => {
         await createRecordRepository(database).delete(
           'health_observation',
