@@ -10,7 +10,10 @@ import {
   type SelectedPossibilityAdmission,
 } from './selectedPossibilityAdmission';
 
-type Stamp = Readonly<{ artifactId: string; createdAt: string }>;
+export type OverviewPossibilityOriginalStamp = Readonly<{
+  artifactId: string;
+  createdAt: string;
+}>;
 type Lease = Readonly<{ id: string; version: number }>;
 
 /** Only consider persisted typed completions from the exact attached session.
@@ -28,7 +31,11 @@ export async function readLatestOwnedPossibility(
   lease: Lease,
   signal: AbortSignal,
   admission: SelectedPossibilityAdmission,
-  live?: Stamp,
+  live?: OverviewPossibilityOriginalStamp,
+  observeExactOriginal?: (
+    raw: string,
+    stamp: OverviewPossibilityOriginalStamp,
+  ) => void,
 ) {
   const proof = holdSelectedPossibilityAdmission(database, signal, admission);
   if (!proof) throw new Error('Report owner is unavailable.');
@@ -67,6 +74,12 @@ export async function readLatestOwnedPossibility(
     if (!first.located && !last.located) return null;
     if (!last.value || !first.value || first.value.raw !== last.value.raw)
       throw new Error('The exact stored report could not be confirmed.');
+    // Local callers may compare exact retained provenance between proofs.
+    // The display projection never includes stored source payloads.
+    observeExactOriginal?.(last.value.raw, {
+      artifactId: last.value.original.id,
+      createdAt: last.value.original.createdAt,
+    });
     keep = true;
     return projectConversationPossibility(
       last.value.original,

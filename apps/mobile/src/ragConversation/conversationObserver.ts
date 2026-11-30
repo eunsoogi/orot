@@ -80,6 +80,7 @@ export type RagConversationObserver = Pick<
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
   readonly inputOrigin?: 'composer' | 'shortcut';
+  readonly possibilityReceipt?: import('./composerOverviewPossibilityReceipt').ComposerOverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: import('../aiFeatures/integration/prepareOwnedVisitQuestionFact').PreparedVisitReceipt;
   readonly overviewSummaryReceipt?: import('../conversationTools/overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;

@@ -57,7 +57,8 @@ export async function captureColdRagConversationState(input: {
           locator.kind === 'overview_sleep_episode' ||
           ('view' in locator &&
             (locator.view === 'overview_daily_report' ||
-              locator.view === overviewSummaryView)))
+              locator.view === overviewSummaryView ||
+              locator.view === 'overview_possibility')))
       );
     })
   )

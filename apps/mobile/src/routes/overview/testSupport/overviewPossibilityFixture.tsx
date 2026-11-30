@@ -21,7 +21,7 @@ type Fixture = Awaited<ReturnType<typeof healthContextFixture>>;
 type Send = ConversationScreenProps['onSend'];
 export const now = '2026-10-05T00:00:00.000Z';
 
-export function installProtection() {
+export function installProtection(admitExecution = false) {
   const listeners = new Set<(event: NativeEvent) => void>();
   const probe = jest.fn(async () => true);
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -32,9 +32,9 @@ export function installProtection() {
       AppState.currentState === 'background'
         ? AppState.currentState
         : 'unknown',
-    begin: async () => false,
+    begin: async () => admitExecution,
     end: () => {},
-    isActive: async () => false,
+    isActive: async () => admitExecution,
     protectedDataAvailable: probe,
     subscribe(listener) {
       listeners.add(listener);
@@ -141,8 +141,9 @@ export async function openFixture(f: Fixture) {
   });
   const storage = await initializePossibilityBookmarkStorage(database);
   let nextId = 0;
-  const newStore = () =>
+  const newStore = (useProtectedPromptHistory = false) =>
     createConversationSessions({
+      useProtectedPromptHistory,
       continuousSession: async () => ({
         id: 'selected',
         version: 0,

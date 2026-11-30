@@ -1,3 +1,4 @@
+import { createComposerOverviewPossibilityReceipt } from './composerOverviewPossibilityReceipt';
 import { createComposerPreparedVisitReceipt } from './composerPreparedVisitReceipt';
 import { archivedConversationAnswerTarget } from './archivedConversationAnswerTarget';
 import { recordingClarificationForLiveTurn } from './conversationRecordingClarification';
@@ -128,31 +129,40 @@ export function liveConversationObservers(
     session.messages,
     request.question,
   );
+  const overviewReceiptOwner = {
+    original: session.messages,
+    messages: () => owner.find(id)?.messages,
+    lease: () => owner.retention?.activeLease(id) ?? undefined,
+    current() {
+      const visible = owner.find(id);
+      return (
+        current() &&
+        !controller.signal.aborted &&
+        ownsReportSelection() &&
+        AppState.currentState === 'active' &&
+        Boolean(
+          visible &&
+          !visible.quarantined &&
+          !visible.restoring &&
+          !visible.restoreFailed &&
+          !visible.leaseRefreshRequired &&
+          !visible.modelSelectionPending &&
+          !visible.modelSelectionFailed,
+        )
+      );
+    },
+  };
+  const possibilityReceipt =
+    !photoInput &&
+    createComposerOverviewPossibilityReceipt(overviewReceiptOwner);
   const preparedVisitReceipt =
     !photoInput &&
     createComposerPreparedVisitReceipt({
+      ...overviewReceiptOwner,
       mountedSession: id,
-      original: session.messages,
-      messages: () => owner.find(id)?.messages,
-      lease: () => owner.retention?.activeLease(id) ?? undefined,
-      current() {
-        const visible = owner.find(id);
-        return (
-          current() &&
-          !controller.signal.aborted &&
-          ownsReportSelection() &&
-          AppState.currentState === 'active' &&
-          Boolean(
-            visible &&
-            !visible.quarantined &&
-            !visible.leaseRefreshRequired &&
-            !visible.modelSelectionPending &&
-            !visible.modelSelectionFailed,
-          )
-        );
-      },
     });
   return {
+    ...(possibilityReceipt ? { possibilityReceipt } : {}),
     ...(preparedVisitReceipt ? { preparedVisitReceipt } : {}),
     recordingClarification,
     ...(retained && recovery
