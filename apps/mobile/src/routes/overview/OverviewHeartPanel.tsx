@@ -130,7 +130,7 @@ export function OverviewHeartPanel({
       projectHeartReading(
         metric,
         metrics[metric],
-        state === 'ready' || state === 'stale',
+        state === 'ready' || state === 'refreshing' || state === 'stale',
       ),
     );
   return (

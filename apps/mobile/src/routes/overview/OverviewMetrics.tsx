@@ -160,13 +160,7 @@ export function OverviewMetrics({
                 key={metric}
                 width={gridLayout.cardWidth}
                 metrics={data.metrics}
-                state={
-                  data.state === 'ready' || data.state === 'stale'
-                    ? 'ready'
-                    : data.state === 'failed'
-                      ? 'failed'
-                      : 'loading'
-                }
+                state={data.state}
                 workout={data.heart?.workout}
               />
             ) : isOverviewSnapshotMetric(metric) ? (
