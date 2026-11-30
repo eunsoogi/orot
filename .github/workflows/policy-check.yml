@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_main_sha: { type: string, required: false }
 
 permissions:
   contents: read
@@ -27,6 +29,7 @@ env:
 jobs:
   # Keep CI, release, and quality-contract failures in their own required check.
   gate_tests:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.release_main_sha == '' }}
     name: CI, release, and quality gate tests
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -86,3 +89,63 @@ jobs:
           path: ${{ runner.temp }}/orot-gate-tests/
           if-no-files-found: error
           retention-days: 14
+
+  release_build_diagnostic:
+    name: Diagnose / Release build timeline
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_main_sha != '' }}
+    runs-on: xcode-27
+    timeout-minutes: 20
+    concurrency:
+      group: ${{ format('ios-ci-macos-{0}', github.repository) }}
+      queue: max
+      cancel-in-progress: false
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      EXPECTED_MAIN_SHA: ${{ inputs.release_main_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { fetch-depth: 2, persist-credentials: false }
+      - name: Verify the pinned main source and enable live Xcode build output
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse HEAD^)" == "$EXPECTED_MAIN_SHA" ]]
+          git diff --exit-code "$EXPECTED_MAIN_SHA" HEAD -- . ':(exclude).github/workflows/policy-check.yml' ':(exclude)scripts/ci/ios-test-products.mjs'
+          [[ "$(git hash-object scripts/ci/ios-test-products.mjs)" == "09aa0d9f7f41dc60cf1e010b84b3b80280283e90" ]]
+          printf 'IOS_RELEASE_DIAGNOSTIC workflow_sha=%s main_source_sha=%s\n' "$(git rev-parse HEAD)" "$EXPECTED_MAIN_SHA"
+          wrapper_dir="$(mktemp -d "$RUNNER_TEMP/orot-release-build.XXXXXX")"
+          cat >"$wrapper_dir/xcodebuild" <<'BASH'
+          #!/bin/bash
+          set -euo pipefail
+          if [[ "${1:-}" != build-for-testing ]]; then
+            exec /usr/bin/xcodebuild "$@"
+          fi
+          shift
+          flags=()
+          for argument in "$@"; do
+            [[ "$argument" == -quiet ]] || flags+=("$argument")
+          done
+          # Only change logging. Exec preserves the normal warning gate's process-group cancellation.
+          printf '%s\n' 'IOS_RELEASE_BUILD_TRACE_START'
+          exec /usr/bin/xcodebuild build-for-testing -showBuildTimingSummary "${flags[@]}"
+          BASH
+          chmod +x "$wrapper_dir/xcodebuild"
+          printf '%s\n' "$wrapper_dir" >>"$GITHUB_PATH"
+      - name: Disable and verify Spotlight
+        uses: ./.github/actions/ios-host-bootstrap
+      - name: Run the ordinary Release producer with live build output
+        uses: ./.github/actions/ios-test-products-build
+        with:
+          profile: core
+      - name: Preserve the Release timeline and resource samples
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ios-release-build-timeline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/ios-focus/*.log
+            artifacts/ios-focus/*.jsonl
+            artifacts/ios-simulator-cleanup.log
+          if-no-files-found: warn
+          retention-days: 7
