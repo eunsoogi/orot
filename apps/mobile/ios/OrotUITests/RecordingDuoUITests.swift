@@ -96,6 +96,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
     /// Exercises the saved-source route with real keyboard input while native window geometry changes.
     @MainActor
     func testRecordingReviewRetainsTranscriptDraftAndSelectionAcrossWindowReflow() throws {
+        try RecordingFixtureUITestConditions.verifyTranscriptEditorExterior()
         let fixture = "test-persistence-" + UUID().uuidString.lowercased()
         let app = XCUIApplication()
         let originalOrientation = XCUIDevice.shared.orientation
@@ -145,9 +146,9 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(selection.isSelected)
         // Finish the original draft before checking the production sidebar export route.
         let cancel = UITestConditions.element(app, "transcript-cancel-0")
-        FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input)
+        FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, useEditorExterior: true)
         cancel.tap()
-        RecordingFixtureUITestConditions.verifySavedTranscriptExport(app)
+        try RecordingFixtureUITestConditions.verifySavedTranscriptExport(app)
     }
 
     @MainActor
@@ -161,6 +162,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_TEST_UI_GEOMETRY", "YES",
             "-OROT_TEST_ROTATION_GEOMETRY_SESSION", rotationSession,
             "-OROT_TEST_REVIEW_EXPORT", "YES",
+            "-OROT_TEST_EXPORT_OBSERVATION", "YES",
         ]
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")

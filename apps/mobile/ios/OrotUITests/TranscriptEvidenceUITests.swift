@@ -10,7 +10,7 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
     @MainActor
     func testNativeReviewHistoryPlaybackAndDeleteConfirmation() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "transcript-evidence"]
+        app.launchArguments = ["-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "transcript-evidence", "-OROT_TEST_EXPORT_OBSERVATION", "YES"]
         addTeardownBlock { @MainActor in
             guard let source = self.ownedSource else { return }
             app.terminate()
@@ -61,12 +61,9 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         XCTAssertEqual(text(app, "transcript-review-0", upward: true), "수정됨 · 다시 확인 필요")
         XCTAssertTrue(text(app, "transcript-stale-artifacts", upward: true).contains("1개"))
         // The real share receives the corrected revision and cancellation preserves the selected source.
-        tap(app, "recording-export-transcript")
-        let dismissal = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "dismiss popup")).firstMatch
-        XCTAssertTrue(dismissal.waitForAppearance())
-        dismissal.swipeDown()
-        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dismissal)
-        XCTAssertEqual(UITestConditions.wait(for: [dismissed]), .completed)
+        try RecordingFixtureUITestConditions.dismissNativeTranscriptShare(app) {
+            tap(app, "recording-export-transcript")
+        }
         let shared = element(app, "transcript-evidence-shared-text")
         XCTAssertTrue(UITestConditions.text(shared).contains(correction))
         XCTAssertFalse(UITestConditions.text(shared).contains(original))

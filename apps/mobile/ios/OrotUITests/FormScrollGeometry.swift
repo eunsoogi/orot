@@ -169,6 +169,23 @@ struct FormScrollGeometry {
         return (x - viewport.minX) / viewport.width
     }
 
+    /// Keep a form drag outside the editor even when reflow leaves no visible side gutter.
+    func gestureOutsideEditor(_ editor: CGRect, target: CGRect?, towardTop: Bool, maximumScrollFraction: CGFloat) -> (start: CGVector, end: CGVector)? {
+        guard Self.valid(editor) else { return nil }
+        if !viewport.intersects(editor) {
+            return gesture(target: target, towardTop: towardTop, horizontalPosition: 0.5, maximumScrollFraction: maximumScrollFraction)
+        }
+        if let position = horizontalPosition(outside: editor) {
+            return gesture(target: target, towardTop: towardTop, horizontalPosition: position, maximumScrollFraction: maximumScrollFraction, verticalBounds: editor)
+        }
+        let bands = [
+            CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: editor.minY - viewport.minY),
+            CGRect(x: viewport.minX, y: editor.maxY, width: viewport.width, height: viewport.maxY - editor.maxY),
+        ]
+        guard let band = bands.filter({ Self.valid($0) && $0.height >= 44 }).max(by: { $0.height < $1.height }) else { return nil }
+        return gesture(target: target, towardTop: towardTop, horizontalPosition: 0.5, maximumScrollFraction: maximumScrollFraction, verticalBounds: band)
+    }
+
     func gesture(target: CGRect?, towardTop: Bool, horizontalPosition: CGFloat, maximumScrollFraction: CGFloat = 0.45, verticalBounds: CGRect? = nil) -> (start: CGVector, end: CGVector)? {
         guard horizontalPosition.isFinite, (0 ... 1).contains(horizontalPosition),
               maximumScrollFraction.isFinite, maximumScrollFraction > 0, maximumScrollFraction <= 0.7 else { return nil }

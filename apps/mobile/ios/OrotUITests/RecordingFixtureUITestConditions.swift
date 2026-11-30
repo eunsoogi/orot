@@ -96,8 +96,26 @@ enum RecordingFixtureUITestConditions {
         XCTAssertEqual(UITestConditions.wait(for: [state]), .completed)
     }
 
+    /// The post-rotation action uses a real form drag only when both endpoints fit outside the focused editor.
+    static func verifyTranscriptEditorExterior() throws {
+        let application = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let viewport = CGRect(x: 0, y: 48, width: 466, height: 326)
+        let geometry = try XCTUnwrap(FormScrollGeometry(application: application, scroll: viewport, keyboard: nil))
+        // A full-width editor has no side corridor, but this viewport has room below it.
+        let editor = CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: 150)
+        XCTAssertNil(geometry.horizontalPosition(outside: editor))
+        let footer = CGRect(x: 20, y: viewport.maxY, width: 120, height: 44)
+        let exterior = try XCTUnwrap(geometry.gestureOutsideEditor(editor, target: footer, towardTop: false, maximumScrollFraction: 0.45))
+        for point in [exterior.start, exterior.end] {
+            let absolute = CGPoint(x: point.dx + application.minX, y: point.dy + application.minY)
+            XCTAssertTrue(viewport.contains(absolute))
+            XCTAssertFalse(editor.contains(absolute))
+        }
+        XCTAssertNil(geometry.gestureOutsideEditor(viewport, target: footer, towardTop: false, maximumScrollFraction: 0.45))
+    }
+
     /// Export the saved correction through the actual review route and native share sheet.
-    static func verifySavedTranscriptExport(_ app: XCUIApplication) {
+    static func verifySavedTranscriptExport(_ app: XCUIApplication) throws {
         NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
         let status = UITestConditions.element(app, "encounter-status")
         let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
@@ -109,18 +127,13 @@ enum RecordingFixtureUITestConditions {
         let correction = "공유할 최신 합성 전사"
         guard FormUITestConditions.replace(input, with: correction, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: true) else { return }
         let save = UITestConditions.element(app, "transcript-save-0")
-        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input)
+        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, useEditorExterior: true)
         save.tap()
         UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
         NavigationPageActionUITestConditions.tap(app, id: "recording-export-menu", label: "녹음 내보내기")
         let choice = app.sheets.buttons["최신 전사 텍스트 내보내기"]
         XCTAssertTrue(choice.waitForAppearance() && choice.isHittable)
-        choice.tap()
-        let dismissal = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "dismiss popup")).firstMatch
-        XCTAssertTrue(dismissal.waitForAppearance())
-        dismissal.swipeDown()
-        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dismissal)
-        XCTAssertEqual(UITestConditions.wait(for: [dismissed]), .completed)
+        try dismissNativeTranscriptShare(app) { choice.tap() }
         UITestConditions.value(UITestConditions.element(app, "recording-export-status"), equals: "내보내기를 취소했어요.")
         UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
         XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-detail-title")), "합성 저장 녹음 제목")
@@ -129,6 +142,18 @@ enum RecordingFixtureUITestConditions {
         XCTAssertTrue(payload.contains(correction))
         XCTAssertFalse(payload.contains("합성약 5 mg을 논의했어요."))
         setReviewTools(app, open: false)
+    }
+
+    /// UIKit activity geometry identifies the real share surface and a safe backdrop on both fixture routes.
+    static func dismissNativeTranscriptShare(_ app: XCUIApplication, open: () -> Void) throws {
+        let marker = UITestConditions.element(app, "navigation-test-observation")
+        let session = try ExportDismissalGeometry.session(snapshot: UITestConditions.text(marker), nowMs: Date().timeIntervalSince1970 * 1000)
+        open()
+        let point = try ExportDismissalGeometryRegression.observe(marker) { snapshot, now in
+            try ExportDismissalGeometry.point(snapshot: snapshot, session: session, applicationFrame: app.frame, nowMs: now)
+        }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
+        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session)
     }
 
     /// Start only the stock analysis action, whether the route exposes it directly or in its shared menu.

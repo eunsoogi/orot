@@ -10,14 +10,14 @@ enum FormUITestConditions {
 
     /// AX can mark a keyboard-covered control hittable; require measured viewport containment before a tap.
     @discardableResult
-    static func reveal(_ target: XCUIElement, in app: XCUIApplication, scrollID: String, towardTop: Bool = false, horizontalPosition: CGFloat = 0.5, requireHittable: Bool = true, maximumScrollFraction: CGFloat = 0.45, avoiding: XCUIElement? = nil, keyboardMayBeVisible: Bool = true, observeFocusGesture: ((String, CGRect?) -> Void)? = nil, scrollObservation: FormScrollObservation? = nil) -> CGRect? {
+    static func reveal(_ target: XCUIElement, in app: XCUIApplication, scrollID: String, towardTop: Bool = false, horizontalPosition: CGFloat = 0.5, requireHittable: Bool = true, maximumScrollFraction: CGFloat = 0.45, avoiding: XCUIElement? = nil, keyboardMayBeVisible: Bool = true, useEditorExterior: Bool = false, observeFocusGesture: ((String, CGRect?) -> Void)? = nil, scrollObservation: FormScrollObservation? = nil) -> CGRect? {
         let scroll = UITestConditions.element(app, scrollID)
-        return reveal(target, in: app, scroll: scroll, towardTop: towardTop, horizontalPosition: horizontalPosition, requireHittable: requireHittable, maximumScrollFraction: maximumScrollFraction, avoiding: avoiding, keyboardMayBeVisible: keyboardMayBeVisible, observeFocusGesture: observeFocusGesture, scrollObservation: scrollObservation)
+        return reveal(target, in: app, scroll: scroll, towardTop: towardTop, horizontalPosition: horizontalPosition, requireHittable: requireHittable, maximumScrollFraction: maximumScrollFraction, avoiding: avoiding, keyboardMayBeVisible: keyboardMayBeVisible, useEditorExterior: useEditorExterior, observeFocusGesture: observeFocusGesture, scrollObservation: scrollObservation)
     }
 
     /// Nested footer content has a smaller native ScrollView than its tagged outer container. Callers can supply that observed viewport without changing existing tagged-scroll callers.
     @discardableResult
-    static func reveal(_ target: XCUIElement, in app: XCUIApplication, scroll: XCUIElement, towardTop: Bool = false, horizontalPosition: CGFloat = 0.5, requireHittable: Bool = true, maximumScrollFraction: CGFloat = 0.45, focusedKeyboardFrame: CGRect? = nil, focusedViewport: CGRect? = nil, avoidTarget: Bool = false, referenceSize: CGSize? = nil, avoiding: XCUIElement? = nil, keyboardMayBeVisible: Bool = true, observeFocusGesture: ((String, CGRect?) -> Void)? = nil, stopAfterFirstFocusDrag: Bool = false, observeFirstDrag: ((CGRect, CGRect, CGRect?, [CGRect], CGVector, CGVector) -> Void)? = nil, scrollObservation: FormScrollObservation? = nil, windowResolver: (() -> XCUIElement?)? = nil, readingEdgeBottom: Bool? = nil, observeReadingEdge: ((FormScrollGeometry.ReadingObservation) -> Void)? = nil) -> CGRect? {
+    static func reveal(_ target: XCUIElement, in app: XCUIApplication, scroll: XCUIElement, towardTop: Bool = false, horizontalPosition: CGFloat = 0.5, requireHittable: Bool = true, maximumScrollFraction: CGFloat = 0.45, focusedKeyboardFrame: CGRect? = nil, focusedViewport: CGRect? = nil, avoidTarget: Bool = false, referenceSize: CGSize? = nil, avoiding: XCUIElement? = nil, keyboardMayBeVisible: Bool = true, useEditorExterior: Bool = false, observeFocusGesture: ((String, CGRect?) -> Void)? = nil, stopAfterFirstFocusDrag: Bool = false, observeFirstDrag: ((CGRect, CGRect, CGRect?, [CGRect], CGVector, CGVector) -> Void)? = nil, scrollObservation: FormScrollObservation? = nil, windowResolver: (() -> XCUIElement?)? = nil, readingEdgeBottom: Bool? = nil, observeReadingEdge: ((FormScrollGeometry.ReadingObservation) -> Void)? = nil) -> CGRect? {
         XCTAssertTrue(UITestConditions.exists(scroll))
         var lastObservation = ""
         // Observe the last scroll too; otherwise a control revealed by the final allowed gesture is reported missing.
@@ -62,8 +62,10 @@ enum FormUITestConditions {
             } else {
                 position = avoidTarget || focusedKeyboardFrame != nil ? projectedFrame.flatMap { geometry.horizontalPosition(outside: $0) } : horizontalPosition
             }
-            let proposed = { position.flatMap { geometry.gesture(target: projectedFrame, towardTop: towardTop, horizontalPosition: $0, maximumScrollFraction: maximumScrollFraction, verticalBounds: excludedFrame) } }
-            guard let gesture = proposed() else { XCTFail("The form gesture has invalid coordinates"); return nil }
+            let proposed = excludedFrame.flatMap { editor in
+                useEditorExterior ? geometry.gestureOutsideEditor(editor, target: projectedFrame, towardTop: towardTop, maximumScrollFraction: maximumScrollFraction) : nil
+            } ?? position.flatMap { geometry.gesture(target: projectedFrame, towardTop: towardTop, horizontalPosition: $0, maximumScrollFraction: maximumScrollFraction, verticalBounds: excludedFrame) }
+            guard let gesture = proposed else { XCTFail("The form gesture has invalid coordinates: \(lastObservation)"); return nil }
             let gestureReference = (projectedFrame, geometry.viewport)
             // Anchor to the observed application window, so XCTest cannot re-resolve a disappearing scroller as the coordinate origin.
             let origin = window.coordinate(withNormalizedOffset: .zero)

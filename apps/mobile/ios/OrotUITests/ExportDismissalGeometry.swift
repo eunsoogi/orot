@@ -55,20 +55,9 @@ enum ExportDismissalGeometry {
     static func point(snapshot text: String, session: Session, applicationFrame: CGRect, nowMs: Double,
                       preferredFrame: CGRect? = nil) throws -> CGVector
     {
-        let snapshot = try decode(text)
-        guard snapshot.observerID == session.observerID, snapshot.atMs >= session.atMs else { throw Failure.session }
-        try fresh(snapshot, nowMs: nowMs)
-        guard snapshot.presentations.count == 1, let presentation = snapshot.presentations.first,
-              presentation.controllerID.hasPrefix("activity-"), presentation.hasPresenter,
-              !presentation.beingPresented, !presentation.beingDismissed else { throw Failure.unready }
-        let window = presentation.windowBounds.value
+        let presentation = try current(snapshot: text, session: session, applicationFrame: applicationFrame, nowMs: nowMs)
         let safeArea = presentation.windowSafeArea.value
         let sheet = presentation.presentedViewInWindow.value
-        let container = presentation.containerInWindow.value
-        // These observations are in window points. Fail instead of assuming a mapping for another window/orientation.
-        guard [window, safeArea, sheet, container, applicationFrame].allSatisfy(valid),
-              agrees(window, applicationFrame), agrees(window, container),
-              window.contains(safeArea), window.contains(sheet) else { throw Failure.geometry }
         let safe = safeArea.insetBy(dx: clearance, dy: clearance)
         let blocked = sheet.insetBy(dx: -clearance, dy: -clearance)
         guard valid(safe) else { throw Failure.noBackdrop }
@@ -91,6 +80,42 @@ enum ExportDismissalGeometry {
         guard safe.contains(hit), !blocked.intersects(hit) else { throw Failure.noBackdrop }
         // UIKit/XCTest can advance after this sample. The original cancellation/cleanup assertions still prove the result.
         return CGVector(dx: region.midX - applicationFrame.minX, dy: region.midY - applicationFrame.minY)
+    }
+
+    /// Keep presentation identity and geometry checks independent of UIKit's AX dismissal proxy.
+    static func controller(snapshot text: String, session: Session, applicationFrame: CGRect, nowMs: Double) throws -> String {
+        try current(snapshot: text, session: session, applicationFrame: applicationFrame, nowMs: nowMs).controllerID
+    }
+
+    static func presentedFrame(snapshot text: String, session: Session, applicationFrame: CGRect, nowMs: Double) throws -> CGRect {
+        try current(snapshot: text, session: session, applicationFrame: applicationFrame, nowMs: nowMs).presentedViewInWindow.value
+    }
+
+    static func isDismissed(snapshot text: String, session: Session, nowMs: Double) throws -> Bool {
+        try boundSnapshot(text, session: session, nowMs: nowMs).presentations.isEmpty
+    }
+
+    private static func boundSnapshot(_ text: String, session: Session, nowMs: Double) throws -> Snapshot {
+        let snapshot = try decode(text)
+        guard snapshot.observerID == session.observerID, snapshot.atMs >= session.atMs else { throw Failure.session }
+        try fresh(snapshot, nowMs: nowMs)
+        return snapshot
+    }
+
+    private static func current(snapshot text: String, session: Session, applicationFrame: CGRect, nowMs: Double) throws -> Presentation {
+        let snapshot = try boundSnapshot(text, session: session, nowMs: nowMs)
+        guard snapshot.presentations.count == 1, let presentation = snapshot.presentations.first,
+              presentation.controllerID.hasPrefix("activity-"), presentation.hasPresenter,
+              !presentation.beingPresented, !presentation.beingDismissed else { throw Failure.unready }
+        let window = presentation.windowBounds.value
+        let safeArea = presentation.windowSafeArea.value
+        let sheet = presentation.presentedViewInWindow.value
+        let container = presentation.containerInWindow.value
+        // These observations are in window points. Fail instead of assuming a mapping for another window/orientation.
+        guard [window, safeArea, sheet, container, applicationFrame].allSatisfy(valid),
+              agrees(window, applicationFrame), agrees(window, container),
+              window.contains(safeArea), window.contains(sheet) else { throw Failure.geometry }
+        return presentation
     }
 
     private static func decode(_ text: String) throws -> Snapshot {
