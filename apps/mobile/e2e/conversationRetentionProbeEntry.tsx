@@ -26,6 +26,7 @@ import { createNavigationController } from '../src/navigation/navigationControll
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
 import type { ConversationSender } from '../src/ragConversation/conversationSessionTypes';
 import { conversationRetentionTimestampClock } from './conversationRetentionTimestampClock';
+import { ContinuousRetentionProbeStatus } from './ContinuousRetentionProbeStatus';
 
 const settings =
   NativeModules.SettingsManager?.settings ??
@@ -168,7 +169,11 @@ function Probe() {
                 />
               </View>
             </View>
-            <Text testID="retention-probe-status">{status}</Text>
+            {continuousEntry ? (
+              <ContinuousRetentionProbeStatus status={status} />
+            ) : (
+              <Text testID="retention-probe-status">{status}</Text>
+            )}
           </SafeAreaView>
           {otherTab ? (
             <Text testID="retention-probe-other-tab">Other test tab</Text>

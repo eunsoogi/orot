@@ -8,22 +8,27 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
     func testContinuousEntryRestoresChoiceBoundaryAfterRestart() throws {
         let app = XCUIApplication()
         let launchArguments = ["-OROT_TEST_SCENARIO", "conversation-retention", "-OROT_TEST_CONTINUOUS_RETENTION", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launchArguments = launchArguments + ["-OROT_TEST_RETENTION_CLOCK", "send"]
+        let observeTimestamps = ProcessInfo.processInfo.environment["OROT_TEST_RETENTION_BASELINE"] != "YES"
+        app.launchArguments = launchArguments + (observeTimestamps ? ["-OROT_TEST_RETENTION_CLOCK", "send"] : [])
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         guard send(app) else { return }
         app.buttons["retention-probe-release"].tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic committed response"]))
         observe(app, "dispatches:1 completions:1 previews:0")
-        try assertTimestampAgesWithoutMovingTranscript(in: app)
+        if observeTimestamps {
+            try assertTimestampAgesWithoutMovingTranscript(in: app)
+        }
         app.terminate()
-        app.launchArguments = launchArguments + ["-OROT_TEST_RETENTION_CLOCK", "restore"]
+        app.launchArguments = launchArguments + (observeTimestamps ? ["-OROT_TEST_RETENTION_CLOCK", "restore"] : [])
         app.launch()
         // Match the semantic answer container, not its equally labelled nested text span.
         let restored = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "rag-conversation-answer-body", "Synthetic committed response")).firstMatch
         XCTAssertTrue(UITestConditions.exists(restored), "The current entry must restore without manual session selection")
         // At the assistant's exact 24-hour boundary, each bubble must retain its own original local date.
-        try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "Jan 3, 2035", phase: "restored")
+        if observeTimestamps {
+            try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "Jan 3, 2035", phase: "restored")
+        }
         let divider = UITestConditions.element(app, "conversation-choices-divider")
         let choices = UITestConditions.element(app, "conversation-quick-choices")
         let history = UITestConditions.element(app, "rag-conversation-history")
@@ -85,7 +90,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let aged = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             receipt.exists && receipt.label.contains("Jan 2, 2035")
         }, object: nil)
-        // Wait on the existing shared minute tick. The fixture changes the wall clock only.
+        // Wait on the existing shared minute tick. Only the selected messages receive the advanced display time.
         XCTAssertEqual(UITestConditions.wait(for: [aged]), .completed)
         XCTAssertEqual(question.frame.minY - history.frame.minY, originalQuestionY, accuracy: 1)
         XCTAssertEqual(answer.frame.minY - history.frame.minY, originalAnswerY, accuracy: 1)
@@ -157,12 +162,30 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
     }
 
     private func send(_ app: XCUIApplication, question: String = "Synthetic retention question", waitForPartial: Bool = true) -> Bool {
+        let status = app.staticTexts["retention-probe-status"]
+        let owner = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.state == .notRunning || (status.exists && (status.label.contains("composer:ready") || status.label.contains("composer:unavailable")))
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [owner]), .completed)
+        guard status.exists, status.label.contains("composer:ready") else {
+            XCTFail("The continuous fixture did not restore a composer owner")
+            return false
+        }
         let input = UITestConditions.element(app, "rag-conversation-input")
         XCTAssertTrue(UITestConditions.exists(input) && input.isHittable)
         input.tap()
+        // A focused editor may still be moving while the native keyboard is appearing.
+        ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
         input.typeText(question)
-        XCTAssertEqual(input.value as? String, question)
-        app.buttons["rag-conversation-send"].tap()
+        let send = app.buttons.matching(identifier: "rag-conversation-send").firstMatch
+        guard input.value as? String == question, send.exists, send.isEnabled, send.isHittable,
+              send.frame.width >= 44, send.frame.height >= 44,
+              send.frame.maxY <= app.keyboards.firstMatch.frame.minY + 1
+        else {
+            XCTFail("The entered draft did not expose a reachable, enabled Send action. \(app.debugDescription)")
+            return false
+        }
+        send.tap()
         if waitForPartial {
             let partial = app.staticTexts["Synthetic partial response"]
             let error = UITestConditions.element(app, "rag-conversation-error")
@@ -179,6 +202,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
                 return false
             }
             XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic partial response"]))
+            let stop = app.buttons.matching(identifier: "rag-conversation-cancel").firstMatch
+            XCTAssertTrue(stop.exists && stop.isEnabled, "The real composer must expose an active response")
         }
         return true
     }
