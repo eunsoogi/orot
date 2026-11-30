@@ -10,6 +10,10 @@ class RecordsSnapshotSurface: RCTView {
 
     @objc var onRecordsCoverage: RCTDirectEventBlock? {
         didSet {
+            if let retiredWindowGeneration {
+                publishDetached(retiredWindowGeneration)
+                return
+            }
             publishBound()
             publishCoveredGeneration()
         }
@@ -19,6 +23,10 @@ class RecordsSnapshotSurface: RCTView {
         didSet { setNeedsLayout() }
     }
 
+    /// A retained protected view may not paint in any window after its first detach.
+    @objc var retireOnWindowRebind = false
+
+    private var retiredWindowGeneration: Int?
     private weak var shield: RecordsSnapshotShield?
     private weak var attachedWindow: UIWindow?
     private var activeObserver: NSObjectProtocol?
@@ -28,17 +36,22 @@ class RecordsSnapshotSurface: RCTView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         stopObserving()
-        if attachedWindow !== window {
+        if attachedWindow !== window || (retireOnWindowRebind && window == nil && boundGeneration != nil) {
             shield?.ownerDetached(self)
             if let boundGeneration {
-                onRecordsCoverage?(["kind": "detached", "generation": boundGeneration])
+                if retireOnWindowRebind {
+                    retiredWindowGeneration = boundGeneration
+                    isHidden = true
+                    accessibilityElementsHidden = true
+                }
+                publishDetached(boundGeneration)
             }
             shield = nil
             attachedWindow = nil
             lastCoverage = nil
             boundGeneration = nil
         }
-        guard let scene = window?.windowScene else {
+        guard retiredWindowGeneration == nil, let scene = window?.windowScene else {
             isHidden = true
             return
         }
@@ -74,7 +87,7 @@ class RecordsSnapshotSurface: RCTView {
     }
 
     private func attachIfCurrent() {
-        guard shield == nil else { return }
+        guard retiredWindowGeneration == nil, shield == nil else { return }
         guard let window, let scene = window.windowScene,
               let delegate = scene.delegate as? SceneDelegate,
               delegate.window === window
@@ -107,6 +120,10 @@ class RecordsSnapshotSurface: RCTView {
         if let generation = shield?.coveredGeneration(for: self) {
             publish(generation, local: shield?.mayPresentLocalCover(for: self) == true)
         }
+    }
+
+    private func publishDetached(_ generation: Int) {
+        onRecordsCoverage?(["kind": "detached", "generation": generation])
     }
 
     private func publishBound() {
