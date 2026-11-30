@@ -15,6 +15,6 @@ export function ContinuousRetentionProbeStatus({ status }: { status: string }) {
     !conversationComposerDisabled(active);
   const composer = failed ? 'unavailable' : ready ? 'ready' : 'waiting';
   return (
-    <Text testID="retention-probe-status">{`${status} composer:${composer}`}</Text>
+    <Text testID="retention-probe-status">{`${status} composer:${composer} owner:${active?.id ?? 'none'}`}</Text>
   );
 }

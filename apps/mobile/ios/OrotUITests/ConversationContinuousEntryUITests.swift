@@ -12,7 +12,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         app.launchArguments = launchArguments + (observeTimestamps ? ["-OROT_TEST_RETENTION_CLOCK", "send"] : [])
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        guard send(app) else { return }
+        guard try send(app, closeKeyboardForTimestamp: observeTimestamps) else { return }
         app.buttons["retention-probe-release"].tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic committed response"]))
         observe(app, "dispatches:1 completions:1 previews:0")
@@ -49,7 +49,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         screenshot.name = "continuous-restored-choice-boundary"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        guard send(app, question: "Synthetic new turn") else { return }
+        guard try send(app, question: "Synthetic new turn") else { return }
         let input = UITestConditions.element(app, "rag-conversation-input")
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
         // A preview can precede the native keyboard/layout animation's final hit-test frame.
@@ -161,7 +161,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [expectation]), .completed, label.debugDescription)
     }
 
-    private func send(_ app: XCUIApplication, question: String = "Synthetic retention question", waitForPartial: Bool = true) -> Bool {
+    private func composerOwner(in app: XCUIApplication) -> String? {
         let status = app.staticTexts["retention-probe-status"]
         let owner = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .notRunning || (status.exists && (status.label.contains("composer:ready") || status.label.contains("composer:unavailable")))
@@ -169,42 +169,82 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [owner]), .completed)
         guard status.exists, status.label.contains("composer:ready") else {
             XCTFail("The continuous fixture did not restore a composer owner")
-            return false
+            return nil
         }
+        return status.label.split(separator: " ").first { $0.hasPrefix("owner:") }.map(String.init)
+    }
+
+    /// The stock History action dismisses the keyboard while preserving the draft in its owner.
+    private func returnFromHistory(in app: XCUIApplication) throws {
+        let history = app.buttons.matching(identifier: "conversation-composer-history").firstMatch
+        let keyboard = app.keyboards.firstMatch
+        let actionReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            history.exists && history.isEnabled && history.isHittable && app.frame.contains(history.frame) &&
+                (!keyboard.exists || history.frame.maxY <= keyboard.frame.minY + 1)
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [actionReady]), .completed)
+        history.tap()
+        let page = UITestConditions.element(app, "conversation-history-screen")
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in page.exists && !keyboard.exists }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !page.exists && !keyboard.exists }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [returned]), .completed)
+    }
+
+    private func send(_ app: XCUIApplication, question: String = "Synthetic retention question", closeKeyboardForTimestamp: Bool = false) throws -> Bool {
+        guard let originalOwner = composerOwner(in: app) else { return false }
         let input = UITestConditions.element(app, "rag-conversation-input")
         XCTAssertTrue(UITestConditions.exists(input) && input.isHittable)
         input.tap()
         // A focused editor may still be moving while the native keyboard is appearing.
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
         input.typeText(question)
+        if closeKeyboardForTimestamp {
+            guard input.value as? String == question else {
+                XCTFail("The draft was missing before opening History")
+                return false
+            }
+            try returnFromHistory(in: app)
+            guard composerOwner(in: app) == originalOwner else {
+                XCTFail("Returning from History changed the owner of the entered draft")
+                return false
+            }
+        }
         let send = app.buttons.matching(identifier: "rag-conversation-send").firstMatch
-        guard input.value as? String == question, send.exists, send.isEnabled, send.isHittable,
-              send.frame.width >= 44, send.frame.height >= 44,
-              send.frame.maxY <= app.keyboards.firstMatch.frame.minY + 1
+        guard input.value as? String == question, send.exists else {
+            XCTFail("The entered draft or native Send action was missing")
+            return false
+        }
+        let sendFrame = send.frame
+        let enabled = send.isEnabled, hittable = send.isHittable
+        let keyboard = app.keyboards.firstMatch
+        let keyboardFrame = keyboard.exists ? keyboard.frame : nil
+        let keyboardReady = closeKeyboardForTimestamp ? keyboardFrame == nil : keyboardFrame.map { sendFrame.maxY <= $0.minY + 1 } == true
+        guard enabled, hittable, sendFrame.width >= 44, sendFrame.height >= 44,
+              app.frame.contains(sendFrame), keyboardReady
         else {
-            XCTFail("The entered draft did not expose a reachable, enabled Send action. \(app.debugDescription)")
+            XCTFail("Send enabled=\(enabled) hittable=\(hittable) frame=\(sendFrame) keyboard=\(String(describing: keyboardFrame)). \(app.debugDescription)")
             return false
         }
         send.tap()
-        if waitForPartial {
-            let partial = app.staticTexts["Synthetic partial response"]
-            let error = UITestConditions.element(app, "rag-conversation-error")
-            // A terminal error prevents a preview from appearing for this request.
-            let outcome = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in partial.exists || error.exists || app.state == .notRunning }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [outcome]), .completed)
-            guard app.state != .notRunning else {
-                XCTFail("Application terminated before the synthetic preview")
-                return false
-            }
-            guard !error.exists else {
-                let status = app.staticTexts["retention-probe-status"]
-                XCTFail("Synthetic request failed before preview; \(status.exists ? status.label : "stage unavailable")")
-                return false
-            }
-            XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic partial response"]))
-            let stop = app.buttons.matching(identifier: "rag-conversation-cancel").firstMatch
-            XCTAssertTrue(stop.exists && stop.isEnabled, "The real composer must expose an active response")
+        let partial = app.staticTexts["Synthetic partial response"]
+        let error = UITestConditions.element(app, "rag-conversation-error")
+        // A terminal error prevents a preview from appearing for this request.
+        let outcome = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in partial.exists || error.exists || app.state == .notRunning }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [outcome]), .completed)
+        guard app.state != .notRunning else {
+            XCTFail("Application terminated before the synthetic preview")
+            return false
         }
+        guard !error.exists else {
+            let status = app.staticTexts["retention-probe-status"]
+            XCTFail("Synthetic request failed before preview; \(status.exists ? status.label : "stage unavailable")")
+            return false
+        }
+        XCTAssertTrue(UITestConditions.exists(partial))
+        let stop = app.buttons.matching(identifier: "rag-conversation-cancel").firstMatch
+        XCTAssertTrue(stop.exists && stop.isEnabled, "The real composer must expose an active response")
         return true
     }
 }
