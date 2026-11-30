@@ -52,17 +52,15 @@ export async function openReportCalendarCandidate(
   let handedOff = false;
   try {
     snapshot = await read(binding.fromInclusive, binding.toExclusive, signal);
-    if (
-      (await revision(snapshot)) === binding.revision &&
-      !signal?.aborted &&
-      snapshot.isCurrent()
-    ) {
+    const observedRevision = await revision(snapshot);
+    // A retired lease cannot prove either an unchanged or a changed digest.
+    if (signal?.aborted || !snapshot.isCurrent())
+      return { status: 'unavailable' as const };
+    if (observedRevision === binding.revision) {
       handedOff = true;
       return { status: 'ready' as const, snapshot };
     }
-    return {
-      status: signal?.aborted ? ('unavailable' as const) : ('invalid' as const),
-    };
+    return { status: 'invalid' as const };
   } catch (error) {
     return {
       status:
