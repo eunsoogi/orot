@@ -1,7 +1,7 @@
 import CoreFoundation
 import XCTest
 
-/// Records only geometry and state after the original Send assertion has already failed.
+/// Correlates native dock geometry and accessibility evidence in the Conversation fixture.
 @MainActor
 enum ConversationHitUITestObservation {
     private static var dockGenerations: [String: String] = [:]
@@ -46,10 +46,18 @@ enum ConversationHitUITestObservation {
     }
 
     /// Each named slot captures one native geometry sample; unavailable or transitional data cannot pass.
-    static func assertDockGeometry(_ app: XCUIApplication, phase: String, session: String, testCase: XCTestCase) {
+    @discardableResult
+    static func assertDockGeometry(_ app: XCUIApplication, phase: String, session: String, testCase: XCTestCase) -> [String: Any]? {
+        let marker = UITestConditions.element(app, "navigation-test-observation")
+        let registered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            marker.exists && UITestConditions.text(marker).contains("\"observerID\"")
+        }, object: nil)
+        guard XCTWaiter.wait(for: [registered], timeout: 12) == .completed else {
+            XCTFail("Navigation owner must register before requesting dock geometry.")
+            return nil
+        }
         let notification = CFNotificationName("com.orot.tests.conversation-hit.\(session).\(phase)" as CFString)
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), notification, nil, nil, true)
-        let marker = UITestConditions.element(app, "navigation-test-observation")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard marker.exists, let data = UITestConditions.text(marker).data(using: .utf8),
                   let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -58,7 +66,7 @@ enum ConversationHitUITestObservation {
             else { return false }
             return slots[phase] != nil
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 12), .completed)
         let snapshot = NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "conversation-dock-\(phase)")
         let hit = snapshot?["conversationHit"] as? [String: Any]
         let slots = hit?["dockSlots"] as? [String: Any]
@@ -78,7 +86,96 @@ enum ConversationHitUITestObservation {
             }
         }
         XCTAssertEqual(sample?["status"] as? String, "available", "Dock sample: \(String(describing: sample))")
+        return sample
     }
+
+    static func require(_ description: String, _ condition: @escaping () -> Bool) throws {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 12) == .completed else {
+            XCTFail(description)
+            throw ObservationError.conditionUnsatisfied
+        }
+    }
+
+    /// Seed through the normal Send path and identify the completed answer before exercising focus transitions.
+    static func exerciseDuoKeyboard(_ app: XCUIApplication, session: String, testCase: XCTestCase) throws {
+        let input = UITestConditions.element(app, "rag-conversation-input")
+        let send = app.buttons["rag-conversation-send"].firstMatch
+        let stop = app.buttons["rag-conversation-cancel"].firstMatch
+        let keyboard = app.keyboards.firstMatch
+        let history = UITestConditions.element(app, "rag-conversation-history")
+        let answer = UITestConditions.element(app, "rag-conversation-answer-body")
+        let citation = app.buttons["rag-conversation-message-2-citation-0"].firstMatch
+        try require("Seed input must be reachable") { input.exists && input.isHittable }
+        input.tap()
+        input.typeText("a")
+        try require("Synthetic question is ready to send") { send.exists && send.isEnabled && send.isHittable }
+        send.tap()
+        try require("Synthetic answer must commit before focus changes") { answer.exists && citation.exists }
+        let dismiss = history.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        if keyboard.exists {
+            dismiss.tap()
+        }
+        try require("Seed keyboard has dismissed") { !keyboard.exists }
+        input.tap()
+        input.typeText("pending")
+        try require("The full draft and software keyboard are present") {
+            (input.value as? String)?.lowercased() == "pending" && keyboard.exists && keyboard.isHittable
+        }
+
+        try assertVisible(answer, in: app, phase: "first-open", testCase: testCase)
+        try assertVisible(citation, in: app, phase: "first-open-tail", testCase: testCase)
+        let first = assertDockGeometry(app, phase: "send-ready", session: session, testCase: testCase)
+        let baseline = try XCTUnwrap((first?["dismissal"] as? [String: Any])?["baselineHideCount"] as? Int)
+
+        // The opt-in native trace refocuses the owned input at its first measured retreat.
+        dismiss.tap()
+        let reopened = assertDockGeometry(app, phase: "reopen-ready", session: session, testCase: testCase)
+        let dismissal = try XCTUnwrap(reopened?["dismissal"] as? [String: Any])
+        XCTAssertEqual(dismissal["baselineHideCount"] as? Int, baseline)
+        let observedHides = try XCTUnwrap(dismissal["hideCount"] as? Int)
+        XCTAssertGreaterThan(observedHides, baseline, "The transcript tap must start a new local dismissal.")
+        XCTAssertEqual(dismissal["focusAccepted"] as? Bool, true)
+        XCTAssertEqual(dismissal["status"] as? String, "reversed", "Expected an in-flight reversal: \(dismissal)")
+        try assertVisible(answer, in: app, phase: "reopen", testCase: testCase)
+        try assertVisible(citation, in: app, phase: "reopen-tail", testCase: testCase)
+        XCTAssertEqual((input.value as? String)?.lowercased(), "pending")
+        try require("Send remains reachable after reopening") { send.exists && send.isEnabled && send.isHittable }
+        send.tap()
+        try require("Stop is reachable during the synthetic pending turn") { stop.exists && stop.isEnabled && stop.isHittable }
+        assertDockGeometry(app, phase: "cancel-ready", session: session, testCase: testCase)
+        stop.tap()
+        try require("Send returns after stopping") { send.exists && send.isHittable }
+    }
+
+    /// Compare the actual answer or tail with the owned scroll frame after subtracting foreground surfaces.
+    static func assertVisible(_ target: XCUIElement, in app: XCUIApplication, phase: String, testCase: XCTestCase) throws {
+        let history = UITestConditions.element(app, "rag-conversation-history")
+        let keyboard = app.keyboards.firstMatch
+        try require("Transcript target and its required keyboard must be present: \(phase)") {
+            history.exists && target.exists && keyboard.exists && keyboard.isHittable
+        }
+        let window = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: history, target: target))
+        let overlays = window.descendants(matching: .any).matching(identifier: "conversation-floating-composer-overlay")
+        XCTAssertEqual(overlays.count, 1)
+        let overlay = overlays.firstMatch
+        let targetFrame = target.frame
+        let scrollFrame = history.frame.intersection(window.frame)
+        let keyboardFrame = keyboard.exists ? keyboard.frame : nil
+        let overlayFrame = overlay.frame
+        XCTAssertTrue(FormScrollGeometry.valid(targetFrame) && FormScrollGeometry.valid(overlayFrame))
+        let occlusions = [Optional(overlayFrame), keyboardFrame].compactMap(\.self)
+        let viewport = FormScrollGeometry.unobstructedScrollFrame(scrollFrame, target: targetFrame, controls: occlusions)
+        let visible = targetFrame.intersection(viewport)
+        let attachment = XCTAttachment(string: "target=\(targetFrame) visible=\(visible) viewport=\(viewport) scroll=\(scrollFrame) overlay=\(overlayFrame) keyboard=\(String(describing: keyboardFrame))")
+        attachment.name = "conversation-transcript-\(phase)"
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
+        XCTAssertTrue(target.isHittable)
+        XCTAssertTrue(viewport.insetBy(dx: -1, dy: -1).contains(targetFrame), "The final message or action is clipped: \(visible) of \(targetFrame)")
+    }
+
+    private enum ObservationError: Error { case conditionUnsatisfied }
 
     static func capture(_ app: XCUIApplication, send: XCUIElement, initial: Initial, session: String, testCase: XCTestCase) {
         let request = Date().timeIntervalSince1970 * 1000

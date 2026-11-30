@@ -2,30 +2,20 @@ import XCTest
 
 /// Exercises the fixed dock against the real keyboard using the synthetic conversation sender.
 final class ConversationComposerDockUITests: OrotFailFastTestCase {
-    /// Verifies the available Duo layout with the software keyboard and live Send and Stop actions.
+    /// Verifies the seeded transcript and live Send and Stop actions against the real Duo keyboard.
     @MainActor
-    func testDuoComposerAndActionsRemainReachable() {
+    func testDuoComposerAndActionsRemainReachable() throws {
         let app = XCUIApplication()
-        let observationSession = UUID().uuidString
-        app.launchArguments = ["-OROT_TEST_SCENARIO", "conversation-visual", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_CONVERSATION_HIT_OBSERVATION", observationSession, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        let session = UUID().uuidString
+        app.launchArguments = ["-OROT_TEST_SCENARIO", "conversation-visual", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_CONVERSATION_HIT_OBSERVATION", session, "-OROT_TEST_CONVERSATION_KEYBOARD_TRACE", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        let input = UITestConditions.element(app, "rag-conversation-input")
+        try ConversationHitUITestObservation.require("Composer is ready") {
+            UITestConditions.element(app, "rag-conversation-composer-field").exists &&
+                UITestConditions.element(app, "rag-conversation-composer-glass").exists
+        }
         assertComposerGlassMatchesField(in: app)
-        let send = app.buttons.matching(identifier: "rag-conversation-send").firstMatch
-        XCTAssertTrue(UITestConditions.exists(input) && input.isHittable)
-        input.tap()
-        input.typeText("pending")
-        XCTAssertEqual(input.value as? String, "pending")
-        ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
-        ConversationHitUITestObservation.assertDockGeometry(app, phase: "send-ready", session: observationSession, testCase: self)
-        XCTAssertTrue(send.isHittable, "Check geometry before relying on the Send hit target.")
-        send.tap()
-        let cancel = app.buttons.matching(identifier: "rag-conversation-cancel").firstMatch
-        XCTAssertTrue(UITestConditions.exists(cancel) && cancel.isHittable)
-        ConversationHitUITestObservation.assertDockGeometry(app, phase: "cancel-ready", session: observationSession, testCase: self)
-        cancel.tap()
-        XCTAssertTrue(UITestConditions.exists(send) && send.isHittable)
+        try ConversationHitUITestObservation.exerciseDuoKeyboard(app, session: session, testCase: self)
     }
 
     /// Checks failure recovery from a fresh conversation without relying on a prior scroll position.

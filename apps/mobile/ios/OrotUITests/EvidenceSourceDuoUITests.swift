@@ -42,6 +42,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertTrue(citation.exists && citation.isHittable)
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["rag-conversation-screen"], name: "conversation-source-return-boundary", testCase: self, navigationID: "navigation-tab-conversation")
+        try verifyKeyboardAfterRootTabReturn(app)
     }
 
     @MainActor
@@ -97,6 +98,34 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertTrue(UITestConditions.exists(citation), app.debugDescription)
+    }
+
+    /// Use real root tabs and the existing committed synthetic answer with the user's unsent draft.
+    @MainActor
+    private func verifyKeyboardAfterRootTabReturn(_ app: XCUIApplication) throws {
+        let input = node(app, "rag-conversation-input")
+        let answer = node(app, "rag-conversation-answer-body")
+        let keyboard = app.keyboards.firstMatch
+        let send = app.buttons["rag-conversation-send"].firstMatch
+        try ConversationHitUITestObservation.require("Composer is reachable after source return") { input.exists && input.isHittable }
+        input.tap()
+        input.typeText("draft")
+        try ConversationHitUITestObservation.require("Root draft is ready") {
+            (input.value as? String)?.lowercased() == "draft" && send.exists
+        }
+        try ConversationHitUITestObservation.assertVisible(answer, in: app, phase: "before-tab-switch", testCase: self)
+
+        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        try ConversationHitUITestObservation.require("Leaving Conversation dismisses its keyboard") { !keyboard.exists }
+        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
+        try ConversationHitUITestObservation.require("Original draft returns with the Conversation tab") {
+            input.exists && input.isHittable && (input.value as? String)?.lowercased() == "draft"
+        }
+        input.tap()
+        try ConversationHitUITestObservation.assertVisible(answer, in: app, phase: "after-tab-return", testCase: self)
+        try RoutesVisibleContentUITestConditions.conversationControl(input, in: app)
+        try RoutesVisibleContentUITestConditions.conversationControl(send, in: app)
+        XCTAssertEqual((input.value as? String)?.lowercased(), "draft")
     }
 
     @MainActor
