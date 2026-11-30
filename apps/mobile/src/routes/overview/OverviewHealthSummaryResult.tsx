@@ -15,6 +15,12 @@ export type ReadSummary = Extract<
   { status: 'saved' }
 >;
 
+/** View state distinguishes a settled saved result from an authorized stale notice. */
+export type SummaryState =
+  | { status: 'loading' | 'empty' | 'error' }
+  | { status: 'saved'; value: ReadSummary; key: string }
+  | { status: 'source-changed'; key: string };
+
 export type SummarySourceNavigation = {
   readonly onOpenSource: (
     reference: EvidenceReference,

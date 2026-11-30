@@ -15,7 +15,7 @@ import { subscribeConversationVisibility } from '../../storage/conversationVisib
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import {
   OverviewHealthSummaryResult,
-  type ReadSummary,
+  type SummaryState,
   type SummarySourceNavigation,
 } from './OverviewHealthSummaryResult';
 import {
@@ -50,11 +50,7 @@ export function useOverviewHealthSummaryArtifact({
   const epoch = useRef<AbortController | undefined>(undefined);
   const start = useRef<Promise<unknown> | undefined>(undefined);
   const failed = useRef<string | undefined>(undefined);
-  const [state, setState] = useState<
-    | { status: 'loading' | 'empty' | 'error' }
-    | { status: 'saved'; value: ReadSummary; key: string }
-    | { status: 'source-changed'; key: string }
-  >({ status: 'loading' });
+  const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const [busy, setBusy] = useState(false);
   const protect =
