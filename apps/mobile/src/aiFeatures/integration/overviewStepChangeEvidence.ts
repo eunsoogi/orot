@@ -18,6 +18,10 @@ export type RestoreOverviewStepChangeSource = (
 ) => Promise<Prepared | undefined>;
 
 export interface OverviewMetricLocalData {
+  readonly readOverviewSleepEpisodeSource?: ReturnType<
+    typeof createProtectedOverviewStepSource
+  >['readOverviewSleepEpisodeSource'];
+  readonly restoreOverviewSleepEpisodeSource?: import('./overviewSleepEpisodeEvidence').RestoreOverviewSleepEpisodeSource;
   readonly readOverviewBodyMassSource?: ReturnType<
     typeof createProtectedOverviewStepSource
   >['readOverviewBodyMassSource'];

@@ -42,7 +42,6 @@ function stock(): OverviewRouteProps {
   return {
     appointment,
     appointmentState: 'ready',
-    onRetryAppointments: jest.fn(),
     onPrepareVisit: jest.fn(),
     onOpenSchedule: jest.fn(),
     onEditMetricSelection: jest.fn(),

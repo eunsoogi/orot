@@ -106,3 +106,24 @@ test('the stock editor migrates old metrics and restores report order and hiding
     fixture.close();
   }
 });
+
+test('the At a Glance editor reports a denied read without a retry or invalid save action', async () => {
+  jest
+    .mocked(openLocalStorage)
+    .mockRejectedValueOnce(new Error('Synthetic local read denied'));
+  await render(
+    <OverviewMetricSelectionRoute
+      actions={{
+        route: { key: 'synthetic-edit', name: 'overview-metric-selection' },
+        onBack: jest.fn(async () => true),
+        onHome: jest.fn(async () => false),
+        push: jest.fn(() => null),
+        replace: jest.fn(() => null),
+        registerLeaveState: jest.fn(() => () => {}),
+      }}
+    />,
+  );
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+  expect(screen.queryByTestId('overview-metric-selection-save')).toBeNull();
+});

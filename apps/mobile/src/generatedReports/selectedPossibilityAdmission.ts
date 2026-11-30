@@ -4,7 +4,7 @@ import { watchSavedReportNativeProtection } from './savedReportNativeProtection'
 
 export type SelectedPossibilityAdmission = Readonly<{
   isCurrentDatabase: (owner: SqlDatabase) => boolean;
-  retireSelection: () => void;
+  retireSelection: (reason: 'protection' | 'writer') => void;
 }>;
 
 /** Keep the exact opened view under native, route and SQL authority through paint. */
@@ -26,14 +26,16 @@ export function holdSelectedPossibilityAdmission(
     unsubscribe?.();
     epoch.dispose();
   };
-  const retire = () => {
+  const retire = (reason: 'protection' | 'writer') => {
     if (controller.signal.aborted) return;
     dispose();
-    admission.retireSelection();
+    admission.retireSelection(reason);
   };
   signal.addEventListener('abort', dispose, { once: true });
-  const native = watchSavedReportNativeProtection(controller.signal, retire);
-  unsubscribe = epoch.beforeDispatch(retire);
+  const native = watchSavedReportNativeProtection(controller.signal, () =>
+    retire('protection'),
+  );
+  unsubscribe = epoch.beforeDispatch(() => retire('writer'));
   if (!native || !unsubscribe) {
     dispose();
     return;

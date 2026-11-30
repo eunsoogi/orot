@@ -14,9 +14,11 @@ import { appointmentTimeLabel } from './nextAppointment';
 export function VisitDayQuestionsContent({
   appointment,
   saved,
+  presentation = 'standalone',
 }: {
   readonly appointment: Appointment;
   readonly saved: RestoredSavedVisitQuestions;
+  readonly presentation?: 'standalone' | 'overview';
 }) {
   const current: RestoredVisitQuestion[] = [];
   const historical = new Map<number | null, RestoredVisitQuestion[]>();
@@ -32,29 +34,34 @@ export function VisitDayQuestionsContent({
       historical.set(key, group);
     }
   }
+  // Overview already identifies the visit in the surrounding section.
+  // The standalone route still reports restoration metadata.
+  const showsMetadata = presentation === 'standalone';
   return (
     <>
-      <View
-        style={[styles.surface, styles.withIcon]}
-        testID="visit-day-appointment"
-      >
-        <View style={styles.icon}>
-          <AppSymbol name="calendar" color={appColors.primaryText} />
-        </View>
-        <View style={styles.copy}>
-          <AppText style={styles.label}>
-            {t('visitDayQuestions.selectedAppointment')}
-          </AppText>
-          {appointment.clinicLabel ? (
-            <AppText style={styles.sectionTitle}>
-              {appointment.clinicLabel}
+      {showsMetadata ? (
+        <View
+          style={[styles.surface, styles.withIcon]}
+          testID="visit-day-appointment"
+        >
+          <View style={styles.icon}>
+            <AppSymbol name="calendar" color={appColors.primaryText} />
+          </View>
+          <View style={styles.copy}>
+            <AppText style={styles.label}>
+              {t('visitDayQuestions.selectedAppointment')}
             </AppText>
-          ) : null}
-          <AppText style={styles.date}>
-            {appointmentTimeLabel(appointment)}
-          </AppText>
+            {appointment.clinicLabel ? (
+              <AppText style={styles.sectionTitle}>
+                {appointment.clinicLabel}
+              </AppText>
+            ) : null}
+            <AppText style={styles.date}>
+              {appointmentTimeLabel(appointment)}
+            </AppText>
+          </View>
         </View>
-      </View>
+      ) : null}
       <View style={styles.group} testID="visit-day-current-questions">
         <AppText accessibilityRole="header" style={styles.sectionTitle}>
           {t('visitDayQuestions.currentQuestions')}
@@ -90,7 +97,7 @@ export function VisitDayQuestionsContent({
             <QuestionCards questions={questions} />
           </View>
         ))}
-      {saved.restorationNotice ? (
+      {showsMetadata && saved.restorationNotice ? (
         <View
           style={[styles.surface, styles.withIcon]}
           testID="visit-day-provenance"

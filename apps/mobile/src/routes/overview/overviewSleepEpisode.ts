@@ -52,9 +52,9 @@ function union(intervals: readonly SleepInterval[]) {
  * split episodes; short gaps remain blank and never count as sleep or awake.
  * Per-stage unions deduplicate repeats without inventing a preferred stage when
  * the originating sensor provided conflicting labels. */
-export function projectLatestSleepEpisode(
+export function selectLatestSleepEpisode(
   input: readonly SourcedSleepInterval[],
-): OverviewSleepEpisode | undefined {
+) {
   const bySource = new Map<string, SleepInterval[]>();
   for (const { source, stage, start, end } of input) {
     if (
@@ -68,14 +68,14 @@ export function projectLatestSleepEpisode(
     items.push({ stage, start, end });
     bySource.set(source, items);
   }
-  let latest: OverviewSleepEpisode | undefined;
+  let latest: { episode: OverviewSleepEpisode; source: string } | undefined;
   for (const source of [...bySource.keys()].sort()) {
     const samples = bySource.get(source)!;
     const asleep = union(
       samples.filter(interval => interval.stage !== 'awake'),
     );
     const last = asleep.at(-1);
-    if (!last || (latest && last.end < latest.to)) continue;
+    if (!last || (latest && last.end < latest.episode.to)) continue;
     let first = asleep.length - 1;
     while (
       first > 0 &&
@@ -100,20 +100,33 @@ export function projectLatestSleepEpisode(
         })),
       )
       .sort((a, b) => a.start - b.start || a.end - b.end);
-    if (latest && latest.to === to && latest.asleepMinutes >= asleepMinutes)
+    if (
+      latest &&
+      latest.episode.to === to &&
+      latest.episode.asleepMinutes >= asleepMinutes
+    )
       continue;
     latest = {
-      from,
-      to,
-      asleepMinutes,
-      intervals: intervals.some(
-        point => point.stage !== 'awake' && point.stage !== 'unspecified',
-      )
-        ? intervals
-        : [],
+      source,
+      episode: {
+        from,
+        to,
+        asleepMinutes,
+        intervals: intervals.some(
+          point => point.stage !== 'awake' && point.stage !== 'unspecified',
+        )
+          ? intervals
+          : [],
+      },
     };
   }
   return latest;
+}
+
+export function projectLatestSleepEpisode(
+  input: readonly SourcedSleepInterval[],
+) {
+  return selectLatestSleepEpisode(input)?.episode;
 }
 
 /** Connect only an unambiguous change at the same observed instant. The episode is

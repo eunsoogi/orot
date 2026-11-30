@@ -96,6 +96,13 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=recording_delete stage=" + stage + " outcome=" + outcome
     }
 
+    /// Diagnostic-only classification. Never accept a statement, value, exception or identifier.
+    static func storageSettlementLine(stage: String, outcome: String) -> String? {
+        guard (["writer_generic", "writer_healthkit", "writer_healthkit_records", "reader_close"].contains(stage) && outcome == "native_unconfirmed") ||
+            (stage == "writer_healthkit" && outcome == "mixed_write") else { return nil }
+        return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=storage_settlement stage=" + stage + " outcome=" + outcome
+    }
+
     /// Fixed terminal outcomes are process logs only; never store them in the Settings ring.
     static func recordsMediaAdmissionLine(stage: String, outcome: String) -> String? {
         let first = [
@@ -147,6 +154,12 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
             stage == "conversation_a2ui_public_publication"
         {
             if feature == "rag", let line = Self.conversationA2UILine(stage: stage, outcome: outcome) {
+                NSLog("%@", line)
+            }
+            return false
+        }
+        if feature == "storage_settlement" {
+            if let line = Self.storageSettlementLine(stage: stage, outcome: outcome) {
                 NSLog("%@", line)
             }
             return false

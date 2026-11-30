@@ -1,10 +1,9 @@
-import { readOverviewPredecessorPossibility } from './readOverviewPredecessorPossibility';
+import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
+import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { readLatestOwnedPossibility } from '../../generatedReports/readLatestOwnedPossibility';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { awaitIndependentReadSettlement } from '../../storage/protectedReadEpoch';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -63,9 +62,12 @@ export function useOverviewPossibilityArtifact({
     .find(row => row.committedPossibilityOriginal);
   const artifactId = latest?.retainedTurnId;
   const createdAt = latest?.committedPossibilityCreatedAt;
-  const [request, setRequest] = useState(0);
   const [display, setDisplay] = useState<Display>({ state: 'empty' });
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
+  const { denied, unlockVersion } = useColdPossibilityUnlock(
+    admitted,
+    isCurrent,
+  );
   useEffect(() => {
     if (
       !admitted ||
@@ -115,66 +117,71 @@ export function useOverviewPossibilityArtifact({
     });
     setDisplay({ state: 'loading' });
     // Protect the opening wait too; lock/unlock must not revive its old owner.
-    const opening = watchSavedReportNativeProtection(owner.signal, retire);
+    let initialCheck = true;
+    const opening = watchSavedReportNativeProtection(
+      owner.signal,
+      retire,
+      undefined,
+      undefined,
+      () => {
+        if (initialCheck && current()) denied.current = true;
+      },
+    );
     if (opening?.current() && current()) {
       openDatabase(owner.signal)
         .then(async database => {
-          if (!current()) return null;
-          if (!isCurrentDatabase(database))
-            throw new Error('Report database owner is unavailable.');
-          // A writer held during foreground entry is not a failed read.
-          // Wait once for this same protected owner, cancellable with this mount.
-          if (
-            !(await awaitIndependentReadSettlement(
-              database,
-              undefined,
-              owner.signal,
-            )) ||
-            !current() ||
-            !isCurrentDatabase(database)
-          )
-            throw new Error('Report database owner is unavailable.');
-          const activeLease = { id: leaseId, version: leaseVersion };
-          const admission = {
-            isCurrentDatabase: (candidate: SqlDatabase) =>
-              current() && isCurrentDatabase(candidate),
-            retireSelection: retire,
-          };
-          const stamp =
-            artifactId && createdAt ? { artifactId, createdAt } : undefined;
-          const detail = await readLatestOwnedPossibility(
-            database,
-            activeLease,
-            owner.signal,
-            admission,
-            stamp,
-          );
-          return detail || stamp || !current()
-            ? detail
-            : readOverviewPredecessorPossibility(
+          if (!current() || !(await opening.confirm()) || !current()) return;
+          initialCheck = false;
+          let published = false;
+          const load = async () => {
+            try {
+              const detail = await readOverviewPossibilitySelection({
                 database,
-                activeLease,
-                owner.signal,
-                admission,
-                opening.confirm,
+                activeLease: { id: leaseId, version: leaseVersion },
+                signal: owner.signal,
+                isCurrentDatabase: candidate =>
+                  current() && isCurrentDatabase(candidate),
+                retireSelection: reason => {
+                  if (reason !== 'writer' || !published || !current())
+                    return retire();
+                  // The retired proof never becomes current again. A new
+                  // protected read waits for the writer on this same owner.
+                  published = false;
+                  setDisplay({ state: 'loading' });
+                  load();
+                },
+                confirmProtected: opening.confirm,
+                stamp:
+                  artifactId && createdAt
+                    ? { artifactId, createdAt }
+                    : undefined,
+              });
+              if (!current()) return;
+              published = Boolean(detail);
+              setDisplay(
+                detail ? { state: 'ready', detail } : { state: 'empty' },
               );
-        })
-        .then(detail => {
-          if (!current()) return;
-          setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
+            } catch {
+              if (current()) retire();
+            }
+          };
+          return load();
         })
         .catch(() => {
           if (current()) retire();
-        })
-        .finally(opening.dispose);
+        });
     } else retire();
     return () => {
+      denied.current = false;
+
       release();
       owner.abort();
     };
   }, [
     active,
     admitted,
+    denied,
+    unlockVersion,
     isCurrent,
     isCurrentDatabase,
     artifactId,
@@ -182,7 +189,6 @@ export function useOverviewPossibilityArtifact({
     leaseId,
     leaseVersion,
     openDatabase,
-    request,
     sessionId,
     store,
   ]);
@@ -240,6 +246,5 @@ export function useOverviewPossibilityArtifact({
     ...visible,
     canCreate,
     create,
-    retry: () => setRequest(value => value + 1),
   };
 }

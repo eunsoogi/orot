@@ -1,9 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import { ChartPlot } from '../../ui/charts';
 import { OverviewMetrics } from './OverviewMetrics';
 import type { OverviewMetricProjection } from './metricProjection';
@@ -67,8 +62,8 @@ test.each([
       expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
         '건강 기록을 불러오지 못했어요.',
       );
-      await fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
-      expect(retry).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+      expect(retry).not.toHaveBeenCalled();
     }
   },
 );
@@ -184,8 +179,8 @@ test.each([
       expect(screen.getByRole('alert')).toHaveTextContent(
         '기록을 새로 불러오지 못해 이전 데이터를 표시하고 있어요.',
       );
-      await fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
-      expect(retry).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+      expect(retry).not.toHaveBeenCalled();
     }
   },
 );

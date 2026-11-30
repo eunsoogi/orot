@@ -12,8 +12,8 @@ import {
 } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 
-export async function overviewHealthSummaryFixture() {
-  const f = await healthContextFixture();
+export async function overviewHealthSummaryFixture(databasePath?: string) {
+  const f = await healthContextFixture(undefined, databasePath);
   const artifactStorage = createConversationArtifactStorage(f.database);
   const runner: typeof runDiseaseHypothesisAnalysis = async (
     options,

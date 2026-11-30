@@ -6,10 +6,20 @@ export interface CalendarRangeSnapshot {
   readonly toExclusive: string;
   readonly events: readonly CalendarRangeEvent[];
   /** Local freshness check only. A successful check does not grant provider consent. */
-  revalidate(signal?: AbortSignal): Promise<boolean>;
+  revalidate(
+    signal?: AbortSignal,
+    onUnavailable?: () => void,
+  ): Promise<boolean>;
   /** Synchronous lease check for the final boundary after asynchronous persistence. */
   isCurrent(): boolean;
   dispose(): void;
+}
+
+/** A native permission decision is definitive, unlike an incomplete query or bridge failure. */
+export class CalendarRangeAccessLost extends Error {
+  constructor() {
+    super('calendar_coverage_unavailable');
+  }
 }
 
 function identity(event: CalendarRangeEvent): string {
@@ -125,8 +135,8 @@ export async function readCalendarRangeSnapshot(
     );
     if (disposed || readSignal?.aborted)
       throw new Error('calendar_read_aborted');
+    if (result.access !== 'fullAccess') throw new CalendarRangeAccessLost();
     if (
-      result.access !== 'fullAccess' ||
       !result.query?.complete ||
       result.query.omittedEventCount !== 0 ||
       result.query.resultLimit !== null ||
@@ -186,7 +196,7 @@ export async function readCalendarRangeSnapshot(
       toExclusive,
       events,
       isCurrent,
-      async revalidate(revalidationSignal = signal) {
+      async revalidate(revalidationSignal = signal, onUnavailable) {
         if (!isCurrent()) return invalidate();
         const abortRevalidation = () => dispose();
         revalidationSignal?.addEventListener('abort', abortRevalidation, {
@@ -198,7 +208,9 @@ export async function readCalendarRangeSnapshot(
           if (invalidated || disposed || canonical(current) !== original)
             return invalidate();
           return true;
-        } catch {
+        } catch (error) {
+          if (!invalidated && !(error instanceof CalendarRangeAccessLost))
+            onUnavailable?.();
           return invalidate();
         } finally {
           revalidationSignal?.removeEventListener('abort', abortRevalidation);

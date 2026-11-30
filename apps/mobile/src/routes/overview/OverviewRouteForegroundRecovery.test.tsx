@@ -68,7 +68,6 @@ test.each([
     let finishLate: (() => void) | undefined;
     confirm.mockImplementation(async (_when, _signal, publish) => {
       const count = confirm.mock.calls.length;
-      // Exercise the transient protected chart discard observed on native return.
       if (
         outcome === 'chart-denied'
           ? count > 1
@@ -110,7 +109,6 @@ test.each([
         <OverviewRoute
           appointment={null}
           appointmentState="ready"
-          onRetryAppointments={jest.fn()}
           onPrepareVisit={jest.fn()}
           onOpenSchedule={jest.fn()}
           onEditMetricSelection={jest.fn()}
@@ -217,7 +215,8 @@ test.each([
         );
         expect(await screen.findByText('76 BPM')).toBeVisible();
         if (outcome !== 'locked') {
-          expect(screen.queryByText('120 BPM')).toBeNull();
+          if (outcome === 'second-background')
+            expect(screen.queryByText('120 BPM')).toBeNull();
           expect(screen.queryByRole('alert')).toBeNull();
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         }

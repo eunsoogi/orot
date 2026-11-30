@@ -1,4 +1,3 @@
-import { ConversationHistoryRoute } from '../../ragConversation/ConversationHistoryRoute';
 import { PersonalToolSourceRoute } from '../../ragConversation/personalToolSourceRoute';
 import { useOpenPendingPersonalSource } from './usePendingPersonalSource';
 import {
@@ -106,15 +105,6 @@ export function AiFeatureFlow({
       () => undefined,
     );
   }, [navigation]);
-  if (screenRoute === 'conversation-history' && navigation.ownership)
-    return (
-      <ConversationHistoryRoute
-        store={conversationStore}
-        ownership={navigation.ownership}
-        onBack={navigation.onBack}
-        onOpenSelectedSession={() => pushFeatureRoute('rag-conversation')}
-      />
-    );
   return (
     <View style={styles.container} testID="ai-feature-flow">
       <View style={styles.screen}>

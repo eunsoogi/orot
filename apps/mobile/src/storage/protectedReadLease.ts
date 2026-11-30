@@ -1,3 +1,4 @@
+import { markSettlementFailure } from './settlementFailureDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { aliasStepAnchorConnection } from './workoutStepAnchorSql';
 import {
@@ -16,7 +17,37 @@ export type ProtectedReadEpoch = {
   detached?: boolean;
   settleListeners?: Set<() => void>;
   preDispatchRetirements?: Set<() => void>;
+  physicalReaders?: Set<Promise<boolean>>;
 };
+/** Take the exact enrolled physical readers after writer admission is closed. */
+export function drainPhysicalReaders(epoch: ProtectedReadEpoch) {
+  const readers = epoch.physicalReaders;
+  if (!readers?.size) return;
+  return Promise.all(readers).then(closed => closed.every(Boolean));
+}
+
+/** Call only inside tracked mutation admission, which bars newly enrolled
+ * readers. Existing readers must close their native handles before dispatch. */
+export function afterPhysicalReadersClose<T>(
+  epoch: ProtectedReadEpoch,
+  dispatch: () => Promise<T>,
+): Promise<T>;
+export function afterPhysicalReadersClose<T>(
+  epoch: ProtectedReadEpoch,
+  dispatch: () => T,
+): T | Promise<T>;
+export function afterPhysicalReadersClose<T>(
+  epoch: ProtectedReadEpoch,
+  dispatch: () => T | Promise<T>,
+): T | Promise<T> {
+  const readers = drainPhysicalReaders(epoch);
+  if (!readers) return dispatch();
+  return readers.then(closed => {
+    if (!closed) throw new Error('The enrolled database reader did not close.');
+    return dispatch();
+  });
+}
+
 const epochs = new WeakMap<SqlDatabase, ProtectedReadEpoch>();
 export function attachProtectedReadEpoch(
   database: SqlDatabase,
@@ -87,6 +118,21 @@ function acquireEpoch(
     // settlement; any real mutation, detach or failed settlement still retires it.
     temporarilyBlocked: () =>
       workout && sameGeneration() && epoch.dirtyTransactions !== 0,
+    beginPhysicalReader() {
+      if (!independent || !current() || epoch.pending !== 0) return;
+      const readers = (epoch.physicalReaders ??= new Set());
+      let finish!: (closed: boolean) => void;
+      const terminal = new Promise<boolean>(resolve => {
+        finish = resolve;
+      });
+      readers.add(terminal);
+      return (closed: boolean) => {
+        if (!readers.has(terminal)) return;
+        if (!closed) markSettlementFailure(epoch, 'reader_close');
+        readers.delete(terminal);
+        finish(closed);
+      };
+    },
     beforeDispatch(retire: () => void) {
       if (!independent || !current()) return;
       const listeners = (epoch.preDispatchRetirements ??= new Set());

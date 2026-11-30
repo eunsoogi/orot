@@ -9,7 +9,6 @@ import { subscribeAppointmentChanges } from '../../appointments/appointmentChang
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedReportAccess';
 import { t } from '../../i18n';
-import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { isEligibleNextVisit } from '../nextAppointment';
@@ -151,16 +150,10 @@ export function useOverviewSavedVisitPreview({
         <VisitDayQuestionsContent
           appointment={appointment}
           saved={published.saved}
+          presentation="overview"
         />
       ) : (
-        <>
-          <AppText accessibilityRole="alert">{published.message}</AppText>
-          <AppButton
-            title={t('appointments.preparation.retry')}
-            onPress={invalidate}
-            testID="overview-saved-visit-questions-retry"
-          />
-        </>
+        <AppText accessibilityRole="alert">{published.message}</AppText>
       )}
     </View>
   );

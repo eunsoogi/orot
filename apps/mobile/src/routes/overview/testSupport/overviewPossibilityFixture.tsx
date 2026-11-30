@@ -128,7 +128,17 @@ export function stockSender(f: Fixture, legacy = false) {
 }
 
 export async function openFixture(f: Fixture) {
-  const database = guardedNativeDatabase(f.database);
+  // The in-memory evidence fixture has no callback queue. Stock op-sqlite
+  // serializes transactions per handle, but not independent execute calls.
+  let tail = Promise.resolve();
+  const database = guardedNativeDatabase({
+    ...f.database,
+    transaction(operation) {
+      const result = tail.then(() => f.database.transaction(operation));
+      tail = result.catch(() => {});
+      return result;
+    },
+  });
   const storage = await initializePossibilityBookmarkStorage(database);
   let nextId = 0;
   const newStore = (useProtectedPromptHistory = false) =>

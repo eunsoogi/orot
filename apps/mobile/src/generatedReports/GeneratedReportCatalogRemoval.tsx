@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
+import { t } from '../i18n';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
@@ -39,6 +40,7 @@ export function GeneratedReportCatalogRemoval({
         {
           testID: `generated-report-remove-${row.key}`,
           label: copy.catalogRemove,
+          caption: t('ragConversation.history.deleteAction'),
           symbol: 'trash',
           tone: 'destructive',
           onPress: () => {

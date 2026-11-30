@@ -11,8 +11,6 @@ import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
-import { hubSpacing } from '../layout/hubSpacing';
-import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { OverviewNextVisitCard } from './OverviewNextVisitCard';
 import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
@@ -28,7 +26,6 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
   readonly discoverManualVisits?: AiFeatureServices['conversationArtifacts'];
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly onRetryAppointments: () => void;
   readonly onPrepareVisit: () => void;
   readonly onOpenSchedule: () => void;
   readonly onEditMetricSelection: () => void;
@@ -53,7 +50,6 @@ export default function OverviewRoute(props: OverviewRouteProps) {
 function OverviewRouteBody({
   appointment,
   appointmentState,
-  onRetryAppointments,
   onPrepareVisit,
   onOpenSchedule,
   onEditMetricSelection,
@@ -83,7 +79,6 @@ function OverviewRouteBody({
           appointmentState={appointmentState}
           onOpenSchedule={onOpenSchedule}
           onPrepareVisit={visitQuestionsTemplate ? undefined : onPrepareVisit}
-          onRetryAppointments={onRetryAppointments}
         />
         {visitQuestionsTemplate ?? (
           <OverviewPreparedVisits
@@ -109,8 +104,7 @@ const styles = StyleSheet.create({
     // Let the shared ScrollView measure long Dynamic Type content past its viewport.
     gap: 24,
     ...pageHeadingStyles.inset,
-    // The outer route scroller already contributes the shared navigation gap.
-    paddingBottom: hubSpacing.bottom - NAVIGATION_CONTENT_GAP,
+    // The route scroller supplies the only end gutter before the composer.
     backgroundColor: appColors.background,
   },
   sections: { gap: 24, minWidth: 0 },

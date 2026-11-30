@@ -1,49 +1,48 @@
-import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
+import { getRagConversationCopy } from '../../ragConversation/copy';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
-import { parseConversationReport } from '../../ragConversation/conversationReportTemplate';
+import { restoredConversationInterruptionCopy } from '../../ragConversation/restoredConversationInterruptionCopy';
 
-/** Select only the active turn. Never replace a withdrawn reply with older or archived content. */
+/** Render only the current owned outcome, never an older or restored reply. */
 export function overviewProfileReply(
-  messages: readonly DisplayMessage[],
-  pending:
-    | Pick<
-        NonNullable<ConversationSession['pendingMessage']>,
-        'initialResponse' | 'withholdHealthBody'
-      >
-    | null
-    | undefined,
+  session: Pick<
+    ConversationSession,
+    'busy' | 'pendingMessage' | 'error' | 'errorSurface' | 'messages'
+  >,
   canPaint: boolean,
 ) {
   if (!canPaint) return undefined;
-  if (pending) {
-    const opening = pending.initialResponse;
-    return !pending.withholdHealthBody &&
-      opening?.source !== 'receipt' &&
-      opening?.text.trim()
-      ? { kind: 'opening' as const, text: opening.text }
+  if (session.error.trim()) {
+    // Composer preflight has its own local, draft-bound alert.
+    return session.errorSurface !== 'composerPreflight'
+      ? { type: 'error' as const, text: session.error }
       : undefined;
   }
-  const latest = messages[messages.length - 1];
-  if (
-    latest?.role !== 'assistant' ||
-    latest.restoredHistory ||
-    latest.savedHistoryDisplayOnly ||
-    latest.previousDisplayOnly ||
-    latest.historyUnavailable ||
-    latest.localChoicePending
-  )
+  if (!session.busy) {
+    const latest = session.messages.at(-1);
+    if (
+      latest?.role === 'assistant' &&
+      latest.incomplete &&
+      latest.interruptionReason &&
+      latest.interruptionReason !== 'user-stopped' &&
+      !latest.restoredHistory &&
+      !latest.savedHistoryDisplayOnly &&
+      !latest.previousDisplayOnly &&
+      !latest.historyUnavailable
+    )
+      return {
+        type: 'error' as const,
+        text:
+          latest.activity ??
+          restoredConversationInterruptionCopy(latest.interruptionReason) ??
+          getRagConversationCopy().progressInterrupted,
+      };
     return undefined;
-  const opening = latest.initialResponse;
-  if (!latest.streaming && !latest.incomplete) {
-    const report = parseConversationReport(latest.content);
-    // Structured cards own their full report, edits, citations, and local preview.
-    const text = report
-      ? (report.introduction ?? report.title)
-      : latest.visitQuestions || latest.healthSummary || latest.dailyReport
-        ? ''
-        : latest.content;
-    if (text.trim()) return { kind: 'final' as const, text };
   }
-  if (opening?.source !== 'receipt' && opening?.text.trim())
-    return { kind: 'opening' as const, text: opening.text };
+  const pending = session.pendingMessage;
+  const opening = pending?.initialResponse;
+  return !pending?.withholdHealthBody &&
+    opening?.source !== 'receipt' &&
+    opening?.text.trim()
+    ? { type: 'opening' as const, text: opening.text }
+    : undefined;
 }
