@@ -37,13 +37,21 @@ export async function loadFreshConversationDialogue(
   if (input.signal.aborted)
     throw new ConversationHistoryFailure('history_cancelled');
   const expected = input.retainedHistory ?? [];
-  const selected = await storage.readProtectedPromptHistory(
+  const args = [
     session.id,
     session.version,
     expected.map(turn => turn.id),
     input.signal,
     recoverImplicitHistory,
-  );
+  ] as const;
+  const window =
+    typeof storage.readProtectedPromptHistoryWindow === 'function'
+      ? await storage.readProtectedPromptHistoryWindow(...args)
+      : undefined;
+  const selected =
+    window === undefined
+      ? await storage.readProtectedPromptHistory(...args)
+      : window?.turns;
   if (!selected)
     throw new ConversationHistoryFailure(
       input.signal.aborted ? 'history_cancelled' : 'history_session_changed',
@@ -81,7 +89,7 @@ export async function loadFreshConversationDialogue(
           : [],
     ),
     priorTurns,
-    omitted: omit.length > 0,
+    omitted: omit.length > 0 || window?.hasOlderEligibleTurns === true,
     excludedQuestions: omit.map(turn => turn.question),
     dialogueOwnerIsCurrent: () =>
       storage.protectedPromptHistoryIsCurrent(

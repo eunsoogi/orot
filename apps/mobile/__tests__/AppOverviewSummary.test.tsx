@@ -139,3 +139,43 @@ test('recovers the appointment independently from recording load failure', async
   expect(loadAppointments).toHaveBeenCalledTimes(2);
   expect(loadRecordings).toHaveBeenCalledTimes(1);
 });
+
+test.each([false, true])(
+  'keeps a settled next-visit slot while tab return refreshes in place (has visit: %s)',
+  async hasVisit => {
+    const now = Date.now();
+    const visit: Appointment = {
+      id: 'retained',
+      effectiveAt: new Date(now + 86_400_000).toISOString(),
+      recordedAt: new Date(now).toISOString(),
+      ingestedAt: new Date(now).toISOString(),
+      provenance: { origin: 'user_reported', sourceRecordIds: [] },
+      reviewState: { status: 'unreviewed' },
+      status: 'scheduled',
+      clinicLabel: '기존 진료',
+    };
+    const store = createAppointmentStore(hasVisit ? [visit] : []);
+    const loadAppointments = async () => store.repository;
+    const loadRecordings = async () => [];
+    await render(<App {...{ loadAppointments, loadRecordings }} />);
+    const settledSlot = hasVisit
+      ? 'overview-next-appointment'
+      : 'overview-open-schedule';
+    await screen.findByTestId(settledSlot);
+    await fireEvent.press(screen.getByTestId('navigation-tab-records'));
+    let deliver!: (value: Appointment[]) => void;
+    const next = new Promise<Appointment[]>(resolve => {
+      deliver = resolve;
+    });
+    store.list.mockReturnValue(next);
+    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+    await waitFor(() => expect(store.list).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId(settledSlot)).toBeTruthy();
+    expect(screen.queryByTestId('overview-appointment-loading')).toBeNull();
+    await act(async () => deliver([{ ...visit, clinicLabel: '갱신 진료' }]));
+    expect(
+      screen.getByTestId('overview-next-appointment-clinic'),
+    ).toHaveTextContent('갱신 진료');
+    expect(screen.queryByTestId('overview-appointment-loading')).toBeNull();
+  },
+);

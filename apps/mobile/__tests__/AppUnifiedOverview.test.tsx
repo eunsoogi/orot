@@ -25,6 +25,7 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
     );
     expect(screen.getByTestId('overview-overview-sections')).toBeVisible();
     expect(screen.queryByTestId('navigation-tab-conversation')).toBeNull();
+    expect(screen.queryByTestId('ai-feature-select-provider')).toBeNull();
     for (const id of [
       'overview-artifact-daily-report-create',
       'overview-artifact-visit-questions-create',

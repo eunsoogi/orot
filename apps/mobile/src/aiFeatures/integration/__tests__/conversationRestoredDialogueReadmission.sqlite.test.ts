@@ -57,14 +57,17 @@ test.each([
         dailyReport: { identity, runId: 'missing-report', revision: 1 },
       };
 
-    const readProtected = f.storage.readProtectedPromptHistory;
+    const readProtected = f.storage.readProtectedPromptHistoryWindow;
     const read = jest
-      .spyOn(f.storage, 'readProtectedPromptHistory')
+      .spyOn(f.storage, 'readProtectedPromptHistoryWindow')
       .mockImplementation(async (...args) => {
         const result = await readProtected(...args);
         if (read.mock.calls.length === 1) {
           // Retire a real saved parent after it was projected, not before the query.
-          expect(result?.map(item => item.id)).toEqual(['older', 'newer']);
+          expect(result?.turns.map(item => item.id)).toEqual([
+            'older',
+            'newer',
+          ]);
           if (mode === 'retired owner')
             await f.storage.deleteSession('session');
           else if (mode === 'cancelled') signal.abort();
@@ -74,7 +77,7 @@ test.each([
               ['older'],
             );
         } else if (mode === 'second retirement') {
-          expect(result?.map(item => item.id)).toEqual(['newer']);
+          expect(result?.turns.map(item => item.id)).toEqual(['newer']);
           await f.database.execute(
             'DELETE FROM conversation_artifacts WHERE id = ?',
             ['newer'],

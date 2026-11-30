@@ -1,4 +1,8 @@
 import {
+  prepareOverviewBodyMassFact,
+  restoreOverviewBodyMassFact,
+} from './overviewBodyMassFact';
+import {
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
 } from './overviewStepChangeFact';
@@ -17,6 +21,7 @@ export function createProtectedOverviewStepSource(
   isCurrent: (database: SqlDatabase) => boolean,
   reader: typeof readIsolatedOverview.readSteps,
   comparisonReader?: typeof readIsolatedOverview.readStepChange,
+  bodyMassReader?: typeof readIsolatedOverview.readBodyMass,
 ) {
   let warm: Promise<void> | undefined;
   function owner<T>(
@@ -63,6 +68,27 @@ export function createProtectedOverviewStepSource(
     };
   }
   return {
+    ...(typeof bodyMassReader === 'function'
+      ? {
+          async readOverviewBodyMassSource(
+            signal: AbortSignal,
+            active: () => boolean,
+          ) {
+            const admitted = owner(signal, active, bodyMassReader);
+            return (
+              admitted &&
+              prepareOverviewBodyMassFact({ ...admitted, asOf: new Date() })
+            );
+          },
+          async restoreOverviewBodyMassSource(
+            receipt: unknown,
+            signal: AbortSignal,
+          ) {
+            const admitted = owner(signal, () => true, bodyMassReader);
+            return admitted && restoreOverviewBodyMassFact(receipt, admitted);
+          },
+        }
+      : {}),
     ...(typeof comparisonReader === 'function'
       ? {
           async readOverviewStepChangeSource(
