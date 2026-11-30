@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <unistd.h>
 
 using Gate = orot::WorkerTransaction;
@@ -20,6 +21,57 @@ static int count(sqlite3 *db) {
     const auto result = sqlite3_column_int(stmt, 0);
     assert(sqlite3_finalize(stmt) == SQLITE_OK);
     return result;
+}
+
+static void assertTemporaryFtsSearch(Gate &gate, sqlite3 *db, const char *placeholders,
+                                     const std::vector<opsqlite::JSVariant> &rows) {
+    // Mirror the protected search's memory-only TEMP corpus and its worker statement boundaries.
+    execute(db, "PRAGMA temp_store = MEMORY");
+    const auto lease = gate.reserveBegin();
+    assert(gate.beginOnWorker(lease));
+    const auto run = [&](const char *stage, auto operation) {
+        const auto job = gate.submit(lease);
+        assert(job);
+        try {
+            assert(gate.executeOnWorker(lease, *job, operation));
+            return true;
+        } catch (const std::exception &error) {
+            std::fprintf(stderr, "Temporary FTS %s: %s\n", stage, error.what());
+            return false;
+        }
+    };
+    assert(run("CREATE", [&] {
+        (void)opsqlite::opsqlite_execute(db,
+                                         "CREATE VIRTUAL TABLE temp.rag_fts_query_1 USING "
+                                         "fts5(chunk_id UNINDEXED, body, tokenize = 'unicode61')",
+                                         nullptr);
+    }));
+    assert(run("INSERT", [&] {
+        const std::string insert =
+            std::string("INSERT INTO temp.rag_fts_query_1 (chunk_id, body) VALUES ") + placeholders;
+        (void)opsqlite::opsqlite_execute(db, insert, &rows);
+    }));
+    const bool matched = run("MATCH", [&] {
+        const std::vector<opsqlite::JSVariant> values{std::string("\"sleep\"*"), 3.0};
+        const auto result = opsqlite::opsqlite_execute(
+            db,
+            "SELECT chunk_id FROM temp.rag_fts_query_1 WHERE body MATCH ? "
+            "ORDER BY bm25(rag_fts_query_1) ASC, chunk_id ASC LIMIT ?",
+            &values);
+        assert(result.rows.size() == 1);
+        assert(std::get<std::string>(result.rows[0][0]) == "synthetic-match");
+    });
+    // Cleanup also runs after a failed MATCH, so measure both outcomes independently.
+    const bool dropped = run("DROP", [&] {
+        (void)opsqlite::opsqlite_execute(db, "DROP TABLE IF EXISTS temp.rag_fts_query_1", nullptr);
+    });
+    assert(gate.seal(lease, Gate::Intent::Commit, true));
+    const auto result = gate.settleOnWorker(lease);
+    assert(matched && dropped);
+    assert(result.settlement == Gate::Settlement::Committed && result.controlCode == SQLITE_OK);
+    const auto leftovers = opsqlite::opsqlite_execute(
+        db, "SELECT name FROM temp.sqlite_schema WHERE name GLOB 'rag_fts_query_1*'", nullptr);
+    assert(leftovers.rows.empty());
 }
 
 int main() {
@@ -120,7 +172,9 @@ int main() {
     checkVersion(20);
     for (const char *forbidden :
          {"PRAGMA schema_version=40", "PRAGMA temp_store=MEMORY", "PRAGMA writable_schema=ON",
-          "PRAGMA journal_mode=WAL", "PRAGMA rekey='synthetic-not-used'"}) {
+          "PRAGMA journal_mode=WAL", "PRAGMA rekey='synthetic-not-used'",
+          "PRAGMA temp.data_version=1", "PRAGMA temp.schema_version", "SAVEPOINT forbidden",
+          "ATTACH ':memory:' AS forbidden", "DETACH temp"}) {
         const auto veto = gate.reserveBegin();
         assert(gate.beginOnWorker(veto));
         const auto sql = gate.submit(veto);
@@ -134,6 +188,12 @@ int main() {
                denied.controlCode == SQLITE_AUTH);
         checkVersion(20);
     }
+    assertTemporaryFtsSearch(gate, writer, "(?, ?), (?, ?)",
+                             {std::string("synthetic-match"), std::string("sleep diary"),
+                              std::string("synthetic-other"), std::string("appointment")});
+    // The backup memory probe's live-source check uses the same search with one chunk.
+    assertTemporaryFtsSearch(gate, writer, "(?, ?)",
+                             {std::string("synthetic-match"), std::string("sleep diary")});
     const auto closing = gate.reserveBegin();
     gate.retireBeforeClose();
     assert(!gate.beginOnWorker(closing));

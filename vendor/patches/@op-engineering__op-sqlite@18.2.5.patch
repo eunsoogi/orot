@@ -3352,10 +3352,10 @@ index 0000000..b9c727c
 +} // namespace orot
 diff --git a/cpp/OrotWorkerTransaction.hpp b/cpp/OrotWorkerTransaction.hpp
 new file mode 100644
-index 0000000..bb938aa
+index 0000000..0133933
 --- /dev/null
 +++ b/cpp/OrotWorkerTransaction.hpp
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,158 @@
 +#pragma once
 +
 +#include "OrotAsyncTransactionSlot.hpp"
@@ -3461,6 +3461,10 @@ index 0000000..bb938aa
 +
 +  static bool scopedPragma(const char *name, const char *argument,
 +                           const char *database) noexcept {
++    // FTS5 reads the TEMP data version while stepping queries and dropping
++    // memory-only indexes. This argument-free read does not change connection policy.
++    if (pragmaIs(database, "temp"))
++      return !argument && pragmaIs(name, "data_version");
 +    // SQLite reports normalized PRAGMA names and separates the optional
 +    // argument. Migration introspection and the user-version header update
 +    // are permitted; connection policy and other headers remain forbidden.
