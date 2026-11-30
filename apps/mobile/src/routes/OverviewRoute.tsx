@@ -28,7 +28,6 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
   readonly discoverManualVisits?: AiFeatureServices['conversationArtifacts'];
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly onRetryAppointments: () => void;
   readonly onPrepareVisit: () => void;
   readonly onOpenSchedule: () => void;
   readonly onEditMetricSelection: () => void;
@@ -53,7 +52,6 @@ export default function OverviewRoute(props: OverviewRouteProps) {
 function OverviewRouteBody({
   appointment,
   appointmentState,
-  onRetryAppointments,
   onPrepareVisit,
   onOpenSchedule,
   onEditMetricSelection,
@@ -83,7 +81,6 @@ function OverviewRouteBody({
           appointmentState={appointmentState}
           onOpenSchedule={onOpenSchedule}
           onPrepareVisit={visitQuestionsTemplate ? undefined : onPrepareVisit}
-          onRetryAppointments={onRetryAppointments}
         />
         {visitQuestionsTemplate ?? (
           <OverviewPreparedVisits

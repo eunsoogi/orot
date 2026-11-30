@@ -141,7 +141,6 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
           appointment={null}
 
           appointmentState="ready"
-          onRetryAppointments={() => {}}
           onPrepareVisit={() => {}}
           onOpenSchedule={() => {}}
           onEditMetricSelection={() => {}}

@@ -63,7 +63,6 @@ export function useOverviewPossibilityArtifact({
     .find(row => row.committedPossibilityOriginal);
   const artifactId = latest?.retainedTurnId;
   const createdAt = latest?.committedPossibilityCreatedAt;
-  const [request, setRequest] = useState(0);
   const [display, setDisplay] = useState<Display>({ state: 'empty' });
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
   useEffect(() => {
@@ -182,7 +181,6 @@ export function useOverviewPossibilityArtifact({
     leaseId,
     leaseVersion,
     openDatabase,
-    request,
     sessionId,
     store,
   ]);
@@ -240,6 +238,5 @@ export function useOverviewPossibilityArtifact({
     ...visible,
     canCreate,
     create,
-    retry: () => setRequest(value => value + 1),
   };
 }
