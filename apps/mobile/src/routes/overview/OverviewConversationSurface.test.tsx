@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, View as MockView } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
+import { appColors } from '../../layout/appColors';
+
 import { OverviewConversationSurface } from './OverviewConversationSurface';
 
 jest.mock('../../assistantAppearance/FloatingAssistantSurface', () => ({
@@ -115,7 +117,12 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     marginTop: 4,
   });
   expect(bubble).toContainElement(reply);
-  expect(bubble).toHaveStyle(conversationStyles.assistantBody);
+  expect(bubble).toHaveStyle({
+    borderRadius: conversationStyles.assistantBody.borderRadius,
+    backgroundColor: appColors.primarySoft,
+    borderColor: appColors.primaryText,
+    borderWidth: 1,
+  });
   expect(reply).toHaveStyle(conversationStyles.messageText);
   expect(reply.props.numberOfLines).toBeUndefined();
   expect(tail).toHaveStyle({

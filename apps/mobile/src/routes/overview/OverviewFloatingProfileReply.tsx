@@ -1,7 +1,7 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../../layout/AppText';
-import { ConversationBubbleBody } from '../../ragConversation/ConversationMessageBubbles';
+import { appColors } from '../../layout/appColors';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 
 /** Preserve the historical assistant bubble without inserting a message row. */
@@ -19,7 +19,7 @@ export function OverviewFloatingProfileReply({
   scrollable?: boolean;
 }) {
   const body = (
-    <ConversationBubbleBody>
+    <View testID="conversation-message-body" style={styles.body}>
       <AppText
         accessibilityLabel={text}
         accessibilityRole={error ? 'alert' : undefined}
@@ -31,7 +31,7 @@ export function OverviewFloatingProfileReply({
       >
         {text}
       </AppText>
-    </ConversationBubbleBody>
+    </View>
   );
   return (
     <View style={styles.reply} testID="overview-assistant-reply-bubble">
@@ -42,10 +42,15 @@ export function OverviewFloatingProfileReply({
         style={styles.tail}
         testID="overview-assistant-reply-tail"
       >
-        <Svg width={replyTailWidth} height={replyTailHeight}>
-          <Polygon
-            points="0,8 8,0 16,8"
-            fill={conversationStyles.assistantBody.backgroundColor}
+        <Svg width={replyTailWidth} height={replyTailHeight + 1}>
+          {/* The extra painted point joins the body rim without changing measured clearance. */}
+          <Path d="M 1,9 L 8,1 L 15,9 Z" fill={appColors.primarySoft} />
+          <Path
+            d="M 1,9 L 8,1 L 15,9"
+            fill="none"
+            stroke={appColors.primaryText}
+            strokeWidth={1}
+            strokeLinejoin="round"
           />
         </Svg>
       </View>
@@ -75,7 +80,22 @@ export const overviewReplyChrome = replyMargin + replyTailHeight;
 
 const styles = StyleSheet.create({
   // Leave breathing room after the measured profile, including wrapped names.
-  reply: { maxWidth: '85%', alignItems: 'stretch', marginTop: replyMargin },
+  reply: {
+    maxWidth: '85%',
+    alignItems: 'stretch',
+    marginTop: replyMargin,
+    shadowColor: '#000000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  body: {
+    ...conversationStyles.assistantBody,
+    ...conversationStyles.assistantBodyContent,
+    backgroundColor: appColors.primarySoft,
+    borderColor: appColors.primaryText,
+    borderWidth: 1,
+  },
   boundedScroll: { flexGrow: 0 },
   // The complete symmetric path has real layout bounds; its tip is the top
   // of this box rather than paint from a zero-height border.
@@ -83,5 +103,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: replyTailWidth,
     height: replyTailHeight,
+    zIndex: 1,
   },
 });
