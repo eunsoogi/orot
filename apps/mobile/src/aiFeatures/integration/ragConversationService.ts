@@ -21,7 +21,7 @@ import * as voiceSelection from './conversationVoiceSelection';
 import { prepareConversationPhoto as preparePhoto } from './conversationPhotoService';
 import * as targets from './conversationEntryTargets';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
-import { protectedConversationToolDataAvailable } from '../../ragConversation/conversationToolProtection';
+import { textConversationToolProtection } from '../../ragConversation/conversationToolProtection';
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
@@ -154,7 +154,8 @@ export function createRagConversationService(
           researchInputs,
           externalTools: external.tools,
           selected,
-          protectedDataAvailable: protectedConversationToolDataAvailable,
+          ...textConversationToolProtection,
+          overviewDailyReport: deps.overviewDailyReport,
           ...searchPlan.toolPolicy,
         });
       const retention = createConversationRetentionBridge({

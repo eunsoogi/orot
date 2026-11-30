@@ -24,8 +24,8 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 
 export const identity = createDailyReportIdentity('2035-01-01', 'UTC');
 
-export async function dailyArtifactFixture() {
-  const connection = openSqliteTestDatabase(':memory:');
+export async function dailyArtifactFixture(path = ':memory:') {
+  const connection = openSqliteTestDatabase(path);
   const { database } = connection;
   await prepareReportDatabase(database);
   const reportStorage = createDailyReportStorage(database);
@@ -93,6 +93,8 @@ export async function dailyArtifactFixture() {
   });
   return {
     store,
+    data,
+    registry,
     generate,
     repository,
     database,
