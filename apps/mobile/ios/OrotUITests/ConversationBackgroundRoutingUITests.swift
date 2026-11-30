@@ -31,8 +31,12 @@ final class ConversationBackgroundRoutingUITests: OrotFailFastTestCase {
         defer { UITestConditions.terminateStandaloneApp(app) }
         let input = UITestConditions.element(app, "rag-conversation-input")
         guard UITestConditions.exists(input), input.isHittable else { XCTFail("Composer unavailable"); return }
+        captureComposer(app, input: input, phase: "before-tap")
         input.tap()
+        captureComposer(app, input: input, phase: "after-tap")
         input.typeText("Synthetic ordinary question")
+        XCTAssertEqual(input.value as? String, "Synthetic ordinary question")
+        ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
         app.buttons["rag-conversation-send"].tap()
         let status = app.staticTexts["routing-probe-status"]
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -56,5 +60,29 @@ final class ConversationBackgroundRoutingUITests: OrotFailFastTestCase {
         let persisted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "proposals:1 dispatches:1 requests:1 completions:1"), object: status)
         XCTAssertEqual(UITestConditions.wait(for: [persisted]), .completed)
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic routed response"]))
+    }
+
+    /// Preserve the observed AX geometry and focus without changing the tap or input path.
+    private func captureComposer(_ app: XCUIApplication, input: XCUIElement, phase: String) {
+        let history = UITestConditions.element(app, "rag-conversation-history")
+        let keyboard = app.keyboards.firstMatch
+        let keyboardExists = keyboard.exists
+        let windowCount = app.windows.count
+        let detail = """
+        phase=\(phase) app=\(app.frame) windows=\(windowCount)
+        input exists=\(input.exists) enabled=\(input.isEnabled) hittable=\(input.isHittable) frame=\(input.frame) keyboardFocus=\(String(describing: input.value(forKey: "hasKeyboardFocus")))
+        history exists=\(history.exists) frame=\(history.exists ? String(describing: history.frame) : "unavailable")
+        keyboard exists=\(keyboardExists) hittable=\(keyboardExists && keyboard.isHittable) frame=\(keyboardExists ? String(describing: keyboard.frame) : "unavailable")
+        """
+        XCTContext.runActivity(named: "Composer observation \(phase)") { activity in
+            let observation = XCTAttachment(string: detail + "\n" + app.debugDescription)
+            observation.name = "composer-\(phase)-accessibility"
+            observation.lifetime = .keepAlways
+            activity.add(observation)
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "composer-\(phase)-screen"
+            screenshot.lifetime = .keepAlways
+            activity.add(screenshot)
+        }
     }
 }
