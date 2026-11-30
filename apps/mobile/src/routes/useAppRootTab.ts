@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
+import { retirePhotoRouteGeneration } from '../ragConversation/conversationPhotoRouteGeneration';
 import type { AppRootTab } from '../navigation/rootTabs';
 
 export interface RecordsTabAuthority {
@@ -7,7 +9,7 @@ export interface RecordsTabAuthority {
 }
 
 export function useAppRootTab() {
-  const [activeTab, setActiveTab] = useState<AppRootTab>('conversation');
+  const [activeTab, setActiveTab] = useState<AppRootTab>('overview');
   const activeTabRef = useRef(activeTab);
   const revision = useRef(0);
   const recordsVisibility = useRef(new Set<() => void>());
@@ -15,21 +17,28 @@ export function useAppRootTab() {
   const subscribeRootConversationVisibility = useCallback(
     (listener: (visible: boolean) => void) => {
       conversationVisibility.current.add(listener);
-      listener(activeTabRef.current === 'conversation');
+      listener(activeTabRef.current === 'overview');
       return () => {
         conversationVisibility.current.delete(listener);
       };
     },
     [],
   );
-  const selectActiveTab = useCallback((tab: AppRootTab) => {
+  const selectActiveTab = useCallback((target: AppRootTab) => {
+    const tab = target === 'conversation' ? 'overview' : target;
     const previous = activeTabRef.current;
-    if (previous !== tab) revision.current += 1;
+    if (previous !== tab) {
+      if (previous === 'overview' || tab === 'overview')
+        retirePhotoRouteGeneration();
+      // A retained Overview draft must not keep the keyboard open over the new tab's rail.
+      if (previous === 'overview') Keyboard.dismiss();
+      revision.current += 1;
+    }
     activeTabRef.current = tab;
     // Root intent is synchronous; a pre-commit scene can still finish a read.
-    if ((previous === 'conversation') !== (tab === 'conversation'))
+    if ((previous === 'overview') !== (tab === 'overview'))
       for (const listener of conversationVisibility.current)
-        listener(tab === 'conversation');
+        listener(tab === 'overview');
     if ((previous === 'records') !== (tab === 'records'))
       for (const listener of recordsVisibility.current) listener();
     setActiveTab(tab);
@@ -37,7 +46,7 @@ export function useAppRootTab() {
   const capturePromptTab = useCallback(() => {
     const prior = revision.current;
     return () =>
-      activeTabRef.current === 'conversation' && revision.current === prior;
+      activeTabRef.current === 'overview' && revision.current === prior;
   }, []);
   const recordsTabAuthority = useMemo<RecordsTabAuthority>(
     () => ({

@@ -10,6 +10,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow? {
         didSet {
             guard let oldValue, oldValue !== window else { return }
+            ConversationPhotoRouteOwner.shared.retireLogicalRoute()
             NotificationCenter.default.post(name: ConversationNativeSceneOwnership.windowReplaced, object: oldValue)
         }
     }
@@ -27,6 +28,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationProtectedDataWillBecomeUnavailable(_: UIApplication) {
         // Retire before consulting any window or depending on a React listener.
+        ConversationPhotoRouteOwner.shared.retireLogicalRoute()
         encounterProtectionDenied = true
         encounterProtectionGeneration = UUID()
         guard let window, let scene = window.windowScene,
@@ -104,6 +106,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     #endif
 
     func sceneWillResignActive(_ scene: UIScene) {
+        ConversationPhotoRouteMountView.retire(in: scene, window: window)
         foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
@@ -114,6 +117,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
+        ConversationPhotoRouteMountView.retire(in: scene, window: window)
         foregroundDiagnosticEpoch = nil
         if let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.disconnect(windowScene)

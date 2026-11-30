@@ -1,3 +1,4 @@
+import { restartConversationMessage } from './conversationVisitRetry';
 import { immediateConversationChoices } from './immediateConversationChoices';
 import type { ConversationSessions } from './conversationSessions';
 import { useReplyFocusForSession } from '../replyNotifications/replyFocus';
@@ -37,6 +38,16 @@ export function useConversationScreenControls(
           isEntryCurrent,
         )
       : retainedActions,
+    restart: onSend
+      ? restartConversationMessage.bind(
+          null,
+          store,
+          id,
+          onSend,
+          prepareVisitQuestions,
+          isEntryCurrent,
+        )
+      : undefined,
     photo,
     status:
       voiceSelection && onSend && voiceMessage.sessionId === id

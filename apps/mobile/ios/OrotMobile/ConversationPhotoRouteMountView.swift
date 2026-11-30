@@ -1,0 +1,121 @@
+import React
+import UIKit
+
+/// Native positive eligibility is derived from the actual attached host view,
+/// not the projection of selected state exported to React.
+@MainActor
+final class ConversationPhotoRouteMountView: UIView {
+    private weak var witnessWindow: UIWindow?
+    private var witness: ConversationPhotoRouteOwner.Witness?
+
+    @objc var logicalGeneration: NSString? {
+        didSet {
+            guard logicalGeneration != oldValue else { return }
+            detachWitness()
+            setNeedsLayout()
+        }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(activateLayout), name: UIWindow.didBecomeKeyNotification, object: nil,
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(activateLayout), name: UIScene.didActivateNotification, object: nil,
+        )
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    static func retire(in scene: UIScene, window: UIWindow?) {
+        guard let window, window.windowScene === scene,
+              (UIApplication.shared.delegate as? AppDelegate)?.window === window else { return }
+        ConversationPhotoRouteOwner.shared.retireLogicalRoute()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if witnessWindow !== window { detachWitness() }
+        if window != nil { setNeedsLayout() }
+    }
+
+    @objc private func activateLayout(_ note: Notification) {
+        let activation = note.object as AnyObject?
+        guard activation === window || activation === window?.windowScene else { return }
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let window = currentWindow() else { detachWitness(); return }
+        guard witness == nil, let logicalGeneration,
+              let expected = UUID(uuidString: logicalGeneration as String) else { return }
+        witness = ConversationPhotoRouteOwner.shared.claimAttachedView(generation: expected)
+        if witness != nil { witnessWindow = window }
+        #if OROT_TESTS
+            if let currentWitness {
+                ConversationPhotoRouteOwner.shared.observeProvenNativeMount(currentWitness)
+            }
+        #endif
+    }
+
+    /// This remains unreachable from the photo transport. A later consumer
+    /// must recheck the native view, not treat its opaque epoch as permission.
+    var currentWitness: ConversationPhotoRouteOwner.Witness? {
+        guard let witness, let window = currentWindow(),
+              witnessWindow === window,
+              ConversationPhotoRouteOwner.shared.isCurrent(witness) else { return nil }
+        return witness
+    }
+
+    private func detachWitness() {
+        if let witness { ConversationPhotoRouteOwner.shared.detach(witness) }
+        witnessWindow = nil
+        witness = nil
+    }
+
+    private func currentWindow() -> UIWindow? {
+        let app = UIApplication.shared
+        guard let window, let delegate = app.delegate as? AppDelegate,
+              delegate.window === window,
+              delegate.currentEncounterProtectionGeneration(in: app) != nil,
+              window.isKeyWindow, !window.isHidden,
+              window.windowScene?.activationState == .foregroundActive,
+              let root = window.rootViewController?.viewIfLoaded, isDescendant(of: root),
+              let region = superview?.convert(frame, to: window),
+              !region.isEmpty, region.intersects(window.bounds) else { return nil }
+        var ancestor: UIView? = self
+        while let view = ancestor {
+            guard !view.isHidden, view.alpha > 0 else { return nil }
+            if view === window { return window }
+            ancestor = view.superview
+        }
+        return nil
+    }
+}
+
+@objc(ConversationPhotoRouteMountViewManager)
+final class ConversationPhotoRouteMountViewManager: RCTViewManager {
+    override static func requiresMainQueueSetup() -> Bool { true }
+
+    override func view() -> UIView! {
+        MainActor.assumeIsolated { ConversationPhotoRouteMountView() }
+    }
+}
+
+extension ConversationExecutionModule {
+    // Both blocking methods are lock-only. Calling UIKit here could deadlock
+    // React's synchronous native bridge while it waits for this return.
+    @objc func capturePhotoRouteGeneration() -> NSString {
+        ConversationPhotoRouteOwner.shared.captureLogicalGeneration().uuidString as NSString
+    }
+
+    @objc func retirePhotoRouteGeneration() -> NSNumber {
+        ConversationPhotoRouteOwner.shared.retireLogicalRoute()
+        return true
+    }
+}

@@ -28,6 +28,36 @@ export async function captureColdRagConversationState(input: {
   signal: AbortSignal;
 }): Promise<JsonObject> {
   const registry = input.registry.snapshot();
+  if (
+    registry.entries.some(
+      ({ original: { locator } }) =>
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'view' in locator &&
+        locator.view === 'prepared_visit_questions',
+    )
+  )
+    throw new Error(
+      'The live prepared review requires a fresh protected lookup.',
+    );
+  if (
+    registry.entries.some(({ original }) => {
+      const locator = original.locator;
+      return (
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'kind' in locator &&
+        (locator.kind === 'live_next_appointment' ||
+          locator.kind === 'overview_steps' ||
+          locator.kind === 'overview_steps_comparison')
+      );
+    })
+  )
+    throw new Error(
+      'The selected Overview result requires a fresh protected lookup.',
+    );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
     input.registry,

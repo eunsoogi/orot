@@ -1,0 +1,98 @@
+import {
+  prepareOverviewStepChangeFact,
+  restoreOverviewStepChangeFact,
+} from './overviewStepChangeFact';
+import type { SqlDatabase } from '@orot/storage';
+import type { readIsolatedOverview } from '../../storage/secureDatabase';
+import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
+import { bindLocalEncounterProtection } from '../../encounterReview/localEncounterProtection';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import {
+  prepareOverviewStepFact,
+  restoreOverviewStepFact,
+} from './overviewStepFact';
+
+export function createProtectedOverviewStepSource(
+  database: SqlDatabase,
+  isCurrent: (database: SqlDatabase) => boolean,
+  reader: typeof readIsolatedOverview.readSteps,
+  comparisonReader?: typeof readIsolatedOverview.readStepChange,
+) {
+  let warm: Promise<void> | undefined;
+  function owner<T>(
+    signal: AbortSignal,
+    active: () => boolean,
+    projection: (
+      asOf: Date,
+      signal: AbortSignal,
+      publish: (value: T) => void,
+    ) => ReturnType<typeof reader>,
+  ) {
+    const native = bindLocalEncounterProtection(conversationExecutionNative());
+    if (!native) return;
+    const current = () => !signal.aborted && active() && isCurrent(database);
+    const protectedDataAvailable = async () =>
+      current() &&
+      (await native.protectedDataAvailable()) === true &&
+      current();
+    return {
+      signal,
+      owner: { current, protectedDataAvailable },
+      async read(asOf: Date, demand: AbortSignal) {
+        if (demand.aborted || !(await protectedDataAvailable())) return;
+        // Schema initialization belongs to the current canonical writer. The
+        // isolated projection never opens a fallback or initializes schema.
+        warm ??= database
+          .transaction(ensureHealthContextGeneration)
+          .catch(error => {
+            warm = undefined;
+            throw error;
+          });
+        await warm;
+        if (demand.aborted || !(await protectedDataAvailable())) return;
+        let prepared: T | undefined;
+        const status = await projection(asOf, demand, result => {
+          prepared = result;
+        });
+        return status === 'published' &&
+          !demand.aborted &&
+          (await protectedDataAvailable())
+          ? prepared
+          : undefined;
+      },
+    };
+  }
+  return {
+    ...(typeof comparisonReader === 'function'
+      ? {
+          async readOverviewStepChangeSource(
+            signal: AbortSignal,
+            active: () => boolean,
+          ) {
+            const admitted = owner(signal, active, comparisonReader);
+            return (
+              admitted &&
+              prepareOverviewStepChangeFact({ ...admitted, asOf: new Date() })
+            );
+          },
+          async restoreOverviewStepChangeSource(
+            receipt: unknown,
+            signal: AbortSignal,
+          ) {
+            const admitted = owner(signal, () => true, comparisonReader);
+            return admitted && restoreOverviewStepChangeFact(receipt, admitted);
+          },
+        }
+      : {}),
+    async readOverviewStepSource(signal: AbortSignal, active: () => boolean) {
+      const admitted = owner(signal, active, reader);
+      return (
+        admitted && prepareOverviewStepFact({ ...admitted, asOf: new Date() })
+      );
+    },
+    async restoreOverviewStepSource(receipt: unknown, signal: AbortSignal) {
+      const admitted = owner(signal, () => true, reader);
+      return admitted && restoreOverviewStepFact(receipt, admitted);
+    },
+  };
+}

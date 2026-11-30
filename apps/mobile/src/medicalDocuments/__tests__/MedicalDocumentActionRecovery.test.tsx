@@ -76,21 +76,26 @@ test('moves review actions without retaining the discarded photo after a save fa
       </NavigationRootLayoutContext.Provider>
     );
   }
-  const view = await render(<Fixture height={340} />);
+  // With three root tabs, 320pt still leaves fewer than two safe rail slots.
+  const view = await render(<Fixture height={320} />);
   await fireEvent.press(screen.getByTestId('records-import-medical-photo'));
   expect(
     screen.getByTestId('medical-document-review-filename'),
   ).toHaveTextContent('first.jpg');
+  expect(screen.queryByTestId('dock-save-medical-document')).toBeNull();
+  expect(screen.queryByTestId('dock-cancel-medical-document')).toBeNull();
   await fireEvent.press(screen.getByTestId('medical-document-save'));
   expect(screen.getByTestId('medical-document-import-status')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('medical-document-cancel'));
-  expect(service.discardDocument).toHaveBeenCalledWith(first);
+  expect(jest.mocked(service.discardDocument).mock.calls).toEqual([[first]]);
+  expect(screen.queryByText('first.jpg')).toBeNull();
   await fireEvent.press(screen.getByTestId('records-import-medical-photo'));
   expect(
     screen.getByTestId('medical-document-review-filename'),
   ).toHaveTextContent('second.jpg');
   await view.rerender(<Fixture height={444} />);
   expect(screen.queryByTestId('medical-document-save')).toBeNull();
+  expect(screen.queryByTestId('medical-document-cancel')).toBeNull();
   expect(screen.getAllByTestId('dock-save-medical-document')).toHaveLength(1);
   expect(screen.getAllByTestId('dock-cancel-medical-document')).toHaveLength(1);
   await fireEvent.press(screen.getByTestId('dock-save-medical-document'));

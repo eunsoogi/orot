@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { createConversationSessions } from './conversationSessions';
+import { retirePhotoRouteGeneration } from './conversationPhotoRouteGeneration';
 import type { ConversationSessions } from './conversationSessions';
 import {
   subscribeLocalDataClear,
@@ -38,7 +39,14 @@ export function ConversationSessionsProvider({
   subscribeRootConversationVisibility?: SubscribeRootConversationVisibility;
 }) {
   // Standalone callers retain memory-only behavior; the app owner supplies durable options.
-  const [store] = useState(() => createConversationSessions(options));
+  const [store] = useState(() =>
+    createConversationSessions(
+      // Only the actual app root with logical tab intent may retire its mount.
+      subscribeRootConversationVisibility
+        ? { ...options, retireNativePhotoRoute: retirePhotoRouteGeneration }
+        : options,
+    ),
+  );
   useLayoutEffect(
     () =>
       subscribeRootConversationVisibility?.(store.setRootConversationVisible),
