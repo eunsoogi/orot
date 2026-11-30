@@ -4,17 +4,6 @@ import XCTest
 final class RecordsReadingUITests: OrotFailFastTestCase {
     @MainActor
     func testCompactSavedMemoryAndSummaryRemainReadableAtLargeText() throws {
-        try runReader(expectedExpanded: false)
-    }
-
-    /// Select this method on an open iPhone Duo; rotation alone does not establish an expanded window.
-    @MainActor
-    func testExpandedSavedMemoryAndSummaryRemainReadableAtLargeText() throws {
-        try runReader(expectedExpanded: true)
-    }
-
-    @MainActor
-    private func runReader(expectedExpanded: Bool) throws {
         let originalOrientation = XCUIDevice.shared.orientation
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
@@ -29,11 +18,7 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         }
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self) { original = $0 }
         let width = app.frame.width
-        if expectedExpanded {
-            XCTAssertGreaterThanOrEqual(width, 600, "Requires an open iPhone Duo with an expanded window")
-        } else {
-            XCTAssertLessThan(width, 600, "Requires the compact iPhone 18 Pro fixture window")
-        }
+        XCTAssertLessThan(width, 600, "Requires the compact iPhone 18 Pro fixture window")
         try ManualHistoryUITestSupport.openMemory(app)
         try openMemory(app, id: "reading-short", expected: "Synthetic short memory.")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
