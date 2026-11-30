@@ -52,7 +52,8 @@ enum ComposerGlassSurfaceTestAssertions {
               let stops = gradient.locations?.map(\.doubleValue),
               stops.count == 4,
               let colors = gradient.colors as? [CGColor],
-              colors.count == 4 else {
+              colors.count == 4
+        else {
             return XCTFail("The material must use a progressive alpha mask")
         }
         XCTAssertEqual(stops[1], 0.55, accuracy: 0.001)

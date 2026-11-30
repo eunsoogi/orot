@@ -15,7 +15,10 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         }
     }
 
-    private var tapered: Bool { taperedMaterialHeight.isFinite && taperedMaterialHeight > 0 }
+    private var tapered: Bool {
+        taperedMaterialHeight.isFinite && taperedMaterialHeight > 0
+    }
+
     @objc var rectangularMaterial = false {
         didSet {
             updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
@@ -95,15 +98,13 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
             return
         }
 
-        // UIKit copies a mask onto its internal effect views. Reinstall it after size changes;
-        // changing the effect view's alpha instead would break live backdrop compositing.
+        // Reinstall after size changes so UIKit copies the full mask to its effect views.
         let frame = CGRect(origin: .zero, size: bounds.size)
         guard mask == nil || scheduleMask.frame != frame else { return }
         scheduleMask.frame = frame
         mask = scheduleMask
     }
 
-    /// Applies accessibility changes after UIKit broadcasts a Reduce Transparency setting update.
     @objc private func reduceTransparencyPreferenceChanged() {
         updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
     }
@@ -111,7 +112,9 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
 /// A passive alpha mask feathers only the material, never the sibling title.
 private final class HeaderMaterialMask: UIView {
-    override class var layerClass: AnyClass { CAGradientLayer.self }
+    override class var layerClass: AnyClass {
+        CAGradientLayer.self
+    }
 
     func setTaper(start: CGFloat) {
         guard let gradient = layer as? CAGradientLayer else { return }
