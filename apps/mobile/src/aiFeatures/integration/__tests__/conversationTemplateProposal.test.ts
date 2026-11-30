@@ -155,7 +155,7 @@ test('a follow-up can route only with typed prior context; no visit contents or 
     [{ role: 'user', content: followup }],
   );
   expect(JSON.stringify(request)).toContain(
-    'active conversation just completed a Visit Questions template',
+    'active conversation has a current Visit Questions template',
   );
   expect(JSON.stringify(request)).not.toContain('secret-synthetic-appointment');
   expect(owned.authorization).toHaveBeenCalledTimes(1);
