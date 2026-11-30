@@ -3,13 +3,9 @@ import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOvervie
 import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
 import { AppState, Platform } from 'react-native';
-import {
-  IOS_LIBRARY_PATH,
-  isSQLCipher,
-  open,
-  type DB,
-} from '@op-engineering/op-sqlite';
+import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
+import { openProtectedOverviewReader } from './openProtectedOverviewReader';
 import {
   readSelectedOverviewProjection,
   readOverviewPreferenceProof,
@@ -153,34 +149,7 @@ export function createSecureOverviewReader(
     return readSecureOverviewProjection({
       owner,
       ownerIsCurrent: () => currentWriter() === owner,
-      open: () => {
-        const reader = open({
-          name,
-          location: IOS_LIBRARY_PATH,
-          encryptionKey: key,
-          readOnly: true,
-          failOnCreate: true,
-        });
-        const closePhysical = Reflect.get(reader, 'closeOwnedPhysical') as
-          (() => Promise<void>) | undefined;
-        const missing = () =>
-          new Error('The database reader has no native close receipt.');
-        return {
-          execute: (sql, bindings) =>
-            typeof closePhysical === 'function'
-              ? reader.execute(sql, bindings)
-              : Promise.reject(missing()),
-          transaction: work => reader.transaction(work),
-          async close() {
-            if (typeof closePhysical === 'function') {
-              await closePhysical.call(reader);
-              return;
-            }
-            reader.close();
-            throw missing();
-          },
-        };
-      },
+      open: () => openProtectedOverviewReader(name, key),
       project,
       signal,
       publish,
