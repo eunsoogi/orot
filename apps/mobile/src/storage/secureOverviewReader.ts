@@ -44,7 +44,7 @@ function protectedOverviewUnavailable(): never {
 async function readSecureOverviewProjection<T>(input: {
   owner: DB;
   ownerIsCurrent: () => boolean;
-  open: () => DB;
+  open: Parameters<typeof readIndependentOverviewSnapshot>[0];
   project: (tx: SqlExecutor) => Promise<T>;
   signal: AbortSignal;
   publish: (value: T) => void;
@@ -152,14 +152,34 @@ export function createSecureOverviewReader(
     return readSecureOverviewProjection({
       owner,
       ownerIsCurrent: () => currentWriter() === owner,
-      open: () =>
-        open({
+      open: () => {
+        const reader = open({
           name,
           location: IOS_LIBRARY_PATH,
           encryptionKey: key,
           readOnly: true,
           failOnCreate: true,
-        }),
+        });
+        const closePhysical = Reflect.get(reader, 'closeOwnedPhysical') as
+          (() => Promise<void>) | undefined;
+        const missing = () =>
+          new Error('The database reader has no native close receipt.');
+        return {
+          execute: (sql, bindings) =>
+            typeof closePhysical === 'function'
+              ? reader.execute(sql, bindings)
+              : Promise.reject(missing()),
+          transaction: work => reader.transaction(work),
+          async close() {
+            if (typeof closePhysical === 'function') {
+              await closePhysical.call(reader);
+              return;
+            }
+            reader.close();
+            throw missing();
+          },
+        };
+      },
       project,
       signal,
       publish,

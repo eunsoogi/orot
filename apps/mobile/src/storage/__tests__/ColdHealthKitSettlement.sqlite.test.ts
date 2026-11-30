@@ -10,10 +10,7 @@ import {
 } from '../protectedReadEpoch';
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
-import {
-  bindProtectedLocalRepositories,
-  tryAdvanceStepAnchor,
-} from '../workoutStepAnchorContract';
+import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
 
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 const when = '2035-01-01T00:00:00.000Z';
@@ -36,17 +33,23 @@ test.each([
     const nativeRejections: unknown[] = [];
     const completedRollbacks: string[] = [];
     let blockedMetadataWrites = 0;
-    const owner = guardedNativeDatabase({
-      ...f.database,
-      async transaction(operation) {
+    const owner = guardedNativeDatabase(
+      f.database,
+      undefined,
+      async (work, observe) => {
+        // Delivery is simulated; the rollback receipt depends on actual
+        // completed SQLite ROLLBACK on this fixture's serialized owner.
+        const before = completedRollbacks.length;
         try {
-          await f.database.transaction(operation);
+          await f.database.transaction(work);
+          observe('committed');
         } catch (error) {
           nativeRejections.push(error);
+          if (completedRollbacks.length === before + 1) observe('rolled_back');
           throw error;
         }
       },
-    });
+    );
     f.observeControl(query => {
       if (query === 'ROLLBACK;') completedRollbacks.push(query);
     });
@@ -198,39 +201,3 @@ test.each([
     }
   },
 );
-
-test('an ambiguous error after native commit preserves the original failure and sticky guard', async () => {
-  const f = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(f.database);
-  try {
-    await runMigrations(owner);
-    const repository = bindProtectedLocalRepositories(
-      createRecordRepository(owner),
-      owner,
-      () => true,
-    );
-    const failure = new Error('Synthetic post-COMMIT signal lost.');
-    f.observeControl(query => {
-      if (query === 'COMMIT;') throw failure;
-    });
-    const advance = tryAdvanceStepAnchor(
-      repository,
-      null,
-      'exact-test-cursor',
-      () => when,
-    );
-    if (!advance) throw Error('Missing synthetic owned writer.');
-    await expect(advance()).rejects.toBe(failure);
-    // COMMIT actually applied; a failed/no-active ROLLBACK is not evidence.
-    expect(
-      (await repository.getSyncCheckpoint('healthkit:steps:steps'))?.value,
-    ).toBe('exact-test-cursor');
-    expect(f.events.some(entry => entry.event === 'ROLLBACK;')).toBe(true);
-    expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-      'settlement_failed',
-    );
-    expect(acquireIndependentReadEpoch(owner)).toBeUndefined();
-  } finally {
-    await f.close();
-  }
-});

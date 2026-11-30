@@ -53,11 +53,14 @@ index 23505cd4b6b5ffe0973f617fd9acc9728480c32d..8773a336ec924af73ba3eb3dd4cba4de
  
    bool isConsuming = true;
 diff --git a/cpp/OPDatabase.cpp b/cpp/OPDatabase.cpp
-index 23da58e..e4dc29b 100644
+index 23da58e..3793315 100644
 --- a/cpp/OPDatabase.cpp
 +++ b/cpp/OPDatabase.cpp
-@@ -1,4 +1,8 @@
+@@ -1,4 +1,11 @@
  #include "OPDatabase.hpp"
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++#include "OrotPhysicalClose.hpp"
++#endif
 +#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
 +#include "OrotCachedExecute.hpp"
 +#include "OrotPeriodQueries.hpp"
@@ -65,7 +68,35 @@ index 23da58e..e4dc29b 100644
  #include "OPPreparedStatementHostObject.hpp"
  #if OP_SQLITE_USE_LIBSQL
  #include "libsql/OPLibsqlBridge.hpp"
-@@ -355,6 +359,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -180,6 +187,10 @@ void OPDatabase::sync_update_hook_registration() {
+ #endif
+ 
+ void OPDatabase::throw_if_closed(const char *function_name) const {
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++  if (owned_transaction_active)
++    throw std::runtime_error("[op-sqlite] SQL is owned by a transaction");
++#endif
+   if (invalidated) {
+     throw std::runtime_error(std::string("[op-sqlite][") + function_name +
+                              "] database is closed");
+@@ -344,7 +355,16 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+   }));
+ 
+   js_object.setProperty(rt, "close", HFN(this) {
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++    if (selected_transaction_owner || physical_close_requested) {
++      close_owned_physical();
++      return {};
++    }
++#endif
+     invalidated = true;
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++    retire_owned_transaction();
++#endif
+     // Abort pending native SQLite work before waiting on the thread pool.
+ #if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
+     if (db != nullptr) {
+@@ -355,6 +375,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      // Without this, a queued/running execute() on the thread pool may
      // dereference the freed sqlite3* pointer → heap corruption / SIGABRT.
      thread_pool->wait_finished();
@@ -75,7 +106,26 @@ index 23da58e..e4dc29b 100644
      release_hooks();
  #ifdef OP_SQLITE_USE_LIBSQL
      opsqlite_libsql_close(db);
-@@ -403,6 +410,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -389,11 +412,18 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+   }));
+ 
+   js_object.setProperty(rt, "delete", HFN(this) {
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++    if (selected_transaction_owner || physical_close_requested)
++      throw std::runtime_error("[op-sqlite] owned database cannot be deleted by this handle");
++#endif
+     if (count != 0) {
+       throw std::runtime_error("[op-sqlite] Delete no longer takes arguments");
+     }
+ 
+     invalidated = true;
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++    retire_owned_transaction();
++#endif
+     // Abort pending native SQLite work before waiting on the thread pool.
+ #if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
+     if (db != nullptr) {
+@@ -403,6 +433,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      // Drain any in-flight async queries before closing/removing the db handle.
      // Without this, queued/running work may dereference a freed sqlite handle.
      thread_pool->wait_finished();
@@ -85,7 +135,54 @@ index 23da58e..e4dc29b 100644
  
      if (delete_db_name.empty()) {
        throw std::runtime_error("[op-sqlite][delete] delete() is not supported "
-@@ -500,15 +510,27 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -421,6 +454,46 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+     return {};
+   }));
+ 
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++  js_object.setProperty(rt, "_selectOwnedTransactions", HFN(this) {
++    throw_if_closed("_selectOwnedTransactions");
++    if (escaped_sql_executor || !alive || !alive->load() ||
++        alive != opsqlite::generation_alive || !invoker)
++      throw std::runtime_error("[op-sqlite] transaction executor escaped");
++    // Admission choice is permanent for this native connection lifetime.
++    selected_transaction_owner = true;
++    return {};
++  }));
++  js_object.setProperty(rt, "_closeOwnedPhysical", HFN(this) {
++    close_owned_physical();
++    return {};
++  }));
++  js_object.setProperty(rt, "_beginOwnedTransaction", HFN(this) {
++    throw_if_closed("_beginOwnedTransaction");
++    if (!selected_transaction_owner || escaped_sql_executor || !alive ||
++        !alive->load() || alive != opsqlite::generation_alive || !invoker)
++      throw std::runtime_error("[op-sqlite] transaction owner is unavailable");
++    if (!owned_transaction)
++      owned_transaction = std::make_unique<orot::WorkerTransaction>(db);
++    auto lease = owned_transaction->reserveBegin();
++    if (!lease)
++      throw std::runtime_error("[op-sqlite] transaction admission failed");
++    // Untagged work submitted earlier finishes first on this connection's one
++    // worker. Calls after this admission cannot dispatch while the lease lives.
++    owned_transaction_active = true;
++    auto owner = shared_from_this();
++    return promisify(rt, thread_pool, [owner, lease]() {
++      return owner->owned_transaction->beginOnWorker(lease);
++    }, [owner, lease](jsi::Runtime &rt, std::any result) {
++      if (owner->invalidated || !std::any_cast<bool>(result)) {
++        // Unknown BEGIN is not permission to reuse a possibly owned connection.
++        return jsi::Value::null();
++      }
++      return owner->make_owned_transaction(rt, lease);
++    });
++  }));
++#endif
++
+   js_object.setProperty(rt, "executeRaw", HFN(this) {
+     throw_if_closed("executeRaw");
+ 
+@@ -500,15 +573,27 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
          [this, query, params]() {
  #ifdef OP_SQLITE_USE_LIBSQL
            auto status = opsqlite_libsql_execute(db, query, &params);
@@ -115,7 +212,186 @@ index 23da58e..e4dc29b 100644
    }));
  
    js_object.setProperty(rt, "executeWithHostObjects", HFN(this) {
-@@ -850,6 +872,9 @@ void OPDatabase::invalidate() {
+@@ -707,6 +792,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+ 
+   js_object.setProperty(rt, "reactiveExecute", HFN(this) {
+     throw_if_closed("reactiveExecute");
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++    if (selected_transaction_owner)
++      throw std::runtime_error("[op-sqlite] executor is not available for an owned database");
++    escaped_sql_executor = true;
++#endif
+ 
+     auto query = args[0].asObject(rt);
+ 
+@@ -772,6 +862,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+ 
+   js_object.setProperty(rt, "prepareStatement", HFN(this) {
+     throw_if_closed("prepareStatement");
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++    if (selected_transaction_owner)
++      throw std::runtime_error("[op-sqlite] executor is not available for an owned database");
++    escaped_sql_executor = true;
++#endif
+ 
+     auto query = args[0].asString(rt).utf8(rt);
+ #ifdef OP_SQLITE_USE_LIBSQL
+@@ -780,8 +875,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+     sqlite3_stmt *statement = opsqlite_prepare_statement(db, query);
+ #endif
+     auto preparedStatementHostObject =
+-        std::make_shared<PreparedStatementHostObject>(db, statement,
+-                                                      thread_pool);
++        std::make_shared<PreparedStatementHostObject>(db, statement, thread_pool
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++                 , prepared_owner_alive
++#endif
++        );
+ 
+     return jsi::Object::createFromHostObject(rt, preparedStatementHostObject);
+   }));
+@@ -830,12 +928,140 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+   }));
+ }
+ 
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++void OPDatabase::clear_sqlite_retirement_hooks() noexcept {
++  opsqlite_deregister_update_hook(db);
++  opsqlite_deregister_commit_hook(db);
++  opsqlite_deregister_rollback_hook(db);
++  release_hooks();
++}
++
++void OPDatabase::close_owned_physical() {
++  if (physical_close_confirmed)
++    return;
++  if (!db)
++    throw std::runtime_error("[op-sqlite] physical closure is unconfirmed");
++  physical_close_requested = true;
++  invalidated = true;
++  prepared_owner_alive->store(false);
++  retire_owned_transaction();
++  sqlite3_interrupt(db);
++  thread_pool->wait_finished();
++  if (orot_statement_cache) orot_statement_cache->clear();
++  clear_sqlite_retirement_hooks();
++  if (orot::closePhysical(db) != SQLITE_OK)
++    throw std::runtime_error("[op-sqlite] physical closure is unconfirmed");
++  physical_close_confirmed = true;
++}
++
++void OPDatabase::retire_owned_transaction() noexcept {
++  published_transaction.reset();
++  if (owned_transaction) owned_transaction->retireBeforeClose();
++}
++
++jsi::Value OPDatabase::make_owned_transaction(
++    jsi::Runtime &rt, const orot::WorkerTransaction::Lease &lease) {
++  using Worker = orot::WorkerTransaction;
++  const auto owner = shared_from_this();
++  const auto check = [owner] {
++    if (owner->invalidated || !owner->alive || !owner->alive->load() ||
++        owner->alive != opsqlite::generation_alive)
++      throw std::runtime_error("[op-sqlite] transaction owner retired");
++  };
++  const auto publish = [owner, lease](jsi::Runtime &rt, Worker::Result result) {
++    jsi::Object output(rt);
++    const char *outcome = "unconfirmed";
++    if (!owner->invalidated && owner->alive && owner->alive->load() &&
++        owner->alive == opsqlite::generation_alive) {
++      if (result.settlement == Worker::Settlement::Committed) outcome = "committed";
++      if (result.settlement == Worker::Settlement::RolledBack) outcome = "rolled_back";
++      if (result.settlement != Worker::Settlement::None)
++        owner->published_transaction = lease;
++    }
++    output.setProperty(rt, "outcome", jsi::String::createFromAscii(rt, outcome));
++    output.setProperty(rt, "controlCode", result.controlCode);
++    return output;
++  };
++  jsi::Object scoped(rt);
++  scoped.setProperty(rt, "release", HFN2(owner, lease) {
++    // Explicit sync control still holds admission until the JS callback exits.
++    if (!owner->invalidated && owner->published_transaction == lease) {
++      owner->published_transaction.reset();
++      owner->owned_transaction_active = false;
++    }
++    return {};
++  }));
++  scoped.setProperty(rt, "execute", HFN3(owner, lease, check) {
++    check();
++    if (count < 1 || !args[0].isString())
++      throw std::runtime_error("[op-sqlite] missing transaction query");
++    auto sql = args[0].asString(rt).utf8(rt);
++    auto params = count == 2 && args[1].isObject()
++                      ? to_variant_vec(rt, args[1])
++                      : std::vector<JSVariant>{};
++    auto sequence = owner->owned_transaction->submit(lease);
++    if (!sequence)
++      throw std::runtime_error("[op-sqlite] transaction has ended");
++    return promisify(rt, owner->thread_pool, [owner, lease, sequence, sql, params]() {
++      BridgeResult result;
++      if (!owner->owned_transaction->executeOnWorker(lease, *sequence, [&] {
++            result = opsqlite_execute(owner->db, sql, &params);
++          }))
++        throw std::runtime_error("[op-sqlite] transaction statement lost ownership");
++      return result;
++    }, [owner](jsi::Runtime &rt, std::any value) {
++      if (owner->invalidated) {
++        const auto promise = rt.global().getPropertyAsObject(rt, "Promise");
++        return promise.getPropertyAsFunction(rt, "reject").callWithThis(
++            rt, promise, jsi::String::createFromAscii(rt, "Transaction owner retired"));
++      }
++      return create_js_rows(rt, std::any_cast<BridgeResult>(std::move(value)));
++    });
++  }));
++  for (const bool synchronous : {false, true}) {
++    auto finish = jsi::Function::createFromHostFunction(
++        rt, jsi::PropNameID::forAscii(rt, ""), 1,
++        [owner, lease, check, publish, synchronous](jsi::Runtime &rt,
++          const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value {
++      check();
++      if (count != 1 || !args[0].isBool())
++        throw std::runtime_error("[op-sqlite] missing transaction control");
++      const auto intent = args[0].getBool() ? Worker::Intent::Commit : Worker::Intent::Rollback;
++      if (!owner->owned_transaction->seal(lease, intent, synchronous))
++        throw std::runtime_error("[op-sqlite] transaction control is unavailable");
++      if (synchronous)
++        return publish(rt, owner->owned_transaction->settleOnWorker(lease));
++      return promisify(rt, owner->thread_pool, [owner, lease]() {
++        return owner->owned_transaction->settleOnWorker(lease);
++      }, [publish](jsi::Runtime &rt, std::any result) {
++        return publish(rt, std::any_cast<Worker::Result>(std::move(result)));
++      });
++    });
++    scoped.setProperty(rt, synchronous ? "finishSync" : "finish", std::move(finish));
++  }
++  return scoped;
++}
++#endif
++
+ void OPDatabase::invalidate() {
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++  if (!invalidated && selected_transaction_owner) {
++    try {
++      close_owned_physical();
++    } catch (...) {
++      // Retired but not confirmed. Teardown has no outward closure receipt.
++    }
++    return;
++  }
++#endif
+   if (invalidated) {
+     return;
+   }
+ 
+   invalidated = true;
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++  retire_owned_transaction();
++#endif
+ 
+   // Abort whatever is currently inside sqlite3_step so the drain below can
+   // actually finish. Parity with the close and delete host functions, which
+@@ -850,6 +1076,9 @@ void OPDatabase::invalidate() {
  
    // Drain in-flight thread pool work before closing the db handle.
    thread_pool->wait_finished();
@@ -125,11 +401,38 @@ index 23da58e..e4dc29b 100644
    release_hooks();
  
  #ifdef OP_SQLITE_USE_LIBSQL
+@@ -862,6 +1091,14 @@ void OPDatabase::invalidate() {
+ #endif
+ }
+ 
+-OPDatabase::~OPDatabase() { invalidate(); }
++OPDatabase::~OPDatabase() {
++  invalidate();
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++  if (physical_close_requested && db != nullptr) {
++    opsqlite_close(db);
++    db = nullptr;
++  }
++#endif
++}
+ 
+ } // namespace opsqlite
 diff --git a/cpp/OPDatabase.hpp b/cpp/OPDatabase.hpp
-index 9e387a6b8b7545bdadf7fdb2f70aafda4d45b069..52433cfff29dfa6f9cb7930a784d77cf1caaf382 100644
+index 9e387a6..be21867 100644
 --- a/cpp/OPDatabase.hpp
 +++ b/cpp/OPDatabase.hpp
-@@ -41,6 +41,8 @@ struct ReactiveQuery {
+@@ -17,6 +17,10 @@
+ #include <memory>
+ #include <vector>
+ 
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++#include "OrotWorkerTransaction.hpp"
++#endif
++
+ namespace opsqlite {
+ 
+ namespace jsi = facebook::jsi;
+@@ -41,6 +45,8 @@ struct ReactiveQuery {
    std::shared_ptr<jsi::Value> callback;
  };
  
@@ -138,7 +441,7 @@ index 9e387a6b8b7545bdadf7fdb2f70aafda4d45b069..52433cfff29dfa6f9cb7930a784d77cf
  class JSI_EXPORT OPDatabase
      : public jsi::NativeState,
        public std::enable_shared_from_this<OPDatabase> {
-@@ -80,6 +82,9 @@ public:
+@@ -80,6 +86,9 @@ public:
    ~OPDatabase() override;
  
  private:
@@ -148,11 +451,26 @@ index 9e387a6b8b7545bdadf7fdb2f70aafda4d45b069..52433cfff29dfa6f9cb7930a784d77cf
    std::set<std::shared_ptr<ReactiveQuery>> pending_reactive_queries;
    void sync_update_hook_registration();
    void release_hooks();
-@@ -101,6 +106,9 @@ private:
+@@ -101,6 +110,24 @@ private:
    std::shared_ptr<react::CallInvoker> invoker = opsqlite::invoker;
    std::shared_ptr<std::atomic<bool>> alive = opsqlite::generation_alive;
    std::shared_ptr<ThreadPool> thread_pool;
 +#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++  // Private proof route; ordinary handles never construct a worker slot.
++  std::unique_ptr<orot::WorkerTransaction> owned_transaction;
++  orot::WorkerTransaction::Lease published_transaction;
++  bool owned_transaction_active = false;
++  bool escaped_sql_executor = false;
++  bool selected_transaction_owner = false;
++  bool physical_close_requested = false;
++  bool physical_close_confirmed = false;
++  std::shared_ptr<std::atomic<bool>> prepared_owner_alive =
++      std::make_shared<std::atomic<bool>>(true);
++  void close_owned_physical();
++  void clear_sqlite_retirement_hooks() noexcept;
++  void retire_owned_transaction() noexcept;
++  jsi::Value make_owned_transaction(jsi::Runtime &rt,
++      const orot::WorkerTransaction::Lease &lease);
 +  std::unique_ptr<OrotStatementCache> orot_statement_cache;
 +#endif
    std::string db_name;
@@ -2740,3 +3058,691 @@ index 905d8e957656f7c3b159ac6ba20be7209de3e14b..7239932a1e20221b8e276f761035d975
    optimizedCflags = ' -DSQLITE_DQS=0 -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_LIKE_DOESNT_MATCH_BLOBS=1 -DSQLITE_MAX_EXPR_DEPTH=0 -DSQLITE_OMIT_DEPRECATED=1 -DSQLITE_OMIT_PROGRESS_CALLBACK=1 -DSQLITE_OMIT_SHARED_CACHE=1 -DSQLITE_USE_ALLOCA=1 -DSQLITE_STRICT_SUBTYPE=1 -DSQLITE_THREADSAFE=2'
    frameworks = []
  
+diff --git a/cpp/OPPreparedStatementHostObject.cpp b/cpp/OPPreparedStatementHostObject.cpp
+index b017000..04000d0 100644
+--- a/cpp/OPPreparedStatementHostObject.cpp
++++ b/cpp/OPPreparedStatementHostObject.cpp
+@@ -24,6 +24,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+ 
+   if (name == "bind") {
+     return HFN(this) {
++      checkOwner();
+       if (_stmt == nullptr) {
+         throw std::runtime_error("statement has been freed");
+       }
+@@ -34,6 +35,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+       return promisify(
+           rt, _thread_pool,
+           [this, params]() {
++            checkOwner();
+ #ifdef OP_SQLITE_USE_LIBSQL
+             opsqlite_libsql_bind_statement(_stmt, &params);
+ #else
+@@ -49,6 +51,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+ 
+   if (name == "bindSync") {
+     return HFN(this) {
++      checkOwner();
+       if (_stmt == nullptr) {
+         throw std::runtime_error("statement has been freed");
+       }
+@@ -72,6 +75,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+ 
+   if (name == "execute") {
+     return HFN(this) {
++      checkOwner();
+       if (_stmt == nullptr) {
+         throw std::runtime_error("statement has been freed");
+       }
+@@ -79,6 +83,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+       return promisify(
+           rt, _thread_pool,
+           [this]() {
++            checkOwner();
+             std::vector<DumbHostObject> results;
+             auto metadata = std::make_shared<std::vector<SmartHostObject>>();
+ #ifdef OP_SQLITE_USE_LIBSQL
+@@ -107,6 +112,7 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+   }
+   if (name == "executeSync") {
+     return HFN(this) {
++      checkOwner();
+       if (_stmt == nullptr) {
+         throw std::runtime_error("statement has been freed");
+       }
+@@ -128,6 +134,13 @@ jsi::Value PreparedStatementHostObject::get(jsi::Runtime &rt,
+   return {};
+ }
+ 
++void PreparedStatementHostObject::checkOwner() const {
++#ifndef OP_SQLITE_USE_LIBSQL
++  if (_owner && !_owner->load())
++    throw std::runtime_error("[op-sqlite] statement owner retired");
++#endif
++}
++
+ PreparedStatementHostObject::~PreparedStatementHostObject() {
+ #ifdef OP_SQLITE_USE_LIBSQL
+   if (_stmt != nullptr) {
+diff --git a/cpp/OPPreparedStatementHostObject.hpp b/cpp/OPPreparedStatementHostObject.hpp
+index 567364a..97f09eb 100644
+--- a/cpp/OPPreparedStatementHostObject.hpp
++++ b/cpp/OPPreparedStatementHostObject.hpp
+@@ -2,6 +2,7 @@
+ 
+ #include <ReactCommon/CallInvoker.h>
+ #include <jsi/jsi.h>
++#include <atomic>
+ #include <memory>
+ #ifdef OP_SQLITE_USE_LIBSQL
+ #include "libsql.h"
+@@ -29,8 +30,10 @@ public:
+       : _db(db), _stmt(stmt), _thread_pool(thread_pool) {};
+ #else
+   PreparedStatementHostObject(sqlite3 *db, sqlite3_stmt *stmt,
+-                              std::shared_ptr<ThreadPool> thread_pool)
+-      : _db(db), _stmt(stmt), _thread_pool(thread_pool) {};
++                              std::shared_ptr<ThreadPool> thread_pool,
++                              std::shared_ptr<std::atomic<bool>> owner = {})
++      : _db(db), _stmt(stmt), _thread_pool(thread_pool), _owner(owner) {};
++
+ #endif
+ 
+   ~PreparedStatementHostObject() override;
+@@ -49,6 +52,10 @@ private:
+   sqlite3_stmt *_stmt;
+ #endif
+   std::shared_ptr<ThreadPool> _thread_pool;
++#ifndef OP_SQLITE_USE_LIBSQL
++  std::shared_ptr<std::atomic<bool>> _owner;
++#endif
++  void checkOwner() const;
+ };
+ 
+ } // namespace opsqlite
+diff --git a/cpp/OrotAsyncTransactionSlot.hpp b/cpp/OrotAsyncTransactionSlot.hpp
+new file mode 100644
+index 0000000..2044ac7
+--- /dev/null
++++ b/cpp/OrotAsyncTransactionSlot.hpp
+@@ -0,0 +1,160 @@
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include <limits>
++#include <memory>
++#include <mutex>
++#include <optional>
++
++namespace orot {
++
++// One instance per exact OPDatabase lifetime, not per pathname or sqlite pointer.
++// Its lock protects admission only: never retain it over SQLite or a JS await.
++class AsyncTransactionSlot final {
++public:
++  class Token final {
++    friend class AsyncTransactionSlot;
++    Token() = default;
++  };
++
++  using Lease = std::shared_ptr<const Token>;
++  enum class Intent { Commit, Rollback };
++
++  // Bind the foreign/direct operation before putting it on the worker queue.
++  bool enterUnscoped() {
++    std::lock_guard guard(lock_);
++    if (phase_ != Phase::Idle ||
++        unscoped_ == std::numeric_limits<std::size_t>::max())
++      return false;
++    ++unscoped_;
++    return true;
++  }
++
++  void leaveUnscoped() {
++    std::lock_guard guard(lock_);
++    if (unscoped_ != 0)
++      --unscoped_;
++  }
++
++  Lease reserveBegin() {
++    std::lock_guard guard(lock_);
++    if (phase_ != Phase::Idle || unscoped_ != 0)
++      return {};
++    owner_ = Lease(new Token);
++    phase_ = Phase::Beginning;
++    return owner_;
++  }
++
++  bool startBegin(const Lease &lease) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || phase_ != Phase::Beginning)
++      return false;
++    phase_ = Phase::Starting;
++    return true;
++  }
++
++  bool completeBegin(const Lease &lease, bool opened, bool unchanged) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || phase_ != Phase::Starting)
++      return false;
++    if (opened && unchanged) {
++      phase_ = Phase::Open;
++      return true;
++    }
++    clear(!opened && unchanged ? Phase::Idle : Phase::Retired);
++    return false;
++  }
++
++  std::optional<std::uint64_t> submit(const Lease &lease) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || phase_ != Phase::Open ||
++        next_ == std::numeric_limits<std::uint64_t>::max())
++      return {};
++    return next_++;
++  }
++
++  bool startJob(const Lease &lease, std::uint64_t sequence) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || (phase_ != Phase::Open && phase_ != Phase::Sealed) ||
++        running_ || sequence != done_ || sequence >= next_)
++      return false;
++    running_ = true;
++    return true;
++  }
++
++  bool completeJob(const Lease &lease, std::uint64_t sequence,
++                   bool transactionStillOpen) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || !running_ || sequence != done_)
++      return false;
++    if (!transactionStillOpen) {
++      clear(Phase::Retired);
++      return false;
++    }
++    running_ = false;
++    ++done_;
++    return true;
++  }
++
++  // Explicit synchronous control cannot wait for JS or worker settlements.
++  // Reject without sealing if the original unsupported call would have to wait.
++  bool seal(const Lease &lease, Intent intent, bool synchronous = false) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || phase_ != Phase::Open ||
++        (synchronous && done_ != next_))
++      return false;
++    intent_ = intent;
++    phase_ = Phase::Sealed;
++    return true;
++  }
++
++  std::optional<Intent> startTerminal(const Lease &lease) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || phase_ != Phase::Sealed || running_ || done_ != next_)
++      return {};
++    phase_ = Phase::Settling;
++    return intent_;
++  }
++
++  // This belongs only to the native execute-terminal path. Use its actual
++  // control result with an unchanged autocommit witness, never a JS boolean.
++  bool completeTerminal(const Lease &lease, bool positivelySettled) {
++    std::lock_guard guard(lock_);
++    if (!owns(lease) || phase_ != Phase::Settling)
++      return false;
++    clear(positivelySettled ? Phase::Idle : Phase::Retired);
++    return positivelySettled;
++  }
++
++  // The owning close path must separately drain native work before freeing the
++  // handle. Retirement immediately revokes both late tasks and late receipts.
++  void retire() {
++    std::lock_guard guard(lock_);
++    clear(Phase::Retired);
++  }
++
++private:
++  enum class Phase { Idle, Beginning, Starting, Open, Sealed, Settling, Retired };
++
++  bool owns(const Lease &lease) const { return owner_ && owner_ == lease; }
++
++  void clear(Phase phase) {
++    phase_ = phase;
++    owner_.reset();
++    running_ = false;
++    next_ = 0;
++    done_ = 0;
++  }
++
++  std::mutex lock_;
++  Phase phase_ = Phase::Idle;
++  Lease owner_;
++  std::size_t unscoped_ = 0;
++  std::uint64_t next_ = 0;
++  std::uint64_t done_ = 0;
++  bool running_ = false;
++  Intent intent_ = Intent::Rollback;
++};
++
++} // namespace orot
+diff --git a/cpp/OrotPhysicalClose.hpp b/cpp/OrotPhysicalClose.hpp
+new file mode 100644
+index 0000000..b9c727c
+--- /dev/null
++++ b/cpp/OrotPhysicalClose.hpp
+@@ -0,0 +1,18 @@
++#pragma once
++
++#include "sqlite3.h"
++
++namespace orot {
++
++// Unlike close_v2, SQLITE_OK proves that no statement kept this handle as a
++// zombie. Preserve the exact pointer on BUSY and keep its owner retired.
++inline int closePhysical(sqlite3 *&handle) noexcept {
++  if (!handle)
++    return SQLITE_MISUSE;
++  const int result = sqlite3_close(handle);
++  if (result == SQLITE_OK)
++    handle = nullptr;
++  return result;
++}
++
++} // namespace orot
+diff --git a/cpp/OrotWorkerTransaction.hpp b/cpp/OrotWorkerTransaction.hpp
+new file mode 100644
+index 0000000..bb938aa
+--- /dev/null
++++ b/cpp/OrotWorkerTransaction.hpp
+@@ -0,0 +1,154 @@
++#pragma once
++
++#include "OrotAsyncTransactionSlot.hpp"
++#include "sqlite3.h"
++
++namespace orot {
++
++// Native worker adapter for a single, already-open local SQLite connection.
++// The owner must route ALL physical access through this slot or its unscoped
++// reservation, drain active calls before close, and install no other authorizer.
++// No lock is kept while JavaScript owns an open logical transaction.
++class WorkerTransaction final {
++public:
++  using Lease = AsyncTransactionSlot::Lease;
++  using Intent = AsyncTransactionSlot::Intent;
++  enum class Settlement { None, Committed, RolledBack };
++  struct Result {
++    Settlement settlement;
++    int controlCode;
++  };
++
++  explicit WorkerTransaction(sqlite3 *handle) : handle_(handle) {}
++
++  Lease reserveBegin() { return slot_.reserveBegin(); }
++  bool enterUnscoped() { return slot_.enterUnscoped(); }
++  void leaveUnscoped() { slot_.leaveUnscoped(); }
++  void retireBeforeClose() { slot_.retire(); }
++
++  bool beginOnWorker(const Lease &lease) {
++    // Reserve exactly once at submission; confirm the same reservation on the
++    // worker before any SQLite dispatch, not only on result delivery.
++    std::lock_guard access(access_);
++    if (!slot_.startBegin(lease))
++      return false;
++    controlDenied_ = false;
++    const bool wasIdle = sqlite3_get_autocommit(handle_) != 0;
++    const auto code = wasIdle ? control("BEGIN TRANSACTION") : SQLITE_MISUSE;
++    const bool isIdle = sqlite3_get_autocommit(handle_) != 0;
++    return slot_.completeBegin(lease, code == SQLITE_OK && !isIdle,
++                               wasIdle && (code == SQLITE_OK || isIdle));
++  }
++
++  auto submit(const Lease &lease) { return slot_.submit(lease); }
++
++  // Adapter supplies existing OPBridge prepare/bind/step/finalize (not the
++  // statement cache). No native result or SQL is serialized into the receipt.
++  template <class Execute>
++  bool executeOnWorker(const Lease &lease, std::uint64_t sequence,
++                       Execute execute) {
++    std::lock_guard access(access_);
++    if (!slot_.startJob(lease, sequence))
++      return false;
++    if (sqlite3_set_authorizer(handle_, authorize, this) != SQLITE_OK) {
++      slot_.completeJob(lease, sequence, false);
++      return false;
++    }
++    try {
++      execute();
++    } catch (...) {
++      finishJob(lease, sequence);
++      throw;
++    }
++    return finishJob(lease, sequence);
++  }
++
++  bool seal(const Lease &lease, Intent intent, bool synchronous = false) {
++    return slot_.seal(lease, intent, synchronous);
++  }
++
++  Result settleOnWorker(const Lease &lease) {
++    std::lock_guard access(access_);
++    const auto intent = slot_.startTerminal(lease);
++    if (!intent)
++      return {Settlement::None, SQLITE_MISUSE};
++    Result result{Settlement::None, SQLITE_MISUSE};
++    if (!sqlite3_get_autocommit(handle_)) {
++      if (*intent == Intent::Commit && !controlDenied_) {
++        result.controlCode = control("COMMIT");
++        if (result.controlCode == SQLITE_OK && sqlite3_get_autocommit(handle_))
++          result.settlement = Settlement::Committed;
++        else if (result.controlCode != SQLITE_OK &&
++                 !sqlite3_get_autocommit(handle_) &&
++                 control("ROLLBACK") == SQLITE_OK &&
++                 sqlite3_get_autocommit(handle_))
++          result.settlement = Settlement::RolledBack;
++      } else {
++        result.controlCode = control("ROLLBACK");
++        if (result.controlCode == SQLITE_OK && sqlite3_get_autocommit(handle_)) {
++          result.settlement = Settlement::RolledBack;
++          if (controlDenied_) result.controlCode = SQLITE_AUTH;
++        }
++      }
++    }
++    if (!slot_.completeTerminal(lease, result.settlement != Settlement::None))
++      result.settlement = Settlement::None;
++    return result;
++  }
++
++private:
++  static bool pragmaIs(const char *name, const char *expected) noexcept {
++    return name && sqlite3_stricmp(name, expected) == 0;
++  }
++
++  static bool scopedPragma(const char *name, const char *argument,
++                           const char *database) noexcept {
++    // SQLite reports normalized PRAGMA names and separates the optional
++    // argument. Migration introspection and the user-version header update
++    // are permitted; connection policy and other headers remain forbidden.
++    if (database && !pragmaIs(database, "main"))
++      return false;
++    if (pragmaIs(name, "table_info") || pragmaIs(name, "index_info"))
++      return argument && *argument;
++    // A constrained ALTER delegates validation to an internal quick_check
++    // PRAGMA. It reads integrity state whether parameterized or not.
++    if (pragmaIs(name, "quick_check"))
++      return true;
++    if (pragmaIs(name, "user_version"))
++      return true;
++    return !argument && (pragmaIs(name, "data_version") ||
++                         pragmaIs(name, "schema_version") ||
++                         pragmaIs(name, "compile_options") ||
++                         pragmaIs(name, "cipher_version"));
++  }
++
++  static int authorize(void *context, int action, const char *name,
++                       const char *argument, const char *database,
++                       const char *) noexcept {
++    if (action == SQLITE_TRANSACTION || action == SQLITE_SAVEPOINT ||
++        action == SQLITE_ATTACH || action == SQLITE_DETACH ||
++        (action == SQLITE_PRAGMA && !scopedPragma(name, argument, database))) {
++      static_cast<WorkerTransaction *>(context)->controlDenied_ = true;
++      return SQLITE_DENY;
++    }
++    return SQLITE_OK;
++  }
++
++  bool finishJob(const Lease &lease, std::uint64_t sequence) {
++    const auto clear = sqlite3_set_authorizer(handle_, nullptr, nullptr);
++    return slot_.completeJob(lease, sequence,
++                             clear == SQLITE_OK &&
++                                 !sqlite3_get_autocommit(handle_));
++  }
++
++  int control(const char *sql) {
++    return sqlite3_exec(handle_, sql, nullptr, nullptr, nullptr);
++  }
++
++  sqlite3 *const handle_;
++  AsyncTransactionSlot slot_;
++  std::mutex access_;
++  bool controlDenied_ = false;
++};
++
++} // namespace orot
+diff --git a/lib/module/functions.js b/lib/module/functions.js
+index c336976..4cb1fd9 100644
+--- a/lib/module/functions.js
++++ b/lib/module/functions.js
+@@ -19,6 +19,12 @@ if (global.__OPSQLiteProxy == null) {
+ }
+ const proxy = global.__OPSQLiteProxy;
+ export const OPSQLite = proxy;
++"use strict";
++function settlementError(result) {
++    return new Error(result
++        ? `[op-sqlite] transaction control failed (${result.controlCode})`
++        : "[op-sqlite] transaction ownership is unconfirmed");
++}
+ function enhanceDB(db, options) {
+   const lock = {
+     queue: [],
+@@ -200,7 +206,73 @@ function enhanceDB(db, options) {
+       });
+     }
+   };
+-  return enhancedDb;
++  "use strict";
++  const scopedHost = db;
++  const begin = scopedHost._beginOwnedTransaction;
++  if (!begin)
++      return enhancedDb;
++  const transactionWithSettlement = (operation, observe) => new Promise((resolve, reject) => {
++      async function run() {
++          let native = null;
++          let result;
++          try {
++              native = await begin();
++              if (!native)
++                  throw settlementError();
++              const finishSync = (commit) => {
++                  if (result)
++                      throw settlementError();
++                  result = native.finishSync(commit);
++                  if (result.controlCode !== 0 || result.outcome === "unconfirmed")
++                      throw settlementError(result);
++                  return { rows: [], rowsAffected: 0 };
++              };
++              await operation({
++                  execute: (query, params) => native.execute(query, params),
++                  commit: () => finishSync(true),
++                  rollback: () => finishSync(false),
++              });
++              result ??= await native.finish(true);
++              if (result.controlCode !== 0 || result.outcome === "unconfirmed")
++                  throw settlementError(result);
++              resolve();
++          }
++          catch (error) {
++              if (native && !result) {
++                  try {
++                      result = await native.finish(false);
++                  }
++                  catch {
++                      // Never replace the callback failure or claim cleanup succeeded.
++                  }
++              }
++              reject(error);
++          }
++          finally {
++              try {
++                  observe(result?.outcome ?? "unconfirmed");
++              }
++              catch {
++                  // A read-only observer cannot override the transaction outcome.
++              }
++              finally {
++                  native?.release();
++                  lock.inProgress = false;
++                  startNextTransaction();
++              }
++          }
++      }
++      lock.queue.push({ start: () => { void run(); } });
++      startNextTransaction();
++  });
++  return {
++    ...enhancedDb,
++    transactionWithSettlement,
++    selectOwnedTransactions: scopedHost._selectOwnedTransactions,
++    closeOwnedPhysical: scopedHost._closeOwnedPhysical
++      ? async () => scopedHost._closeOwnedPhysical()
++      : undefined,
++  };
+ }
+ 
+ /**
+diff --git a/lib/typescript/src/types.d.ts b/lib/typescript/src/types.d.ts
+index 9953ecc..2e329d2 100644
+--- a/lib/typescript/src/types.d.ts
++++ b/lib/typescript/src/types.d.ts
+@@ -149,7 +149,12 @@ export type _InternalDB = {
+     getReservedBytes: () => number;
+     flushPendingReactiveQueries: () => Promise<void>;
+ };
++export type TransactionSettlement = "committed" | "rolled_back" | "unconfirmed";
+ export type DB = {
++  selectOwnedTransactions?: () => void;
++  closeOwnedPhysical?: () => Promise<void>;
++    transactionWithSettlement?: (operation: (tx: Transaction) => Promise<void>, observe: (outcome: TransactionSettlement) => void) => Promise<void>;
++
+     close: () => void;
+     closeAsync: () => Promise<void>;
+     /**
+diff --git a/src/functions.ts b/src/functions.ts
+index f712b94..d55565a 100644
+--- a/src/functions.ts
++++ b/src/functions.ts
+@@ -11,6 +11,7 @@ import type {
+   Scalar,
+   SQLBatchTuple,
+   Transaction,
++  TransactionSettlement,
+ } from "./types";
+ 
+ declare global {
+@@ -41,6 +42,25 @@ if (global.__OPSQLiteProxy == null) {
+ const proxy = global.__OPSQLiteProxy;
+ export const OPSQLite = proxy as OPSQLiteProxy;
+ 
++type NativeSettlement = { outcome: TransactionSettlement; controlCode: number };
++type ScopedNativeTransaction = {
++  execute: Transaction["execute"];
++  finish(commit: boolean): Promise<NativeSettlement>;
++  finishSync(commit: boolean): NativeSettlement;
++  release(): void;
++};
++type OwnedTransactionHost = {
++  _selectOwnedTransactions?: () => void;
++  _closeOwnedPhysical?: () => void;
++  _beginOwnedTransaction?: () => Promise<ScopedNativeTransaction | null>;
++};
++
++function settlementError(result?: NativeSettlement) {
++  return new Error(result
++    ? `[op-sqlite] transaction control failed (${result.controlCode})`
++    : "[op-sqlite] transaction ownership is unconfirmed");
++}
++
+ function enhanceDB(db: _InternalDB, options: DBParams): DB {
+   const lock = {
+     queue: [] as _PendingTransaction[],
+@@ -267,7 +287,66 @@ function enhanceDB(db: _InternalDB, options: DBParams): DB {
+     },
+   };
+ 
+-  return enhancedDb;
++  const scopedHost = db as _InternalDB & OwnedTransactionHost;
++  const begin = scopedHost._beginOwnedTransaction;
++  if (!begin) return enhancedDb;
++  const transactionWithSettlement: NonNullable<DB["transactionWithSettlement"]> =
++    (operation, observe) =>
++      new Promise<void>((resolve, reject) => {
++        async function run() {
++          let native: ScopedNativeTransaction | null = null;
++          let result: NativeSettlement | undefined;
++          try {
++            native = await begin!();
++            if (!native) throw settlementError();
++            const finishSync = (commit: boolean): QueryResult => {
++              if (result) throw settlementError();
++              result = native!.finishSync(commit);
++              if (result.controlCode !== 0 || result.outcome === "unconfirmed")
++                throw settlementError(result);
++              return { rows: [], rowsAffected: 0 };
++            };
++            await operation({
++              execute: (query, params) => native!.execute(query, params),
++              commit: () => finishSync(true),
++              rollback: () => finishSync(false),
++            });
++            result ??= await native.finish(true);
++            if (result.controlCode !== 0 || result.outcome === "unconfirmed")
++              throw settlementError(result);
++            resolve();
++          } catch (error) {
++            if (native && !result) {
++              try {
++                result = await native.finish(false);
++              } catch {
++                // Never replace the callback failure or claim cleanup succeeded.
++              }
++            }
++            reject(error);
++          } finally {
++            try {
++              observe(result?.outcome ?? "unconfirmed");
++            } catch {
++              // A read-only observer cannot override the transaction outcome.
++            } finally {
++              native?.release();
++              lock.inProgress = false;
++              startNextTransaction();
++            }
++          }
++        }
++        lock.queue.push({ start: () => { void run(); } });
++        startNextTransaction();
++      });
++  return {
++    ...enhancedDb,
++    transactionWithSettlement,
++    selectOwnedTransactions: scopedHost._selectOwnedTransactions,
++    closeOwnedPhysical: scopedHost._closeOwnedPhysical
++      ? async () => scopedHost._closeOwnedPhysical!()
++      : undefined,
++  };
+ }
+ 
+ /**
+diff --git a/src/types.ts b/src/types.ts
+index 74c345d..efc4721 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -172,7 +172,16 @@ export type _InternalDB = {
+   flushPendingReactiveQueries: () => Promise<void>;
+ };
+ 
++export type TransactionSettlement = "committed" | "rolled_back" | "unconfirmed";
++
+ export type DB = {
++  selectOwnedTransactions?: () => void;
++  closeOwnedPhysical?: () => Promise<void>;
++  transactionWithSettlement?: (
++    operation: (tx: Transaction) => Promise<void>,
++    observe: (outcome: TransactionSettlement) => void,
++  ) => Promise<void>;
++
+   close: () => void;
+   closeAsync: () => Promise<void>;
+   /**

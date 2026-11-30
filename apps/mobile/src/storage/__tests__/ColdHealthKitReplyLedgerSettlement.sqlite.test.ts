@@ -19,7 +19,14 @@ function gate() {
 
 test('a cold notification ledger can initialize alongside the stock typed HealthKit writer', async () => {
   const file = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(file.database);
+  const owner = guardedNativeDatabase(
+    file.database,
+    undefined,
+    async (work, observe) => {
+      await file.database.transaction(work);
+      observe('committed');
+    },
+  );
   const previousDiagnostics = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
   NativeModules.OrotProviderDiagnostics = { enabled: true, report };
@@ -85,7 +92,7 @@ test('a cold notification ledger can initialize alongside the stock typed Health
   }
 });
 
-test('typed import waits for a previous native callback including its direct read, without blocking another database', async () => {
+test('legacy queued transactions can reenter their outer facade without blocking another database', async () => {
   const primary = openOpSqliteFileQueue();
   const secondary = openOpSqliteFileQueue();
   const owner = guardedNativeDatabase(primary.database);
@@ -114,7 +121,7 @@ test('typed import waits for a previous native callback including its direct rea
     ordinary = owner.transaction(async () => {
       firstEntered.release();
       await firstRelease.wait;
-      // Some already-admitted ordinary callbacks use the outer facade.
+      // Legacy only: common scoped callers must use the bound executor.
       expect((await owner.execute('SELECT 1 AS live')).rows).toEqual([
         { live: 1 },
       ]);
@@ -159,7 +166,14 @@ test('typed import waits for a previous native callback including its direct rea
 
 test('a parked ordinary async statement runs before a later typed writer', async () => {
   const f = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(f.database);
+  const owner = guardedNativeDatabase(
+    f.database,
+    undefined,
+    async (work, observe) => {
+      await f.database.transaction(work);
+      observe('committed');
+    },
+  );
   const started = gate();
   const release = gate();
   let first: Promise<unknown> | undefined;

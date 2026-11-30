@@ -1,33 +1,25 @@
+import type { NativeSettledTransaction } from './nativeTransactionSettlement';
+import { createProtectedDatabaseMetadataWrite } from './protectedDatabaseMetadataWrite';
 import {
-  createHealthKitWriterAdmission,
+  createDatabaseAdmission,
   sharedAsyncSqlMethods,
   synchronousSqlHooks,
-} from './healthKitWriterAdmission';
-import { markSettlementFailure } from './settlementFailureDiagnostics';
+} from './databaseAdmission';
 import {
   createGuardedRecordTransaction,
   createGuardedSqlQuery,
   type GuardedTransactionScope,
 } from './guardedRecordTransaction';
-import { registerHealthKitRecordConnection } from './ownedHealthKitRecordTransaction';
-import {
-  commitScopedHealthKitMetadata,
-  type ScopedHealthKitCommitFailure,
-} from './scopedHealthKitCommit';
 import {
   dispatchGuardedMutation,
   type GuardedMutationBoundary,
 } from './guardedMutationBoundary';
-import {
-  writeExactWorkoutReadMetadata,
-  proveStepAnchorTable,
-  registerStepAnchorConnection,
-} from './workoutStepAnchorSql';
+import { registerStepAnchorConnection } from './workoutStepAnchorSql';
 export { protectedSqlRead } from './guardedMutationBoundary';
 import type { SqlDatabase } from '@orot/storage';
 import {
+  afterPhysicalReadersClose,
   attachProtectedReadEpoch,
-  drainPhysicalReaders,
   type ProtectedReadEpoch,
 } from './protectedReadLease';
 export {
@@ -46,6 +38,7 @@ export {
 export function guardedNativeDatabase<T extends SqlDatabase>(
   native: T,
   deleteTrace?: GuardedMutationBoundary,
+  nativeSettlement?: NativeSettledTransaction,
 ): T {
   const epoch: ProtectedReadEpoch = {
     ownerIdentity: {},
@@ -56,7 +49,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     pending: 0,
     dirtyTransactions: 0,
   };
-  const admission = createHealthKitWriterAdmission();
+  const admission = createDatabaseAdmission();
   const openTransactions = new Set<GuardedTransactionScope>();
   const markDirty = (scope: { dirty: boolean }) => {
     if (scope.dirty) return;
@@ -110,11 +103,12 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       throw error;
     }
   };
-  const query = createGuardedSqlQuery(track);
+  const query = createGuardedSqlQuery(track, epoch);
   const execute: SqlDatabase['execute'] = (sql, binds) =>
     admission.shared(() => query(sql, () => native.execute(sql, binds)));
   const transaction = createGuardedRecordTransaction({
     native,
+    ...(nativeSettlement && { nativeSettlement }),
     epoch,
     open: openTransactions,
     markDirty,
@@ -124,7 +118,9 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     deleteTrace,
   });
   const ordinaryTransaction: SqlDatabase['transaction'] = operation =>
-    admission.shared(() => transaction(operation));
+    nativeSettlement
+      ? admission.exclusive(() => transaction(operation))
+      : admission.shared(() => transaction(operation));
   const proxy = new Proxy(native, {
     get(target, key) {
       if (key === 'execute') return execute;
@@ -140,14 +136,16 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
           });
       if (typeof key === 'string' && sharedAsyncSqlMethods.has(key))
         return (...args: unknown[]) =>
-          admission.shared(() => track(() => value.apply(target, args)));
+          admission.shared(() =>
+            track(() =>
+              afterPhysicalReadersClose(epoch, () => value.apply(target, args)),
+            ),
+          );
       if (typeof key === 'string' && synchronousSqlHooks.has(key))
         return (...args: unknown[]) =>
           admission.synchronous(() => value.apply(target, args));
       if (
         key === 'executeSync' ||
-        key === 'executeAsync' ||
-        key === 'executeRawAsync' ||
         key === 'executeRawSync' ||
         key === 'reactiveExecute' ||
         key === 'setReservedBytes' ||
@@ -166,82 +164,16 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
-  registerHealthKitRecordConnection(proxy, (operation, current) =>
-    admission.exclusive(() => transaction(operation, current)),
-  );
-  registerStepAnchorConnection(proxy, (write, current) =>
-    admission.shared(async () => {
-      if (!current() || epoch.detached || epoch.unsettledFailure)
-        throw new Error('Step cursor owner unavailable.');
-      let advanced: boolean | undefined;
-      let ownerLost = false;
-      let dispatched = false;
-      let commitFailure: ScopedHealthKitCommitFailure | undefined;
-      const scope = { dirty: false };
-      const exact = () =>
-        current() && !scope.dirty && !epoch.detached && !epoch.unsettledFailure;
-      const revoked = new Error('HealthKit metadata owner expired.');
-      await track(
-        async () => {
-          try {
-            // Writer admission bars new readers while exact handles close before BEGIN.
-            const draining = drainPhysicalReaders(epoch);
-            if ((draining && !(await draining)) || !exact()) throw revoked;
-            await native.transaction(async tx => {
-              // Pinned op-sqlite serializes callbacks, not direct execute calls.
-              openTransactions.add(scope);
-              if (epoch.pending > epoch.pendingWorkoutMetadata)
-                markDirty(scope);
-              if (!current()) {
-                ownerLost = true;
-                return;
-              }
-              const supported = await proveStepAnchorTable(tx);
-              if (!current() || epoch.detached || epoch.unsettledFailure) {
-                ownerLost = true;
-                return;
-              }
-              if (supported && !scope.dirty) {
-                dispatched = true;
-                advanced = await writeExactWorkoutReadMetadata(tx, write);
-                // A backgrounded observer must not commit its cursor after losing ownership.
-                if (!current()) throw revoked;
-                if (!exact())
-                  throw new Error('Step cursor transaction owner changed.');
-                if (advanced) {
-                  commitFailure = commitScopedHealthKitMetadata(tx, exact);
-                  if (commitFailure) throw commitFailure.original;
-                }
-              }
-            });
-          } catch (failure) {
-            // Without an exact successful native settlement no scoped witness survives.
-            const acknowledged =
-              commitFailure?.rolledBack &&
-              commitFailure.original === failure &&
-              exact();
-            if (
-              (dispatched && failure !== revoked && !acknowledged) ||
-              scope.dirty
-            ) {
-              markSettlementFailure(epoch, 'writer_healthkit', scope.dirty);
-              epoch.workoutMutation++;
-            }
-            throw commitFailure ? commitFailure.original : failure;
-          } finally {
-            openTransactions.delete(scope);
-            if (scope.dirty) epoch.dirtyTransactions--;
-          }
-        },
-        undefined,
-        true,
-      );
-      if (ownerLost || !current() || epoch.detached || epoch.unsettledFailure)
-        throw new Error('Step cursor owner expired.');
-      if (scope.dirty && advanced === undefined)
-        throw new Error('Step cursor transaction became mixed.');
-      if (advanced === false) throw new Error('The step cursor changed.');
-      return advanced === true;
+  registerStepAnchorConnection(
+    proxy,
+    createProtectedDatabaseMetadataWrite({
+      admission,
+      native,
+      nativeSettlement,
+      epoch,
+      openTransactions,
+      markDirty,
+      track,
     }),
   );
   return proxy;

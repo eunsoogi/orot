@@ -81,11 +81,13 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
       subscribe: () => () => {},
     });
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(db);
-    jest
-      .mocked(open)
-      .mockImplementation(
-        () => readonlyOpen(f.filename, () => {}) as unknown as DB,
-      );
+    jest.mocked(open).mockImplementation(() => {
+      const reader = readonlyOpen(f.filename, () => {});
+      return {
+        ...reader,
+        closeOwnedPhysical: async () => reader.close(),
+      } as unknown as DB;
+    });
     const isolated = createSecureOverviewReader(
       async () => undefined,
       () => db,

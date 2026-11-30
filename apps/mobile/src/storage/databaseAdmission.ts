@@ -1,6 +1,6 @@
-/** The native driver serializes transaction callbacks, not direct async
- * calls. Keep normal shared work unchanged except during a typed import. */
-export function createHealthKitWriterAdmission() {
+/** Direct native work must finish before a scoped transaction begins.
+ * Work admitted during that transaction waits for its terminal receipt. */
+export function createDatabaseAdmission() {
   let sharedCount = 0;
   let exclusiveActive = false;
   const writers: (() => void)[] = [];
@@ -30,7 +30,7 @@ export function createHealthKitWriterAdmission() {
         });
       }
       // An ordinary running callback may itself call direct SQL. Do not park
-      // it just because a typed writer is waiting for the callback to leave.
+      // it just because an exclusive writer is waiting for the callback to leave.
       sharedCount++;
       return runShared(run);
     },
@@ -38,7 +38,7 @@ export function createHealthKitWriterAdmission() {
     synchronous<T>(run: () => T): T {
       if (exclusiveActive)
         throw new Error(
-          'Synchronous database control is unavailable during a protected import.',
+          'Synchronous database control is unavailable during a database transaction.',
         );
       sharedCount++;
       let synchronous = true;
@@ -48,8 +48,8 @@ export function createHealthKitWriterAdmission() {
           result &&
           typeof (result as unknown as PromiseLike<unknown>).then === 'function'
         ) {
-          // Unclassified calls outside a typed slot preserve their exact return
-          // ABI but still prevent a typed slot from overtaking known work.
+          // Unclassified calls outside an exclusive slot preserve their exact return
+          // ABI but still prevent an exclusive slot from overtaking known work.
           synchronous = false;
           Promise.resolve(result).then(completeShared, completeShared);
         }
@@ -95,6 +95,8 @@ export function createHealthKitWriterAdmission() {
 // must not enter a different owner's transaction.
 export const sharedAsyncSqlMethods = new Set([
   'executeRaw',
+  'executeRawAsync',
+  'executeAsync',
   'executeWithHostObjects',
   'executeBatch',
   'loadFile',

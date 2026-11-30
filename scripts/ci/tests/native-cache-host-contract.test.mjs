@@ -10,6 +10,8 @@ test('vendor and each native host harness surface select required unit execution
     'scripts/native-cache/cacheAllocation.test.cpp',
     'scripts/native-cache/cacheFailure.test.cpp',
     'scripts/native-cache/cacheDriver.test.cpp',
+    'scripts/native-cache/workerTransaction.test.cpp',
+    'scripts/native-cache/physicalClose.test.cpp',
     'scripts/native-cache/run-tests.sh',
   ]) {
     const selected = selectChecksForPaths([path]);
@@ -35,6 +37,7 @@ test('required unit job executes installed native source and fails without its r
   assert.match(runner, /set -euo pipefail/);
   assert.match(runner, /for suite in Safety Failure Allocation/);
   assert.match(runner, /cacheDriver\.test\.cpp/);
+  assert.match(runner, /for suite in workerTransaction physicalClose/);
   assert.match(runner, /\$package\/cpp\/OrotCachedExecute\.cpp/);
   assert.doesNotMatch(runner, /continue-on-error|\|\| true/);
 });
