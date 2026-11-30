@@ -8,6 +8,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      onnx_cold: { type: boolean, default: false }
+      expected_sha: { type: string, required: false }
 
 permissions:
   contents: read
@@ -27,6 +30,7 @@ env:
 jobs:
   # Keep CI, release, and quality-contract failures in their own required check.
   gate_tests:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.onnx_cold }}
     name: CI, release, and quality gate tests
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -86,3 +90,61 @@ jobs:
           path: ${{ runner.temp }}/orot-gate-tests/
           if-no-files-found: error
           retention-days: 14
+
+  onnx_cold:
+    name: Diagnose / Cold ONNX resolution
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.onnx_cold }}
+    runs-on: xcode-27
+    concurrency:
+      group: ${{ format('ios-ci-macos-{0}', github.repository) }}
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      TZ: UTC
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - name: Disable and verify Spotlight
+        uses: ./.github/actions/ios-host-bootstrap
+        with:
+          log_directory: artifacts/ios-onnx-cold
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version-file: .nvmrc }
+      - name: Resolve the original HTTPS archives in an empty SwiftPM cache
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          head_sha="$(git rev-parse HEAD)"
+          [[ "$head_sha" == "$EXPECTED_SHA" ]]
+          xcode_version="$(xcodebuild -version)"
+          [[ "${xcode_version%%$'\n'*}" == 'Xcode 27.2' ]]
+          printf '%s\n' "$head_sha" "$xcode_version"
+          xcrun swift --version
+          scratch="$(mktemp -d "$RUNNER_TEMP/orot-onnx-cold.XXXXXX")"
+          # A new cache root and scratch path isolate archive acquisition from warm runner state.
+          unset ORT_POD_LOCAL_PATH ORT_EXTENSIONS_POD_LOCAL_PATH
+          scripts/ci/run-command.sh ios-onnx-cold artifacts/ios-onnx-cold/resolver.log -- \
+            node scripts/ci/fail-on-warning.mjs -- xcrun swift package \
+            --package-path vendor/onnxruntime-swift-package-manager \
+            --cache-path "$scratch/cache" --scratch-path "$scratch/build" resolve
+          node --input-type=module - "$scratch/cache/artifacts" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { onnxArchivePins, verifyOnnxArchives } from './scripts/ci/verify-onnx-artifact-cache.mjs';
+
+          const manifest = readFileSync('vendor/onnxruntime-swift-package-manager/Package.swift', 'utf8');
+          await verifyOnnxArchives(onnxArchivePins(manifest, process.argv[2]));
+          console.log('Verified two pinned ONNX archives acquired in the isolated SwiftPM cache.');
+          NODE
+      - name: Preserve cold-resolution diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ios-onnx-cold-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/ios-onnx-cold/*.log
+          if-no-files-found: warn
+          retention-days: 7
