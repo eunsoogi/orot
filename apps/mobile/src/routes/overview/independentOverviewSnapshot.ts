@@ -22,8 +22,12 @@ export async function readIndependentOverviewSnapshot<T>(
   confirmProtection: () => Promise<boolean>,
   project: (tx: SqlExecutor) => Promise<T>,
   publish: (value: T) => void,
+  finishPhysicalReader?: (closed: boolean) => void,
 ): Promise<OverviewReadOutcome> {
-  if (!current()) return 'discarded';
+  if (!current()) {
+    finishPhysicalReader?.(true);
+    return 'discarded';
+  }
   let reader: OverviewReadOnlyHandle | undefined;
   let result: { value: T } | undefined;
   let outcome: OverviewReadOutcome = 'unavailable';
@@ -66,8 +70,14 @@ export async function readIndependentOverviewSnapshot<T>(
     outcome = current() && !result ? 'unavailable' : 'discarded';
   }
   try {
-    // Check UIApplication after the last async SQL. Do not let a slow native
-    // protection event authorize fallback following an SQL/open error either.
+    reader?.close();
+    finishPhysicalReader?.(true);
+  } catch {
+    finishPhysicalReader?.(false);
+    outcome = 'discarded';
+  }
+  try {
+    // The connection is retired before any independent UI/OS reproof.
     if (
       outcome !== 'discarded' &&
       (!current() || !(await confirmProtection()) || !current())
@@ -75,14 +85,8 @@ export async function readIndependentOverviewSnapshot<T>(
       outcome = 'discarded';
   } catch {
     outcome = 'discarded';
-  } finally {
-    try {
-      reader?.close();
-    } catch {
-      outcome = 'discarded';
-    }
   }
-  // Close is synchronous on pinned op-sqlite. Never yield between this final
+  // Never yield between this final
   // writer/owner epoch check and delivering the projection to the route.
   if (!current()) return 'discarded';
   if (outcome === 'published' && result) publish(result.value);

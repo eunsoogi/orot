@@ -91,12 +91,16 @@ async function readSecureOverviewProjection<T>(input: {
       epoch = acquireIndependentReadEpoch(input.owner);
       if (!epoch || !(await confirm()) || !current()) return 'discarded';
     }
+    if (!current()) return 'discarded';
+    const physicalReader = epoch.beginPhysicalReader();
+    if (!physicalReader) return 'discarded';
     const outcome = await readIndependentOverviewSnapshot(
       input.open,
       current,
       confirm,
       input.project,
       input.publish,
+      physicalReader,
     );
     return outcome === 'unavailable' ? unavailable() : outcome;
   } finally {
