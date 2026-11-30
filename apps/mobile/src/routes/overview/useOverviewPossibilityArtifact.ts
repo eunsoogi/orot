@@ -1,3 +1,4 @@
+import { readOverviewPredecessorPossibility } from './readOverviewPredecessorPossibility';
 import type { SqlDatabase } from '@orot/storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
@@ -133,17 +134,30 @@ export function useOverviewPossibilityArtifact({
             !isCurrentDatabase(database)
           )
             throw new Error('Report database owner is unavailable.');
-          return readLatestOwnedPossibility(
+          const lease = { id: leaseId, version: leaseVersion };
+          const admission = {
+            isCurrentDatabase: (candidate: SqlDatabase) =>
+              current() && isCurrentDatabase(candidate),
+            retireSelection: retire,
+          };
+          const stamp =
+            artifactId && createdAt ? { artifactId, createdAt } : undefined;
+          const detail = await readLatestOwnedPossibility(
             database,
-            { id: leaseId, version: leaseVersion },
+            lease,
             owner.signal,
-            {
-              isCurrentDatabase: candidate =>
-                current() && isCurrentDatabase(candidate),
-              retireSelection: retire,
-            },
-            artifactId && createdAt ? { artifactId, createdAt } : undefined,
+            admission,
+            stamp,
           );
+          return detail || stamp || !current()
+            ? detail
+            : readOverviewPredecessorPossibility(
+                database,
+                lease,
+                owner.signal,
+                admission,
+                opening.confirm,
+              );
         })
         .then(detail => {
           if (!current()) return;
