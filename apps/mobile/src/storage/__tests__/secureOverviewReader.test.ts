@@ -226,9 +226,9 @@ test('the first protected chart waits for React Native to report startup phase',
   const f = fixture();
   const phase = AppState.currentState;
   AppState.currentState = 'unknown';
-  let change: (state: typeof phase) => void = () => {};
+  let notifyActive = () => {};
   jest.mocked(AppState.addEventListener).mockImplementation((_, listener) => {
-    change = listener;
+    notifyActive = () => listener('active');
     return { remove: jest.fn() };
   });
   try {
@@ -239,7 +239,7 @@ test('the first protected chart waits for React Native to report startup phase',
     expect(f.protectedDataAvailable).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
     AppState.currentState = 'active';
-    change('active');
+    notifyActive();
     await expect(result).resolves.toBe('published');
     expect(publish).toHaveBeenCalledTimes(1);
   } finally {
