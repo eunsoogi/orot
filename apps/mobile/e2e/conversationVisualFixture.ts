@@ -73,6 +73,7 @@ const visualSessionRetention: NonNullable<
     return {
       toolMessageId: 'conversation-visual-tool-message',
       requestCreatedAt: new Date(0).toISOString(),
+      answerCreatedAt: () => undefined,
       ordinaryMemorySource: () => undefined,
       admitDailyReportMemory() {
         return undefined;
