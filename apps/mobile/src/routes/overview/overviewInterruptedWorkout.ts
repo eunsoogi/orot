@@ -5,7 +5,7 @@ import {
   type OverviewHeartWorkoutSnapshot,
 } from './overviewHeartGeneration';
 import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
-import { overviewMetricWindow } from './metricLoader';
+import { overviewMetricWindow } from './overviewMetricWindow';
 
 export type OverviewInterruptedWorkout = {
   pause(): boolean;
@@ -75,7 +75,8 @@ export function createOverviewInterruptedWorkout(input: {
         replacement.acceptOrdinary(true);
         const receipt = await replacement.settled;
         if (!live()) return;
-        const valid = sameWindow() && (await prove()) && selectionCurrent();
+        const valid =
+          sameWindow() && (await prove()) && sameWindow() && selectionCurrent();
         if (!live()) return;
         if (!valid) {
           retire();

@@ -52,6 +52,7 @@ test.each([
   'native-lock-aba',
   'protected-lock',
   'different-zone',
+  'zone-changes-during-final-proof',
   'writer-change',
   'selection-change',
   'writer-replaced',
@@ -72,16 +73,42 @@ test.each([
       .mockImplementation(() => ({ ...resolved, timeZone }));
     const originalBridge = NativeModules.ConversationExecutionModule;
     let generation = '01010101-0101-0101-0101-010101010101';
+    let reads = 0;
+    let enterFinal!: () => void;
+    let releaseFinal!: () => void;
+    const finalStarted = new Promise<void>(resolve => {
+      enterFinal = resolve;
+    });
+    const finalHeld = new Promise<void>(resolve => {
+      releaseFinal = resolve;
+    });
+    let releaseReplacement!: () => void;
+    const replacementHeld = new Promise<void>(resolve => {
+      releaseReplacement = resolve;
+    });
     NativeModules.ConversationExecutionModule =
       outcome === 'missing-native-proof'
         ? {}
-        : { encounterProtectedDataGeneration: async () => generation };
+        : {
+            async encounterProtectedDataGeneration() {
+              if (
+                ++reads === 3 &&
+                outcome === 'zone-changes-during-final-proof'
+              ) {
+                enterFinal();
+                await finalHeld;
+              }
+              return generation;
+            },
+          };
     const owner = await openLocalAgentMemoryDatabase();
     const acquire = overviewReadContinuity(owner, () =>
       isCurrentLocalAgentMemoryDatabase(owner),
     );
     confirm.mockImplementation(async (_when, _signal, publish) => {
       const first = confirm.mock.calls.length === 1;
+      if (!first && outcome === 'zone-changes-during-final-proof')
+        await replacementHeld;
       const proof = await acquire?.();
       publish(
         {
@@ -149,6 +176,15 @@ test.each([
       if (outcome === 'unchanged') {
         await waitFor(() => expect(screen.getByText('120 BPM')).toBeVisible());
         expect(screen.getByText('74 BPM')).toBeVisible();
+      } else if (outcome === 'zone-changes-during-final-proof') {
+        await finalStarted;
+        timeZone = 'Antarctica/Troll';
+        await act(async () => releaseFinal());
+        expect(screen.queryByText('120 BPM')).toBeNull();
+        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+        expect(screen.queryByText('74 BPM')).toBeNull();
+        await act(async () => releaseReplacement());
+        expect(await screen.findByText('78 BPM')).toBeVisible();
       } else if (outcome === 'selection-change') {
         await waitFor(() => expect(screen.queryByText('74 BPM')).toBeNull());
         expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
@@ -159,6 +195,8 @@ test.each([
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
       expect(confirm).toHaveBeenCalledTimes(outcome === 'unchanged' ? 1 : 2);
     } finally {
+      releaseFinal();
+      releaseReplacement();
       await view.unmount();
       timezone.mockRestore();
       NativeModules.ConversationExecutionModule = originalBridge;
