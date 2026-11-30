@@ -74,7 +74,7 @@ test.each([
 );
 
 test.each([
-  ['refreshing', 'loading'],
+  ['refreshing', 'ready'],
   ['stale', 'stale'],
 ] as const)(
   'retains metric values and the chart marks them %s',
@@ -103,7 +103,7 @@ test.each([
     });
     chartPlot.mockClear();
 
-    await render(<OverviewMetrics />);
+    const view = await render(<OverviewMetrics />);
 
     expect(screen.getByText('500걸음')).toBeTruthy();
     expect(
@@ -119,9 +119,66 @@ test.each([
       chartProps?.data.series[0]?.points.map(point => point.value),
     ).toEqual([450, 500]);
     const chart = within(screen.getByTestId('overview-metric-chart-steps'));
-    expect(
-      chart.getByText(state === 'stale' ? /이전에 불러온/u : /불러오는 중/u),
-    ).toBeTruthy();
+    if (state === 'stale') {
+      expect(chart.getByText(/이전에 불러온/u)).toBeTruthy();
+    } else {
+      expect(chart.queryByText(/불러오는 중/u)).toBeNull();
+      expect(screen.getByTestId('overview-metric-chart-steps')).toHaveProp(
+        'accessibilityState',
+        { busy: false },
+      );
+      expect(
+        chart.getByTestId('overview-metric-chart-steps-plot').props
+          .accessibilityLabel,
+      ).toContain('2026-10-14');
+      expect(
+        screen.getByText('최근 14일과 오늘에 기록이 없어요.'),
+      ).toBeTruthy();
+      expect(
+        chartPlot.mock.calls.find(
+          ([props]) => props.data.metric === 'sleep',
+        )?.[0].data.coverage.status,
+      ).toBe('empty');
+
+      const next = {
+        ...metric,
+        latest: { ...metric.latest, value: 620 },
+        days: [metric.days[0]!, { ...metric.days[1]!, value: 620 }],
+      };
+      mocked.mockReturnValue({
+        selection: ['steps', 'sleep'],
+        metrics: { steps: next },
+        quantityTruncated: false,
+        state: 'ready',
+        retry,
+        save: jest.fn(),
+      });
+      chartPlot.mockClear();
+      await view.rerender(<OverviewMetrics />);
+      expect(screen.getByText('620걸음')).toBeTruthy();
+      expect(screen.queryByText('500걸음')).toBeNull();
+      expect(
+        chartPlot.mock.calls
+          .find(([props]) => props.data.metric === 'steps')?.[0]
+          .data.series[0]?.points.map(point => point.value),
+      ).toEqual([450, 620]);
+      // An actual clear takes the original loading branch and no stale label.
+      mocked.mockReturnValue({
+        selection: ['steps', 'sleep'],
+        metrics: {},
+        quantityTruncated: false,
+        state: 'loading',
+        retry,
+        save: jest.fn(),
+      });
+      await view.rerender(<OverviewMetrics />);
+      expect(screen.queryByText('620걸음')).toBeNull();
+      expect(
+        screen.getByTestId('overview-widget-skeleton-steps', {
+          includeHiddenElements: true,
+        }),
+      ).toBeTruthy();
+    }
 
     if (state === 'stale') {
       expect(screen.getByRole('alert')).toHaveTextContent(

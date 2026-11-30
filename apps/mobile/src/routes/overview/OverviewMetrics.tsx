@@ -57,19 +57,16 @@ export function OverviewMetrics({
     ChartStatus,
     'loading' | 'stale' | 'error' | 'empty'
   > =
-    data.state === 'loading' || data.state === 'refreshing'
+    data.state === 'loading'
       ? 'loading'
       : data.state === 'failed'
         ? 'error'
         : data.state === 'stale'
           ? 'stale'
           : 'empty';
-  const chartStatus =
-    data.state === 'refreshing'
-      ? 'loading'
-      : data.state === 'stale'
-        ? 'stale'
-        : undefined;
+  // The producer enters refreshing only with a settled snapshot. A
+  // second read should not hide that snapshot's plotted or empty values.
+  const chartStatus = data.state === 'stale' ? 'stale' : undefined;
   const metricCard = (
     metric: Exclude<OverviewMetricChoice, 'workoutHeartRate'>,
     width: number | '100%',
@@ -87,7 +84,7 @@ export function OverviewMetrics({
         initialPending={data.state === 'loading'}
         width={width}
         emptyMessage={
-          data.state === 'ready'
+          data.state === 'ready' || data.state === 'refreshing'
             ? metric !== 'sleep' && data.quantityTruncated
               ? t('overview.metricTruncated')
               : t('overview.metricWindowEmpty')
