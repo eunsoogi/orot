@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import OverviewRoute, { type OverviewRouteProps } from '../OverviewRoute';
+import { useOverviewMetrics } from '../overview/useOverviewMetrics';
 import { OverviewArtifactWidget } from '../overview/OverviewArtifactWidget';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 
@@ -23,14 +24,19 @@ jest.mock('../OverviewPreparedVisits', () => ({
     }),
 }));
 jest.mock('../overview/useOverviewMetrics', () => ({
-  useOverviewMetrics: () => ({
+  useOverviewMetrics: jest.fn(),
+}));
+const mockMetrics = jest.mocked(useOverviewMetrics);
+beforeEach(() => {
+  mockMetrics.mockReturnValue({
     state: 'ready',
     selection: [],
     metrics: {},
     quantityTruncated: false,
     retry: jest.fn(),
-  }),
-}));
+    save: jest.fn(),
+  });
+});
 
 function stock(): OverviewRouteProps {
   return {
@@ -94,7 +100,7 @@ test('places actual typed widgets in their exact sections and removes only the r
   try {
     expect(screen.getByTestId('overview-prepare-visit')).toBeEnabled();
     expect(screen.getByTestId('legacy-prepared-visit')).toBeVisible();
-    expect(screen.queryByTestId('overview-health-artifact-grid')).toBeNull();
+    expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
     await view.rerender(<OverviewRoute {...legacy} {...all} />);
     expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
     expect(screen.queryByTestId('legacy-prepared-visit')).toBeNull();
@@ -151,7 +157,7 @@ test('places actual typed widgets in their exact sections and removes only the r
   }
 });
 
-test('report columns use their measured aperture, not chart width or viewport, and stack at scaled type', async () => {
+test('reports use the chart grid geometry and stack at scaled type', async () => {
   const dimensions = jest.spyOn(require('react-native'), 'useWindowDimensions');
   const frame = { width: 1100, height: 820, scale: 3, fontScale: 1 };
   dimensions.mockReturnValue(frame);
@@ -166,15 +172,21 @@ test('report columns use their measured aperture, not chart width or viewport, a
   const widthOf = (slot: string) =>
     StyleSheet.flatten(screen.getByTestId(slot).props.style)?.width;
   const slot = 'overview-disease-widget-slot';
-  const grid = 'overview-health-artifact-grid';
+  const grid = 'overview-metric-grid';
   try {
-    await measure('overview-metric-grid', 1100);
     expect(widthOf(slot)).toBe('100%');
     await measure(grid, 380);
     expect(widthOf(slot)).toBe(380);
     await measure(grid, 900);
     expect(widthOf(slot)).toBe(443);
     expect(widthOf('overview-summary-widget-slot')).toBe(443);
+    const surface = (id: string) =>
+      StyleSheet.flatten(screen.getByTestId(id).props.style);
+    expect(surface(slot)).toEqual(surface('overview-summary-widget-slot'));
+    expect(surface(slot)).toMatchObject({ borderRadius: 19, padding: 16 });
+    expect(
+      surface('overview-artifact-health-summary').borderWidth,
+    ).toBeUndefined();
     dimensions.mockReturnValue({ ...frame, fontScale: 1.5 });
     await view.rerender(<OverviewRoute {...p} {...widgets} />);
     expect(widthOf(slot)).toBe(900);
@@ -189,3 +201,26 @@ test('report columns use their measured aperture, not chart width or viewport, a
     dimensions.mockRestore();
   }
 });
+
+test.each(['ready', 'failed'] as const)(
+  'the shared grid honors mixed widget order and explicit report hiding when charts are %s',
+  async state => {
+    const snapshot = mockMetrics.getMockImplementation()?.();
+    if (!snapshot) throw Error('Overview test has no selection');
+    mockMetrics.mockReturnValue({
+      ...snapshot,
+      state,
+      selection: ['sleep'],
+      widgets: ['health-summary', 'sleep'],
+    });
+    const p = stock();
+    const widgets = artwork(jest.fn());
+    const view = await render(<OverviewRoute {...p} {...widgets} />);
+    try {
+      ordered('overview-summary-widget-slot', 'overview-metric-sleep');
+      expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
+    } finally {
+      await view.unmount();
+    }
+  },
+);
