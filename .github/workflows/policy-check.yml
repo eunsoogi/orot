@@ -114,9 +114,9 @@ jobs:
           log_directory: artifacts/ios-onnx-cold
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with: { node-version-file: .nvmrc }
-      - name: Resolve the original HTTPS archives in an empty SwiftPM cache
+      - name: Resolve pinned ONNX archives from an empty SwiftPM cache
         shell: bash
-        timeout-minutes: 5
+        timeout-minutes: 7
         run: |
           set -euo pipefail
           head_sha="$(git rev-parse HEAD)"
@@ -128,17 +128,45 @@ jobs:
           scratch="$(mktemp -d "$RUNNER_TEMP/orot-onnx-cold.XXXXXX")"
           # A new cache root and scratch path isolate archive acquisition from warm runner state.
           unset ORT_POD_LOCAL_PATH ORT_EXTENSIONS_POD_LOCAL_PATH
-          scripts/ci/run-command.sh ios-onnx-cold artifacts/ios-onnx-cold/resolver.log -- \
-            node scripts/ci/fail-on-warning.mjs -- xcrun swift package \
-            --package-path vendor/onnxruntime-swift-package-manager \
-            --cache-path "$scratch/cache" --scratch-path "$scratch/build" resolve
-          node --input-type=module - "$scratch/cache/artifacts" <<'NODE'
+          logs=artifacts/ios-onnx-cold
+          original="$logs/resolver.log"
+          archive_cache="$scratch/cache/artifacts"
+          resolver=(node scripts/ci/fail-on-warning.mjs -- xcrun swift package
+            --package-path vendor/onnxruntime-swift-package-manager --cache-path "$scratch/cache")
+          transport=official
+          if ! scripts/ci/run-command.sh ios-onnx-cold "$original" -- \
+            "${resolver[@]}" --scratch-path "$scratch/original" resolve; then
+            # Reuse the normal TLS classifier and HTTPS seeder against the isolated cache.
+            scripts/ci/run-command.sh ios-onnx-cold-mirror "$logs/mirror.log" -- \
+              node --input-type=module - "$archive_cache" "$original" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { onnxArchivePins } from './scripts/ci/verify-onnx-artifact-cache.mjs';
+          import { isPinnedOnnxTlsFailure, seedVerifiedOnnxMirror } from './scripts/ci/seed-onnx-verified-mirror.mjs';
+
+          const [cache, log] = process.argv.slice(2);
+          const manifest = readFileSync('vendor/onnxruntime-swift-package-manager/Package.swift', 'utf8');
+          const pins = onnxArchivePins(manifest, cache);
+          if (!isPinnedOnnxTlsFailure(readFileSync(log, 'utf8'), pins))
+            throw new Error('SwiftPM failed for a reason not covered by the pinned archive fallback.');
+          await seedVerifiedOnnxMirror(pins);
+          console.log('Verified both staged archives and seeded their original SwiftPM cache entries.');
+          NODE
+            scripts/ci/run-command.sh ios-onnx-cold-retry "$logs/resolver-verified-retry.log" -- \
+              "${resolver[@]}" --scratch-path "$scratch/verified" resolve
+            transport=verified-mirror
+          fi
+          scripts/ci/run-command.sh ios-onnx-cold-checksums "$logs/checksums.log" -- \
+            node --input-type=module - "$archive_cache" "$transport" <<'NODE'
           import { readFileSync } from 'node:fs';
           import { onnxArchivePins, verifyOnnxArchives } from './scripts/ci/verify-onnx-artifact-cache.mjs';
 
+          const [cache, transport] = process.argv.slice(2);
           const manifest = readFileSync('vendor/onnxruntime-swift-package-manager/Package.swift', 'utf8');
-          await verifyOnnxArchives(onnxArchivePins(manifest, process.argv[2]));
-          console.log('Verified two pinned ONNX archives acquired in the isolated SwiftPM cache.');
+          const pins = onnxArchivePins(manifest, cache);
+          // The verifier streams each ZIP and rejects it unless its observed digest matches the pin.
+          await verifyOnnxArchives(pins);
+          for (const { archive, checksum } of pins)
+            console.log(`${archive} sha256=${checksum} verified transport=${transport}`);
           NODE
       - name: Preserve cold-resolution diagnostics
         if: always()
