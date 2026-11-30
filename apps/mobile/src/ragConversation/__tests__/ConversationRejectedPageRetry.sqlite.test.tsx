@@ -8,7 +8,9 @@ import {
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { useSyncExternalStore } from 'react';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
+import { conversationHistoryPageOption } from '../../aiFeatures/integration/conversationHistoryPageOption';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
+import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { t } from '../../i18n';
 import { ConversationHistory } from '../ConversationHistory';
@@ -57,13 +59,45 @@ test('a rejected protected first page retries the same canonical owner without d
     remoteProcessing: false,
     recipient: 'Synthetic',
   }));
-  const originalRead = fixture.storage.listTimeline;
-  const page = jest
-    .spyOn(fixture.storage, 'listTimeline')
+  const model = { providerId: provider.id, modelId: option.modelId };
+  const now = '2026-11-16T00:00:00.000Z';
+  const original = await fixture.storage.continuousSession(
+    model,
+    'synthetic-canonical',
+    now,
+    new AbortController().signal,
+  );
+  await fixture.storage.startRequest({
+    id: 'synthetic-turn',
+    sessionId: original.id,
+    sessionVersion: original.version,
+    question: 'Synthetic saved question',
+    createdAt: now,
+  });
+  await fixture.storage.append({
+    id: 'synthetic-turn',
+    sessionId: original.id,
+    createdAt: now,
+    question: 'Synthetic saved question',
+    answer: 'Synthetic saved answer',
+    providerId: provider.id,
+    modelId: option.modelId,
+    status: 'complete',
+    sources: [],
+    citations: [],
+  });
+  const originalRead = fixture.storage.readSessionPresentationMany;
+  const presentation = jest
+    .spyOn(fixture.storage, 'readSessionPresentationMany')
     .mockRejectedValueOnce(
       new Error('Synthetic protected first-page rejection'),
     )
     .mockImplementation((...args) => originalRead(...args));
+  const openStorage = async () => fixture.storage;
+  const loadLocalData = async () =>
+    ({
+      openConversationArtifactStorage: openStorage,
+    }) as AiFeatureLocalData;
   const options = continuousSessionOption(
     selection,
     async () => fixture.storage,
@@ -72,9 +106,11 @@ test('a rejected protected first page retries the same canonical owner without d
   const store = createConversationSessions({
     ...fixture.options,
     ...options,
-    readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
-      async () => fixture.storage,
+    restoreSessionPage: conversationHistoryPageOption(
+      { loadLocalData, registry: fixture.registry },
+      openStorage,
     ),
+    readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(openStorage),
   });
   const view = await render(<History store={store} />);
   try {
@@ -89,8 +125,8 @@ test('a rejected protected first page retries the same canonical owner without d
     );
     const id = store.getSnapshot().activeId;
     const lease = store.toolSourceSessionId(id);
-    expect(lease).toBeTruthy();
-    expect(page).toHaveBeenCalledTimes(1);
+    expect(lease).toBe(original.id);
+    expect(presentation).toHaveBeenCalledTimes(1);
     await fireEvent.press(
       screen.getByText(t('ragConversation.history.retryRestore')),
     );
@@ -106,7 +142,8 @@ test('a rejected protected first page retries the same canonical owner without d
     );
     expect(store.getSnapshot().activeId).toBe(id);
     expect(store.toolSourceSessionId(id)).toBe(lease);
-    expect(page).toHaveBeenCalledTimes(3);
+    expect(await screen.findByText('Synthetic saved answer')).toBeTruthy();
+    expect(presentation).toHaveBeenCalledTimes(2);
     expect(selection).toHaveBeenCalledTimes(1);
     expect(generate).not.toHaveBeenCalled();
   } finally {
