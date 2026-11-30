@@ -3,7 +3,7 @@ import type { DisplayMessage } from '../ragConversation/conversationDisplayMessa
 
 export type ArchivedConversationPresentationMetadata = Pick<
   DisplayMessage,
-  'delivery' | 'initialResponse'
+  'delivery' | 'initialResponse' | 'answerCreatedAt'
 >;
 
 /** Carry already persisted display metadata. No evidence, inference or backfill. */
@@ -11,6 +11,13 @@ export function archivedConversationPresentationMetadata(
   value: Record<string, unknown>,
 ): ArchivedConversationPresentationMetadata {
   const delivery = parseConversationMessageDelivery(value.delivery);
+  const at = value.answerCreatedAt;
+  const answerCreatedAt =
+    typeof at === 'string' &&
+    Number.isFinite(Date.parse(at)) &&
+    new Date(at).toISOString() === at
+      ? at
+      : undefined;
   const candidate = value.initialResponse;
   let initialResponse: DisplayMessage['initialResponse'];
   if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
@@ -27,6 +34,52 @@ export function archivedConversationPresentationMetadata(
   }
   return {
     ...(delivery && { delivery }),
+    ...(answerCreatedAt && { answerCreatedAt }),
     ...(initialResponse && { initialResponse }),
   };
+}
+
+/** A display projection carries only original observations, never a reconstructed time. */
+export function conversationTimestampMetadata(value: {
+  delivery?: DisplayMessage['delivery'];
+  answerCreatedAt?: string;
+}) {
+  return {
+    ...(value.delivery ? { delivery: value.delivery } : {}),
+    ...(value.answerCreatedAt
+      ? { answerCreatedAt: value.answerCreatedAt }
+      : {}),
+  };
+}
+
+/** Invalid optional timestamps do not make the retained answer unreadable. */
+export function sanitizeAnswerTimestamp(value: Record<string, unknown>) {
+  const at = value.answerCreatedAt;
+  if (
+    typeof at !== 'string' ||
+    !Number.isFinite(Date.parse(at)) ||
+    new Date(at).toISOString() !== at
+  )
+    delete value.answerCreatedAt;
+}
+
+/** Preserve the artifact's existing turn key while projecting its display metadata. */
+export function conversationArtifactTimestampMetadata(value: {
+  createdAt: string;
+  delivery?: DisplayMessage['delivery'];
+  answerCreatedAt?: string;
+}) {
+  return {
+    createdAt: value.createdAt,
+    ...conversationTimestampMetadata(value),
+  };
+}
+/** Invalid optional receipt data is omitted without rejecting retained content. */
+export function sanitizeConversationDisplayMetadata(
+  value: Record<string, unknown>,
+) {
+  sanitizeAnswerTimestamp(value);
+  const delivery = parseConversationMessageDelivery(value.delivery);
+  delete value.delivery;
+  if (delivery) value.delivery = delivery;
 }
