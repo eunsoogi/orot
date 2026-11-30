@@ -53,6 +53,26 @@ export function dailyReportGenerationPreparation(database: SqlDatabase) {
         probe.dispose();
       }
     },
+    async adoptPreinstalled(tx: SqlExecutor): Promise<boolean> {
+      const proof = acquireProtectedReadEpoch(database);
+      if (!proof) return false;
+      try {
+        if (!(await provePreinstalledHealthGeneration(tx)) || !proof.current())
+          return false;
+        const stamp = await structuralStamp(tx);
+        if (!proof.current()) return false;
+        // A positive catalog avoids setup here even when the backend cannot
+        // produce a stamp; only an exact stamp can warm a later transaction.
+        if (stamp !== undefined) {
+          staged = stamp;
+          epoch = proof;
+        }
+        return true;
+      } finally {
+        // The transaction owns a staged witness until the native terminal.
+        if (epoch !== proof) proof.dispose();
+      }
+    },
     async prepare(tx: SqlExecutor) {
       await ensureHealthContextGeneration(tx);
       // Acquire after the last setup write. The still-owned guarded epoch must
@@ -80,15 +100,7 @@ export function dailyReportGenerationPreparation(database: SqlDatabase) {
 export async function prepareDailyReportGeneration(database: SqlDatabase) {
   const preparation = dailyReportGenerationPreparation(database);
   await preparation.transaction(async tx => {
-    const proof = acquireProtectedReadEpoch(database);
-    if (proof) {
-      try {
-        if ((await provePreinstalledHealthGeneration(tx)) && proof.current())
-          return;
-      } finally {
-        proof.dispose();
-      }
-    }
-    await preparation.prepare(tx);
+    if (!(await preparation.adoptPreinstalled(tx)))
+      await preparation.prepare(tx);
   });
 }
