@@ -28,6 +28,7 @@ export const iosFixtureGroups = Object.freeze({
     'ConversationHealthSummaryUITests',
     'ConversationVisitPreparationUITests',
     'ConversationToolEventsUITests',
+    'ConversationA2UIAccessibilityUITests',
     'VisitQuestionConsentUITests',
     'SummaryAndLiteratureUITests',
   ],

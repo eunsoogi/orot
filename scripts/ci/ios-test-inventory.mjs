@@ -115,6 +115,7 @@ export const fixtureTests = [
   'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterProviderFailure',
   'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterExplicitStop',
   'OrotUITests/ConversationToolEventsUITests/testSyntheticToolCallsExpandIndependentlyWithNativeTargets',
+  'OrotUITests/ConversationA2UIAccessibilityUITests/testCompletedReplyLargeTextAndVoiceOver',
   'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable',
   'OrotUITests/ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
   'OrotUITests/ConversationHealthSummaryUITests/testSyntheticSummaryCardSourceRetryAndVoiceOver',
