@@ -8,6 +8,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { createResearchInputTracker } from './researchInputTracker';
 import type { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { captureConversationSources } from './captureConversationSources';
+import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 
 /** Bump when the allowlisted task/tool factory semantics change; no stored functions or grants. */
 export const COLD_RAG_FACTORY_VERSION = 'rag-cold-v1';
@@ -55,7 +56,10 @@ export async function captureColdRagConversationState(input: {
           locator.kind === 'overview_body_mass' ||
           locator.kind === 'overview_sleep_episode' ||
           locator.kind === 'overview_workout_duration' ||
-          ('view' in locator && locator.view === 'overview_daily_report'))
+          ('view' in locator &&
+            (locator.view === 'overview_daily_report' ||
+              locator.view === overviewSummaryView ||
+              locator.view === 'overview_possibility')))
       );
     })
   )

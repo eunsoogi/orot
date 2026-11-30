@@ -150,6 +150,7 @@ export function useOverviewSavedVisitPreview({
         <VisitDayQuestionsContent
           appointment={appointment}
           saved={published.saved}
+          presentation="overview"
         />
       ) : (
         <AppText accessibilityRole="alert">{published.message}</AppText>

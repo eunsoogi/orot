@@ -20,7 +20,7 @@ import { conversationSteeringHistory } from './conversationSteeringHistory';
 import { conversationWorkflowContinuationOpener } from './conversationWorkflowContinuationOpener';
 import { captureIndependentReadRevision } from './protectedReadRevision';
 import type { SqlDatabase } from '@orot/storage';
-import { setupConversationArtifactSchema } from './conversationArtifactSchema';
+import { ensureConversationArtifactSchema } from './conversationArtifactSchemaAdmission';
 import { createConversationArtifactReader } from './conversationArtifactRead';
 import { createConversationCompletionReader } from './conversationCompletionReader';
 import { createConversationProjectionReaders } from './conversationHistoryPresentation';
@@ -37,15 +37,17 @@ export function createConversationArtifactStorage(
   isCurrentDatabase?: (owner: SqlDatabase) => boolean,
 ) {
   let ready: Promise<void> | undefined;
-  const ensure = () =>
-    (ready ??= database
-      // Period validation can sort private health values; keep temporary storage in memory.
-      .execute('PRAGMA temp_store = MEMORY')
-      .then(() => database.transaction(setupConversationArtifactSchema))
-      .catch(error => {
-        ready = undefined;
-        throw error;
-      }));
+  const ensure = async () => {
+    if (isCurrentDatabase?.(database) === false)
+      throw new Error('Conversation archive database owner retired.');
+    ready ??= ensureConversationArtifactSchema(database).catch(error => {
+      ready = undefined;
+      throw error;
+    });
+    await ready;
+    if (isCurrentDatabase?.(database) === false)
+      throw new Error('Conversation archive database owner retired.');
+  };
   const readConversationDisplayPredecessor =
     createConversationDisplayPredecessorReader(
       database,

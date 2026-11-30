@@ -3,6 +3,8 @@ import {
   type OverviewDailyReportLookup,
   type CaptureOverviewDailyReportProtection,
 } from './overviewDailyReportView';
+import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
+import { withOverviewPossibilityView } from './overviewPossibilityView';
 import { withOverviewStepView } from './overviewStepView';
 import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
@@ -78,6 +80,8 @@ export function createConversationToolBundle(input: {
       ? external
       : [];
   const receipt = input.observer?.preparedVisitReceipt;
+  const summary = input.observer?.overviewSummaryReceipt;
+  const possibility = input.observer?.possibilityReceipt;
   const turn = input.preparationOwner;
   const tools = [
     ...observeLocalSearchFailures(
@@ -107,47 +111,52 @@ export function createConversationToolBundle(input: {
                 )
               : tool,
         ),
-        ...generated.tools
-          .map(tool =>
-            receipt &&
-            turn &&
-            input.observer?.inputOrigin === 'composer' &&
-            !input.observer.expectedVoiceSelection &&
-            !input.observer.photoInput &&
-            !input.literatureOnly
-              ? withPreparedVisitView(tool, {
-                  data: input.data,
-                  registry: input.registry,
-                  receipt,
-                  operationRunId: turn.operationRunId,
-                  current: () =>
-                    !turn.signal.aborted &&
-                    input.observer?.expectedConversationModel?.isCurrent?.() !==
-                      false,
-                })
-              : tool,
+        ...generated.tools.map(tool => {
+          if (
+            !turn ||
+            input.observer?.inputOrigin !== 'composer' ||
+            input.observer.expectedVoiceSelection ||
+            input.observer.photoInput ||
+            input.literatureOnly
           )
-          .map(tool =>
-            turn &&
-            input.overviewDailyReport &&
-            input.captureOverviewDailyReportProtection &&
-            !input.literatureOnly &&
-            input.observer?.inputOrigin === 'composer' &&
-            !input.observer.expectedVoiceSelection &&
-            !input.observer.photoInput
-              ? withOverviewDailyReportView({
-                  base: tool,
-                  data: input.data,
-                  registry: input.registry,
-                  feature: input.overviewDailyReport,
-                  captureProtection: input.captureOverviewDailyReportProtection,
-                  owner: turn,
-                  modelCurrent: () =>
-                    input.observer?.expectedConversationModel?.isCurrent?.() !==
-                    false,
-                })
-              : tool,
-          ),
+            return tool;
+          const modelCurrent = () =>
+            input.observer?.expectedConversationModel?.isCurrent?.() !== false;
+          const common = {
+            data: input.data,
+            registry: input.registry,
+            operationRunId: turn.operationRunId,
+            current: () => !turn.signal.aborted && modelCurrent(),
+          };
+          const prepared = receipt
+            ? withPreparedVisitView(tool, { ...common, receipt })
+            : tool;
+          const withSummary = summary
+            ? withOverviewHealthSummaryView(prepared, {
+                ...common,
+                receipt: summary,
+              })
+            : prepared;
+          // These views extend one canonical conversation-artifact schema.
+          const withPossibility = possibility
+            ? withOverviewPossibilityView(withSummary, {
+                ...common,
+                receipt: possibility,
+              })
+            : withSummary;
+          return input.overviewDailyReport &&
+            input.captureOverviewDailyReportProtection
+            ? withOverviewDailyReportView({
+                base: withPossibility,
+                data: input.data,
+                registry: input.registry,
+                feature: input.overviewDailyReport,
+                captureProtection: input.captureOverviewDailyReportProtection,
+                owner: turn,
+                modelCurrent,
+              })
+            : withPossibility;
+        }),
         ...(typed ? [typed.tool] : []),
         ...(!input.literatureOnly &&
         input.observer?.inputOrigin === 'composer' &&
