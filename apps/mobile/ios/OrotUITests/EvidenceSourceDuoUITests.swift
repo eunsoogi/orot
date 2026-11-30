@@ -14,13 +14,20 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "ai-feature-visit-questions",
             "-OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE", "synthetic",
+            "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
             "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        XCTAssertTrue(UITestConditions.exists(node(app, "rag-conversation-screen")))
+        try ConversationHitUITestObservation.require("Conversation launch or synthetic appearance seed failed") {
+            node(app, "rag-conversation-screen").exists || node(app, "ai-feature-appearance-seed-error").exists
+        }
+        guard !node(app, "ai-feature-appearance-seed-error").exists else {
+            XCTFail("Synthetic appearance seed failed")
+            return
+        }
         try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["rag-conversation-screen"], name: "conversation-entry-content-boundary", testCase: self, navigationID: "navigation-tab-conversation")
         // The opt-in fixture reads reserved synthetic rows and returns a fixed answer without model dispatch.

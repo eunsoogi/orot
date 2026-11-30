@@ -37,6 +37,9 @@
         private var cleared = false
         private var lostOwner = false
         private var deadline: CFTimeInterval = 0
+        private var timeline: [[String: Any]] = []
+        private var droppedEvents = 0
+        private var frameEvents = 0
 
         static func make(root: UIView?) -> ConversationKeyboardTestTrace? {
             guard ProcessInfo.processInfo.arguments.contains("-OROT_TEST_CONVERSATION_KEYBOARD_TRACE"),
@@ -53,6 +56,8 @@
             let center = NotificationCenter.default
             center.addObserver(self, selector: #selector(hiding), name: UIResponder.keyboardWillHideNotification, object: nil)
             center.addObserver(self, selector: #selector(didHide), name: UIResponder.keyboardDidHideNotification, object: nil)
+            center.addObserver(self, selector: #selector(willShow), name: UIResponder.keyboardWillShowNotification, object: nil)
+            center.addObserver(self, selector: #selector(didShow), name: UIResponder.keyboardDidShowNotification, object: nil)
         }
 
         func arm() {
@@ -77,6 +82,7 @@
             ])
             baseline = hideCount
             firstTop = initial
+            record("armed", top: initial)
             deadline = CACurrentMediaTime() + 24
             let link = CADisplayLink(target: self, selector: #selector(sample))
             displayLink = link
@@ -100,6 +106,8 @@
             result["retreatTop"] = retreatTop
             result["reversalTop"] = reversalTop
             result["focusAccepted"] = focusAccepted
+            result["timeline"] = timeline
+            result["droppedEvents"] = droppedEvents
             return result
         }
 
@@ -113,12 +121,28 @@
         @objc private func hiding(_ note: Notification) {
             if accepts(note) {
                 hideCount += 1
+                record("will-hide")
             }
         }
 
         @objc private func didHide(_ note: Notification) {
-            guard accepts(note), let baseline, hideCount > baseline, reversalTop == nil else { return }
-            cleared = true
+            guard accepts(note), let baseline, hideCount > baseline else { return }
+            record("did-hide")
+            if reversalTop == nil {
+                cleared = true
+            }
+        }
+
+        @objc private func willShow(_ note: Notification) {
+            if accepts(note) {
+                record("will-show")
+            }
+        }
+
+        @objc private func didShow(_ note: Notification) {
+            if accepts(note) {
+                record("did-show")
+            }
         }
 
         @objc private func sample(_ link: CADisplayLink) {
@@ -131,24 +155,43 @@
                 stop()
                 return
             }
-            guard let baseline, hideCount > baseline, let firstTop, !cleared, reversalTop == nil,
+            guard let baseline, hideCount > baseline, let firstTop,
                   let presentation = marker.layer.presentation()
             else { return }
             let top = root.convert(CGPoint(x: 0, y: presentation.frame.minY), to: window).y
             guard top.isFinite else { return }
+            record("frame", top: top)
+            guard !cleared, reversalTop == nil else { return }
             // A fresh show after the guide reached the home inset cannot count as a reversal.
             if top >= windowBounds.maxY - root.safeAreaInsets.bottom - 1 {
                 cleared = true
+                record("guide-retired", top: top)
             } else if let retreatTop, top < retreatTop - 1 {
                 reversalTop = top
+                record("reversal", top: top)
             } else if top > (retreatTop ?? firstTop) + 1 {
                 retreatTop = top
                 // Refocus through UIKit during the actual retreat. A second XCTest tap can wait for
                 // idle and arrive after the keyboard is already gone. This seam is test-only.
                 if focusAccepted == nil, let input, input.window === window, !input.isFirstResponder {
+                    record("refocus-request", top: top)
                     focusAccepted = input.becomeFirstResponder()
+                    record(focusAccepted == true ? "refocus-accepted" : "refocus-rejected", top: top)
                 }
             }
+        }
+
+        /// Record monotonic offsets from arming without collecting transcript content.
+        private func record(_ event: String, top: CGFloat? = nil) {
+            guard baseline != nil else { return }
+            if event == "frame" {
+                guard frameEvents < 120 else { droppedEvents += 1; return }
+                frameEvents += 1
+            }
+            guard timeline.count < 180 else { droppedEvents += 1; return }
+            var entry: [String: Any] = ["event": event, "time": CACurrentMediaTime(), "hideCount": hideCount]
+            entry["top"] = top
+            timeline.append(entry)
         }
 
         private func descendants(of root: UIView) -> [UIView] {
