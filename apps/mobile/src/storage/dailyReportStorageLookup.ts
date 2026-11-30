@@ -1,3 +1,4 @@
+import type { CalendarRangeSnapshot } from '../calendar/calendarRangeSnapshot';
 import {
   beginReportCalendarProof,
   reportCalendarTransaction,
@@ -85,10 +86,6 @@ async function noOverviewReportHead(
   }
 }
 
-type CalendarCandidate = NonNullable<
-  Awaited<ReturnType<typeof openReportCalendarCandidate>>
->;
-
 /** Native Calendar sampling does not occupy the shared database queue before
  * the exact saved report has been readmitted. The last proof still does. */
 export function dailyReportStorageLookup(
@@ -108,7 +105,7 @@ export function dailyReportStorageLookup(
     const parsed = DailyReportIdentitySchema.safeParse(identity);
     if (!parsed.success) return { status: 'error' };
     const key = parsed.data.key;
-    const lease: { current: CalendarCandidate | null } = { current: null };
+    const lease: { current: CalendarRangeSnapshot | null } = { current: null };
     try {
       if (
         mode === 'overview-presentation' &&
@@ -150,12 +147,18 @@ export function dailyReportStorageLookup(
         const finish = async (owner: SqlExecutor, invalid: boolean) => {
           if (signal?.aborted) return;
           let calendarCurrent = !binding;
+          let calendarUnavailable = false;
+          const markCalendarUnavailable = () => {
+            calendarUnavailable = true;
+          };
           if (binding && !invalid && lease.current) {
             const proof = beginReportCalendarProof(owner, true);
             try {
               calendarCurrent =
-                (await lease.current.revalidate(signal)) &&
-                lease.current.isCurrent();
+                (await lease.current.revalidate(
+                  signal,
+                  markCalendarUnavailable,
+                )) && lease.current.isCurrent();
             } finally {
               proof?.();
             }
@@ -176,7 +179,10 @@ export function dailyReportStorageLookup(
           );
           if (signal?.aborted) return;
           if (binding && !lease.current?.isCurrent()) calendarCurrent = false;
-          if (sourceStatus !== 'current' || !calendarCurrent) {
+          if (
+            sourceStatus !== 'current' ||
+            (!calendarCurrent && !calendarUnavailable)
+          ) {
             await invalidateDailyReportRun(owner, chosen.runId);
             result = {
               status: 'stale',
@@ -186,6 +192,9 @@ export function dailyReportStorageLookup(
             };
             return;
           }
+          // A transient Calendar failure masks this read, but does not revoke
+          // an otherwise unchanged durable report.
+          if (!calendarCurrent) return;
           result = {
             status: 'saved',
             runId: chosen.runId,
@@ -199,12 +208,13 @@ export function dailyReportStorageLookup(
           return;
         }
         state.finish = async () => {
-          lease.current = await openReportCalendarCandidate(
+          const candidate = await openReportCalendarCandidate(
             binding,
             calendarReader,
             signal,
           );
-          if (signal?.aborted) return;
+          if (candidate.status === 'ready') lease.current = candidate.snapshot;
+          if (signal?.aborted || candidate.status === 'unavailable') return;
           await transaction(async final => {
             const current = await readmitted(final);
             if (!current) return;
