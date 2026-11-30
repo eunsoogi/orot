@@ -23,7 +23,6 @@ export function useOverviewDisplayState(activeRead: {
 }) {
   const [selection, setSelection] = useState<readonly OverviewMetricChoice[]>(
     defaultOverviewMetrics,
-    saveOverviewMetricSelection,
   );
   const [widgets, setWidgets] = useState<readonly OverviewWidgetChoice[]>();
   const [metrics, setMetrics] = useState<
