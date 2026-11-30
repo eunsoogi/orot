@@ -39,17 +39,21 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try openMemory(app, id: "reading-long", expected: "Synthetic memory passage 18.")
         let body = UITestConditions.element(app, "saved-memory-verbatim")
-        let metadata = app.staticTexts["저장 정보"]
+        let metadata = UITestConditions.element(app, "saved-memory-metadata")
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
         assertReadingLane(app, body: body)
         XCTAssertTrue(body.label.contains("Synthetic memory passage 1."))
         XCTAssertTrue(body.label.contains("Synthetic memory passage 18."))
-        FormUITestConditions.reveal(metadata, in: app, scroll: scroll)
-        XCTAssertTrue(metadata.exists && metadata.isHittable)
-        XCTAssertLessThanOrEqual(body.frame.maxY, metadata.frame.minY)
+        XCTAssertTrue(FormUITestConditions.readingEdgesReachable(body, app: app, page: scroll, scroll: scroll))
+        _ = try XCTUnwrap(FormUITestConditions.reveal(metadata, in: app, scroll: scroll, requireHittable: false))
+        let heading = try nestedText(app, label: "저장 정보")
+        XCTAssertTrue(heading.isHittable)
+        XCTAssertTrue(metadata.frame.contains(heading.frame))
+        XCTAssertLessThanOrEqual(body.frame.maxY, heading.frame.minY)
         XCTAssertGreaterThan(body.frame.maxY, scroll.frame.minY)
         XCTAssertLessThanOrEqual(body.frame.maxY, scroll.frame.maxY)
-        XCTAssertTrue(app.staticTexts["사용자 확인"].exists)
+        let review = try nestedText(app, label: "사용자 확인")
+        XCTAssertTrue(metadata.frame.contains(review.frame))
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         let summary = app.buttons["saved-memory-entry-generated-report:reading-summary-turn"]
         _ = try XCTUnwrap(FormUITestConditions.reveal(summary, in: app, scrollID: "navigation-route-scroll"))
@@ -57,8 +61,8 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         summary.tap()
         let content = UITestConditions.element(app, "health-summary-card")
         XCTAssertTrue(UITestConditions.exists(content))
-        let prose = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic summary ending.")).firstMatch
-        XCTAssertTrue(UITestConditions.exists(prose))
+        let summaryText = "Synthetic summary opening. " + String(repeating: "Synthetic summary continuation. ", count: 18) + "Synthetic summary ending."
+        let prose = try nestedText(app, label: summaryText)
         assertReadingLane(app, body: prose)
         XCTAssertTrue(prose.label.contains("Synthetic summary opening."))
         let origin = UITestConditions.element(app, "saved-generated-report-origin")
@@ -72,6 +76,24 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(origin) && origin.isHittable)
         XCTAssertTrue(prose.label.contains("Synthetic summary ending."))
     }
+
+    /// Require the observed parent-child AX pair, not an arbitrary match or two independent labels.
+    @MainActor
+    private func nestedText(_ app: XCUIApplication, label: String) throws -> XCUIElement {
+        let matches = app.staticTexts.matching(identifier: label)
+        XCTAssertEqual(matches.count, 2, "Expected one nested AX pair for \(label)")
+        let parents = matches.containing(.staticText, identifier: label)
+        XCTAssertEqual(parents.count, 1, "Expected exactly one parent of the matching AX pair")
+        guard matches.count == 2, parents.count == 1 else { throw ReadingHierarchyError.ambiguous }
+        let parent = parents.element
+        let children = parent.descendants(matching: .staticText).matching(identifier: label)
+        XCTAssertEqual(children.count, 1)
+        guard children.count == 1 else { throw ReadingHierarchyError.ambiguous }
+        XCTAssertEqual(parent.frame, children.element.frame)
+        return parent
+    }
+
+    private enum ReadingHierarchyError: Error { case ambiguous }
 
     /// Compare actual text bounds to the route's measured viewport and reading column, not the device envelope.
     @MainActor
