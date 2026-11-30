@@ -29,8 +29,6 @@ import {
   type OverviewReadOutcome,
 } from '../routes/overview/independentOverviewSnapshot';
 
-const foregroundSettlementBudgetMs = 2_500;
-
 function protectedOverviewUnavailable(): never {
   // "unavailable" is the caller's opt-in to the compatibility writer fallback.
   // Native iOS protection failures must not use that unprotected path.
@@ -77,9 +75,12 @@ async function readSecureOverviewProjection<T>(input: {
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
       if (!input.protectedChart) return unavailable();
+      // Startup writers can outlast the chart transition. This mounted read
+      // waits for the same writer receipt until its foreground lease ends; a
+      // detached or unconfirmed writer remains a terminal refusal.
       const settlement = await awaitIndependentReadSettlementResult(
         input.owner,
-        foregroundSettlementBudgetMs,
+        undefined,
         admission.signal,
       );
       if (!current()) return 'discarded';
