@@ -4,10 +4,9 @@ import { View } from 'react-native';
 import { ChartPlot } from '../../ui/charts';
 import { workoutRecordsChartKind } from '../../ui/charts/workoutRecordsChart';
 import { AppText as Text } from '../../layout/AppText';
-import { AppSymbol } from '../../layout/AppSymbol';
+import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { OverviewReadingValue } from './OverviewReadingValue';
 import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
-import { appColors } from '../../layout/appColors';
 import { formatDateTime, t } from '../../i18n';
 import type { ChartData, ChartStatus } from '../../ui/charts';
 import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
@@ -45,29 +44,6 @@ const overviewMetricSymbol = (metric: OverviewMetric) =>
     steps: 'figure.walk',
     workouts: 'figure.run',
   })[metric];
-
-/** Keeps metric identity visible in both loaded cards and reserved chart placeholders. */
-function OverviewMetricHeading({
-  metric,
-  quiet,
-}: {
-  readonly metric: OverviewMetric;
-  readonly quiet?: boolean;
-}) {
-  return (
-    <View style={styles.metricHeading}>
-      {!quiet && (
-        <View style={styles.metricIcon}>
-          <AppSymbol
-            name={overviewMetricSymbol(metric)}
-            color={appColors.secondary}
-          />
-        </View>
-      )}
-      <Text style={styles.widgetTitle}>{overviewMetricTitle(metric)}</Text>
-    </View>
-  );
-}
 
 /** Uses local calendar bars so daily buckets do not become instants on a timezone-aware line axis. */
 function MeasuredOverviewMetricChart({
@@ -154,9 +130,11 @@ export function OverviewMetricCard({
         accessibilityLabel={accessibilityLabel}
         accessible
       >
-        <OverviewMetricHeading
-          metric={metric.metric}
-          quiet={Boolean(heartPlacement)}
+        <OverviewWidgetHeading
+          title={overviewMetricTitle(metric.metric)}
+          symbol={
+            heartPlacement ? undefined : overviewMetricSymbol(metric.metric)
+          }
         />
         <Text
           style={[
@@ -215,9 +193,9 @@ export function OverviewMetricChartPlaceholder({
         accessibilityLabel={overviewMetricTitle(metric)}
         accessible
       >
-        <OverviewMetricHeading
-          metric={metric}
-          quiet={Boolean(heartPlacement)}
+        <OverviewWidgetHeading
+          title={overviewMetricTitle(metric)}
+          symbol={heartPlacement ? undefined : overviewMetricSymbol(metric)}
         />
       </View>
       {initialPending ? (

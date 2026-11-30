@@ -14,6 +14,8 @@ import {
   theme,
 } from '../../nextVisitQuestions/testSupport/fixtures';
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
+import { appColors } from '../../layout/appColors';
+import { overviewMetricStyles } from './overviewMetricStyles';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 
 test.each([
@@ -55,6 +57,35 @@ test.each([
   },
 );
 
+test.each([
+  ['visit-questions', '진료 질문', 'checklist'],
+  ['daily-report', '일일 요약', 'calendar'],
+  ['possibilities', '질병 가능성', 'doc.text.magnifyingglass'],
+  ['health-summary', '건강 기록 요약', 'heart.text.square'],
+] as const)(
+  'uses the chart title geometry for %s',
+  async (intent, title, symbol) => {
+    await render(
+      <OverviewArtifactWidget
+        intent={intent}
+        state={{ status: 'empty' }}
+        onCreate={jest.fn()}
+      />,
+    );
+    const row = screen.getByTestId(`overview-artifact-${intent}-heading`);
+    expect(row).toHaveStyle(overviewMetricStyles.metricHeading);
+    expect(within(row).getByRole('header', { name: title })).toHaveStyle(
+      overviewMetricStyles.widgetTitle,
+    );
+    const icon = within(row).getByTestId(
+      `overview-artifact-${intent}-heading-icon`,
+    );
+    expect(icon).toHaveStyle(overviewMetricStyles.metricIcon);
+    expect(icon.children[0]).toHaveProp('symbolName', symbol);
+    expect(icon.children[0]).toHaveProp('tintColor', appColors.secondary);
+  },
+);
+
 test('the existing inline Visit editor selects, edits and saves without invoking creation', async () => {
   const save = jest.fn(async () => undefined);
   const create = jest.fn();
@@ -83,6 +114,7 @@ test('the existing inline Visit editor selects, edits and saves without invoking
                 onOpenSource={openSource}
                 theme={theme}
                 isSaving={false}
+                presentation="overview-widget"
               />
             ),
           },
@@ -92,9 +124,28 @@ test('the existing inline Visit editor selects, edits and saves without invoking
     );
   }
   const view = await render(<Example />);
+  expect(screen.getByRole('header', { name: '진료 질문' })).toBeVisible();
   const body = screen.getByTestId('overview-artifact-visit-questions-body');
   expect(within(body).queryAllByRole('header')).toHaveLength(0);
   expect(within(body).getByTestId('inline-visit-review')).toBeVisible();
+  expect(within(body).queryByTestId('question-number-0')).toBeNull();
+  expect(within(body).getByTestId('next-visit-question-0')).toHaveStyle({
+    paddingVertical: 0,
+  });
+  expect(within(body).getByTestId('visit-rationale-preview-0')).toHaveStyle({
+    marginStart: theme.tokens.minTouchTarget + theme.tokens.spacing.xs,
+    marginEnd: theme.tokens.spacing.sm,
+    marginBottom: theme.tokens.spacing.xs,
+  });
+  expect(within(body).getByTestId('visit-question-heading-0')).toHaveStyle({
+    gap: theme.tokens.spacing.xs,
+  });
+  expect(within(body).getByTestId('next-visit-question-details-0')).toHaveStyle(
+    {
+      minWidth: 44,
+      minHeight: 44,
+    },
+  );
   expect(
     within(body).getByRole('checkbox', { name: '질문 1 저장 선택' }),
   ).toBeVisible();

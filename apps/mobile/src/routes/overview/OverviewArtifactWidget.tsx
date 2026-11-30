@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
-import { AppSymbol } from '../../layout/AppSymbol';
+import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
@@ -56,32 +56,24 @@ const roles = {
     create: 'overview.artifact.visitCreate',
     empty: 'overview.artifact.visitEmpty',
     symbol: 'checklist',
-    accent: appColors.primaryText,
-    badge: appColors.primarySoft,
   },
   'daily-report': {
-    title: 'dailyReport.title',
+    title: 'overview.artifact.dailyTitle',
     create: 'overview.artifact.dailyCreate',
     empty: 'overview.artifact.dailyEmpty',
     symbol: 'calendar',
-    accent: appColors.green,
-    badge: appColors.greenSoft,
   },
   possibilities: {
-    title: 'conversationTemplate.possibilities.title',
+    title: 'overview.artifact.possibilityTitle',
     create: 'overview.artifact.possibilityCreate',
     empty: 'overview.artifact.possibilityEmpty',
     symbol: 'doc.text.magnifyingglass',
-    accent: appColors.purple,
-    badge: appColors.purpleSoft,
   },
   'health-summary': {
     title: 'ragConversation.conversation.healthSummary.title',
     create: 'overview.artifact.summaryCreate',
     empty: 'overview.artifact.summaryEmpty',
     symbol: 'heart.text.square',
-    accent: appColors.pink,
-    badge: appColors.pinkSoft,
   },
 } as const;
 
@@ -122,17 +114,12 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const loading = state.status === 'loading';
   return (
     <View style={contained ? styles.contained : styles.widget} testID={testID}>
-      {/* The established Visit editor already supplies its own heading. */}
-      {intent !== 'visit-questions' || state.status !== 'settled' ? (
-        <View style={styles.heading}>
-          <View style={[styles.badge, { backgroundColor: role.badge }]}>
-            <AppSymbol name={role.symbol} color={role.accent} />
-          </View>
-          <AppText accessibilityRole="header" style={styles.title}>
-            {t(role.title)}
-          </AppText>
-        </View>
-      ) : null}
+      <OverviewWidgetHeading
+        heading
+        title={t(role.title)}
+        symbol={role.symbol}
+        testID={`${testID}-heading`}
+      />
       {state.status === 'settled' ? (
         <View style={styles.body} testID={`${testID}-body`}>
           {renderArtifact(props, testID)}
@@ -176,20 +163,6 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     minWidth: 0,
-  },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  badge: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    flexShrink: 1,
-    color: appColors.text,
-    fontSize: 17,
-    fontWeight: '700',
   },
   body: { minWidth: 0, gap: 10 },
   caption: { color: appColors.secondary },
