@@ -4,7 +4,6 @@ import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoade
 import { awaitIndependentReadSettlementResult } from '../protectedReadEpoch';
 import {
   fixture,
-  preferenceKey,
   preferenceValue,
   preferenceUpdatedAt,
 } from '../testSupport/secureOverviewReaderFixture';

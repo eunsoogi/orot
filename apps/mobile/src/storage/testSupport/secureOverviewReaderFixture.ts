@@ -4,7 +4,7 @@ import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoade
 import { createSecureOverviewReader } from '../secureOverviewReader';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 
-export const preferenceKey = 'home:metric-selection:v1';
+const preferenceKey = 'home:metric-selection:v1';
 export const preferenceValue = JSON.stringify([
   'sleep',
   'workoutHeartRate',
