@@ -47,7 +47,10 @@ enum ManualHistorySwipeUITestSupport {
         input.tap()
         input.typeText("Synthetic swipe comparison")
         app.buttons["rag-conversation-send"].tap()
-        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        // The compact composer owns History; its action also dismisses the keyboard.
+        let history = app.buttons["conversation-composer-history"]
+        XCTAssertTrue(UITestConditions.exists(history) && history.isHittable, app.debugDescription)
+        history.tap()
         let row = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH %@", "conversation-history-session-"),
         ).firstMatch
