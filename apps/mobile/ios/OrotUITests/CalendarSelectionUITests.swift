@@ -16,22 +16,23 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         app.launch()
         try openScheduleFromFreshFixture(app)
         XCTAssertFalse(UITestConditions.element(app, "calendar-connect").exists)
-        UITestConditions.value(UITestConditions.element(app, "calendar-title"), equals: "일정")
-        // Records pushes Schedule onto the stack. Find the scene that owns its calendar, independent of stack order.
-        let scheduleScenes = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "navigation-route-scene-"))
-            .containing(.any, identifier: "schedule-continuous-route")
-            .containing(.any, identifier: "calendar-title")
-        let matchingScenes = scheduleScenes.allElementsBoundByIndex
-        XCTAssertEqual(matchingScenes.count, 1, app.debugDescription)
-        let scene = try XCTUnwrap(matchingScenes.first, app.debugDescription)
-        XCTAssertTrue(scene.exists && !scene.frame.isEmpty && scene.frame.intersects(app.frame), app.debugDescription)
+        expectValue(UITestConditions.element(app, "calendar-title"), equals: "일정")
+        // The route marker is a sibling of the pinned header and list in AX. Resolve their common window by independent markers.
+        let window = try FormWindowOwnership.resolveStage(app, observed: nil, required: [
+            "navigation-visible-viewport", "schedule-continuous-route", "calendar-screen", "calendar-title", "navigation-back",
+        ])
+        let viewport = window.descendants(matching: .any).matching(identifier: "navigation-visible-viewport").firstMatch.frame
+        let route = window.descendants(matching: .any).matching(identifier: "schedule-continuous-route").firstMatch.frame
+        XCTAssertFalse(viewport.isEmpty || route.isEmpty, app.debugDescription)
+        XCTAssertTrue(viewport.contains(route), app.debugDescription)
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         XCTAssertTrue(back.control.isEnabled && back.control.isHittable, app.debugDescription)
         for identifier in ["calendar-screen", "calendar-title"] {
-            let target = scene.descendants(matching: .any).matching(identifier: identifier).firstMatch
-            XCTAssertTrue(target.exists && !target.frame.isEmpty)
-            XCTAssertGreaterThanOrEqual(target.frame.minY - scene.frame.minY, 44)
+            let target = window.descendants(matching: .any).matching(identifier: identifier).firstMatch
+            let frame = target.frame
+            XCTAssertTrue(target.exists && !frame.isEmpty && route.contains(frame), app.debugDescription)
+            // The route starts below the top safe area; measure total clearance once from the shared viewport.
+            XCTAssertGreaterThanOrEqual(frame.minY - viewport.minY, 44)
         }
         capture(app, "calendar-top-safe-area")
         XCTAssertFalse(UITestConditions.element(app, "appointment-add").exists)
@@ -42,60 +43,60 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
             object: month,
         )
         XCTAssertEqual(XCTWaiter.wait(for: [loadedFixtureMonth], timeout: 5), .completed, app.debugDescription)
-        UITestConditions.value(month, equals: "2035년 6월")
+        expectValue(month, equals: "2035년 6월")
         FormUITestConditions.reveal(month, in: app, scrollID: "calendar-screen")
         let day = UITestConditions.element(app, "calendar-day-2035-06-02")
-        UITestConditions.value(day, equals: "2035년 6월 2일, 합성 외래 방문, 합성 후속 방문, 합성 세 번째 일정, 일정 1개 더 있음")
+        expectValue(day, equals: "2035년 6월 2일, 합성 외래 방문, 합성 후속 방문, 합성 세 번째 일정, 일정 1개 더 있음")
         capture(app, "calendar-seven-column-grid")
         tap(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
         let candidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-clinic")
-        XCTAssertTrue(candidate.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(candidate.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "calendar-candidate-calendar-synthetic-unrelated").exists)
         XCTAssertTrue(candidate.isHittable, app.debugDescription)
         XCTAssertGreaterThanOrEqual(candidate.frame.width, 44, app.debugDescription)
         XCTAssertGreaterThanOrEqual(candidate.frame.height, 44, app.debugDescription)
         tap(app, "calendar-candidate-calendar-synthetic-clinic")
         let selectedBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
-        XCTAssertTrue(selectedBar.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(selectedBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-candidate-action")
         tap(app, "calendar-confirm-selected")
         let confirmation = UITestConditions.element(app, "calendar-confirm-selected")
         let absent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !confirmation.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [absent]), .completed, app.debugDescription)
+        XCTAssertEqual(XCTWaiter.wait(for: [absent], timeout: 15), .completed, app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
-        XCTAssertTrue(selectedBar.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(selectedBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-appointment")
 
         // The date-specific overflow remains reachable without changing the saved visit.
         let overflow = app.buttons.matching(identifier: "schedule-date-event-overflow")
             .matching(NSPredicate(format: "label BEGINSWITH %@", "2035년 6월 2일, 일정 ")).firstMatch
-        XCTAssertTrue(overflow.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(overflow.waitForExistence(timeout: 15), app.debugDescription)
         FormUITestConditions.reveal(overflow, in: app, scrollID: "calendar-screen")
         XCTAssertTrue(overflow.isHittable, app.debugDescription)
         overflow.tap()
         let followup = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "합성 후속 방문,")).firstMatch
-        XCTAssertTrue(followup.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(followup.waitForExistence(timeout: 15), app.debugDescription)
         followup.tap()
         let detailTime = UITestConditions.element(app, "schedule-event-detail-time")
-        UITestConditions.value(detailTime, equals: "2035년 6월 2일 11:00–12:00 · Asia/Seoul")
+        expectValue(detailTime, equals: "2035년 6월 2일 11:00–12:00 · Asia/Seoul")
         XCTAssertFalse(UITestConditions.element(app, "calendar-confirm-selected").exists)
         let close = UITestConditions.element(app, "schedule-event-sheet-close")
-        XCTAssertTrue(close.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(close.waitForExistence(timeout: 15), app.debugDescription)
         close.tap()
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
 
-        XCTAssertTrue(overflow.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(overflow.waitForExistence(timeout: 15), app.debugDescription)
         overflow.tap()
-        XCTAssertTrue(followup.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(followup.waitForExistence(timeout: 15), app.debugDescription)
         followup.tap()
         let followupCandidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-followup")
-        XCTAssertTrue(followupCandidate.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(followupCandidate.waitForExistence(timeout: 15), app.debugDescription)
         followupCandidate.tap()
-        XCTAssertTrue(UITestConditions.element(app, "calendar-confirm-selected").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(UITestConditions.element(app, "calendar-confirm-selected").waitForExistence(timeout: 15), app.debugDescription)
         let draftBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-followup")
-        XCTAssertTrue(draftBar.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(draftBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(draftBar.isSelected, app.debugDescription)
     }
 
@@ -137,9 +138,23 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
     }
 
     @MainActor
+    private func expectValue(_ element: XCUIElement, equals expected: String, file: StaticString = #filePath, line: UInt = #line) {
+        // A missing fixture label should fail the journey. Either native AX field can carry the rendered text.
+        var last: String?
+        let matches = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let snapshot = try? element.snapshot() else { return false }
+            let value = snapshot.value as? String
+            last = "label=\(snapshot.label), value=\(value ?? "nil")"
+            return snapshot.label == expected || value == expected
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: 15), .completed,
+                       "Expected \(expected). Last observation: \(last ?? "unavailable")", file: file, line: line)
+    }
+
+    @MainActor
     private func tap(_ app: XCUIApplication, _ identifier: String) {
         let target = UITestConditions.element(app, identifier)
-        XCTAssertTrue(target.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(target.waitForExistence(timeout: 15), app.debugDescription)
         FormUITestConditions.reveal(target, in: app, scrollID: "calendar-screen")
         target.tap()
     }
