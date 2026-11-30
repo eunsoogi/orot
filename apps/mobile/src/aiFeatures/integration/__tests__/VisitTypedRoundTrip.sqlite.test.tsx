@@ -33,9 +33,12 @@ jest.mock('../visitQuestionsRouteOperations', () => ({
   },
 }));
 
-test('typed Visit request commits the same inline questions after reopening SQLite without regeneration', async () => {
+test('typed Visit requests and follow-ups retain their inline questions across SQLite reopen', async () => {
   const questionText = '합성 확인 질문을 남길까요?';
+  const followup = '검사 전에 준비할 게 있는지도 질문에 넣어 줘';
+  const followupQuestion = '검사 전에 준비할 것이 있나요?';
   const rationale = '합성 복원 근거를 확인해요.';
+  let proposal = 'visit-questions';
   const generate = jest.fn(async (request: LanguageModelRequest) => {
     if (
       request.tools?.some(tool => tool.name === 'propose_conversation_template')
@@ -46,7 +49,7 @@ test('typed Visit request commits the same inline questions after reopening SQLi
           {
             id: 'proposal',
             name: 'propose_conversation_template',
-            arguments: { intent: 'visit-questions' },
+            arguments: { intent: proposal },
           },
         ],
         finishReason: 'tool_calls' as const,
@@ -121,7 +124,8 @@ test('typed Visit request commits the same inline questions after reopening SQLi
         questions: [
           {
             kind: 'clarification',
-            questionText,
+            questionText:
+              input.request === followup ? followupQuestion : questionText,
             rationale,
             priority: 'important',
             citations: [],
@@ -169,18 +173,33 @@ test('typed Visit request commits the same inline questions after reopening SQLi
     ).toBeNull();
 
     expect(await feature.storage().listCompletionIdentities()).toHaveLength(1);
+    proposal = 'visit-questions-followup';
+    await fireEvent.changeText(
+      screen.getByTestId('rag-conversation-input'),
+      followup,
+    );
+    await fireEvent(
+      screen.getByTestId('rag-conversation-send'),
+      'composerPress',
+    );
+    expect(await screen.findByDisplayValue(followupQuestion)).toBeVisible();
+    expect(
+      defaultVisitQuestionRouteOperations.loadAppointment,
+    ).toHaveBeenLastCalledWith(expect.any(String), appointment.id);
+    expect(await feature.storage().listCompletionIdentities()).toHaveLength(2);
     const attempts = generate.mock.calls.length;
     await feature.reopen();
-    expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+    expect(await screen.findAllByTestId('inline-visit-review')).toHaveLength(2);
     expect(screen.queryByText(heading)).toBeNull();
     expect(screen.getByText(questionText)).toBeVisible();
-    expect(screen.getByText(rationale)).toBeVisible();
+    expect(screen.getByText(followupQuestion)).toBeVisible();
+    expect(screen.getAllByText(rationale)).toHaveLength(2);
     expect(screen.queryByTestId('inline-visit-save')).toBeNull();
     expect(
       screen.queryByTestId('conversation-preview-archived-visit-questions'),
     ).toBeNull();
     expect(defaultVisitQuestionRouteOperations.generate).toHaveBeenCalledTimes(
-      1,
+      2,
     );
     expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
     expect(generate).toHaveBeenCalledTimes(attempts);
