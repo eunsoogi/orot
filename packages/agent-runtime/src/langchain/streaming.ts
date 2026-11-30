@@ -145,7 +145,11 @@ async function* convertNativeStream(
         if (mode === 'append-only')
           yield chunk('', undefined, [event.toolCall], streamedCalls.length - 1);
       } else if (event.type === 'completed') {
-        completed = event.response;
+        const response = event.response;
+        // A received terminal envelope that cannot be decoded is not a dropped stream.
+        if (!response || typeof response.text !== 'string' || !Array.isArray(response.toolCalls))
+          throw new NativeChatModelError(providerError('malformed_response'));
+        completed = response;
         break;
       } else {
         throw internalError();
@@ -153,8 +157,7 @@ async function* convertNativeStream(
     }
     // Providers may finish async iterator cleanup after yielding their terminal event.
     if (options.signal?.aborted) throw cancelled();
-    if (!completed || typeof completed.text !== 'string' || !Array.isArray(completed.toolCalls))
-      throw internalError();
+    if (!completed) throw internalError();
     if (
       completed.toolCalls.some((call) => !validToolCall(call)) ||
       !callsMatch(streamedCalls, completed.toolCalls)

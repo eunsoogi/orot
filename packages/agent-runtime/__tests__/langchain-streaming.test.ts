@@ -133,6 +133,34 @@ describe('native chat streaming', () => {
     },
   );
 
+  it.each(['malformed_response', 'provider_unavailable'] as const)(
+    'keeps an unreadable terminal response distinct from a transport failure (%s)',
+    async (code) => {
+      const { provider, generate, stream } = fixture([
+        event({ type: 'text_delta', text: 'Preview only' }),
+        code === 'malformed_response'
+          ? event({
+              type: 'completed',
+              response: { ...response(''), text: null as unknown as string },
+            })
+          : { ok: false, error: { code, message: '', retryable: true } },
+      ]);
+      const display = jest.fn();
+      await expect(
+        invokeProductionRequest(
+          provider,
+          { messages: [{ role: 'user', content: 'Question' }] },
+          undefined,
+          true,
+          display,
+        ),
+      ).rejects.toMatchObject({ code });
+      expect(display).not.toHaveBeenCalled();
+      expect(generate).not.toHaveBeenCalled();
+      expect(stream).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('does not invent a delta when an append-only provider contradicts its terminal text', async () => {
     const { provider } = fixture([
       event({ type: 'text_delta', text: 'draft' }),
