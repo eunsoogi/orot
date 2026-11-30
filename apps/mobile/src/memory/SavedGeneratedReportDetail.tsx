@@ -184,6 +184,7 @@ export function SavedGeneratedReportDetail({
           )}
           <HealthSummaryCard
             result={result}
+            testIDPrefix="saved-health-summary"
             presentation="reader"
             showCitations={false}
             onOpenSource={() => {}}

@@ -10,6 +10,7 @@ import {
   I18nManager,
   NativeModules,
   PanResponder,
+  Platform,
   StyleSheet,
   type GestureResponderEvent,
   type PanResponderGestureState,
@@ -40,7 +41,11 @@ const id = source.id;
 const clipId = `recording-library-item-${id}-action-clip`;
 const nativeModule = NativeModules.RecordingModule;
 const originalAppState = AppState.currentState;
-beforeEach(() => jest.useFakeTimers());
+beforeEach(() => {
+  // Preserve the continuous PanResponder coverage for the non-iOS fallback.
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.useFakeTimers();
+});
 afterEach(() => {
   jest.useRealTimers();
   NativeModules.RecordingModule = nativeModule;

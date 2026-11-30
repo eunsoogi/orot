@@ -34,15 +34,18 @@ jest.mock('../ConversationSavedRecaps', () => ({
 const followup = '이 검사는 어떻게 진행하는지 궁금해. 질문으로 만들어줘.';
 test.each(
   (['apple', 'pcc', 'chatgpt'] as const).flatMap(route =>
-    [true, false].map(prior => [route, prior] as const),
+    (['shortcut', 'ordinary-after-shortcut', 'none'] as const).map(
+      prior => [route, prior] as const,
+    ),
   ),
 )(
   '%s adapter keeps visit follow-up bound to the active card: prior=%s',
   async (route, prior) => {
     const f = await setup();
+    let intent = 'visit-questions-followup';
     const native = syntheticTemplateTransport(
       route,
-      'visit-questions-followup',
+      () => intent,
       () => {},
     );
     const { provider } = native;
@@ -168,15 +171,29 @@ test.each(
       await act(async () => {
         await sessions?.synchronizeModel();
       });
-      if (prior) {
+      const hasCard = prior !== 'none';
+      if (hasCard) {
         await fireEvent.press(
           screen.getByTestId('conversation-open-visit-questions'),
         );
         await screen.findByTestId('inline-visit-regenerate');
         expect(native.calls()).toBe(0);
       }
+      const intervening = prior === 'ordinary-after-shortcut' ? 1 : 0;
+      if (intervening) {
+        intent = 'ordinary';
+        await submitVisitFixturePrompt(
+          '이 문장이 자연스러운 표현인지 설명해 줘',
+        );
+        await waitFor(() =>
+          expect(screen.getAllByText('합성 응답')).toHaveLength(2),
+        );
+        expect(visit).toHaveBeenCalledTimes(1);
+        expect(native.calls()).toBe(1);
+      }
+      intent = 'visit-questions-followup';
       await submitVisitFixturePrompt(followup);
-      if (prior) {
+      if (hasCard) {
         await waitFor(() =>
           expect(screen.getAllByTestId('inline-visit-regenerate')).toHaveLength(
             2,
@@ -187,23 +204,24 @@ test.each(
           intent: 'visit-questions',
           appointmentId: appointment.id,
         });
-        expect(ordinary).not.toHaveBeenCalled();
+        expect(ordinary).toHaveBeenCalledTimes(intervening);
       } else {
         await screen.findByText('합성 응답');
         expect(visit).not.toHaveBeenCalled();
         expect(ordinary).toHaveBeenCalledTimes(1);
         expect(screen.queryByTestId('inline-visit-regenerate')).toBeNull();
       }
-      expect(native.calls()).toBe(1);
+      expect(native.calls()).toBe(1 + intervening);
       native.assertRequest(
         followup,
-        prior
-          ? 'active conversation just completed a Visit Questions template'
+        hasCard
+          ? 'active conversation has a current Visit Questions template'
           : undefined,
+        intervening,
       );
-      expect(authorize).toHaveBeenCalledTimes(Number(remote));
+      expect(authorize).toHaveBeenCalledTimes(remote ? 1 + intervening : 0);
       expect(await countVisitFixtureCompletions(f.database)).toBe(
-        prior ? 2 : 1,
+        hasCard ? 2 + intervening : 1,
       );
     } finally {
       await view.unmount();

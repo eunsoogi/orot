@@ -23,7 +23,9 @@ const latestOwned = `SELECT a.id, a.created_at FROM conversation_artifacts a
   JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
   WHERE a.session_id=? AND
     CASE WHEN json_valid(a.result_json)
-      THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL ELSE 0 END
+      THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
+        OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL)
+      ELSE 0 END
   ORDER BY a.created_at DESC, a.id DESC LIMIT 1`;
 
 export async function readLatestOwnedPossibility(
@@ -36,6 +38,7 @@ export async function readLatestOwnedPossibility(
     raw: string,
     stamp: OverviewPossibilityOriginalStamp,
   ) => void,
+  presentation: 'strict' | 'overview' = 'strict',
 ) {
   const proof = holdSelectedPossibilityAdmission(database, signal, admission);
   if (!proof) throw new Error('Report owner is unavailable.');
@@ -48,7 +51,13 @@ export async function readLatestOwnedPossibility(
       if (!proof.current()) return;
       const row = live
         ? { id: live.artifactId, created_at: live.createdAt }
-        : (await tx.execute(latestOwned, [lease.version, lease.id])).rows[0];
+        : (
+            await tx.execute(latestOwned, [
+              lease.version,
+              lease.id,
+              presentation,
+            ])
+          ).rows[0];
       if (!row || !proof.current()) return;
       result.located = true;
       if (typeof row.id !== 'string' || typeof row.created_at !== 'string')
@@ -59,6 +68,7 @@ export async function readLatestOwnedPossibility(
         { artifactId: row.id, createdAt: row.created_at, lease },
         proof.current,
         createReadOnlyPeriodValidation(tx),
+        presentation,
       );
     });
     return result;

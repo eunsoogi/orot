@@ -46,11 +46,15 @@ test('independent feature suites have distinct jobs and preserve all registered 
   );
   // Debug shares seven import journeys with Release, while the full graph schedules each case once.
   const uniqueOriginal = [...new Set(original)];
-  assert.equal(original.length, 301);
-  assert.equal(uniqueOriginal.length, 294);
+  assert.equal(original.length, 303);
+  assert.equal(uniqueOriginal.length, 296);
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());
+  const memorySwipe =
+    'OrotUITests/ManualHistoryUITests/testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion';
+  assert.equal(original.filter((identifier) => identifier === memorySwipe).length, 1);
+  assert.equal(actual.filter((identifier) => identifier === memorySwipe).length, 1);
   const toolEvents =
     'OrotUITests/ConversationToolEventsUITests/testSyntheticToolCallsExpandIndependentlyWithNativeTargets';
   assert.equal(original.filter((identifier) => identifier === toolEvents).length, 1);

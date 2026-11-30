@@ -124,14 +124,14 @@ export function OverviewHeartPanel({
   readonly workout?: WorkoutPeriodResult;
 }) {
   const focused = useIsFocused();
+  // Refreshing is emitted only for an admitted ordinary snapshot. Its missing
+  // rows are settled empty, unlike the rows of an initial or failed read.
+  const hasSettled =
+    state === 'ready' || state === 'refreshing' || state === 'stale';
   const ordinary = (metric: OrdinaryHeartReading) =>
     resolveHeartReading(
       state,
-      projectHeartReading(
-        metric,
-        metrics[metric],
-        state === 'ready' || state === 'refreshing' || state === 'stale',
-      ),
+      projectHeartReading(metric, metrics[metric], hasSettled),
     );
   return (
     <View

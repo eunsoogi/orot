@@ -1,5 +1,5 @@
-import { Fragment, useState, type ReactElement } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { type ReactElement } from 'react';
+import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import type { ChartStatus } from '../../ui/charts';
@@ -15,7 +15,7 @@ import {
   OverviewMetricCard,
   OverviewMetricChartPlaceholder,
 } from './OverviewMetricCard';
-import { resolveOverviewMetricGridLayout } from './overviewMetricLayout';
+import { OverviewMetricTiles } from './OverviewMetricTiles';
 import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
@@ -36,8 +36,7 @@ export function OverviewMetrics({
   readonly healthSummaryWidget?: ReactElement;
 }) {
   const data = useOverviewMetrics();
-  const { fontScale } = useWindowDimensions();
-  const [gridWidth, setGridWidth] = useState(0);
+
   const cards = groupOverviewCardSelection(data.selection);
   const reports = {
     possibilities: diseasePossibilityWidget,
@@ -50,11 +49,6 @@ export function OverviewMetrics({
     (data.state === 'loading' ? cards : appendDefaultOverviewArtifacts(cards))
   ).filter(
     choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
-  );
-  const gridLayout = resolveOverviewMetricGridLayout(
-    gridWidth,
-    widgets.length,
-    fontScale,
   );
   const placeholderStatus: Extract<
     ChartStatus,
@@ -134,42 +128,32 @@ export function OverviewMetrics({
         {data.state === 'stale' && (
           <Text accessibilityRole="alert">{t('overview.metricStale')}</Text>
         )}
-        <View
-          style={styles.grid}
-          testID="overview-metric-grid"
-          onLayout={event => {
-            const { width } = event.nativeEvent.layout;
-            setGridWidth(current => (current === width ? current : width));
-          }}
-        >
-          {widgets.map(metric =>
+        <OverviewMetricTiles
+          choices={widgets}
+          renderTile={(metric, width) =>
             isOverviewArtifactChoice(metric) ? (
               <OverviewReportGridCard
-                key={metric}
                 testID={
                   metric === 'possibilities'
                     ? 'overview-disease-widget-slot'
                     : 'overview-summary-widget-slot'
                 }
-                width={gridLayout.cardWidth}
+                width={width}
               >
                 {reports[metric]}
               </OverviewReportGridCard>
             ) : metric === 'heartRate' ? (
               <OverviewHeartPanel
-                key={metric}
-                width={gridLayout.cardWidth}
+                width={width}
                 metrics={data.metrics}
                 state={data.state}
                 workout={data.heart?.workout}
               />
             ) : isOverviewSnapshotMetric(metric) ? (
-              <Fragment key={metric}>
-                {metricCard(metric, gridLayout.cardWidth)}
-              </Fragment>
-            ) : null,
-          )}
-        </View>
+              metricCard(metric, width)
+            ) : null
+          }
+        />
       </View>
     </View>
   );

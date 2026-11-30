@@ -1,0 +1,37 @@
+import { screen, within } from '@testing-library/react-native';
+import { t } from '../../../i18n';
+
+const testID = 'overview-artifact-visit-questions';
+const card = () => within(screen.getByTestId(testID));
+
+/** Assert the saved and editable versions occupy the same accessible card. */
+export const visitCard = {
+  card,
+  async saved(text: string) {
+    await screen.findByText(text);
+    const preview = within(
+      card().getByTestId('overview-saved-visit-questions'),
+    );
+    expect(preview.getByText(text)).toBeVisible();
+    expect(
+      preview.queryByText(t('visitDayQuestions.currentQuestions')),
+    ).toBeNull();
+    expect(
+      preview.queryByText('1', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(card().queryByText(t('overview.artifact.visitEmpty'))).toBeNull();
+  },
+  afterSave() {
+    expect(screen.getAllByTestId(testID)).toHaveLength(1);
+    expect(card().getByTestId('inline-visit-save')).toBeVisible();
+    expect(card().queryByTestId('overview-saved-visit-questions')).toBeNull();
+    expect(card().queryByTestId(`${testID}-create`)).toBeNull();
+  },
+  async generated(text: string) {
+    await screen.findByDisplayValue(text);
+    expect(card().getByDisplayValue(text)).toBeVisible();
+    expect(card().getAllByRole('header')).toHaveLength(1);
+    expect(card().getAllByTestId('inline-visit-regenerate')).toHaveLength(1);
+    expect(card().queryByTestId(`${testID}-create`)).toBeNull();
+  },
+};
