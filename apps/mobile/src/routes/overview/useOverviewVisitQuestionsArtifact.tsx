@@ -14,6 +14,7 @@ import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedRep
 import { useOverviewVisitUnlock } from './useOverviewVisitUnlock';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
+import { selectOverviewVisitDisplayReceipt } from './overviewVisitDisplayReceipt';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
@@ -200,7 +201,16 @@ export function useOverviewVisitQuestionsArtifact(
   if (!canAccess()) return undefined;
   const settled =
     available && admittedReceipt === receipt && session && message;
-  if (!pending && settled && appointment) {
+  const displayed = selectOverviewVisitDisplayReceipt({
+    pending,
+    access: true,
+    live:
+      settled && receipt && appointment
+        ? { mountedSession: session.id, turnId: receipt }
+        : undefined,
+    savedPreviewVisible: Boolean(savedPreview),
+  });
+  if (displayed?.role === 'live_generated' && settled && appointment) {
     return (
       <OverviewVisitQuestionsEditor
         message={message}
@@ -228,7 +238,7 @@ export function useOverviewVisitQuestionsArtifact(
         onCreate={start}
         state={{ status: pending ? 'loading' : read }}
       />
-      {!pending && savedPreview}
+      {displayed?.role === 'saved_local_preview' && savedPreview}
     </>
   );
 }
