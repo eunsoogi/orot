@@ -50,22 +50,26 @@ enum ComposerGlassSurfaceTestAssertions {
         XCTAssertEqual(surface.layer.cornerRadius, 0)
         guard let gradient = surface.mask?.layer as? CAGradientLayer,
               let stops = gradient.locations?.map(\.doubleValue),
-              stops.count == 4,
+              stops.count == 6,
               let colors = gradient.colors as? [CGColor],
-              colors.count == 4
+              colors.count == 6
         else {
             return XCTFail("The material must use a progressive alpha mask")
         }
         XCTAssertEqual(stops[1], 0.55, accuracy: 0.001)
-        XCTAssertEqual(stops[2], 0.775, accuracy: 0.001)
+        XCTAssertEqual(stops[2], 0.64, accuracy: 0.001)
+        XCTAssertEqual(stops[3], 0.775, accuracy: 0.001)
+        XCTAssertEqual(stops[4], 0.91, accuracy: 0.001)
         XCTAssertEqual(stops.last, 1)
-        for (color, alpha) in zip(colors, [CGFloat(1), 1, 0.32, 0]) {
+        for (color, alpha) in zip(colors, [CGFloat(1), 1, 0.74, 0.29, 0.08, 0]) {
             XCTAssertEqual(color.alpha, alpha, accuracy: 0.001)
         }
         XCTAssertEqual(surface.mask?.frame, surface.bounds)
+        XCTAssertEqual(surface.contentView.backgroundColor?.cgColor.alpha ?? 0, 0.32, accuracy: 0.001)
         surface.updateMaterial(reduceTransparencyEnabled: true)
         XCTAssertNil(surface.effect)
         XCTAssertEqual(surface.backgroundColor, UIColor.secondarySystemBackground)
+        XCTAssertEqual(surface.contentView.backgroundColor, UIColor.clear)
         XCTAssertEqual(surface.mask?.frame, surface.bounds)
     }
 }

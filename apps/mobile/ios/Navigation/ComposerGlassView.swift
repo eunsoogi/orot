@@ -58,6 +58,11 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
     /// Reduced Transparency replaces translucent effects with a dynamic, opaque system surface.
     func updateMaterial(reduceTransparencyEnabled: Bool) {
+        // Gallery headings use the regular system blur with a separate contrast
+        // scrim. The UIKit mask attenuates both before the sharp grid resumes.
+        contentView.backgroundColor = tapered && !reduceTransparencyEnabled
+            ? UIColor.systemBackground.withAlphaComponent(0.32)
+            : .clear
         guard !reduceTransparencyEnabled else {
             effect = nil
             backgroundColor = .secondarySystemBackground
@@ -67,7 +72,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
         backgroundColor = .clear
         if tapered {
-            effect = UIBlurEffect(style: .systemThickMaterial)
+            effect = UIBlurEffect(style: .systemMaterial)
         } else if rectangularMaterial {
             effect = UIBlurEffect(style: .systemUltraThinMaterial)
         } else if #available(iOS 26.0, *) {
@@ -118,13 +123,14 @@ private final class HeaderMaterialMask: UIView {
 
     func setTaper(start: CGFloat) {
         guard let gradient = layer as? CAGradientLayer else { return }
-        let middle = start + (1 - start) * 0.5
+        let fade = 1 - start
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.colors = [1.0, 1.0, 0.32, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
-        gradient.locations = [0, Double(start), Double(middle), 1].map { NSNumber(value: $0) }
+        gradient.colors = [1.0, 1.0, 0.74, 0.29, 0.08, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
+        gradient.locations = [0, Double(start), Double(start + fade * 0.2), Double(start + fade * 0.5), Double(start + fade * 0.8), 1]
+            .map { NSNumber(value: $0) }
         CATransaction.commit()
     }
 }
