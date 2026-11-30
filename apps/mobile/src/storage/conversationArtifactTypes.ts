@@ -29,6 +29,8 @@ export interface ConversationArtifact {
   readonly question: string;
   readonly submittedInput?: ConversationSubmittedInput;
   readonly answer: string;
+  /** Original accepted answer instant; absent on legacy artifacts. */
+  readonly answerCreatedAt?: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
   /** Local layout only; not provider history or authority. */
   readonly archivedA2UILayout?:

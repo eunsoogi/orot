@@ -8,7 +8,7 @@ import {
 
 /** The exact JS adapters receive a synthetic native protocol result; no model runs. */
 export function syntheticTemplateTransport(
-  route: 'apple' | 'chatgpt',
+  route: 'apple' | 'pcc' | 'chatgpt',
   intent: string,
   after: () => void,
   beforePlanReply?: () => Promise<void>,
@@ -18,7 +18,7 @@ export function syntheticTemplateTransport(
     name: 'propose_conversation_template',
     arguments: { intent },
   };
-  if (route === 'apple') {
+  if (route === 'apple' || route === 'pcc') {
     const generate = jest.fn(
       async (_request: LanguageModelRequest, _id: string) => {
         after();
@@ -30,14 +30,17 @@ export function syntheticTemplateTransport(
       },
     );
     const cancel = jest.fn();
-    const provider = new AppleFoundationModelsProvider({
-      getAvailability: async () => ({ status: 'available' }),
-      generate,
-      async *stream() {
-        throw new Error('Unexpected route');
+    const provider = new AppleFoundationModelsProvider(
+      {
+        getAvailability: async () => ({ status: 'available' }),
+        generate,
+        async *stream() {
+          throw new Error('Unexpected route');
+        },
+        cancel,
       },
-      cancel,
-    });
+      route === 'pcc' ? 'private-cloud-compute' : 'on-device',
+    );
     return {
       provider,
       calls: () => generate.mock.calls.length,

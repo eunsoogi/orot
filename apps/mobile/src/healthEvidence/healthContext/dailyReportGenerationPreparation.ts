@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { acquireProtectedReadEpoch } from '../../storage/protectedReadEpoch';
 import { ensureHealthContextGeneration } from './generation';
+import { provePreinstalledHealthGeneration } from './preinstalledHealthGeneration';
 
 const structuralReady = new WeakMap<SqlDatabase, string>();
 const structuralState = `SELECT schema_version, data_version,
@@ -78,5 +79,16 @@ export function dailyReportGenerationPreparation(database: SqlDatabase) {
 /** Used by the Daily lookup that already prepares the generation schema. */
 export async function prepareDailyReportGeneration(database: SqlDatabase) {
   const preparation = dailyReportGenerationPreparation(database);
-  await preparation.transaction(preparation.prepare);
+  await preparation.transaction(async tx => {
+    const proof = acquireProtectedReadEpoch(database);
+    if (proof) {
+      try {
+        if ((await provePreinstalledHealthGeneration(tx)) && proof.current())
+          return;
+      } finally {
+        proof.dispose();
+      }
+    }
+    await preparation.prepare(tx);
+  });
 }

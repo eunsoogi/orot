@@ -65,3 +65,19 @@ test('a locally queued choice shows only sending, then existing observations tak
   await screen.rerender(<ConversationMessageReceipt />);
   expect(screen.queryByTestId('conversation-message-receipt')).toBeNull();
 });
+
+test('keeps the read status without mixing a recent observation time with an older submission date', async () => {
+  const now = Date.parse('2026-11-30T10:00:00.000Z');
+  const screen = await render(
+    <ConversationMessageReceipt
+      now={now}
+      delivery={{
+        submittedAt: '2026-11-29T09:59:00.000Z',
+        acceptedAt: '2026-11-30T09:59:00.000Z',
+      }}
+    />,
+  );
+  const receipt = screen.getByTestId('conversation-message-receipt');
+  expect(receipt.props.accessibilityLabel).toContain('보냄');
+  expect(receipt.props.accessibilityLabel).not.toContain('9:59');
+});
