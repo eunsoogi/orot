@@ -1,11 +1,13 @@
-import { IOS_LIBRARY_PATH, open, type DB } from '@op-engineering/op-sqlite';
-import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
+import { IOS_LIBRARY_PATH, open } from '@op-engineering/op-sqlite';
+import { AppState } from 'react-native';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
-import { createSecureOverviewReader } from '../secureOverviewReader';
+import { awaitIndependentReadSettlementResult } from '../protectedReadEpoch';
 import {
-  awaitIndependentReadSettlementResult,
-  guardedNativeDatabase,
-} from '../protectedReadEpoch';
+  fixture,
+  preferenceKey,
+  preferenceValue,
+  preferenceUpdatedAt,
+} from '../testSupport/secureOverviewReaderFixture';
 
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic-library',
@@ -21,99 +23,6 @@ jest.mock('react-native', () => ({
 jest.mock('../../routes/overview/metricLoader', () => ({
   projectOverviewMetricSnapshot: jest.fn(),
 }));
-
-const preferenceKey = 'home:metric-selection:v1';
-const preferenceValue = JSON.stringify([
-  'sleep',
-  'workoutHeartRate',
-  'heartRate',
-]);
-const preferenceUpdatedAt = '2035-01-15T00:00:00Z';
-
-function fixture(physicalClose = true) {
-  const events: string[] = [];
-  const rawWriter = {
-    execute: jest.fn(async () => ({ rows: [] })),
-    transaction: jest.fn(async () => {}),
-  };
-  const writer = guardedNativeDatabase(rawWriter) as unknown as DB;
-  const execute = jest.fn(async (sql: string, bindings?: unknown[]) =>
-    sql === 'PRAGMA data_version'
-      ? { rows: [{ data_version: 7 }] }
-      : sql.includes('health_context_generation')
-        ? { rows: [{ ready: 1 }] }
-        : sql.startsWith(
-              'SELECT checkpoint_key, value, updated_at FROM healthkit_sync_checkpoints',
-            ) && bindings?.[0] === preferenceKey
-          ? {
-              rows: [
-                {
-                  checkpoint_key: preferenceKey,
-                  value: preferenceValue,
-                  updated_at: preferenceUpdatedAt,
-                },
-              ],
-            }
-          : { rows: [] },
-  );
-  const close = jest.fn(() => {
-    events.push('close');
-  });
-  jest.mocked(open).mockReturnValue({
-    execute,
-    transaction: async (work: Parameters<DB['transaction']>[0]) => {
-      events.push('begin');
-      await work({ execute } as unknown as Parameters<
-        Parameters<DB['transaction']>[0]
-      >[0]);
-      events.push('settled');
-    },
-    close,
-    ...(physicalClose && { closeOwnedPhysical: async () => close() }),
-  } as unknown as DB);
-  // Drive the real neutral witness through the same native event and read
-  // surfaces it uses on iOS, including protection loss during DB close.
-  let event: (value: unknown) => void = () => {};
-  const unsubscribe = jest.fn();
-  const unsubscribePhase = jest.fn();
-  const protectedDataAvailable = jest.fn(async () => true);
-  NativeModules.ConversationExecutionModule = { protectedDataAvailable };
-  jest.mocked(AppState.addEventListener).mockReturnValue({
-    remove: unsubscribePhase,
-  });
-  Object.assign(NativeEventEmitter.prototype, {
-    addListener(name: string, listener: (value: unknown) => void) {
-      expect(name).toBe('ConversationExecutionChanged');
-      event = listener;
-      return { remove: unsubscribe };
-    },
-  });
-  jest
-    .mocked(projectOverviewMetricSnapshot)
-    .mockResolvedValue({ metrics: {}, quantityTruncated: false });
-  const key = jest.fn(async () => 'synthetic-key');
-  const ready = jest.fn(async () => undefined);
-  const read = createSecureOverviewReader(
-    ready,
-    () => writer,
-    key,
-    'synthetic.db',
-  );
-  return {
-    read,
-    writer,
-    rawWriter,
-    readerExecute: execute,
-    key,
-    ready,
-    events,
-    close,
-    unsubscribe,
-    unsubscribePhase,
-    protectedDataAvailable,
-    event: (value: unknown) => event(value),
-  };
-}
 
 test('production adapter opens the same existing owner and publishes only after lease release', async () => {
   const f = fixture();

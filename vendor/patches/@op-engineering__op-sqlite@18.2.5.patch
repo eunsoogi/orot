@@ -3352,10 +3352,10 @@ index 0000000..b9c727c
 +} // namespace orot
 diff --git a/cpp/OrotWorkerTransaction.hpp b/cpp/OrotWorkerTransaction.hpp
 new file mode 100644
-index 0000000..432960f
+index 0000000..bb938aa
 --- /dev/null
 +++ b/cpp/OrotWorkerTransaction.hpp
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,154 @@
 +#pragma once
 +
 +#include "OrotAsyncTransactionSlot.hpp"
@@ -3468,6 +3468,10 @@ index 0000000..432960f
 +      return false;
 +    if (pragmaIs(name, "table_info") || pragmaIs(name, "index_info"))
 +      return argument && *argument;
++    // A constrained ALTER delegates validation to an internal quick_check
++    // PRAGMA. It reads integrity state whether parameterized or not.
++    if (pragmaIs(name, "quick_check"))
++      return true;
 +    if (pragmaIs(name, "user_version"))
 +      return true;
 +    return !argument && (pragmaIs(name, "data_version") ||

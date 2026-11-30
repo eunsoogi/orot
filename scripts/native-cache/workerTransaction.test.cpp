@@ -86,8 +86,9 @@ int main() {
   assert(gate.beginOnWorker(migration));
   const auto table = gate.submit(migration);
   const auto index = gate.submit(migration);
+  const auto constraint = gate.submit(migration);
   const auto version = gate.submit(migration);
-  assert(table && index && version);
+  assert(table && index && constraint && version);
   assert(gate.executeOnWorker(migration, *table, [&] {
     const auto info = opsqlite::opsqlite_execute(
         writer, "PRAGMA table_info(records)", nullptr);
@@ -97,6 +98,15 @@ int main() {
     const auto info = opsqlite::opsqlite_execute(
         writer, "PRAGMA main.index_info(sqlite_autoindex_records_1)", nullptr);
     assert(info.rows.size() == 1);
+  }));
+  assert(gate.executeOnWorker(migration, *constraint, [&] {
+    (void)opsqlite::opsqlite_execute(
+        writer, "ALTER TABLE records ADD COLUMN constrained INTEGER "
+                "CHECK (constrained IS NULL OR constrained >= 0)",
+        nullptr);
+    const auto integrity = opsqlite::opsqlite_execute(
+        writer, "PRAGMA main.quick_check(records)", nullptr);
+    assert(integrity.rows.size() == 1);
   }));
   assert(gate.executeOnWorker(migration, *version, [&] {
     execute(writer, "PRAGMA user_version = 20; PRAGMA schema_version;");

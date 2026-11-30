@@ -1,4 +1,4 @@
-import type { NativeSettledTransaction } from './nativeTransactionSettlement';
+import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import {
@@ -120,38 +120,14 @@ export function openLocalStorage(): Promise<RecordRepository> {
             encryptionKey,
             failOnCreate: !allowCreate,
           });
-          const closeOwnedPhysical = Reflect.get(
-            connection,
-            'closeOwnedPhysical',
-          ) as (() => Promise<void>) | undefined;
-          // Retain this exact handle even if migrations or selection fail before
-          // the repository is exposed. Only native physical retirement allows
-          // the next caller to create a replacement primary.
-          retireOpenedDatabase = async () => {
-            if (typeof closeOwnedPhysical !== 'function')
-              throw new Error('Native database closure is unavailable.');
-            await closeOwnedPhysical.call(connection);
-          };
-          const nativeSettlement = Reflect.get(
-            connection,
-            'transactionWithSettlement',
-          ) as NativeSettledTransaction | undefined;
-          const selectOwnedTransactions = Reflect.get(
-            connection,
-            'selectOwnedTransactions',
-          ) as (() => void) | undefined;
-          if (
-            typeof nativeSettlement !== 'function' ||
-            typeof selectOwnedTransactions !== 'function' ||
-            typeof closeOwnedPhysical !== 'function'
-          ) {
-            throw new Error('Native database settlement is unavailable.');
-          }
-          selectOwnedTransactions.call(connection);
+          const selected = inspectSelectedDatabaseConnection(connection);
+          // A failed setup cannot expose a successor until this exact handle closes.
+          retireOpenedDatabase = selected.retire;
+          const nativeSettlement = selected.select();
           const guarded = guardedNativeDatabase(
             connection,
             manualDeletionNativeDiagnostics(),
-            nativeSettlement.bind(connection),
+            nativeSettlement,
           );
           database = observeSharedDatabase(guarded);
           aliasProtectedReadEpoch(guarded, database);
