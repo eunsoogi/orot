@@ -62,18 +62,22 @@ export function VisitDayQuestionsContent({
           </View>
         </View>
       ) : null}
-      <View style={styles.group} testID="visit-day-current-questions">
-        <AppText accessibilityRole="header" style={styles.sectionTitle}>
-          {t('visitDayQuestions.currentQuestions')}
-        </AppText>
-        {current.length ? (
-          <QuestionCards questions={current} />
-        ) : (
-          <AppText style={styles.supporting}>
-            {t('visitDayQuestions.empty')}
-          </AppText>
-        )}
-      </View>
+      {showsMetadata || current.length > 0 ? (
+        <View style={styles.group} testID="visit-day-current-questions">
+          {showsMetadata ? (
+            <AppText accessibilityRole="header" style={styles.sectionTitle}>
+              {t('visitDayQuestions.currentQuestions')}
+            </AppText>
+          ) : null}
+          {current.length ? (
+            <QuestionCards questions={current} numbered={showsMetadata} />
+          ) : (
+            <AppText style={styles.supporting}>
+              {t('visitDayQuestions.empty')}
+            </AppText>
+          )}
+        </View>
+      ) : null}
       {[...historical]
         .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
         .map(([time, questions]) => (
@@ -94,7 +98,7 @@ export function VisitDayQuestionsContent({
                 {formatDateTime(new Date(time))}
               </AppText>
             ) : null}
-            <QuestionCards questions={questions} />
+            <QuestionCards questions={questions} numbered={showsMetadata} />
           </View>
         ))}
       {showsMetadata && saved.restorationNotice ? (
@@ -126,14 +130,18 @@ export function VisitDayQuestionsContent({
 
 function QuestionCards({
   questions,
+  numbered,
 }: {
   readonly questions: readonly RestoredVisitQuestion[];
+  readonly numbered: boolean;
 }) {
   return questions.map((question, index) => (
     <View key={question.identity.id} style={[styles.surface, styles.withIcon]}>
-      <AppText accessibilityElementsHidden style={styles.number}>
-        {index + 1}
-      </AppText>
+      {numbered ? (
+        <AppText accessibilityElementsHidden style={styles.number}>
+          {index + 1}
+        </AppText>
+      ) : null}
       <View style={styles.copy}>
         <AppText
           style={styles.question}
