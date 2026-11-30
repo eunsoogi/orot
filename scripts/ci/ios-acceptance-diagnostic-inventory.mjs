@@ -23,6 +23,8 @@ export const iosAcceptanceDiagnosticTests = [
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
 export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
+  // A held synthetic proposal observes one real continued grant and protected commit.
+  'OrotUITests/ConversationBackgroundRoutingUITests/testOrdinaryProposalCommitsUnderContinuedBackgroundGrant',
   'OrotUITests/TestHostConnectionTests/testAppointmentRotationGeometryObservation',
   'OrotUITests/ChartConsumerAcceptanceUITests/testBloodPressureValuesAndDiastolicVoiceOver',
   'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerCancelRestoresInteraction',
