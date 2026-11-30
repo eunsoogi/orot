@@ -122,6 +122,26 @@ test('another source cannot supply the native start evidence for a completed pro
   expect(value.latest()?.phase).toBe('failed');
 });
 
+test('records the actual selected source and native seek response', async () => {
+  let latest: PlaybackObservation | undefined;
+  const seekPlayback = jest.fn(async () => true);
+  const service = observedPlaybackService(
+    { playRange: jest.fn(), seekPlayback },
+    value => {
+      latest = value;
+    },
+  );
+  await expect(service.seekPlayback?.('saved', 'token', 1200)).resolves.toBe(
+    true,
+  );
+  expect(seekPlayback).toHaveBeenCalledWith('saved', 'token', 1200, undefined);
+  expect(latest?.seek).toEqual({
+    recordingId: 'saved',
+    positionMs: 1200,
+    accepted: true,
+  });
+});
+
 test('a superseded generation cannot settle or fail the active observation', async () => {
   const value = fixture();
   const previous = value.service.playRange('saved', 0, 2585);

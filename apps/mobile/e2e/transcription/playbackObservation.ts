@@ -8,6 +8,13 @@ export interface PlaybackObservation {
   readonly phase: 'ready' | 'requested' | 'completed' | 'stopped' | 'failed';
   readonly nativePlaying: boolean;
   readonly maximumPositionMs: number;
+  readonly positionMs?: number;
+  readonly recordingId?: string;
+  readonly seek?: {
+    readonly recordingId: string;
+    readonly positionMs: number;
+    readonly accepted: boolean;
+  };
   readonly range?: RecordingPlaybackRange;
   readonly error?: string;
 }
@@ -41,6 +48,8 @@ export function observedPlaybackService(
         ) {
           update({
             nativePlaying: true,
+            positionMs: state.positionMs,
+            recordingId: state.recordingId ?? undefined,
             maximumPositionMs: Math.max(
               observation.maximumPositionMs,
               state.positionMs,
@@ -49,6 +58,18 @@ export function observedPlaybackService(
         }
         listener(state);
       });
+    },
+    async seekPlayback(recordingId, seekID, positionMs, owner) {
+      if (!native.seekPlayback) return false;
+      const accepted = await native.seekPlayback(
+        recordingId,
+        seekID,
+        positionMs,
+        owner,
+      );
+      // Record the native result while leaving clock events authoritative for the UI.
+      update({ seek: { recordingId, positionMs, accepted } });
+      return accepted;
     },
     async playRange(recordingId, startMs, endMs) {
       activeRecordingId = recordingId;

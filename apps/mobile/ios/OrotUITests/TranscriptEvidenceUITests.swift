@@ -60,6 +60,19 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         XCTAssertTrue(history.contains(original))
         XCTAssertEqual(text(app, "transcript-review-0", upward: true), "수정됨 · 다시 확인 필요")
         XCTAssertTrue(text(app, "transcript-stale-artifacts", upward: true).contains("1개"))
+        // The real share receives the corrected revision and cancellation preserves the selected source.
+        tap(app, "recording-export-transcript")
+        let dismissal = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "dismiss popup")).firstMatch
+        XCTAssertTrue(dismissal.waitForAppearance())
+        dismissal.swipeDown()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: dismissal)
+        XCTAssertEqual(UITestConditions.wait(for: [dismissed]), .completed)
+        let shared = element(app, "transcript-evidence-shared-text")
+        XCTAssertTrue(UITestConditions.text(shared).contains(correction))
+        XCTAssertFalse(UITestConditions.text(shared).contains(original))
+        XCTAssertEqual(text(app, "transcript-text-0"), correction)
+        XCTAssertTrue(element(app, "recording-library-item-\(source)").exists)
+        value(app, "recording-export-status", "내보내기를 취소했어요.")
         // Full memory/vector invalidation and new-process readback belong to RecordingPersistenceIntegrationTests.
         tap(app, "recording-detail-delete", upward: true)
         let confirmation = app.alerts["녹음을 삭제할까요?"]

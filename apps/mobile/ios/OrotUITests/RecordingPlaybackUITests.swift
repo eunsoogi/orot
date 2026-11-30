@@ -15,12 +15,30 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
         defer { restore(appearance, app: app) }
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         let row = try RecordingFixtureUITestConditions.select(app, testCase: self)
+        let source = String(row.identifier.dropFirst("recording-details-".count))
+        XCTAssertTrue(row.label.contains("Synthetic transcription test recording"))
         row.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "recording-detail")))
+        XCTAssertTrue(node(app, "recording-detail").staticTexts["Synthetic transcription test recording"].exists)
         let play = reveal(app, "recording-playback-button")
         play.tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["녹음 재생 중…"]))
         progress(app)
+        let slider = reveal(app, "recording-playback-progress")
+        XCTAssertTrue(slider.isHittable)
+        // Tap the real slider track; the receipt comes from the native seek response.
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+        let sought = observation(app) { ($0["seek"] as? [String: Any])?["accepted"] as? Bool == true }
+        let seek = try XCTUnwrap(sought["seek"] as? [String: Any])
+        XCTAssertEqual(seek["recordingId"] as? String, source)
+        XCTAssertGreaterThan(seek["positionMs"] as? Double ?? 0, 0)
+        XCTAssertEqual(sought["recordingId"] as? String, source)
+        let elapsed = node(app, "recording-playback-position")
+        let advanced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let value = UITestConditions.text(elapsed)
+            return !value.isEmpty && value != "00:00"
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [advanced]), .completed)
         let stop = app.buttons["recording-playback-stop"]
         XCTAssertTrue(UITestConditions.exists(stop))
         XCTAssertTrue(stop.isHittable)
