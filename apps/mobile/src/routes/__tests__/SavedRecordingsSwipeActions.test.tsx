@@ -14,7 +14,6 @@ import {
   type GestureResponderEvent,
   type PanResponderGestureState,
 } from 'react-native';
-import { appColors } from '../../layout/appColors';
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
 import { RecordingSelectionProvider } from '../../recording/RecordingSelectionContext';
 import {
@@ -127,23 +126,22 @@ test('reveals separate Share and Delete tiles outside the translated rounded car
   const first = within(lane).getByTestId(`recording-share-${id}`);
   const last = within(lane).getByTestId(`recording-delete-${id}`);
   expect(lane.children).toEqual([first, last]);
-  for (const [action, color, symbol, accessibilityLabel] of [
-    [first, appColors.primaryAction, 'square.and.arrow.up', '공유'],
-    [last, appColors.dangerAction, 'trash', '녹음 삭제'],
+  for (const [action, systemColor, symbol, accessibilityLabel, caption] of [
+    [first, 'systemBlue', 'square.and.arrow.up', '공유', '공유'],
+    [last, 'systemRed', 'trash', '녹음 삭제', '삭제'],
   ] as const) {
-    const tile = action.children[0];
-    if (typeof tile === 'string' || !tile)
-      throw new Error('Expected icon tile');
+    const tile = within(action).getByTestId(`${action.props.testID}-icon`);
     expect(StyleSheet.flatten(tile.props.style)).toMatchObject({
-      backgroundColor: color,
+      backgroundColor: { semantic: [systemColor] },
       width: 48,
       height: 48,
-      borderRadius: 13,
+      borderRadius: 24,
     });
     expect(tile.children[0]).toHaveProp('symbolName', symbol);
     expect(tile.children[0]).toHaveProp('tintColor', '#ffffff');
     expect(action).toHaveProp('accessibilityLabel', accessibilityLabel);
-    expect(action.children).toHaveLength(1);
+    expect(action.children[1]).toHaveTextContent(caption);
+    expect(action.children).toHaveLength(2);
   }
   expect(share).not.toHaveBeenCalled();
   expect(alert).not.toHaveBeenCalled();
