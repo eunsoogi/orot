@@ -5,16 +5,30 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
     @MainActor
     func testExpandedDarkHealthDataMovingIndicator() throws {
         let device = XCUIDevice.shared
-        let originalAppearance = device.appearance
         let originalOrientation = device.orientation
         device.orientation = .portrait
-        device.appearance = .dark
         let app = XCUIApplication()
         let session = UUID().uuidString
-        app.launchArguments = ["-OROT_TEST_SCENARIO", "settings-scroll-indicator", "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_ROTATION_GEOMETRY_SESSION", session]
+        var originalAppearance: AppearanceUITestConditions.Snapshot?
+        app.launchArguments = [
+            "-OROT_TEST_SCENARIO", "settings-scroll-indicator",
+            "-OROT_TEST_UI_GEOMETRY", "YES",
+            "-OROT_TEST_ROTATION_GEOMETRY_SESSION", session,
+        ] + AppearanceUITestConditions.observationArguments
         defer {
+            if let originalAppearance {
+                if app.state == .runningForeground {
+                    do {
+                        try AppearanceUITestConditions.restore(originalAppearance, returningTo: app, testCase: self)
+                    } catch {
+                        device.appearance = originalAppearance.appearance
+                        XCTFail("Could not restore the original appearance: \(error)")
+                    }
+                } else {
+                    device.appearance = originalAppearance.appearance
+                }
+            }
             app.terminate()
-            device.appearance = originalAppearance
             device.orientation = originalOrientation.isPortrait || originalOrientation.isLandscape ? originalOrientation : .portrait
         }
         app.launch()
@@ -26,7 +40,15 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
         let page = UITestConditions.element(app, "health-data-scroll")
         guard page.exists, page.descendants(matching: .scrollView).count == 1 else { throw unavailable("Health Data scroll owner") }
         try expandScene(app, page: page, session: session)
-        guard device.appearance == .dark else { throw unavailable("dark system appearance") }
+        // Confirm appearance after reflow so the receipt describes the window used by the drag.
+        _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self) {
+            originalAppearance = $0
+        }
+        let appearanceMarker = app.staticTexts["application-appearance-refresh"]
+        guard device.appearance == .dark,
+              let appearance = AppearanceUITestConditions.decodeObservation(appearanceMarker.label),
+              appearance.command == "dark", appearance.applicationScheme == "dark", appearance.windowStyle == 2
+        else { throw unavailable("dark appearance in the Health Data window and React") }
         let startCapture = app.buttons["health-scroll-capture-start"]
         guard startCapture.exists && startCapture.isHittable else { throw unavailable("capture start") }
         startCapture.tap()

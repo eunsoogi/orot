@@ -45,7 +45,10 @@
                             "offsetY": scroll.contentOffset.y, "contentHeight": scroll.contentSize.height,
                             "viewportHeight": scroll.bounds.height, "windowWidth": window.bounds.width,
                             "windowHeight": window.bounds.height, "scale": window.screen.scale,
-                            "appearance": window.traitCollection.userInterfaceStyle == .dark ? "dark" : "other"])
+                            // Keep the app window and the scroll owner separate so an inherited trait can be checked.
+                            "windowStyle": window.traitCollection.userInterfaceStyle.rawValue,
+                            "scrollStyle": scroll.traitCollection.userInterfaceStyle.rawValue,
+                            "windowOverrideStyle": window.overrideUserInterfaceStyle.rawValue])
         }
 
         func stop() throws -> String {
@@ -56,7 +59,11 @@
             let offsets = records.compactMap { $0["offsetY"] as? CGFloat }
             let range = (offsets.max() ?? 0) - (offsets.min() ?? 0)
             let overflow = records.first.map { ($0["contentHeight"] as? CGFloat ?? 0) - ($0["viewportHeight"] as? CGFloat ?? 0) } ?? 0
-            return "frames=\(records.count);delta=\(range);overflow=\(overflow);appearance=\(records.first?["appearance"] as? String ?? "unknown");directory=\(directory.lastPathComponent)"
+            let dark = !records.isEmpty && records.allSatisfy {
+                $0["windowStyle"] as? Int == UIUserInterfaceStyle.dark.rawValue &&
+                $0["scrollStyle"] as? Int == UIUserInterfaceStyle.dark.rawValue
+            }
+            return "frames=\(records.count);delta=\(range);overflow=\(overflow);appearance=\(dark ? "dark" : "unverified");directory=\(directory.lastPathComponent)"
         }
     }
     extension OrotTestControl {
