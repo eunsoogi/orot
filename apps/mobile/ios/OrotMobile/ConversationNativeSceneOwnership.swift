@@ -1,3 +1,4 @@
+import BackgroundTasks
 import CoreFoundation
 import Foundation
 import React
@@ -146,6 +147,28 @@ func observeConversationBackgroundFixtureFailure(_ module: ConversationExecution
 }
 
 #if OROT_TESTS && targetEnvironment(simulator)
+    /// Only fixed scheduler categories are allowed into the opt-in synthetic fixture log.
+    func conversationSchedulerFailureCategory(isSchedulerDomain: Bool, code: Int) -> String {
+        guard isSchedulerDomain else { return "other" }
+        switch code {
+        case 1: return "unavailable"
+        case 2: return "tooManyPending"
+        case 3: return "notPermitted"
+        case 4: return "immediateRunIneligible"
+        default: return "other"
+        }
+    }
+
+    func observeConversationSubmissionFailure(_ error: Error) {
+        let settings = UserDefaults.standard
+        guard ProcessInfo.processInfo.arguments.contains("-OROT_CONVERSATION_EXECUTION_DIAGNOSTICS"),
+              settings.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
+              settings.string(forKey: "OROT_TEST_BACKGROUND_ROUTING") == "1" else { return }
+        let failure = error as NSError
+        let category = conversationSchedulerFailureCategory(isSchedulerDomain: failure.domain == BGTaskSchedulerErrorDomain, code: failure.code)
+        NSLog("OROT_CONVERSATION_EXECUTION submissionCategory=%@", category)
+    }
+
     extension ConversationExecutionModule {
         /// Signal the test host only after the saved answer and an actual background lease coexist.
         @objc(signalBackgroundCommit:token:resolver:rejecter:)

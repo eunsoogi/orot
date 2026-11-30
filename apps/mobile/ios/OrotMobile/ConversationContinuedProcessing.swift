@@ -90,6 +90,9 @@ final class ConversationContinuedProcessing {
             observeConversationExecution(.submitted)
         } catch {
             observeConversationExecution(.submissionRefused)
+            #if OROT_TESTS && targetEnvironment(simulator)
+                observeConversationSubmissionFailure(error)
+            #endif
             finished = true
             let code = (error as NSError).code
             status("continued-refused", (1 ... 4).contains(code) ? code : 0)
