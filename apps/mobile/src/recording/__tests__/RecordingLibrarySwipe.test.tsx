@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { t } from '../../i18n';
+import { Platform } from 'react-native';
 import RecordingLibraryPanel from '../RecordingLibraryPanel';
 import type { RecordingLibraryService } from '../recordingLibraryService';
 import { savedSource } from '../recordingScreenSupport';
@@ -96,7 +97,10 @@ async function gesture(
 const deleteAction = (id: string) =>
   screen.queryByTestId(`recording-delete-${id}`);
 
-beforeEach(() => jest.useFakeTimers());
+beforeEach(() => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.useFakeTimers();
+});
 
 afterEach(() => {
   jest.useRealTimers();

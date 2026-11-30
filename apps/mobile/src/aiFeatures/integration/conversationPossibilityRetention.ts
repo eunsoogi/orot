@@ -1,0 +1,44 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
+import {
+  isConversationPhotoSource,
+  type ConversationArtifactSource,
+} from '../../conversationTools/conversationArtifactSources';
+import { storePossibilityOriginal } from '../../conversationTools/possibilityOriginalReceipt';
+import { storeOverviewPossibilityOriginal } from '../../conversationTools/overviewPossibilityOriginal';
+import type { RagConversationOutcome } from '../../ragConversation/outcome';
+
+/** Require the fresh structured validator's private seal. Keep every admitted
+ * dependency while retaining strict originals only for the all-personal case. */
+export function conversationPossibilityRetention(
+  outcome: Extract<RagConversationOutcome, { status: 'answer' }>,
+  question: string,
+  sources: readonly ConversationArtifactSource[],
+  citations: readonly EvidenceReference[],
+  requested: boolean,
+) {
+  if (
+    !requested ||
+    outcome.completion ||
+    !sources.length ||
+    !citations.length ||
+    citations.some(reference => reference.sourceKind !== 'personal_record')
+  )
+    return {};
+  if (
+    sources.every(source => source.reference.sourceKind === 'personal_record')
+  ) {
+    const report = storePossibilityOriginal(outcome, question.trim());
+    return report ? { possibilityOriginal: report } : {};
+  }
+  if (sources.some(isConversationPhotoSource)) return {};
+  // Supplemental lineage is display-only and requires a fresh full result.
+  const report = storePossibilityOriginal(outcome, question.trim(), true);
+  if (!report) return {};
+  return {
+    possibilityOverviewOriginal: storeOverviewPossibilityOriginal(
+      report,
+      sources,
+      citations,
+    ),
+  };
+}

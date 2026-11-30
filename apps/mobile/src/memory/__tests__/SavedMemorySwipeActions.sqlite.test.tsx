@@ -1,6 +1,13 @@
 import { createManualHistoryRepository } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, AppState, PanResponder, Share, StyleSheet } from 'react-native';
+import {
+  Alert,
+  AppState,
+  PanResponder,
+  Platform,
+  Share,
+  StyleSheet,
+} from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
@@ -33,8 +40,9 @@ test.each([
   'locked-delete',
   'foreground ABA',
 ] as const)(
-  'saved Memory row only acts after selecting its revealed icon: %s',
+  'non-iOS saved Memory row only acts after selecting its revealed icon: %s',
   async action => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     const previous = AppState.currentState;
     AppState.currentState = 'active';
     const f = await healthContextFixture();
