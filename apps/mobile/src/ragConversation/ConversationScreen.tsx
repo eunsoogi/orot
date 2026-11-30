@@ -6,10 +6,7 @@ import { useContinuousConversationEntry } from './useContinuousConversationEntry
 import { useConversationSessions } from './ConversationSessionsContext';
 import { ConversationOwnedComposer } from './ConversationOwnedComposer';
 import { ConversationWorkspace } from './ConversationWorkspace';
-import {
-  ConversationOverviewWorkspace,
-  overviewWithProvider,
-} from './ConversationOverviewWorkspace';
+import { ConversationOverviewWorkspace } from './ConversationOverviewWorkspace';
 import { useConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { styles } from './ConversationScreen.styles';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
@@ -151,7 +148,7 @@ export function ConversationScreen({
             />
           }
         >
-          {overviewWithProvider(overviewContent, providerSelection) ?? (
+          {overviewContent || (
             <ConversationHistory
               previousDisplayOwner={{ store, route: isEntryCurrent }}
               coldResumeBusy={busy || session.restoring || session.retryingSave}

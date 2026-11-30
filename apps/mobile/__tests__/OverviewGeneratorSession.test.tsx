@@ -60,7 +60,7 @@ async function reenterOverview() {
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
 }
 
-test('provider and provider selection detours preserve the existing conversation after Overview appointment changes', async () => {
+test('model Settings detours preserve the existing conversation after Overview appointment changes', async () => {
   const send = captureConversationSends();
   const a = futureOverviewVisit('Home A');
   const b = futureOverviewVisit('Home B');
@@ -70,15 +70,19 @@ test('provider and provider selection detours preserve the existing conversation
     screen.getByTestId('rag-conversation-input'),
     'A만의 준비 초안',
   );
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
     'A만의 준비 초안',
   );
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await fireEvent.press(screen.getByTestId('rag-conversation-send'));
   await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   expect(send.mock.calls[0]?.[0]).toBe('A만의 준비 초안');
@@ -153,8 +157,11 @@ test('an in-flight reply remains in the same conversation after Overview reentry
     'A에게만 속한 늦은 답변',
   );
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue('');
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
+  await screen.findByTestId('settings-provider-screen');
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(
     await screen.findByTestId('overview-assistant-reply'),
   ).toHaveTextContent('A에게만 속한 늦은 답변');
