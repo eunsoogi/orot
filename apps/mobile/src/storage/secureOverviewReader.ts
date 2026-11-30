@@ -73,11 +73,10 @@ async function readSecureOverviewProjection<T>(input: {
     if (availability === false) input.onInitialProtectionDenied?.();
     if (availability !== true) return 'discarded';
     epoch = acquireIndependentReadEpoch(input.owner);
-    if (!epoch) {
-      if (!input.protectedChart) return unavailable();
-      // Startup writers can outlast the chart transition. This mounted read
-      // waits for the same writer receipt until its foreground lease ends; a
-      // detached or unconfirmed writer remains a terminal refusal.
+    if (!epoch && !input.protectedChart) return unavailable();
+    // Settlement wakes the same owner but reserves nothing. Native protection
+    // can yield to another writer, so borrow/enroll only after it returns.
+    for (let pass = 0; !epoch && pass < 2; pass++) {
       const settlement = await awaitIndependentReadSettlementResult(
         input.owner,
         undefined,
@@ -85,12 +84,10 @@ async function readSecureOverviewProjection<T>(input: {
       );
       if (!current()) return 'discarded';
       if (settlement !== 'settled') return protectedOverviewUnavailable();
-      // Check after settlement on the same owner, before the independently keyed
-      // reader can open. Any next writer invalidates the newly borrowed epoch.
+      if (!(await confirm()) || !current()) return 'discarded';
       epoch = acquireIndependentReadEpoch(input.owner);
-      if (!epoch || !(await confirm()) || !current()) return 'discarded';
     }
-    if (!current()) return 'discarded';
+    if (!epoch || !current()) return 'discarded';
     const physicalReader = epoch.beginPhysicalReader();
     if (!physicalReader) return 'discarded';
     const outcome = await readIndependentOverviewSnapshot(
