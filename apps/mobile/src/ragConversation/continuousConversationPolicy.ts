@@ -131,8 +131,6 @@ export function continuousConversationPolicy<
             await store.refreshLease(existing.id, target, current, signal);
             if (!current()) return;
           } else if (restart) {
-            // The cancelled reader cannot publish. Only a fresh matching retained
-            // lease may start another initial page under this selection owner.
             await archive.restart(existing.id);
             if (!current()) return;
           }
@@ -140,13 +138,15 @@ export function continuousConversationPolicy<
           if (existing.id !== activeId) store.cancel(activeId);
           store.select(existing.id);
           update(activeId, {
+            ...(existing.id === activeId && {
+              modelSelectionAdmissionRevision: version,
+            }),
             modelSelectionPending: false,
             modelSelectionFailed: false,
           });
           return;
         }
         interrupted = undefined;
-        // The old request keeps its own identity and late-event fences; it cannot migrate providers.
         store.cancel(activeId);
         await archive.attach();
         if (current())

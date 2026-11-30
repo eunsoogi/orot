@@ -46,6 +46,7 @@ export function useOverviewPossibilityArtifact({
   const session = snapshot.sessions.find(row => row.id === snapshot.activeId);
   const lease = session && store.savedReportLease(session.id);
   const sessionId = session?.id;
+  const modelAdmission = session?.modelSelectionAdmissionRevision;
   const leaseId = lease?.id;
   const leaseVersion = lease?.version;
   const unavailable = Boolean(
@@ -116,7 +117,6 @@ export function useOverviewPossibilityArtifact({
       if (!current()) retire();
     });
     setDisplay({ state: 'loading' });
-    // Protect the opening wait too; lock/unlock must not revive its old owner.
     let initialCheck = true;
     const opening = watchSavedReportNativeProtection(
       owner.signal,
@@ -173,7 +173,6 @@ export function useOverviewPossibilityArtifact({
     } else retire();
     return () => {
       denied.current = false;
-
       release();
       owner.abort();
     };
@@ -188,6 +187,7 @@ export function useOverviewPossibilityArtifact({
     createdAt,
     leaseId,
     leaseVersion,
+    modelAdmission,
     openDatabase,
     sessionId,
     store,
