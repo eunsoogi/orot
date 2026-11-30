@@ -165,7 +165,7 @@ func observeConversationBackgroundFixtureFailure(_ module: ConversationExecution
               settings.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
               settings.string(forKey: "OROT_TEST_BACKGROUND_ROUTING") == "1" else { return }
         let failure = error as NSError
-        let category = conversationSchedulerFailureCategory(isSchedulerDomain: failure.domain == BGTaskSchedulerErrorDomain, code: failure.code)
+        let category = conversationSchedulerFailureCategory(isSchedulerDomain: failure.domain == BGTaskScheduler.errorDomain, code: failure.code)
         NSLog("OROT_CONVERSATION_EXECUTION submissionCategory=%@", category)
     }
 
