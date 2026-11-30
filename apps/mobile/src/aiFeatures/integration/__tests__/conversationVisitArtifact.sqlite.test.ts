@@ -1,3 +1,5 @@
+import { selectOverviewVisitDisplayReceipt } from '../../../routes/overview/overviewVisitDisplayReceipt';
+import { prepareOwnedVisitQuestionFact } from '../prepareOwnedVisitQuestionFact';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -105,6 +107,71 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
       status: 'complete',
       ...prepared,
     });
+    let appActive = true;
+    let liveDisplayed = true;
+    const activeRead = jest.fn(
+      (...args: Parameters<typeof storage.readSessionMany>) =>
+        storage.readSessionMany(...args),
+    );
+    const readPrepared = (turnId: string, sessionVersion = 0) =>
+      prepareOwnedVisitQuestionFact({
+        owner: {
+          sessionId: 'session',
+          sessionVersion,
+          turnId,
+          mountedSession: 7,
+          displayReceipt: () =>
+            selectOverviewVisitDisplayReceipt({
+              access: appActive,
+              pending: false,
+              live: liveDisplayed
+                ? { mountedSession: 7, turnId: 'turn' }
+                : undefined,
+              savedPreviewVisible: true,
+            }),
+          appointment,
+          current: () => appActive,
+          protectedDataAvailable: async () => appActive,
+        },
+        storage: { readSessionMany: activeRead },
+        data,
+        loadAppointment: async () =>
+          await records.get('appointment', appointment.id),
+        loadSaved: (boundRegistry, appointmentId) =>
+          loadSavedVisitQuestionState({
+            appointmentId,
+            records,
+            sourceReader: data.repository,
+            registry: boundRegistry,
+          }),
+        signal: new AbortController().signal,
+      });
+    appActive = false;
+    expect(await readPrepared('turn')).toBeUndefined();
+    expect(activeRead).not.toHaveBeenCalled();
+    appActive = true;
+    expect(await readPrepared('another-retained-turn')).toBeUndefined();
+    expect(await readPrepared('turn', 1)).toBeUndefined();
+    const retiredFact = await readPrepared('turn');
+    liveDisplayed = false;
+    activeRead.mockClear();
+    expect(await retiredFact?.revalidate(new AbortController().signal)).toBe(
+      false,
+    );
+    expect(await readPrepared('turn')).toBeUndefined();
+    expect(activeRead).not.toHaveBeenCalled();
+    liveDisplayed = true;
+    expect(await retiredFact?.revalidate(new AbortController().signal)).toBe(
+      false,
+    );
+    const preparedFact = await readPrepared('turn');
+    expect(preparedFact?.content).toBe(
+      'prepared_visit_questions: ' +
+        JSON.stringify({ questions: [candidate.questionText] }),
+    );
+    expect(await preparedFact?.revalidate(new AbortController().signal)).toBe(
+      true,
+    );
     await saveReviewedVisitQuestions({
       ...input(repository()),
       repository: records,
@@ -113,6 +180,12 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
       ],
       expectedSavedQuestions: [],
     });
+    // A local edit is not generated-artifact-only content. Do not fall back
+    // to stale generated wording or transmit the user's saved replacement.
+    expect(await preparedFact?.revalidate(new AbortController().signal)).toBe(
+      false,
+    );
+    expect(await readPrepared('turn')).toBeUndefined();
     connection.close();
     connection = openSqliteTestDatabase(path);
     records = createRecordRepository(connection.database);
