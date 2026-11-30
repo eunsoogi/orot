@@ -26,6 +26,7 @@ export function ConversationVisitQuestionCard({
   onOpenSource,
   theme,
   onRegenerate,
+  presentation,
 }: {
   readonly message: DisplayMessage;
   readonly sessionId: number;
@@ -38,6 +39,7 @@ export function ConversationVisitQuestionCard({
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly theme: NextVisitQuestionsTheme;
   readonly onRegenerate: () => void;
+  readonly presentation?: 'overview-widget';
 }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export function ConversationVisitQuestionCard({
       <InlineVisitQuestionCard
         state={visit.review}
         theme={theme}
+        presentation={presentation}
         isSaving={saving}
         saveMessage={notice}
         restorationNotice={

@@ -4,6 +4,7 @@ import { generatedReportCopy as copy } from '../../generatedReports/text';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
+import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import type { ComponentProps } from 'react';
 import type { useOverviewPossibilityArtifact } from './useOverviewPossibilityArtifact';
 
@@ -24,7 +25,7 @@ export function OverviewPossibilityArtifact({
 }) {
   return (
     <View testID="overview-possibility-artifact">
-      <AppText accessibilityRole="header">{copy.possibilities}</AppText>
+      <OverviewArtifactHeading intent="possibilities" />
       {artifact.state === 'ready' ? (
         <>
           <AppText>{copy.coverage}</AppText>

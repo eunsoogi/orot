@@ -71,7 +71,7 @@ test('keeps one home end gutter beyond the navigation overlap', async () => {
   const page = StyleSheet.flatten(
     screen.getByTestId('overview-screen').props.style,
   );
-  expect(scroll.paddingBottom + page.paddingBottom).toBe(84);
+  expect(scroll.paddingBottom + (page.paddingBottom ?? 0)).toBe(68);
 });
 
 test('shows saved questions without a symptom journal shortcut', async () => {

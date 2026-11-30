@@ -23,6 +23,7 @@ export interface RagConversationServiceDependencies {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly ragRunner: typeof runRagConversationTurn;
   readonly createOperationRunId?: () => string;
+  readonly overviewDailyReport?: import('../../conversationTools/overviewDailyReportView').OverviewDailyReportLookup;
   readonly resolveDailyReport?: ReturnType<
     typeof createDailyReportSourceResolver
   >;
