@@ -49,31 +49,51 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
         XCTAssertEqual(secondMatches.count, 2)
         XCTAssertEqual(first.staticTexts.matching(identifier: "합성 첫 번째 문장").count, 1)
         XCTAssertEqual(second.staticTexts.matching(identifier: "합성 두 번째 문장").count, 1)
-        let questions = owner.descendants(matching: .any).matching(identifier: "conversation-user-message")
-        XCTAssertEqual(questions.count, 1)
-        let question = questions.firstMatch.staticTexts.matching(identifier: "a2ui-probe").firstMatch
-        let receipt = owner.descendants(matching: .any).matching(identifier: "conversation-message-receipt").firstMatch
+        // The captured AX tree contains two nested projections of the same outgoing bubble.
+        // Require that parent-child relationship so a second transcript row cannot pass.
+        let userMessageID = "conversation-user-message"
+        let questions = history.descendants(matching: .any).matching(identifier: userMessageID)
+        let outerQuestion = questions.firstMatch
+        let nestedQuestions = outerQuestion.descendants(matching: .any).matching(identifier: userMessageID)
+        XCTAssertEqual(questions.count, 2)
+        XCTAssertEqual(nestedQuestions.count, 1)
+        XCTAssertEqual(outerQuestion.frame, nestedQuestions.firstMatch.frame)
+        let questionTexts = outerQuestion.staticTexts.matching(identifier: "a2ui-probe")
+        let question = questionTexts.firstMatch
+        XCTAssertEqual(questionTexts.count, 2)
+        XCTAssertEqual(question.staticTexts.matching(identifier: "a2ui-probe").count, 1)
+        let receipts = history.staticTexts.matching(identifier: "conversation-message-receipt")
+        XCTAssertEqual(receipts.count, 1)
+        let receipt = receipts.firstMatch
         let composer = owner.descendants(matching: .any).matching(identifier: "conversation-floating-composer-overlay").firstMatch
         XCTAssertTrue(UITestConditions.exists(question) && UITestConditions.exists(receipt) && UITestConditions.exists(composer))
         XCTAssertTrue(receipt.label.contains("질문 제출 시각"))
         // The transcript's AX frame extends behind the floating composer. Require each spoken
         // target to fit above the observed overlay, not merely inside the larger scroll frame.
-        func assertVisible(_ element: XCUIElement) {
-            XCTAssertTrue(element.exists && element.isHittable, element.debugDescription)
+        func requireVisible(_ element: XCUIElement) throws {
             let visible = history.frame.intersection(owner.frame)
             let frame = element.frame
-            XCTAssertTrue(visible.contains(frame), "Target outside transcript viewport: \(frame), \(visible)")
-            XCTAssertLessThanOrEqual(frame.maxY, composer.frame.minY, "Target overlaps composer: \(frame), \(composer.frame)")
+            let composerFrame = composer.frame
+            guard element.exists, element.isHittable, visible.contains(frame), frame.maxY <= composerFrame.minY else {
+                XCTFail("Target is not reachable in the transcript: target=\(frame), viewport=\(visible), composer=\(composerFrame)")
+                throw ReadingTargetError.notVisible
+            }
         }
-        assertVisible(question)
+        // A completed turn can start at the bottom with its question above the viewport.
+        _ = try XCTUnwrap(FormUITestConditions.reveal(question, in: app, scroll: history, towardTop: true, keyboardMayBeVisible: false, windowResolver: owningWindow))
+        try requireVisible(question)
         XCTAssertLessThan(first.frame.minY, second.frame.minY)
         // Enter from the real preceding user turn, then inspect every spoken stop through the reply.
         try voiceOver.assertSpeech(from: question, expected: "a2ui-probe", forbiddenTerms: [], phase: "a2ui-question", testCase: self)
         let service = XCUIDevice.shared.voiceOverService
-        assertVoiceOverSpeechOutput(try service.moveForward(), expected: receipt.label, phase: "a2ui-receipt", testCase: self)
-        assertVoiceOverSpeechOutput(try service.moveForward(), expected: "합성 첫 번째 문장", phase: "a2ui-first", testCase: self)
-        assertVisible(first)
-        assertVoiceOverSpeechOutput(try service.moveForward(), expected: "합성 두 번째 문장", phase: "a2ui-second", testCase: self)
-        assertVisible(second)
+        try assertVoiceOverSpeechOutput(service.moveForward(), expected: receipt.label, phase: "a2ui-receipt", testCase: self)
+        try assertVoiceOverSpeechOutput(service.moveForward(), expected: "합성 첫 번째 문장", phase: "a2ui-first", testCase: self)
+        try requireVisible(first)
+        try assertVoiceOverSpeechOutput(service.moveForward(), expected: "합성 두 번째 문장", phase: "a2ui-second", testCase: self)
+        try requireVisible(second)
+    }
+
+    private enum ReadingTargetError: Error {
+        case notVisible
     }
 }

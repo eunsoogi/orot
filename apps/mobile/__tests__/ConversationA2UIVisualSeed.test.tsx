@@ -18,6 +18,7 @@ test('the native fixture publishes one completed synthetic reply through the own
   try {
     expect(await screen.findByText('합성 첫 번째 문장')).toBeTruthy();
     expect(screen.getByText('합성 두 번째 문장')).toBeTruthy();
+    expect(screen.getAllByText('a2ui-probe')).toHaveLength(1);
     expect(
       screen.getAllByTestId('conversation-assistant-message'),
     ).toHaveLength(1);
