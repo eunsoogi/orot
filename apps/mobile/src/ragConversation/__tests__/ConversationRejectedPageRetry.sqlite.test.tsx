@@ -67,7 +67,7 @@ test('a rejected protected first page retries the same canonical owner without d
   const options = continuousSessionOption(
     selection,
     async () => fixture.storage,
-    () => () => true,
+    () => providerId => (providerId === provider.id ? () => true : null),
   );
   const store = createConversationSessions({
     ...fixture.options,
