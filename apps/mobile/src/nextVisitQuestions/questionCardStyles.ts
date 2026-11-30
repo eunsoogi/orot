@@ -5,6 +5,7 @@ import type { NextVisitQuestionsTheme } from './types';
 export function createQuestionCardStyles(
   theme: NextVisitQuestionsTheme,
   compact = false,
+  overviewWidget = false,
 ) {
   const { colors, tokens } = theme;
   return StyleSheet.create({
@@ -12,7 +13,11 @@ export function createQuestionCardStyles(
       gap: tokens.spacing.md,
       // Inline lists already live inside a padded conversation container.
       paddingHorizontal: compact ? 0 : tokens.spacing.md,
-      paddingVertical: compact ? tokens.spacing.xs : tokens.spacing.md,
+      paddingVertical: overviewWidget
+        ? 0
+        : compact
+          ? tokens.spacing.xs
+          : tokens.spacing.md,
       borderRadius: tokens.radii.card,
       borderWidth: 0,
       borderColor: colors.border,
@@ -22,8 +27,7 @@ export function createQuestionCardStyles(
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      // The numbered badge has the same readable gutter in live and restored rows.
-      gap: tokens.spacing.sm,
+      gap: overviewWidget ? tokens.spacing.xs : tokens.spacing.sm,
     },
     heading: {
       color: colors.text,
@@ -62,6 +66,14 @@ export function createQuestionCardStyles(
       minWidth: 0,
       minHeight: tokens.minTouchTarget,
       padding: 0,
+      // Center one text line beside the 44pt controls; the measured input
+      // grows naturally for more lines and large text.
+      paddingVertical: overviewWidget
+        ? Math.max(
+            0,
+            (tokens.minTouchTarget - tokens.typography.sizes.body * 1.5) / 2,
+          )
+        : 0,
       color: colors.text,
       fontSize: tokens.typography.sizes.body,
       textAlignVertical: 'top',
@@ -84,6 +96,12 @@ export function createQuestionCardStyles(
       lineHeight: tokens.typography.sizes.body * 1.5,
     },
     rationale: {
+      ...(overviewWidget && {
+        // Align the explanation with the editable copy, not its checkbox.
+        marginStart: tokens.minTouchTarget + tokens.spacing.xs,
+        marginEnd: tokens.spacing.sm,
+        marginBottom: tokens.spacing.xs,
+      }),
       color: colors.textMuted,
       fontSize: tokens.typography.sizes.body,
       lineHeight: tokens.typography.sizes.body * 1.45,
