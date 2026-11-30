@@ -44,6 +44,8 @@ export function getRagConversationFailureCopy(
     provider_configuration: 'ragConversation.failureProviderConfiguration',
     provider_refused: 'ragConversation.failureProviderRefused',
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
+    provider_response_malformed:
+      'ragConversation.failureProviderResponseMalformed',
     consent_required: 'ragConversation.failureConsentRequired',
     cancelled: 'ragConversation.failureCancelled',
     retrieval_failed: 'ragConversation.failureRetrieval',

@@ -52,8 +52,7 @@ export function searchPublicWeb(
     let settled = false,
       cancelRequested = false,
       started = false;
-    let text = '',
-      unsubscribe = () => {};
+    let unsubscribe = () => {};
     const cancelNative = () => {
       try {
         options.bridge.cancelResponse(requestID);
@@ -102,18 +101,17 @@ export function searchPublicWeb(
             finish(malformed(), true);
             return;
           }
-          // Completed deltas remain intact; transport framing guards are not a response-size quota.
-          text += event.text;
+          // The public tool consumes only the final annotated evidence body.
         } else if (event.type === 'failed') finish(providerFailure(toProviderError(event.error)));
         else if (event.type === 'completed') {
           if (
-            event.text !== text ||
-            !text.trim() ||
+            typeof event.text !== 'string' ||
+            !event.text.trim() ||
             event.toolCalls?.length ||
             !validResult(event.webSearch)
           ) {
             finish(malformed(), true);
-          } else finish(providerSuccess({ text, ...event.webSearch }));
+          } else finish(providerSuccess({ text: event.text, ...event.webSearch }));
         } else finish(malformed(), true);
       });
       signal?.addEventListener('abort', abort, { once: true });

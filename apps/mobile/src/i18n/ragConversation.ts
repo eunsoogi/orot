@@ -58,6 +58,8 @@ export const ragConversationKo = {
     '선택한 AI 서비스가 이 요청에 답하지 않았어요. 질문을 바꿔 다시 시도해 주세요.',
   'ragConversation.failureProviderUnavailable':
     '선택한 AI 서비스를 사용할 수 없어요. 계정이나 연결 상태를 확인한 뒤 다시 시도해 주세요.',
+  'ragConversation.failureProviderResponseMalformed':
+    '앱이 AI 답변 형식을 해석하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.failureConsentRequired':
     '이 요청에 필요한 처리 동의를 확인한 뒤 다시 시도해 주세요.',
   'ragConversation.failureCancelled':

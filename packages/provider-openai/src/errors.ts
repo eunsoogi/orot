@@ -92,7 +92,7 @@ export function toProviderError(value: unknown): ProviderError {
   }
   if (details.kind === 'malformed_response') {
     return {
-      code: 'internal_error',
+      code: 'malformed_response',
       message: 'ChatGPT returned a malformed response.',
       retryable: false,
     };

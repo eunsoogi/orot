@@ -41,6 +41,7 @@ export type Outcome =
   | 'authentication_required'
   | 'credential_unavailable'
   | 'internal_error'
+  | 'malformed_response'
   | 'invalid_provider'
   | 'invalid_request'
   | 'rate_limited'

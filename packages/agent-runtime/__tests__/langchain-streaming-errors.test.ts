@@ -4,6 +4,7 @@ import type {
   ProviderResult,
 } from '@orot/model-runtime';
 import { NativeStreamingChatModel } from '../src/langchain/streaming';
+import { invokeProductionRequest } from '../src/langchain/production';
 
 function event(value: LanguageModelStreamEvent): ProviderResult<LanguageModelStreamEvent> {
   return { ok: true, value };
@@ -56,6 +57,38 @@ describe('native chat streaming error boundaries', () => {
       consume(await new NativeStreamingChatModel(provider, 'append-only').stream('Question')),
     ).rejects.toMatchObject({ code: 'internal_error' });
   });
+
+  it.each(['malformed_response', 'provider_unavailable'] as const)(
+    'keeps an unreadable terminal response distinct from a transport failure (%s)',
+    async (code) => {
+      const provider = fixture(
+        (async function* () {
+          yield event({ type: 'text_delta', text: 'Preview only' });
+          if (code === 'malformed_response') {
+            yield event({
+              type: 'completed',
+              response: {
+                text: null as unknown as string,
+                toolCalls: [],
+                finishReason: 'complete',
+              },
+            });
+          } else yield { ok: false, error: { code, message: '', retryable: true } };
+        })(),
+      );
+      const display = jest.fn();
+      await expect(
+        invokeProductionRequest(
+          provider,
+          { messages: [{ role: 'user', content: 'Question' }] },
+          undefined,
+          true,
+          display,
+        ),
+      ).rejects.toMatchObject({ code });
+      expect(display).not.toHaveBeenCalled();
+    },
+  );
 
   it('sanitizes provider-thrown abort errors when the caller has not aborted', async () => {
     const provider = fixture(
