@@ -1,11 +1,15 @@
+import { markSettlementFailure } from './settlementFailureDiagnostics';
+import {
+  createGuardedRecordTransaction,
+  type GuardedTransactionScope,
+} from './guardedRecordTransaction';
+import { registerHealthKitRecordConnection } from './ownedHealthKitRecordTransaction';
 import {
   commitScopedHealthKitMetadata,
   type ScopedHealthKitCommitFailure,
 } from './scopedHealthKitCommit';
 import {
   dispatchGuardedMutation,
-  withOwnedMemoryDelete,
-  manualHistoryMemoryDelete,
   protectedSqlRead,
   type GuardedMutationBoundary,
 } from './guardedMutationBoundary';
@@ -47,7 +51,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     pending: 0,
     dirtyTransactions: 0,
   };
-  const openTransactions = new Set<{ dirty: boolean }>();
+  const openTransactions = new Set<GuardedTransactionScope>();
   const markDirty = (scope: { dirty: boolean }) => {
     if (scope.dirty) return;
     scope.dirty = true;
@@ -61,12 +65,16 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     call: () => R,
     trace?: GuardedMutationBoundary,
     metadataOnly = false,
+    owner?: GuardedTransactionScope,
   ): R => {
     // Direct execute shares the native connection with tx.execute. Either can
     // make an admitted callback dirty, and op-sqlite commits after it returns.
     if (metadataOnly) epoch.pendingWorkoutMetadata++;
     else {
-      for (const transaction of openTransactions) markDirty(transaction);
+      for (const transaction of openTransactions) {
+        if (owner !== transaction) transaction.foreign = true;
+        markDirty(transaction);
+      }
       epoch.workoutMutation++;
     }
     epoch.mutation++;
@@ -96,51 +104,29 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       throw error;
     }
   };
-  const query = <R>(sql: string, call: () => R) =>
-    protectedSqlRead(sql) ? call() : track(call);
+  const query = <R>(
+    sql: string,
+    call: () => R,
+    owner?: GuardedTransactionScope,
+  ) => (protectedSqlRead(sql) ? call() : track(call, undefined, false, owner));
   const execute: SqlDatabase['execute'] = (sql, binds) =>
     query(sql, () => native.execute(sql, binds));
-  const transaction: SqlDatabase['transaction'] = async operation => {
-    const scope = { dirty: false };
-    let callbackFailure: { error: unknown } | undefined;
-    try {
-      await native.transaction(async tx => {
-        openTransactions.add(scope);
-        if (epoch.pending !== 0) markDirty(scope);
-        try {
-          await withOwnedMemoryDelete(
-            operation,
-            {
-              execute: (sql, binds) => query(sql, () => tx.execute(sql, binds)),
-              commit: () => track(() => tx.commit()),
-              rollback: () => track(() => tx.rollback()),
-            },
-            deleteTrace &&
-              (id =>
-                track(
-                  () => tx.execute(manualHistoryMemoryDelete, [id]),
-                  deleteTrace,
-                )),
-          );
-        } catch (error) {
-          callbackFailure = { error };
-          throw error;
-        }
-      });
-    } catch (error) {
-      if (scope.dirty && (!callbackFailure || callbackFailure.error !== error))
-        epoch.unsettledFailure = true;
-      throw error;
-    } finally {
-      openTransactions.delete(scope);
-      if (scope.dirty) epoch.dirtyTransactions--;
-      notifySettlement();
-    }
-  };
+  const transaction = createGuardedRecordTransaction({
+    native,
+    epoch,
+    open: openTransactions,
+    markDirty,
+    notify: notifySettlement,
+    track,
+    query,
+    deleteTrace,
+  });
+  const ordinaryTransaction: SqlDatabase['transaction'] = operation =>
+    transaction(operation);
   const proxy = new Proxy(native, {
     get(target, key) {
       if (key === 'execute') return execute;
-      if (key === 'transaction') return transaction;
+      if (key === 'transaction') return ordinaryTransaction;
       const value = Reflect.get(target, key, target);
       if (typeof value !== 'function') return value;
       if (key === 'prepareStatement')
@@ -174,6 +160,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
+  registerHealthKitRecordConnection(proxy, transaction);
   registerStepAnchorConnection(proxy, async (write, current) => {
     if (!current() || epoch.detached || epoch.unsettledFailure)
       throw new Error('Step cursor owner unavailable.');
@@ -227,7 +214,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
             (dispatched && failure !== revoked && !acknowledged) ||
             scope.dirty
           ) {
-            epoch.unsettledFailure = true;
+            markSettlementFailure(epoch, 'writer_healthkit', scope.dirty);
             epoch.workoutMutation++;
           }
           throw commitFailure ? commitFailure.original : failure;

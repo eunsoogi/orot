@@ -1,3 +1,4 @@
+import { ownedHealthKitRecordTransaction } from '../storage/ownedHealthKitRecordTransaction';
 import { observeDatabaseOwner } from '../storage/databaseOwnerDiagnostics';
 import type { RecordRepository, RecordWriter } from '@orot/storage';
 import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
@@ -8,7 +9,10 @@ export async function commitHealthKitChanges(
   write: (writer: RecordWriter) => Promise<number>,
 ): Promise<number> {
   const ids = new Set<string>();
-  const deleted = await repository.transaction(writer =>
+  const transaction =
+    ownedHealthKitRecordTransaction(repository) ??
+    repository.transaction.bind(repository);
+  const deleted = await transaction(writer =>
     observeDatabaseOwner('healthkit', () =>
       write({
         ...writer,

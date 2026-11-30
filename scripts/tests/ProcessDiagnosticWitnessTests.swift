@@ -2,6 +2,19 @@
 import XCTest
 
 final class ProcessDiagnosticWitnessTests: XCTestCase {
+    func testStorageSettlementAcceptsOnlyClosedBoundaryPairs() {
+        XCTAssertEqual(
+            ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_generic", outcome: "native_unconfirmed"),
+            "OROT_PROVIDER_DIAGNOSTIC layer=app feature=storage_settlement stage=writer_generic outcome=native_unconfirmed"
+        )
+        XCTAssertNotNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_healthkit", outcome: "mixed_write"))
+        XCTAssertNotNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_healthkit_records", outcome: "native_unconfirmed"))
+        XCTAssertNotNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "reader_close", outcome: "native_unconfirmed"))
+        XCTAssertNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "reader_close", outcome: "mixed_write"))
+        XCTAssertNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_generic", outcome: "sample text"))
+        XCTAssertNil(ProcessDiagnosticWitness.storageSettlementLine(stage: "untrusted", outcome: "native_unconfirmed"))
+    }
+
     func testDisabledLaunchHasNoWitnessAndFreshInstanceHasNoEvidence() throws {
         XCTAssertNil(ProcessDiagnosticWitness.make(arguments: []))
         XCTAssertNil(ProcessDiagnosticWitness.make(arguments: ["-OROT_PROVIDER_DIAGNOSTICS=false"]))
