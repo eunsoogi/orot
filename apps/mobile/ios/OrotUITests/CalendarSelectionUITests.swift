@@ -11,7 +11,7 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
     func testOnlyTheSelectedSyntheticEventIsConfirmedFromTheScheduleTab() throws {
         let app = XCUIApplication()
         defer { app.terminate() }
-        app.launchArguments = ["-OROT_TEST_SCENARIO", "calendar", "-OROT_CALENDAR_PROBE", "synthetic", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-OROT_TEST_SCENARIO", "calendar", "-OROT_CALENDAR_PROBE", "synthetic", "-OROT_CALENDAR_DENSE_DAY", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-AppleTimeZone", "UTC"]
         app.launch()
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertFalse(UITestConditions.element(app, "calendar-connect").exists)
@@ -36,7 +36,7 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         UITestConditions.value(month, equals: "2035년 6월")
         FormUITestConditions.reveal(month, in: app, scrollID: "calendar-screen")
         let day = UITestConditions.element(app, "calendar-day-2035-06-02")
-        UITestConditions.value(day, equals: "2035년 6월 2일, 합성 외래 방문")
+        UITestConditions.value(day, equals: "2035년 6월 2일, 합성 외래 방문, 합성 후속 방문, 합성 세 번째 일정, 일정 1개 더 있음")
         capture(app, "calendar-seven-column-grid")
         tap(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
         let candidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-clinic")
@@ -58,6 +58,36 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         XCTAssertTrue(selectedBar.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-appointment")
+
+        // The date-specific overflow remains reachable without changing the saved visit.
+        let overflow = app.buttons.matching(identifier: "schedule-date-event-overflow")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "2035년 6월 2일, 일정 ")).firstMatch
+        XCTAssertTrue(overflow.waitForAppearance(), app.debugDescription)
+        FormUITestConditions.reveal(overflow, in: app, scrollID: "calendar-screen")
+        XCTAssertTrue(overflow.isHittable, app.debugDescription)
+        overflow.tap()
+        let followup = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "합성 후속 방문,")).firstMatch
+        XCTAssertTrue(followup.waitForAppearance(), app.debugDescription)
+        followup.tap()
+        let detailTime = UITestConditions.element(app, "schedule-event-detail-time")
+        UITestConditions.value(detailTime, equals: "2035년 6월 2일 11:00–12:00 · Asia/Seoul")
+        XCTAssertFalse(UITestConditions.element(app, "calendar-confirm-selected").exists)
+        let close = UITestConditions.element(app, "schedule-event-sheet-close")
+        XCTAssertTrue(close.waitForAppearance(), app.debugDescription)
+        close.tap()
+        XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
+
+        XCTAssertTrue(overflow.waitForAppearance(), app.debugDescription)
+        overflow.tap()
+        XCTAssertTrue(followup.waitForAppearance(), app.debugDescription)
+        followup.tap()
+        let followupCandidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-followup")
+        XCTAssertTrue(followupCandidate.waitForAppearance(), app.debugDescription)
+        followupCandidate.tap()
+        XCTAssertTrue(UITestConditions.element(app, "calendar-confirm-selected").waitForAppearance(), app.debugDescription)
+        let draftBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-followup")
+        XCTAssertTrue(draftBar.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(draftBar.isSelected, app.debugDescription)
     }
 
     @MainActor
