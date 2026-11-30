@@ -41,8 +41,9 @@ test('fades only on a real root-tab change', async () => {
     const rootFade = () =>
       timing.mock.calls.filter(
         ([, config]) =>
-          config.toValue === 1 &&
-          config.duration === 100 &&
+          config.toValue === 0 &&
+          config.duration === 200 &&
+          config.isInteraction === false &&
           config.useNativeDriver,
       );
     await view.rerender(content('records'));
@@ -51,6 +52,10 @@ test('fades only on a real root-tab change', async () => {
 
     await view.rerender(content('overview'));
     expect(rootFade()).toHaveLength(1);
+    expect(screen.getByText('overview')).toBeVisible();
+    expect(
+      screen.queryByText('records', { includeHiddenElements: true }),
+    ).toBeNull();
   } finally {
     timing.mockRestore();
   }
