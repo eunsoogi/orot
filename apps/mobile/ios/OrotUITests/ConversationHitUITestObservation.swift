@@ -125,6 +125,14 @@ enum ConversationHitUITestObservation {
 
         try assertVisible(answer, in: app, phase: "first-open", testCase: testCase)
         try assertVisible(citation, in: app, phase: "first-open-tail", testCase: testCase)
+
+        // Verify an ordinary reopen before the native refocus observer is armed.
+        dismiss.tap()
+        try require("Keyboard fully dismisses for the settled reopen") { !keyboard.exists }
+        try require("Draft remains hittable after dismissal") { input.isHittable && (input.value as? String)?.lowercased() == "pending" }
+        input.tap()
+        try assertVisible(answer, in: app, phase: "settled-reopen", testCase: testCase)
+        try assertVisible(citation, in: app, phase: "settled-reopen-tail", testCase: testCase)
         let first = assertDockGeometry(app, phase: "send-ready", session: session, testCase: testCase)
         let baseline = try XCTUnwrap((first?["dismissal"] as? [String: Any])?["baselineHideCount"] as? Int)
 

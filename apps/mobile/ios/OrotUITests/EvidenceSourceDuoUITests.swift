@@ -21,24 +21,15 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        let conversation = node(app, "rag-conversation-screen")
-        let seedError = node(app, "ai-feature-appearance-seed-error")
-        try ConversationHitUITestObservation.require("Conversation launch or synthetic appearance seed failed") {
-            conversation.exists || seedError.exists
-        }
-        guard !seedError.exists else {
-            XCTFail("Synthetic appearance seed failed")
-            return
-        }
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["rag-conversation-screen"], name: "conversation-entry-content-boundary", testCase: self, navigationID: "navigation-tab-conversation")
-        // The opt-in fixture reads reserved synthetic rows and returns a fixed answer without model dispatch.
-        submitSourceQuestion(app)
+        try requireOverview(app)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["overview-overview-sections"], name: "overview-entry-content-boundary", testCase: self, navigationID: "navigation-tab-overview")
+        try submitSourceQuestion(app)
+        try openTranscript(app)
         let citation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기")).firstMatch
-        XCTAssertTrue(UITestConditions.exists(citation) && citation.isHittable)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["rag-conversation-screen"], name: "conversation-result-content-boundary", testCase: self, navigationID: "navigation-tab-conversation")
+        try ConversationHitUITestObservation.require("Committed source citation is reachable") { citation.exists && citation.isHittable }
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["conversation-read-only-transcript"], name: "conversation-result-content-boundary", testCase: self)
         citation.tap()
-        NavigationUITestConditions.route(app, markers: ["ai-feature-source-detail"])
+        try requireSourceDetail(app)
         XCTAssertTrue(app.staticTexts["합성 원문 기록: 측정 결과를 저장할 때 남긴 설명입니다."].exists)
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["ai-feature-source-detail", "ai-feature-source-detail-columns-primary"], name: "evidence-source-content-boundary", testCase: self)
         let source = node(app, "ai-feature-source-section-1")
@@ -48,9 +39,11 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(app.staticTexts["합성 저장 기록"].exists)
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["ai-feature-source-detail"], name: "evidence-source-selection-boundary", testCase: self)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        try requireTranscript(app)
         XCTAssertTrue(citation.exists && citation.isHittable)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["rag-conversation-screen"], name: "conversation-source-return-boundary", testCase: self, navigationID: "navigation-tab-conversation")
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["conversation-read-only-transcript"], name: "conversation-source-return-boundary", testCase: self)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        try requireOverview(app)
         try verifyKeyboardAfterRootTabReturn(app)
     }
 
@@ -60,6 +53,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "ai-feature-visit-questions",
             "-OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE", "synthetic",
+            "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
@@ -68,9 +62,9 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
             UITestConditions.terminateStandaloneApp(app)
         }
 
-        XCTAssertTrue(UITestConditions.exists(node(app, "rag-conversation-screen")))
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
-        submitSourceQuestion(app)
+        try requireOverview(app)
+        try submitSourceQuestion(app)
+        try openTranscript(app)
         let citation = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", "원문 근거 열기"),
         ).firstMatch
@@ -105,7 +99,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(app.staticTexts["합성 저장 기록"].exists)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        try requireTranscript(app)
         XCTAssertTrue(UITestConditions.exists(citation), app.debugDescription)
     }
 
@@ -113,40 +107,101 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
     @MainActor
     private func verifyKeyboardAfterRootTabReturn(_ app: XCUIApplication) throws {
         let input = node(app, "rag-conversation-input")
-        let answer = node(app, "rag-conversation-answer-body")
         let keyboard = app.keyboards.firstMatch
         let send = app.buttons["rag-conversation-send"].firstMatch
-        try ConversationHitUITestObservation.require("Composer is reachable after source return") { input.exists && input.isHittable }
         input.tap()
         input.typeText("draft")
-        try ConversationHitUITestObservation.require("Root draft is ready") {
-            (input.value as? String)?.lowercased() == "draft" && send.exists
-        }
-        try ConversationHitUITestObservation.assertVisible(answer, in: app, phase: "before-tab-switch", testCase: self)
+        try requireOverviewDraft(input, send: send, keyboard: keyboard)
 
-        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        try ConversationHitUITestObservation.require("Leaving Conversation dismisses its keyboard") { !keyboard.exists }
-        try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
-        try ConversationHitUITestObservation.require("Original draft returns with the Conversation tab") {
+        try visitRootTab("records", marker: node(app, "records-title"), in: app)
+        try ConversationHitUITestObservation.require("Leaving Overview dismisses its keyboard") { !keyboard.exists }
+        try visitRootTab("overview", marker: node(app, "overview-title"), in: app)
+        try requireOverview(app)
+        try ConversationHitUITestObservation.require("Original draft returns to the Overview composer") {
             input.exists && input.isHittable && (input.value as? String)?.lowercased() == "draft"
         }
         input.tap()
-        try ConversationHitUITestObservation.assertVisible(answer, in: app, phase: "after-tab-return", testCase: self)
-        try RoutesVisibleContentUITestConditions.conversationControl(input, in: app)
-        try RoutesVisibleContentUITestConditions.conversationControl(send, in: app)
+        try requireOverviewDraft(input, send: send, keyboard: keyboard)
+        try openTranscript(app)
+        let answer = node(app, "rag-conversation-answer-body")
+        let citation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기")).firstMatch
+        try ConversationHitUITestObservation.require("The saved answer and citation remain reachable after tab return") {
+            answer.exists && answer.isHittable && citation.exists && citation.isHittable
+        }
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        try requireOverview(app)
         XCTAssertEqual((input.value as? String)?.lowercased(), "draft")
     }
 
+    /// Overview owns the stock composer while its History action owns completed replies and citations.
     @MainActor
-    private func submitSourceQuestion(_ app: XCUIApplication) {
+    private func openTranscript(_ app: XCUIApplication) throws {
+        let history = node(app, "conversation-composer-history")
+        try ConversationHitUITestObservation.require("Overview History is reachable") { history.exists && history.isHittable }
+        history.tap()
+        try requireTranscript(app)
+    }
+
+    @MainActor
+    private func requireSourceDetail(_ app: XCUIApplication) throws {
+        let detail = node(app, "ai-feature-source-detail")
+        try ConversationHitUITestObservation.require("Citation opens source detail") { detail.exists }
+    }
+
+    @MainActor
+    private func requireTranscript(_ app: XCUIApplication) throws {
+        let transcript = node(app, "conversation-read-only-transcript")
+        try ConversationHitUITestObservation.require("History opens the read-only transcript") { transcript.exists }
+    }
+
+    @MainActor
+    private func requireOverview(_ app: XCUIApplication) throws {
+        let overview = node(app, "overview-title")
         let input = node(app, "rag-conversation-input")
-        XCTAssertTrue(UITestConditions.exists(input) && input.isHittable)
+        let seedError = node(app, "ai-feature-appearance-seed-error")
+        try ConversationHitUITestObservation.require("Overview composer did not open after synthetic appearance setup") {
+            seedError.exists || (overview.exists && input.exists && input.isHittable)
+        }
+        if seedError.exists {
+            throw LaunchError.appearanceSeedFailed
+        }
+    }
+
+    @MainActor
+    private func visitRootTab(_ tab: String, marker: XCUIElement, in app: XCUIApplication) throws {
+        let identifier = "navigation-tab-\(tab)"
+        let control = app.buttons[identifier]
+        try ConversationHitUITestObservation.require("Root tab is available: \(tab)") { control.exists }
+        try NavigationUITestConditions.tapNavigation(app, identifier)
+        try ConversationHitUITestObservation.require("Root tab opened its own route: \(tab)") { marker.exists }
+    }
+
+    @MainActor
+    private func requireOverviewDraft(_ input: XCUIElement, send: XCUIElement, keyboard: XCUIElement) throws {
+        try ConversationHitUITestObservation.require("Draft, input and Send are reachable with the keyboard") {
+            (input.value as? String)?.lowercased() == "draft" &&
+                input.isHittable && send.isHittable && send.isEnabled && keyboard.exists && keyboard.isHittable
+        }
+        let top = keyboard.frame.minY
+        XCTAssertLessThanOrEqual(input.frame.maxY, top + 1)
+        XCTAssertLessThanOrEqual(send.frame.maxY, top + 1)
+    }
+
+    @MainActor
+    private func submitSourceQuestion(_ app: XCUIApplication) throws {
+        let input = node(app, "rag-conversation-input")
         input.tap()
         input.typeText("source")
         let send = node(app, "rag-conversation-send")
-        XCTAssertTrue(send.exists && send.isHittable)
+        try ConversationHitUITestObservation.require("Synthetic source question is ready to send") { send.exists && send.isHittable && send.isEnabled }
         send.tap()
+        let stop = node(app, "rag-conversation-cancel")
+        try ConversationHitUITestObservation.require("Synthetic request leaves the composer before opening History") {
+            (input.value as? String)?.lowercased() != "source" && !stop.exists && send.exists
+        }
     }
+
+    private enum LaunchError: Error { case appearanceSeedFailed }
 
     @MainActor
     private func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
