@@ -110,3 +110,86 @@ test('saved original timestamps survive a database reopen and label both rendere
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('a committed local clarification keeps its original time on reopening; legacy local outcomes have no invented time', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orot-local-time-'));
+  const path = join(directory, 'conversation.sqlite');
+  let connection = openSqliteTestDatabase(path);
+  const submittedAt = '2026-10-01T10:00:00.000Z';
+  try {
+    await runMigrations(connection.database);
+    let storage = createConversationArtifactStorage(connection.database);
+    await storage.createSession('session', await storage.currentGeneration());
+    const turn = createConversationTurnRetention({
+      sessionId: 'session',
+      turnId: 'local',
+      createdAt: submittedAt,
+      storage,
+    });
+    await turn.startRequest('question', new AbortController().signal);
+    turn.retainDelivery({ submittedAt });
+    await turn.completeLocalClarification!(
+      'question',
+      new AbortController().signal,
+      () => true,
+    );
+    const answerAt = turn.answerCreatedAt();
+    expect(answerAt).toBeTruthy();
+    await storage.startRequest({
+      id: 'legacy',
+      sessionId: 'session',
+      sessionVersion: 0,
+      question: 'legacy',
+      createdAt: '2026-09-30T10:00:00.000Z',
+    });
+    await storage.completeLocalClarification({
+      id: 'legacy',
+      sessionId: 'session',
+      version: 0,
+      question: 'legacy',
+      createdAt: '2026-09-30T10:00:00.000Z',
+      display: {},
+      current: () => true,
+      signal: new AbortController().signal,
+    });
+    connection.close();
+    connection = openSqliteTestDatabase(path);
+    storage = createConversationArtifactStorage(connection.database);
+    const page = await conversationSavedHistoryDisplayOption(
+      async () => storage,
+    )('session', 0, new AbortController().signal);
+    expect(page.rows.find(row => row.id === 'local')).toMatchObject({
+      answerCreatedAt: answerAt,
+      delivery: { submittedAt },
+    });
+    expect(page.rows.find(row => row.id === 'legacy')).not.toHaveProperty(
+      'answerCreatedAt',
+    );
+    const rows = savedHistoryTranscript(
+      page.rows.map((row, index) => ({
+        row,
+        questionId: -2 * index - 1,
+        answerId: -2 * index - 2,
+      })),
+      [],
+    );
+    const view = await render(
+      <ConversationTranscriptMessages
+        messages={rows}
+        instructions={undefined}
+        replyFocus={undefined}
+        onLayout={() => {}}
+        messageProps={{ onOpenSource: () => {}, onLinkError: () => {} }}
+      />,
+    );
+    const timestamps = screen.getAllByTestId('conversation-answer-timestamp');
+    expect(timestamps).toHaveLength(1);
+    expect(timestamps[0]!.props.accessibilityLabel).toBe(
+      conversationMessageTimestamp(answerAt!),
+    );
+    await view.unmount();
+  } finally {
+    connection.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

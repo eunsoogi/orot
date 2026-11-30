@@ -92,7 +92,13 @@ export function decodeOwnedArchiveRow(
         return null;
       if (
         Object.keys(value).some(
-          key => !['kind', 'delivery', 'initialResponse'].includes(key),
+          key =>
+            ![
+              'kind',
+              'delivery',
+              'initialResponse',
+              'answerCreatedAt',
+            ].includes(key),
         )
       )
         return null;

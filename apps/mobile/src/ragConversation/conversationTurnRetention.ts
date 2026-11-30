@@ -25,7 +25,7 @@ export function createConversationTurnRetention(
   let suspended = false;
   let resumeRequested = false;
   let authoredCheckpoint: string | undefined;
-  let answerCreatedAt: string | undefined;
+  const answerClock: { value?: string } = {};
   const write = async (value: ConversationArtifact, signal?: AbortSignal) => {
     if (writing)
       throw new Error('The conversation output is already being saved.');
@@ -55,11 +55,11 @@ export function createConversationTurnRetention(
   };
   const materialize = (candidate: ConversationRetentionCandidate) => {
     // Capture once when an accepted answer enters retention, including save retries.
-    answerCreatedAt ??= new Date().toISOString();
+    answerClock.value ??= new Date().toISOString();
     return materializeConversationAnswer(
       candidate,
       input,
-      answerCreatedAt,
+      answerClock.value,
       opening.openingMetadata(),
       delivery.deliveryMetadata(),
     );
@@ -68,14 +68,14 @@ export function createConversationTurnRetention(
     ...conversationDailyReportMemoryAdmission(input),
     retainOpening: opening.retainOpening,
     persistReviewedOpening: opening.persistReviewedOpening,
-    ...conversationLocalClarification(input, opening, delivery),
+    ...conversationLocalClarification(input, opening, delivery, answerClock),
     retainDelivery: delivery.retainDelivery,
     discardOpening() {
       opening.discardOpening();
       delivery.discardDelivery();
     },
     ...{ toolMessageId: input.turnId, requestCreatedAt: input.createdAt },
-    answerCreatedAt: () => answerCreatedAt,
+    answerCreatedAt: () => answerClock.value,
     ordinaryMemorySource: () =>
       completedMemorySource(input, authoredCheckpoint),
     ...(input.storage.openWorkflowContinuation
@@ -195,7 +195,7 @@ export function createConversationTurnRetention(
     },
     defer(prepare: PrepareConversationRetention) {
       // A delayed source retry must retain the first accepted answer time.
-      answerCreatedAt ??= new Date().toISOString();
+      answerClock.value ??= new Date().toISOString();
       if (!pending && !preparation) preparation = prepare;
     },
     canRetry: () => Boolean(pending || preparation) && !writing && !preparing,
