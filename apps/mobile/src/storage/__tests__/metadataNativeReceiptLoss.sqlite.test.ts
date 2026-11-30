@@ -1,6 +1,7 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
+  acquireIndependentReadEpoch,
   awaitIndependentReadSettlementResult,
   guardedNativeDatabase,
 } from '../protectedReadEpoch';
