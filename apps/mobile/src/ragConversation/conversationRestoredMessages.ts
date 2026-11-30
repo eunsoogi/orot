@@ -48,6 +48,7 @@ export function conversationRestoredMessages(
         restoredHistory: true as const,
         voiceTimelineOrder: turn.voiceTimelineOrder,
         role: 'assistant' as const,
+        answerCreatedAt: turn.answerCreatedAt,
         steeringInstructions: receipts[index],
         content: turn.preview ?? turn.answer,
         ...(turn.entryIntent === 'possibilities' &&

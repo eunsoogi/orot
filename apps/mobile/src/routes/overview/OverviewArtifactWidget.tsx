@@ -26,7 +26,11 @@ type ReportContent = {
 
 type Artifacts = {
   /** Pass the existing authorized editor; this widget does not own or create another draft. */
-  readonly 'visit-questions': { readonly editor: ReactElement };
+  readonly 'visit-questions': {
+    readonly editor: ReactElement;
+    readonly ownsCreateAction?: boolean;
+    readonly showGenerationError?: boolean;
+  };
   readonly 'daily-report': ReportContent;
   readonly possibilities: ReportContent;
   readonly 'health-summary': {
@@ -53,6 +57,24 @@ export type OverviewArtifactWidgetProps = {
   };
 }[OverviewArtifactIntent];
 
+/** Present retained content without a duplicate empty state or creation action. */
+export function visitState(
+  status: 'empty' | 'loading' | 'error' | 'ineligible',
+  editor: ReactElement | undefined,
+  ownsCreateAction: boolean,
+): WidgetState<'visit-questions'> {
+  return editor
+    ? {
+        status: 'settled',
+        artifact: {
+          editor,
+          ownsCreateAction,
+          showGenerationError: !ownsCreateAction && status === 'error',
+        },
+      }
+    : { status };
+}
+
 const roles = {
   'visit-questions': {
     create: 'overview.artifact.visitCreate',
@@ -76,7 +98,16 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
   if (props.state.status !== 'settled') return null;
   switch (props.intent) {
     case 'visit-questions':
-      return props.state.artifact.editor;
+      return (
+        <>
+          {props.state.artifact.showGenerationError ? (
+            <AppText accessibilityRole="alert" style={styles.caption}>
+              {t('overview.artifact.error')}
+            </AppText>
+          ) : null}
+          {props.state.artifact.editor}
+        </>
+      );
     case 'health-summary':
       return (
         <HealthSummaryCard
@@ -107,6 +138,11 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
   const loading = state.status === 'loading';
+  // The authorized live editor supplies its own Regenerate action.
+  const ownsCreateAction =
+    props.intent === 'visit-questions' &&
+    props.state.status === 'settled' &&
+    props.state.artifact.ownsCreateAction;
   const sourcesChanged =
     intent === 'health-summary' && state.status === 'source-changed';
   return (
@@ -136,16 +172,20 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           )}
         </AppText>
       )}
-      <AppButton
-        testID={`${testID}-create`}
-        title={t(
-          sourcesChanged ? 'overview.artifact.summaryRegenerate' : role.create,
-        )}
-        variant="secondary"
-        disabled={disabled}
-        busy={loading}
-        onPress={() => onCreate(intent)}
-      />
+      {!ownsCreateAction ? (
+        <AppButton
+          testID={`${testID}-create`}
+          title={t(
+            sourcesChanged
+              ? 'overview.artifact.summaryRegenerate'
+              : role.create,
+          )}
+          variant="secondary"
+          disabled={disabled}
+          busy={loading}
+          onPress={() => onCreate(intent)}
+        />
+      ) : null}
     </View>
   );
 }

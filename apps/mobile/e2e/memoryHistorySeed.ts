@@ -12,6 +12,7 @@ const names = [
   'recovery',
   'Duo',
   'Duo-actions',
+  'reading',
 ] as const;
 
 /** Test-product-only, once per scenario. A deletion must stay deleted after relaunch.

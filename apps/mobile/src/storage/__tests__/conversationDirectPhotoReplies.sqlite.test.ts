@@ -55,6 +55,7 @@ test('restart displays only the caption, photo marker and bounded reply under th
         question: authoredCaption,
         status: 'complete',
         answer: text,
+        answerCreatedAt: createdAt,
         directPhoto: true,
       },
     ];
@@ -68,6 +69,7 @@ test('restart displays only the caption, photo marker and bounded reply under th
         createdAt,
         question: authoredCaption,
         answer: text,
+        answerCreatedAt: createdAt,
         directPhoto: true,
       },
     ]);
@@ -105,6 +107,7 @@ test('restart displays only the caption, photo marker and bounded reply under th
         session_id: 'owned',
         reply_text: text,
         authored_caption: authoredCaption,
+        submitted_at: null,
       },
     ]);
     expect(await store.hideSession('owned', 0)).toBe(1);

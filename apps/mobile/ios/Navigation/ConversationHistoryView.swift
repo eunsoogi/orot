@@ -123,10 +123,8 @@ final class ConversationHistorySurfaceView: UIView, UITableViewDataSource, UITab
             complete(true)
         }
         action.image = UIImage(systemName: "trash")
-        let configuration = UISwipeActionsConfiguration(actions: [action])
         // A full trailing swipe commits the same reversible deletion as the exposed action.
-        configuration.performsFirstActionWithFullSwipe = true
-        return configuration
+        return SharedTrailingSwipeConfiguration([action], true)
     }
 }
 

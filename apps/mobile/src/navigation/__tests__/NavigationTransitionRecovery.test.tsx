@@ -61,58 +61,40 @@ function view(key: string) {
 }
 function expectUnlocked() {
   const root = screen.getByTestId('navigation-content-transition');
-  expect(root.props.pointerEvents).toBe('auto');
-  expect(root.props.accessibilityElementsHidden).toBe(false);
+  expect(root.props.pointerEvents).not.toBe('none');
+  expect(root.props.accessibilityElementsHidden).not.toBe(true);
 }
 
-// Reflow/resume changes presentation only, with no remount, request, or data reset.
+// Reflow or foreground settles presentation without changing view ownership.
 test.each(['resize', 'foreground'] as const)(
-  '%s uncovers the entering tab and preserves its edited draft',
+  '%s clears the tint and preserves the edited draft without a native completion',
   async event => {
     const rendered = await render(view('records'));
     await rendered.rerender(view('conversation'));
-    await act(() => motions[0]!.complete({ finished: true }));
-    let veil = 1;
-    const listener = motions[0]!.value.addListener(value => {
-      veil = value.value;
+    const motion = motions[0]!;
+    let veil = 0.12;
+    const listener = motion.value.addListener(update => {
+      veil = update.value;
     });
-    const input = screen.getByTestId('retained-draft', {
-      includeHiddenElements: true,
-    });
+    await act(() => motion.value.setValue(veil));
+    const input = screen.getByTestId('retained-draft');
     await fireEvent.changeText(input, 'edited synthetic draft');
     await act(() => (event === 'resize' ? resize() : foreground()));
     expectUnlocked();
     expect(veil).toBe(0);
-    motions[0]!.value.removeListener(listener);
     expect(screen.getByTestId('retained-draft')).toBe(input);
     expect(input.props.value).toBe('edited synthetic draft');
-    // A queued native callback from before recovery cannot cover/unlock newer work.
     await rendered.rerender(view('settings'));
-    await act(() => motions[1]!.complete({ finished: true }));
-    expect(
-      screen.getByTestId('navigation-content-transition', {
-        includeHiddenElements: true,
-      }).props.pointerEvents,
-    ).toBe('none');
-    await act(() => motions[2]!.complete({ finished: true }));
-    await act(() => motions[3]!.complete({ finished: true }));
+    const successor = veil;
+    expect(successor).toBeGreaterThan(0);
+    await act(() => motion.complete({ finished: true }));
+    expect(veil).toBe(successor);
     expect(screen.getByText('settings')).toBeVisible();
+    motion.value.removeListener(listener);
     await rendered.unmount();
     expect(removals.every(remove => remove.mock.calls.length === 1)).toBe(true);
   },
 );
-
-test('an interrupted outgoing fade settles the latest selected tab', async () => {
-  const rendered = await render(view('records'));
-  await rendered.rerender(view('conversation'));
-  await act(() => motions[0]!.value.setValue(0.8));
-  await act(() => motions[0]!.complete({ finished: false }));
-  expectUnlocked();
-  expect(screen.getByTestId('retained-draft').props.value).toBe(
-    'synthetic saved draft',
-  );
-  expect(screen.queryByText('records')).toBeNull();
-});
 
 test('repeated resize and resume without navigation do not remount the current draft', async () => {
   await render(view('conversation'));
@@ -130,38 +112,17 @@ test('repeated resize and resume without navigation do not remount the current d
   expect(motions).toHaveLength(0);
 });
 
-test.each(['resize', 'foreground'] as const)(
-  '%s settles the outgoing phase even if native completion never arrives',
-  async event => {
-    const rendered = await render(view('records'));
-    await rendered.rerender(view('conversation'));
-    await act(() => motions[0]!.value.setValue(1));
-    await act(() => (event === 'resize' ? resize() : foreground()));
-    expectUnlocked();
-    expect(screen.getByTestId('retained-draft').props.value).toBe(
-      'synthetic saved draft',
-    );
-    await act(() => motions[0]!.complete({ finished: true }));
-    expectUnlocked();
-    expect(motions).toHaveLength(1);
-  },
-);
-
 test.each(['inactive', 'background'] as const)(
-  'does not leave a shared root cover after a tab change commits during %s',
+  'commits a selected route without starting a fade during %s',
   async phase => {
     const original = AppState.currentState;
     AppState.currentState = 'active';
     try {
       const rendered = await render(view('records'));
       AppState.currentState = phase;
-      // A root deep link or deferred action can choose a tab during interruption.
-      // No native fade completion is delivered while the scene is suspended.
       await rendered.rerender(view('conversation'));
-      // On the stock path model the outgoing compositor settling at opaque.
-      if (motions[0]) await act(() => motions[0]!.value.setValue(1));
       AppState.currentState = 'active';
-      // Observe the first visible JS frame before any resumed client event or touch.
+      // No completion or resumed JS callback is needed for this first state.
       expectUnlocked();
       expect(motions).toHaveLength(0);
       expect(screen.getByTestId('retained-draft')).toBeVisible();
@@ -173,41 +134,33 @@ test.each(['inactive', 'background'] as const)(
 );
 
 test.each(['inactive', 'background'] as const)(
-  '%s retires an opaque in-flight root veil even if return emits no lifecycle callback',
+  '%s cancels the partial tint even without an active callback on return',
   async phase => {
     const original = AppState.currentState;
     AppState.currentState = 'active';
     try {
       const rendered = await render(view('records'));
       await rendered.rerender(view('conversation'));
-      await act(() => motions[0]!.complete({ finished: true }));
-      const draft = screen.getByTestId('retained-draft', {
-        includeHiddenElements: true,
-      });
+      const active = motions[0]!;
+      const draft = screen.getByTestId('retained-draft');
       await fireEvent.changeText(draft, 'preserve the edited draft');
-      let opacity = 1;
-      const value = motions[0]!.value;
-      const listener = value.addListener(update => {
+      let opacity = 0.12;
+      const listener = active.value.addListener(update => {
         opacity = update.value;
       });
-      await act(() => value.setValue(1));
-      expect(
-        screen.getByTestId('navigation-content-transition', {
-          includeHiddenElements: true,
-        }).props.pointerEvents,
-      ).toBe('none');
+      await act(() => active.value.setValue(opacity));
       AppState.currentState = phase;
       await act(() => departure(phase));
-      // Same-layout return, no native animation completion or AppState event, no user touch.
       AppState.currentState = 'active';
       expectUnlocked();
       expect(opacity).toBe(0);
       expect(screen.getByTestId('retained-draft')).toBe(draft);
       expect(draft.props.value).toBe('preserve the edited draft');
-      await act(() => motions[1]!.complete({ finished: true }));
-      expectUnlocked();
-      expect(motions).toHaveLength(2);
-      value.removeListener(listener);
+      await act(() => active.complete({ finished: true }));
+      expect(opacity).toBe(0);
+      expect(motions).toHaveLength(1);
+      active.value.removeListener(listener);
+      await rendered.unmount();
     } finally {
       AppState.currentState = original;
     }

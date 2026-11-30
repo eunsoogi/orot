@@ -8,7 +8,10 @@ import {
 } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
+import {
+  useNavigationContentInset,
+  useNavigationOcclusion,
+} from '../navigation/useNavigationContentInset';
 import { ComposerGlassBackground } from './ComposerGlassBackground';
 import { ComposerInlineActionContext } from './ComposerInlineAction';
 import { ComposerField, ComposerFrame } from './ComposerField';
@@ -69,6 +72,13 @@ export function ConversationComposer({
   const navigationInset = useNavigationContentInset(compact ? 0 : 4);
   const copy = getRagConversationCopy();
   const omitFooter = useContext(OverviewComposerOmitsFooter);
+  const occlusion = useNavigationOcclusion();
+  // An expanded Overview dock is horizontally disjoint from its side rail.
+  // The current content frame still preserves the actual home edge, including keyboard contraction.
+  const overviewBottom =
+    omitFooter && occlusion.placement === 'right'
+      ? occlusion.contentBottomSafeInset
+      : undefined;
   const { fontScale, height } = useWindowDimensions();
   const stopping = busy && cancelling;
   // A draft changes the primary intent to steering, never an implicit cancellation.
@@ -182,6 +192,7 @@ export function ConversationComposer({
         styles.composerArea,
         compact && styles.compactComposerArea,
         navigationInset,
+        overviewBottom !== undefined && { paddingBottom: overviewBottom },
       ]}
       testID="rag-conversation-composer"
       onLayout={onLayout}
