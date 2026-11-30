@@ -50,8 +50,8 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
   ] as const)(
     'mounted long remote review preserves exact separate authorization and %s',
     async mode => {
-      const fixtureRun = await harness(mode === 'far' ? 33 : 9, lane);
-      const widths = mode === 'far' ? [8, 8, 8, 8, 1] : [8, 1];
+      const fixtureRun = await harness(mode === 'far' ? 65 : 9, lane);
+      const widths = mode === 'far' ? [8, 8, 8, 8, 8, 8, 8, 8, 1] : [8, 1];
       const shouldSave = mode === 'save' || mode === 'far';
       const { choice, service, calls, repository } = fixtureRun;
       const evidenceBefore = await repository.list('evidence_span');
