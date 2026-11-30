@@ -1,5 +1,5 @@
 import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
-import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
+import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
@@ -99,6 +99,7 @@ export function useOverviewPossibilityArtifact({
         !row?.restoreFailed &&
         !row?.modelSelectionPending &&
         !row?.modelSelectionFailed &&
+        row?.modelSelectionAdmissionRevision === modelAdmission &&
         !row?.leaseRefreshRequired &&
         attached?.id === leaseId &&
         attached.version === leaseVersion
@@ -132,40 +133,22 @@ export function useOverviewPossibilityArtifact({
         .then(async database => {
           if (!current() || !(await opening.confirm()) || !current()) return;
           initialCheck = false;
-          let published = false;
-          const load = async () => {
-            try {
-              const detail = await readOverviewPossibilitySelection({
-                database,
-                activeLease: { id: leaseId, version: leaseVersion },
-                signal: owner.signal,
-                isCurrentDatabase: candidate =>
-                  current() && isCurrentDatabase(candidate),
-                retireSelection: reason => {
-                  if (reason !== 'writer' || !published || !current())
-                    return retire();
-                  // The retired proof never becomes current again. A new
-                  // protected read waits for the writer on this same owner.
-                  published = false;
-                  setDisplay({ state: 'loading' });
-                  load();
-                },
-                confirmProtected: opening.confirm,
-                stamp:
-                  artifactId && createdAt
-                    ? { artifactId, createdAt }
-                    : undefined,
-              });
-              if (!current()) return;
-              published = Boolean(detail);
+          return loadOverviewPossibilityFollowingWriters({
+            database,
+            activeLease: { id: leaseId, version: leaseVersion },
+            signal: owner.signal,
+            current,
+            isCurrentDatabase,
+            confirmProtected: opening.confirm,
+            stamp:
+              artifactId && createdAt ? { artifactId, createdAt } : undefined,
+            waiting: () => setDisplay({ state: 'loading' }),
+            retire,
+            publish: detail =>
               setDisplay(
                 detail ? { state: 'ready', detail } : { state: 'empty' },
-              );
-            } catch {
-              if (current()) retire();
-            }
-          };
-          return load();
+              ),
+          });
         })
         .catch(() => {
           if (current()) retire();
