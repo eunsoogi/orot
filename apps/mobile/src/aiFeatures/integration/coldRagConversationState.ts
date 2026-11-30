@@ -52,7 +52,8 @@ export async function captureColdRagConversationState(input: {
         (locator.kind === 'live_next_appointment' ||
           locator.kind === 'overview_steps' ||
           locator.kind === 'overview_steps_comparison' ||
-          locator.kind === 'overview_body_mass')
+          locator.kind === 'overview_body_mass' ||
+          ('view' in locator && locator.view === 'overview_daily_report'))
       );
     })
   )

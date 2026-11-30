@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText } from '../layout/AppText';
 import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds';
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
@@ -63,16 +62,6 @@ export function ConversationOverviewWorkspace({
                 restoringHistory={session.restoring === true}
                 restoreFailed={session.restoreFailed === true}
               />
-              {ownsPresentation() &&
-              session.errorSurface !== 'composerPreflight' &&
-              session.error ? (
-                <AppText
-                  accessibilityRole="alert"
-                  testID="rag-conversation-error"
-                >
-                  {session.error}
-                </AppText>
-              ) : null}
               {children}
             </ConversationOverviewVisibility.Provider>
           </NavigationLeaveStateRegistrationProvider>

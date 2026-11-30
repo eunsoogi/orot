@@ -1,6 +1,7 @@
 import { useFloatingIdentityInset } from '../FloatingIdentityInset';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
+import { OverviewFloatingProfileReply } from '../../routes/overview/OverviewFloatingProfileReply';
 import { FloatingAssistantSurface } from '../FloatingAssistantSurface';
 import {
   NavigationContentFrameContext,
@@ -118,7 +119,9 @@ test.each([320, 720])(
       nativeEvent: { layout: { height: 68 } },
     });
     const transcript = screen.getByTestId('transcript');
-    await app.rerender(content(<Text>Synthetic reply</Text>));
+    await app.rerender(
+      content(<OverviewFloatingProfileReply text="Synthetic reply" />),
+    );
     const accessory = screen.getByTestId('assistant-floating-reply-accessory');
     expect(overlay).toContainElement(accessory);
     expect(accessory).toHaveStyle({
@@ -128,9 +131,43 @@ test.each([320, 720])(
       right: 16,
     });
     expect(accessory.props.pointerEvents).toBe('none');
+    // The entire tail is inside an extra top margin, after the full observed
+    // wrapper (including the name pill), not anchored to a fixed avatar height.
+    expect(overlay).toHaveStyle({ paddingBottom: 8 });
+    const bubble = screen.getByTestId('overview-assistant-reply-bubble');
+    expect(bubble).toHaveStyle({ marginTop: 4 });
+    expect(bubble).toContainElement(
+      screen.getByTestId('overview-assistant-reply-tail', {
+        includeHiddenElements: true,
+      }),
+    );
     expect(accessory).toContainElement(screen.getByText('Synthetic reply'));
     expect(transcript).toHaveStyle({ paddingTop: 68 });
     expect(transcript).not.toContainElement(accessory);
     expect(screen.getByTestId('transcript')).toBe(transcript);
   },
 );
+
+test('reports exact reply space after measured surface, full profile and dock', async () => {
+  const onReplyViewport = jest.fn();
+  const surface = (dock: number) => (
+    <FloatingAssistantSurface
+      session={session}
+      replyBottomClearance={dock}
+      onReplyViewport={onReplyViewport}
+    >
+      <Transcript />
+    </FloatingAssistantSurface>
+  );
+  const app = await render(surface(70));
+  expect(onReplyViewport).toHaveBeenLastCalledWith(null);
+  await fireEvent(screen.getByTestId('assistant-floating-surface'), 'layout', {
+    nativeEvent: { layout: { height: 380 } },
+  });
+  await fireEvent(screen.getByTestId('assistant-floating-overlay'), 'layout', {
+    nativeEvent: { layout: { height: 170 } },
+  });
+  expect(onReplyViewport).toHaveBeenLastCalledWith(140);
+  await app.rerender(surface(180));
+  expect(onReplyViewport).toHaveBeenLastCalledWith(30);
+});

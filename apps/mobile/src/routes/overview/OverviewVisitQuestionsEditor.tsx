@@ -28,6 +28,7 @@ export function OverviewVisitQuestionsEditor({
     <ConversationVisitQuestionCard
       {...props}
       key={props.message.retainedTurnId}
+      presentation="overview-widget"
       canInteract={current}
       operations={{
         ...operations,
