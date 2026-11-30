@@ -47,7 +47,6 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // Multiline input grows vertically while keeping the same rounded capsule ends.
         layer.cornerRadius = rectangularMaterial || tapered ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
         updateBackdropMask()
     }
@@ -56,10 +55,8 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         NotificationCenter.default.removeObserver(self)
     }
 
-    /// Reduced Transparency replaces translucent effects with a dynamic, opaque system surface.
     func updateMaterial(reduceTransparencyEnabled: Bool) {
-        // Gallery headings use the regular system blur with a separate contrast
-        // scrim. The UIKit mask attenuates both before the sharp grid resumes.
+        // The gallery mask feathers both the system blur and its contrast scrim.
         contentView.backgroundColor = tapered && !reduceTransparencyEnabled
             ? UIColor.systemBackground.withAlphaComponent(0.32)
             : .clear
@@ -83,7 +80,6 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         updateBackdropMask()
     }
 
-    /// Adjust only the backdrop coverage, not the blur material or the labels above it.
     private func updateBackdropMask() {
         if tapered, !bounds.isEmpty {
             let frame = CGRect(origin: .zero, size: bounds.size)
@@ -187,7 +183,6 @@ final class ComposerGlassActionView: UIView {
         button.configurationUpdateHandler = { [weak self] button in
             self?.updateIconTint(for: button)
         }
-        // Keep the action at 44pt while anchoring it to the bottom-right of the multiline field.
         NSLayoutConstraint.activate([
             button.trailingAnchor.constraint(equalTo: trailingAnchor),
             button.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -236,7 +231,6 @@ final class ComposerGlassActionView: UIView {
         updateIconTint(for: button)
     }
 
-    /// Uses UIKit's state-updated foreground color for the custom constrained symbol view.
     private func updateIconTint(for button: UIButton) {
         let stateConfiguration = button.configuration?.updated(for: button)
         let baseTint = stateConfiguration?.baseForegroundColor ?? button.tintColor ?? .label
