@@ -93,16 +93,13 @@ test('model Settings detours preserve the existing conversation after Overview a
   expect(await screen.findByText('Home B')).toBeTruthy();
   await enterHomeConversation();
   await fireEvent.press(screen.getByTestId('conversation-composer-history'));
-  const history = await screen.findByTestId('conversation-history-page');
-  expect(history).toBeVisible();
-  const list = screen.getByTestId('conversation-history-list');
-  expect(list.props.rows).toHaveLength(1);
-  const row = list.props.rows[0];
-  // Jest exposes the real native host's event, not a synthetic Pressable for each row.
-  await fireEvent(list, 'selectSession', { nativeEvent: { id: row.id } });
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeVisible();
+  expect(screen.queryByTestId('conversation-history-list')).toBeNull();
   expect(await screen.findByText('A만의 준비 초안')).toBeVisible();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
-  expect(await screen.findByTestId('conversation-history-page')).toBeVisible();
+  expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(await screen.findByTestId('overview-overview-sections')).toBeVisible();
   await fireEvent.changeText(
@@ -163,14 +160,13 @@ test('an in-flight reply remains in the same conversation after Overview reentry
   await enterHomeConversation();
   expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
   await fireEvent.press(screen.getByTestId('conversation-composer-history'));
-  const list = await screen.findByTestId('conversation-history-list');
-  expect(list.props.rows).toHaveLength(1);
-  await fireEvent(list, 'selectSession', {
-    nativeEvent: { id: list.props.rows[0].id },
-  });
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeVisible();
+  expect(screen.queryByTestId('conversation-history-list')).toBeNull();
+  expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
   expect(await screen.findByText('A에게만 속한 늦은 답변')).toBeVisible();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
-  await screen.findByTestId('conversation-history-page');
+  expect(send).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await enterHomeConversation();
   // Provider selection return must not attach the Overview appointment to an ordinary conversation.

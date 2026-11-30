@@ -41,7 +41,9 @@ test('the actual App passes live route and overlay visibility to reply focus', a
   const visible = hook.mock.calls.at(-1)?.[1];
   expect(visible?.()).toBe(true);
   await fireEvent.press(screen.getByTestId('conversation-composer-history'));
-  expect(await screen.findByTestId('conversation-history-page')).toBeTruthy();
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeTruthy();
   expect(visible?.()).toBe(false);
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(visible?.()).toBe(true));

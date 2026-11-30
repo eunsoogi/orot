@@ -147,14 +147,9 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
       expect(screen.queryByTestId('rag-conversation-sources')).toBeNull();
       // Completed prose and sources belong to the same selected session's transcript.
       await press('conversation-composer-history');
-      const list = await screen.findByTestId('conversation-history-list');
-      const selected = list.props.rows.find(
-        (row: { selected: boolean }) => row.selected,
-      );
-      expect(selected).toBeDefined();
-      await fireEvent(list, 'selectSession', {
-        nativeEvent: { id: selected.id },
-      });
+      expect(
+        await screen.findByTestId('conversation-read-only-transcript'),
+      ).toBeVisible();
     }
     if (invalidCitation) {
       const copy = /답변을 확인하지 못해 표시하지 않았어요/;
