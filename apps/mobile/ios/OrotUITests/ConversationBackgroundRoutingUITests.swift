@@ -56,6 +56,8 @@ final class ConversationBackgroundRoutingUITests: OrotFailFastTestCase {
         app.activate()
         XCTAssertEqual(outcome, .completed)
         XCTAssertTrue(signal.succeeded, "The continued grant or protected commit was unavailable")
+        // A missing terminal signal cannot become a successful persisted result on return.
+        guard outcome == .completed, signal.succeeded else { return }
         app.buttons["routing-probe-refresh"].tap()
         let persisted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "proposals:1 dispatches:1 requests:1 completions:1"), object: status)
         XCTAssertEqual(UITestConditions.wait(for: [persisted]), .completed)
