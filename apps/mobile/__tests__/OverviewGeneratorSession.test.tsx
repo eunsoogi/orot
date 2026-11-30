@@ -153,18 +153,26 @@ test('an in-flight reply remains in the same conversation after Overview reentry
       citations: [],
     }),
   );
-  expect(screen.getByTestId('overview-assistant-reply')).toHaveTextContent(
-    'A에게만 속한 늦은 답변',
-  );
+  expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue('');
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   await screen.findByTestId('settings-provider-screen');
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-  expect(
-    await screen.findByTestId('overview-assistant-reply'),
-  ).toHaveTextContent('A에게만 속한 늦은 답변');
+  await enterHomeConversation();
+  expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+  await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+  const list = await screen.findByTestId('conversation-history-list');
+  expect(list.props.rows).toHaveLength(1);
+  await fireEvent(list, 'selectSession', {
+    nativeEvent: { id: list.props.rows[0].id },
+  });
+  expect(await screen.findByText('A에게만 속한 늦은 답변')).toBeVisible();
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await screen.findByTestId('conversation-history-page');
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await enterHomeConversation();
   // Provider selection return must not attach the Overview appointment to an ordinary conversation.
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),

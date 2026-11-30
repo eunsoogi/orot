@@ -44,11 +44,11 @@ export function createDailyReportFeature(
     dailyReportDeviceIdentity(now);
   const requests = createDailyReportRequests({
     currentIdentity,
-    lookup: async identity => {
+    lookup: async (identity, signal, mode) => {
       try {
         return await createDailyReportStorage(
           await openDailyReportDatabase(),
-        ).lookup(identity);
+        ).lookup(identity, signal, mode);
       } catch {
         providerDiagnostic('daily_report', 'persistence', 'failed');
         return { status: 'error' as const };

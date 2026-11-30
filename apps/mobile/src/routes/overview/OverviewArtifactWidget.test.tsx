@@ -83,6 +83,7 @@ test('the existing inline Visit editor selects, edits and saves without invoking
                 onOpenSource={openSource}
                 theme={theme}
                 isSaving={false}
+                presentation="overview-widget"
               />
             ),
           },
@@ -92,9 +93,28 @@ test('the existing inline Visit editor selects, edits and saves without invoking
     );
   }
   const view = await render(<Example />);
+  expect(screen.getByRole('header', { name: '진료 질문' })).toBeVisible();
   const body = screen.getByTestId('overview-artifact-visit-questions-body');
   expect(within(body).queryAllByRole('header')).toHaveLength(0);
   expect(within(body).getByTestId('inline-visit-review')).toBeVisible();
+  expect(within(body).queryByTestId('question-number-0')).toBeNull();
+  expect(within(body).getByTestId('next-visit-question-0')).toHaveStyle({
+    paddingVertical: 0,
+  });
+  expect(within(body).getByTestId('visit-rationale-preview-0')).toHaveStyle({
+    marginStart: theme.tokens.minTouchTarget + theme.tokens.spacing.xs,
+    marginEnd: theme.tokens.spacing.sm,
+    marginBottom: theme.tokens.spacing.xs,
+  });
+  expect(within(body).getByTestId('visit-question-heading-0')).toHaveStyle({
+    gap: theme.tokens.spacing.xs,
+  });
+  expect(within(body).getByTestId('next-visit-question-details-0')).toHaveStyle(
+    {
+      minWidth: 44,
+      minHeight: 44,
+    },
+  );
   expect(
     within(body).getByRole('checkbox', { name: '질문 1 저장 선택' }),
   ).toBeVisible();

@@ -32,7 +32,7 @@ import {
   SOURCE_DELETION_TOMBSTONES_TABLE,
 } from './sourceDeletionReferences';
 import type { TypedSourceDeletionReader } from './sourceDeletionReferences';
-import type { SqlDatabase, SqlExecutor, SqlTransaction } from './sql';
+import type { SqlDatabase, SqlExecutor } from './sql';
 import { hasExactSourceDeletionReferences } from './sourceDeletionMembership';
 import { clearResearchArtifacts } from './researchDeletion';
 import { readSyncCheckpoint } from './syncCheckpointRead';
@@ -83,7 +83,7 @@ export interface RecordRepository extends RecordWriter, TypedSourceDeletionReade
   ): Promise<boolean>;
   listDeletedSourceReferenceIds(referenceIds: readonly string[]): Promise<readonly string[]>;
 }
-function createWriter(executor: SqlTransaction): RecordWriter {
+function createRecordWriter(executor: SqlExecutor): RecordWriter {
   return {
     async put(kind, record) {
       assertWritableRecordKind(kind);
@@ -120,13 +120,13 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
     transcripts,
     async put<K extends RecordKind>(kind: K, record: RecordMap[K]) {
       await database.transaction(async (transaction) => {
-        await createWriter(transaction).put(kind, record);
+        await createRecordWriter(transaction).put(kind, record);
       });
     },
     async delete<K extends RecordKind>(kind: K, id: string) {
       let deleted = false;
       await database.transaction(async (transaction) => {
-        deleted = await createWriter(transaction).delete(kind, id);
+        deleted = await createRecordWriter(transaction).delete(kind, id);
       });
       return deleted;
     },
@@ -135,7 +135,7 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
     getSyncCheckpoint: (key) => readSyncCheckpoint(database, key),
     async putSyncCheckpoint(checkpoint) {
       await database.transaction(async (transaction) => {
-        await createWriter(transaction).putSyncCheckpoint(checkpoint);
+        await createRecordWriter(transaction).putSyncCheckpoint(checkpoint);
       });
     },
     async transaction<T>(
@@ -143,7 +143,7 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
     ) {
       let value!: T;
       await database.transaction(async (transaction) => {
-        value = await operation(createWriter(transaction), transaction);
+        value = await operation(createRecordWriter(transaction), transaction);
       });
       return value;
     },

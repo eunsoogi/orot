@@ -108,7 +108,10 @@ test.each(['ordinary return', 'protection lost'] as const)(
         expect(
           screen.queryByTestId('generated-report-source-citation-0'),
         ).toBeNull();
-        expect(screen.getByRole('button', { name: '다시 확인' })).toBeTruthy();
+        expect(
+          screen.getByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
+        ).toBeVisible();
+        expect(screen.queryByRole('button', { name: '다시 확인' })).toBeNull();
       }
       expect(generate).toHaveBeenCalledTimes(1);
     } finally {

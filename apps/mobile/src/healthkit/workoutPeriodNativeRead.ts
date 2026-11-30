@@ -42,6 +42,7 @@ export async function readWorkoutPeriodHeartRate(
   cohort: readonly PeriodWorkout[],
   signal: AbortSignal,
   contract?: WorkoutReadContract,
+  noteNativeRefusal?: () => void,
 ): Promise<WorkoutPeriodResult> {
   if (signal.aborted || Platform.OS !== 'ios') {
     trace.report('bridge', signal.aborted ? 'cancelled' : 'skipped');
@@ -92,7 +93,10 @@ export async function readWorkoutPeriodHeartRate(
     )
       return reject('cohort_mismatch');
     const status = (result as { status?: unknown }).status;
-    if (status === 'unavailable') return reject('native_unavailable');
+    if (status === 'unavailable') {
+      noteNativeRefusal?.();
+      return reject('native_unavailable');
+    }
     if (status === 'emptyVisible') {
       trace.report('decode', 'empty');
       return { status };

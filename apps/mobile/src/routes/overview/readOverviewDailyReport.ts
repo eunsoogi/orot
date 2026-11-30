@@ -19,7 +19,11 @@ export async function readOverviewDailyReport(input: {
   current: () => boolean;
 }) {
   const { identity, feature, resolve, signal, current } = input;
-  const before = await feature.lookup(identity);
+  const before = await feature.lookup(
+    identity,
+    signal,
+    'overview-presentation',
+  );
   if (!current()) return undefined;
   if (before.status !== 'saved')
     return {
@@ -36,7 +40,7 @@ export async function readOverviewDailyReport(input: {
   );
   if (!current()) return undefined;
   if (sources.status !== 'current') return { status: 'error' as const };
-  const after = await feature.lookup(identity);
+  const after = await feature.lookup(identity, signal);
   if (!current()) return undefined;
   return after.status === 'saved' &&
     after.context.identity.key === identity.key &&

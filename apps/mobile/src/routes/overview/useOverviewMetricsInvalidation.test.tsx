@@ -1,11 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
-import {
-  AppState,
-  NativeEventEmitter,
-  NativeModules,
-  type AppStateStatus,
-} from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { notifyWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
 import {
   notifyLocalDataCleared,
@@ -14,6 +9,7 @@ import {
 import { loadOverviewMetrics } from './metricLoader';
 import type { OverviewMetricProjection } from './metricProjection';
 import { useOverviewMetrics } from './useOverviewMetrics';
+import { captureOverviewNativeExecution } from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('@react-navigation/native', () => ({ useIsFocused: jest.fn() }));
 jest.mock('../../storage/secureDatabase', () => ({
@@ -199,15 +195,7 @@ test('committed workouts refresh focused Overview and coalesce while its read is
   }
 });
 test('native lock clears cached health data, rejects late reads, and unlock restores', async () => {
-  const previous = NativeModules.ConversationExecutionModule;
-  NativeModules.ConversationExecutionModule = {};
-  let received = (_event: object) => {};
-  const remove = jest.fn();
-  const original = NativeEventEmitter.prototype.addListener;
-  NativeEventEmitter.prototype.addListener = (_name, listener) => {
-    received = listener;
-    return { remove };
-  };
+  const native = captureOverviewNativeExecution();
   const app = jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation(() => ({ remove: jest.fn() }));
@@ -229,13 +217,15 @@ test('native lock clears cached health data, rejects late reads, and unlock rest
     await act(async () => hook.result.current.retry());
     expect(loadOverviewMetrics).toHaveBeenCalledTimes(2);
     await act(async () =>
-      received({ kind: 'protectedData', available: false }),
+      native.emit({ kind: 'protectedData', available: false }),
     );
     expect(hook.result.current.metrics).toEqual({});
     await act(async () => settle(snapshot));
     expect(hook.result.current.metrics).toEqual({});
     expect(loadOverviewMetrics).toHaveBeenCalledTimes(2);
-    await act(async () => received({ kind: 'protectedData', available: true }));
+    await act(async () =>
+      native.emit({ kind: 'protectedData', available: true }),
+    );
     await waitFor(() =>
       expect(hook.result.current.metrics.steps).toEqual(metric),
     );
@@ -243,8 +233,6 @@ test('native lock clears cached health data, rejects late reads, and unlock rest
   } finally {
     await hook.unmount();
     app.mockRestore();
-    NativeEventEmitter.prototype.addListener = original;
-    NativeModules.ConversationExecutionModule = previous;
-    expect(remove).toHaveBeenCalledTimes(1);
+    native.restore();
   }
 });

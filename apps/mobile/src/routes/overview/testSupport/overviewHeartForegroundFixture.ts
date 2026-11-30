@@ -2,6 +2,8 @@ import { screen, within } from '@testing-library/react-native';
 import {
   AppState,
   DeviceEventEmitter,
+  NativeEventEmitter,
+  NativeModules,
   type AppStateStatus,
 } from 'react-native';
 
@@ -68,5 +70,33 @@ export function captureOverviewAppState() {
       for (const callback of callbacks) callback(state);
     },
     restore: () => spy.mockRestore(),
+  };
+}
+
+/** Deliver the same native protection event to every current owner, including
+ * the cold-phase waiter. Each subscription must release exactly once. */
+export function captureOverviewNativeExecution() {
+  const previous = NativeModules.ConversationExecutionModule;
+  NativeModules.ConversationExecutionModule = {};
+  const listeners = new Set<(event: object) => void>();
+  const add = jest
+    .spyOn(NativeEventEmitter.prototype, 'addListener')
+    .mockImplementation((_name, listener) => {
+      listeners.add(listener);
+      return {
+        remove() {
+          expect(listeners.delete(listener)).toBe(true);
+        },
+      };
+    });
+  return {
+    emit(event: object) {
+      for (const listener of [...listeners]) listener(event);
+    },
+    restore() {
+      add.mockRestore();
+      NativeModules.ConversationExecutionModule = previous;
+      expect(listeners.size).toBe(0);
+    },
   };
 }

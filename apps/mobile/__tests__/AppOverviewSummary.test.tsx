@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
 import App from '../App';
@@ -96,7 +97,9 @@ test('keeps an ongoing calendar appointment visible and shows its end time', asy
   store.list.mockRejectedValue(new Error('read failed after clear'));
   await act(async () => notifyLocalDataCleared());
   expect(screen.queryByTestId('overview-next-appointment')).toBeNull();
-  expect(screen.getByTestId('overview-appointments-retry')).toBeTruthy();
+  const visit = within(screen.getByTestId('overview-next-visit-panel'));
+  expect(visit.getByRole('alert')).toBeVisible();
+  expect(visit.queryByRole('button', { name: '다시 시도' })).toBeNull();
 });
 
 test('recovers the appointment independently from recording load failure', async () => {
@@ -119,25 +122,27 @@ test('recovers the appointment independently from recording load failure', async
     .mockResolvedValue(store.repository);
   const loadRecordings = jest
     .fn()
-    .mockRejectedValueOnce(new Error('Recording load failed'))
-    .mockResolvedValue([savedSource]);
+    .mockRejectedValue(new Error('Recording load failed'));
 
   await render(
     <App loadAppointments={loadAppointments} loadRecordings={loadRecordings} />,
   );
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
 
-  expect(await screen.findByTestId('overview-appointments-retry')).toBeTruthy();
-  expect(screen.getByTestId('overview-next-visit-panel')).toBeTruthy();
+  const visit = within(await screen.findByTestId('overview-next-visit-panel'));
+  expect(await visit.findByRole('alert')).toBeVisible();
+  expect(visit.queryByRole('button', { name: '다시 시도' })).toBeNull();
   expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
 
-  await fireEvent.press(screen.getByTestId('overview-appointments-retry'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
 
   await waitFor(() => {
     expect(screen.getByText('새봄의원')).toBeTruthy();
   });
   expect(loadAppointments).toHaveBeenCalledTimes(2);
-  expect(loadRecordings).toHaveBeenCalledTimes(1);
+  expect(loadRecordings).toHaveBeenCalledTimes(2);
+  expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
 });
 
 test.each([false, true])(

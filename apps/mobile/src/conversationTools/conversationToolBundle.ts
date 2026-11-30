@@ -1,3 +1,8 @@
+import {
+  withOverviewDailyReportView,
+  type OverviewDailyReportLookup,
+  type CaptureOverviewDailyReportProtection,
+} from './overviewDailyReportView';
 import { withOverviewStepView } from './overviewStepView';
 import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
@@ -52,6 +57,8 @@ export function createConversationToolBundle(input: {
   readonly preparationOwner?: ConversationToolPreparationOwner;
   readonly selected?: ReturnType<typeof requireSelectedAi>;
   readonly protectedDataAvailable?: ProtectedConversationToolRead;
+  readonly overviewDailyReport?: OverviewDailyReportLookup;
+  readonly captureOverviewDailyReportProtection?: CaptureOverviewDailyReportProtection;
   readonly artifactPaging?: unknown;
   readonly researchPaging?: { snapshot: unknown; operationRunId: string };
 }) {
@@ -100,25 +107,47 @@ export function createConversationToolBundle(input: {
                 )
               : tool,
         ),
-        ...generated.tools.map(tool =>
-          receipt &&
-          turn &&
-          input.observer?.inputOrigin === 'composer' &&
-          !input.observer.expectedVoiceSelection &&
-          !input.observer.photoInput &&
-          !input.literatureOnly
-            ? withPreparedVisitView(tool, {
-                data: input.data,
-                registry: input.registry,
-                receipt,
-                operationRunId: turn.operationRunId,
-                current: () =>
-                  !turn.signal.aborted &&
-                  input.observer?.expectedConversationModel?.isCurrent?.() !==
+        ...generated.tools
+          .map(tool =>
+            receipt &&
+            turn &&
+            input.observer?.inputOrigin === 'composer' &&
+            !input.observer.expectedVoiceSelection &&
+            !input.observer.photoInput &&
+            !input.literatureOnly
+              ? withPreparedVisitView(tool, {
+                  data: input.data,
+                  registry: input.registry,
+                  receipt,
+                  operationRunId: turn.operationRunId,
+                  current: () =>
+                    !turn.signal.aborted &&
+                    input.observer?.expectedConversationModel?.isCurrent?.() !==
+                      false,
+                })
+              : tool,
+          )
+          .map(tool =>
+            turn &&
+            input.overviewDailyReport &&
+            input.captureOverviewDailyReportProtection &&
+            !input.literatureOnly &&
+            input.observer?.inputOrigin === 'composer' &&
+            !input.observer.expectedVoiceSelection &&
+            !input.observer.photoInput
+              ? withOverviewDailyReportView({
+                  base: tool,
+                  data: input.data,
+                  registry: input.registry,
+                  feature: input.overviewDailyReport,
+                  captureProtection: input.captureOverviewDailyReportProtection,
+                  owner: turn,
+                  modelCurrent: () =>
+                    input.observer?.expectedConversationModel?.isCurrent?.() !==
                     false,
-              })
-            : tool,
-        ),
+                })
+              : tool,
+          ),
         ...(typed ? [typed.tool] : []),
         ...(!input.literatureOnly &&
         input.observer?.inputOrigin === 'composer' &&

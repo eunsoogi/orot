@@ -13,6 +13,7 @@ import type {
 } from './navigationController';
 import { appColors } from '../layout/appColors';
 import NativeRouteScreen from './NativeRouteScreen';
+import { fullScreenGestureForRoute } from './nativeMaterialBackPolicy';
 import { useNativeRouteRemoval } from './useNativeRouteRemoval';
 import { observeNavigationTest } from './navigationTestObservation';
 import { useNavigationTestStateReader } from './useNavigationTestStateReader';
@@ -227,6 +228,11 @@ export function NativeRouteStack<Name extends string>({
             component={NativeRouteScreen}
             initialParams={{ routeKey: initialRouteKey.current ?? '' }}
             name="scene"
+            options={({ route }) => ({
+              fullScreenGestureEnabled: fullScreenGestureForRoute(
+                routes.find(item => item.key === route.params.routeKey)?.name,
+              ),
+            })}
           />
         </Stack.Navigator>
       </NavigationContainer>

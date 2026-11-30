@@ -46,6 +46,14 @@ function protection() {
 
 const create = 'overview-artifact-health-summary-create';
 const body = 'health-summary-card';
+
+function expectSharedHeading() {
+  expect(screen.getByRole('header', { name: '건강 기록 요약' })).toBeVisible();
+  const icon = screen.getByTestId(
+    'overview-artifact-health-summary-heading-icon',
+  );
+  expect(icon.children[0]).toHaveProp('symbolName', 'heart.text.square');
+}
 const phase = AppState.currentState;
 beforeEach(() => {
   AppState.currentState = 'active';
@@ -73,9 +81,11 @@ test('Home Create and cold Home reselection use the same canonical saved Summary
   let reopened: ReturnType<typeof createConversationSessions> | undefined;
   try {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    expectSharedHeading();
     expect(f.synthesize).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId(create));
     await screen.findByTestId(body);
+    expectSharedHeading();
     expect(f.synthesize).toHaveBeenCalledTimes(1);
     const message = store
       .getSnapshot()

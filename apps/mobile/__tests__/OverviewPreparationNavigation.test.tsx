@@ -14,7 +14,10 @@ import { createAppleSelectionOption } from '../src/providers/selection/options';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../src/ragConversation/conversationExecutionLease';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
-import { savedOverviewQuestions } from '../test-helpers/overviewFixtures';
+import {
+  expectSavedVisitReadFailure,
+  savedOverviewQuestions,
+} from '../test-helpers/overviewFixtures';
 
 jest.mock('../src/ragConversation/conversationExecutionNative');
 let protectedData = true;
@@ -76,9 +79,7 @@ test('a visit canceled after Home loads never falls back to another future Calen
   expect(screen.getByText(shown.clinicLabel!)).toBeVisible();
   await store.repository.cancel(shown.id);
   await act(async () => exposeProtectedData(true));
-  expect(
-    await screen.findByTestId('overview-saved-visit-questions-retry'),
-  ).toBeVisible();
+  await expectSavedVisitReadFailure();
   expect(screen.queryByTestId('appointment-preparation')).toBeNull();
   expect(screen.queryByText(other.clinicLabel!)).toBeNull();
   expect(mockLoadQuestions).not.toHaveBeenCalled();
@@ -239,9 +240,7 @@ test('a held saved result cannot paint after its displayed appointment is cancel
       savedOverviewQuestions(shown.id, ['취소 후 보이지 않을 합성 질문']),
     ),
   );
-  expect(
-    await screen.findByTestId('overview-saved-visit-questions-retry'),
-  ).toBeVisible();
+  await expectSavedVisitReadFailure();
   expect(screen.queryByText('취소 후 보이지 않을 합성 질문')).toBeNull();
   expect(mockLoadQuestions).not.toHaveBeenCalledWith(other.id);
   expect(mockPrepareVisit).not.toHaveBeenCalled();

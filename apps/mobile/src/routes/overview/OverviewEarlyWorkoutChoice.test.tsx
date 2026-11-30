@@ -77,7 +77,7 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
             probe.release(outcome !== 'locked');
           });
         }
-        const terminal = valid ? '120 BPM' : /심박수를 확인할 수 없어요/;
+        const terminal = valid ? '120 BPM' : '건강 기록을 불러오지 못했어요.';
         if (outcome === 'locked')
           expect(screen.queryByText('120 BPM')).toBeNull();
         else await waitFor(() => expect(result()).toHaveTextContent(terminal));

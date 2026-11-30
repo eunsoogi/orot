@@ -1,0 +1,149 @@
+import type { SqlDatabase, SqlResult } from '@orot/storage';
+import {
+  withOwnedMemoryDelete,
+  manualHistoryMemoryDelete,
+  protectedSqlRead,
+  type GuardedMutationBoundary,
+} from './guardedMutationBoundary';
+import {
+  nativeTransactionAttempt,
+  type NativeSettledTransaction,
+} from './nativeTransactionSettlement';
+import {
+  afterPhysicalReadersClose,
+  type ProtectedReadEpoch,
+} from './protectedReadLease';
+import { markSettlementFailure } from './settlementFailureDiagnostics';
+
+export type GuardedTransactionScope = { dirty: boolean; foreign?: true };
+type Dependencies = {
+  native: SqlDatabase;
+  nativeSettlement?: NativeSettledTransaction;
+  epoch: ProtectedReadEpoch;
+  open: Set<GuardedTransactionScope>;
+  markDirty(scope: GuardedTransactionScope): void;
+  notify(): void;
+  track<R>(
+    call: () => R,
+    trace?: GuardedMutationBoundary,
+    metadataOnly?: boolean,
+    owner?: GuardedTransactionScope,
+  ): R;
+  query(
+    sql: string,
+    call: () => Promise<SqlResult>,
+    owner?: GuardedTransactionScope,
+  ): Promise<SqlResult>;
+  deleteTrace?: GuardedMutationBoundary | undefined;
+};
+
+/** The product uses native settlement for every caller, independent of what
+ * the callback writes. Legacy adapters have no positive native receipt. */
+export function createGuardedRecordTransaction({
+  native,
+  nativeSettlement,
+  epoch,
+  open,
+  markDirty,
+  notify,
+  track,
+  query,
+  deleteTrace,
+}: Dependencies): SqlDatabase['transaction'] {
+  return async operation => {
+    const scope: GuardedTransactionScope = { dirty: false };
+    let completedNatively = false;
+    let callbackFailure: { error: unknown } | undefined;
+    let accepting = true;
+    const pending = new Set<Promise<SqlResult>>();
+    const submit = async (execute: () => Promise<SqlResult>) => {
+      if (!accepting) throw new Error('The database transaction ended.');
+      const task = execute();
+      pending.add(task);
+      try {
+        return await task;
+      } finally {
+        pending.delete(task);
+      }
+    };
+    const work: Parameters<SqlDatabase['transaction']>[0] = async tx => {
+      open.add(scope);
+      if (epoch.pending !== 0) {
+        scope.foreign = true;
+        markDirty(scope);
+      }
+      const control = (apply: () => ReturnType<typeof tx.commit>) => {
+        if (!accepting || pending.size)
+          throw new Error('A database statement is still pending.');
+        return track(apply, undefined, false, scope);
+      };
+      try {
+        await withOwnedMemoryDelete(
+          operation,
+          {
+            execute: (sql, bindings) =>
+              submit(() => query(sql, () => tx.execute(sql, bindings), scope)),
+            commit: () => control(() => tx.commit()),
+            rollback: () => control(() => tx.rollback()),
+          },
+          deleteTrace &&
+            (id =>
+              submit(() =>
+                track(
+                  () =>
+                    afterPhysicalReadersClose(epoch, () =>
+                      tx.execute(manualHistoryMemoryDelete, [id]),
+                    ),
+                  deleteTrace,
+                  false,
+                  scope,
+                ),
+              )),
+        );
+        if (pending.size)
+          throw new Error('A database statement escaped its transaction.');
+      } catch (error) {
+        accepting = false;
+        if (pending.size) await Promise.allSettled([...pending]);
+        callbackFailure = { error };
+        throw error;
+      } finally {
+        accepting = false;
+      }
+    };
+    try {
+      if (nativeSettlement) {
+        const result = await nativeTransactionAttempt(nativeSettlement, work);
+        completedNatively = result.settlement !== 'unconfirmed';
+        if (!result.completed) throw result.error;
+      } else await native.transaction(work);
+    } catch (error) {
+      if (
+        nativeSettlement
+          ? !completedNatively
+          : scope.dirty && (!callbackFailure || callbackFailure.error !== error)
+      )
+        markSettlementFailure(epoch, 'writer_generic');
+      throw error;
+    } finally {
+      open.delete(scope);
+      if (scope.dirty) epoch.dirtyTransactions--;
+      notify();
+    }
+  };
+}
+
+export function createGuardedSqlQuery(
+  track: Dependencies['track'],
+  epoch: ProtectedReadEpoch,
+): Dependencies['query'] {
+  return (sql, call, owner) => {
+    if (protectedSqlRead(sql)) return call();
+    return track(
+      () => afterPhysicalReadersClose(epoch, call),
+      undefined,
+      false,
+      owner,
+    );
+  };
+}

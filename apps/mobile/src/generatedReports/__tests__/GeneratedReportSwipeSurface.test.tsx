@@ -165,6 +165,13 @@ test.each([false, true])(
     expect(x(first)).toBe(-64);
     expect(clip(first)?.width).toBe(64);
     expect(visibleAction()).toHaveLength(1);
+    const action = visibleAction()[0]!;
+    expect(action.children[0]).toHaveStyle({ borderRadius: 24, width: 48 });
+    expect(action.children[1]).toHaveTextContent('삭제');
+    expect(action.children[1]).toHaveStyle({
+      color: appColors.secondary,
+      fontSize: 11,
+    });
 
     const releaseSecond = await drag(second);
     expect(x(second)).toBe(-47);
