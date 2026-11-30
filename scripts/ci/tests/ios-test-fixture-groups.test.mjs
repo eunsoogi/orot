@@ -11,10 +11,10 @@ test('fixture groups partition conversation, appointment, document-import, and o
   const groups = Object.keys(iosFixtureGroups).map((group) => iosTestInventory('fixtures', group));
   assert.deepEqual(
     groups.map((group) => group.length),
-    [13, 11, 26, 27],
+    [13, 11, 26, 29],
   );
   assert.equal(new Set(groups.flat()).size, original.length);
-  assert.equal(original.length, 77);
+  assert.equal(original.length, 79);
   assert.equal(
     iosTestInventory('fixtures', 'questions').filter(
       (identifier) =>
@@ -27,6 +27,7 @@ test('fixture groups partition conversation, appointment, document-import, and o
     'OrotUITests/ManualHistoryUITests/testKnownDateProvenanceAndCorrectionSurviveProcessRestart',
     'OrotUITests/ManualHistoryUITests/testUnknownDateAndConfirmedLineageDeletionSurviveProcessRestart',
     'OrotUITests/ManualHistoryUITests/testUnsavedDraftRequiresConfirmationBeforeLeavingManualHistory',
+    'OrotUITests/ManualHistoryUITests/testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion',
   ];
   const documentImportJourneys = original.filter((identifier) =>
     identifier.startsWith('OrotUITests/MedicalDocumentImportJourneyUITests/'),

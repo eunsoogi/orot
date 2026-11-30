@@ -5,6 +5,7 @@ import { iosTestInventory } from '../ios-test-inventory.mjs';
 import { speechJourneyTests } from '../ios-test-config.mjs';
 import { fixtureIsolationTests } from '../fixture-isolation-test-phases.mjs';
 import { selectFocusedIosTests } from '../ios-focused-selection.mjs';
+import { workflow } from './fixtures/ios-workflow.mjs';
 
 const profiles = [
   'core',
@@ -188,10 +189,26 @@ test('focused consumer verifies exact products before its only boot and retains 
     /continue-on-error|build-ios-tests\.mjs|test-with-building|test-iterations/,
   );
   assert.match(action, /build-ios-tests\.mjs "\$PROFILE"/);
-  // Registry cleanup is allowed; booting remains reserved for the verified consumer step.
+  // Both cleanups are scoped to unavailable records; booting remains the consumer's responsibility.
   assert.deepEqual(action.match(/(?:xcrun\s+)?simctl\b[^\n]*/g) ?? [], [
     'xcrun simctl delete unavailable',
+    'xcrun simctl delete unavailable',
   ]);
+  const steps = workflow('.github/actions/ios-test-products-build/action.yml').runs.steps;
+  const early = steps.findIndex((step) => step.name === 'Remove unavailable Simulator devices');
+  const dependencies = steps.findIndex(
+    (step) => step.uses === './.github/actions/ios-platform-dependencies',
+  );
+  const late = steps.findIndex(
+    (step) => step.name === 'Remove unavailable Simulator devices before build',
+  );
+  const build = steps.findIndex((step) => step.name === 'Build without booting a Simulator');
+  assert.ok(early >= 0 && early < dependencies && dependencies < late && late === build - 1);
+  for (const index of [early, late])
+    assert.match(
+      steps[index].run,
+      /node scripts\/ci\/fail-on-warning\.mjs -- xcrun simctl delete unavailable$/,
+    );
   assert.doesNotMatch(action, /ios-test-simulator/);
   assert.match(source, /Tear down the owned destination\n\s+if: always\(\)/);
   assert.match(source, /Preserve integration execution diagnostics\n\s+if: always\(\)/);

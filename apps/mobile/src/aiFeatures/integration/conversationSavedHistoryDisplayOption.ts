@@ -126,6 +126,9 @@ export function conversationSavedHistoryDisplayOption(
                 ? { savedPossibilityNarrative: true as const }
                 : {}),
               ...(row.delivery ? { delivery: row.delivery } : {}),
+              ...(row.answerCreatedAt
+                ? { answerCreatedAt: row.answerCreatedAt }
+                : {}),
               ...(row.initialResponse
                 ? { initialResponse: row.initialResponse }
                 : {}),

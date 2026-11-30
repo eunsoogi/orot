@@ -1,82 +1,34 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import test from 'node:test';
 import { iosTestConfig } from '../ios-test-config.mjs';
+import { run } from './ios-test-boot-fixture.mjs';
 
-// Drive the actual CLI with public-command fixtures; policy tests must never boot a device or sample their host.
-function run(
-  bootStatus,
-  hosted = false,
-  cacheStatus = 0,
-  blockedDiagnostic = false,
-  bootStatusCode = 0,
-) {
-  const root = mkdtempSync(join(tmpdir(), 'orot-boot-observation-'));
-  const ownerPath = join(root, 'owner.json');
-  const config = iosTestConfig('speech');
-  const name = 'OrotTests-cohort-speech-local-1';
-  const device = { udid: 'owned-device', name, deviceTypeIdentifier: config.device };
-  const runtimes = [
-    { identifier: config.runtime, buildversion: config.runtimeBuild, isAvailable: true },
-  ];
-  const snapshot = { runtimes, devices: { [config.runtime]: [device] }, pairs: {} };
-  if (blockedDiagnostic) mkdirSync(ownerPath + '.preparation.jsonl');
-  const environment = join(root, 'github-env');
-  const calls = join(root, 'calls.jsonl');
-  writeFileSync(
-    join(root, 'xcrun'),
-    `#!${process.execPath}
-const fs=require('node:fs'); const args=process.argv.slice(2);
-fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify(args)+'\\n');
-const command=args[1];
-if(command==='list')console.log(${JSON.stringify(JSON.stringify(snapshot))});
-else if(command==='create')console.log('owned-device');
-else if(command==='runtime') { console.log('Runtime shared cache ready'); process.exit(${cacheStatus}); }
-else if(command==='boot')process.exit(${bootStatusCode});
-else if(command==='bootstatus') {
- console.log('Waiting for Data Migration');
- if(${blockedDiagnostic}){const file=${JSON.stringify(ownerPath + '.boot.resources.jsonl')};fs.unlinkSync(file);fs.mkdirSync(file);}
- ${typeof bootStatus === 'string' ? `process.kill(process.pid,${JSON.stringify(bootStatus)});` : `process.exit(${bootStatus});`}
-}
-else if(command!=='boot')process.exit(99);
-`,
-    { mode: 0o755 },
-  );
-  for (const program of ['vm_stat', 'sysctl', 'ps'])
-    writeFileSync(
-      join(root, program),
-      `#!${process.execPath}\nconsole.log('synthetic ${program}');\n`,
-      {
-        mode: 0o755,
-      },
-    );
-  const outcome = spawnSync(
-    process.execPath,
-    ['scripts/ci/ios-test-simulator.mjs', 'prepare-cohort', 'speech', ownerPath],
-    {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        PATH: root + ':' + process.env.PATH,
-        GITHUB_RUN_ID: 'local',
-        GITHUB_RUN_ATTEMPT: '1',
-        GITHUB_ENV: environment,
-        GITHUB_ACTIONS: String(hosted),
-        RUNNER_ENVIRONMENT: hosted ? 'github-hosted' : 'self-hosted',
-      },
-    },
-  );
-  return {
-    root,
-    ownerPath,
-    environment,
-    outcome,
-    calls: readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse),
-  };
-}
+for (const stream of ['stdout', 'stderr'])
+  test(`a zero exit with data migration failure on ${stream} does not publish readiness`, () => {
+    const value = run(0, false, 0, false, 0, stream);
+    try {
+      assert.notEqual(value.outcome.status, 0);
+      assert.match(value.outcome[stream], /Data Migration Failed/);
+      assert.match(value.outcome.stderr, /bootstatus.*Data Migration Failed/);
+      assert.equal(existsSync(value.environment), false);
+      const diagnostics = readFileSync(value.ownerPath + '.preparation.jsonl', 'utf8')
+        .trim()
+        .split('\n')
+        .map(JSON.parse);
+      assert.deepEqual(
+        [diagnostics.at(-1).event, diagnostics.at(-1).stage],
+        ['boot-failed', 'bootstatus'],
+      );
+      const resources = readFileSync(value.ownerPath + '.boot.resources.jsonl', 'utf8')
+        .trim()
+        .split('\n')
+        .map(JSON.parse);
+      assert.equal(resources.at(-1).observations.processes, 'synthetic ps\n');
+    } finally {
+      rmSync(value.root, { recursive: true, force: true });
+    }
+  });
 
 for (const status of [0, 65])
   test(`boot readiness status ${status} keeps its required final resource observations`, () => {
@@ -84,6 +36,7 @@ for (const status of [0, 65])
     try {
       assert.equal(value.outcome.status === 0, status === 0, value.outcome.stderr);
       assert.match(value.outcome.stdout, /Waiting for Data Migration/);
+      if (status === 0) assert.match(value.outcome.stdout, /Finished/);
       const resources = readFileSync(value.ownerPath + '.boot.resources.jsonl', 'utf8')
         .trim()
         .split('\n')

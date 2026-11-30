@@ -10,6 +10,7 @@ import {
 type Coverage = { kind: string; generation: number };
 type NativeProps = ViewProps & {
   presentationGeneration?: number;
+  retireOnWindowRebind?: boolean;
   onRecordsCoverage(event: NativeSyntheticEvent<Coverage>): void;
 };
 
@@ -25,9 +26,13 @@ export const hasAppointmentPreparationSnapshotSurface = Surface !== null;
 export function AppointmentPreparationSnapshotSurface({
   onLocalized,
   presentationGeneration,
+  onDetached,
+  retireOnWindowRebind,
   ...props
 }: ViewProps & {
   onLocalized(generation: number): void;
+  onDetached?(generation: number): void;
+  retireOnWindowRebind?: boolean;
   presentationGeneration?: number;
 }) {
   if (!Surface) return <View {...props} />;
@@ -35,15 +40,13 @@ export function AppointmentPreparationSnapshotSurface({
     <Surface
       {...props}
       presentationGeneration={presentationGeneration}
+      retireOnWindowRebind={retireOnWindowRebind}
       onRecordsCoverage={({ nativeEvent: { kind, generation } }) => {
         // Only a fresh read started after this exact active generation may
         // reveal the native surface. Covered/detached deliveries cannot ack.
-        if (
-          kind === 'localized' &&
-          Number.isSafeInteger(generation) &&
-          generation > 0
-        )
-          onLocalized(generation);
+        if (!Number.isSafeInteger(generation) || generation <= 0) return;
+        if (kind === 'localized') onLocalized(generation);
+        if (kind === 'detached') onDetached?.(generation);
       }}
     />
   );

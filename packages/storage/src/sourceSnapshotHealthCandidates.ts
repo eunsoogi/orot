@@ -22,8 +22,10 @@ export function sourceSnapshotHealthCandidates(table: string, predicate: string)
 
 /** Select the indexed SQL only while both exact canonical indexes exist.
  * The original no-index scan remains the true fallback after restores or DDL. */
-export function physicalHealthDeletionCandidates(predicate: string): string {
-  const table = 'health_observations';
+export function physicalHealthDeletionCandidates(
+  table: 'health_observations' | 'symptom_entries',
+  predicate: string,
+): string {
   const indexes = periodRemovalIndexDefinitions(table);
   const shapes = indexes
     .map(({ name, sql }) => `(name = '${name}' AND sql = '${sql.replaceAll("'", "''")}')`)

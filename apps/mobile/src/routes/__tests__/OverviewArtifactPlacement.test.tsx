@@ -116,7 +116,10 @@ test('places actual typed widgets in their exact sections and removes only the r
       'overview-artifact-daily-report',
       'overview-health-overview-section',
     );
-    ordered('overview-disease-widget-slot', 'overview-summary-widget-slot');
+    ordered(
+      'overview-metric-tile-possibilities',
+      'overview-metric-tile-health-summary',
+    );
     const health = within(
       screen.getByTestId('overview-health-overview-section'),
     );
@@ -216,7 +219,15 @@ test.each(['ready', 'failed'] as const)(
     const widgets = artwork(jest.fn());
     const view = await render(<OverviewRoute {...p} {...widgets} />);
     try {
-      ordered('overview-summary-widget-slot', 'overview-metric-sleep');
+      ordered(
+        'overview-metric-tile-health-summary',
+        'overview-metric-tile-sleep',
+      );
+      expect(
+        within(screen.getByTestId('overview-metric-tile-sleep')).getByTestId(
+          'overview-metric-sleep',
+        ),
+      ).toBeVisible();
       expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
     } finally {
       await view.unmount();

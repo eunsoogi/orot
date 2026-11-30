@@ -1,5 +1,6 @@
 import {
   BOTTOM_NAVIGATION_CONTENT_INSET,
+  measureNavigationSafeBottom,
   resolveNavigationOcclusion,
 } from '../navigationLayout';
 
@@ -40,4 +41,14 @@ test('preserves conservative bottom navigation clearance and later measured keyb
     resolveNavigationOcclusion({ ...bottom, measuredBottomActionOcclusion: 60 })
       .scrollContentInsets.bottom,
   ).toBe(60);
+});
+
+test('keeps the actual home edge without repeating it above a keyboard', () => {
+  const window = { x: 0, y: 0, width: 720, height: 500 };
+  const safeArea = { ...window, height: 480 };
+  expect(measureNavigationSafeBottom(window, safeArea)).toBe(20);
+  expect(
+    measureNavigationSafeBottom({ ...window, height: 270 }, safeArea),
+  ).toBe(0);
+  expect(measureNavigationSafeBottom(window, undefined)).toBeUndefined();
 });

@@ -1,4 +1,5 @@
 import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
+import type { AiFeatureServiceDependencies } from '../../aiFeatures/integration/featureServices';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import {
   apple,
@@ -49,7 +50,7 @@ export async function overviewHealthSummaryFixture(databasePath?: string) {
     } as never;
   };
   const synthesize = jest.fn(runner);
-  const services = createAiFeatureServices(consent, {
+  const dependencies: AiFeatureServiceDependencies = {
     selectedAi: {
       selectionStore: selectionStore({
         providerId: apple.provider.id,
@@ -65,12 +66,14 @@ export async function overviewHealthSummaryFixture(databasePath?: string) {
     summaryStorage: async () => f.storage,
     diseaseRunner: synthesize,
     createOperationRunId: () => 'summary',
-  });
+  };
+  const services = createAiFeatureServices(consent, dependencies);
   return {
     ...f,
     artifactStorage,
     openStorage: async () => artifactStorage,
     services,
+    dependencies,
     synthesize,
   };
 }

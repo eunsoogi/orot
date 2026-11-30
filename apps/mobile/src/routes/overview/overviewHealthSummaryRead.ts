@@ -181,8 +181,7 @@ export async function readOverviewHealthSummary(
     !healthSummary.archivedSummaryRevision ||
     (candidate?.revision &&
       candidate.revision !== healthSummary.archivedSummaryRevision) ||
-    saved?.status !== 'saved' ||
-    saved.sourceChanged
+    saved?.status !== 'saved'
   )
     return;
   if (
@@ -190,6 +189,8 @@ export async function readOverviewHealthSummary(
     ((await storage.newestSummaryId?.(lease)) !== selected || !current())
   )
     return;
+  if (saved.sourceChanged === true)
+    return { status: 'source-changed' } as const;
   const target: ArchivedCitationTarget = {
     sessionId: lease.id,
     sessionVersion: lease.version,
@@ -200,5 +201,5 @@ export async function readOverviewHealthSummary(
       revision: healthSummary.archivedSummaryRevision,
     },
   };
-  return { result: healthSummary, target };
+  return { status: 'saved', result: healthSummary, target } as const;
 }
