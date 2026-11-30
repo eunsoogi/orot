@@ -57,7 +57,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     pendingMessage: null,
     busy: false,
     error: '',
-    messages: [{ id: 2, role: 'assistant', content: 'Short current reply' }],
+    messages: [],
   };
   const composer = <MockView testID="overview-composer" />;
   const { rerender } = await render(
@@ -76,9 +76,14 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   );
   expect(reservedHeights).toEqual([66, undefined, 104]);
 
+  const initialResponse = {
+    callId: 'live-opening',
+    text: 'Short current reply',
+  };
+  const pending = { id: 2, activity: '', content: '', initialResponse };
   await rerender(
     <OverviewConversationSurface
-      session={session}
+      session={{ ...session, pendingMessage: pending, busy: true }}
       composer={composer}
       mayShowReply
     >
@@ -97,6 +102,9 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   const tail = screen.getByTestId('overview-assistant-reply-tail', {
     includeHiddenElements: true,
   });
+  expect(screen.getByTestId('overview-assistant-reply-bubble')).toHaveStyle({
+    marginTop: 4,
+  });
   expect(bubble).toContainElement(reply);
   expect(bubble).toHaveStyle(conversationStyles.assistantBody);
   expect(reply).toHaveStyle(conversationStyles.messageText);
@@ -107,4 +115,24 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   });
   expect(tail.props.accessibilityElementsHidden).toBe(true);
   expect(scroll).toContainElement(screen.getByTestId('updated-report'));
+
+  const final = {
+    id: 2,
+    role: 'assistant' as const,
+    content: 'Final reply',
+    initialResponse,
+  };
+  for (const message of [final, { ...final, restoredHistory: true as const }]) {
+    await rerender(
+      <OverviewConversationSurface
+        session={{ ...session, messages: [message] }}
+        composer={composer}
+        mayShowReply
+      >
+        <MockView testID="updated-report" />
+      </OverviewConversationSurface>,
+    );
+    expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+    expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
+  }
 });

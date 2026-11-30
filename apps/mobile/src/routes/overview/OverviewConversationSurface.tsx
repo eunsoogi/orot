@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppText } from '../../layout/AppText';
+import { View, useWindowDimensions } from 'react-native';
 import { OverviewFloatingProfileReply } from './OverviewFloatingProfileReply';
 import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
@@ -10,9 +9,7 @@ import {
   FloatingComposerSurface,
   useFloatingComposerInset,
 } from '../../ragConversation/FloatingComposerSurface';
-import { OverviewComposerDisclosureInScroll } from '../../ragConversation/ConversationOverviewContent';
-import { getRagConversationCopy } from '../../ragConversation/copy';
-import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
+import { OverviewComposerOmitsFooter } from '../../ragConversation/ConversationOverviewContent';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 /** The dashboard keeps one native scroll owner between the existing profile
@@ -32,38 +29,26 @@ export function OverviewConversationSurface({
 }) {
   const { fontScale } = useWindowDimensions();
   // At accessibility sizes the dock and dashboard need separate hit-tested bands.
-  // Keep the full caution in the reading flow instead of laying transparent text over cards.
   const docked = fontScale >= 2;
   const reply = overviewProfileReply(
-    session.messages,
     session.pendingMessage,
-    mayShowReply,
+    mayShowReply && session.busy,
   );
   return (
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
-      reply={reply ? <OverviewFloatingProfileReply text={reply.text} /> : null}
+      reply={reply ? <OverviewFloatingProfileReply text={reply} /> : null}
     >
       <FloatingComposerSurface
         docked={docked}
         composer={
-          <OverviewComposerDisclosureInScroll.Provider value={docked}>
+          <OverviewComposerOmitsFooter.Provider value={true}>
             {composer}
-          </OverviewComposerDisclosureInScroll.Provider>
+          </OverviewComposerOmitsFooter.Provider>
         }
       >
-        <OverviewConversationScroll>
-          {children}
-          {docked && (
-            <AppText
-              style={[conversationStyles.disclaimer, styles.readingDisclosure]}
-              testID="overview-composer-reading-disclosure"
-            >
-              {getRagConversationCopy().disclaimer}
-            </AppText>
-          )}
-        </OverviewConversationScroll>
+        <OverviewConversationScroll>{children}</OverviewConversationScroll>
       </FloatingComposerSurface>
     </FloatingAssistantSurface>
   );
@@ -84,7 +69,3 @@ function OverviewConversationScroll({
     </NavigationRouteScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  readingDisclosure: { paddingHorizontal: 20, paddingVertical: 12 },
-});

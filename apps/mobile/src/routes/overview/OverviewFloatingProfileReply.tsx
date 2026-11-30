@@ -6,7 +6,7 @@ import { styles as conversationStyles } from '../../ragConversation/Conversation
 /** Preserve the historical assistant bubble without inserting a message row. */
 export function OverviewFloatingProfileReply({ text }: { text: string }) {
   return (
-    <View style={styles.reply}>
+    <View style={styles.reply} testID="overview-assistant-reply-bubble">
       <View
         accessible={false}
         accessibilityElementsHidden
@@ -29,7 +29,8 @@ export function OverviewFloatingProfileReply({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  reply: { maxWidth: '85%', alignItems: 'stretch' },
+  // Leave breathing room after the measured profile, including wrapped names.
+  reply: { maxWidth: '85%', alignItems: 'stretch', marginTop: 4 },
   // A symmetric upward triangle points to the centered profile in either locale.
   tail: {
     alignSelf: 'center',

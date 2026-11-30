@@ -64,10 +64,15 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists)
         XCTAssertTrue(overview.control.isSelected)
         verifySectionFrames(app)
-        let disclosure = UITestConditions.element(app, "overview-composer-reading-disclosure")
-        XCTAssertNotNil(FormUITestConditions.reveal(disclosure, in: app, scroll: scroll,
-                                                    requireHittable: false, keyboardMayBeVisible: false))
-        XCTAssertLessThanOrEqual(disclosure.frame.maxY, dock.frame.minY + 1)
+        XCTAssertFalse(UITestConditions.element(app, "overview-composer-reading-disclosure").exists)
+        XCTAssertFalse(app.staticTexts["AI 답변은 진료를 대신하지 않아요."].exists)
+        // Reveal the final real card's bottom edge, not an extra footer below it.
+        let summary = UITestConditions.element(app, "overview-artifact-health-summary")
+        let lastReadingBand = try XCTUnwrap(FormUITestConditions.reveal(summary, in: app, scroll: scroll,
+                                                                        requireHittable: false, keyboardMayBeVisible: false,
+                                                                        readingEdgeBottom: true))
+        XCTAssertLessThanOrEqual(lastReadingBand.maxY, dock.frame.minY + 1)
+        XCTAssertLessThanOrEqual(summary.frame.maxY, dock.frame.minY + 1)
     }
 
     @MainActor
