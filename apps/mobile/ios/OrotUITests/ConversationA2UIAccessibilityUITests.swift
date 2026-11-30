@@ -49,14 +49,31 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
         XCTAssertEqual(secondMatches.count, 2)
         XCTAssertEqual(first.staticTexts.matching(identifier: "합성 첫 번째 문장").count, 1)
         XCTAssertEqual(second.staticTexts.matching(identifier: "합성 두 번째 문장").count, 1)
-        FormUITestConditions.reveal(first, in: app, scroll: history, keyboardMayBeVisible: false, windowResolver: owningWindow)
-        XCTAssertTrue(first.isHittable)
-        FormUITestConditions.reveal(second, in: app, scroll: history, keyboardMayBeVisible: false, windowResolver: owningWindow)
-        XCTAssertTrue(second.isHittable)
+        let questions = owner.descendants(matching: .any).matching(identifier: "conversation-user-message")
+        XCTAssertEqual(questions.count, 1)
+        let question = questions.firstMatch.staticTexts.matching(identifier: "a2ui-probe").firstMatch
+        let receipt = owner.descendants(matching: .any).matching(identifier: "conversation-message-receipt").firstMatch
+        let composer = owner.descendants(matching: .any).matching(identifier: "conversation-floating-composer-overlay").firstMatch
+        XCTAssertTrue(UITestConditions.exists(question) && UITestConditions.exists(receipt) && UITestConditions.exists(composer))
+        XCTAssertTrue(receipt.label.contains("질문 제출 시각"))
+        // The transcript's AX frame extends behind the floating composer. Require each spoken
+        // target to fit above the observed overlay, not merely inside the larger scroll frame.
+        func assertVisible(_ element: XCUIElement) {
+            XCTAssertTrue(element.exists && element.isHittable, element.debugDescription)
+            let visible = history.frame.intersection(owner.frame)
+            let frame = element.frame
+            XCTAssertTrue(visible.contains(frame), "Target outside transcript viewport: \(frame), \(visible)")
+            XCTAssertLessThanOrEqual(frame.maxY, composer.frame.minY, "Target overlaps composer: \(frame), \(composer.frame)")
+        }
+        assertVisible(question)
         XCTAssertLessThan(first.frame.minY, second.frame.minY)
-        FormUITestConditions.reveal(first, in: app, scroll: history, keyboardMayBeVisible: false, windowResolver: owningWindow)
-        try voiceOver.assertSpeech(from: first, expected: "합성 첫 번째 문장", forbiddenTerms: ["A2UI"], phase: "a2ui-first", testCase: self)
-        let next = try XCUIDevice.shared.voiceOverService.moveForward()
-        assertVoiceOverSpeechOutput(next, expected: "합성 두 번째 문장", phase: "a2ui-next", testCase: self)
+        // Enter from the real preceding user turn, then inspect every spoken stop through the reply.
+        try voiceOver.assertSpeech(from: question, expected: "a2ui-probe", forbiddenTerms: [], phase: "a2ui-question", testCase: self)
+        let service = XCUIDevice.shared.voiceOverService
+        assertVoiceOverSpeechOutput(try service.moveForward(), expected: receipt.label, phase: "a2ui-receipt", testCase: self)
+        assertVoiceOverSpeechOutput(try service.moveForward(), expected: "합성 첫 번째 문장", phase: "a2ui-first", testCase: self)
+        assertVisible(first)
+        assertVoiceOverSpeechOutput(try service.moveForward(), expected: "합성 두 번째 문장", phase: "a2ui-second", testCase: self)
+        assertVisible(second)
     }
 }
