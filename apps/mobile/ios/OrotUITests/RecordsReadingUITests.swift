@@ -3,15 +3,35 @@ import XCTest
 /// Exercises only synthetic saved records through the real Records and Memory routes.
 final class RecordsReadingUITests: OrotFailFastTestCase {
     @MainActor
-    func testSavedMemoryAndSummaryRemainReadableAtLargeText() throws {
+    func testCompactSavedMemoryAndSummaryRemainReadableAtLargeText() throws {
+        try runReader(expectedExpanded: false)
+    }
+
+    /// Select this method on an open iPhone Duo; rotation alone does not establish an expanded window.
+    @MainActor
+    func testExpandedSavedMemoryAndSummaryRemainReadableAtLargeText() throws {
+        try runReader(expectedExpanded: true)
+    }
+
+    @MainActor
+    private func runReader(expectedExpanded: Bool) throws {
+        let originalOrientation = XCUIDevice.shared.orientation
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         ManualHistoryUITestSupport.launch(app, largeText: true, observeAppearance: true, seed: "reading")
         var original: AppearanceUITestConditions.Snapshot?
         defer {
             if let original { try? AppearanceUITestConditions.restore(original, returningTo: app, testCase: self) }
             UITestConditions.terminateStandaloneApp(app)
+            XCUIDevice.shared.orientation = originalOrientation
         }
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self) { original = $0 }
+        let width = app.frame.width
+        if expectedExpanded {
+            XCTAssertGreaterThanOrEqual(width, 600, "Requires an open iPhone Duo with an expanded window")
+        } else {
+            XCTAssertLessThan(width, 600, "Requires the compact iPhone 18 Pro fixture window")
+        }
         try ManualHistoryUITestSupport.openMemory(app)
         try openMemory(app, id: "reading-short", expected: "Synthetic short memory.")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
@@ -19,6 +39,7 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         let body = UITestConditions.element(app, "saved-memory-verbatim")
         let metadata = app.staticTexts["저장 정보"]
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
+        assertReadingLane(app, body: body)
         XCTAssertTrue(body.label.contains("Synthetic memory passage 1."))
         XCTAssertTrue(body.label.contains("Synthetic memory passage 18."))
         FormUITestConditions.reveal(metadata, in: app, scroll: scroll)
@@ -36,6 +57,7 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(content))
         let prose = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic summary ending.")).firstMatch
         XCTAssertTrue(UITestConditions.exists(prose))
+        assertReadingLane(app, body: prose)
         XCTAssertTrue(prose.label.contains("Synthetic summary opening."))
         let origin = UITestConditions.element(app, "saved-generated-report-origin")
         let detailScroll = UITestConditions.element(app, "navigation-route-scroll")
@@ -49,6 +71,22 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertTrue(prose.label.contains("Synthetic summary ending."))
     }
 
+    /// Compare actual text bounds to the route's measured viewport and reading column, not the device envelope.
+    @MainActor
+    private func assertReadingLane(_ app: XCUIApplication, body: XCUIElement) {
+        let viewport = UITestConditions.element(app, "navigation-route-scroll").frame
+        let column = UITestConditions.element(app, "saved-memory-detail").frame
+        let text = body.frame
+        XCTAssertFalse(viewport.isEmpty)
+        XCTAssertFalse(column.isEmpty)
+        XCTAssertFalse(text.isEmpty)
+        XCTAssertLessThanOrEqual(column.width, 736.5)
+        XCTAssertGreaterThanOrEqual(column.minX, viewport.minX - 0.5)
+        XCTAssertLessThanOrEqual(column.maxX, viewport.maxX + 0.5)
+        XCTAssertGreaterThanOrEqual(text.minX, column.minX + 19.5)
+        XCTAssertLessThanOrEqual(text.maxX, column.maxX - 19.5)
+    }
+
     @MainActor
     private func openMemory(_ app: XCUIApplication, id: String, expected: String) throws {
         let entry = app.buttons["saved-memory-entry-\(id)"]
@@ -58,5 +96,6 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         let body = UITestConditions.element(app, "saved-memory-verbatim")
         XCTAssertTrue(UITestConditions.exists(body))
         XCTAssertTrue(body.label.contains(expected))
+        assertReadingLane(app, body: body)
     }
 }

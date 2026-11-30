@@ -51,7 +51,7 @@ export const duoTests = [
   'OrotUITests/RecordingExportUITests/testActualAudioShareDismissalCleansTemporaryFilesAndPreservesSource',
   'OrotUITests/RecordsHubUITests/testRecordsLaneSurvivesOrientationAndAppearanceChangesAtDefaultAndLargeText',
   'OrotUITests/RecordsHubUITests/testHealthRecordTypeAndPeriodSurviveOrientationChanges',
-  'OrotUITests/RecordsReadingUITests/testSavedMemoryAndSummaryRemainReadableAtLargeText',
+  'OrotUITests/RecordsReadingUITests/testExpandedSavedMemoryAndSummaryRemainReadableAtLargeText',
   'OrotUITests/HealthImportDuoUITests/testHealthRecordsLibraryOpensHealthDataSettings',
   'OrotUITests/HealthImportDuoUITests/testSyntheticHealthLibraryAndDetailKeepContentBoundariesAtBothTextSizes',
   'OrotUITests/HealthImportDuoUITests/testHealthDataSettingsReflowKeepsSelectionAndPermissionDisclosure',
