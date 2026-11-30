@@ -1,3 +1,4 @@
+import { withNextAppointmentView } from './nextAppointmentView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import {
   conversationTypedReadContribution,
@@ -67,10 +68,27 @@ export function createConversationToolBundle(input: {
     : input.publicSearchSucceeded || !external.some(tool => tool.initialLookup)
       ? external
       : [];
+  const preparationOwner = input.preparationOwner;
   const tools = [
     ...observeLocalSearchFailures(
       input.researchInputs.wrap([
-        ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag'),
+        ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag').map(
+          tool =>
+            preparationOwner &&
+            input.observer?.inputOrigin === 'composer' &&
+            !input.observer.expectedVoiceSelection &&
+            !input.observer.photoInput
+              ? withNextAppointmentView(
+                  tool,
+                  input.data,
+                  input.registry,
+                  preparationOwner,
+                  () =>
+                    input.observer?.expectedConversationModel?.isCurrent?.() !==
+                    false,
+                )
+              : tool,
+        ),
         ...generated.tools,
         ...(typed ? [typed.tool] : []),
         ...(!input.literatureOnly &&

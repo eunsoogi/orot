@@ -1,3 +1,4 @@
+import { createProtectedNextAppointmentSource } from './conversationNextAppointment';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { createConversationLocalAccess } from './conversationLocalAccess';
 import { registerConversationReadOperation } from './conversationReadOperation';
@@ -26,6 +27,9 @@ import type { createResearchArtifactDiscovery } from './researchArtifactDiscover
 export type { StaleEvidenceArtifact } from './transcriptInvalidations';
 
 export interface AiFeatureLocalData extends LocalEvidenceData {
+  readonly nextAppointmentSource?: ReturnType<
+    typeof createProtectedNextAppointmentSource
+  >;
   /** Lend currentness only for the existing staged Live health source read. */
   readonly borrowLiveHealthProof?: ReturnType<
     typeof createLiveHealthProofLease
@@ -117,7 +121,9 @@ async function openDefault(): Promise<AiFeatureLocalData> {
       registry,
     });
   };
+  const current = () => isCurrentLocalAgentMemoryDatabase(database);
   const data: AiFeatureLocalData = {
+    nextAppointmentSource: createProtectedNextAppointmentSource(current),
     borrowLiveHealthProof: createLiveHealthProofLease(
       database,
       isCurrentLocalAgentMemoryDatabase,
