@@ -101,3 +101,36 @@ test('removes only decorative top padding for a safely reserved top indicator', 
   });
   expect(screen.getAllByTestId('transcript')).toHaveLength(1);
 });
+
+test.each([320, 720])(
+  'keeps a passive reply after the profile and outside the scroll reservation at width %s',
+  async width => {
+    const content = (reply?: React.ReactNode) => (
+      <View style={{ width }}>
+        <FloatingAssistantSurface session={session} reply={reply}>
+          <Transcript />
+        </FloatingAssistantSurface>
+      </View>
+    );
+    const app = await render(content());
+    const overlay = screen.getByTestId('assistant-floating-overlay');
+    await fireEvent(overlay, 'layout', {
+      nativeEvent: { layout: { height: 68 } },
+    });
+    const transcript = screen.getByTestId('transcript');
+    await app.rerender(content(<Text>Synthetic reply</Text>));
+    const accessory = screen.getByTestId('assistant-floating-reply-accessory');
+    expect(overlay).toContainElement(accessory);
+    expect(accessory).toHaveStyle({
+      position: 'absolute',
+      top: '100%',
+      left: 16,
+      right: 16,
+    });
+    expect(accessory.props.pointerEvents).toBe('none');
+    expect(accessory).toContainElement(screen.getByText('Synthetic reply'));
+    expect(transcript).toHaveStyle({ paddingTop: 68 });
+    expect(transcript).not.toContainElement(accessory);
+    expect(screen.getByTestId('transcript')).toBe(transcript);
+  },
+);

@@ -81,13 +81,3 @@ export function ConversationOverviewWorkspace({
 const ignoreDashboardLeaveRegistration = () => () => {};
 
 const styles = StyleSheet.create({ host: { flex: 1, minHeight: 0 } });
-
-/** Reuse the selected-provider control in the dashboard's single scroll content. */
-export function overviewWithProvider(body: ReactNode, provider: ReactNode) {
-  return !body ? undefined : (
-    <>
-      {provider}
-      {body}
-    </>
-  );
-}

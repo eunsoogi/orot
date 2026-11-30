@@ -1,3 +1,7 @@
+import {
+  overviewStepLocator,
+  restoreOverviewStepEvidence,
+} from './overviewStepRetainedEvidence';
 import type { EvidenceReference, EvidenceItem } from '@orot/agent-runtime';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
@@ -35,6 +39,7 @@ export async function restoreRetainedSources(
   data: AiFeatureLocalData,
   review: 'project' | 'omit' = 'project',
   initial?: ReadonlyMap<SavedSummarySource, EvidenceSourceReadResult>,
+  ownerSignal?: AbortSignal,
 ) {
   const mapping = new Map<string, EvidenceReference>();
   let sourceChanged = false;
@@ -112,6 +117,23 @@ export async function restoreRetainedSources(
     }
     if (source.reference.sourceKind === 'external_medical') {
       mapping.set(stableJson(source.reference), reference);
+      continue;
+    }
+    if (overviewStepLocator(reference.locator)) {
+      const restored = ownerSignal
+        ? await restoreOverviewStepEvidence(source, registry, data, ownerSignal)
+        : undefined;
+      sourceChanged ||= !restored;
+      const mapped =
+        restored ??
+        registry.add({
+          reference,
+          content: '',
+          validate: async () => false,
+          readSource: async () => ({ status: 'unavailable' }),
+        });
+      if (review === 'project' && restored) reviewEvidence.push(restored);
+      mapping.set(stableJson(source.reference), referenceOnly(mapped));
       continue;
     }
     const readSource = async (

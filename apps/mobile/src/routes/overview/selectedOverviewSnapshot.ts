@@ -7,24 +7,31 @@ import { projectOverviewMetricSnapshot } from './metricLoader';
 import { readOverviewMetricSnapshot } from './metricReadCancellation';
 import {
   loadOverviewMetricSelectionProof,
+  loadStoredOverviewWidgetSelection,
   type OverviewMetricChoice,
+  type OverviewWidgetChoice,
   snapshotOverviewMetricSelection,
 } from './metricSelection';
 
 export type SelectedOverviewSnapshot = {
   selection: OverviewMetricChoice[];
+  widgets?: OverviewWidgetChoice[];
   workoutChoiceWitness?: string | null;
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
 };
 
-export async function readOverviewPreferenceProof(tx: SqlExecutor) {
+function overviewPreferenceRepository(tx: SqlExecutor) {
   const preferences = createRecordRepository({
     execute: tx.execute,
     async transaction() {
       throw new Error('Overview preference snapshot is read-only.');
     },
   });
-  return loadOverviewMetricSelectionProof(preferences);
+  return preferences;
+}
+
+export function readOverviewPreferenceProof(tx: SqlExecutor) {
+  return loadOverviewMetricSelectionProof(overviewPreferenceRepository(tx));
 }
 
 /** Selection and chart values must describe the same guarded snapshot. */
@@ -32,9 +39,16 @@ export async function readSelectedOverviewProjection(
   tx: SqlExecutor,
   now: Date,
 ): Promise<SelectedOverviewSnapshot> {
-  const { selection, witness } = await readOverviewPreferenceProof(tx);
+  const preferences = overviewPreferenceRepository(tx);
+  const { selection, witness } =
+    await loadOverviewMetricSelectionProof(preferences);
+  const widgets = await loadStoredOverviewWidgetSelection(
+    preferences,
+    selection,
+  );
   return {
     selection,
+    ...(widgets ? { widgets } : {}),
     workoutChoiceWitness: witness,
     chart: await projectOverviewMetricSnapshot(
       tx,

@@ -27,6 +27,7 @@ export function useOverviewMetrics() {
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
+    widgets,
     setSelection,
     metrics,
     quantityTruncated,
@@ -229,6 +230,7 @@ export function useOverviewMetrics() {
   );
   return {
     selection,
+    ...(widgets ? { widgets } : {}),
     metrics,
     quantityTruncated,
     state,
