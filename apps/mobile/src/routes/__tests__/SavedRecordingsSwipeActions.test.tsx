@@ -91,10 +91,6 @@ async function mount() {
         act(() => {
           handler.onPanResponderRelease?.(event, swipe);
         }),
-      cancel: () =>
-        act(() => {
-          handler.onPanResponderTerminate?.(event, swipe);
-        }),
     };
   };
   const reveal = async () => {
@@ -239,9 +235,10 @@ test('paints tiles progressively in a physical left drag without exposing action
   expect(screen.queryByTestId(shareId)).toBeNull();
   await fireEvent.press(screen.getByTestId(`recording-delete-${id}`, hidden));
   expect(alert).not.toHaveBeenCalled();
-  await close.cancel();
-  expect(card()).toHaveStyle({ borderRadius: 20 });
-  expect(screen.getByTestId(shareId)).toBeVisible();
+  await close.release();
+  await act(() => jest.advanceTimersByTime(1_000));
+  expect(card()).toHaveStyle({ borderRadius: 0 });
+  expect(screen.queryByTestId(shareId)).toBeNull();
   expect(share).not.toHaveBeenCalled();
   expect(alert).not.toHaveBeenCalled();
   expect(service.deleteRecording).not.toHaveBeenCalled();
