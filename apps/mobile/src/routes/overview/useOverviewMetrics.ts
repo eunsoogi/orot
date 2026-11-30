@@ -3,7 +3,6 @@ import {
   loadOverviewCompatibilityProjection,
   settleOverviewRead,
   useOverviewPresentationInvalidators,
-  observeOverviewCoveredDeparture,
   overviewTabPublicationGate,
   useOverviewPendingTabRead,
   useOverviewReadRefs,
@@ -102,11 +101,6 @@ export function useOverviewMetrics() {
     pendingRead.current = true;
     let withheld = false;
     const controller = (activeRead.current = new AbortController());
-    const releaseCovered = observeOverviewCoveredDeparture(
-      visible,
-      controller,
-      retry,
-    );
 
     const selectionReadGeneration = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
@@ -169,7 +163,7 @@ export function useOverviewMetrics() {
           return await finish();
         if (result === 'discarded' || discardRetries > 0)
           return retries.discard(discardRetries);
-        if (!current()) return;
+        if (!mayPublish()) return;
         publish(
           await loadOverviewCompatibilityProjection(
             storage.openLocalAgentMemoryDatabase,
@@ -205,7 +199,6 @@ export function useOverviewMetrics() {
     Promise.resolve().then(() => load(resumeAttempt));
     return () => {
       active = false;
-      releaseCovered();
       pendingRead.current = false;
       retries.cancel();
       controller.abort();

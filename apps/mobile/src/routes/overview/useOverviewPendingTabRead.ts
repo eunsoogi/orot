@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
-import { overviewMetricWindow } from './metricLoader';
+import { overviewMetricWindow } from './overviewMetricWindow';
 import type { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import {
   subscribeLocalDataClear,
@@ -26,22 +26,6 @@ export function useOverviewPendingTabRead() {
     pendingRead,
     readOwner: routeFocused && (focused || pendingRead.current),
   };
-}
-
-/** The visible owner retains its established foreground protocol. A covered
- * worker has no presentation recovery; on a real phase change just retire it. */
-export function observeOverviewCoveredDeparture(
-  visible: RefObject<boolean>,
-  controller: AbortController,
-  retry: () => void,
-) {
-  const observation = AppState.addEventListener('change', phase => {
-    if (visible.current || phase === 'active' || controller.signal.aborted)
-      return;
-    controller.abort();
-    retry();
-  });
-  return () => observation.remove();
 }
 
 /** The existing retries remain scoped to their exact read and foreground phase. */
@@ -175,4 +159,16 @@ export function overviewTabPublicationGate(
     }
     return true;
   };
+}
+
+/** A covered worker ends on phase loss without running visible recovery. */
+export function retireCoveredOverviewRead(
+  phase: string,
+  controller: AbortController | undefined,
+  retry: () => void,
+) {
+  if (phase !== 'active' && controller && !controller.signal.aborted) {
+    controller.abort();
+    retry();
+  }
 }

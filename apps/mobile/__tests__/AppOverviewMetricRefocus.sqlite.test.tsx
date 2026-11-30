@@ -10,7 +10,7 @@ import App from '../App';
 import {
   first,
   fixture,
-} from '../src/storage/__tests__/overviewRefocusSqliteFixture';
+} from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHeartWorkout';
 import { notifyLocalSourceDeleted } from '../src/storage/localDataClearEvents';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
