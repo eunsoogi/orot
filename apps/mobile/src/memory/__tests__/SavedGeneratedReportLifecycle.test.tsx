@@ -124,7 +124,11 @@ test('opens an authorized summary as a full reader and removes it on source dele
   });
   const summary = screen.getByTestId('health-summary-card');
   expect(summary).not.toHaveStyle({ borderRadius: 16 });
-  expect(within(summary).getByText(prose).props.numberOfLines).toBeUndefined();
+  const body = within(summary).getByTestId(
+    'saved-health-summary-section-0-body',
+  );
+  expect(body).toHaveTextContent(prose);
+  expect(body.props.numberOfLines).toBeUndefined();
   expect(within(summary).getByText('Synthetic coverage caveat')).toBeTruthy();
   expect(within(summary).getByText('Synthetic missing detail')).toBeTruthy();
   expect(within(summary).getByTestId('health-summary-incomplete')).toBeTruthy();

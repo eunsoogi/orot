@@ -4,6 +4,7 @@ import {
   settingsPageStyles,
 } from '../layout/settingsPagePresentation';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
 import type { HealthKitAutoSyncNotice } from '../healthkit/autoSyncSettings';
@@ -30,6 +31,7 @@ export function HealthDataIntegrationScreen({
   onToggle,
   saving,
   selected,
+  testScrollContent,
 }: {
   readonly loadFailed: boolean;
   readonly loaded: boolean;
@@ -39,6 +41,8 @@ export function HealthDataIntegrationScreen({
   readonly onToggle: (feature: HealthKitAutoSyncFeature) => void;
   readonly saving: boolean;
   readonly selected: ReadonlySet<HealthKitAutoSyncFeature>;
+  /** Optional synthetic content for an explicitly selected test entry. */
+  readonly testScrollContent?: ReactNode;
 }) {
   const inset = settingsPageInsets(
     useNavigationContentInset(),
@@ -75,6 +79,7 @@ export function HealthDataIntegrationScreen({
         onToggle={onToggle}
         selected={selected}
       />
+      {testScrollContent}
       <Text style={styles.note}>{t('settings.healthData.localOnly')}</Text>
       {loadFailed ? (
         <View style={styles.errorGroup}>

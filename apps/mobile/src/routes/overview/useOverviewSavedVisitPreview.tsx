@@ -138,12 +138,8 @@ export function useOverviewSavedVisitPreview({
     !samePreparedVisit(appointment, published.appointment)
   )
     return undefined;
-  if (
-    published.saved &&
-    !published.saved.questions.length &&
-    !published.saved.restorationNotice
-  )
-    return undefined;
+  // Overview suppresses restoration metadata, so a notice alone has no visible body.
+  if (published.saved && !published.saved.questions.length) return undefined;
   return (
     <View style={styles.content} testID="overview-saved-visit-questions">
       {published.saved ? (
