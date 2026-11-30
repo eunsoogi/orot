@@ -3,15 +3,23 @@ import type { SqlDatabase, SqlResult } from '@orot/storage';
 import {
   withOwnedMemoryDelete,
   manualHistoryMemoryDelete,
+  protectedSqlRead,
   type GuardedMutationBoundary,
 } from './guardedMutationBoundary';
-import type { ProtectedReadEpoch } from './protectedReadLease';
+import {
+  drainPhysicalReaders,
+  type ProtectedReadEpoch,
+} from './protectedReadLease';
 import {
   commitScopedHealthKitMetadata,
   type ScopedHealthKitCommitFailure,
 } from './scopedHealthKitCommit';
 
-export type GuardedTransactionScope = { dirty: boolean; foreign?: true };
+export type GuardedTransactionScope = {
+  dirty: boolean;
+  foreign?: true;
+  beforeWrite?: () => void | Promise<void>;
+};
 type Dependencies = {
   native: SqlDatabase;
   epoch: ProtectedReadEpoch;
@@ -24,7 +32,11 @@ type Dependencies = {
     metadataOnly?: boolean,
     owner?: GuardedTransactionScope,
   ): R;
-  query<R>(sql: string, call: () => R, owner?: GuardedTransactionScope): R;
+  query(
+    sql: string,
+    call: () => Promise<SqlResult>,
+    owner?: GuardedTransactionScope,
+  ): Promise<SqlResult>;
   deleteTrace?: GuardedMutationBoundary | undefined;
 };
 
@@ -56,13 +68,22 @@ export function createGuardedRecordTransaction({
     let accepting = true;
     const pending = new Set<Promise<SqlResult>>();
     let unsupported = false;
-    const exact = () =>
+    const exactOwner = () =>
       stockCurrent?.() === true &&
       open.has(scope) &&
       !scope.foreign &&
       !epoch.detached &&
-      !epoch.unsettledFailure &&
-      pending.size === 0;
+      !epoch.unsettledFailure;
+    const exact = () => exactOwner() && pending.size === 0;
+    if (stockCurrent)
+      scope.beforeWrite = () => {
+        const check = (drained: boolean) => {
+          if (!drained || !exactOwner() || !accepting)
+            throw new Error('HealthKit writer changed before dispatch.');
+        };
+        const readers = drainPhysicalReaders(epoch);
+        return readers ? readers.then(check) : check(true);
+      };
     try {
       await native.transaction(async tx => {
         open.add(scope);
@@ -158,5 +179,22 @@ export function createGuardedRecordTransaction({
       if (scope.dirty) epoch.dirtyTransactions--;
       notify();
     }
+  };
+}
+
+export function createGuardedSqlQuery(
+  track: Dependencies['track'],
+): Dependencies['query'] {
+  return (sql, call, owner) => {
+    if (protectedSqlRead(sql)) return call();
+    return track(
+      () => {
+        const ready = owner?.beforeWrite?.();
+        return ready ? ready.then(call) : call();
+      },
+      undefined,
+      false,
+      owner,
+    );
   };
 }
