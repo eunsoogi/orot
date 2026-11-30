@@ -21,6 +21,10 @@
                   let owner = descendants(window).first(where: { $0.accessibilityIdentifier == "health-data-scroll" }),
                   let scroll = (descendants(owner).compactMap { $0 as? UIScrollView }.first ?? owner as? UIScrollView)
             else { throw NSError(domain: "HealthScrollCapture", code: 1) }
+            // Bounce is not overflow: refuse to arm unless this actual owner can scroll.
+            guard scroll.isScrollEnabled, scroll.contentSize.height > scroll.bounds.height + 1 else {
+                throw NSError(domain: "HealthScrollCapture", code: 3)
+            }
             let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("health-scroll-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             self.window = window; self.scroll = scroll; self.directory = directory; records = []
