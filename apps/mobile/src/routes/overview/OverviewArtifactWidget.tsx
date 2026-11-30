@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
-import { OverviewWidgetHeading } from './OverviewWidgetHeading';
+import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
@@ -52,28 +52,20 @@ export type OverviewArtifactWidgetProps = {
 
 const roles = {
   'visit-questions': {
-    title: 'overview.artifact.visitTitle',
     create: 'overview.artifact.visitCreate',
     empty: 'overview.artifact.visitEmpty',
-    symbol: 'checklist',
   },
   'daily-report': {
-    title: 'overview.artifact.dailyTitle',
     create: 'overview.artifact.dailyCreate',
     empty: 'overview.artifact.dailyEmpty',
-    symbol: 'calendar',
   },
   possibilities: {
-    title: 'overview.artifact.possibilityTitle',
     create: 'overview.artifact.possibilityCreate',
     empty: 'overview.artifact.possibilityEmpty',
-    symbol: 'doc.text.magnifyingglass',
   },
   'health-summary': {
-    title: 'ragConversation.conversation.healthSummary.title',
     create: 'overview.artifact.summaryCreate',
     empty: 'overview.artifact.summaryEmpty',
-    symbol: 'heart.text.square',
   },
 } as const;
 
@@ -114,12 +106,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const loading = state.status === 'loading';
   return (
     <View style={contained ? styles.contained : styles.widget} testID={testID}>
-      <OverviewWidgetHeading
-        heading
-        title={t(role.title)}
-        symbol={role.symbol}
-        testID={`${testID}-heading`}
-      />
+      <OverviewArtifactHeading intent={intent} />
       {state.status === 'settled' ? (
         <View style={styles.body} testID={`${testID}-body`}>
           {renderArtifact(props, testID)}
