@@ -96,7 +96,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
     /// Keeps the native keyboard, accessibility text size, scroll and save path under XCTest.
     @MainActor
     func testLargeTextKeepsTranscriptSaveReachableWithKeyboardVisible() throws {
-        try inspect(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], suffix: "xxxl", dark: true, liveTheme: false, editTranscript: true)
+        try inspect(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], suffix: "xxxl", dark: true, liveTheme: false, editTranscript: true, allowTallRow: true)
     }
 
     @MainActor
@@ -160,7 +160,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func inspect(extra: [String], suffix: String, dark: Bool, liveTheme: Bool, editTranscript: Bool) throws {
+    private func inspect(extra: [String], suffix: String, dark: Bool, liveTheme: Bool, editTranscript: Bool, allowTallRow: Bool = false) throws {
         let app = XCUIApplication()
         RecordingFixtureUITestConditions.launch(app, extra: extra + AppearanceUITestConditions.observationArguments)
         var appearance: AppearanceUITestConditions.Snapshot?
@@ -173,7 +173,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             app.terminate()
         }
         _ = try AppearanceUITestConditions.select(dark, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
-        let row = try RecordingFixtureUITestConditions.select(app, testCase: self)
+        let row = try RecordingFixtureUITestConditions.select(app, testCase: self, allowTallRow: allowTallRow)
         XCTAssertTrue(row.label.contains("Synthetic transcription test recording"))
         XCTAssertTrue(app.staticTexts["전사 전"].exists)
         XCTAssertTrue(app.staticTexts["00:02"].exists)
