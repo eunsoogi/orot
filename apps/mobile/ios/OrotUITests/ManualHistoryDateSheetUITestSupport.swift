@@ -17,6 +17,7 @@ enum ManualHistorySwipeUITestSupport {
         XCTAssertTrue(row.isHittable)
         let table = app.tables.containing(.button, identifier: row.identifier).firstMatch
         XCTAssertTrue(table.exists && table.frame.insetBy(dx: -1, dy: -1).contains(row.frame), app.debugDescription)
+        let initialRowTop = row.frame.minY
         // The detail screen has its own Remove button with the same spoken name.
         let delete = app.buttons.matching(NSPredicate(
             format: "label == %@ AND identifier != %@", "기록 삭제", "manual-history-delete",
@@ -24,6 +25,8 @@ enum ManualHistorySwipeUITestSupport {
         let verifyList = {
             XCTAssertTrue(UITestConditions.element(app, "saved-memory-browser").exists, app.debugDescription)
             XCTAssertFalse(UITestConditions.element(app, "saved-memory-detail").exists, app.debugDescription)
+            XCTAssertTrue(row.exists, app.debugDescription)
+            XCTAssertEqual(row.frame.minY, initialRowTop, accuracy: 1, "A horizontal swipe must keep the row at its original vertical position.")
         }
         revealAndReverse(row, action: delete, in: app, afterDrag: verifyList)
         XCTAssertFalse(app.alerts.firstMatch.exists)

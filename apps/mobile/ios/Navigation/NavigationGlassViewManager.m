@@ -14,6 +14,7 @@
 @property(nonatomic, copy) NSArray<NSDictionary *> *materialActions;
 @property(nonatomic) BOOL materialDisabled;
 @property(nonatomic) BOOL materialRevealed;
+@property(nonatomic) BOOL materialSwipeActive;
 @property(nonatomic, copy) RCTDirectEventBlock onMaterialSwipeAction;
 @property(nonatomic, copy) RCTDirectEventBlock onMaterialSwipeReveal;
 @end
@@ -27,10 +28,7 @@
         _table.scrollEnabled = NO;
         _table.separatorStyle = UITableViewCellSeparatorStyleNone;
         _table.backgroundColor = UIColor.clearColor;
-        _table.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         _table.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
-        _table.directionalLayoutMargins = NSDirectionalEdgeInsetsZero;
-        _table.sectionHeaderTopPadding = 0;
         OrotUseMeasuredMaterialSwipeRow(_table);
         _cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
                                        reuseIdentifier:nil];
@@ -52,7 +50,7 @@
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    OrotLayoutMaterialSwipeTable(self.table, self.bounds);
+    OrotLayoutMaterialSwipeTable(self.table, self.bounds, self.materialSwipeActive);
 }
 
 - (void)setMaterialDisabled:(BOOL)materialDisabled {
@@ -68,11 +66,14 @@
 }
 
 - (void)tableView:(UITableView *)tableView willBeginEditingRowAtIndexPath:(NSIndexPath *)indexPath {
+    self.materialSwipeActive = YES;
     if (self.onMaterialSwipeReveal)
         self.onMaterialSwipeReveal(@{@"revealed" : @YES});
 }
 
 - (void)tableView:(UITableView *)tableView didEndEditingRowAtIndexPath:(NSIndexPath *)indexPath {
+    self.materialSwipeActive = NO;
+    [self setNeedsLayout];
     if (self.onMaterialSwipeReveal)
         self.onMaterialSwipeReveal(@{@"revealed" : @NO});
 }
