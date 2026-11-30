@@ -17,6 +17,7 @@ import { prepareConversationVisitRetention } from './prepareConversationVisitRet
 import { RetainedSourceInvalidError } from './retainedSourceError';
 import { t } from '../../i18n';
 import { providerFailureKind } from '../../ragConversation/outcome';
+import { stableEvidenceReference } from './stableEvidenceReference';
 
 /** Retain visit references while exposing reason-coded saved-question recovery to conversation surfaces. */
 export function createConversationVisitTurn(deps: {
@@ -157,6 +158,36 @@ export function createConversationVisitTurn(deps: {
         input.observer.onRetentionFailure?.(writing ? undefined : prepare);
       }
     }
+    // Restored citations use registry aliases; the new workflow's validator
+    // knows only the references from its own evidence preparation. Preserve
+    // both proofs rather than rejecting all new candidates with a saved row.
+    const restored = new Set<string>();
+    const generated = new Set<string>();
+    for (const { origin, question } of result.review.items) {
+      const target = origin === 'saved' ? restored : generated;
+      for (const citation of question.citations)
+        target.add(stableEvidenceReference(citation));
+      for (const citation of question.generatedArtifactContext ?? [])
+        target.add(stableEvidenceReference(citation));
+    }
+    const validateSource: typeof result.generation.validateSource = async (
+      reference,
+      signal,
+    ) => {
+      if (signal.aborted) return false;
+      const key = stableEvidenceReference(reference);
+      if (!restored.has(key))
+        return result.generation.validateSource(reference, signal);
+      if (
+        !(await deps.registry.revalidateEvidence([reference], signal)) ||
+        signal.aborted
+      )
+        return false;
+      return (
+        !generated.has(key) ||
+        result.generation.validateSource(reference, signal)
+      );
+    };
     return {
       status: 'answer',
       answer,
@@ -164,7 +195,7 @@ export function createConversationVisitTurn(deps: {
       visitQuestions: {
         appointment: result.appointment,
         review: result.review,
-        validateSource: result.generation.validateSource,
+        validateSource,
         restorationNotice: result.restorationNotice,
         restorationWarning: result.restorationWarning,
       },
