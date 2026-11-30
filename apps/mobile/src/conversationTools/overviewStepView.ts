@@ -1,4 +1,8 @@
 import {
+  overviewSleepEpisodeContent,
+  registerOverviewSleepEpisodeEvidence,
+} from '../aiFeatures/integration/overviewSleepEpisodeEvidence';
+import {
   overviewBodyMassContent,
   registerOverviewBodyMassEvidence,
 } from '../aiFeatures/integration/overviewBodyMassEvidence';
@@ -16,6 +20,7 @@ import type { ConversationToolPreparationOwner } from './conversationTypedReadCo
 const view = 'overview_steps';
 const comparisonView = 'overview_steps_comparison';
 const bodyView = 'overview_body_mass';
+const sleepView = 'overview_sleep_episode';
 
 export function withOverviewStepView(
   base: EvidenceSearchTool,
@@ -27,6 +32,7 @@ export function withOverviewStepView(
   const source = data.readOverviewStepSource;
   const comparison = data.readOverviewStepChangeSource;
   const bodyMass = data.readOverviewBodyMassSource;
+  const sleep = data.readOverviewSleepEpisodeSource;
   const { properties } = base.inputSchema;
   if (
     base.id !== 'local-personal-records' ||
@@ -54,7 +60,8 @@ export function withOverviewStepView(
       !('view' in value) ||
       (value.view !== view &&
         !(comparison && value.view === comparisonView) &&
-        !(bodyMass && value.view === bodyView))
+        !(bodyMass && value.view === bodyView) &&
+        !(sleep && value.view === sleepView))
     )
       return base.parseInput(value);
     if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
@@ -71,6 +78,9 @@ export function withOverviewStepView(
       ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
       (comparison
         ? ' Use view=overview_steps_comparison for the selected Steps Recent Changes row: two complete weeks of recorded-day averages, not arbitrary periods.'
+        : '') +
+      (sleep
+        ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
         : ''),
     inputSchema: {
       ...base.inputSchema,
@@ -83,6 +93,7 @@ export function withOverviewStepView(
             view,
             ...(comparison ? [comparisonView] : []),
             ...(bodyMass ? [bodyView] : []),
+            ...(sleep ? [sleepView] : []),
           ],
         },
       },
@@ -91,7 +102,13 @@ export function withOverviewStepView(
     async search(request) {
       const comparing = request.input.view === comparisonView;
       const readingBodyMass = request.input.view === bodyView;
-      if (!comparing && !readingBodyMass && request.input.view !== view)
+      const readingSleep = request.input.view === sleepView;
+      if (
+        !comparing &&
+        !readingBodyMass &&
+        !readingSleep &&
+        request.input.view !== view
+      )
         return base.search(request);
       const current = () =>
         !request.signal.aborted &&
@@ -111,7 +128,9 @@ export function withOverviewStepView(
                     ? 'overview_steps_comparison_unavailable'
                     : readingBodyMass
                       ? 'overview_body_mass_unavailable'
-                      : 'overview_steps_unavailable',
+                      : readingSleep
+                        ? 'overview_sleep_episode_unavailable'
+                        : 'overview_steps_unavailable',
                 ],
             truncated: false,
             resultLimit: request.resultLimit,
@@ -132,6 +151,15 @@ export function withOverviewStepView(
         request.maxPayloadBytes < 2048
       )
         return batch([]);
+      if (readingSleep) {
+        const result = await sleep?.(request.signal, current);
+        return result &&
+          current() &&
+          jsonByteLength(overviewSleepEpisodeContent(result)) <=
+            request.maxPayloadBytes - 1024
+          ? batch([registerOverviewSleepEpisodeEvidence(registry, result)])
+          : batch([]);
+      }
       if (readingBodyMass) {
         const result = await bodyMass?.(request.signal, current);
         return result &&
