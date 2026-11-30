@@ -42,6 +42,7 @@ export const iosFixtureGroups = Object.freeze({
     'CalendarSelectionUITests',
     'ScheduleCalendarUITests',
     'ManualHistoryUITests',
+    'RecordsReadingUITests',
     'MedicalDocumentImportJourneyUITests',
     'MedicalDocumentPhotoJourneyUITests',
     'MedicalDocumentPickerRecoveryUITests',

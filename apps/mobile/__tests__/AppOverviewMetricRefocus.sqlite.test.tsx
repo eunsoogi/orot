@@ -116,6 +116,7 @@ test.each(['deleted', 'workout-restarts'] as const)(
 
 test.each([
   'ordinary',
+  'settles-while-covered',
   'locked',
   'deleted',
   'nested-route',
@@ -124,7 +125,8 @@ test.each([
 ] as const)('an already-running chart on covered root: %s', async mode => {
   const f = await fixture();
   const finish = f.holdChart();
-  mockReader = f.read;
+  const settled = Promise.withResolvers<void>();
+  mockReader = (...args) => f.read(...args).finally(() => settled.resolve());
   const workouts = jest.mocked(readOverviewHeartWorkout);
   workouts.mockClear();
   const appointments = createAppointmentStore();
@@ -181,6 +183,19 @@ test.each([
       jest.setSystemTime(next);
     }
     changedZone = mode === 'zone';
+    if (mode === 'settles-while-covered') {
+      // Finish the SQLite read before revealing Overview. Its ordinary result
+      // must not escape the covered route or trigger a read while hidden.
+      await act(async () => {
+        finish();
+        await settled.promise;
+      });
+      expect(f.queries.filter(chartQuery)).toHaveLength(1);
+      expect(workouts).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByLabelText(/72/u, { includeHiddenElements: true }),
+      ).toBeNull();
+    }
     await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     await screen.findByTestId('overview-health-sections');
     if (mode === 'deleted') {
@@ -193,8 +208,10 @@ test.each([
       expect(f.queries.filter(chartQuery).length).toBe(2);
       return;
     }
-    expect(workouts).toHaveBeenCalledTimes(1);
-    await act(async () => finish());
+    if (mode !== 'settles-while-covered') {
+      expect(workouts).toHaveBeenCalledTimes(1);
+      await act(async () => finish());
+    }
     if (mode === 'midnight' || mode === 'zone') {
       await waitFor(() => expect(workouts).toHaveBeenCalledTimes(2));
       expect(producer.signal.aborted).toBe(true);
@@ -216,7 +233,9 @@ test.each([
         ),
       ).toBeVisible(),
     );
-    expect(f.queries.filter(chartQuery).length).toBe(1);
+    expect(f.queries.filter(chartQuery)).toHaveLength(
+      mode === 'settles-while-covered' ? 2 : 1,
+    );
   } finally {
     await act(async () => finish());
     await view.unmount();

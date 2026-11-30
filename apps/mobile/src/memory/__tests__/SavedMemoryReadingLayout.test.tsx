@@ -41,9 +41,9 @@ test.each([
     // The reader intentionally does not accept a supplied historical row;
     // its separate SQLite suite opens it through real selected-detail ownership.
     await render(<SavedMemoryContent memory={memory} />);
-    expect(screen.getByRole('header')).toHaveTextContent(
-      t('savedMemory.metadataTitle'),
-    );
+    const heading = screen.getByRole('header');
+    expect(heading).toHaveTextContent(t('savedMemory.metadataTitle'));
+    expect(screen.getByTestId('saved-memory-metadata-heading')).toBe(heading);
     const body = screen.getByTestId('saved-memory-verbatim');
     expect(body.props.children).toBe(memory.text);
     expect(body.props.selectable).toBe(false);
@@ -61,7 +61,9 @@ test.each([
     expect(
       metadata.getByText(t('savedMemory.reviewedInteraction')),
     ).toBeVisible();
-    expect(metadata.getByText(t('savedMemory.confirmed'))).toBeVisible();
+    expect(
+      metadata.getByTestId('saved-memory-metadata-review'),
+    ).toHaveTextContent(t('savedMemory.confirmed'));
     expect(
       metadata.getByText(
         t('savedMemory.savedAt', {

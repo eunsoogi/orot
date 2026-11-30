@@ -91,3 +91,53 @@ test('large Dynamic Type separates the reading viewport from the same live dock'
     Dimensions.set({ window: original });
   }
 });
+
+test('expanded Overview reserves the measured home edge once, below its last widget', async () => {
+  const initialWindow = Dimensions.get('window');
+  await act(async () =>
+    Dimensions.set({ window: { ...initialWindow, fontScale: 1 } }),
+  );
+
+  await render(
+    <NavigationOcclusionContext.Provider
+      value={{
+        placement: 'right',
+        systemInsets: { top: 0, right: 0, bottom: 34, left: 0 },
+        viewportInsets: { top: 0, right: 84, bottom: 0, left: 0 },
+        scrollContentInsets: { top: 0, right: 0, bottom: 44, left: 0 },
+        contentBottomSafeInset: 20,
+      }}
+    >
+      <OverviewConversationSurface
+        session={session}
+        composer={
+          <ConversationComposer
+            value=""
+            busy={false}
+            onChangeText={jest.fn()}
+            onSend={jest.fn()}
+            onCancel={jest.fn()}
+          />
+        }
+      >
+        <Text testID="last-widget">Synthetic final Overview widget</Text>
+      </OverviewConversationSurface>
+    </NavigationOcclusionContext.Provider>,
+  );
+  const frame = screen.getByTestId('rag-conversation-composer');
+  const dock = screen.getByTestId('conversation-floating-composer-overlay');
+  const scroll = screen.getByTestId('navigation-route-scroll');
+  expect(frame).toHaveStyle({ paddingBottom: 20 });
+  // Until the overlay is measured, preserve the default shell fallback.
+  expect(scroll.props.contentContainerStyle).toEqual(
+    expect.arrayContaining([expect.objectContaining({ paddingBottom: 60 })]),
+  );
+  await fireEvent(dock, 'layout', { nativeEvent: { layout: { height: 88 } } });
+  expect(scroll.props.contentContainerStyle).toEqual(
+    expect.arrayContaining([expect.objectContaining({ paddingBottom: 8 })]),
+  );
+  expect(screen.getByTestId('overview-composer-end-clearance')).toHaveStyle({
+    height: 88,
+  });
+  expect(within(scroll).getByTestId('last-widget')).toBeVisible();
+});

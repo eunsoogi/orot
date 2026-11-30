@@ -21,7 +21,22 @@ function currentVisitCard(session?: ConversationSession) {
   const message = session?.messages
     .slice()
     .reverse()
-    .find(item => item.role === 'assistant');
+    // Plain replies can sit beside the live card without replacing its target.
+    // A newer template, interrupted result, or historical boundary ends that context.
+    .find(
+      item =>
+        item.role === 'assistant' &&
+        (item.visitQuestions ||
+          item.visitQuestionsUnavailable ||
+          item.healthSummary ||
+          item.dailyReport ||
+          item.committedPossibilityOriginal ||
+          item.directPhotoReply ||
+          item.incomplete ||
+          item.completion === 'partial' ||
+          item.restoredHistory ||
+          item.savedHistoryDisplayOnly),
+    );
   if (
     !message?.retainedTurnId ||
     !message.visitQuestions ||

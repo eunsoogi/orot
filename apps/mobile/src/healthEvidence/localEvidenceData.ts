@@ -70,22 +70,18 @@ export interface LocalEvidenceData {
   ): Promise<readonly string[]>;
 }
 
-const protectedChunkReaders = new WeakSet<
-  LocalEvidenceData['loadCurrentChunks']
->();
-const initialPersonalChunkReaders = new WeakMap<
+const boundedObservationChunkReaders = new WeakMap<
   LocalEvidenceData['loadCurrentChunks'],
   LocalEvidenceData['loadCurrentChunks']
 >();
 
-/** Optimize the initial ordinary personal-record snapshot only. Subsequent
- * source and provider reproof still use the original current-chunk reader. */
+/** Share the bounded observation read only with the canonical database owner. */
 export function loadInitialPersonalEvidenceChunks(
   data: Pick<LocalEvidenceData, 'loadCurrentChunks'>,
   identities: readonly EvidenceRecordIdentity[],
   signal: AbortSignal,
 ) {
-  const admitted = initialPersonalChunkReaders.get(data.loadCurrentChunks);
+  const admitted = boundedObservationChunkReaders.get(data.loadCurrentChunks);
   return admitted
     ? admitted(identities, signal)
     : data.loadCurrentChunks(identities, signal);
@@ -100,7 +96,8 @@ export function bindSelectedCurrentEvidenceChunks(
   admitted: readonly EvidenceRecordIdentity[],
 ) {
   const owned = data.loadCurrentChunks;
-  if (!protectedChunkReaders.has(owned)) return undefined;
+  const bounded = boundedObservationChunkReaders.get(owned);
+  if (!bounded) return undefined;
   const allowed = new Set(admitted.map(typedKey));
   return (
     identities: readonly EvidenceRecordIdentity[],
@@ -110,7 +107,7 @@ export function bindSelectedCurrentEvidenceChunks(
     data.loadCurrentChunks !== owned ||
     !identities.every(identity => allowed.has(typedKey(identity)))
       ? Promise.resolve([])
-      : owned(identities, signal);
+      : bounded(identities, signal);
 }
 
 /** Shares bounded evidence reads between all AI routes without opening another storage copy. */
@@ -124,8 +121,7 @@ export function createLocalEvidenceData(
     identities,
     signal,
   ) => readCurrentEvidenceChunks(database, identities, signal);
-  protectedChunkReaders.add(loadCurrentChunks);
-  initialPersonalChunkReaders.set(loadCurrentChunks, (identities, signal) =>
+  boundedObservationChunkReaders.set(loadCurrentChunks, (identities, signal) =>
     readCurrentEvidenceChunks(database, identities, signal, true),
   );
   const prepare = () => {

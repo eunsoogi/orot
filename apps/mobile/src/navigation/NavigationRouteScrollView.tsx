@@ -49,10 +49,13 @@ export function NavigationRouteScrollView({
   children,
   pullToRefresh = false,
   testID = 'navigation-route-scroll',
+  ownedBottomGap,
 }: {
   readonly children: ReactNode;
   readonly pullToRefresh?: boolean;
   readonly testID?: string;
+  /** Only for routes whose own measured dock fully reserves the bottom edge. */
+  readonly ownedBottomGap?: number;
 }) {
   const refresh = useNavigationRouteRefreshHost();
   const navigationInset = useNavigationContentInset();
@@ -149,6 +152,7 @@ export function NavigationRouteScrollView({
           contentContainerStyle={[
             styles.content,
             navigationInset,
+            ownedBottomGap !== undefined && { paddingBottom: ownedBottomGap },
             edge.contentStyle,
           ]}
           keyboardShouldPersistTaps="handled"

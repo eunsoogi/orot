@@ -1,0 +1,170 @@
+import { NativeModules } from 'react-native';
+import { providerSuccess } from '@orot/model-runtime';
+import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import { SettingsProviderRoute } from '../SettingsProviderRoute';
+import { createAppleSelectionOption } from '../../providers/selection/options';
+import {
+  chatGPTCredentialMutation,
+  readChatGPTConsentCredential,
+} from '../../providers/chatGPTConsentIdentity';
+import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
+import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
+import { loadLiveResponsesSettings } from '../../voiceSettings/liveResponsesSettings';
+
+/** Synthetic stores model owner-scoped display hints without contacting providers. */
+export function settingsCatalogFixture() {
+  const account = 'synthetic-owner';
+  const model = 'synthetic-model';
+  const providerId = `chatgpt-plan:${account}:${model}`;
+  const files = new Map<string, { username: string; password: string }>();
+  jest.mocked(getGenericPassword).mockImplementation(async options => {
+    const service = options?.service ?? '';
+    const item = files.get(service);
+    return item ? { ...item, service, storage: 'keychain' as never } : false;
+  });
+  jest
+    .mocked(setGenericPassword)
+    .mockImplementation(async (username, password, options) => {
+      const service = options?.service ?? '';
+      files.set(service, { username, password });
+      return { service, storage: 'keychain' as never };
+    });
+  let epoch = 'a'.repeat(64);
+  let revision = 1;
+  const accountListeners = new Set<() => void>();
+  const chatListeners = new Set<() => void>();
+  jest.mocked(voiceSettingsStore.subscribe).mockImplementation(listener => {
+    accountListeners.add(listener);
+    return () => {
+      accountListeners.delete(listener);
+    };
+  });
+  jest
+    .mocked(chatGPTCredentialMutation.subscribe)
+    .mockImplementation(listener => {
+      chatListeners.add(listener);
+      return () => {
+        chatListeners.delete(listener);
+      };
+    });
+  jest.mocked(readChatGPTConsentCredential).mockImplementation(async () => {
+    const exact = epoch;
+    return {
+      epoch: exact,
+      isCurrent: () => epoch === exact,
+      subscribe: () => () => {},
+    };
+  });
+  jest
+    .mocked(voiceSettingsStore.consentAccountEpoch)
+    .mockImplementation(async () => epoch);
+  jest
+    .mocked(voiceSettingsStore.accountRevisionMatches)
+    .mockImplementation(value => value === revision);
+  jest
+    .mocked(voiceSettingsStore.accountStatus)
+    .mockImplementation(async () => ({ connected: true, revision }));
+  jest.mocked(voiceSettingsStore.load).mockResolvedValue({
+    mode: 'openai-api',
+    model: 'gpt-live-1.1',
+    hasApiKey: true,
+  });
+  jest
+    .mocked(voiceSettingsStore.loadDisplayModelCatalog)
+    .mockImplementation(async () =>
+      revision === 1 ? ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'] : [],
+    );
+  jest
+    .mocked(voiceSettingsStore.discoverModels)
+    .mockImplementation(async () => ({
+      revision,
+      ids: ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'],
+    }));
+  jest.mocked(calendarModelStore.load).mockResolvedValue({
+    providerId: 'openai-api-decisions',
+    modelId: 'gpt-6-luna',
+  });
+  let grantCurrent = true;
+  let invalidateGrant: (() => void) | undefined;
+  jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
+    kind: 'active',
+    credentialEpoch: epoch,
+    nativeGrant: {
+      backendModel: 'gpt-6-sol',
+      grantID: 'synthetic',
+      generation: 'synthetic',
+    },
+    savedPreferences: { schema: 1, language: 'ko', voice: 'noeul' },
+    current: () => grantCurrent,
+    subscribe: listener => {
+      invalidateGrant = listener;
+      return () => {
+        invalidateGrant = undefined;
+      };
+    },
+  });
+  NativeModules.CalendarDecisionsTransport = {
+    post: jest.fn(),
+    cancel: jest.fn(),
+  };
+  const listModels = jest
+    .fn()
+    .mockResolvedValue(
+      providerSuccess([
+        { id: providerId, slug: model, displayName: 'Synthetic saved model' },
+      ]),
+    );
+  const services = {
+    listAccounts: jest.fn(async () => [
+      {
+        issuedClientID: account,
+        requiresSignIn: false,
+        hasDirectPlanAccess: true,
+      },
+    ]),
+    listModels,
+    signIn: jest.fn(),
+    signOut: jest.fn(),
+    cancelSignIn: jest.fn(),
+  };
+  const selectionStore = {
+    load: jest.fn(async () => ({ providerId, modelId: model })),
+    save: jest.fn(),
+    clear: jest.fn(),
+  };
+  const actions = {
+    route: { key: 'synthetic-settings', name: 'settings-provider' },
+    onBack: jest.fn(async () => {}),
+    push: jest.fn(),
+  };
+  const route = () => (
+    <SettingsProviderRoute
+      actions={actions as never}
+      onSelectionCommitted={jest.fn()}
+      serviceDependencies={
+        {
+          selectedAi: {
+            selectionStore,
+            chatGPTServices: services,
+            loadAppleOption: async () =>
+              createAppleSelectionOption('available'),
+          },
+        } as never
+      }
+    />
+  );
+  return {
+    files,
+    listModels,
+    selectionStore,
+    route,
+    replaceCredential() {
+      epoch = 'b'.repeat(64);
+      revision = 2;
+      grantCurrent = false;
+      invalidateGrant?.();
+      for (const listener of accountListeners) listener();
+      for (const listener of chatListeners) listener();
+    },
+  };
+}

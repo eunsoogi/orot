@@ -15,6 +15,7 @@ import { NavigationOcclusionContext } from './useNavigationContentInset';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import {
   measureNavigationBottomOcclusion,
+  measureNavigationSafeBottom,
   resolveNavigationOcclusion,
 } from './navigationLayout';
 import {
@@ -138,17 +139,11 @@ export function NavigationViewport({
   });
   // Every route shares one bottom edge. Keep fixed controls and final items clear without
   // clipping every intermediate item at that edge or reserving it above a keyboard.
-  const scrollSafeBottom =
-    viewport && geometry
-      ? Math.max(
-          0,
-          viewport.y +
-            viewport.height -
-            (geometry.safeAreaFrame.y + geometry.safeAreaFrame.height),
-        )
-      : 0;
+  const safeArea = geometry?.safeAreaFrame;
+  const scrollSafeBottom = measureNavigationSafeBottom(viewport, safeArea) ?? 0;
   const occlusion = {
     ...resolvedOcclusion,
+    contentBottomSafeInset: measureNavigationSafeBottom(available, safeArea),
     scrollContentInsets: {
       ...resolvedOcclusion.scrollContentInsets,
       bottom: Math.max(
