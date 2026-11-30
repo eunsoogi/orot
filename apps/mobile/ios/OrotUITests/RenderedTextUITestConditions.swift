@@ -21,7 +21,7 @@ enum RenderedTextUITestConditions {
         try verify(sample(element, in: app), equals: expected, attachmentName: "rendered-synthetic-review-question", testCase: testCase)
     }
 
-    static func verify(_ sample: Sample, equals expected: String, attachmentName: String, testCase: XCTestCase) throws {
+    static func verify(_ sample: Sample, equals expected: String, accessibleText: String? = nil, attachmentName: String, testCase: XCTestCase) throws {
         let elementFrame = sample.frame
         let applicationFrame = sample.appFrame
         let screenshot = sample.screenshot
@@ -31,7 +31,12 @@ enum RenderedTextUITestConditions {
         testCase.add(attachment)
         XCTAssertFalse(elementFrame.isEmpty)
         XCTAssertFalse(applicationFrame.isEmpty)
-        XCTAssertEqual(sample.text, expected)
+        // A receipt can add spoken context around the text actually painted on screen.
+        if let accessibleText {
+            XCTAssertEqual(sample.text.split(whereSeparator: \.isWhitespace), accessibleText.split(whereSeparator: \.isWhitespace))
+        } else {
+            XCTAssertEqual(sample.text, expected)
+        }
         let cgImage = try XCTUnwrap(screenshot.image.cgImage)
         let scaleX = CGFloat(cgImage.width) / applicationFrame.width
         let scaleY = CGFloat(cgImage.height) / applicationFrame.height
