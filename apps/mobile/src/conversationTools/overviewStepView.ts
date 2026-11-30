@@ -1,3 +1,7 @@
+import {
+  overviewStepChangeContent,
+  registerOverviewStepChangeEvidence,
+} from '../aiFeatures/integration/overviewStepChangeEvidence';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -6,6 +10,7 @@ import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationToolPreparationOwner } from './conversationTypedReadContribution';
 
 const view = 'overview_steps';
+const comparisonView = 'overview_steps_comparison';
 
 export function withOverviewStepView(
   base: EvidenceSearchTool,
@@ -15,6 +20,7 @@ export function withOverviewStepView(
   modelCurrent: () => boolean,
 ): EvidenceSearchTool {
   const source = data.readOverviewStepSource;
+  const comparison = data.readOverviewStepChangeSource;
   const { properties } = base.inputSchema;
   if (
     base.id !== 'local-personal-records' ||
@@ -40,7 +46,7 @@ export function withOverviewStepView(
       typeof value !== 'object' ||
       Array.isArray(value) ||
       !('view' in value) ||
-      value.view !== view
+      (value.view !== view && !(comparison && value.view === comparisonView))
     )
       return base.parseInput(value);
     if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
@@ -48,23 +54,35 @@ export function withOverviewStepView(
     const plain = base.parseInput({
       query: 'query' in value ? value.query : undefined,
     });
-    return plain ? { ...plain, view } : undefined;
+    return plain ? { ...plain, view: value.view } : undefined;
   };
   return {
     ...base,
     description:
       base.description +
-      ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.',
+      ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
+      (comparison
+        ? ' Use view=overview_steps_comparison for the selected Steps Recent Changes row: two complete weeks of recorded-day averages, not arbitrary periods.'
+        : ''),
     inputSchema: {
       ...base.inputSchema,
       properties: {
         ...properties,
-        view: { ...baseView, enum: [...baseView.enum, view] },
+        view: {
+          ...baseView,
+          enum: [
+            ...baseView.enum,
+            view,
+            ...(comparison ? [comparisonView] : []),
+          ],
+        },
       },
     },
     parseInput,
     async search(request) {
-      if (request.input.view !== view) return base.search(request);
+      const comparing = request.input.view === comparisonView;
+      if (!comparing && request.input.view !== view)
+        return base.search(request);
       const current = () =>
         !request.signal.aborted &&
         !owner.signal.aborted &&
@@ -76,7 +94,13 @@ export function withOverviewStepView(
           {
             sourceKind: 'personal_record',
             searchedSourceIds: items.map(item => item.sourceId),
-            gaps: items.length ? [] : ['overview_steps_unavailable'],
+            gaps: items.length
+              ? []
+              : [
+                  comparing
+                    ? 'overview_steps_comparison_unavailable'
+                    : 'overview_steps_unavailable',
+                ],
             truncated: false,
             resultLimit: request.resultLimit,
             returnedCount: items.length,
@@ -96,6 +120,15 @@ export function withOverviewStepView(
         request.maxPayloadBytes < 2048
       )
         return batch([]);
+      if (comparing) {
+        const result = await comparison?.(request.signal, current);
+        return result &&
+          current() &&
+          jsonByteLength(overviewStepChangeContent(result)) <=
+            request.maxPayloadBytes - 1024
+          ? batch([registerOverviewStepChangeEvidence(registry, result)])
+          : batch([]);
+      }
       const result = await source(request.signal, current);
       if (
         !result ||

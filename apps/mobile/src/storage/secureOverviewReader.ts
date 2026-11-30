@@ -1,3 +1,4 @@
+import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
 import {
   IOS_LIBRARY_PATH,
@@ -132,5 +133,17 @@ export function createSecureOverviewReader(
       signal,
       publish,
     );
-  return Object.assign(readOverview, { readWorkoutChoice, readSteps });
+  const readStepChange = (
+    now: Date,
+    signal: AbortSignal,
+    publish: (
+      value: Awaited<ReturnType<typeof readSelectedOverviewStepChange>>,
+    ) => void,
+  ) =>
+    run(tx => readSelectedOverviewStepChange(tx, now, signal), signal, publish);
+  return Object.assign(readOverview, {
+    readWorkoutChoice,
+    readSteps,
+    readStepChange,
+  });
 }

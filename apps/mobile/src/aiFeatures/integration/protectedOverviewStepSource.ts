@@ -1,3 +1,7 @@
+import {
+  prepareOverviewStepChangeFact,
+  restoreOverviewStepChangeFact,
+} from './overviewStepChangeFact';
 import type { SqlDatabase } from '@orot/storage';
 import type { readIsolatedOverview } from '../../storage/secureDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
@@ -12,9 +16,18 @@ export function createProtectedOverviewStepSource(
   database: SqlDatabase,
   isCurrent: (database: SqlDatabase) => boolean,
   reader: typeof readIsolatedOverview.readSteps,
+  comparisonReader?: typeof readIsolatedOverview.readStepChange,
 ) {
   let warm: Promise<void> | undefined;
-  function owner(signal: AbortSignal, active: () => boolean) {
+  function owner<T>(
+    signal: AbortSignal,
+    active: () => boolean,
+    projection: (
+      asOf: Date,
+      signal: AbortSignal,
+      publish: (value: T) => void,
+    ) => ReturnType<typeof reader>,
+  ) {
     const native = bindLocalEncounterProtection(conversationExecutionNative());
     if (!native) return;
     const current = () => !signal.aborted && active() && isCurrent(database);
@@ -37,8 +50,8 @@ export function createProtectedOverviewStepSource(
           });
         await warm;
         if (demand.aborted || !(await protectedDataAvailable())) return;
-        let prepared: Parameters<Parameters<typeof reader>[2]>[0];
-        const status = await reader(asOf, demand, result => {
+        let prepared: T | undefined;
+        const status = await projection(asOf, demand, result => {
           prepared = result;
         });
         return status === 'published' &&
@@ -50,14 +63,35 @@ export function createProtectedOverviewStepSource(
     };
   }
   return {
+    ...(typeof comparisonReader === 'function'
+      ? {
+          async readOverviewStepChangeSource(
+            signal: AbortSignal,
+            active: () => boolean,
+          ) {
+            const admitted = owner(signal, active, comparisonReader);
+            return (
+              admitted &&
+              prepareOverviewStepChangeFact({ ...admitted, asOf: new Date() })
+            );
+          },
+          async restoreOverviewStepChangeSource(
+            receipt: unknown,
+            signal: AbortSignal,
+          ) {
+            const admitted = owner(signal, () => true, comparisonReader);
+            return admitted && restoreOverviewStepChangeFact(receipt, admitted);
+          },
+        }
+      : {}),
     async readOverviewStepSource(signal: AbortSignal, active: () => boolean) {
-      const admitted = owner(signal, active);
+      const admitted = owner(signal, active, reader);
       return (
         admitted && prepareOverviewStepFact({ ...admitted, asOf: new Date() })
       );
     },
     async restoreOverviewStepSource(receipt: unknown, signal: AbortSignal) {
-      const admitted = owner(signal, () => true);
+      const admitted = owner(signal, () => true, reader);
       return admitted && restoreOverviewStepFact(receipt, admitted);
     },
   };

@@ -9,7 +9,7 @@ import type { HealthEvidenceInventory } from './coverage';
 import type { EvidenceCandidateScope } from './evidenceCandidateScope';
 import { readSelectedRecordingCandidates } from './selectedRecordingCandidates';
 import { readRankedEvidencePage } from './rankedEvidencePages';
-import { findIdentifiersInTable } from './evidenceIdentifierSearch';
+export { findEvidenceIdentifiers } from './evidenceIdentifierSearch';
 import {
   checkHealthEvidenceAbort,
   decodeHealthEvidenceRecord,
@@ -209,37 +209,4 @@ export async function readEvidenceCandidates(
     dependencies,
     hasMoreCandidates,
   };
-}
-
-/**
- * Finds IDs embedded in selected free text inside SQL, without loading all IDs or
- * payloads into JS. This preserves redaction even for references outside the candidates.
- */
-export async function findEvidenceIdentifiers(
-  database: SqlDatabase,
-  text: string,
-  signal?: AbortSignal,
-): Promise<readonly string[]> {
-  const identifiers = new Set<string>();
-  if (!text) return [];
-  for (const kind of HEALTH_EVIDENCE_RECORD_KINDS) {
-    checkHealthEvidenceAbort(signal);
-    const result = await findIdentifiersInTable(database, kind, text);
-    for (const row of result.rows) {
-      if (typeof row.id !== 'string')
-        throw new Error('Invalid local evidence identifier.');
-      identifiers.add(row.id);
-    }
-  }
-  const manualHistory = await database.execute(
-    'SELECT id FROM manual_history_entries WHERE instr(?, id) > 0',
-    [text],
-  );
-  for (const row of manualHistory.rows) {
-    if (typeof row.id !== 'string')
-      throw new Error('Invalid local evidence identifier.');
-    identifiers.add(row.id);
-  }
-  checkHealthEvidenceAbort(signal);
-  return [...identifiers];
 }
