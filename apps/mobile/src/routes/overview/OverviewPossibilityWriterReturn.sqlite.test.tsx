@@ -11,7 +11,12 @@ import {
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-test.each(['unrelated write', 'source removal', 'lock during write'] as const)(
+test.each([
+  'unrelated write',
+  'source removal',
+  'lock during write',
+  'cold denied probe',
+] as const)(
   'a saved Overview possibility never re-generates after %s',
   async mode => {
     const fixture = await healthContextFixture();
@@ -35,6 +40,32 @@ test.each(['unrelated write', 'source removal', 'lock during write'] as const)(
       ({ unmount } = await render(<Screen store={cold} send={send} />));
       await fireEvent.press(screen.getByTestId('overview-create-possibility'));
       expect(await screen.findByText(answer.observations)).toBeVisible();
+
+      if (mode === 'cold denied probe') {
+        const lease = cold.savedReportLease(cold.getSnapshot().activeId)!;
+        await unmount?.();
+        const reopen = newStore();
+        await reopen.attachExisting(lease.id, lease.version, now);
+        protection.probe.mockResolvedValue(false);
+        try {
+          ({ unmount } = await render(<Screen store={reopen} send={send} />));
+          expect(
+            await screen.findByText(
+              '저장한 질병 가능성 보고서를 불러오지 못했어요.',
+            ),
+          ).toBeVisible();
+          expect(screen.queryByText(answer.observations)).toBeNull();
+          protection.probe.mockResolvedValue(true);
+          await act(async () => protection.protect(true));
+          expect(generate).toHaveBeenCalledTimes(1);
+          expect(await screen.findByText(answer.observations)).toBeVisible();
+        } finally {
+          await unmount?.();
+          unmount = undefined;
+          reopen.dispose();
+        }
+        return;
+      }
 
       let started!: () => void;
       const entered = new Promise<void>(resolve => {
