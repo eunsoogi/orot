@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { useArchivedCitationOpen } from '../../ragConversation/useArchivedCitationOpen';
@@ -12,9 +13,6 @@ import {
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 
-// Keep encrypted storage off the render path until the current artifact reader is admitted.
-const openDatabase = () =>
-  require('../../storage/secureDatabase').openLocalAgentMemoryDatabase();
 const isCurrentDatabase: SecureDatabase['isCurrentLocalAgentMemoryDatabase'] =
   owner =>
     require('../../storage/secureDatabase').isCurrentLocalAgentMemoryDatabase(
@@ -33,7 +31,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     store: owner.store,
     active: owner.active,
     isCurrent: owner.isCurrent,
-    openDatabase,
+    openDatabase: openLocalConversationArchiveDatabase,
     isCurrentDatabase,
     send: owner.services.sendRagMessage,
   });
