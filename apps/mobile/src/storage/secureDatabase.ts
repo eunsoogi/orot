@@ -1,3 +1,4 @@
+import { aliasHealthKitRecordConnection } from './ownedHealthKitRecordTransaction';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import {
@@ -124,6 +125,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
           );
           database = observeSharedDatabase(guarded);
           aliasProtectedReadEpoch(guarded, database);
+          aliasHealthKitRecordConnection(guarded, database);
           repositoryOwner = database;
           return repositoryOwner;
         },

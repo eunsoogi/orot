@@ -1,3 +1,4 @@
+import { markSettlementFailure } from './settlementFailureDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { aliasStepAnchorConnection } from './workoutStepAnchorSql';
 import {
@@ -105,7 +106,7 @@ function acquireEpoch(
       readers.add(terminal);
       return (closed: boolean) => {
         if (!readers.has(terminal)) return;
-        if (!closed) epoch.unsettledFailure = true;
+        if (!closed) markSettlementFailure(epoch, 'reader_close');
         readers.delete(terminal);
         finish(closed);
       };

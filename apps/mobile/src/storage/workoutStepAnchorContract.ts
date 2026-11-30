@@ -1,3 +1,4 @@
+import { bindHealthKitRecordTransaction } from './ownedHealthKitRecordTransaction';
 import {
   isRecordRepositoryForDatabase,
   type RecordRepository,
@@ -46,11 +47,9 @@ export function bindProtectedLocalRepositories(
   current: () => boolean,
 ) {
   if (!isRecordRepositoryForDatabase(stock, database)) return stock;
-  return bindKnownStepAnchorRepository(
-    bindTranscriptCorrectionVisibility(stock, database),
-    database,
-    current,
-  );
+  const repository = bindTranscriptCorrectionVisibility(stock, database);
+  bindHealthKitRecordTransaction(stock, repository, database, current);
+  return bindKnownStepAnchorRepository(repository, database, current);
 }
 
 export function tryAdvanceStepAnchor(
