@@ -21,7 +21,9 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         ManualHistoryUITestSupport.launch(app, largeText: true, observeAppearance: true, seed: "reading")
         var original: AppearanceUITestConditions.Snapshot?
         defer {
-            if let original { try? AppearanceUITestConditions.restore(original, returningTo: app, testCase: self) }
+            if let original {
+                try? AppearanceUITestConditions.restore(original, returningTo: app, testCase: self)
+            }
             UITestConditions.terminateStandaloneApp(app)
             XCUIDevice.shared.orientation = originalOrientation
         }
