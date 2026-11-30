@@ -32,6 +32,7 @@ export interface ConversationArtifact {
   /** Original accepted answer instant; absent on legacy artifacts. */
   readonly answerCreatedAt?: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
+  readonly possibilityOverviewOriginal?: import('../conversationTools/overviewPossibilityOriginal').StoredOverviewPossibilityOriginal;
   /** Local layout only; not provider history or authority. */
   readonly archivedA2UILayout?:
     | ArchivedA2UILayout

@@ -8,6 +8,7 @@ type Seal = Readonly<{
   attempt: PossibilityAttempt;
   prefix: string;
   ranges: readonly Range[];
+  finalCoverage?: boolean;
 }>;
 export type StoredPossibilityOriginal = Readonly<{
   version: 1;
@@ -45,20 +46,23 @@ export function forwardPossibilityCreation<T extends object>(
   result: T,
   validated: object,
   attempt: PossibilityAttempt | undefined,
+  finalCoverage: boolean,
 ): T {
   const seal = (validated as { [accepted]?: Seal })[accepted];
   return seal && seal.attempt === attempt
-    ? { ...result, [accepted]: seal }
+    ? { ...result, [accepted]: { ...seal, finalCoverage } }
     : result;
 }
 
 export function storePossibilityOriginal(
   outcome: { answer: string },
   question: string,
+  requireFinalCoverage = false,
 ): StoredPossibilityOriginal | undefined {
   const seal = (outcome as { [accepted]?: Seal })[accepted];
   if (
     !seal ||
+    (requireFinalCoverage && seal.finalCoverage !== true) ||
     seal.attempt.question !== question ||
     outcome.answer.length > maxAnswer ||
     !outcome.answer.startsWith(seal.prefix)

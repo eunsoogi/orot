@@ -1,3 +1,10 @@
+import { webReference } from '../../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
+import { storeOverviewPossibilityOriginal } from '../../../conversationTools/overviewPossibilityOriginal';
+import {
+  decodeConversationArtifact,
+  type ConversationArtifact,
+} from '../../../storage/conversationArtifactCodec';
+import type { EvidenceReference } from '@orot/agent-runtime';
 import { AppState } from 'react-native';
 import { createConversationRetentionBridge } from '../../../aiFeatures/integration/conversationRetentionBridge';
 import type { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -55,7 +62,11 @@ export function installProtection(admitExecution = false) {
   };
 }
 
-export function stockSender(f: Fixture, legacy = false) {
+export function stockSender(
+  f: Fixture,
+  legacy = false,
+  inherited: readonly EvidenceReference[] = [],
+) {
   const canonical = canonicalPossibilityFixture(f.item.evidenceId);
   const chunk = f.registry.toSearchChunk(f.item, 'synthetic local evidence', {
     status: 'unreviewed',
@@ -106,7 +117,8 @@ export function stockSender(f: Fixture, legacy = false) {
           rag: { search: jest.fn(async () => [{ chunk, score: 1 }] as never) },
           resolveLocalEvidenceIdentity: reference =>
             f.registry.resolve(reference),
-          onValidatedEvidence: bridge.onValidatedEvidence,
+          onValidatedEvidence: references =>
+            bridge.onValidatedEvidence([...references, ...inherited]),
           workflow: {
             ...canonical.options.workflow,
             revalidateEvidence: (references, abortSignal) =>
@@ -191,4 +203,24 @@ export async function openFixture(f: Fixture) {
     database,
     openDatabase: props.openDatabase,
   };
+}
+
+/** A valid digest does not confer authority to render a non-personal citation. */
+export function expectOverviewRejectsNonpersonalCitation(
+  value: ConversationArtifact,
+) {
+  const citations = [webReference];
+  expect(
+    decodeConversationArtifact(
+      JSON.stringify({
+        ...value,
+        citations,
+        possibilityOverviewOriginal: storeOverviewPossibilityOriginal(
+          value.possibilityOverviewOriginal!.report,
+          value.sources,
+          citations,
+        ),
+      }),
+    ),
+  ).toBeNull();
 }
