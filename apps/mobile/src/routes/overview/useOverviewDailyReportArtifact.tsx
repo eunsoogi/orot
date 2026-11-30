@@ -224,6 +224,7 @@ export function useOverviewDailyReportArtifact(
                       runId={target.runId}
                       revision={target.revision}
                       resolve={dailyReportSources}
+                      allowAction={canAct}
                       onOpen={source => {
                         if (
                           canAct() &&

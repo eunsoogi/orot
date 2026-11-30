@@ -66,10 +66,12 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
     await seed.result;
     const owner = guardedNativeDatabase(fixture.database);
     database.mockResolvedValue(agentMemoryDatabaseFacade(owner));
+    const resolveSources = jest.fn(fixture.services.dailyReportSources);
     const services = {
       ...createAiFeatureServices(consent, {}),
       ...fixture.services,
       dailyReport: createDailyReportFeature(consent, {}),
+      dailyReportSources: resolveSources,
     };
     const nativeCheck = jest.fn(async () => true);
     jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -101,12 +103,19 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       const body = 'overview-artifact-daily-report-body';
       await screen.findByTestId(body);
       const reads = database.mock.calls.length;
+      const sourceReads = resolveSources.mock.calls.length;
       await view.rerender(renderDashboard(false));
       const create = screen.getByTestId(
         'overview-artifact-daily-report-create',
       );
       expect(create).toBeDisabled();
       await fireEvent.press(create);
+      const sources = screen.getByTestId(
+        'overview-daily-report-source-sources',
+      );
+      expect(sources).toBeDisabled();
+      await fireEvent.press(sources);
+      expect(resolveSources).toHaveBeenCalledTimes(sourceReads);
       expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
       await view.rerender(renderDashboard(true));
       expect(screen.getByTestId(body)).toBeVisible();
