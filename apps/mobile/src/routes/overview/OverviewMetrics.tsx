@@ -5,6 +5,8 @@ import { AppButton } from '../../layout/AppButton';
 import { t } from '../../i18n';
 import type { ChartStatus } from '../../ui/charts';
 import {
+  appendDefaultOverviewArtifacts,
+  isOverviewArtifactChoice,
   isOverviewSnapshotMetric,
   type OverviewMetricChoice,
 } from './metricSelection';
@@ -15,6 +17,7 @@ import {
   OverviewMetricChartPlaceholder,
 } from './OverviewMetricCard';
 import { resolveOverviewMetricGridLayout } from './overviewMetricLayout';
+import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import {
@@ -36,21 +39,22 @@ export function OverviewMetrics({
   const data = useOverviewMetrics();
   const { fontScale } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(0);
-  const [artifactWidth, setArtifactWidth] = useState(0);
-  const artifactCount =
-    Number(Boolean(diseasePossibilityWidget)) +
-    Number(Boolean(healthSummaryWidget));
-  // Report text has its own measured slots; chart count and viewport width do
-  // not establish whether two readable, Dynamic Type columns fit.
-  const artifactGrid = resolveOverviewMetricGridLayout(
-    artifactWidth,
-    artifactCount,
-    fontScale,
-  );
   const cards = groupOverviewCardSelection(data.selection);
+  const reports = {
+    possibilities: diseasePossibilityWidget,
+    'health-summary': healthSummaryWidget,
+  };
+  const widgets = (
+    data.widgets ??
+    (data.state === 'loading' || data.state === 'failed'
+      ? cards
+      : appendDefaultOverviewArtifacts(cards))
+  ).filter(
+    choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
+  );
   const gridLayout = resolveOverviewMetricGridLayout(
     gridWidth,
-    cards.length,
+    widgets.length,
     fontScale,
   );
   const placeholderStatus: Extract<
@@ -110,7 +114,7 @@ export function OverviewMetrics({
       />
       {dailyReportTemplate}
       <View style={styles.section} testID="overview-health-overview-section">
-        {cards.length > 0 ? <OverviewWidgetAmbient /> : null}
+        {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
           <Text accessibilityRole="header" style={styles.title}>
             {t('overview.healthOverview')}
@@ -146,8 +150,20 @@ export function OverviewMetrics({
             setGridWidth(current => (current === width ? current : width));
           }}
         >
-          {cards.map(metric =>
-            metric === 'heartRate' ? (
+          {widgets.map(metric =>
+            isOverviewArtifactChoice(metric) ? (
+              <OverviewReportGridCard
+                key={metric}
+                testID={
+                  metric === 'possibilities'
+                    ? 'overview-disease-widget-slot'
+                    : 'overview-summary-widget-slot'
+                }
+                width={gridLayout.cardWidth}
+              >
+                {reports[metric]}
+              </OverviewReportGridCard>
+            ) : metric === 'heartRate' ? (
               <OverviewHeartPanel
                 key={metric}
                 width={gridLayout.cardWidth}
@@ -168,30 +184,6 @@ export function OverviewMetrics({
             ) : null,
           )}
         </View>
-        {artifactCount ? (
-          <View
-            style={styles.grid}
-            testID="overview-health-artifact-grid"
-            onLayout={event => setArtifactWidth(event.nativeEvent.layout.width)}
-          >
-            {diseasePossibilityWidget ? (
-              <View
-                style={{ width: artifactGrid.cardWidth }}
-                testID="overview-disease-widget-slot"
-              >
-                {diseasePossibilityWidget}
-              </View>
-            ) : null}
-            {healthSummaryWidget ? (
-              <View
-                style={{ width: artifactGrid.cardWidth }}
-                testID="overview-summary-widget-slot"
-              >
-                {healthSummaryWidget}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
       </View>
     </View>
   );
