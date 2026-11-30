@@ -1,3 +1,4 @@
+import type { DB } from '@op-engineering/op-sqlite';
 import {
   createRecordRepository,
   runMigrations,
@@ -25,9 +26,18 @@ function gate() {
   return { release, wait };
 }
 
-test('a foreign direct write during a typed body cannot receive a rollback receipt', async () => {
+test('synchronous mutation, prepare, and close veto before native dispatch', async () => {
   const f = openOpSqliteFileQueue();
-  const owner = guardedNativeDatabase(f.database);
+  const native = f.database as unknown as DB;
+  const write = jest.fn(native.executeSync.bind(native));
+  const prepare = jest.fn();
+  const close = jest.fn();
+  const owner = guardedNativeDatabase({
+    ...native,
+    executeSync: write,
+    prepareStatement: prepare,
+    close,
+  });
   const entered = gate();
   const afterForeign = gate();
   let stock: Promise<unknown> | undefined;
@@ -43,22 +53,31 @@ test('a foreign direct write during a typed body cannot receive a rollback recei
       entered.release();
       await afterForeign.wait;
       return 0;
-    }).catch((error: unknown) => error);
+    });
     await entered.wait;
-    await owner.execute(
-      'UPDATE healthkit_sync_checkpoints SET value = ? WHERE checkpoint_key = ?',
-      ['foreign-synthetic', checkpoint.key],
+    expect(() =>
+      owner.executeSync('UPDATE healthkit_sync_checkpoints SET value = ?', [
+        'foreign',
+      ]),
+    ).toThrow('Synchronous database control');
+    expect(() => owner.prepareStatement('SELECT 1')).toThrow(
+      'Synchronous database control',
     );
+    expect(() => owner.close()).toThrow('Synchronous database control');
+    for (const inhibited of [write, prepare, close])
+      expect(inhibited).not.toHaveBeenCalled();
     afterForeign.release();
-    expect(await stock).toEqual(
-      expect.objectContaining({
-        message: 'HealthKit writer changed during its transaction.',
-      }),
+    await expect(stock).resolves.toBe(0);
+    expect((await repository.getSyncCheckpoint(checkpoint.key))?.value).toBe(
+      checkpoint.value,
     );
-    expect(await repository.getSyncCheckpoint(checkpoint.key)).toBeNull();
     expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
-      'settlement_failed',
+      'settled',
     );
+    expect(owner.executeSync('SELECT 7 AS result').rows).toEqual([
+      { result: 7 },
+    ]);
+    expect(write).toHaveBeenCalledTimes(1);
   } finally {
     afterForeign.release();
     await stock;
