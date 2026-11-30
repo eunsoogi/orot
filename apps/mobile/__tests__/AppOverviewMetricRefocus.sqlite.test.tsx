@@ -126,7 +126,11 @@ test.each([
   const f = await fixture();
   const finish = f.holdChart();
   const settled = Promise.withResolvers<void>();
-  mockReader = (...args) => f.read(...args).finally(() => settled.resolve());
+  mockReader = Object.assign(
+    (...args: Parameters<typeof f.read>) =>
+      f.read(...args).finally(() => settled.resolve()),
+    f.read,
+  );
   const workouts = jest.mocked(readOverviewHeartWorkout);
   workouts.mockClear();
   const appointments = createAppointmentStore();
