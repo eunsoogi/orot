@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { PanResponder, StyleSheet } from 'react-native';
+import { PanResponder, Platform, StyleSheet } from 'react-native';
 import { t } from '../../i18n';
 import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
 import { SavedMemorySwipeRow } from '../SavedMemorySwipeRow';
@@ -52,7 +52,8 @@ test('manual Memory keeps its full accessible name, detail hint and row geometry
   expect(open).toHaveBeenCalledTimes(1);
 });
 
-test('manual Memory follows a reversal during the same drag and never deletes on release', async () => {
+test('non-iOS manual Memory follows a reversal during the same drag and never deletes on release', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
   jest.useFakeTimers();
   const pan = jest.spyOn(PanResponder, 'create');
   const reveal = jest.fn();
@@ -97,6 +98,7 @@ test('manual Memory follows a reversal during the same drag and never deletes on
   expect(reveal).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();
   pan.mockRestore();
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
