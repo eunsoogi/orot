@@ -7,6 +7,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  writeSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -63,6 +64,13 @@ export async function createIosTestProducts(
   artifactDirectory,
   env = process.env,
 ) {
+  // Flush progress before each operation so a job timeout identifies the unfinished phase.
+  const started = process.hrtime.bigint();
+  const mark = (phase) => {
+    const elapsedMs = Number((process.hrtime.bigint() - started) / 1000000n);
+    writeSync(1, `IOS_PRODUCT_PACKAGE phase=${phase} elapsed_ms=${elapsedMs}\n`);
+  };
+  mark('context');
   const context = productContext(process.cwd(), profile, env);
   const directory = resolve(artifactDirectory);
   if (existsSync(directory))
@@ -71,7 +79,9 @@ export async function createIosTestProducts(
   const products = join(directory, 'products');
   const configuration = context.spec.configuration + '-iphonesimulator';
   mkdirSync(join(products, configuration), { recursive: true });
+  mark('inspect-source');
   const testRun = inspectIosTestProducts(sourceProducts, context.spec);
+  mark('copy-products');
   cpSync(join(sourceProducts, testRun), join(products, testRun));
   // Only runnable products are transferred; compiler intermediates and dependency checkouts are not consumers' inputs.
   for (const name of ['Orot.app', context.spec.uiTarget + '-Runner.app']) {
@@ -80,18 +90,24 @@ export async function createIosTestProducts(
       dereference: false,
     });
   }
+  mark('inspect-copy');
   inspectIosTestProducts(products, context.spec);
+  mark('tree-digest');
   const treeDigest = await productDigest(products);
   const archive = join(directory, 'ios-test-products.tar');
+  mark('archive');
   execFileSync('tar', ['-cf', archive, '-C', directory, 'products'], {
     env: { ...process.env, COPYFILE_DISABLE: '1' },
   });
+  mark('archive-digest');
+  const archiveDigest = await fileDigest(archive);
+  mark('manifest');
   const manifest = {
     schemaVersion: 1,
     context,
     testRun,
     treeDigest,
-    archiveDigest: await fileDigest(archive),
+    archiveDigest,
   };
   const manifestPath = join(directory, 'manifest.json');
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
@@ -103,7 +119,9 @@ export async function createIosTestProducts(
       { flag: 'a' },
     );
   }
+  mark('cleanup');
   rmSync(products, { recursive: true });
+  mark('complete');
   return { ...manifest, manifestDigest };
 }
 
