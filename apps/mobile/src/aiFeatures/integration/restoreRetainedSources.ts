@@ -1,7 +1,7 @@
 import {
   overviewStepLocator,
   restoreOverviewStepEvidence,
-} from './overviewStepEvidence';
+} from './overviewStepRetainedEvidence';
 import type { EvidenceReference, EvidenceItem } from '@orot/agent-runtime';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
@@ -121,12 +121,7 @@ export async function restoreRetainedSources(
     }
     if (overviewStepLocator(reference.locator)) {
       const restored = ownerSignal
-        ? await restoreOverviewStepEvidence(
-            source,
-            registry,
-            data.restoreOverviewStepSource,
-            ownerSignal,
-          )
+        ? await restoreOverviewStepEvidence(source, registry, data, ownerSignal)
         : undefined;
       sourceChanged ||= !restored;
       const mapped =

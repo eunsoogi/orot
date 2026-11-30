@@ -50,7 +50,8 @@ export async function captureColdRagConversationState(input: {
         !Array.isArray(locator) &&
         'kind' in locator &&
         (locator.kind === 'live_next_appointment' ||
-          locator.kind === 'overview_steps')
+          locator.kind === 'overview_steps' ||
+          locator.kind === 'overview_steps_comparison')
       );
     })
   )
