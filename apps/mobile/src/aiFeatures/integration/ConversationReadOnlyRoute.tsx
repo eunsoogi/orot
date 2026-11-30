@@ -12,7 +12,6 @@ import { conversationHistoryRecoveryProps } from '../../ragConversation/conversa
 import { createConversationScreenSources } from '../../ragConversation/conversationScreenSources';
 import { currentConversationMessages } from '../../ragConversation/currentConversationMessages';
 import { styles } from '../../ragConversation/ConversationScreen.styles';
-import { useContinuousConversationEntry } from '../../ragConversation/useContinuousConversationEntry';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { useConversationScreenLayout } from '../../ragConversation/useConversationScreenLayout';
 import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
@@ -29,7 +28,6 @@ export function ConversationReadOnlyRoute({
   navigationRouteKey,
   onBack,
   onOpenSource,
-  selectedAiRevision,
   services,
 }: Pick<
   AiFeatureFlowScreenProps,
@@ -38,7 +36,6 @@ export function ConversationReadOnlyRoute({
   | 'navigationRouteKey'
   | 'onBack'
   | 'onOpenSource'
-  | 'selectedAiRevision'
   | 'services'
 >) {
   const store = useConversationSessions();
@@ -51,16 +48,8 @@ export function ConversationReadOnlyRoute({
   const { setContentHeight, composerLayout } = useConversationScreenLayout();
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   const [linkErrorOwner, setLinkErrorOwner] = useState<number>();
-  // Mounting for history may finish the owner’s local restore; passing no
-  // entry context prevents prompt/selection mutation or a request on entry.
-  useContinuousConversationEntry(
-    store,
-    undefined,
-    session,
-    selectedAiRevision,
-    current,
-    canPaint,
-  );
+  // The Overview root owns model selection. History observes its existing
+  // attached transcript without resolving an account/catalog on navigation.
   const ownsCurrentSession = () =>
     isEntryCurrent?.() !== false && store.getSnapshot().activeId === session.id;
   const sources = {
@@ -110,9 +99,14 @@ export function ConversationReadOnlyRoute({
                   ? Promise.resolve()
                   : store.loadOlderHistory(session.id, signal)
               }
-              onRetryRestore={() => {
-                if (ownsCurrentSession()) recovery.onRetryRestore();
-              }}
+              onRetryRestore={
+                session.modelSelectionFailed
+                  ? undefined
+                  : () => {
+                      if (ownsCurrentSession())
+                        store.retryRestore(session.id).catch(() => {});
+                    }
+              }
               resolveColdToolSource={services.resolveColdConversationToolSource}
               previousDisplayOwner={{ store, route: isEntryCurrent }}
               sessionId={session.id}
@@ -130,7 +124,9 @@ export function ConversationReadOnlyRoute({
               error={
                 linkErrorOwner === session.id
                   ? t('ragConversation.conversation.sourceOpenFailed')
-                  : ''
+                  : session.modelSelectionFailed
+                    ? t('ragConversation.history.restoreFailed')
+                    : ''
               }
               entryChoices={<ConversationQuickChoices restoredOnly />}
               renderVisitQuestions={message =>

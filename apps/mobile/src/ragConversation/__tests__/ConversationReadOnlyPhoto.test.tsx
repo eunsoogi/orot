@@ -70,7 +70,6 @@ test('History displays the already admitted image attachment without admitting a
         isEntryCurrent={() => true}
         onBack={jest.fn()}
         onOpenSource={source}
-        selectedAiRevision={0}
         services={{} as AiFeatureServices}
       />,
     );
