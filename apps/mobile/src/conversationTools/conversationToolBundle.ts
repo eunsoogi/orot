@@ -3,6 +3,7 @@ import {
   type OverviewDailyReportLookup,
   type CaptureOverviewDailyReportProtection,
 } from './overviewDailyReportView';
+import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
 import { withOverviewStepView } from './overviewStepView';
 import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
@@ -78,6 +79,7 @@ export function createConversationToolBundle(input: {
       ? external
       : [];
   const receipt = input.observer?.preparedVisitReceipt;
+  const summary = input.observer?.overviewSummaryReceipt;
   const turn = input.preparationOwner;
   const tools = [
     ...observeLocalSearchFailures(
@@ -107,47 +109,45 @@ export function createConversationToolBundle(input: {
                 )
               : tool,
         ),
-        ...generated.tools
-          .map(tool =>
-            receipt &&
-            turn &&
-            input.observer?.inputOrigin === 'composer' &&
-            !input.observer.expectedVoiceSelection &&
-            !input.observer.photoInput &&
-            !input.literatureOnly
-              ? withPreparedVisitView(tool, {
-                  data: input.data,
-                  registry: input.registry,
-                  receipt,
-                  operationRunId: turn.operationRunId,
-                  current: () =>
-                    !turn.signal.aborted &&
-                    input.observer?.expectedConversationModel?.isCurrent?.() !==
-                      false,
-                })
-              : tool,
+        ...generated.tools.map(tool => {
+          if (
+            !turn ||
+            input.observer?.inputOrigin !== 'composer' ||
+            input.observer.expectedVoiceSelection ||
+            input.observer.photoInput ||
+            input.literatureOnly
           )
-          .map(tool =>
-            turn &&
-            input.overviewDailyReport &&
-            input.captureOverviewDailyReportProtection &&
-            !input.literatureOnly &&
-            input.observer?.inputOrigin === 'composer' &&
-            !input.observer.expectedVoiceSelection &&
-            !input.observer.photoInput
-              ? withOverviewDailyReportView({
-                  base: tool,
-                  data: input.data,
-                  registry: input.registry,
-                  feature: input.overviewDailyReport,
-                  captureProtection: input.captureOverviewDailyReportProtection,
-                  owner: turn,
-                  modelCurrent: () =>
-                    input.observer?.expectedConversationModel?.isCurrent?.() !==
-                    false,
-                })
-              : tool,
-          ),
+            return tool;
+          const modelCurrent = () =>
+            input.observer?.expectedConversationModel?.isCurrent?.() !== false;
+          const common = {
+            data: input.data,
+            registry: input.registry,
+            operationRunId: turn.operationRunId,
+            current: () => !turn.signal.aborted && modelCurrent(),
+          };
+          const prepared = receipt
+            ? withPreparedVisitView(tool, { ...common, receipt })
+            : tool;
+          const withSummary = summary
+            ? withOverviewHealthSummaryView(prepared, {
+                ...common,
+                receipt: summary,
+              })
+            : prepared;
+          return input.overviewDailyReport &&
+            input.captureOverviewDailyReportProtection
+            ? withOverviewDailyReportView({
+                base: withSummary,
+                data: input.data,
+                registry: input.registry,
+                feature: input.overviewDailyReport,
+                captureProtection: input.captureOverviewDailyReportProtection,
+                owner: turn,
+                modelCurrent,
+              })
+            : withSummary;
+        }),
         ...(typed ? [typed.tool] : []),
         ...(!input.literatureOnly &&
         input.observer?.inputOrigin === 'composer' &&

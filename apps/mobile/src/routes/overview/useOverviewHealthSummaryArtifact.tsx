@@ -228,6 +228,7 @@ export function useOverviewHealthSummaryArtifact({
         create={create}
         disabled={disabled}
         validated={state.value}
+        visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
       />
     );
