@@ -37,6 +37,7 @@ jest.mock('../../storage/secureDatabase', () => ({
 
 test.each([
   'healthy',
+  'startup-writer',
   'denied',
   'empty',
   'late-unlock',
@@ -48,7 +49,8 @@ test.each([
     const initialPhase = AppState.currentState;
     const fixture = openOpSqliteFileQueue();
     const app = captureOverviewAppState();
-    let unlocked = mode === 'healthy' || mode === 'empty';
+    let unlocked =
+      mode === 'healthy' || mode === 'empty' || mode === 'startup-writer';
     const protectedDataAvailable = jest.fn(async () => unlocked);
     NativeModules.ConversationExecutionModule = {
       addListener: jest.fn(),
@@ -58,7 +60,11 @@ test.each([
     await fixture.database.execute('PRAGMA journal_mode=WAL');
     const repo = await seed(fixture.database);
     await saveOverviewMetricSelection(repo, ['sleep', 'steps', 'bodyMass']);
-    if (mode === 'healthy' || mode === 'late-unlock') {
+    if (
+      mode === 'healthy' ||
+      mode === 'late-unlock' ||
+      mode === 'startup-writer'
+    ) {
       for (const delta of [1, 8]) {
         const date = new Date(Date.now() - delta * 86_400_000).toISOString();
         for (const [concept, amount, unit] of [
@@ -87,6 +93,9 @@ test.each([
     }
     const connection = guardedNativeDatabase(fixture.database) as unknown as DB;
     const writerReady = gate();
+    const writerEntered = gate();
+    const releaseStartupWriter = gate();
+    let write: Promise<unknown> | undefined;
     const ready = jest.fn(() => writerReady.reached);
     const key = jest.fn(async () => 'synthetic-test-key');
     jest.mocked(open).mockClear();
@@ -123,7 +132,27 @@ test.each([
       expect(key).not.toHaveBeenCalled();
       expect(open).not.toHaveBeenCalled();
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
+      if (mode === 'startup-writer') {
+        write = connection.transaction(async tx => {
+          await tx.execute('CREATE TABLE synthetic_startup_import(id INTEGER)');
+          writerEntered.release();
+          await releaseStartupWriter.reached;
+        });
+        await writerEntered.reached;
+      }
       await act(async () => writerReady.release());
+      if (mode === 'startup-writer') {
+        // A foreground startup writer can outlast the previous chart timeout.
+        await act(
+          async () => new Promise(resolve => setTimeout(resolve, 2700)),
+        );
+        expect(open).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
+        await act(async () => {
+          releaseStartupWriter.release();
+          await write;
+        });
+      }
       if (
         mode === 'denied' ||
         mode === 'late-unlock' ||
@@ -185,7 +214,7 @@ test.each([
         const recent = within(
           screen.getByTestId('overview-recent-changes-content'),
         );
-        if (mode === 'healthy') {
+        if (mode === 'healthy' || mode === 'startup-writer') {
           expect(
             recent.getByTestId('overview-recent-change-steps'),
           ).toBeVisible();
@@ -203,6 +232,8 @@ test.each([
       }
     } finally {
       writerReady.release();
+      releaseStartupWriter.release();
+      await Promise.allSettled([write]);
       await view.unmount();
       app.restore();
       AppState.currentState = initialPhase;

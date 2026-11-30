@@ -157,7 +157,8 @@ export function dailyReportSynthesis(
       Number(a.some(x => selected.includes(x.index))),
   );
   for (const group of focus ? ranked : ranked.slice(0, 3)) {
-    if (focus && result.length >= 3) break;
+    // Focus candidates can describe the same conflict across source groups.
+    // Apply the display limit only after the composer merges those duplicates.
     group.sort((a, b) => compareTimestamps(a.at, b.at));
     const first = group[0]!;
     const last = group[group.length - 1]!;

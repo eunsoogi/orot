@@ -4,25 +4,34 @@ import { t } from '../../../i18n';
 const testID = 'overview-artifact-visit-questions';
 const card = () => within(screen.getByTestId(testID));
 
-export const overviewVisitCard = {
+/** Assert the saved and editable versions occupy the same accessible card. */
+export const visitCard = {
+  card,
   async saved(text: string) {
-    expect(await card().findByText(text)).toBeVisible();
-    expect(card().getByTestId('overview-saved-visit-questions')).toBeVisible();
-    expect(card().queryByText(t('overview.artifact.visitEmpty'))).toBeNull();
-    expect(card().queryByText('1', { includeHiddenElements: true })).toBeNull();
+    await screen.findByText(text);
+    const preview = within(
+      card().getByTestId('overview-saved-visit-questions'),
+    );
+    expect(preview.getByText(text)).toBeVisible();
     expect(
-      card().queryByText(t('visitDayQuestions.currentQuestions')),
+      preview.queryByText(t('visitDayQuestions.currentQuestions')),
     ).toBeNull();
+    expect(
+      preview.queryByText('1', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(card().queryByText(t('overview.artifact.visitEmpty'))).toBeNull();
   },
   afterSave() {
     expect(screen.getAllByTestId(testID)).toHaveLength(1);
     expect(card().getByTestId('inline-visit-save')).toBeVisible();
-    expect(screen.queryByTestId('overview-saved-visit-questions')).toBeNull();
+    expect(card().queryByTestId('overview-saved-visit-questions')).toBeNull();
     expect(card().queryByTestId(`${testID}-create`)).toBeNull();
   },
   async generated(text: string) {
-    expect(await card().findByDisplayValue(text)).toBeVisible();
-    expect(card().getByTestId('inline-visit-save')).toBeVisible();
-    expect(screen.queryByTestId('overview-saved-visit-questions')).toBeNull();
+    await screen.findByDisplayValue(text);
+    expect(card().getByDisplayValue(text)).toBeVisible();
+    expect(card().getAllByRole('header')).toHaveLength(1);
+    expect(card().getAllByTestId('inline-visit-regenerate')).toHaveLength(1);
+    expect(card().queryByTestId(`${testID}-create`)).toBeNull();
   },
 };

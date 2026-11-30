@@ -1,11 +1,10 @@
 import { resolveDatabaseKey } from './key';
 import type { DatabaseFileState } from './key';
-import { runMigrations } from './migrations';
+import { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 import { createRecordRepository } from './repository';
 import type { RecordRepository } from './repository';
 import type { RandomByteSource, SecureKeyStore } from './key';
 import type { SqlDatabase } from './sql';
-import { ensureSourceLinkedCheckpointCleanupIndexes } from './sourceLinkedCheckpoints';
 
 export interface OpenEncryptedStorageOptions {
   name: string;
@@ -28,9 +27,7 @@ export async function openEncryptedStorage(
   const allowCreate = fileState === undefined || fileState === 'missing';
   const database = options.openDatabase(options.name, key, allowCreate);
   try {
-    await database.execute('SELECT count(*) AS schema_count FROM sqlite_master');
-    await runMigrations(database);
-    await ensureSourceLinkedCheckpointCleanupIndexes(database);
+    await prepareOpenedEncryptedDatabase(database);
     if (options.keyStore.setDatabaseInitializationState) {
       await options.keyStore.setDatabaseInitializationState('ready');
       if (

@@ -9,6 +9,7 @@ export type RagConversationFailureKind =
   | 'provider_configuration'
   | 'provider_refused'
   | 'provider_unavailable'
+  | 'provider_response_malformed'
   | 'consent_required'
   | 'cancelled'
   | 'retrieval_failed'
@@ -101,6 +102,8 @@ export function providerFailureKind(
       return 'provider_configuration';
     case 'safety_refusal':
       return 'provider_refused';
+    case 'malformed_response':
+      return 'provider_response_malformed';
     case 'internal_error':
     case 'provider_unavailable':
       return 'provider_unavailable';

@@ -54,8 +54,8 @@ export type OverviewArtifactWidgetProps = {
   };
 }[OverviewArtifactIntent];
 
-/** One slot renders the proven saved preview or the live editor, never both. */
-export function overviewVisitWidgetState(
+/** Present retained content without a duplicate empty state or creation action. */
+export function visitState(
   status: 'empty' | 'loading' | 'error' | 'ineligible',
   editor: ReactElement | undefined,
   ownsCreateAction: boolean,
@@ -66,7 +66,7 @@ export function overviewVisitWidgetState(
         artifact: {
           editor,
           ownsCreateAction,
-          showGenerationError: status === 'error',
+          showGenerationError: !ownsCreateAction && status === 'error',
         },
       }
     : { status };
@@ -135,8 +135,8 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
   const loading = state.status === 'loading';
-  // The live editor already owns Regenerate. Saved content still offers Create.
-  const ownsCreate =
+  // The authorized live editor supplies its own Regenerate action.
+  const ownsCreateAction =
     props.intent === 'visit-questions' &&
     props.state.status === 'settled' &&
     props.state.artifact.ownsCreateAction;
@@ -164,7 +164,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           )}
         </AppText>
       )}
-      {!ownsCreate ? (
+      {!ownsCreateAction ? (
         <AppButton
           testID={`${testID}-create`}
           title={t(role.create)}

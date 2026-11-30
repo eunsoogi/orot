@@ -68,15 +68,15 @@ final class ResponsesEventNormalizerTests: XCTestCase {
         }
     }
 
-    func testCompletedTextMustMatchTheEmittedDeltas() {
+    func testPrivateCompletedTextReplacesThePreviewDeltas() throws {
         var normalizer = ResponsesEventNormalizer(requestID: nil)
-        _ = try? normalizer.consume(frame("response.output_text.delta", #"{"type":"response.output_text.delta","delta":"partial"}"#))
-        XCTAssertThrowsError(try normalizer.consume(frame(
+        _ = try normalizer.consume(frame("response.output_text.delta", #"{"type":"response.output_text.delta","delta":"partial"}"#))
+        let event = try normalizer.consume(frame(
             "response.completed",
             #"{"type":"response.completed","response":{"status":"completed","output_text":"different"}}"#,
-        ))) { error in
-            XCTAssertEqual(error as? ChatGPTResponsesError, .malformedEvent)
-        }
+        ))
+        guard case let .completed(result) = event else { return XCTFail("Expected a completed private response") }
+        XCTAssertEqual(result.text, "different")
     }
 
     func testFunctionCallArgumentsBecomeNormalizedCallsAndKeepContinuationItems() throws {

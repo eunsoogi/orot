@@ -41,12 +41,18 @@ export function createLongEncounterReview(
       repository: RecordRepository,
       consent: ExecutionConsentPort,
       signal: AbortSignal,
-      lifetime: AbortSignal,
-      progress?: (completed: number) => void,
+      start: {
+        lifetime: AbortSignal;
+        selectionCurrent: (() => boolean) | null;
+        progress?: (completed: number) => void;
+      },
     ): Promise<ReviewResult> {
-      const selectionCurrent = providerSelectionStore.liveWitness();
+      const { lifetime, selectionCurrent, progress } = start;
+      if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
+      if (!selectionCurrent?.()) return { status: 'unavailable' };
       const choice = await providerSelectionStore.load();
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
+      if (!selectionCurrent()) return { status: 'unavailable' };
       if (!choice) return { status: 'selection-required' };
       // The native PCC adapter admits one app call per page. Leave the existing
       // short-only remote transports untouched until their replay boundary is proved.
@@ -56,31 +62,25 @@ export function createLongEncounterReview(
       )
         return { status: 'transcript-too-long' };
       const local = choice.providerId === APPLE_PROVIDER_ID;
-      const remote =
-        !local && selectionCurrent?.()
-          ? await admitRemoteLongEncounter({
-              choice,
-              selectionCurrent,
-              sourceId,
-              lifetime,
-              signal,
-              resolve,
-              consent,
-            })
-          : undefined;
+      const remote = local
+        ? undefined
+        : await admitRemoteLongEncounter({
+            choice,
+            selectionCurrent,
+            sourceId,
+            lifetime,
+            signal,
+            resolve,
+            consent,
+          });
+      // Reprove the original Start after resolving the current model.
+      const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
-      if (!local && !remote) return { status: 'unavailable' };
-      // The resolved owner may belong to a newer selection of the same model.
-      // Keep the Settings epoch captured before the initial read for this Start.
-      const selected = local && selectionCurrent?.() ? await resolve() : null;
-      if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
-      if (local && !selectionCurrent?.()) return { status: 'unavailable' };
+      if (!selectionCurrent()) return { status: 'unavailable' };
       if (selected && selected.status !== 'ready')
         return { status: selected.status };
       const witness = remote ?? selected?.onDeviceSelectionWitness;
-      const current = () =>
-        (!local || selectionCurrent?.() === true) &&
-        witness?.isCurrent() === true;
+      const current = () => selectionCurrent() && witness?.isCurrent() === true;
       if (
         !witness ||
         !current() ||

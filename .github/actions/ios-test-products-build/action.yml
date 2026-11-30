@@ -20,10 +20,22 @@ runs:
     - name: Remove unavailable Simulator devices
       shell: bash
       run: scripts/ci/run-command.sh ios-simulator-cleanup artifacts/ios-simulator-cleanup.log -- node scripts/ci/fail-on-warning.mjs -- xcrun simctl delete unavailable
+    - name: Record inventory after cleanup
+      continue-on-error: true
+      shell: bash
+      run: node scripts/ci/ios-build-inventory.mjs after-cleanup artifacts/ios-focus/inventory.jsonl
     - uses: ./.github/actions/ios-platform-dependencies
     - name: Verify generated Xcode project metadata
       shell: bash
       run: node scripts/ci/ios-test-project-source-inputs.mjs
+    - name: Record inventory before build
+      continue-on-error: true
+      shell: bash
+      run: node scripts/ci/ios-build-inventory.mjs before-build artifacts/ios-focus/inventory.jsonl
+    # Dependency preparation can change runtime availability after the first cleanup.
+    - name: Remove unavailable Simulator devices before build
+      shell: bash
+      run: scripts/ci/run-command.sh ios-simulator-cleanup-before-build artifacts/ios-focus/simulator-cleanup-before-build.log -- node scripts/ci/fail-on-warning.mjs -- xcrun simctl delete unavailable
     - name: Build without booting a Simulator
       shell: bash
       env:

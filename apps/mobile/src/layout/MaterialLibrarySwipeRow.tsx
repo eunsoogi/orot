@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { Animated, Platform, StyleSheet } from 'react-native';
 import { appColors } from './appColors';
 import {
   SwipeActionIconTiles,
@@ -7,6 +7,7 @@ import {
   type SwipeActionIconTile,
 } from './SwipeActionIconTiles';
 import { TrailingSwipeAction } from './TrailingSwipeAction';
+import { NativeMaterialSwipe } from './NativeMaterialSwipe';
 
 const hairline = StyleSheet.hairlineWidth;
 const faceInset = 12;
@@ -77,6 +78,7 @@ export function MaterialLibrarySwipeRow({
   testID,
   faceTestID,
   tileTestID = `${testID}-tiles`,
+  accessibleFallback = false,
 }: {
   readonly actions: RowActions;
   readonly children: ReactNode;
@@ -87,7 +89,23 @@ export function MaterialLibrarySwipeRow({
   readonly testID: string;
   readonly faceTestID: string;
   readonly tileTestID?: string;
+  readonly accessibleFallback?: boolean;
 }) {
+  if (Platform.OS === 'ios' && !accessibleFallback) {
+    return (
+      <NativeMaterialSwipe
+        actions={actions}
+        disabled={disabled}
+        revealed={revealed}
+        onRevealedChange={onRevealedChange}
+        testID={testID}
+      >
+        <MaterialLibraryFace divider={divider} testID={faceTestID}>
+          {children}
+        </MaterialLibraryFace>
+      </NativeMaterialSwipe>
+    );
+  }
   return (
     <TrailingSwipeAction
       revealDuringDrag

@@ -1,10 +1,10 @@
+import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { overviewVisitCard } from './testSupport/overviewVisitCardAssertions';
 import { AppState } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
@@ -201,7 +201,7 @@ test.each([
         </AppointmentReminderProvider>,
       );
       if (mode !== 'empty success')
-        await overviewVisitCard.saved(f.question.questionText);
+        await visitCard.saved(f.question.questionText);
       const action = screen.getByTestId(
         'overview-artifact-visit-questions-create',
       );
@@ -210,7 +210,7 @@ test.each([
       await waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
       if (mode === 'saved failure' || mode === 'saved source changed') {
         expect(
-          await screen.findByText('결과를 준비하지 못했어요.'),
+          await visitCard.card().findByText('결과를 준비하지 못했어요.'),
         ).toBeVisible();
         expect(
           screen.getByTestId('overview-saved-visit-questions'),
@@ -226,7 +226,10 @@ test.each([
             ).rows,
           ).toHaveLength(1),
         );
-        await overviewVisitCard.generated(generatedText);
+        await visitCard.generated(generatedText);
+        expect(
+          screen.queryByTestId('overview-saved-visit-questions'),
+        ).toBeNull();
         if (mode === 'saved success')
           expect(
             screen.getByDisplayValue(f.question.questionText),
