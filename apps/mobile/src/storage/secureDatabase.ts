@@ -1,3 +1,4 @@
+import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import {
@@ -97,7 +98,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
     );
   }
   if (!opening) {
-    let initializedOwner: DB | undefined;
+    let retireOpenedDatabase: (() => Promise<void>) | undefined;
     opening = (async () => {
       // If eligibility migration fails, retain the existing key path so the current device can still read its database.
       try {
@@ -113,14 +114,20 @@ export function openLocalStorage(): Promise<RecordRepository> {
         databaseFileState: () =>
           getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
         openDatabase(name, encryptionKey, allowCreate = true) {
+          const connection = open({
+            name,
+            location: IOS_LIBRARY_PATH,
+            encryptionKey,
+            failOnCreate: !allowCreate,
+          });
+          const selected = inspectSelectedDatabaseConnection(connection);
+          // A failed setup cannot expose a successor until this exact handle closes.
+          retireOpenedDatabase = selected.retire;
+          const nativeSettlement = selected.select();
           const guarded = guardedNativeDatabase(
-            open({
-              name,
-              location: IOS_LIBRARY_PATH,
-              encryptionKey,
-              failOnCreate: !allowCreate,
-            }),
+            connection,
             manualDeletionNativeDiagnostics(),
+            nativeSettlement,
           );
           database = observeSharedDatabase(guarded);
           aliasProtectedReadEpoch(guarded, database);
@@ -130,7 +137,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
       });
       if (!repositoryOwner)
         throw new Error('The encrypted database is not open.');
-      const owner = (initializedOwner = repositoryOwner);
+      const owner = repositoryOwner;
       await owner.transaction(setupVisitQuestionPeriods);
       await createSymptomSummaryStorage(owner).list();
       return bindProtectedLocalRepositories(
@@ -141,10 +148,10 @@ export function openLocalStorage(): Promise<RecordRepository> {
     })().catch(async error => {
       reportSecureDatabaseOpenFailure(error);
       database = null;
-      if (initializedOwner) {
+      if (retireOpenedDatabase) {
         // No caller may open a successor while retirement is pending or failed.
         try {
-          await initializedOwner.closeAsync();
+          await retireOpenedDatabase();
         } catch {
           throw error;
         }

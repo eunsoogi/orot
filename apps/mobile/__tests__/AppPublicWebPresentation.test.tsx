@@ -136,22 +136,20 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
     // Emit the native glass control's press event; the mounted app retains admission.
     await fireEvent(send, 'composerPress');
     if (!invalidCitation) {
-      const reply = await screen.findByTestId('overview-assistant-reply');
-      await waitFor(() => expect(reply.props.children).toContain(finished));
-      expect(reply).toHaveProp('numberOfLines', 2);
+      await waitFor(async () => {
+        const completions = await sqlite.database.execute(
+          'SELECT message_id FROM conversation_completions',
+        );
+        expect(completions.rows).toHaveLength(1);
+      });
+      expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
       expect(screen.queryByTestId('rag-conversation-answer-body')).toBeNull();
       expect(screen.queryByTestId('rag-conversation-sources')).toBeNull();
-      // The short Overview reply omits sources. Open the same selected session's
-      // full transcript through the real composer history action to verify them.
+      // Completed prose and sources belong to the same selected session's transcript.
       await press('conversation-composer-history');
-      const list = await screen.findByTestId('conversation-history-list');
-      const selected = list.props.rows.find(
-        (row: { selected: boolean }) => row.selected,
-      );
-      expect(selected).toBeDefined();
-      await fireEvent(list, 'selectSession', {
-        nativeEvent: { id: selected.id },
-      });
+      expect(
+        await screen.findByTestId('conversation-read-only-transcript'),
+      ).toBeVisible();
     }
     if (invalidCitation) {
       const copy = /답변을 확인하지 못해 표시하지 않았어요/;

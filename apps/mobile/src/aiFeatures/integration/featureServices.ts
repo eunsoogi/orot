@@ -180,8 +180,7 @@ export function createAiFeatureServices(
           resolver,
           diseaseTaskWithPublicContext,
         ));
-    // Both actions produce durable results; presentation remains part of the
-    // saved analysis so reopening possibilities cannot turn them into factual summaries.
+    // Keep saved interpretations so reopening possibilities cannot turn them into facts.
     return summaryPersistence.save(
       annotatePublicSearchLimit(outcome, publicSearch),
       selected,
@@ -205,6 +204,7 @@ export function createAiFeatureServices(
     ragRunner,
     createOperationRunId: dependencies.createOperationRunId,
     resolveDailyReport: dailyReportSources,
+    overviewDailyReport: dailyReport,
   };
   const sendRagMessage = createRagConversationService(conversationDependencies);
   const coldResume = createColdConversationServices(conversationDependencies);

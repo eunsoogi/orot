@@ -37,7 +37,7 @@ export function OverviewMetricSelectionEditor({
 }) {
   const choiceTitle = (metric: OverviewWidgetChoice) =>
     metric === 'possibilities'
-      ? t('conversationTemplate.possibilities.title')
+      ? t('overview.artifact.possibilityTitle')
       : metric === 'health-summary'
         ? t('ragConversation.conversation.healthSummary.title')
         : metric === 'heartRate'

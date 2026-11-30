@@ -33,4 +33,34 @@ sections=("-Wl,--gc-sections")
 if [[ "$(uname -s)" == Darwin ]]; then sections=("-Wl,-dead_strip"); fi
 "${CXX:-c++}" "${flags[@]}" "${includes[@]}" scripts/native-cache/cacheDriver.test.cpp "$work/bridge.o" "$work/cache.o" "${link[@]}" "${sections[@]}" -o "$work/driver"
 "$work/driver"
-printf 'Native cache host suites: 4 passed (system SQLite, not SQLCipher or native owner lifecycle)\n'
+# These two suites require the same encrypted pager and file locking as the
+# shipping application. Do not substitute the host platform's SQLite.
+codec="$package/cpp/sqlcipher"
+codec_defines=(
+  -DSQLITE_HAS_CODEC -DSQLITE_TEMP_STORE=3 -DSQLITE_THREADSAFE=2
+  -DSQLITE_EXTRA_INIT=sqlcipher_extra_init
+  -DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown
+)
+codec_compile=(-I "$codec")
+codec_link=(-pthread)
+if [[ "$(uname -s)" == Darwin ]]; then
+  codec_defines+=(-DSQLCIPHER_CRYPTO_CC)
+  codec_link+=(-framework Security -framework CoreFoundation)
+else
+  codec_defines+=(-DSQLCIPHER_CRYPTO_OPENSSL)
+  read -r -a codec_compile <<<"-I$codec $(pkg-config --cflags openssl)"
+  read -r -a openssl_link <<<"$(pkg-config --libs openssl)"
+  codec_link+=("${openssl_link[@]}" -ldl -lm)
+fi
+"${CC:-cc}" -O1 "${codec_defines[@]}" "${codec_compile[@]}" \
+  -c "$codec/sqlite3.c" -o "$work/sqlcipher.o"
+"${CXX:-c++}" -std=c++20 -ffunction-sections -fdata-sections \
+  -DOP_SQLITE_USE_SQLCIPHER -DSQLITE_HAS_CODEC -I "$codec" "${includes[@]}" \
+  -c "$package/cpp/OPBridge.cpp" -o "$work/cipher-bridge.o"
+for suite in workerTransaction physicalClose; do
+  "${CXX:-c++}" "${flags[@]}" -DSQLITE_HAS_CODEC -I "$codec" "${includes[@]}" \
+    "scripts/native-cache/$suite.test.cpp" "$work/cipher-bridge.o" \
+    "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/$suite"
+  "$work/$suite"
+done
+printf 'Native storage host suites: 6 passed (4 system SQLite, 2 installed SQLCipher)\n'

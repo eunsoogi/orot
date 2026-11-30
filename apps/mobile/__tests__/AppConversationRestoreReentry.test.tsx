@@ -51,13 +51,9 @@ function deferredPage() {
 async function openTranscript() {
   // Overview owns the draft and dashboard scroll, not the archived transcript.
   await fireEvent.press(screen.getByTestId('conversation-composer-history'));
-  expect(await screen.findByTestId('conversation-history-page')).toBeVisible();
-  const rows = await screen.findByTestId('conversation-history-list');
-  const selected = rows.props.rows.find(
-    (row: { id: number; selected: boolean }) => row.selected,
-  );
-  expect(selected).toBeDefined();
-  await fireEvent(rows, 'selectSession', { nativeEvent: { id: selected.id } });
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeVisible();
   return screen.findByTestId('rag-conversation-history');
 }
 
@@ -221,7 +217,9 @@ test('retains the Overview draft and scroll without re-reading or exposing the a
     archiveExplicitlyRequested = true;
     await openTranscript();
     expect(await screen.findByText(answer)).toBeVisible();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(screen.getByText('이전 대화')).toBeVisible();
+    expect(screen.queryByTestId('conversation-history-list')).toBeNull();
+    expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(
       await screen.findByTestId('overview-overview-sections'),

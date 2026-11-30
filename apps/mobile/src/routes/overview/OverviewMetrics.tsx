@@ -1,7 +1,6 @@
 import { Fragment, useState, type ReactElement } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
-import { AppButton } from '../../layout/AppButton';
 import { t } from '../../i18n';
 import type { ChartStatus } from '../../ui/charts';
 import {
@@ -128,16 +127,12 @@ export function OverviewMetrics({
           </Pressable>
         </View>
         {data.state === 'failed' ? (
-          <>
-            <Text accessibilityRole="alert">{t('overview.metricError')}</Text>
-            <AppButton title={t('appointments.retry')} onPress={data.retry} />
-          </>
+          <Text accessibilityRole="alert" testID="overview-metric-load-error">
+            {t('overview.metricError')}
+          </Text>
         ) : null}
         {data.state === 'stale' && (
-          <>
-            <Text accessibilityRole="alert">{t('overview.metricStale')}</Text>
-            <AppButton title={t('appointments.retry')} onPress={data.retry} />
-          </>
+          <Text accessibilityRole="alert">{t('overview.metricStale')}</Text>
         )}
         <View
           style={styles.grid}

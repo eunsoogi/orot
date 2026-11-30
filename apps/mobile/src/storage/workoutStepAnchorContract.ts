@@ -46,11 +46,8 @@ export function bindProtectedLocalRepositories(
   current: () => boolean,
 ) {
   if (!isRecordRepositoryForDatabase(stock, database)) return stock;
-  return bindKnownStepAnchorRepository(
-    bindTranscriptCorrectionVisibility(stock, database),
-    database,
-    current,
-  );
+  const repository = bindTranscriptCorrectionVisibility(stock, database);
+  return bindKnownStepAnchorRepository(repository, database, current);
 }
 
 export function tryAdvanceStepAnchor(

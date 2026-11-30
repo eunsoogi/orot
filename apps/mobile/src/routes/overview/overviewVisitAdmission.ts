@@ -4,6 +4,17 @@ import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePrepar
 import type { VisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 
+/** A valid display appointment can be manual or already underway; neither is a failed read. */
+export function isIneligibleOverviewVisit(appointment: Appointment) {
+  return (
+    checkedUpcomingCalendarAppointment(
+      appointment,
+      new Date().toISOString(),
+      appointment.id,
+    ).kind === 'unavailable'
+  );
+}
+
 export async function exactOverviewAppointment(
   load: VisitQuestionRouteOperations['loadAppointment'],
   expected: Appointment,

@@ -1,6 +1,7 @@
 import { useFloatingIdentityInset } from '../FloatingIdentityInset';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
+import { OverviewFloatingProfileReply } from '../../routes/overview/OverviewFloatingProfileReply';
 import { FloatingAssistantSurface } from '../FloatingAssistantSurface';
 import {
   NavigationContentFrameContext,
@@ -11,9 +12,14 @@ import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayo
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 let mockReady = true;
 jest.mock('../AssistantAppearanceProvider', () => ({
-  useAssistantAppearance: () => ({ ready: mockReady }),
+  useAssistantAppearance: () => ({
+    ready: mockReady,
+    value: { name: '합성 테스트용으로 길게 만든 도우미 이름' },
+    edit: jest.fn(),
+  }),
 }));
-jest.mock('../AssistantHeader', () => ({ AssistantHeader: () => null }));
+jest.mock('../AppearanceEditor', () => ({ AvatarSymbol: () => null }));
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../FloatingProfileGradient', () => ({
   FloatingProfileGradient: () => null,
 }));
@@ -37,13 +43,14 @@ test('measures only the floating group and leaves one independent transcript sur
     alignItems: 'center',
   });
   expect(overlay.props.pointerEvents).toBe('box-none');
-  await fireEvent(overlay, 'layout', {
+  const profile = screen.getByTestId('assistant-floating-profile-frame');
+  await fireEvent(profile, 'layout', {
     nativeEvent: { layout: { height: 96 } },
   });
   expect(screen.getByTestId('transcript')).toHaveStyle({
     paddingTop: 96,
   });
-  await fireEvent(overlay, 'layout', {
+  await fireEvent(profile, 'layout', {
     nativeEvent: { layout: { height: 64 } },
   });
   expect(screen.getByTestId('transcript')).toHaveStyle({
@@ -86,16 +93,20 @@ test('removes only decorative top padding for a safely reserved top indicator', 
     );
   }
   const surface = await render(workshop(false));
-  expect(screen.getByTestId('assistant-floating-overlay')).toHaveStyle({
+  expect(screen.getByTestId('assistant-floating-profile-frame')).toHaveStyle({
     paddingTop: 8,
     paddingBottom: 8,
   });
   await surface.rerender(workshop(true));
   const overlay = screen.getByTestId('assistant-floating-overlay');
-  expect(overlay).toHaveStyle({ paddingTop: 0, paddingBottom: 8, top: 0 });
+  expect(overlay).toHaveStyle({ top: 0 });
+  expect(screen.getByTestId('assistant-floating-profile-frame')).toHaveStyle({
+    paddingTop: 0,
+    paddingBottom: 8,
+  });
   expect(overlay.props.pointerEvents).toBe('box-none');
   await surface.rerender(workshop(false));
-  expect(screen.getByTestId('assistant-floating-overlay')).toHaveStyle({
+  expect(screen.getByTestId('assistant-floating-profile-frame')).toHaveStyle({
     paddingTop: 8,
     paddingBottom: 8,
   });
@@ -105,32 +116,85 @@ test('removes only decorative top padding for a safely reserved top indicator', 
 test.each([320, 720])(
   'keeps a passive reply after the profile and outside the scroll reservation at width %s',
   async width => {
+    const working = {
+      ...session,
+      pendingMessage: { id: 8, activity: '', content: '' },
+      requestActivity: {
+        sessionId: 1,
+        requestId: 8,
+        stage: 'streaming',
+      } as const,
+    };
     const content = (reply?: React.ReactNode) => (
       <View style={{ width }}>
-        <FloatingAssistantSurface session={session} reply={reply}>
+        <FloatingAssistantSurface session={working} reply={reply}>
           <Transcript />
         </FloatingAssistantSurface>
       </View>
     );
     const app = await render(content());
     const overlay = screen.getByTestId('assistant-floating-overlay');
-    await fireEvent(overlay, 'layout', {
+    const profile = screen.getByTestId('assistant-floating-profile-frame');
+    await fireEvent(profile, 'layout', {
       nativeEvent: { layout: { height: 68 } },
     });
     const transcript = screen.getByTestId('transcript');
-    await app.rerender(content(<Text>Synthetic reply</Text>));
+    await app.rerender(
+      content(<OverviewFloatingProfileReply text="Synthetic reply" />),
+    );
     const accessory = screen.getByTestId('assistant-floating-reply-accessory');
-    expect(overlay).toContainElement(accessory);
-    expect(accessory).toHaveStyle({
-      position: 'absolute',
-      top: '100%',
-      left: 16,
-      right: 16,
-    });
+    expect(overlay.children).toEqual([profile, accessory]);
+    const label = screen.getByTestId('assistant-profile-label');
+    expect(profile).toContainElement(label);
+    expect(label).toContainElement(
+      screen.getByTestId('assistant-current-activity'),
+    );
+    expect(accessory).not.toHaveStyle({ position: 'absolute' });
     expect(accessory.props.pointerEvents).toBe('none');
+    expect(profile).toHaveStyle({ paddingBottom: 8 });
+    const bubble = screen.getByTestId('overview-assistant-reply-bubble');
+    expect(bubble).toHaveStyle({ marginTop: 4 });
+    expect(bubble).toContainElement(
+      screen.getByTestId('overview-assistant-reply-tail', {
+        includeHiddenElements: true,
+      }),
+    );
     expect(accessory).toContainElement(screen.getByText('Synthetic reply'));
     expect(transcript).toHaveStyle({ paddingTop: 68 });
+    await fireEvent(profile, 'layout', {
+      nativeEvent: { layout: { height: 145 } },
+    });
+    expect(transcript).toHaveStyle({ paddingTop: 145 });
+    expect(overlay.children).toEqual([profile, accessory]);
     expect(transcript).not.toContainElement(accessory);
     expect(screen.getByTestId('transcript')).toBe(transcript);
   },
 );
+
+test('reports exact reply space after measured surface, full profile and dock', async () => {
+  const onReplyViewport = jest.fn();
+  const surface = (dock: number) => (
+    <FloatingAssistantSurface
+      session={session}
+      replyBottomClearance={dock}
+      onReplyViewport={onReplyViewport}
+    >
+      <Transcript />
+    </FloatingAssistantSurface>
+  );
+  const app = await render(surface(70));
+  expect(onReplyViewport).toHaveBeenLastCalledWith(null);
+  await fireEvent(screen.getByTestId('assistant-floating-surface'), 'layout', {
+    nativeEvent: { layout: { height: 380 } },
+  });
+  await fireEvent(
+    screen.getByTestId('assistant-floating-profile-frame'),
+    'layout',
+    {
+      nativeEvent: { layout: { height: 170 } },
+    },
+  );
+  expect(onReplyViewport).toHaveBeenLastCalledWith(140);
+  await app.rerender(surface(180));
+  expect(onReplyViewport).toHaveBeenLastCalledWith(30);
+});

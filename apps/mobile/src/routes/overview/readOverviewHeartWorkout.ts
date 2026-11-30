@@ -11,6 +11,7 @@ import {
   awaitIndependentReadSettlement,
   hasPendingWorkoutMetadata,
 } from '../../storage/protectedReadEpoch';
+import { awaitOverviewWorkoutStartupPhase } from './awaitOverviewWorkoutStartupPhase';
 import { bindAcceptedOverviewWorkoutDisplay } from './acceptedOverviewWorkoutDisplay';
 import type { OverviewWorkoutReadOwner } from './overviewWorkoutForeground';
 import {
@@ -40,6 +41,7 @@ type PreviousWorkoutOwner = Readonly<{
   database: SqlDatabase;
   period: WorkoutPeriod;
   cohort: readonly PeriodWorkout[];
+  dataVersion?: number;
   choice: string | null;
 }>;
 const trace = workoutReadDiagnostics('overview');
@@ -63,6 +65,13 @@ export async function readOverviewHeartWorkout(
   try {
     if (
       !native?.bridgeAvailable ||
+      (!previous &&
+        native.currentPhase?.() === 'unknown' &&
+        !(await awaitOverviewWorkoutStartupPhase(
+          native,
+          signal,
+          parentCurrent,
+        ))) ||
       !(await trace.observe('protection', confirm))
     )
       return unavailable;
@@ -101,7 +110,7 @@ export async function readOverviewHeartWorkout(
         const version = await dataVersion();
         if (typeof version !== 'number' || !Number.isSafeInteger(version))
           return unavailable;
-        originalVersion ??= version;
+        originalVersion ??= previous?.dataVersion ?? version;
         if (originalVersion !== version) return unavailable;
         const repository = createRecordRepository(database);
         const cohort = overviewWorkoutCohortFence(priorCohort);
@@ -118,7 +127,7 @@ export async function readOverviewHeartWorkout(
           admitted: eligible,
           cohort: cohort.dispatched,
         });
-        const { result, nativeUnavailable } =
+        const { result, nativeUnavailable, explicitNativeRefusal } =
           await readOverviewWorkoutChoicePeriod(undefined, period, {
             repository,
             signal,
@@ -137,8 +146,17 @@ export async function readOverviewHeartWorkout(
               (priorChoice === undefined || observedChoice === priorChoice) &&
               cohort.admit(value),
           });
+        let finalProtection: boolean | undefined;
+        const resultCurrent = async () =>
+          (!hasPendingWorkoutMetadata(database) || (await settle())) &&
+          eligible() &&
+          (finalProtection = await confirm()) &&
+          (await dataVersion()) === version &&
+          eligible();
+        // An epoch lost after the shared proof uses the same one reacquisition.
+        const validated = result && (await resultCurrent());
         if (
-          !result &&
+          !validated &&
           !nativeUnavailable &&
           (cohort.dispatched() ? !recoveredNative : !preparedAgain) &&
           (await canReacquireOverviewWorkoutSnapshot(
@@ -154,22 +172,20 @@ export async function readOverviewHeartWorkout(
             recoveredNative = true;
             continue;
           }
-          // Early preparation can race chart startup before any native call.
-          // That retry does not spend the one exact dispatched-cohort recovery.
+          // Pre-dispatch preparation leaves the one dispatched recovery intact.
           preparedAgain = true;
           if (priorCohort || (await ordinaryReady)) continue;
         }
-        if (!result) return unavailable;
-        if (hasPendingWorkoutMetadata(database) && !(await settle()))
-          return unavailable;
-        if (
-          !eligible() ||
-          !(await confirm()) ||
-          (await dataVersion()) !== version ||
-          !eligible()
-        )
-          return unavailable;
-        if (result.status === 'unavailable') {
+        // A refused stale epoch only defers reproof to a distinct foreground.
+        const mayParkRefusal =
+          !validated &&
+          finalProtection !== false &&
+          !previous &&
+          explicitNativeRefusal &&
+          target.epoch?.current() === false &&
+          owned();
+        if (!mayParkRefusal && !validated) return unavailable;
+        if (!result || result.status === 'unavailable') {
           const dispatched = cohort.dispatched();
           if (
             !nativeUnavailable ||
@@ -181,13 +197,13 @@ export async function readOverviewHeartWorkout(
             database,
             period,
             choice: observedChoice,
+            ...(mayParkRefusal ? { dataVersion: version } : {}),
             cohort: dispatched.map(workout => ({ ...workout })),
           };
           let recoveryClaimed = false;
-          // Only the mounted parent can call this after a distinct foreground.
-          // An early protection/selection failure has no such receipt.
+          // Only the mounted parent may consume the receipt after foreground.
           return {
-            result,
+            result: unavailable.result,
             recoveryOwnerCurrent,
             recoverWorkoutOnForeground: async () => {
               if (recoveryClaimed || !owned()) return;

@@ -1,4 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  Platform,
+  PlatformColor,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { AppText } from './AppText';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
 
@@ -11,6 +18,7 @@ export function swipeActionIconTileLaneWidth(count: 1 | 2) {
 
 export interface SwipeActionIconTile {
   readonly label: string;
+  readonly caption: string;
   readonly hint?: string;
   readonly symbol: string;
   readonly tone: 'primary' | 'destructive';
@@ -18,7 +26,8 @@ export interface SwipeActionIconTile {
   readonly testID: string;
 }
 
-/** Icon tiles carry the only paint in the lane; the swipe host owns when they may act. */
+/** Matches the compact circle and caption of native History without inheriting
+ * UIKit's full-swipe dispatch. The swipe host owns when actions may run. */
 export function SwipeActionIconTiles({
   actions,
   testID,
@@ -31,7 +40,7 @@ export function SwipeActionIconTiles({
   return (
     <View style={styles.lane} testID={testID}>
       {actions.map(
-        ({ label, hint, symbol, tone, onPress, testID: actionId }) => (
+        ({ caption, label, hint, symbol, tone, onPress, testID: actionId }) => (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
@@ -43,6 +52,7 @@ export function SwipeActionIconTiles({
             testID={actionId}
           >
             <View
+              testID={`${actionId}-icon`}
               style={[
                 styles.tile,
                 tone === 'primary' ? styles.primary : styles.destructive,
@@ -56,6 +66,15 @@ export function SwipeActionIconTiles({
                 size={20}
               />
             </View>
+            <AppText
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              numberOfLines={1}
+              style={styles.caption}
+              testID={`${actionId}-caption`}
+            >
+              {caption}
+            </AppText>
           </Pressable>
         ),
       )}
@@ -72,15 +91,30 @@ const styles = StyleSheet.create({
     gap,
     paddingHorizontal: gap,
   },
-  action: { width: actionWidth, minHeight: 44, alignItems: 'center' },
+  action: { width: actionWidth, minHeight: 44, alignItems: 'center', gap: 2 },
   singleAction: { width: tileSide },
   tile: {
     width: tileSide,
     height: tileSide,
-    borderRadius: 13,
+    borderRadius: tileSide / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: appColors.primaryAction },
-  destructive: { backgroundColor: appColors.dangerAction },
+  caption: {
+    color: appColors.secondary,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  primary: {
+    backgroundColor:
+      Platform.OS === 'ios'
+        ? PlatformColor('systemBlue')
+        : appColors.primaryAction,
+  },
+  destructive: {
+    backgroundColor:
+      Platform.OS === 'ios'
+        ? PlatformColor('systemRed')
+        : appColors.dangerAction,
+  },
 });
