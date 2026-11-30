@@ -44,11 +44,11 @@ export function OverviewMetrics({
     possibilities: diseasePossibilityWidget,
     'health-summary': healthSummaryWidget,
   };
+  // Reports already have an independent protected owner. A terminal chart
+  // failure must not remove the legacy report actions.
   const widgets = (
     data.widgets ??
-    (data.state === 'loading' || data.state === 'failed'
-      ? cards
-      : appendDefaultOverviewArtifacts(cards))
+    (data.state === 'loading' ? cards : appendDefaultOverviewArtifacts(cards))
   ).filter(
     choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
   );

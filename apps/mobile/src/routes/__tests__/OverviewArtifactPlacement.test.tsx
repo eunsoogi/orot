@@ -202,21 +202,25 @@ test('reports use the chart grid geometry and stack at scaled type', async () =>
   }
 });
 
-test('the shared grid honors mixed widget order and explicit report hiding', async () => {
-  const snapshot = mockMetrics.getMockImplementation()?.();
-  if (!snapshot) throw Error('Overview test has no selection');
-  mockMetrics.mockReturnValue({
-    ...snapshot,
-    selection: ['sleep'],
-    widgets: ['health-summary', 'sleep'],
-  });
-  const p = stock();
-  const widgets = artwork(jest.fn());
-  const view = await render(<OverviewRoute {...p} {...widgets} />);
-  try {
-    ordered('overview-summary-widget-slot', 'overview-metric-sleep');
-    expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
-  } finally {
-    await view.unmount();
-  }
-});
+test.each(['ready', 'failed'] as const)(
+  'the shared grid honors mixed widget order and explicit report hiding when charts are %s',
+  async state => {
+    const snapshot = mockMetrics.getMockImplementation()?.();
+    if (!snapshot) throw Error('Overview test has no selection');
+    mockMetrics.mockReturnValue({
+      ...snapshot,
+      state,
+      selection: ['sleep'],
+      widgets: ['health-summary', 'sleep'],
+    });
+    const p = stock();
+    const widgets = artwork(jest.fn());
+    const view = await render(<OverviewRoute {...p} {...widgets} />);
+    try {
+      ordered('overview-summary-widget-slot', 'overview-metric-sleep');
+      expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
+    } finally {
+      await view.unmount();
+    }
+  },
+);

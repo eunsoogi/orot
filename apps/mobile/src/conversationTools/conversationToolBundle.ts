@@ -1,5 +1,6 @@
 import { withOverviewStepView } from './overviewStepView';
 import { withNextAppointmentView } from './nextAppointmentView';
+import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import {
   conversationTypedReadContribution,
@@ -69,13 +70,14 @@ export function createConversationToolBundle(input: {
     : input.publicSearchSucceeded || !external.some(tool => tool.initialLookup)
       ? external
       : [];
-  const preparationOwner = input.preparationOwner;
+  const receipt = input.observer?.preparedVisitReceipt;
+  const turn = input.preparationOwner;
   const tools = [
     ...observeLocalSearchFailures(
       input.researchInputs.wrap([
         ...toolsFor(undefined, input.data, input.registry, 6, true, 'rag').map(
           tool =>
-            preparationOwner &&
+            turn &&
             input.observer?.inputOrigin === 'composer' &&
             !input.observer.expectedVoiceSelection &&
             !input.observer.photoInput
@@ -84,21 +86,39 @@ export function createConversationToolBundle(input: {
                     tool,
                     input.data,
                     input.registry,
-                    preparationOwner,
+                    turn,
                     () =>
                       input.observer?.expectedConversationModel?.isCurrent?.() !==
                       false,
                   ),
                   input.data,
                   input.registry,
-                  preparationOwner,
+                  turn,
                   () =>
                     input.observer?.expectedConversationModel?.isCurrent?.() !==
                     false,
                 )
               : tool,
         ),
-        ...generated.tools,
+        ...generated.tools.map(tool =>
+          receipt &&
+          turn &&
+          input.observer?.inputOrigin === 'composer' &&
+          !input.observer.expectedVoiceSelection &&
+          !input.observer.photoInput &&
+          !input.literatureOnly
+            ? withPreparedVisitView(tool, {
+                data: input.data,
+                registry: input.registry,
+                receipt,
+                operationRunId: turn.operationRunId,
+                current: () =>
+                  !turn.signal.aborted &&
+                  input.observer?.expectedConversationModel?.isCurrent?.() !==
+                    false,
+              })
+            : tool,
+        ),
         ...(typed ? [typed.tool] : []),
         ...(!input.literatureOnly &&
         input.observer?.inputOrigin === 'composer' &&
