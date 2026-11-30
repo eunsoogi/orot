@@ -11,7 +11,7 @@ import OverviewRoute from '../OverviewRoute';
 import { saveOverviewMetricSelection } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
-import { setup } from './testSupport/overviewWorkoutCardHarness';
+import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: jest.fn(() => true),
@@ -61,6 +61,13 @@ test.each([
   'independently restarts interrupted workout only with exact ordinary chart continuity: %s',
   async outcome => {
     const lane = await setup();
+    if (outcome === 'zone-changes-during-final-proof')
+      lane.queryWorkoutPeriodHeartRate
+        .mockImplementationOnce(async request => resultFor(request))
+        .mockImplementation(async request => ({
+          ...resultFor(request),
+          mean: 132,
+        }));
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
@@ -178,6 +185,7 @@ test.each([
         expect(screen.getByText('74 BPM')).toBeVisible();
       } else if (outcome === 'zone-changes-during-final-proof') {
         await finalStarted;
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         timeZone = 'Antarctica/Troll';
         await act(async () => releaseFinal());
         expect(screen.queryByText('120 BPM')).toBeNull();
