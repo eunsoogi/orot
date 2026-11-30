@@ -51,9 +51,12 @@ jobs:
         run: |
           set -euo pipefail
           cp ../scripts/ci/ios-test-products.mjs scripts/ci/ios-test-products.mjs
+          cp ../scripts/ci/ios-test-product-context.mjs scripts/ci/ios-test-product-context.mjs
           GITHUB_SHA="$SOURCE_SHA" node scripts/ci/ios-test-products.mjs create core \
             "$RUNNER_TEMP/original-products/verified-products" "$RUNNER_TEMP/repacked-products" \
             | tee "$RUNNER_TEMP/packaging-timeline.log"
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const [a,b]=process.argv.slice(1).map(p=>JSON.parse(readFileSync(p,"utf8"))); if(a.treeDigest!==b.treeDigest) throw new Error("Repacked tree digest differs"); console.log("IOS_REPACK_TREE_MATCH "+b.treeDigest);' \
+            "$RUNNER_TEMP/original-products/manifest.json" "$RUNNER_TEMP/repacked-products/manifest.json"
       - name: Preserve only the phase timings
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
