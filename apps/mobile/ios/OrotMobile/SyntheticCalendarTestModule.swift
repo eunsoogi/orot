@@ -52,7 +52,7 @@
             resolve(["access": "fullAccess", "event": event ?? NSNull()] as NSDictionary)
         }
 
-        // The opt-in dense day leaves existing calendar journeys and their expectations unchanged.
+        /// The opt-in dense day leaves existing calendar journeys and their expectations unchanged.
         private static var events: [[String: Any]] {
             var result = baseEvents
             if UserDefaults.standard.bool(forKey: "OROT_CALENDAR_DENSE_DAY") {
