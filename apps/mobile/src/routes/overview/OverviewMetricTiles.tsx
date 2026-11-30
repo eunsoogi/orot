@@ -74,7 +74,10 @@ export function OverviewMetricTiles({
             ]}
             onLayout={({ nativeEvent }) => {
               const { width: observedWidth, height } = nativeEvent.layout;
-              if (layout.columns !== 2 || !height || !observedWidth) return;
+              // Keep the most recent actual layout even in one column. A
+              // later return to the old wide width must not revive measurements
+              // from before this compact layout.
+              if (!height || !observedWidth) return;
               setSizes(current =>
                 current[choice]?.width === observedWidth &&
                 current[choice]?.height === height
