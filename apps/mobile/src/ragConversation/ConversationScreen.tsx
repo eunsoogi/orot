@@ -1,4 +1,3 @@
-import { entryIntentSender } from './entryIntentSender';
 import { createConversationScreenHeader } from './ConversationScreenHeader';
 import { conversationHistoryRecoveryProps } from './conversationHistoryRecoveryProps';
 import { useConversationPresentationSnapshot } from './useConversationPresentationSnapshot';
@@ -7,10 +6,7 @@ import { useContinuousConversationEntry } from './useContinuousConversationEntry
 import { useConversationSessions } from './ConversationSessionsContext';
 import { ConversationOwnedComposer } from './ConversationOwnedComposer';
 import { ConversationWorkspace } from './ConversationWorkspace';
-import {
-  ConversationOverviewWorkspace,
-  overviewWithProvider,
-} from './ConversationOverviewWorkspace';
+import { ConversationOverviewWorkspace } from './ConversationOverviewWorkspace';
 import { useConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { styles } from './ConversationScreen.styles';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
@@ -83,10 +79,7 @@ export function ConversationScreen({
   ]);
   const preflightError =
     session.errorSurface === 'composerPreflight' ? error : '';
-  // Confirmed retries retain feature scope instead of becoming ordinary chat.
-  const restart = (question: string) =>
-    store.sendPrompt(id, question, entryIntentSender(store, id, onSend));
-  const { photo, focus, quickChoices, ...composer } =
+  const { photo, focus, quickChoices, restart, ...composer } =
     useConversationScreenControls(
       store,
       id,
@@ -155,7 +148,7 @@ export function ConversationScreen({
             />
           }
         >
-          {overviewWithProvider(overviewContent, providerSelection) ?? (
+          {overviewContent || (
             <ConversationHistory
               previousDisplayOwner={{ store, route: isEntryCurrent }}
               coldResumeBusy={busy || session.restoring || session.retryingSave}

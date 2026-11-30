@@ -12,6 +12,7 @@ export function dailyReportActionCandidates(
 ): Array<
   DailyReportOutput['supportedContext'][number] & {
     role: 'exception' | 'routine' | 'follow_up';
+    focusText?: string;
   }
 > {
   if (!values.length) return [];
@@ -74,6 +75,13 @@ export function dailyReportActionCandidates(
           ...linked.map(item => item.index),
         ]),
         role: key === 'dailyReport.context.doseTaken' ? 'routine' : 'exception',
+        // Mixed dose statuses can share one short takeaway without turning an
+        // unconfirmed dose into a recorded miss. Keep reviewed guidance intact.
+        ...(key === 'dailyReport.context.doseMissed'
+          ? { focusText: t('dailyReport.context.doseMissedFocus') }
+          : key === 'dailyReport.context.doseUnknown'
+            ? { focusText: t('dailyReport.context.doseUnknownFocus') }
+            : {}),
       });
     }
   }

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '../../layout/AppText';
-import { appColors } from '../../layout/appColors';
+import { OverviewFloatingProfileReply } from './OverviewFloatingProfileReply';
 import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
 import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
@@ -43,15 +43,7 @@ export function OverviewConversationSurface({
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
-      reply={
-        reply ? (
-          <View style={styles.reply}>
-            <AppText numberOfLines={2} testID="overview-assistant-reply">
-              {reply.text}
-            </AppText>
-          </View>
-        ) : undefined
-      }
+      reply={reply ? <OverviewFloatingProfileReply text={reply.text} /> : null}
     >
       <FloatingComposerSurface
         docked={docked}
@@ -95,11 +87,4 @@ function OverviewConversationScroll({
 
 const styles = StyleSheet.create({
   readingDisclosure: { paddingHorizontal: 20, paddingVertical: 12 },
-  reply: {
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: appColors.surface,
-  },
 });

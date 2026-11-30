@@ -130,7 +130,8 @@ test('real Visit shortcut commits the same inline questions after reopening SQLi
       screen.getByTestId('conversation-open-visit-questions'),
     );
     const heading = t('visitQuestions.inline.title');
-    expect(await screen.findByRole('header', { name: heading })).toBeVisible();
+    expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+    expect(screen.queryByText(heading)).toBeNull();
     expect(screen.getByDisplayValue(questionText)).toBeVisible();
     await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
 
@@ -142,7 +143,8 @@ test('real Visit shortcut commits the same inline questions after reopening SQLi
     expect(await feature.storage().listCompletionIdentities()).toHaveLength(1);
     const attempts = generate.mock.calls.length;
     await feature.reopen();
-    expect(await screen.findByRole('header', { name: heading })).toBeVisible();
+    expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+    expect(screen.queryByText(heading)).toBeNull();
     expect(screen.getByText(questionText)).toBeVisible();
     expect(screen.getByText(rationale)).toBeVisible();
     expect(screen.queryByTestId('inline-visit-save')).toBeNull();
