@@ -127,12 +127,14 @@ async function* convertNativeStream(
       const event = result.value;
       if (event.type === 'text_delta') {
         if (typeof event.text !== 'string') throw internalError();
-        text += event.text;
-        if (mode === 'append-only' && event.text) yield chunk(event.text);
+        if (mode === 'append-only') {
+          text += event.text;
+          if (event.text) yield chunk(event.text);
+        }
       } else if (event.type === 'text_snapshot') {
         if (typeof event.text !== 'string') throw internalError();
-        if (mode === 'buffered') text = event.text;
-        else throw new NativeChatModelError(providerError('unsupported_capability'));
+        if (mode === 'append-only')
+          throw new NativeChatModelError(providerError('unsupported_capability'));
       } else if (event.type === 'tool_call') {
         if (
           !validToolCall(event.toolCall) ||
