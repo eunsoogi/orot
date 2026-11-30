@@ -46,13 +46,16 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertTrue(body.label.contains("Synthetic memory passage 18."))
         XCTAssertTrue(FormUITestConditions.readingEdgesReachable(body, app: app, page: scroll, scroll: scroll))
         _ = try XCTUnwrap(FormUITestConditions.reveal(metadata, in: app, scroll: scroll, requireHittable: false))
-        let heading = try nestedText(app, label: "저장 정보")
+        let heading = try readerText("saved-memory-metadata-heading", in: scroll)
+        _ = try XCTUnwrap(FormUITestConditions.reveal(heading, in: app, scroll: scroll))
+        XCTAssertEqual(heading.label, "저장 정보")
         XCTAssertTrue(heading.isHittable)
         XCTAssertTrue(metadata.frame.contains(heading.frame))
         XCTAssertLessThanOrEqual(body.frame.maxY, heading.frame.minY)
         XCTAssertGreaterThan(body.frame.maxY, scroll.frame.minY)
         XCTAssertLessThanOrEqual(body.frame.maxY, scroll.frame.maxY)
-        let review = try nestedText(app, label: "사용자 확인")
+        let review = try readerText("saved-memory-metadata-review", in: scroll)
+        XCTAssertEqual(review.label, "사용자 확인")
         XCTAssertTrue(metadata.frame.contains(review.frame))
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         let summary = app.buttons["saved-memory-entry-generated-report:reading-summary-turn"]
@@ -62,12 +65,14 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         let content = UITestConditions.element(app, "health-summary-card")
         XCTAssertTrue(UITestConditions.exists(content))
         let summaryText = "Synthetic summary opening. " + String(repeating: "Synthetic summary continuation. ", count: 18) + "Synthetic summary ending."
-        let prose = try nestedText(app, label: summaryText)
+        let detailScroll = UITestConditions.element(app, "navigation-route-scroll")
+        let prose = try readerText("saved-health-summary-section-0-body", in: detailScroll)
+        XCTAssertEqual(prose.label, summaryText)
         assertReadingLane(app, body: prose)
         XCTAssertTrue(prose.label.contains("Synthetic summary opening."))
         let origin = UITestConditions.element(app, "saved-generated-report-origin")
-        let detailScroll = UITestConditions.element(app, "navigation-route-scroll")
-        FormUITestConditions.reveal(origin, in: app, scroll: detailScroll)
+        XCTAssertTrue(FormUITestConditions.readingEdgesReachable(prose, app: app, page: detailScroll, scroll: detailScroll))
+        _ = try XCTUnwrap(FormUITestConditions.reveal(origin, in: app, scroll: detailScroll))
         XCTAssertTrue(origin.exists && origin.isHittable && !origin.label.isEmpty)
         XCTAssertLessThanOrEqual(prose.frame.maxY, origin.frame.minY)
         XCTAssertGreaterThan(prose.frame.maxY, detailScroll.frame.minY)
@@ -77,23 +82,13 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertTrue(prose.label.contains("Synthetic summary ending."))
     }
 
-    /// Require the observed parent-child AX pair, not an arbitrary match or two independent labels.
+    /// Resolve the identified text inside the current route scroll before using its label or frame.
     @MainActor
-    private func nestedText(_ app: XCUIApplication, label: String) throws -> XCUIElement {
-        let matches = app.staticTexts.matching(identifier: label)
-        XCTAssertEqual(matches.count, 2, "Expected one nested AX pair for \(label)")
-        let parents = matches.containing(.staticText, identifier: label)
-        XCTAssertEqual(parents.count, 1, "Expected exactly one parent of the matching AX pair")
-        guard matches.count == 2, parents.count == 1 else { throw ReadingHierarchyError.ambiguous }
-        let parent = parents.element
-        let children = parent.descendants(matching: .staticText).matching(identifier: label)
-        XCTAssertEqual(children.count, 1)
-        guard children.count == 1 else { throw ReadingHierarchyError.ambiguous }
-        XCTAssertEqual(parent.frame, children.element.frame)
-        return parent
+    private func readerText(_ identifier: String, in scroll: XCUIElement) throws -> XCUIElement {
+        let matches = scroll.staticTexts.matching(NSPredicate(format: "identifier == %@", identifier))
+        let unique = matches.count == 1
+        return try XCTUnwrap(unique ? matches.element : nil, "Expected one reader text element for \(identifier)")
     }
-
-    private enum ReadingHierarchyError: Error { case ambiguous }
 
     /// Compare actual text bounds to the route's measured viewport and reading column, not the device envelope.
     @MainActor
