@@ -161,7 +161,7 @@ export function awaitIndependentReadSettlement(
 }
 export function awaitIndependentReadSettlementResult(
   owner: SqlDatabase,
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   signal?: AbortSignal,
 ) {
   return readSettlement(owner, timeoutMs, signal, outcome => outcome);
