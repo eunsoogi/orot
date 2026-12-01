@@ -123,7 +123,7 @@ enum RecordingFixtureUITestConditions {
     }
 
     /// Export the saved correction through the actual review route and native share sheet.
-    static func verifySavedTranscriptExport(_ app: XCUIApplication) throws {
+    static func verifySavedTranscriptExport(_ app: XCUIApplication, testCase: XCTestCase) throws {
         NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
         let status = UITestConditions.element(app, "encounter-status")
         let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
@@ -138,7 +138,7 @@ enum RecordingFixtureUITestConditions {
         FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: UITestConditions.element(app, "recording-review-layout-primary"))
         save.tap()
         UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
-        NavigationPageActionUITestConditions.tap(app, id: "recording-export-menu", label: "녹음 내보내기")
+        NavigationPageActionUITestConditions.tap(app, id: "recording-export-menu", label: "녹음 내보내기", lookupDiagnostics: testCase)
         let choice = app.sheets.buttons["최신 전사 텍스트 내보내기"]
         XCTAssertTrue(choice.waitForAppearance() && choice.isHittable)
         try dismissNativeTranscriptShare(app) { choice.tap() }

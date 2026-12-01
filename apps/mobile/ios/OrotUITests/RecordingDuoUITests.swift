@@ -148,7 +148,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let cancel = UITestConditions.element(app, "transcript-cancel-0")
         FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary)
         cancel.tap()
-        try RecordingFixtureUITestConditions.verifySavedTranscriptExport(app)
+        try RecordingFixtureUITestConditions.verifySavedTranscriptExport(app, testCase: self)
     }
 
     @MainActor
@@ -163,6 +163,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_TEST_ROTATION_GEOMETRY_SESSION", rotationSession,
             "-OROT_TEST_REVIEW_EXPORT", "YES",
             "-OROT_TEST_EXPORT_OBSERVATION", "YES",
+            "-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES",
         ]
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")

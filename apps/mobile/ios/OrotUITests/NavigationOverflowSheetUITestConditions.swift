@@ -69,12 +69,27 @@ extension NavigationPageActionUITestConditions {
         assertToolbar(app, marker: destination, actions: [summary])
     }
 
-    static func pageAction(_ app: XCUIApplication, id: String, label: String) -> XCUIElement {
+    static func pageAction(_ app: XCUIApplication, id: String, label: String, lookupDiagnostics: XCTestCase? = nil) -> XCUIElement {
         let direct = app.buttons.matching(identifier: id).firstMatch
         let overflow = app.buttons["navigation-page-action-overflow"]
+        var capturedLookupMiss = false
         // Keyboard reflow can leave a stale accessibility node after the dock moves an action into More.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            (direct.exists && direct.isHittable) || (overflow.exists && overflow.isHittable)
+            let directExists = direct.exists
+            if directExists, direct.isHittable { return true }
+            let overflowExists = overflow.exists
+            if overflowExists, overflow.isHittable { return true }
+            // Capture the first miss inside the wait because a canceled runner may never reach teardown.
+            if let lookupDiagnostics, !capturedLookupMiss {
+                capturedLookupMiss = true
+                print("OROT_TEST_PAGE_ACTION_LOOKUP_MISS id=\(id) directExists=\(directExists) overflowExists=\(overflowExists) neitherHittable=true")
+                _ = NavigationUITestConditions.observationSnapshot(app, testCase: lookupDiagnostics, attachmentName: "page-action-lookup-miss-native")
+                let hierarchy = XCTAttachment(string: app.debugDescription)
+                hierarchy.name = "page-action-lookup-miss-hierarchy"
+                hierarchy.lifetime = .keepAlways
+                lookupDiagnostics.add(hierarchy)
+            }
+            return false
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
         if direct.exists, direct.isHittable {
@@ -90,8 +105,8 @@ extension NavigationPageActionUITestConditions {
         return item
     }
 
-    static func tap(_ app: XCUIApplication, id: String, label: String) {
-        let target = pageAction(app, id: id, label: label)
+    static func tap(_ app: XCUIApplication, id: String, label: String, lookupDiagnostics: XCTestCase? = nil) {
+        let target = pageAction(app, id: id, label: label, lookupDiagnostics: lookupDiagnostics)
         XCTAssertTrue(target.exists && target.isHittable, app.debugDescription)
         target.tap()
     }
