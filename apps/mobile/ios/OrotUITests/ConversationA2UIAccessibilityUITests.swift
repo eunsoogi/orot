@@ -3,7 +3,21 @@ import XCTest
 /// Exercises only the completed local synthetic reply on the real native surface.
 @MainActor
 final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
-    func testCompletedReplyLargeTextAndVoiceOver() throws {
+    private let standardSize = "UICTContentSizeCategoryL"
+    private let largestSize = "UICTContentSizeCategoryAccessibilityXXXL"
+    private let firstLabel = "합성 첫 번째 문장"
+    private let secondLabel = "합성 두 번째 문장"
+
+    func testCompletedReplyAccessibilityLayoutScalesWithDynamicType() throws {
+        let standard = try observeLayout(size: standardSize)
+        let large = try observeLayout(size: largestSize)
+        XCTAssertEqual(standard.window.width, large.window.width, accuracy: 1)
+        XCTAssertEqual(standard.window.height, large.window.height, accuracy: 1)
+        XCTAssertGreaterThan(large.first.height, standard.first.height)
+        XCTAssertGreaterThan(large.second.height, standard.second.height)
+    }
+
+    func testVoiceOverReadsCompletedReplyInOrder() throws {
         guard #available(iOS 27.0, *) else {
             XCTFail("The VoiceOver speech service requires iOS 27")
             return
@@ -11,44 +25,12 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
         let voiceOver = VoiceOverTestSession()
         voiceOver.registerRestoration(in: self)
         try voiceOver.prepareForStandardInteraction()
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-OROT_TEST_SCENARIO", "conversation-visual",
-            "-OROT_TEST_CONVERSATION_A2UI", "YES",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-            "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
-        ]
-        app.launch()
+        let app = launch(size: largestSize)
         defer { UITestConditions.terminateStandaloneApp(app) }
-        // The seed exercises completed-turn publication independently of the keyboard journey.
-        let bubbles = app.descendants(matching: .any).matching(identifier: "conversation-assistant-message")
-        XCTAssertTrue(UITestConditions.exists(bubbles.firstMatch))
-        XCTAssertEqual(bubbles.count, 1)
-        // Text labels have no native identifier, so bind ownership to the unique history and bubble markers.
-        let required = ["rag-conversation-history", "conversation-assistant-message"]
-        func owningWindow() -> XCUIElement? {
-            do {
-                return try FormWindowOwnership.resolveStage(app, observed: nil, required: required)
-            } catch {
-                XCTFail("The conversation window is missing or ambiguous: \(error)")
-                return nil
-            }
-        }
-        let owner = try XCTUnwrap(owningWindow())
-        let bubble = owner.descendants(matching: .any).matching(identifier: "conversation-assistant-message").firstMatch
-        let history = owner.descendants(matching: .any).matching(identifier: "rag-conversation-history").firstMatch
-        let firstMatches = bubble.staticTexts.matching(identifier: "합성 첫 번째 문장")
-        let secondMatches = bubble.staticTexts.matching(identifier: "합성 두 번째 문장")
-        let first = firstMatches.firstMatch
-        let second = secondMatches.firstMatch
-        XCTAssertTrue(UITestConditions.exists(first))
-        XCTAssertTrue(UITestConditions.exists(second))
-        // XCTest exposes React Native text as an outer element with an identically labelled child.
-        // Check that structure explicitly, then use VoiceOver traversal to detect duplicate spoken stops.
-        XCTAssertEqual(firstMatches.count, 2)
-        XCTAssertEqual(secondMatches.count, 2)
-        XCTAssertEqual(first.staticTexts.matching(identifier: "합성 첫 번째 문장").count, 1)
-        XCTAssertEqual(second.staticTexts.matching(identifier: "합성 두 번째 문장").count, 1)
+        let reply = try completedReply(in: app)
+        let history = reply.history
+        let first = reply.first
+        let second = reply.second
         // The captured AX tree contains two nested projections of the same outgoing bubble.
         // Require that parent-child relationship so a second transcript row cannot pass.
         let userMessageID = "conversation-user-message"
@@ -65,32 +47,130 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
         let receipts = history.staticTexts.matching(identifier: "conversation-message-receipt")
         XCTAssertEqual(receipts.count, 1)
         let receipt = receipts.firstMatch
-        let composer = owner.descendants(matching: .any).matching(identifier: "conversation-floating-composer-overlay").firstMatch
-        XCTAssertTrue(UITestConditions.exists(question) && UITestConditions.exists(receipt) && UITestConditions.exists(composer))
+        XCTAssertTrue(UITestConditions.exists(question) && UITestConditions.exists(receipt))
         XCTAssertTrue(receipt.label.contains("질문 제출 시각"))
-        // The transcript's AX frame extends behind the floating composer. Require each spoken
-        // target to fit above the observed overlay, not merely inside the larger scroll frame.
+        // A completed turn can start at the bottom with its question above the viewport.
+        try reply.reveal(question, in: app, towardTop: true)
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        // The preceding user question is the speech positive control. Keep each subsequent stop
+        // separate so an unavailable service or repeated label fails at the observed step.
+        try voiceOver.assertSpeech(from: question, expected: "a2ui-probe", forbiddenTerms: [], phase: "a2ui-question", testCase: self)
+        let service = XCUIDevice.shared.voiceOverService
+        try assertVoiceOverSpeechOutput(service.moveForward(), expected: receipt.label, phase: "a2ui-receipt", testCase: self)
+        try assertVoiceOverSpeechOutput(service.moveForward(), expected: firstLabel, phase: "a2ui-first", testCase: self)
+        try reply.requireVisible(first)
+        try assertVoiceOverSpeechOutput(service.moveForward(), expected: secondLabel, phase: "a2ui-second", testCase: self)
+        try reply.requireVisible(second)
+    }
+
+    /// The layout pass does not start or query the speech service. The app-side probe supplies
+    /// the active UIKit category and screen frame so the launch preference alone cannot pass.
+    private func observeLayout(size: String) throws -> (window: CGRect, first: CGRect, second: CGRect) {
+        let requestedAt = Date().timeIntervalSince1970 * 1000
+        let app = launch(size: size, observeWindow: true)
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        let marker = UITestConditions.element(app, "navigation-test-observation")
+        var nativeWindow: [String: Any]?
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard marker.exists,
+                  let report = try? JSONSerialization.jsonObject(with: Data(UITestConditions.text(marker).utf8)) as? [String: Any],
+                  let geometry = report["windowGeometry"] as? [String: Any],
+                  let sample = geometry["dockControls"] as? [String: Any],
+                  let started = sample["sampleStartedAtMs"] as? Double, started >= requestedAt,
+                  sample["contentSizeCategory"] is String
+            else { return false }
+            nativeWindow = sample
+            return true
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        let sample = try XCTUnwrap(nativeWindow)
+        XCTAssertEqual(sample["visibleKeyWindowCount"] as? Int, 1)
+        XCTAssertEqual(sample["contentSizeCategory"] as? String, size)
+        let bounds = try XCTUnwrap(sample["windowFrameInScreen"] as? [String: Double])
+        let frame = try CGRect(x: XCTUnwrap(bounds["x"]), y: XCTUnwrap(bounds["y"]), width: XCTUnwrap(bounds["width"]), height: XCTUnwrap(bounds["height"]))
+        let reply = try completedReply(in: app, observedWindow: frame)
+        try reply.reveal(reply.first, in: app, towardTop: true)
+        let first = reply.first.frame
+        // Compare both labels in the same viewport before scrolling to check the second hit target.
+        XCTAssertLessThanOrEqual(first.maxY, reply.second.frame.minY)
+        try reply.reveal(reply.second, in: app, towardTop: false)
+        let second = reply.second.frame
+        let payload: [String: Any] = ["window": bounds, "contentSizeCategory": size, "firstAXFrame": ViewportObservation.rect(first), "secondAXFrame": ViewportObservation.rect(second)]
+        let attachment = try XCTAttachment(data: JSONSerialization.data(withJSONObject: payload), uniformTypeIdentifier: "public.json")
+        attachment.name = "completed-a2ui-layout-\(size)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        return (frame, first, second)
+    }
+
+    private func launch(size: String, observeWindow: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-OROT_TEST_SCENARIO", "conversation-visual",
+            "-OROT_TEST_CONVERSATION_A2UI", "YES",
+            "-UIPreferredContentSizeCategoryName", size,
+            "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
+        ]
+        if observeWindow {
+            app.launchArguments += ["-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES"]
+        }
+        app.launch()
+        return app
+    }
+
+    private func completedReply(in app: XCUIApplication, observedWindow: CGRect? = nil) throws -> CompletedReply {
+        let historyID = "rag-conversation-history"
+        let bubbleID = "conversation-assistant-message"
+        let columnID = "conversation-a2ui-column"
+        // The renderer's structural marker distinguishes the accepted card from plain fallback prose.
+        let bubbles = app.descendants(matching: .any).matching(identifier: bubbleID)
+        let columns = bubbles.firstMatch.descendants(matching: .any).matching(identifier: columnID)
+        XCTAssertTrue(UITestConditions.exists(columns.firstMatch))
+        let owner = try FormWindowOwnership.resolveStage(app, observed: observedWindow, required: [historyID, bubbleID, columnID])
+        func element(in container: XCUIElement, _ id: String) -> XCUIElement {
+            container.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        let history = element(in: owner, historyID)
+        let bubble = element(in: history, bubbleID)
+        let column = element(in: bubble, columnID)
+        // React Native projects each text label as an outer element with an identically labelled child.
+        func label(_ name: String) -> XCUIElement {
+            let matches = column.staticTexts.matching(identifier: name)
+            let text = matches.firstMatch
+            XCTAssertTrue(UITestConditions.exists(text))
+            XCTAssertEqual(text.label, name)
+            XCTAssertEqual(matches.count, 2)
+            XCTAssertEqual(text.staticTexts.matching(identifier: name).count, 1)
+            return text
+        }
+        let composer = element(in: owner, "conversation-floating-composer-overlay")
+        XCTAssertTrue(UITestConditions.exists(composer))
+        return CompletedReply(owner: owner, history: history, composer: composer, first: label(firstLabel), second: label(secondLabel))
+    }
+
+    @MainActor
+    private struct CompletedReply {
+        let owner: XCUIElement
+        let history: XCUIElement
+        let composer: XCUIElement
+        let first: XCUIElement
+        let second: XCUIElement
+
+        func reveal(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool) throws {
+            _ = try XCTUnwrap(FormUITestConditions.reveal(element, in: app, scroll: history, towardTop: towardTop, keyboardMayBeVisible: false, windowResolver: { owner }))
+            try requireVisible(element)
+        }
+
+        /// The transcript's AX frame extends behind the composer, so hittability alone cannot prove reachability.
         func requireVisible(_ element: XCUIElement) throws {
             let visible = history.frame.intersection(owner.frame)
             let frame = element.frame
             let composerFrame = composer.frame
-            guard element.exists, element.isHittable, visible.contains(frame), frame.maxY <= composerFrame.minY else {
+            guard element.exists, element.isHittable, FormScrollGeometry.valid(frame), visible.contains(frame), frame.maxY <= composerFrame.minY else {
                 XCTFail("Target is not reachable in the transcript: target=\(frame), viewport=\(visible), composer=\(composerFrame)")
                 throw ReadingTargetError.notVisible
             }
         }
-        // A completed turn can start at the bottom with its question above the viewport.
-        _ = try XCTUnwrap(FormUITestConditions.reveal(question, in: app, scroll: history, towardTop: true, keyboardMayBeVisible: false, windowResolver: owningWindow))
-        try requireVisible(question)
-        XCTAssertLessThan(first.frame.minY, second.frame.minY)
-        // Enter from the real preceding user turn, then inspect every spoken stop through the reply.
-        try voiceOver.assertSpeech(from: question, expected: "a2ui-probe", forbiddenTerms: [], phase: "a2ui-question", testCase: self)
-        let service = XCUIDevice.shared.voiceOverService
-        try assertVoiceOverSpeechOutput(service.moveForward(), expected: receipt.label, phase: "a2ui-receipt", testCase: self)
-        try assertVoiceOverSpeechOutput(service.moveForward(), expected: "합성 첫 번째 문장", phase: "a2ui-first", testCase: self)
-        try requireVisible(first)
-        try assertVoiceOverSpeechOutput(service.moveForward(), expected: "합성 두 번째 문장", phase: "a2ui-second", testCase: self)
-        try requireVisible(second)
     }
 
     private enum ReadingTargetError: Error {
