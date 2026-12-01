@@ -139,14 +139,29 @@ func conversationLeaseTerminalEvent(_ module: ConversationExecutionModule, reque
 }
 
 func observeConversationBackgroundFixtureFailure(_ module: ConversationExecutionModule) {
-    #if OROT_TESTS && targetEnvironment(simulator)
+    #if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
         if let token = UserDefaults.standard.string(forKey: "OROT_TEST_BACKGROUND_TOKEN") {
             module.signalBackgroundFailure(token)
         }
     #endif
 }
 
-#if OROT_TESTS && targetEnvironment(simulator)
+#if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
+    /// Physical builds expose only the explicitly selected routing fixture.
+    func conversationBackgroundFixtureAllowed(_ settings: UserDefaults) -> Bool {
+        #if targetEnvironment(simulator)
+            true
+        #else
+            settings.string(forKey: "OROT_TEST_BACKGROUND_ROUTING") == "1"
+        #endif
+    }
+
+    /// Routing observes the continued grant even while the short lease remains active.
+    func conversationFixtureGrant<Grant>(routing: Bool, owned: Bool, shortLease: Bool, grant: Grant?) -> Grant? {
+        guard owned, routing || !shortLease else { return nil }
+        return grant
+    }
+
     /// Only fixed scheduler categories are allowed into the opt-in synthetic fixture log.
     func conversationSchedulerFailureCategory(isSchedulerDomain: Bool, code: Int) -> String {
         guard isSchedulerDomain else { return "other" }
@@ -173,7 +188,8 @@ func observeConversationBackgroundFixtureFailure(_ module: ConversationExecution
         /// Signal the test host only after the saved answer and an actual background lease coexist.
         @objc(signalBackgroundCommit:token:resolver:rejecter:)
         func signalBackgroundCommit(_ requestId: String, token: String, resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
-            guard UserDefaults.standard.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
+            let settings = UserDefaults.standard
+            guard conversationBackgroundFixtureAllowed(settings), settings.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
                   UUID(uuidString: token) != nil,
                   UIApplication.shared.applicationState == .background,
                   ownsShortLease(requestId) else { resolve(false); return }
@@ -195,14 +211,9 @@ extension ConversationExecutionModule {
         resolve(ownsContinuedWork(requestId))
     }
 
-    #if OROT_TESTS && targetEnvironment(simulator)
+    #if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
         func ownsShortLease(_ requestId: String) -> Bool {
             nativeOwnership.hasShortLease(requestId)
-        }
-
-        /// Read-only fixture access; the original UIKit lease must have been released.
-        func continuedGrantWithoutShortLease(_ requestId: String) -> Any? {
-            !nativeOwnership.hasShortLease(requestId) ? continued[requestId] : nil
         }
 
     #endif
