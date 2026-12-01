@@ -20,6 +20,7 @@ export function DailyReportSourceLinks({
   runId,
   revision,
   resolve,
+  allowAction,
   onOpen,
   onStale,
   testIDPrefix,
@@ -29,6 +30,7 @@ export function DailyReportSourceLinks({
   runId: string;
   revision: number;
   resolve?: AiFeatureServices['dailyReportSources'];
+  allowAction?: () => boolean;
   onOpen: (source: EvidenceReference) => void;
   onStale: () => void;
   testIDPrefix?: string;
@@ -52,7 +54,7 @@ export function DailyReportSourceLinks({
     };
   }, [identity.key, runId, revision, resolve]);
   const load = async (selected?: number) => {
-    if (!resolve || request.current) return;
+    if (!resolve || request.current || allowAction?.() === false) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -74,6 +76,8 @@ export function DailyReportSourceLinks({
           setSources(undefined);
           // The route must hide saved text when its backing evidence is no longer valid.
           onStale();
+        } else if (allowAction?.() === false) {
+          return;
         } else if (
           result.status !== 'current' ||
           (selected !== undefined && !current)
@@ -117,7 +121,7 @@ export function DailyReportSourceLinks({
           transcript={transcript}
           initial
           busy={busy}
-          disabled={!resolve}
+          disabled={!resolve || allowAction?.() === false}
           onPress={() => {
             load().catch(() => undefined);
           }}
