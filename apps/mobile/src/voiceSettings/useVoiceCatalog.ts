@@ -53,12 +53,9 @@ export function useVoiceCatalog() {
               ? t('modelSettings.refreshAccountModels')
               : t('modelSettings.registerApiKey'),
           );
-          if (
-            status.connected &&
-            voiceSettingsStore === productionVoiceStore &&
-            typeof productionVoiceStore.loadDisplayModelCatalog === 'function'
-          ) {
-            const saved = await productionVoiceStore
+          if (status.connected && voiceSettingsStore.loadDisplayModelCatalog) {
+            // The active account owner supplies display hints, never refresh authority.
+            const saved = await voiceSettingsStore
               .loadDisplayModelCatalog(status.revision)
               .catch(() => []);
             if (

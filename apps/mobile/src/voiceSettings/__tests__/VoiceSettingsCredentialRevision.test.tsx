@@ -10,6 +10,11 @@ import { voiceSettingsStore } from '../voiceSettingsStore';
 import { saveReviewedOpenAiVoicePair } from '../saveReviewedOpenAiVoicePair';
 import type { LiveResponsesBackend } from '../liveResponsesSettingsIdentity';
 import { createRealtimeSettingsPermission } from '../../voiceConversation/createRealtimeSettingsPermission';
+import {
+  ModelSettingsServicesContext,
+  useModelSettingsServices,
+  type ModelSettingsServices,
+} from '../../agent/execution/ModelSettingsServices';
 
 jest.mock('../voiceRuntimeCapability', () => ({
   hasLiveVoiceRuntime: () => true,
@@ -42,6 +47,33 @@ jest.mock(
 
 const row = (model: LiveResponsesBackend) =>
   screen.getByTestId(`voice-tool-model-${model}`);
+
+// Equal revisions describe two independent account owners, with no credentials.
+function catalogOwner(tool: LiveResponsesBackend) {
+  const ids = ['gpt-live-1.1', tool];
+  return {
+    load: async () => ({
+      mode: 'openai-api' as const,
+      model: 'gpt-live-1.1',
+      hasApiKey: true,
+    }),
+    save: jest.fn(),
+    accountStatus: async () => ({ connected: true, revision: 1 }),
+    accountRevisionMatches: (revision: number) => revision === 1,
+    loadDisplayModelCatalog: jest.fn(async () => ids),
+    discoverModels: jest.fn(async () => ({ revision: 1, ids })),
+    subscribe: () => () => undefined,
+  } satisfies ModelSettingsServices['voice'];
+}
+
+function InjectedPanel({ voice }: { voice: ModelSettingsServices['voice'] }) {
+  const services = useModelSettingsServices();
+  return (
+    <ModelSettingsServicesContext.Provider value={{ ...services, voice }}>
+      <VoiceSettingsPanel />
+    </ModelSettingsServicesContext.Provider>
+  );
+}
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
@@ -118,6 +150,58 @@ test('retires the previous credential catalog and its unapplied draft while the 
   expect(screen.queryByTestId('voice-tool-model-gpt-6-luna')).toBeNull();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   expect(voiceSettingsStore.discoverModels).toHaveBeenCalledTimes(2);
+});
+
+test('isolates injected display catalogs by owner even when their account revisions match', async () => {
+  const previous = catalogOwner('gpt-6-luna');
+  const next = catalogOwner('gpt-6-sol');
+  let publishNext!: (ids: string[]) => void;
+  next.loadDisplayModelCatalog.mockReturnValueOnce(
+    new Promise(resolve => {
+      publishNext = resolve;
+    }),
+  );
+  const view = await render(<InjectedPanel voice={previous} />);
+  const speech = () => screen.getByTestId('voice-model-gpt-live-1.1');
+  const save = () => screen.getByTestId('voice-settings-save');
+  const refresh = () => screen.getByTestId('voice-model-refresh');
+  expect(
+    await screen.findByTestId('voice-tool-model-gpt-6-luna'),
+  ).toBeDisabled();
+  expect(speech()).toBeDisabled();
+  expect(save()).toBeDisabled();
+
+  let finishPreviousRefresh!: (result: {
+    revision: number;
+    ids: string[];
+  }) => void;
+  previous.discoverModels.mockReturnValueOnce(
+    new Promise(resolve => {
+      finishPreviousRefresh = resolve;
+    }),
+  );
+  await fireEvent.press(refresh());
+  expect(previous.discoverModels).toHaveBeenCalledTimes(1);
+  await view.rerender(<InjectedPanel voice={next} />);
+  expect(screen.queryByTestId('voice-tool-model-gpt-6-luna')).toBeNull();
+  await act(async () => {
+    finishPreviousRefresh({ revision: 1, ids: ['gpt-live-1.1', 'gpt-6-luna'] });
+    publishNext(['gpt-live-1.1', 'gpt-6-sol']);
+  });
+  expect(
+    await screen.findByTestId('voice-tool-model-gpt-6-sol'),
+  ).toBeDisabled();
+  expect(screen.queryByTestId('voice-tool-model-gpt-6-luna')).toBeNull();
+  expect(speech()).toBeDisabled();
+  expect(save()).toBeDisabled();
+  expect(next.discoverModels).not.toHaveBeenCalled();
+  expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
+  expect(createRealtimeSettingsPermission).not.toHaveBeenCalled();
+
+  await fireEvent.press(refresh());
+  expect(speech()).toBeEnabled();
+  expect(row('gpt-6-sol')).toBeEnabled();
+  expect(save()).toBeDisabled();
 });
 
 test('lists only freshly discovered supported tool choices and explains empty and stale catalogs', async () => {
