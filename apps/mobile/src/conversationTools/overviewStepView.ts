@@ -23,6 +23,7 @@ import type { ConversationToolPreparationOwner } from './conversationTypedReadCo
 
 const view = 'overview_steps';
 const comparisonView = 'overview_steps_comparison';
+const bodyComparisonView = 'overview_body_mass_comparison';
 const bodyView = 'overview_body_mass';
 const sleepView = 'overview_sleep_episode';
 const durationView = 'overview_workout_duration';
@@ -65,7 +66,10 @@ export function withOverviewStepView(
       Array.isArray(value) ||
       !('view' in value) ||
       (value.view !== view &&
-        !(comparison && value.view === comparisonView) &&
+        !(
+          comparison &&
+          (value.view === comparisonView || value.view === bodyComparisonView)
+        ) &&
         !(bodyMass && value.view === bodyView) &&
         !(sleep && value.view === sleepView) &&
         !(duration && value.view === durationView))
@@ -84,7 +88,7 @@ export function withOverviewStepView(
       base.description +
       ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
       (comparison
-        ? ' Use view=overview_steps_comparison for the selected Steps Recent Changes row: two complete weeks of recorded-day averages, not arbitrary periods.'
+        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes: two complete weeks of recorded-day averages, not arbitrary periods or the latest reading.'
         : '') +
       (sleep
         ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
@@ -101,7 +105,7 @@ export function withOverviewStepView(
           enum: [
             ...baseView.enum,
             view,
-            ...(comparison ? [comparisonView] : []),
+            ...(comparison ? [comparisonView, bodyComparisonView] : []),
             ...(bodyMass ? [bodyView] : []),
             ...(sleep ? [sleepView] : []),
             ...(duration ? [durationView] : []),
@@ -111,7 +115,8 @@ export function withOverviewStepView(
     },
     parseInput,
     async search(request) {
-      const comparing = request.input.view === comparisonView;
+      const comparingBody = request.input.view === bodyComparisonView;
+      const comparing = comparingBody || request.input.view === comparisonView;
       const readingBodyMass = request.input.view === bodyView;
       const readingSleep = request.input.view === sleepView;
       const readingDuration = request.input.view === durationView;
@@ -138,7 +143,9 @@ export function withOverviewStepView(
               ? []
               : [
                   comparing
-                    ? 'overview_steps_comparison_unavailable'
+                    ? comparingBody
+                      ? 'overview_body_mass_comparison_unavailable'
+                      : 'overview_steps_comparison_unavailable'
                     : readingBodyMass
                       ? 'overview_body_mass_unavailable'
                       : readingSleep
@@ -194,7 +201,11 @@ export function withOverviewStepView(
           : batch([]);
       }
       if (comparing) {
-        const result = await comparison?.(request.signal, current);
+        const result = await comparison?.(
+          request.signal,
+          current,
+          comparingBody ? bodyComparisonView : comparisonView,
+        );
         return result &&
           current() &&
           jsonByteLength(overviewStepChangeContent(result)) <=
