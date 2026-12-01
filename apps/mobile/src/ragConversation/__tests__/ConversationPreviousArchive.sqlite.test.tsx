@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -14,8 +14,6 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import {
@@ -25,6 +23,13 @@ import {
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import {
+  seedPreviousConversationArchive,
+  plan,
+  selectionOf,
+  final,
+  oldQuestion,
+} from '../testSupport/seedPreviousConversationArchive';
 import { expectPreviousArchive } from '../testSupport/expectPreviousArchive';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
@@ -33,20 +38,7 @@ import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 
 jest.mock('../conversationExecutionNative');
-const at = '2026-11-16T00:00:00.000Z';
 const first = 'Synthetic already reviewed first reply';
-const final = 'Synthetic committed final reply';
-const oldQuestion = 'Synthetic prior authored question';
-const plan = {
-  ...apple,
-  provider: { ...apple.provider, id: 'chatgpt-plan:synthetic:previous' },
-  modelId: 'previous',
-};
-const selectionOf = (option: typeof apple) => ({
-  providerId: option.provider.id,
-  modelId: option.modelId,
-});
-
 const route = Object.assign(() => true, {
   route: { isCurrent: () => true, subscribe: () => () => {} },
 });
@@ -98,74 +90,14 @@ test.each([
       const option = usesPlan ? plan : apple;
       const current = selectionOf(option);
       const previous = selectionOf(usesPlan ? apple : plan);
-      await runMigrations(connection.database);
-      const repository = createRecordRepository(connection.database);
-      const observedAt = '2026-10-01T01:00:00Z';
-      const related = healthObservation('related', 'heart_rate', observedAt);
-      const unrelated = healthObservation(
-        'unrelated',
-        'heart_rate',
-        observedAt,
-      );
-      const revision = fingerprint(related);
-      if (deletesSource) {
-        await repository.put('health_observation', related);
-        await repository.put('health_observation', unrelated);
-      }
-      const oldStorage = createConversationArtifactStorage(connection.database);
-      const original = await oldStorage.continuousSession(
-        previous,
-        'prior',
-        at,
-        signal,
-      );
-      const request = {
-        id: 'prior-turn',
-        sessionId: original.id,
-        sessionVersion: original.version,
-        question: oldQuestion,
-        createdAt: at,
-      };
-      await oldStorage.startRequest(request);
-      if (action !== 'absent opening')
-        await oldStorage.writeReviewedOpening({
-          ...request,
-          version: original.version,
-          opening: { callId: 'approved', text: first },
-          current: () => true,
+      const { original, chosen, related, unrelated } =
+        await seedPreviousConversationArchive(connection.database, {
+          previous,
+          current,
+          opening: action === 'absent opening' ? undefined : first,
+          includeSources: deletesSource,
           signal,
         });
-      await oldStorage.append({
-        ...request,
-        ...previous,
-        status: 'complete',
-        answer: final,
-        sources: deletesSource
-          ? [
-              {
-                reference: {
-                  sourceKind: 'personal_record',
-                  sourceId: related.id,
-                  evidenceId: related.id,
-                  sourceRevision: revision,
-                  evidenceRevision: revision,
-                  reviewState: 'unreviewed',
-                  locator: null,
-                  effectiveTime: null,
-                },
-                records: [
-                  { kind: 'health_observation', id: related.id, revision },
-                ],
-              },
-            ]
-          : [],
-      });
-      const chosen = await oldStorage.continuousSession(
-        current,
-        'new-owner',
-        at,
-        signal,
-      );
       connection.close();
 
       connection = openSqliteTestDatabase(path);
