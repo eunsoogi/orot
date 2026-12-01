@@ -84,42 +84,48 @@ function gate() {
   return { open, wait };
 }
 
-test('the actual owned photo listener echoes only its admitted native terminal', async () => {
-  const f = ownerFixture();
-  try {
-    await f.nativeStarted.wait;
-    expect(f.native.startPhotoResponse).toHaveBeenCalledWith(
-      {
-        model: 'synthetic-local-model',
-        directPhoto: { text: 'Synthetic author caption', jpegBase64 },
-      },
-      reply,
-      account,
-    );
-    f.terminal(foreignReply);
-    f.publish(foreignReply, {
-      requestId: reply,
-      type: 'completed',
-      text: 'Wrong owner',
-      photoTerminalReceipt: receipt,
-    });
-    f.publish(reply, { type: 'text_delta', text });
-    f.terminal();
-    await expect(f.completion).resolves.toBe(text);
-    expect(f.native.acknowledgePhotoTerminal).not.toHaveBeenCalled();
-    f.acknowledge();
-    f.acknowledge();
-    expect(f.native.acknowledgePhotoTerminal).toHaveBeenCalledTimes(1);
-    expect(f.native.acknowledgePhotoTerminal).toHaveBeenCalledWith(
-      reply,
-      receipt,
-    );
-    expect(f.native.startResponse).not.toHaveBeenCalled();
-  } finally {
-    f.stop();
-    await f.completion;
-  }
-});
+test.each(['split preview', 'no preview'] as const)(
+  'the actual owned photo listener echoes only its admitted native terminal with %s',
+  async preview => {
+    const f = ownerFixture();
+    try {
+      await f.nativeStarted.wait;
+      expect(f.native.startPhotoResponse).toHaveBeenCalledWith(
+        {
+          model: 'synthetic-local-model',
+          directPhoto: { text: 'Synthetic author caption', jpegBase64 },
+        },
+        reply,
+        account,
+      );
+      f.terminal(foreignReply);
+      f.publish(foreignReply, {
+        requestId: reply,
+        type: 'completed',
+        text: 'Wrong owner',
+        photoTerminalReceipt: receipt,
+      });
+      if (preview === 'split preview') {
+        f.publish(reply, { type: 'text_delta', text: text.slice(0, 10) });
+        f.publish(reply, { type: 'text_delta', text: text.slice(10) });
+      }
+      f.terminal();
+      await expect(f.completion).resolves.toBe(text);
+      expect(f.native.acknowledgePhotoTerminal).not.toHaveBeenCalled();
+      f.acknowledge();
+      f.acknowledge();
+      expect(f.native.acknowledgePhotoTerminal).toHaveBeenCalledTimes(1);
+      expect(f.native.acknowledgePhotoTerminal).toHaveBeenCalledWith(
+        reply,
+        receipt,
+      );
+      expect(f.native.startResponse).not.toHaveBeenCalled();
+    } finally {
+      f.stop();
+      await f.completion;
+    }
+  },
+);
 
 test.each([
   'stop',

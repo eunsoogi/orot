@@ -12,6 +12,7 @@ export function directPhotoTerminalListener(
   if (!localReplyId || !echo) return;
   let sent = false;
   let sawTerminal = false;
+  let requiresPreviewMatch = false;
   let candidate: { receipt: string; text: string } | undefined;
   return {
     start() {
@@ -20,15 +21,19 @@ export function directPhotoTerminalListener(
     observe(event: ChatGPTPlanNativeEvent) {
       if (!sent || event.requestId !== localReplyId || event.type !== 'completed') return;
       const receipt = event.photoTerminalReceipt;
+      if (!sawTerminal) requiresPreviewMatch = receipt !== undefined;
       candidate =
         !sawTerminal && current() && typeof receipt === 'string' && opaqueReceipt.test(receipt)
           ? { receipt, text: event.text }
           : undefined;
       sawTerminal = true;
     },
-    accept(text: string) {
+    accept(text: string, preview: string) {
       const claim = candidate;
       candidate = undefined;
+      // If this receipt-bearing reply emitted text, a conflicting terminal
+      // cannot settle that reply or create a callback for it.
+      if (requiresPreviewMatch && preview && preview !== text) return false;
       if (!claim || text !== claim.text || !current()) return;
       // Merely completing a typed response does not authorize an echo.
       // Only the retained local owner can release this single-use callback.

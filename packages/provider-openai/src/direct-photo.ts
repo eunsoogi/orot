@@ -98,13 +98,16 @@ export function registerChatGPTPlanDirectPhoto(
       ),
       signal,
     );
+    let preview = '';
     for await (const result of stream) {
       if (!current() || !result.ok || result.value.type === 'tool_call') return null;
+      if (terminal && result.value.type === 'text_delta') preview += result.value.text;
       if (result.value.type === 'completed') {
         const response = result.value.response;
         if (response.finishReason !== 'complete' || response.toolCalls.length) return null;
         const caption = response.text.trim() || null;
-        const acknowledge = caption && terminal?.accept(response.text);
+        const acknowledge = caption && terminal?.accept(response.text, preview);
+        if (acknowledge === false) return null;
         if (acknowledge) onTerminalAcknowledgement?.(acknowledge);
         return caption;
       }
