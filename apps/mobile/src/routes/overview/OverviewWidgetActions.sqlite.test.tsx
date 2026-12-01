@@ -25,7 +25,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 jest.mock('../../ragConversation/conversationExecutionNative');
 
 test('a widget action keeps a settled body while suppressing only its own repeat tap', async () => {
-  const create = jest.fn();
+  const createVisit = jest.fn();
   const sibling = jest.fn();
   const surface = (pending: boolean) => (
     <>
@@ -36,7 +36,7 @@ test('a widget action keeps a settled body while suppressing only its own repeat
           status: 'settled',
           artifact: { editor: <Text>Synthetic saved questions</Text> },
         }}
-        onCreate={create}
+        onCreate={createVisit}
       />
       <OverviewArtifactWidget
         intent="daily-report"
@@ -63,7 +63,7 @@ test('a widget action keeps a settled body while suppressing only its own repeat
   expect(screen.queryByTestId(`${other}-progress`)).toBeNull();
   await fireEvent.press(screen.getByTestId(button));
   await fireEvent.press(screen.getByTestId(other));
-  expect(create).toHaveBeenCalledTimes(1);
+  expect(createVisit).toHaveBeenCalledTimes(1);
   expect(sibling).toHaveBeenCalledWith('daily-report');
   await view.rerender(surface(false));
   expect(screen.queryByTestId(`${button}-progress`)).toBeNull();
