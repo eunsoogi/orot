@@ -14,6 +14,7 @@ import {
   conversationAssistantTextFormat,
 } from './ConversationMessageText';
 import { ConversationSentPhoto } from './ConversationSentPhoto';
+import { useStoredConversationPhoto } from './useStoredConversationPhoto';
 import { sentPhotoPreview } from './conversationBubblePaint';
 import { ConversationPreviousOutputs } from './ConversationPreviousOutputs';
 import { ConversationInitialResponse } from './ConversationInitialResponse';
@@ -76,7 +77,8 @@ export function ConversationMessage({
       onLinkError,
     });
   const markdownLinkError = useConversationMarkdownLinkError(onLinkError);
-  const photo = sentPhotoPreview(message);
+  const restoredPhoto = useStoredConversationPhoto(message);
+  const photo = sentPhotoPreview(message) ?? restoredPhoto;
   const user = message.role === 'user';
   const copyMenus = conversationBubbleCopyMenus(copyScope, message);
   const visitQuestions =
