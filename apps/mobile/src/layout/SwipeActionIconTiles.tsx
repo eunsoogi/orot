@@ -1,6 +1,14 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  Platform,
+  PlatformColor,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { AppText } from './AppText';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
+import { t } from '../i18n';
 
 const tileSide = 48;
 const actionWidth = 54;
@@ -9,16 +17,26 @@ export function swipeActionIconTileLaneWidth(count: 1 | 2) {
   return count === 1 ? tileSide + gap * 2 : actionWidth * 2 + gap * 3;
 }
 
-export interface SwipeActionIconTile {
+export type SwipeActionIconTile = {
   readonly label: string;
   readonly hint?: string;
   readonly symbol: string;
-  readonly tone: 'primary' | 'destructive';
   readonly onPress: () => void;
   readonly testID: string;
+} & (
+  | { readonly tone: 'primary'; readonly caption: string }
+  | { readonly tone: 'destructive' }
+);
+
+/** Full accessibility labels remain source-specific; the displayed action does not. */
+export function swipeActionCaption(action: SwipeActionIconTile) {
+  return action.tone === 'destructive'
+    ? t('ragConversation.history.deleteAction')
+    : action.caption;
 }
 
-/** Icon tiles carry the only paint in the lane; the swipe host owns when they may act. */
+/** Matches the compact circle and caption of native History without inheriting
+ * UIKit's full-swipe dispatch. The swipe host owns when actions may run. */
 export function SwipeActionIconTiles({
   actions,
   testID,
@@ -30,8 +48,9 @@ export function SwipeActionIconTiles({
 }) {
   return (
     <View style={styles.lane} testID={testID}>
-      {actions.map(
-        ({ label, hint, symbol, tone, onPress, testID: actionId }) => (
+      {actions.map(action => {
+        const { label, hint, symbol, tone, onPress, testID: actionId } = action;
+        return (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
@@ -43,6 +62,7 @@ export function SwipeActionIconTiles({
             testID={actionId}
           >
             <View
+              testID={`${actionId}-icon`}
               style={[
                 styles.tile,
                 tone === 'primary' ? styles.primary : styles.destructive,
@@ -56,9 +76,18 @@ export function SwipeActionIconTiles({
                 size={20}
               />
             </View>
+            <AppText
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              numberOfLines={1}
+              style={styles.caption}
+              testID={`${actionId}-caption`}
+            >
+              {swipeActionCaption(action)}
+            </AppText>
           </Pressable>
-        ),
-      )}
+        );
+      })}
     </View>
   );
 }
@@ -72,15 +101,30 @@ const styles = StyleSheet.create({
     gap,
     paddingHorizontal: gap,
   },
-  action: { width: actionWidth, minHeight: 44, alignItems: 'center' },
+  action: { width: actionWidth, minHeight: 44, alignItems: 'center', gap: 2 },
   singleAction: { width: tileSide },
   tile: {
     width: tileSide,
     height: tileSide,
-    borderRadius: 13,
+    borderRadius: tileSide / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: appColors.primaryAction },
-  destructive: { backgroundColor: appColors.dangerAction },
+  caption: {
+    color: appColors.secondary,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  primary: {
+    backgroundColor:
+      Platform.OS === 'ios'
+        ? PlatformColor('systemBlue')
+        : appColors.primaryAction,
+  },
+  destructive: {
+    backgroundColor:
+      Platform.OS === 'ios'
+        ? PlatformColor('systemRed')
+        : appColors.dangerAction,
+  },
 });

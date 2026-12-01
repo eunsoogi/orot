@@ -229,7 +229,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
                 let history = UITestConditions.element(app, "conversation-composer-history")
                 XCTAssertTrue(history.exists && history.isHittable)
                 history.tap()
-                NavigationUITestConditions.route(app, markers: ["conversation-history-page"])
+                NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
                 try NavigationUITestConditions.tapNavigation(app, "navigation-back")
                 XCTAssertTrue(page.waitForAppearance())
                 XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)

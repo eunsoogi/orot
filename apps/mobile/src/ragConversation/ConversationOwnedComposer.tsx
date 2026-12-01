@@ -1,3 +1,4 @@
+import { bindOverviewSummarySender } from './bindOverviewSummarySender';
 import type { ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -90,7 +91,7 @@ export function ConversationOwnedComposer({
         store,
         id,
         isEntryCurrent,
-        onSend,
+        bindOverviewSummarySender(store, id, onSend),
         prepareVisitQuestions,
       )}
       onCancel={() => store.cancel(id)}

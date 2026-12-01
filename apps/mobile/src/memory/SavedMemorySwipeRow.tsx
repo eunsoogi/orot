@@ -27,7 +27,7 @@ export function SavedMemorySwipeRow({
   onOpen?: () => void;
 }) {
   const history = isHistoryMemory(row);
-  const swipable = enabled && history;
+  const swipable = enabled;
   const entry = (
     <MaterialLibraryRow
       testID={`saved-memory-entry-${row.id}`}
@@ -59,7 +59,7 @@ export function SavedMemorySwipeRow({
       faceTestID={`saved-memory-entry-${row.id}-face`}
       actions={[
         {
-          label: t('manualHistory.detail.delete'),
+          label: t('savedMemory.delete'),
           onPress: onDelete,
           symbol: 'trash',
           tone: 'destructive',

@@ -118,28 +118,37 @@ test.each([
     await fireEvent(grid, 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: usable, height: 300 } },
     });
-    const material = screen.getByTestId(
-      'medical-document-header-material-frame',
-      { includeHiddenElements: true },
-    );
-    expect(material).toHaveStyle({
+    const material = () =>
+      screen.getByTestId('medical-document-header-material-frame', {
+        includeHiddenElements: true,
+      });
+    const materialFrame = material();
+    const frameStyle = {
       top: -safeTop,
       start: 0,
       end: usable - width,
-    });
-    expect(material).toHaveProp('pointerEvents', 'none');
-    expect(
-      within(material).getByTestId('medical-document-header-material', {
+      bottom: -12,
+    };
+    expect(materialFrame).toHaveStyle(frameStyle);
+    expect(materialFrame).not.toHaveStyle({ opacity: 0 });
+    expect(materialFrame).toHaveProp('pointerEvents', 'none');
+    const backdrop = () =>
+      within(material()).getByTestId('medical-document-header-material', {
         includeHiddenElements: true,
-      }),
-    ).toHaveProp('rectangularMaterial', true);
+      });
+    const gradient = backdrop();
+    expect(gradient).toHaveProp('taperedMaterialHeight', headerHeight + 12);
     expect(header.parent).toBe(scroll.parent);
     expect(scroll.props.contentContainerStyle).toMatchObject({
-      paddingTop: headerHeight,
+      paddingTop: headerHeight + 12,
     });
-    expect(
-      within(header).getByRole('header', { name: '가져온 의료 문서' }),
-    ).toBeVisible();
+    const title = within(header).getByRole('header', {
+      name: '가져온 의료 문서',
+    });
+    expect(title).toBeVisible();
+    expect(title).toHaveStyle({ fontSize: 34, fontWeight: '700' });
+    expect(title.parent).toHaveStyle({ paddingHorizontal: 20, paddingTop: 24 });
+    expect(title.parent).toHaveProp('pointerEvents', 'none');
     expect(within(scroll).queryByRole('header')).toBeNull();
     expect(grid).toHaveStyle({
       gap: StyleSheet.hairlineWidth,
@@ -163,11 +172,22 @@ test.each([
       );
     }
     expect(readOriginal).not.toHaveBeenCalled();
+    await fireEvent(scroll, 'contentSizeChange', usable, 378);
     await fireEvent.scroll(scroll, {
       nativeEvent: { contentOffset: { x: 0, y: 100 } },
     });
     expect(screen.getByTestId('medical-document-library-header')).toBe(header);
-    expect(material).toHaveStyle({ top: -safeTop, end: usable - width });
+    expect(material()).toBe(materialFrame);
+    expect(material()).toHaveStyle(frameStyle);
+    expect(backdrop()).toBe(gradient);
+    expect(material()).not.toHaveStyle({ opacity: 0 });
+    await fireEvent.scroll(scroll, {
+      nativeEvent: { contentOffset: { x: 0, y: 0 } },
+    });
+    expect(material()).toBe(materialFrame);
+    expect(material()).toHaveStyle(frameStyle);
+    expect(material()).not.toHaveStyle({ opacity: 0 });
+    expect(backdrop()).toBe(gradient);
     await fireEvent.press(
       within(grid).getByTestId('medical-document-source-2'),
     );

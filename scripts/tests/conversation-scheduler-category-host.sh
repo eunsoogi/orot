@@ -6,8 +6,8 @@ trap 'rm -rf "$tmp"' EXIT
 # Exercise the actual fixed-domain classifier without emitting error descriptions or user data.
 {
   printf 'import Foundation\n'
-  sed -n '/^    func conversationSchedulerFailureCategory(/,/^    }/p' "$root/apps/mobile/ios/OrotMobile/ConversationNativeSceneOwnership.swift"
-  sed -n '/^    func conversationBackgroundFixtureAllowed(/,/^    }/p' "$root/apps/mobile/ios/OrotMobile/ConversationNativeSceneOwnership.swift"
+  sed -n '/^    func conversationSchedulerFailureCategory(/,/^    }/p' "$root/apps/mobile/ios/OrotMobile/ConversationBackgroundFixture.swift"
+  sed -n '/^    func conversationBackgroundFixtureAllowed(/,/^    }/p' "$root/apps/mobile/ios/OrotMobile/ConversationBackgroundFixture.swift"
   cat <<'SWIFT'
 precondition(conversationSchedulerFailureCategory(isSchedulerDomain: true, code: 1) == "unavailable")
 precondition(conversationSchedulerFailureCategory(isSchedulerDomain: true, code: 2) == "tooManyPending")

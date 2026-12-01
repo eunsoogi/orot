@@ -127,7 +127,7 @@ test('only exact visible saved photo owners issue native views and Back reproofs
       await fireEvent(scroll(), 'layout', {
         nativeEvent: { layout: { width: 390, height: 160 } },
       });
-      await fireEvent(scroll(), 'contentSizeChange', 390, 470);
+      await fireEvent(scroll(), 'contentSizeChange', 390, 548);
     };
     const position = (y: number) =>
       fireEvent.scroll(scroll(), {
@@ -150,7 +150,10 @@ test('only exact visible saved photo owners issue native views and Back reproofs
     const firstRevision = jest.mocked(MedicalDocumentThumbnailHost).mock
       .lastCall?.[0].ownerRevision;
     expect(originalRead).not.toHaveBeenCalled();
-    await position(300);
+    // Row coordinates start after the reusable title space, not at y=0.
+    await position(150);
+    expect(host(photoId)).toBeVisible();
+    await position(378);
     expect(host(photoId)).toBeNull();
     expect(host(fartherPhoto)).toBeVisible();
     expect(originalRead).not.toHaveBeenCalled();

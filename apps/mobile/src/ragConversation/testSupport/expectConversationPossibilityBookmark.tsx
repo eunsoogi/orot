@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import {
   fireEvent,
   render,
@@ -42,7 +43,9 @@ export async function conversationPossibilityBookmarkFixture() {
 async function pressSave(
   store: ReturnType<typeof createConversationArtifactStorage>,
 ) {
-  jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue(store);
+  jest
+    .mocked(openSavedGeneratedReportReferences)
+    .mockResolvedValue(withUnownedBookmarkCatalogFixture(store));
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => 'active',
@@ -175,7 +178,9 @@ export async function expectConversationPossibilityBookmark(
       ),
     ).toContain(visibleBody);
     expect(await reopened.listSavedConversationAnswers()).toEqual([]);
-    jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue(reopened);
+    jest
+      .mocked(openSavedGeneratedReportReferences)
+      .mockResolvedValue(withUnownedBookmarkCatalogFixture(reopened));
     const current = () => true;
     const openMemory = () =>
       render(

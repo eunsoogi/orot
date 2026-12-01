@@ -1,6 +1,152 @@
 #import <React/RCTViewManager.h>
 #import <React/RCTComponent.h>
+#import <React/RCTView.h>
+#import <React/UIView+React.h>
 #import <UIKit/UIKit.h>
+#import "MaterialSwipeTableGeometry.h"
+#import "SharedTrailingSwipe.h"
+
+// React retains the actual row and its accessibility children. The one-row
+// non-scrolling table owns only UIKit's trailing action presentation.
+@interface MaterialSwipeSurface : RCTView <UITableViewDataSource, UITableViewDelegate>
+@property(nonatomic, strong) UITableView *table;
+@property(nonatomic, strong) UITableViewCell *cell;
+@property(nonatomic, copy) NSArray<NSDictionary *> *materialActions;
+@property(nonatomic) BOOL materialDisabled;
+@property(nonatomic) BOOL materialRevealed;
+@property(nonatomic) BOOL materialSwipeActive;
+@property(nonatomic, copy) RCTDirectEventBlock onMaterialSwipeAction;
+@property(nonatomic, copy) RCTDirectEventBlock onMaterialSwipeReveal;
+@end
+
+@implementation MaterialSwipeSurface
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        _table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+        _table.dataSource = self;
+        _table.delegate = self;
+        _table.scrollEnabled = NO;
+        _table.separatorStyle = UITableViewCellSeparatorStyleNone;
+        _table.backgroundColor = UIColor.clearColor;
+        _table.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
+        OrotUseMeasuredMaterialSwipeRow(_table);
+        _cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
+                                       reuseIdentifier:nil];
+        _cell.backgroundColor = UIColor.clearColor;
+        _cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        [self addSubview:_table];
+    }
+    return self;
+}
+
+- (void)didUpdateReactSubviews {
+    // Fabric owns each child's frame; moving the view to the cell keeps its
+    // existing press targets and prevents a second renderer from copying data.
+    for (UIView *child in self.reactSubviews) {
+        if (child.superview != self.cell.contentView)
+            [self.cell.contentView addSubview:child];
+    }
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    OrotLayoutMaterialSwipeTable(self.table, self.bounds, self.materialSwipeActive);
+}
+- (void)setMaterialDisabled:(BOOL)materialDisabled {
+    _materialDisabled = materialDisabled;
+    if (materialDisabled)
+        [self.table setEditing:NO animated:NO];
+}
+- (void)setMaterialRevealed:(BOOL)materialRevealed {
+    _materialRevealed = materialRevealed;
+    if (!materialRevealed)
+        [self.table setEditing:NO animated:YES];
+}
+
+- (void)tableView:(UITableView *)tableView willBeginEditingRowAtIndexPath:(NSIndexPath *)indexPath {
+    self.materialSwipeActive = YES;
+    if (self.onMaterialSwipeReveal)
+        self.onMaterialSwipeReveal(@{@"revealed" : @YES});
+}
+
+- (void)tableView:(UITableView *)tableView didEndEditingRowAtIndexPath:(NSIndexPath *)indexPath {
+    self.materialSwipeActive = NO;
+    [self setNeedsLayout];
+    if (self.onMaterialSwipeReveal)
+        self.onMaterialSwipeReveal(@{@"revealed" : @NO});
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return 1;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView
+         cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    return self.cell;
+}
+
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
+    trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (self.materialDisabled || self.materialActions.count == 0)
+        return nil;
+    NSMutableArray<UIContextualAction *> *actions = [NSMutableArray new];
+    // UIKit places its first trailing action nearest the edge; preserve the
+    // existing left-to-right Share, Delete order while retaining original indexes.
+    [self.materialActions
+        enumerateObjectsWithOptions:NSEnumerationReverse
+                         usingBlock:^(NSDictionary *descriptor, NSUInteger index, BOOL *stop) {
+                           NSString *label = descriptor[@"label"];
+                           NSString *symbol = descriptor[@"symbol"];
+                           BOOL destructive = [descriptor[@"tone"] isEqual:@"destructive"];
+                           NSString *title = destructive ? descriptor[@"caption"] : label;
+                           __weak MaterialSwipeSurface *weakSelf = self;
+                           UIContextualAction *action = [UIContextualAction
+                               contextualActionWithStyle:destructive
+                                                             ? UIContextualActionStyleDestructive
+                                                             : UIContextualActionStyleNormal
+                                                   title:title
+                                                 handler:^(UIContextualAction *ignored,
+                                                           UIView *view, void (^complete)(BOOL)) {
+                                                   MaterialSwipeSurface *owner = weakSelf;
+                                                   if (owner && !owner.materialDisabled &&
+                                                       index < owner.materialActions.count &&
+                                                       [owner.materialActions[index]
+                                                           isEqual:descriptor] &&
+                                                       owner.onMaterialSwipeAction)
+                                                       owner.onMaterialSwipeAction(@{
+                                                           @"index" : @(index),
+                                                           @"actionID" : descriptor[@"testID"]
+                                                               ?: @""
+                                                       });
+                                                   complete(YES);
+                                                 }];
+                           action.image = [UIImage systemImageNamed:symbol];
+                           if (destructive)
+                               action.accessibilityLabel = label;
+                           else
+                               action.backgroundColor = UIColor.systemBlueColor;
+                           [actions addObject:action];
+                         }];
+    // Material actions require an explicit tap and retain their existing confirmation.
+    return SharedTrailingSwipeConfiguration(actions, NO);
+}
+@end
+
+@interface MaterialSwipeSurfaceManager : RCTViewManager
+@end
+@implementation MaterialSwipeSurfaceManager
+RCT_EXPORT_MODULE(MaterialSwipeSurface)
+RCT_EXPORT_VIEW_PROPERTY(materialActions, NSArray)
+RCT_EXPORT_VIEW_PROPERTY(materialDisabled, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(materialRevealed, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeAction, RCTDirectEventBlock)
+RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeReveal, RCTDirectEventBlock)
++ (BOOL)requiresMainQueueSetup {
+    return YES;
+}
+- (UIView *)view {
+    return [MaterialSwipeSurface new];
+}
+@end
 
 // React owns history text and actions; the native table emits row selection and deletion
 // identities.
@@ -14,6 +160,7 @@ RCT_EXPORT_VIEW_PROPERTY(onContentHeightChange, RCTDirectEventBlock)
 // The composer owns input and actions in React; this view supplies only native material.
 @interface RCT_EXTERN_MODULE (ComposerGlassViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(taperedMaterialHeight, CGFloat)
 @end
 
 // Inner section selection is independent of composer input and the app navigation rail.

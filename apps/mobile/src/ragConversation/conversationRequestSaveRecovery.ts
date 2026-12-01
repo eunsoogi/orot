@@ -76,7 +76,7 @@ export function createConversationRequestSaveRecovery(
       retrying.set(id, controller);
       update(id, { retryingSave: true });
       try {
-        await turn.retry(controller.signal);
+        const stamp = await turn.retry(controller.signal);
         if (pending.get(id) !== turns) return;
         const index = turns.indexOf(turn);
         if (index >= 0) turns.splice(index, 1);
@@ -87,8 +87,13 @@ export function createConversationRequestSaveRecovery(
           ...(session && !session.quarantined
             ? {
                 messages: session.messages.map(message =>
+                  message.role === 'assistant' &&
                   message.toolMessageId === turn.toolMessageId
-                    ? { ...message, retainedTurnId: turn.toolMessageId }
+                    ? {
+                        ...message,
+                        retainedTurnId: turn.toolMessageId,
+                        ...stamp,
+                      }
                     : message,
                 ),
               }

@@ -47,6 +47,7 @@ export function createConversationDirectPhotoRetention(
     let pendingId: number | undefined;
     let replyId: number | undefined;
     let authoredCaption: string | undefined;
+    let submittedAt: string | undefined;
     let consumed = false;
     const ownsPending = () =>
       live
@@ -70,6 +71,8 @@ export function createConversationDirectPhotoRetention(
         // Publish the pending row and consume precisely its own editor revision
         // in one session update. The next draft is never part of this delivery.
         authoredCaption = prompt;
+        // The pending bubble and durable row must share the original submission instant.
+        submittedAt = new Date().toISOString();
         pendingId = live.nextId();
         replyId = live.nextId();
         live.update(sessionId, {
@@ -82,7 +85,7 @@ export function createConversationDirectPhotoRetention(
               id: pendingId,
               role: 'user',
               content: prompt,
-              delivery: { submittedAt: new Date().toISOString() },
+              delivery: { submittedAt },
               deliveryPending: true,
               directPhotoTurnId: id,
               photoAttached: true,
@@ -104,12 +107,14 @@ export function createConversationDirectPhotoRetention(
         const ownsReply = () => current() && ownsPending() && admitted();
         if (consumed || !ownsReply()) return false;
         consumed = true;
+        const answerCreatedAt = new Date().toISOString();
         await write(
           lease.id,
           lease.version,
           {
             id,
-            createdAt: new Date().toISOString(),
+            createdAt: answerCreatedAt,
+            submittedAt,
             text,
             ...(keepCaption && authoredCaption !== undefined
               ? { authoredCaption }
@@ -131,12 +136,23 @@ export function createConversationDirectPhotoRetention(
               id: replyId!,
               role: 'assistant',
               content: text,
+              answerCreatedAt,
               directPhotoTurnId: id,
               directPhotoReply: true,
             },
           ],
         });
         return true;
+      },
+      async storeCommittedPhoto(
+        images: readonly string[],
+        admitted: () => boolean,
+      ) {
+        // Reply settlement completes first. A retired lease can discard the
+        // optional file without undoing the committed text or restoring its draft.
+        const ownsStoredReply = () => current() && admitted();
+        if (ownsStoredReply())
+          await options.storeDirectPhoto?.(lease, id, images, ownsStoredReply);
       },
     };
   };

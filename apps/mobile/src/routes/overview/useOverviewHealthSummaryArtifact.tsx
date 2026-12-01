@@ -15,11 +15,13 @@ import { subscribeConversationVisibility } from '../../storage/conversationVisib
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import {
   OverviewHealthSummaryResult,
-  type ReadSummary,
+  type SummaryState,
   type SummarySourceNavigation,
 } from './OverviewHealthSummaryResult';
 import {
+  canReadOverviewHealthSummary,
   newestOverviewHealthSummary,
+  ownsOverviewHealthSummarySelection,
   openOverviewHealthSummaryStorage,
   readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
@@ -28,6 +30,7 @@ import { useOverviewSummaryUnlock } from './useOverviewSummaryUnlock';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
+  readonly actionsCurrent?: () => boolean;
   readonly store: ConversationSessions;
   readonly services: Pick<
     AiFeatureServices,
@@ -35,10 +38,10 @@ export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   >;
   readonly openStorage?: typeof openOverviewHealthSummaryStorage;
 };
-
 export function useOverviewHealthSummaryArtifact({
   active,
   ownership,
+  actionsCurrent,
   store,
   services,
   openStorage = openOverviewHealthSummaryStorage,
@@ -47,10 +50,7 @@ export function useOverviewHealthSummaryArtifact({
   const epoch = useRef<AbortController | undefined>(undefined);
   const start = useRef<Promise<unknown> | undefined>(undefined);
   const failed = useRef<string | undefined>(undefined);
-  const [state, setState] = useState<
-    | { status: 'loading' | 'empty' | 'error' }
-    | { status: 'saved'; value: ReadSummary; key: string }
-  >({ status: 'loading' });
+  const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const [busy, setBusy] = useState(false);
   const protect =
@@ -78,11 +78,12 @@ export function useOverviewHealthSummaryArtifact({
     value => value.id === snapshot.activeId,
   );
   const candidate = newestOverviewHealthSummary(session);
-  const lease = store.savedReportLease(snapshot.activeId);
+  const lease = canReadOverviewHealthSummary(session)
+    ? store.savedReportLease(snapshot.activeId)
+    : undefined;
   const key = stableJson([snapshot.activeId, lease, candidate]);
   const latest = useRef({ key, lease, candidate });
   latest.current = { key, lease, candidate };
-
   useEffect(() => {
     if (!canAccess()) return;
     const asked = latest.current;
@@ -94,7 +95,7 @@ export function useOverviewHealthSummaryArtifact({
       !controller.signal.aborted &&
       canAccess() &&
       latest.current.key === asked.key &&
-      store.getSnapshot().activeId === snapshot.activeId;
+      ownsOverviewHealthSummarySelection(store, snapshot.activeId, asked.lease);
     const deny = () => {
       if (!current()) return;
       abort();
@@ -106,7 +107,7 @@ export function useOverviewHealthSummaryArtifact({
       try {
         if (!native || !(await native.confirm()) || !current()) return;
         protect.current = native;
-        if (!asked.candidate) {
+        if (!asked.lease && !asked.candidate) {
           setState({
             status: failed.current === asked.key ? 'error' : 'empty',
           });
@@ -120,11 +121,16 @@ export function useOverviewHealthSummaryArtifact({
           current,
         );
         if (!(await native.confirm()) || !current()) return;
-        setState(
-          value
-            ? { status: 'saved', value, key: asked.key }
-            : { status: 'error' },
-        );
+        if (value?.status === 'saved')
+          setState({ status: 'saved', value, key: asked.key });
+        else if (value) setState({ status: value.status, key: asked.key });
+        else
+          setState({
+            status:
+              value === null && failed.current !== asked.key
+                ? 'empty'
+                : 'error',
+          });
       } catch {
         if (current()) setState({ status: 'error' });
       }
@@ -144,7 +150,6 @@ export function useOverviewHealthSummaryArtifact({
     store,
     ver,
   ]);
-
   const renderedEpoch = epoch.current;
   const current = useCallback(
     () =>
@@ -160,23 +165,24 @@ export function useOverviewHealthSummaryArtifact({
       ),
     [canAccess, key, lease, renderedEpoch, snapshot.activeId, store],
   );
+  const canAct = () => current() && actionsCurrent?.() !== false;
   const disabled =
     busy ||
-    !current() ||
+    !canAct() ||
     !protect.current ||
     !session ||
     !canSelectConversationChoice(store, session);
   const create = async () => {
     const native = protect.current;
-    if (disabled || start.current || !native || !current()) return;
+    if (disabled || start.current || !native || !canAct()) return;
     // Own the synchronous tap before the protected native probe yields.
     const operation = (async () => {
-      if (!(await native.confirm()) || !current()) return;
-      if (!selectConversationChoice(store, 'health-summary', current)) return;
+      if (!(await native.confirm()) || !canAct()) return;
+      if (!selectConversationChoice(store, 'health-summary', canAct)) return;
       const selected = store
         .getSnapshot()
         .sessions.find(row => row.id === snapshot.activeId);
-      if (!selected?.entryPrompt || !current()) return;
+      if (!selected?.entryPrompt || !canAct()) return;
       failed.current = undefined;
       await store.sendQuickPrompt(
         selected.id,
@@ -216,9 +222,11 @@ export function useOverviewHealthSummaryArtifact({
       <OverviewHealthSummaryResult
         {...navigation}
         current={current}
+        canAct={canAct}
         create={create}
         disabled={disabled}
         validated={state.value}
+        visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
       />
     );
@@ -229,7 +237,11 @@ export function useOverviewHealthSummaryArtifact({
       disabled={disabled}
       state={{
         status:
-          busy || state.status === 'saved' || session?.restoring
+          busy ||
+          state.status === 'saved' ||
+          session?.restoring ||
+          (state.status === 'source-changed' &&
+            (state.key !== key || !current()))
             ? 'loading'
             : state.status,
       }}

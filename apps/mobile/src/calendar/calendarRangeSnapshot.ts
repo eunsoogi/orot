@@ -6,10 +6,20 @@ export interface CalendarRangeSnapshot {
   readonly toExclusive: string;
   readonly events: readonly CalendarRangeEvent[];
   /** Local freshness check only. A successful check does not grant provider consent. */
-  revalidate(signal?: AbortSignal): Promise<boolean>;
+  revalidate(
+    signal?: AbortSignal,
+    onUnavailable?: () => void,
+  ): Promise<boolean>;
   /** Synchronous lease check for the final boundary after asynchronous persistence. */
   isCurrent(): boolean;
   dispose(): void;
+}
+
+/** A native permission decision is definitive, unlike an incomplete query or bridge failure. */
+export class CalendarRangeAccessLost extends Error {
+  constructor() {
+    super('calendar_coverage_unavailable');
+  }
 }
 
 function identity(event: CalendarRangeEvent): string {
@@ -125,8 +135,8 @@ export async function readCalendarRangeSnapshot(
     );
     if (disposed || readSignal?.aborted)
       throw new Error('calendar_read_aborted');
+    if (result.access !== 'fullAccess') throw new CalendarRangeAccessLost();
     if (
-      result.access !== 'fullAccess' ||
       !result.query?.complete ||
       result.query.omittedEventCount !== 0 ||
       result.query.resultLimit !== null ||
@@ -186,8 +196,13 @@ export async function readCalendarRangeSnapshot(
       toExclusive,
       events,
       isCurrent,
-      async revalidate(revalidationSignal = signal) {
-        if (!isCurrent()) return invalidate();
+      async revalidate(revalidationSignal = signal, onUnavailable) {
+        const unavailable = () => {
+          onUnavailable?.();
+          return invalidate();
+        };
+        // A store-wide notification does not identify what changed in range.
+        if (!isCurrent()) return unavailable();
         const abortRevalidation = () => dispose();
         revalidationSignal?.addEventListener('abort', abortRevalidation, {
           once: true,
@@ -195,11 +210,13 @@ export async function readCalendarRangeSnapshot(
         if (revalidationSignal?.aborted) dispose();
         try {
           const current = await read(revalidationSignal);
-          if (invalidated || disposed || canonical(current) !== original)
-            return invalidate();
+          if (invalidated || disposed) return unavailable();
+          if (canonical(current) !== original) return invalidate();
           return true;
-        } catch {
-          return invalidate();
+        } catch (error) {
+          return error instanceof CalendarRangeAccessLost
+            ? invalidate()
+            : unavailable();
         } finally {
           revalidationSignal?.removeEventListener('abort', abortRevalidation);
         }

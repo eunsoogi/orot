@@ -28,7 +28,7 @@ test('routes the medical document journey through the production App', () => {
   assert.match(probeEntry, /useState<'loading' \| 'ready' \| 'error'>\('loading'\)/u);
   assert.match(
     probeEntry,
-    /prepareMedicalDocumentPhotoAppearance\(settings, appearanceStore\)\s*\.then\(\(\) => prepareSavedDocumentNavigation\(settings, openLocalStorage\)\)\s*\.then\(\s*\(\) => \{\s*if \(active\) setState\('ready'\);\s*\},\s*\(\) => \{\s*if \(active\) setState\('error'\);/u,
+    /prepareSentPhotoProvider\(settings\)\s*\.then\(\(\) =>\s*prepareMedicalDocumentPhotoAppearance\(settings, appearanceStore\),?\s*\)\s*\.then\(\(\) => prepareSavedDocumentNavigation\(settings, openLocalStorage\)\)\s*\.then\(\s*\(\) => \{\s*if \(active\) setState\('ready'\);\s*\},\s*\(\) => \{\s*if \(active\) setState\('error'\);/u,
   );
   assert.match(probeEntry, /if \(state === 'error'\)\s*return <Text>/u);
   assert.match(probeEntry, /return state === 'ready' \? <App \/> : null;/u);

@@ -10,6 +10,7 @@ import {
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import {
+  isGeneratedReportMemory,
   loadUnifiedLocalMemories,
   type SavedMemory,
 } from './unifiedSavedMemories';
@@ -17,7 +18,8 @@ export type { SavedMemory } from './unifiedSavedMemories';
 type ReadyRead = {
   readonly rows: SavedMemory[];
   readonly request: number;
-  readonly historicalDetailId?: string;
+  readonly historicalDetailId: string | null | undefined;
+  readonly resumeCurrentHealthSummary?: typeof resumeStatementMemoryAfterRead;
   readonly load: () => Promise<SavedMemory[]>;
   readonly isCurrent: () => boolean;
 };
@@ -27,8 +29,11 @@ export function useSavedMemories(
   suppliedLoad?: () => Promise<SavedMemory[]>,
   enabled = true,
   ownership?: NavigationRouteOwnership,
-  historicalDetailId?: string,
+  target: 'list' | { readonly detailId: string | undefined } = 'list',
 ) {
+  // Distinguish a detail without a selection from the browser in read snapshots.
+  const historicalDetailId =
+    target === 'list' ? undefined : (target.detailId ?? null);
   const contextLoad = useContext(SavedMemoryLoaderContext);
   const load = suppliedLoad ?? contextLoad;
   const [loadedSnapshot, setRead] = useState<ReadyRead | null>(null);
@@ -38,7 +43,7 @@ export function useSavedMemories(
   const [readOnlyRequest, setReadOnlyRequest] = useState<{
     readonly load: typeof load;
     readonly ownership: NavigationRouteOwnership | undefined;
-    readonly detailId: string | undefined;
+    readonly detailId: typeof historicalDetailId;
   } | null>(null);
   const generation = useRef(0);
   const active = useRef(AppState.currentState === 'active');
@@ -92,27 +97,24 @@ export function useSavedMemories(
         if (!isCurrent()) return;
         // Historical read-only access is a selected-detail capability, never a list,
         // evidence, export, or injected fixture loader capability.
+        const selectedDetail = rows.find(row => row.id === historicalDetailId);
         const missingCurrentSource =
           load === loadUnifiedLocalMemories &&
-          historicalDetailId &&
-          rows.find(
-            row =>
-              row.id === historicalDetailId &&
-              'unavailableReason' in row &&
-              row.unavailableReason,
-          );
+          selectedDetail &&
+          'unavailableReason' in selectedDetail &&
+          selectedDetail.unavailableReason;
         let result = rows;
         if (missingCurrentSource) {
           const { readHistoricalSavedMemory } =
             await import('../storage/readHistoricalSavedMemory');
           if (!isCurrent()) return;
           const snapshot = await readHistoricalSavedMemory(
-            missingCurrentSource.id,
+            selectedDetail.id,
             isCurrent,
           );
           if (snapshot) {
             result = rows.map(row =>
-              row === missingCurrentSource
+              row === selectedDetail
                 ? { ...row, ...snapshot, historicalSnapshot: true as const }
                 : row,
             );
@@ -120,12 +122,28 @@ export function useSavedMemories(
         }
         if (!isCurrent()) return;
         reportSavedMemoryRead('saved_memory_wait', 'completed');
-        setRead({ rows: result, request, load, isCurrent, historicalDetailId });
+        const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
+        const isHealthSummary =
+          selectedDetail &&
+          isGeneratedReportMemory(selectedDetail) &&
+          selectedDetail.reportKind === 'health_summary';
+        setRead({
+          rows: result,
+          request,
+          load,
+          isCurrent,
+          historicalDetailId,
+          // The detail reader can resume only after its current-reference read succeeds.
+          resumeCurrentHealthSummary:
+            resume && isHealthSummary
+              ? resumeStatementMemoryAfterRead
+              : undefined,
+        });
         setState('ready');
         if (
-          resumeMaintenance &&
-          load === loadUnifiedLocalMemories &&
-          !missingCurrentSource
+          resume &&
+          (historicalDetailId === undefined ||
+            (selectedDetail && !missingCurrentSource && !isHealthSummary))
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {

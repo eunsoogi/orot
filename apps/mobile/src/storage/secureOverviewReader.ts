@@ -1,14 +1,12 @@
+import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
+import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
 import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
 import { AppState, Platform } from 'react-native';
-import {
-  IOS_LIBRARY_PATH,
-  isSQLCipher,
-  open,
-  type DB,
-} from '@op-engineering/op-sqlite';
+import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
+import { openProtectedOverviewReader } from './openProtectedOverviewReader';
 import {
   readSelectedOverviewProjection,
   readOverviewPreferenceProof,
@@ -30,8 +28,6 @@ import {
   readIndependentOverviewSnapshot,
   type OverviewReadOutcome,
 } from '../routes/overview/independentOverviewSnapshot';
-
-const foregroundSettlementBudgetMs = 2_500;
 
 function protectedOverviewUnavailable(): never {
   // "unavailable" is the caller's opt-in to the compatibility writer fallback.
@@ -79,9 +75,12 @@ async function readSecureOverviewProjection<T>(input: {
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
       if (!input.protectedChart) return unavailable();
+      // Startup writers can outlast the chart transition. This mounted read
+      // waits for the same writer receipt until its foreground lease ends; a
+      // detached or unconfirmed writer remains a terminal refusal.
       const settlement = await awaitIndependentReadSettlementResult(
         input.owner,
-        foregroundSettlementBudgetMs,
+        undefined,
         admission.signal,
       );
       if (!current()) return 'discarded';
@@ -152,34 +151,7 @@ export function createSecureOverviewReader(
     return readSecureOverviewProjection({
       owner,
       ownerIsCurrent: () => currentWriter() === owner,
-      open: () => {
-        const reader = open({
-          name,
-          location: IOS_LIBRARY_PATH,
-          encryptionKey: key,
-          readOnly: true,
-          failOnCreate: true,
-        });
-        const closePhysical = Reflect.get(reader, 'closeOwnedPhysical') as
-          (() => Promise<void>) | undefined;
-        const missing = () =>
-          new Error('The database reader has no native close receipt.');
-        return {
-          execute: (sql, bindings) =>
-            typeof closePhysical === 'function'
-              ? reader.execute(sql, bindings)
-              : Promise.reject(missing()),
-          transaction: work => reader.transaction(work),
-          async close() {
-            if (typeof closePhysical === 'function') {
-              await closePhysical.call(reader);
-              return;
-            }
-            reader.close();
-            throw missing();
-          },
-        };
-      },
+      open: () => openProtectedOverviewReader(name, key),
       project,
       signal,
       publish,
@@ -226,8 +198,13 @@ export function createSecureOverviewReader(
     publish: (
       value: Awaited<ReturnType<typeof readSelectedOverviewStepChange>>,
     ) => void,
+    metric?: Parameters<typeof readSelectedOverviewStepChange>[3],
   ) =>
-    run(tx => readSelectedOverviewStepChange(tx, now, signal), signal, publish);
+    run(
+      tx => readSelectedOverviewStepChange(tx, now, signal, metric),
+      signal,
+      publish,
+    );
   const readBodyMass = (
     now: Date,
     signal: AbortSignal,
@@ -236,7 +213,35 @@ export function createSecureOverviewReader(
     ) => void,
   ) =>
     run(tx => readSelectedOverviewBodyMass(tx, now, signal), signal, publish);
+  const readSleepEpisode = (
+    now: Date,
+    signal: AbortSignal,
+    publish: (
+      value: Awaited<ReturnType<typeof readSelectedOverviewSleepEpisode>>,
+    ) => void,
+  ) =>
+    run(
+      tx => readSelectedOverviewSleepEpisode(tx, now, signal),
+      signal,
+      publish,
+    );
+  const readWorkoutDuration = (
+    now: Date,
+    signal: AbortSignal,
+    publish: (
+      value: Awaited<
+        ReturnType<typeof readSelectedOverviewWorkoutDurationEvidence>
+      >,
+    ) => void,
+  ) =>
+    run(
+      tx => readSelectedOverviewWorkoutDurationEvidence(tx, now, signal),
+      signal,
+      publish,
+    );
   return Object.assign(readOverview, {
+    readSleepEpisode,
+    readWorkoutDuration,
     readBodyMass,
     readWorkoutChoice,
     readSteps,

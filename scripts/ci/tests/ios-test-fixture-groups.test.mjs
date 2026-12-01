@@ -11,10 +11,25 @@ test('fixture groups partition conversation, appointment, document-import, and o
   const groups = Object.keys(iosFixtureGroups).map((group) => iosTestInventory('fixtures', group));
   assert.deepEqual(
     groups.map((group) => group.length),
-    [13, 11, 26, 27],
+    [13, 11, 28, 29],
   );
   assert.equal(new Set(groups.flat()).size, original.length);
-  assert.equal(original.length, 77);
+  assert.equal(original.length, 81);
+  const a2ui = [
+    'OrotUITests/ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType',
+    'OrotUITests/ConversationA2UIAccessibilityUITests/testVoiceOverReadsCompletedReplyInOrder',
+  ];
+  for (const identifiers of [
+    iosTestInventory('fixtures', 'questions'),
+    iosTestCohortTasks('questions-accessibility')[0].identifiers,
+  ]) {
+    assert.deepEqual(
+      identifiers.filter((id) =>
+        id.startsWith('OrotUITests/ConversationA2UIAccessibilityUITests/'),
+      ),
+      a2ui,
+    );
+  }
   assert.equal(
     iosTestInventory('fixtures', 'questions').filter(
       (identifier) =>
@@ -27,6 +42,7 @@ test('fixture groups partition conversation, appointment, document-import, and o
     'OrotUITests/ManualHistoryUITests/testKnownDateProvenanceAndCorrectionSurviveProcessRestart',
     'OrotUITests/ManualHistoryUITests/testUnknownDateAndConfirmedLineageDeletionSurviveProcessRestart',
     'OrotUITests/ManualHistoryUITests/testUnsavedDraftRequiresConfirmationBeforeLeavingManualHistory',
+    'OrotUITests/ManualHistoryUITests/testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion',
   ];
   const documentImportJourneys = original.filter((identifier) =>
     identifier.startsWith('OrotUITests/MedicalDocumentImportJourneyUITests/'),

@@ -1,5 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import {
   openGeometry,
@@ -15,6 +20,72 @@ const measurable = View as unknown as {
     ) => void;
   };
 };
+
+test('docks the composer when VoiceOver is already enabled at entry', async () => {
+  jest
+    .mocked(AccessibilityInfo.isScreenReaderEnabled)
+    .mockResolvedValueOnce(true);
+  await render(
+    <ConversationScreen
+      onBack={jest.fn()}
+      onOpenSource={jest.fn()}
+      onSend={jest.fn()}
+    />,
+  );
+  const composer = screen.getByTestId('conversation-floating-composer-overlay');
+  expect(composer).toHaveStyle({ flexShrink: 0 });
+});
+
+test('VoiceOver docks the composer without remounting the transcript or duplicating its clearance', async () => {
+  let resolveInitialRead!: (enabled: boolean) => void;
+  const initialRead = new Promise<boolean>(resolve => {
+    resolveInitialRead = resolve;
+  });
+  jest
+    .mocked(AccessibilityInfo.isScreenReaderEnabled)
+    .mockReturnValueOnce(initialRead);
+  const subscribe = jest.mocked(AccessibilityInfo.addEventListener).mockClear();
+  const view = await render(
+    <ConversationScreen
+      onBack={jest.fn()}
+      onOpenSource={jest.fn()}
+      onSend={jest.fn()}
+    />,
+  );
+  const history = screen.getByTestId('rag-conversation-history');
+  const input = screen.getByTestId('rag-conversation-input');
+  await fireEvent.changeText(input, 'Synthetic draft');
+  const composer = screen.getByTestId('conversation-floating-composer-overlay');
+  await fireEvent(composer, 'layout', {
+    nativeEvent: { layout: { height: 96 } },
+  });
+  const padding = () =>
+    StyleSheet.flatten(history.props.contentContainerStyle).paddingBottom;
+  expect(padding()).toBe(116);
+  const listenerIndex = subscribe.mock.calls.findIndex(
+    ([event]) => event === 'screenReaderChanged',
+  );
+  const change = subscribe.mock.calls[listenerIndex]?.[1] as
+    ((enabled: boolean) => void) | undefined;
+  if (!change) throw new Error('VoiceOver listener was not registered.');
+
+  await act(() => change(true));
+  await act(() => resolveInitialRead(false));
+  expect(composer).toHaveStyle({ flexShrink: 0 });
+  expect(StyleSheet.flatten(composer.props.style).position).toBeUndefined();
+  expect(padding()).toBe(20);
+  expect(screen.getByTestId('rag-conversation-history')).toBe(history);
+  expect(screen.getByTestId('rag-conversation-input')).toBe(input);
+  expect(input.props.value).toBe('Synthetic draft');
+
+  await act(() => change(false));
+  expect(composer).toHaveStyle({ position: 'absolute' });
+  expect(padding()).toBe(116);
+  await view.unmount();
+  expect(
+    subscribe.mock.results[listenerIndex]?.value.remove,
+  ).toHaveBeenCalled();
+});
 
 test('uses the parent safe content width for open Duo and splits safely across an active division', async () => {
   const dimensions = jest

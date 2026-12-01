@@ -6,7 +6,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Compile the test fixture's real admission predicate against distinguishable grant states.
 {
   printf 'import Foundation\n'
-  sed -n '/^    func conversationFixtureGrant</,/^    }/p' "$root/apps/mobile/ios/OrotMobile/ConversationNativeSceneOwnership.swift"
+  sed -n '/^    func conversationFixtureGrant</,/^    }/p' "$root/apps/mobile/ios/OrotMobile/ConversationBackgroundFixture.swift"
   cat <<'SWIFT'
 let witness = "live-grant"
 precondition(conversationFixtureGrant(routing: true, owned: true, shortLease: true, grant: witness) == witness)

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
 import { AppState } from 'react-native';
+import { hasCanonicalAppointmentChangeEvents } from '../appointmentReminders/AppointmentReminderContext';
+import { subscribeAppointmentChanges } from '../appointments/appointmentChangeEvents';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -33,6 +35,15 @@ export function useAppOverviewData(
     useState<LibraryLoadState>('loading');
   const activeRef = useRef(false);
   const appointmentRequest = useRef(0);
+  const appointmentPending = useRef<number | undefined>(undefined);
+  const appointmentSettled = useRef(false);
+  const appointmentOwner = useRef<typeof loadAppointments | undefined>(
+    undefined,
+  );
+  const overviewVisible = useRef(overviewActive);
+  overviewVisible.current = overviewActive;
+  const observedAppointments =
+    hasCanonicalAppointmentChangeEvents(loadAppointments);
   const recordingRequest = useRef(0);
   const previousOverviewActive = useRef(overviewActive);
   const previousRecordingsActive = useRef(recordingsActive);
@@ -65,6 +76,7 @@ export function useAppOverviewData(
   const refreshAppointments = useCallback(
     async (preserveSettled = false) => {
       const request = ++appointmentRequest.current;
+      appointmentPending.current = request;
       if (activeRef.current)
         setAppointmentState(current =>
           preserveSettled && current === 'ready' ? 'ready' : 'loading',
@@ -76,14 +88,26 @@ export function useAppOverviewData(
         const next = await repository.list();
         if (!activeRef.current || request !== appointmentRequest.current)
           return;
+        appointmentOwner.current = loadAppointments;
+        appointmentSettled.current = true;
         setAppointmentRepository(repository);
         setAppointments(next);
         // Select against receipt time, including visits that have already ended.
         setNow(Date.now());
         setAppointmentState('ready');
       } catch {
-        if (activeRef.current && request === appointmentRequest.current)
+        if (activeRef.current && request === appointmentRequest.current) {
+          if (appointmentOwner.current !== loadAppointments) {
+            setAppointmentRepository(null);
+            setAppointments([]);
+          }
+          appointmentOwner.current = loadAppointments;
+          appointmentSettled.current = false;
           setAppointmentState('failed');
+        }
+      } finally {
+        if (appointmentPending.current === request)
+          appointmentPending.current = undefined;
       }
     },
     [loadAppointments],
@@ -115,6 +139,7 @@ export function useAppOverviewData(
 
   useEffect(() => {
     activeRef.current = true;
+    appointmentSettled.current = false;
     refreshAppointments().catch(() => undefined);
     refreshRecordings().catch(() => undefined);
     const invalidateRecordings = () => {
@@ -127,7 +152,20 @@ export function useAppOverviewData(
       invalidateRecordings,
       'local',
     );
+    const unsubscribeAppointments = observedAppointments
+      ? subscribeAppointmentChanges(() => {
+          // A real commit revokes in-flight reads even when Overview is hidden.
+          appointmentSettled.current = false;
+          appointmentRequest.current += 1;
+          appointmentPending.current = undefined;
+          setAppointments([]);
+          setAppointmentState('loading');
+          if (overviewVisible.current) refreshAppointments();
+        })
+      : undefined;
     const unsubscribeClear = subscribeLocalDataClear(() => {
+      appointmentSettled.current = false;
+      setAppointmentRepository(null);
       setAppointments([]);
       refreshAppointments();
       invalidateRecordings();
@@ -138,15 +176,21 @@ export function useAppOverviewData(
       recordingRequest.current += 1;
       unsubscribeClear();
       unsubscribeDeletion();
+      unsubscribeAppointments?.();
     };
-  }, [refreshAppointments, refreshRecordings]);
+  }, [observedAppointments, refreshAppointments, refreshRecordings]);
 
   useEffect(() => {
-    // Root-tab scenes can remain mounted. A return to Overview must include recordings or visits saved elsewhere.
-    if (overviewActive && !previousOverviewActive.current) {
-      // A tab-only refresh must not replace an already settled visit or empty slot with progress.
+    // Only a canonical source with complete postcommit notifications may
+    // retain successful data (including empty) across ordinary tab changes.
+    if (
+      overviewActive &&
+      !previousOverviewActive.current &&
+      (!observedAppointments ||
+        (!appointmentSettled.current &&
+          appointmentPending.current === undefined))
+    )
       refreshAppointments(true).catch(() => undefined);
-    }
     if (recordingsActive && !previousRecordingsActive.current)
       refreshRecordings().catch(() => undefined);
     previousRecordingsActive.current = recordingsActive;
@@ -154,6 +198,7 @@ export function useAppOverviewData(
     // OS foreground is not a tab change. The clock above catches elapsed
     // time without rereading the settled appointment and recording snapshots.
   }, [
+    observedAppointments,
     overviewActive,
     recordingsActive,
     refreshAppointments,
@@ -165,10 +210,15 @@ export function useAppOverviewData(
     [appointments, now],
   );
 
+  const currentAppointmentOwner = appointmentOwner.current === loadAppointments;
   return {
-    appointmentRepository,
-    appointmentState,
-    nextAppointment,
+    appointmentRepository: currentAppointmentOwner
+      ? appointmentRepository
+      : null,
+    appointmentState: currentAppointmentOwner
+      ? appointmentState
+      : ('loading' as const),
+    nextAppointment: currentAppointmentOwner ? nextAppointment : null,
     recordings,
     recordingState,
     refreshAppointments,

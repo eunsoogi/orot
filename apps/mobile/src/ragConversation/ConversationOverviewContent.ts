@@ -10,5 +10,5 @@ export const ConversationOverviewContent = createContext<{
 /** A retained dashboard is still mounted when the Records or Settings tab is selected. */
 export const ConversationOverviewVisibility = createContext(true);
 
-/** A docked Overview keeps the full caution in its independently scrollable reading area. */
-export const OverviewComposerDisclosureInScroll = createContext(false);
+/** The Overview dock omits the separate footer without changing other composers. */
+export const OverviewComposerOmitsFooter = createContext(false);

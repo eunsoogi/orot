@@ -8,6 +8,7 @@ export function watchSavedReportNativeProtection(
   onLost: () => void,
   workoutProbe?: ReturnType<typeof createWorkoutProtectionProbe>,
   parkSettledSnapshot?: () => boolean,
+  onOpeningDenied?: () => void,
 ) {
   if (signal.aborted) return undefined;
   let native: ReturnType<typeof conversationExecutionNative>;
@@ -80,6 +81,7 @@ export function watchSavedReportNativeProtection(
         // A rejected native probe carries no positive witness.
       }
       if (positive === true && current()) return true;
+      if (positive === false && current()) onOpeningDenied?.();
       if (!parked()) revoke();
       return false;
     },

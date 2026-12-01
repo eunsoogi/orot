@@ -25,8 +25,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return encounterProtectionGeneration.uuidString.lowercased()
     }
 
+    /// Scene activation may precede UIApplication's active-state transition.
+    /// The connection needs unlocked data; review requires the active scene.
+    func refreshCanonicalStartupProtection(in application: UIApplication) {
+        OrotSetCanonicalStartupProtected(!encounterProtectionDenied && application.isProtectedDataAvailable)
+    }
+
     func applicationProtectedDataWillBecomeUnavailable(_: UIApplication) {
         // Retire before consulting any window or depending on a React listener.
+        OrotSetCanonicalStartupProtected(false)
         encounterProtectionDenied = true
         encounterProtectionGeneration = UUID()
         guard let window, let scene = window.windowScene,
@@ -36,8 +43,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         delegate.appointmentSnapshotShields.apply { $0.protectionWillLock(in: window, scene: scene) }
     }
 
-    func applicationProtectedDataDidBecomeAvailable(_: UIApplication) {
+    func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
         encounterProtectionDenied = false
+        OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
         guard let window, let scene = window.windowScene,
               let delegate = scene.delegate as? SceneDelegate
         else { return }
@@ -50,13 +58,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
 
     func application(
-        _: UIApplication,
+        _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil,
     ) -> Bool {
         #if OROT_TESTS && OROT_PHYSICAL_BACKGROUND_ROUTING_TEST && !targetEnvironment(simulator)
             guard PhysicalConversationRoutingIsolation.permitsLaunch() else { return false }
         #endif
         self.launchOptions = launchOptions
+        // The bootstrap may begin before React's scene becomes active. The
+        // DB needs unlocked data here; encounter dispatch separately requires
+        // the active scene and its stronger route lifetime.
+        OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
 
         // Confirm that launch opt-in reached this process before the JS bridge starts.
         if let witness = ProcessDiagnosticWitness.current {
@@ -112,6 +124,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        OrotSetCanonicalStartupProtected(false)
         foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
@@ -132,6 +145,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
+        let application = UIApplication.shared
+        (application.delegate as? AppDelegate)?.refreshCanonicalStartupProtection(in: application)
         if NativeForegroundDiagnostics.enabled {
             NativeForegroundDiagnostics.observe(.active, window: window, scene: scene)
             let epoch = UUID()
@@ -225,23 +240,5 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
         contexts.forEach { RootURLInbox.shared.receive($0.url) }
-    }
-}
-
-class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
-    override func sourceURL(for _: RCTBridge) -> URL? {
-        bundleURL()
-    }
-
-    override func bundleURL() -> URL? {
-        #if OROT_TESTS
-            // Native test products embed their own entry, including Debug provider fixtures;
-            // a consumer must not depend on a producer's Metro process or rebuild the app.
-            Bundle.main.url(forResource: "main", withExtension: "jsbundle")
-        #elseif DEBUG
-            RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
-        #else
-            Bundle.main.url(forResource: "main", withExtension: "jsbundle")
-        #endif
     }
 }

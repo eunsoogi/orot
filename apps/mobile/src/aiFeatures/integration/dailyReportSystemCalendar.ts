@@ -1,6 +1,9 @@
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
 import { createCalendarBridge } from '../../calendar/calendarBridge';
-import { readCalendarRangeSnapshot } from '../../calendar/calendarRangeSnapshot';
+import {
+  CalendarRangeAccessLost,
+  readCalendarRangeSnapshot,
+} from '../../calendar/calendarRangeSnapshot';
 import type {
   DailyReportContext,
   DailyReportSystemCalendar,
@@ -46,19 +49,29 @@ export async function openReportCalendarCandidate(
   signal?: AbortSignal,
 ) {
   let snapshot: CalendarRangeSnapshot | undefined;
+  let handedOff = false;
   try {
     snapshot = await read(binding.fromInclusive, binding.toExclusive, signal);
-    if (
-      (await revision(snapshot)) === binding.revision &&
-      !signal?.aborted &&
-      snapshot.isCurrent()
-    )
-      return snapshot;
-  } catch {
-    /* Missing access never proves that retained prose is current. */
+    const observedRevision = await revision(snapshot);
+    // A retired lease cannot prove either an unchanged or a changed digest.
+    if (signal?.aborted || !snapshot.isCurrent())
+      return { status: 'unavailable' as const };
+    if (observedRevision === binding.revision) {
+      handedOff = true;
+      return { status: 'ready' as const, snapshot };
+    }
+    return { status: 'invalid' as const };
+  } catch (error) {
+    return {
+      status:
+        error instanceof CalendarRangeAccessLost
+          ? ('invalid' as const)
+          : ('unavailable' as const),
+    };
+  } finally {
+    // The ready lease transfers to the caller. All other samples must release it.
+    if (snapshot && !handedOff) snapshot.dispose();
   }
-  snapshot?.dispose();
-  return null;
 }
 
 /** Keep a native change listener alive across the caller's asynchronous storage operation. */
@@ -74,8 +87,9 @@ export async function acquireReportCalendarGuard(
       revalidate: async (checkSignal?: AbortSignal) => !checkSignal?.aborted,
       dispose: () => {},
     };
-  const snapshot = await openReportCalendarCandidate(binding, read, signal);
-  if (!snapshot) return null;
+  const candidate = await openReportCalendarCandidate(binding, read, signal);
+  if (candidate.status !== 'ready') return null;
+  const { snapshot } = candidate;
   try {
     if ((await snapshot.revalidate(signal)) && snapshot.isCurrent())
       return snapshot;

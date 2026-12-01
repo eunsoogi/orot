@@ -16,13 +16,13 @@ export type ConversationSessions = ReturnType<
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 
 type Retention = ReturnType<typeof createConversationSessionRetention>;
-
 export interface ConversationSessionOptions {
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
   readonly writeDirectPhotoReply?: ReturnType<
     typeof import('../storage/conversationDirectPhotoReplies').createDirectPhotoReplyWriter
   >;
+  readonly storeDirectPhoto?: import('./conversationStoredPhotos').StoreDirectPhoto;
   readonly readPreviousDisplay?: import('./usePreviousConversationDisplay').ReadPreviousConversationDisplay;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
   readonly readPlainContextPage?: ReturnType<
@@ -189,7 +189,6 @@ export interface ConversationSession {
   /** Live safe-checkpoint continuation; never reconstructed as a new send after restart. */
   readonly continueWorkflow?: () => void;
   readonly id: number;
-  /** Live request activity is memory-only and is never restored as running. */
   readonly requestActivity?:
     import('./conversationActivity').ConversationActivitySnapshot | null;
   readonly title: string;
@@ -232,6 +231,7 @@ export interface ConversationSession {
   readonly historyLoading?: boolean;
   readonly historyLoadFailed?: boolean;
   readonly modelSelectionPending?: boolean;
+  readonly modelSelectionAdmissionRevision?: number;
   readonly modelSelectionKeepsDisplay?: boolean;
   readonly modelSelectionFailed?: boolean;
   readonly deletionError?: string;

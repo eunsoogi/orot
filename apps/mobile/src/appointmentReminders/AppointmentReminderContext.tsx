@@ -6,6 +6,8 @@ import { AppointmentReminderCoordinator } from './reminderCoordinator';
 import { appointmentReminderPort } from './nativeReminderBridge';
 import { withAppointmentReminders } from './reminderRepository';
 import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
+import { defaultReminderAppointmentLoader } from './appointmentReminderDefaultLoader';
+export { defaultReminderAppointmentLoader } from './appointmentReminderDefaultLoader';
 import type { AppointmentReminderTarget } from './reminderPlan';
 import type { DailyReminderEntry } from './dailyReminderDelivery';
 import type { DailyReportConversationIntent } from '../aiFeatures/integration/conversationIntent';
@@ -13,6 +15,12 @@ import type { ConversationEntryContext } from '../aiFeatures/integration/convers
 import type { createDailyReportFeature } from '../aiFeatures/integration/dailyReportFeature';
 
 type Loader = () => Promise<AppointmentRepository>;
+const canonicalObservedLoaders = new WeakSet<Loader>();
+
+/** Injected stores may have writers outside the wrapped app routes. */
+export function hasCanonicalAppointmentChangeEvents(load: Loader) {
+  return canonicalObservedLoaders.has(load);
+}
 
 /** Wrap every app repository entry, including Calendar and manual edits. */
 export function createAppointmentReminderRuntime(load: Loader) {
@@ -21,14 +29,17 @@ export function createAppointmentReminderRuntime(load: Loader) {
     list,
     appointmentReminderPort,
   );
+  const observedLoad = async () =>
+    withAppointmentReminders(
+      withAppointmentChangeEvents(await load()),
+      coordinator,
+    );
+  if (load === defaultReminderAppointmentLoader)
+    canonicalObservedLoaders.add(observedLoad);
   return {
     coordinator,
     list,
-    load: async () =>
-      withAppointmentReminders(
-        withAppointmentChangeEvents(await load()),
-        coordinator,
-      ),
+    load: observedLoad,
     // A route key binds a delivered tap to its own visit, never the next visit.
     targets: new Map<string, AppointmentReminderTarget>(),
     // Home can show manual or already-started visits; these read-only targets never enter reminder scheduling or inference.
@@ -73,12 +84,6 @@ export function AppointmentReminderProvider({
   readonly children: ReactNode;
 }) {
   return <Context.Provider value={runtime}>{children}</Context.Provider>;
-}
-
-export async function defaultReminderAppointmentLoader() {
-  const { openLocalAppointmentRepository } =
-    await import('../appointments/localRepository');
-  return openLocalAppointmentRepository();
 }
 
 /** Keep App's injected repository contract while sharing one coordinator. */

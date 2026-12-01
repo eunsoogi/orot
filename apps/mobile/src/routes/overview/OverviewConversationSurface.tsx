@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useState, type ReactNode } from 'react';
 import { AppText } from '../../layout/AppText';
-import { OverviewFloatingProfileReply } from './OverviewFloatingProfileReply';
+import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
+import { View, useWindowDimensions } from 'react-native';
+import {
+  OverviewFloatingProfileReply,
+  overviewReplyChrome,
+} from './OverviewFloatingProfileReply';
 import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
 import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
@@ -10,9 +14,7 @@ import {
   FloatingComposerSurface,
   useFloatingComposerInset,
 } from '../../ragConversation/FloatingComposerSurface';
-import { OverviewComposerDisclosureInScroll } from '../../ragConversation/ConversationOverviewContent';
-import { getRagConversationCopy } from '../../ragConversation/copy';
-import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
+import { OverviewComposerOmitsFooter } from '../../ragConversation/ConversationOverviewContent';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 /** The dashboard keeps one native scroll owner between the existing profile
@@ -31,38 +33,80 @@ export function OverviewConversationSurface({
   readonly mayShowReply?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
+  const [dockHeight, setDockHeight] = useState<number | null>(null);
+  const [replyViewport, setReplyViewport] = useState<number | null>(null);
+  const [measured, setMeasured] = useState<{
+    replyKey: string;
+    height: number;
+  } | null>(null);
   // At accessibility sizes the dock and dashboard need separate hit-tested bands.
-  // Keep the full caution in the reading flow instead of laying transparent text over cards.
   const docked = fontScale >= 2;
-  const reply = overviewProfileReply(
-    session.messages,
-    session.pendingMessage,
-    mayShowReply,
-  );
+  const reply = overviewProfileReply(session, mayShowReply);
+  const appearance = useAssistantAppearance();
+  const bodyViewport =
+    replyViewport == null
+      ? undefined
+      : Math.max(0, replyViewport - overviewReplyChrome);
+  // A shorter lane cannot host a usable scrolling control. Keep the full
+  // message in the existing reading scroll until the viewport reopens.
+  const inReadingFlow = bodyViewport !== undefined && bodyViewport < 44;
+  const replyKey = reply ? reply.type + ':' + reply.text : '';
+  const overflowing =
+    bodyViewport !== undefined &&
+    measured?.replyKey === replyKey &&
+    measured.height > bodyViewport + 1;
+  const floating = reply && !inReadingFlow;
+  const fallbackAlert = reply?.type === 'error' && !appearance?.ready;
   return (
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
-      reply={reply ? <OverviewFloatingProfileReply text={reply.text} /> : null}
+      reply={
+        floating ? (
+          <OverviewFloatingProfileReply
+            key={replyKey}
+            text={reply.text}
+            error={reply.type === 'error'}
+            bodyViewport={bodyViewport}
+            scrollable={overflowing}
+            onContentHeight={height =>
+              setMeasured(current =>
+                current?.replyKey === replyKey && current.height === height
+                  ? current
+                  : { replyKey, height },
+              )
+            }
+          />
+        ) : null
+      }
+      replyBottomClearance={dockHeight}
+      onReplyViewport={setReplyViewport}
+      interactiveReply={overflowing}
     >
       <FloatingComposerSurface
         docked={docked}
+        onDockLayout={setDockHeight}
         composer={
-          <OverviewComposerDisclosureInScroll.Provider value={docked}>
+          <OverviewComposerOmitsFooter.Provider value={true}>
             {composer}
-          </OverviewComposerDisclosureInScroll.Provider>
+          </OverviewComposerOmitsFooter.Provider>
         }
       >
-        <OverviewConversationScroll>
-          {children}
-          {docked && (
-            <AppText
-              style={[conversationStyles.disclaimer, styles.readingDisclosure]}
-              testID="overview-composer-reading-disclosure"
-            >
-              {getRagConversationCopy().disclaimer}
+        <OverviewConversationScroll
+          ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
+        >
+          {fallbackAlert && reply ? (
+            <AppText accessibilityRole="alert" testID="rag-conversation-error">
+              {reply.text}
             </AppText>
-          )}
+          ) : null}
+          {inReadingFlow && reply && appearance?.ready ? (
+            <OverviewFloatingProfileReply
+              text={reply.text}
+              error={reply.type === 'error'}
+            />
+          ) : null}
+          {children}
         </OverviewConversationScroll>
       </FloatingComposerSurface>
     </FloatingAssistantSurface>
@@ -71,20 +115,22 @@ export function OverviewConversationSurface({
 
 function OverviewConversationScroll({
   children,
+  ownsBottom,
 }: {
   readonly children: ReactNode;
+  readonly ownsBottom: boolean;
 }) {
   const profile = useFloatingIdentityInset();
   const composer = useFloatingComposerInset();
   return (
-    <NavigationRouteScrollView>
+    <NavigationRouteScrollView ownedBottomGap={ownsBottom ? 8 : undefined}>
       <View accessible={false} style={{ height: profile }} />
       {children}
-      <View accessible={false} style={{ height: composer }} />
+      <View
+        accessible={false}
+        testID="overview-composer-end-clearance"
+        style={{ height: composer }}
+      />
     </NavigationRouteScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  readingDisclosure: { paddingHorizontal: 20, paddingVertical: 12 },
-});

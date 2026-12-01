@@ -1,17 +1,5 @@
-import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
-import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import { createSecureOverviewReader } from './secureOverviewReader';
-import {
-  guardedNativeDatabase,
-  aliasProtectedReadEpoch,
-} from './protectedReadEpoch';
-import { observeSharedDatabase } from './sharedDatabaseDiagnostics';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
-import {
-  ACCESSIBLE,
-  getGenericPassword,
-  setGenericPassword,
-} from 'react-native-keychain';
 import {
   createAppointmentRepository,
   openEncryptedStorage,
@@ -30,65 +18,16 @@ import {
 } from '../backup/nativeBackupMigration';
 import { reportSecureDatabaseOpenFailure } from './secureDatabaseOpenDiagnostics';
 import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
-import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
-import { createSymptomSummaryStorage } from './symptomSummaryStorage';
-import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
+import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
+import {
+  finishCanonicalLocalStartup,
+  guardCanonicalConnection,
+  guardPendingCanonicalStartup,
+  readCanonicalStartupPath,
+} from './canonicalLocalStartup';
+import { keyStore, fillSecureRandomBytes } from './canonicalDatabaseKeys';
 const DATABASE_NAME = 'orot-secure.db';
-const KEYCHAIN_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
-const KEYCHAIN_ACCOUNT = 'database';
-const INITIALIZATION_SERVICE = 'com.orot.mobile.database-initialization.v1';
-const INITIALIZATION_ACCOUNT = 'state';
-
-const keyStore = {
-  async getSecret() {
-    const credentials = await getGenericPassword({ service: KEYCHAIN_SERVICE });
-    return credentials === false ? null : credentials.password;
-  },
-  async setSecret(secret: string) {
-    const result = await setGenericPassword(KEYCHAIN_ACCOUNT, secret, {
-      service: KEYCHAIN_SERVICE,
-      accessible: ACCESSIBLE.WHEN_UNLOCKED,
-    });
-    if (result === false) {
-      throw new Error('The database key could not be saved to Keychain.');
-    }
-  },
-  async getDatabaseInitializationState() {
-    const state = await getGenericPassword({ service: INITIALIZATION_SERVICE });
-    if (state === false) return null;
-    if (state.username !== INITIALIZATION_ACCOUNT) {
-      throw new Error('The database initialization state is invalid.');
-    }
-    if (state.password !== 'pending' && state.password !== 'ready') {
-      throw new Error('The database initialization state is invalid.');
-    }
-    return state.password;
-  },
-  async setDatabaseInitializationState(state: 'pending' | 'ready') {
-    // Device-only state prevents a restored key from inheriting permission to create a missing database.
-    const result = await setGenericPassword(INITIALIZATION_ACCOUNT, state, {
-      service: INITIALIZATION_SERVICE,
-      accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    });
-    if (result === false) {
-      throw new Error('The database initialization state could not be saved.');
-    }
-  },
-};
-
-function fillSecureRandomBytes(target: Uint8Array): void {
-  const source = (
-    globalThis as unknown as {
-      crypto?: { getRandomValues?: <T extends ArrayBufferView>(value: T) => T };
-    }
-  ).crypto;
-  if (!source || typeof source.getRandomValues !== 'function') {
-    throw new Error('A secure random source is unavailable.');
-  }
-  source.getRandomValues(target);
-}
-
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
 export function openLocalStorage(): Promise<RecordRepository> {
@@ -106,43 +45,55 @@ export function openLocalStorage(): Promise<RecordRepository> {
       } catch {
         // BackupStatusRecovery retries and reports this without rotating the SQLCipher key.
       }
+      const { state, pending } = await readCanonicalStartupPath(
+        () => getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
+        firstInstallState =>
+          resolveDatabaseKey(
+            keyStore,
+            fillSecureRandomBytes,
+            async () => firstInstallState,
+          ),
+      );
+      if (pending) {
+        const owner = guardPendingCanonicalStartup(pending, retire => {
+          retireOpenedDatabase = retire;
+        });
+        const records = await finishCanonicalLocalStartup(
+          pending,
+          owner,
+          () => database === owner,
+        );
+        database = owner;
+        return records;
+      }
       let repositoryOwner: DB | undefined;
       const records = await openEncryptedStorage({
         name: DATABASE_NAME,
         keyStore,
         randomBytes: fillSecureRandomBytes,
-        databaseFileState: () =>
-          getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
+        databaseFileState: () => Promise.resolve(state),
         openDatabase(name, encryptionKey, allowCreate = true) {
-          const connection = open({
-            name,
-            location: IOS_LIBRARY_PATH,
-            encryptionKey,
-            failOnCreate: !allowCreate,
-          });
-          const selected = inspectSelectedDatabaseConnection(connection);
-          // A failed setup cannot expose a successor until this exact handle closes.
-          retireOpenedDatabase = selected.retire;
-          const nativeSettlement = selected.select();
-          const guarded = guardedNativeDatabase(
-            connection,
-            manualDeletionNativeDiagnostics(),
-            nativeSettlement,
+          repositoryOwner = guardCanonicalConnection(
+            open({
+              name,
+              location: IOS_LIBRARY_PATH,
+              encryptionKey,
+              failOnCreate: !allowCreate,
+            }),
+            retire => {
+              retireOpenedDatabase = retire;
+            },
           );
-          database = observeSharedDatabase(guarded);
-          aliasProtectedReadEpoch(guarded, database);
-          repositoryOwner = database;
+          database = repositoryOwner;
           return repositoryOwner;
         },
       });
       if (!repositoryOwner)
         throw new Error('The encrypted database is not open.');
       const owner = repositoryOwner;
-      await owner.transaction(setupVisitQuestionPeriods);
-      await createSymptomSummaryStorage(owner).list();
-      return bindProtectedLocalRepositories(
-        records,
+      return completeCanonicalLocalStorageSetup(
         owner,
+        records,
         () => database === owner,
       );
     })().catch(async error => {
@@ -213,11 +164,11 @@ export async function getCipherVersion(): Promise<string | null> {
 }
 
 export async function verifyWrongKeyRejected(): Promise<boolean> {
-  const credentials = await getGenericPassword({ service: KEYCHAIN_SERVICE });
-  if (credentials === false) return false;
+  const key = await keyStore.getSecret();
+  if (key === null) return false;
   const { verifyDatabaseRejectsWrongKey } =
     await import('./secureDatabaseVerification');
-  return verifyDatabaseRejectsWrongKey(DATABASE_NAME, credentials.password);
+  return verifyDatabaseRejectsWrongKey(DATABASE_NAME, key);
 }
 
 export async function prepareLegacyStorageForE2e(

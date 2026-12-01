@@ -194,7 +194,7 @@ final class OrotProviderDiagnostics: NSObject {
                "started", "completed", "failed", "result", "invalid_output", "needs_clarification",
                "cancelled", "consent_required", "provider_unavailable", "budget_exhausted",
                "unavailable", "budget_exceeded", "stale_evidence", "other", "timeout", "offline",
-               "authentication_required", "credential_unavailable", "internal_error", "invalid_provider",
+               "authentication_required", "credential_unavailable", "internal_error", "malformed_response", "invalid_provider",
                "invalid_request", "rate_limited", "safety_refusal", "unsupported_capability", "unsupported_input",
                "stale_model_boundary", "stale_preview_boundary", "stale_preview_input",
                "stale_search_boundary", "stale_search_result", "stale_combined_evidence",

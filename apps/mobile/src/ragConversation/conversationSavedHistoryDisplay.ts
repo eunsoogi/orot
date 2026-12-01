@@ -122,7 +122,9 @@ export function savedHistoryTranscript(
               id: questionId,
               role: 'user' as const,
               content: row.question,
-              ...(directPhoto ? { photoAttached: true } : {}),
+              ...(directPhoto
+                ? { photoAttached: true, archivedDirectPhotoId: row.id }
+                : {}),
               ...(row.kind === 'answer' && row.delivery
                 ? { delivery: row.delivery }
                 : {}),
@@ -136,6 +138,9 @@ export function savedHistoryTranscript(
         ...origin,
         id: answerId,
         role: 'assistant',
+        ...(row.kind === 'answer' && row.answerCreatedAt
+          ? { answerCreatedAt: row.answerCreatedAt }
+          : {}),
         content: row.kind === 'answer' ? row.answer : '',
         ...(row.kind === 'answer' &&
         !incomplete &&

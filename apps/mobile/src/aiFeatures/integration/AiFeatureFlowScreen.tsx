@@ -11,6 +11,7 @@ import { AiProviderSelectorRow } from './AiProviderSelectorRow';
 import { SummaryHistoryScreen } from '../../diseaseHypotheses/SummaryHistoryScreen';
 import { ConversationSummaryHistory } from '../../diseaseHypotheses/ConversationSummaryHistory';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
+import { ConversationReadOnlyRoute } from './ConversationReadOnlyRoute';
 import { useColorScheme } from 'react-native';
 import { createNextVisitQuestionsTheme } from './nextVisitQuestionsRoutePresentation';
 import { ConversationVisitQuestionCard } from './ConversationVisitQuestionCard';
@@ -24,7 +25,13 @@ export type {
 import type { AiFeatureFlowScreenProps } from './AiFeatureFlowScreenTypes';
 
 /** Renders one stack destination while the parent keeps source/provider overlays mounted above it. */
-export function AiFeatureFlowScreen({
+export function AiFeatureFlowScreen(props: AiFeatureFlowScreenProps) {
+  if (props.route === 'conversation-history')
+    return <ConversationReadOnlyRoute {...props} />;
+  return <EditableFeatureScreen {...props} />;
+}
+
+function EditableFeatureScreen({
   isEntryCurrent,
   ownsConversationPresentation,
   onRestoreSummary,
@@ -59,6 +66,7 @@ export function AiFeatureFlowScreen({
     services,
     onOpenSource,
     prepare,
+    reportOwnsOperation === false ? undefined : ownsConversationPresentation,
   );
   const providerSelection = (
     <AiProviderSelectorRow
@@ -226,8 +234,6 @@ export function AiFeatureFlowScreen({
           onOpenSource={onOpenSource}
         />
       );
-    case 'conversation-history':
-      return conversation;
     case 'summary-history':
       return services.summaryHistory && onRestoreSummary ? (
         <SummaryHistoryScreen

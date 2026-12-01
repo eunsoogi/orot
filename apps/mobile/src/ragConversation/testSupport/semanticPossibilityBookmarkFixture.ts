@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import {
   markPossibilityProofOutput,
   possibilityBookmarkSelectedModel,
@@ -63,7 +64,7 @@ export function semanticPossibilityBookmarkFixture(
   const reopen = jest.fn(storage.readBookmarkedConversationPossibility);
   const write = jest.fn(storage.bookmarkConversationPossibility);
   jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
-    ...storage,
+    ...withUnownedBookmarkCatalogFixture(storage),
     bookmarkConversationPossibility: write,
     readBookmarkedConversationPossibility: reopen,
   });

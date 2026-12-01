@@ -5,145 +5,17 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import {
-  appointment,
-  candidate,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
-import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
-import { theme } from '../../nextVisitQuestions/testSupport/fixtures';
-import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { setup } from '../../ragConversation/testSupport/continuousSessionFixture';
-import {
-  useOverviewVisitQuestionsArtifact,
-  type OverviewVisitQuestionsOwner,
-} from './useOverviewVisitQuestionsArtifact';
+  Mounted,
+  create,
+  fixture,
+  upcoming,
+} from './testSupport/overviewVisitContinuityFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { visitCard } from './testSupport/overviewVisitCardAssertions';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
-function Mounted(props: OverviewVisitQuestionsOwner) {
-  return useOverviewVisitQuestionsArtifact(props) ?? null;
-}
-const upcoming = { ...appointment, effectiveAt: '2038-01-01T12:00:00.000Z' };
-const create = 'overview-artifact-visit-questions-create';
-const originalPhase = AppState.currentState;
-beforeEach(() => {
-  AppState.currentState = 'active';
-});
-afterEach(() => {
-  AppState.currentState = originalPhase;
-});
-async function fixture() {
-  let unlocked = true;
-  const observers = new Set<
-    Parameters<
-      NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
-    >[0]
-  >();
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => unlocked,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe(listener) {
-      observers.add(listener);
-      return () => observers.delete(listener);
-    },
-  });
-  const retention = await setup();
-  const store = createConversationSessions({
-    retention: retention.options.retention,
-  });
-  const sourceValid = jest.fn(async () => true);
-  type Prepare = NonNullable<ConversationScreenProps['prepareVisitQuestions']>;
-  const prepare = jest.fn<ReturnType<Prepare>, Parameters<Prepare>>(
-    async (question, _history, signal, observer, context) => {
-      if (context?.appointmentId !== upcoming.id)
-        throw new Error('wrong visit');
-      const answer = '합성 진료 질문을 준비했어요.';
-      await observer?.onRetentionCandidate?.(
-        {
-          question,
-          answer,
-          providerId: 'synthetic',
-          modelId: 'synthetic',
-          sources: [],
-          citations: [],
-        },
-        signal!,
-      );
-      return {
-        status: 'answer',
-        answer,
-        citations: [],
-        visitQuestions: {
-          appointment: upcoming,
-          review: createInlineVisitReview(
-            'overview-synthetic',
-            [],
-            [candidate],
-            [],
-            () => 'question-1',
-          ),
-          validateSource: sourceValid,
-        },
-      };
-    },
-  );
-  const loadAppointment = jest.fn(async (_now: string, id?: string) =>
-    id === upcoming.id ? upcoming : null,
-  );
-  const props = {
-    active: true,
-    appointment: upcoming,
-    store,
-    prepare,
-    theme,
-    services: {
-      resolveSource: () => undefined,
-      registerVisitQuestionSource: reference => reference,
-    },
-    onOpenSource: jest.fn(),
-    operations: {
-      loadAppointment,
-      generate: async () => {
-        throw new Error('The existing selected sender owns generation.');
-      },
-      save: async input => ({
-        questions: input.questions.map(question => ({
-          ...question,
-          identity: { id: 'question-1', expectedRevision: 'saved-1' },
-        })),
-        caveats: [],
-        validateSource: sourceValid,
-        memoryStatus: 'saved',
-      }),
-    },
-  } satisfies OverviewVisitQuestionsOwner;
-  return {
-    props,
-    store,
-    prepare,
-    sourceValid,
-    loadAppointment,
-    database: retention.database,
-    protect(next: boolean) {
-      unlocked = next;
-      for (const observer of observers)
-        observer({ kind: 'protectedData', available: next });
-    },
-    close() {
-      store.dispose();
-      retention.store.dispose();
-      retention.close();
-    },
-  };
-}
-
 test('the actual Home action starts one typed request and displays the editable retained Visit without a duplicate action', async () => {
   const f = await fixture();
   const save = jest.spyOn(f.props.operations, 'save');
@@ -174,6 +46,7 @@ test('the actual Home action starts one typed request and displays the editable 
           .expectedSavedQuestions,
       ).toEqual([{ id: 'question-1', revision: 'saved-1' }]),
     );
+    visitCard.afterSave();
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
         appointment: expect.objectContaining({
@@ -243,6 +116,114 @@ test('opening with a manual upcoming visit does not report a failed result', asy
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByTestId(create)).toBeDisabled();
     expect(f.loadAppointment).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+    f.close();
+  }
+});
+
+test('a completed live Visit is immediately visible again on the same unchanged Overview route', async () => {
+  const f = await fixture();
+  let resolve!: () => void;
+  const held = new Promise<void>(release => {
+    resolve = release;
+  });
+  const view = await render(<Mounted {...f.props} />);
+  try {
+    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    await fireEvent.press(screen.getByTestId(create));
+    await screen.findByTestId('inline-visit-select-0');
+    const before = f.loadAppointment.mock.calls.length;
+    f.loadAppointment.mockImplementation(async () => {
+      await held;
+      return upcoming;
+    });
+    await view.rerender(<Mounted {...f.props} active={false} />);
+    await view.rerender(
+      <Mounted {...f.props} appointment={{ ...upcoming }} active />,
+    );
+    expect(screen.queryByTestId('inline-visit-select-0')).not.toBeNull();
+    expect(f.loadAppointment).toHaveBeenCalledTimes(before);
+    expect(f.prepare).toHaveBeenCalledTimes(1);
+    // A deletion while hidden is not ordinary navigation continuity.
+    await view.rerender(<Mounted {...f.props} active={false} />);
+    await act(async () => notifyLocalSourceDeleted());
+    await view.rerender(<Mounted {...f.props} active />);
+    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    expect(f.loadAppointment.mock.calls.length).toBeGreaterThan(before);
+  } finally {
+    resolve();
+    await view.unmount();
+    f.close();
+  }
+});
+
+test('unchanged foreground return rechecks protection, not appointment data; lock while suspended retires the Visit', async () => {
+  const listeners = new Set<(phase: AppStateStatus) => void>();
+  const original = jest
+    .mocked(AppState.addEventListener)
+    .getMockImplementation();
+  const appState = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((event, listener) => {
+      if (event === 'change') listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
+    });
+  const f = await fixture();
+  const move = (phase: 'active' | 'background') =>
+    act(async () => {
+      AppState.currentState = phase;
+      for (const listener of listeners) listener(phase);
+      f.phase();
+    });
+  const view = await render(<Mounted {...f.props} />);
+  try {
+    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    await fireEvent.press(screen.getByTestId(create));
+    await screen.findByTestId('inline-visit-select-0');
+    const before = f.loadAppointment.mock.calls.length;
+    await move('background');
+    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    let affirm!: (available: boolean) => void;
+    f.confirmProtection.mockImplementationOnce(
+      () =>
+        new Promise<boolean>(resolve => {
+          affirm = resolve;
+        }),
+    );
+    await move('active');
+    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    expect(f.loadAppointment).toHaveBeenCalledTimes(before);
+    await act(async () => affirm(true));
+    expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
+    expect(f.loadAppointment).toHaveBeenCalledTimes(before);
+    await move('background');
+    await act(async () => f.protect(false));
+    await move('active');
+    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    await act(async () => f.protect(true));
+    expect(await screen.findByTestId('inline-visit-select-0')).toBeVisible();
+    expect(f.loadAppointment.mock.calls.length).toBeGreaterThan(before);
+    expect(f.prepare).toHaveBeenCalledTimes(1);
+  } finally {
+    await view.unmount();
+    if (original) appState.mockImplementation(original);
+    else appState.mockRestore();
+    f.close();
+  }
+});
+
+test('an admitted empty Visit does not restart appointment lookup on tab return', async () => {
+  const f = await fixture();
+  const view = await render(<Mounted {...f.props} />);
+  try {
+    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    const before = f.loadAppointment.mock.calls.length;
+    await view.rerender(<Mounted {...f.props} active={false} />);
+    await view.rerender(<Mounted {...f.props} active />);
+    expect(screen.getByTestId(create)).toBeEnabled();
+    expect(f.loadAppointment).toHaveBeenCalledTimes(before);
+    expect(f.prepare).not.toHaveBeenCalled();
   } finally {
     await view.unmount();
     f.close();

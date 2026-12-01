@@ -82,7 +82,13 @@ export type RagConversationObserver = Pick<
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
   readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';
+  /** Private live Overview capability; null means the card has no settled selection. Never persisted. */
+  readonly overviewVisitSelection?:
+    | import('../routes/overview/overviewVisitSelection').OverviewVisitSelection
+    | null;
+  readonly possibilityReceipt?: import('./composerOverviewPossibilityReceipt').ComposerOverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: import('../aiFeatures/integration/prepareOwnedVisitQuestionFact').PreparedVisitReceipt;
+  readonly overviewSummaryReceipt?: import('../conversationTools/overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
   /** A previously local-only input cannot acquire external search by fallback. */

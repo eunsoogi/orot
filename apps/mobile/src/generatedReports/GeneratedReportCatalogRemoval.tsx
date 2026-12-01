@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
+import { canRemoveCatalogRow } from './otherCatalogExclusions';
 
 /** These tiles only remove the catalog projection, never the shared answer. */
 export function GeneratedReportCatalogRemoval({
@@ -20,13 +21,7 @@ export function GeneratedReportCatalogRemoval({
   readonly children: (insideSwipeFace: boolean) => ReactNode;
   readonly divider: boolean;
 }) {
-  if (
-    !remove ||
-    row.origin !== 'conversation' ||
-    row.kind !== 'possibilities' ||
-    row.unavailable
-  )
-    return children(false);
+  if (!remove || !canRemoveCatalogRow(row)) return children(false);
   return (
     <MaterialLibrarySwipeRow
       disabled={false}

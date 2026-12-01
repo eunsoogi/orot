@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { acquireProtectedReadEpoch } from '../../storage/protectedReadEpoch';
 import { ensureHealthContextGeneration } from './generation';
+import { provePreinstalledHealthGeneration } from './preinstalledHealthGeneration';
 
 const structuralReady = new WeakMap<SqlDatabase, string>();
 const structuralState = `SELECT schema_version, data_version,
@@ -52,6 +53,26 @@ export function dailyReportGenerationPreparation(database: SqlDatabase) {
         probe.dispose();
       }
     },
+    async adoptPreinstalled(tx: SqlExecutor): Promise<boolean> {
+      const proof = acquireProtectedReadEpoch(database);
+      if (!proof) return false;
+      try {
+        if (!(await provePreinstalledHealthGeneration(tx)) || !proof.current())
+          return false;
+        const stamp = await structuralStamp(tx);
+        if (!proof.current()) return false;
+        // A positive catalog avoids setup here even when the backend cannot
+        // produce a stamp; only an exact stamp can warm a later transaction.
+        if (stamp !== undefined) {
+          staged = stamp;
+          epoch = proof;
+        }
+        return true;
+      } finally {
+        // The transaction owns a staged witness until the native terminal.
+        if (epoch !== proof) proof.dispose();
+      }
+    },
     async prepare(tx: SqlExecutor) {
       await ensureHealthContextGeneration(tx);
       // Acquire after the last setup write. The still-owned guarded epoch must
@@ -78,5 +99,8 @@ export function dailyReportGenerationPreparation(database: SqlDatabase) {
 /** Used by the Daily lookup that already prepares the generation schema. */
 export async function prepareDailyReportGeneration(database: SqlDatabase) {
   const preparation = dailyReportGenerationPreparation(database);
-  await preparation.transaction(preparation.prepare);
+  await preparation.transaction(async tx => {
+    if (!(await preparation.adoptPreinstalled(tx)))
+      await preparation.prepare(tx);
+  });
 }

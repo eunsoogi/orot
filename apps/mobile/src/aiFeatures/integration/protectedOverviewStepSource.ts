@@ -1,10 +1,20 @@
 import {
+  prepareOverviewWorkoutDurationFact,
+  restoreOverviewWorkoutDurationFact,
+} from './overviewWorkoutDurationFact';
+import {
+  prepareOverviewSleepEpisodeFact,
+  restoreOverviewSleepEpisodeFact,
+} from './overviewSleepEpisodeFact';
+import {
   prepareOverviewBodyMassFact,
   restoreOverviewBodyMassFact,
 } from './overviewBodyMassFact';
 import {
+  decodeOverviewStepChangeReceipt,
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
+  type OverviewComparisonKind,
 } from './overviewStepChangeFact';
 import type { SqlDatabase } from '@orot/storage';
 import type { readIsolatedOverview } from '../../storage/secureDatabase';
@@ -22,6 +32,8 @@ export function createProtectedOverviewStepSource(
   reader: typeof readIsolatedOverview.readSteps,
   comparisonReader?: typeof readIsolatedOverview.readStepChange,
   bodyMassReader?: typeof readIsolatedOverview.readBodyMass,
+  sleepReader?: typeof readIsolatedOverview.readSleepEpisode,
+  durationReader?: typeof readIsolatedOverview.readWorkoutDuration,
 ) {
   let warm: Promise<void> | undefined;
   function owner<T>(
@@ -68,6 +80,55 @@ export function createProtectedOverviewStepSource(
     };
   }
   return {
+    ...(typeof durationReader === 'function'
+      ? {
+          async readOverviewWorkoutDurationSource(
+            signal: AbortSignal,
+            active: () => boolean,
+          ) {
+            const admitted = owner(signal, active, durationReader);
+            return (
+              admitted &&
+              prepareOverviewWorkoutDurationFact({
+                ...admitted,
+                asOf: new Date(),
+              })
+            );
+          },
+          async restoreOverviewWorkoutDurationSource(
+            receipt: unknown,
+            signal: AbortSignal,
+          ) {
+            const admitted = owner(signal, () => true, durationReader);
+            return (
+              admitted && restoreOverviewWorkoutDurationFact(receipt, admitted)
+            );
+          },
+        }
+      : {}),
+    ...(typeof sleepReader === 'function'
+      ? {
+          async readOverviewSleepEpisodeSource(
+            signal: AbortSignal,
+            active: () => boolean,
+          ) {
+            const admitted = owner(signal, active, sleepReader);
+            return (
+              admitted &&
+              prepareOverviewSleepEpisodeFact({ ...admitted, asOf: new Date() })
+            );
+          },
+          async restoreOverviewSleepEpisodeSource(
+            receipt: unknown,
+            signal: AbortSignal,
+          ) {
+            const admitted = owner(signal, () => true, sleepReader);
+            return (
+              admitted && restoreOverviewSleepEpisodeFact(receipt, admitted)
+            );
+          },
+        }
+      : {}),
     ...(typeof bodyMassReader === 'function'
       ? {
           async readOverviewBodyMassSource(
@@ -94,19 +155,50 @@ export function createProtectedOverviewStepSource(
           async readOverviewStepChangeSource(
             signal: AbortSignal,
             active: () => boolean,
+            kind: OverviewComparisonKind = 'overview_steps_comparison',
           ) {
-            const admitted = owner(signal, active, comparisonReader);
+            const admitted = owner(
+              signal,
+              active,
+              (asOf, demand, publish: Parameters<typeof comparisonReader>[2]) =>
+                comparisonReader(
+                  asOf,
+                  demand,
+                  publish,
+                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                ),
+            );
             return (
               admitted &&
-              prepareOverviewStepChangeFact({ ...admitted, asOf: new Date() })
+              prepareOverviewStepChangeFact({
+                ...admitted,
+                asOf: new Date(),
+                kind,
+              })
             );
           },
           async restoreOverviewStepChangeSource(
             receipt: unknown,
             signal: AbortSignal,
           ) {
-            const admitted = owner(signal, () => true, comparisonReader);
-            return admitted && restoreOverviewStepChangeFact(receipt, admitted);
+            const decoded = decodeOverviewStepChangeReceipt(receipt);
+            if (!decoded) return;
+            const { kind } = decoded;
+            const admitted = owner(
+              signal,
+              () => true,
+              (asOf, demand, publish: Parameters<typeof comparisonReader>[2]) =>
+                comparisonReader(
+                  asOf,
+                  demand,
+                  publish,
+                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                ),
+            );
+            return (
+              admitted &&
+              restoreOverviewStepChangeFact(decoded, { ...admitted, kind })
+            );
           },
         }
       : {}),
