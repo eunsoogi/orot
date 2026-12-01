@@ -4,14 +4,20 @@ import {
   Platform,
   requireNativeComponent,
   StyleSheet,
+  type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native';
 import { capturePhotoRouteGeneration } from './conversationPhotoRouteGeneration';
 
 type DurableSession = Readonly<{ id: string; version: number }>;
+export type PhotoMountedSession = DurableSession &
+  Readonly<{ generation: string }>;
 type Props = ViewProps & {
   readonly logicalGeneration: string;
   readonly durableSession?: DurableSession;
+  readonly onDurableMount?: (
+    event: NativeSyntheticEvent<PhotoMountedSession>,
+  ) => void;
 };
 
 const NativeMount =
@@ -29,8 +35,10 @@ function subscribeForeground(change: () => void) {
  * makes no photo library or storage calls, and issues no receipt to JavaScript. */
 export function ConversationPhotoNativeMount({
   durableSession,
+  onDurableMount,
 }: {
   readonly durableSession?: DurableSession;
+  readonly onDurableMount?: (session: PhotoMountedSession) => void;
 } = {}) {
   const active = useSyncExternalStore(subscribeForeground, foreground);
   const logicalGeneration = active ? capturePhotoRouteGeneration() : undefined;
@@ -38,6 +46,7 @@ export function ConversationPhotoNativeMount({
     <NativeMount
       logicalGeneration={logicalGeneration}
       durableSession={durableSession}
+      onDurableMount={event => onDurableMount?.(event.nativeEvent)}
       style={StyleSheet.absoluteFill}
     />
   ) : null;

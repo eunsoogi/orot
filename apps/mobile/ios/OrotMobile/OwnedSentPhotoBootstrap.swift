@@ -21,17 +21,13 @@ enum OwnedSentPhotoBootstrap {
     }
 
     static func install(
-        registry: Any,
+        canonical: OrotCanonicalOwnedSentPhotoConnection,
         displayModule: OwnedColdPhotoDisplayModule,
         pickerModule: MedicalDocumentImportModule,
         runtimeCurrent: @escaping @Sendable () -> Bool,
-        // This native lock also orders logical route and enrollment retirement.
-        commitGate: @escaping (@escaping () -> Bool) -> Bool,
         mountedEnrollment: @escaping @MainActor (UUID) -> MountedEnrollment?,
     ) async -> Bool {
-        guard runtimeCurrent(),
-              let canonical = OrotCanonicalOwnedSentPhotoConnection(moduleRegistry: registry, commitGate: commitGate)
-        else { return false }
+        guard runtimeCurrent(), canonical.isOpen else { return false }
         let primary = OwnedSentPhotoPrimaryDatabase(connection: canonical)
         guard await Task.detached(operation: { primary.installSchema(current: runtimeCurrent) }).value,
               !Task.isCancelled, runtimeCurrent(), canonical.isOpen

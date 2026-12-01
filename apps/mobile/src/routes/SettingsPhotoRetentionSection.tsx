@@ -1,157 +1,135 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, Switch } from 'react-native';
+import {
+  NativeModules,
+  Platform,
+  Pressable,
+  requireNativeComponent,
+  Switch,
+  type NativeSyntheticEvent,
+  type ViewProps,
+} from 'react-native';
+import { createConsentGeneration } from '../agent/execution/consentGeneration';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { resolvePhotoRetentionReviewOwner } from '../ragConversation/resolvePhotoRetentionReviewOwner';
-import { conversationPhotoRetentionReview as review } from '../storage/conversationPhotoRetentionReview';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import {
   SettingsMemoryControl,
   settingsMemorySwitchStyle,
 } from './SettingsMemoryControl';
 
+type Status =
+  | 'checking'
+  | 'on'
+  | 'off'
+  | 'unavailable'
+  | 'ineligible'
+  | 'revoked'
+  | 'error';
+type NativeAnchorProps = ViewProps & {
+  routeToken: string;
+  onAnchorReady: (event: NativeSyntheticEvent<{ token: string }>) => void;
+};
+const Anchor =
+  Platform.OS === 'ios'
+    ? requireNativeComponent<NativeAnchorProps>('OwnedPhotoSettingsAnchor')
+    : null;
+const anchorStyle = { width: 1, height: 1 } as const;
 const testID = 'settings-photo-retention';
+function native() {
+  return NativeModules.OwnedColdPhotoDisplayModule as
+    | undefined
+    | {
+        photoRetentionSettingsState?(token: string): Promise<unknown>;
+        confirmPhotoRetentionSettings?(token: string): Promise<boolean>;
+        revokePhotoRetentionSettings?(token: string): Promise<boolean>;
+        retirePhotoRetentionSettings?(token: string): unknown;
+      };
+}
 
-/** The logical route and its protected foreground admission both own the
- * confirmation. A retained screen must not settle an old alert after return. */
+/** Only native sealed readback may display ON. Route loss retires the native
+ * anchor before the previous Settings screen can settle a confirmation. */
 export function SettingsPhotoRetentionSection({
   ownership,
 }: {
   readonly ownership: NavigationRouteOwnership;
 }) {
-  const [state, setState] = useState<
-    'checking' | 'off' | 'on' | 'unavailable' | 'ineligible' | 'error'
-  >('checking');
-  const toggle = useRef<(enabled: boolean) => void>(() => {});
-  const revoke = useRef<() => void>(() => {});
+  const [token, setToken] = useState<string>();
+  const [state, setState] = useState<Status>('checking');
+  const owned = useRef<string | undefined>(undefined);
+  const pending = useRef<string | undefined>(undefined);
 
   useLayoutEffect(() => {
-    let active = true;
-    let session: AbortController | undefined;
-    let stopOwner: (() => void) | undefined;
     const retire = () => {
-      session?.abort();
-      session = undefined;
-      stopOwner?.();
-      stopOwner = undefined;
-      toggle.current = () => {};
-      revoke.current = () => {};
+      const previous = owned.current;
+      owned.current = undefined;
+      pending.current = undefined;
+      if (previous) native()?.retirePhotoRetentionSettings?.(previous);
     };
-    const protection = createNativeProtectedDataWitness();
-    const refresh = async () => {
-      retire();
-      if (!active || !ownership.isCurrent()) return;
-      const controller = new AbortController();
-      session = controller;
-      const current = () =>
-        active &&
-        ownership.isCurrent() &&
-        !controller.signal.aborted &&
-        protection?.isForeground() === true;
-      setState('checking');
-      try {
-        if (!current() || !(await protection?.confirmAvailable())) {
-          if (session === controller) setState('unavailable');
-          return;
-        }
-        if (!current()) return;
-        // Revocation belongs to this device and remains available after an
-        // account or model loses the ability to approve a new review.
-        revoke.current = () => {
-          if (!current()) return;
-          revoke.current = () => {};
+    const sync = () => {
+      if (!ownership.isCurrent()) {
+        retire();
+        setToken(undefined);
+      } else if (!owned.current) {
+        try {
+          if (!Anchor || !native()?.photoRetentionSettingsState)
+            throw new Error('Missing native Settings owner.');
+          owned.current = createConsentGeneration();
           setState('checking');
-          review.revoke().then(refresh, () => {
-            if (current()) {
-              setState('error');
-              refresh();
-            }
-          });
-        };
-        const owner = await resolvePhotoRetentionReviewOwner(controller.signal);
-        if (!current()) return;
-        if (!owner?.current()) {
-          setState('ineligible');
-          return;
+          setToken(owned.current);
+        } catch {
+          setState('unavailable');
         }
-        stopOwner = owner.subscribe(() => {
-          refresh();
-        });
-        const scoped = {
-          identity: owner.identity,
-          current: () => current() && owner.current(),
-        };
-        const enabled = await review.read(scoped);
-        if (!scoped.current()) return;
-        setState(enabled ? 'on' : 'off');
-        let pending = false;
-        const save = async (next: boolean) => {
-          if (pending || !scoped.current()) return;
-          pending = true;
-          setState('checking');
-          try {
-            const saved = await (next
-              ? review.approve(scoped)
-              : review.revoke());
-            if (!scoped.current()) return;
-            if (saved) await refresh();
-            else setState('error');
-          } catch {
-            if (scoped.current()) setState('error');
-          } finally {
-            pending = false;
-          }
-        };
-        toggle.current = next => {
-          if (!scoped.current() || pending) return;
-          if (!next) {
-            save(false);
-            return;
-          }
-          Alert.alert(
-            t('ragConversation.photo.localRetentionTitle'),
-            t('ragConversation.photo.localRetentionDisclosure'),
-            [
-              {
-                text: t('ragConversation.photo.localRetentionCancel'),
-                style: 'cancel',
-              },
-              {
-                text: t('ragConversation.photo.localRetentionAllow'),
-                onPress: () => {
-                  save(true);
-                },
-              },
-            ],
-          );
-        };
-      } catch {
-        if (current()) setState('error');
       }
     };
-    const stopRoute = ownership.subscribe(() => {
-      refresh();
-    });
-    const stopProtection = protection?.subscribeToLoss(() => {
-      retire();
-      if (ownership.isCurrent()) setState('unavailable');
-    });
-    const foreground = AppState.addEventListener('change', phase => {
-      if (phase === 'active') refresh();
-    });
-    refresh();
+    const stop = ownership.subscribe(sync);
+    sync();
     return () => {
-      active = false;
       retire();
-      stopRoute();
-      stopProtection?.();
-      foreground.remove();
+      stop();
     };
   }, [ownership]);
 
-  const available = state === 'on' || state === 'off';
+  const current = (candidate: string) =>
+    owned.current === candidate && ownership.isCurrent();
+  const read = async (candidate: string, revoked = false) => {
+    if (!current(candidate)) return;
+    try {
+      const result = await native()?.photoRetentionSettingsState?.(candidate);
+      if (current(candidate))
+        setState(
+          result === 'on' || result === 'off' || result === 'ineligible'
+            ? result
+            : revoked
+              ? 'revoked'
+              : 'unavailable',
+        );
+    } catch {
+      if (current(candidate)) setState(revoked ? 'revoked' : 'error');
+    }
+  };
+  const change = async (enable: boolean) => {
+    const candidate = owned.current;
+    if (!candidate || !current(candidate) || pending.current === candidate)
+      return;
+    pending.current = candidate;
+    setState('checking');
+    try {
+      const bridge = native();
+      const saved = await (enable
+        ? bridge?.confirmPhotoRetentionSettings?.(candidate)
+        : bridge?.revokePhotoRetentionSettings?.(candidate));
+      if (!current(candidate)) return;
+      if (saved || enable) await read(candidate, !enable && saved === true);
+      else setState('error');
+    } catch {
+      if (current(candidate)) setState('error');
+    } finally {
+      if (pending.current === candidate) pending.current = undefined;
+    }
+  };
+
   const title = t('ragConversation.photo.localRetentionTitle');
+  const available = state === 'on' || state === 'off';
   return (
     <SettingsMemoryControl
       title={title}
@@ -164,24 +142,43 @@ export function SettingsPhotoRetentionSection({
             style={settingsMemorySwitchStyle}
             testID={`${testID}-toggle`}
             value={state === 'on'}
-            onValueChange={value => toggle.current(value)}
+            onValueChange={value => {
+              change(value);
+            }}
           />
         ) : undefined
       }
     >
+      {Anchor && token ? (
+        <Anchor
+          routeToken={token}
+          style={anchorStyle}
+          pointerEvents="none"
+          accessible={false}
+          onAnchorReady={event => {
+            read(event.nativeEvent.token);
+          }}
+        />
+      ) : null}
       {state === 'unavailable' ||
       state === 'ineligible' ||
+      state === 'revoked' ||
       state === 'error' ? (
         <AppText accessibilityLiveRegion="polite">
           {t(
-            state === 'error'
-              ? 'ragConversation.photo.localRetentionError'
-              : 'ragConversation.photo.localRetentionUnavailable',
+            state === 'revoked'
+              ? 'ragConversation.photo.localRetentionRevoked'
+              : state === 'error'
+                ? 'ragConversation.photo.localRetentionError'
+                : 'ragConversation.photo.localRetentionUnavailable',
           )}
         </AppText>
       ) : null}
-      {state === 'ineligible' || state === 'error' ? (
-        <Pressable accessibilityRole="button" onPress={() => revoke.current()}>
+      {token &&
+      (state === 'unavailable' ||
+        state === 'ineligible' ||
+        state === 'error') ? (
+        <Pressable accessibilityRole="button" onPress={() => change(false)}>
           <AppText>{t('ragConversation.photo.localRetentionRevoke')}</AppText>
         </Pressable>
       ) : null}

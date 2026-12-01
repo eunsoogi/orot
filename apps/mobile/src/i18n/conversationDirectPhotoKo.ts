@@ -2,10 +2,11 @@
 export const conversationDirectPhotoKo = {
   'ragConversation.photo.localRetentionTitle': '보낸 사진을 이 기기에 보관',
   'ragConversation.photo.localRetentionDisclosure':
-    '전송을 마친 사진은 원본 대신 전송용으로 변환한 사본만 이 기기에 보관하는 데 동의해요. 사본은 기기 백업에 포함되지 않으며, 해당 대화 메시지를 삭제하면 함께 삭제돼요. 지금은 동의 여부만 저장되고 사진 보관은 아직 시작되지 않아요.',
+    '전송을 마친 사진은 원본 대신 전송용으로 변환한 사본만 이 기기에 보관하는 데 동의해요. 사본은 기기 백업에 포함되지 않으며, 해당 대화 메시지를 삭제하면 함께 삭제돼요.',
   'ragConversation.photo.localRetentionAllow': '보관에 동의',
   'ragConversation.photo.localRetentionCancel': '취소',
   'ragConversation.photo.localRetentionRevoke': '사진 보관 동의 철회',
+  'ragConversation.photo.localRetentionRevoked': '사진 보관 동의를 철회했어요.',
   'ragConversation.photo.localRetentionError':
     '사진 보관 설정을 저장하지 못했어요.',
   'ragConversation.photo.localRetentionUnavailable':

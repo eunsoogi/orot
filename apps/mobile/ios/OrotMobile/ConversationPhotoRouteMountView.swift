@@ -8,6 +8,7 @@ import UIKit
 final class ConversationPhotoRouteMountView: UIView {
     private weak var witnessWindow: UIWindow?
     private var witness: ConversationPhotoRouteOwner.Witness?
+    private var notified: ConversationPhotoRouteOwner.SessionHint?
 
     @objc var logicalGeneration: NSString? {
         didSet {
@@ -18,6 +19,9 @@ final class ConversationPhotoRouteMountView: UIView {
     }
 
     @objc var durableSession: NSDictionary? {
+        didSet { publishSessionHint() }
+    }
+    @objc var onDurableMount: RCTDirectEventBlock? {
         didSet { publishSessionHint() }
     }
 
@@ -93,6 +97,11 @@ final class ConversationPhotoRouteMountView: UIView {
             hint = nil
         }
         ConversationPhotoRouteOwner.shared.updateAttachedSession(hint, attachment: witness)
+        if hint == nil { notified = nil }
+        guard let hint, let event = onDurableMount, let logicalGeneration, currentWitness != nil,
+              notified != hint else { return }
+        notified = hint
+        event(["generation": logicalGeneration, "id": hint.id, "version": hint.version])
     }
 
     /// Rechecked by the same native mount probe when the photo terminal is bound, offered or echoed.
@@ -109,6 +118,7 @@ final class ConversationPhotoRouteMountView: UIView {
         }
         witnessWindow = nil
         witness = nil
+        notified = nil
     }
 
     private func currentWindow() -> UIWindow? {

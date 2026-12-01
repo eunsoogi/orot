@@ -5,13 +5,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Alert } from 'react-native';
-import {
-  createConversationPhotoRetentionReview,
-  conversationPhotoRetentionReview,
-} from '../../storage/conversationPhotoRetentionReview';
-import { resolvePhotoRetentionReviewOwner } from '../../ragConversation/resolvePhotoRetentionReviewOwner';
-import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import { NativeModules } from 'react-native';
+import { createConversationPhotoRetentionReview } from '../../storage/conversationPhotoRetentionReview';
 import { SettingsPhotoRetentionSection } from '../SettingsPhotoRetentionSection';
 
 jest.mock('react-native-keychain', () => ({
@@ -19,8 +14,39 @@ jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(),
   setGenericPassword: jest.fn(),
 }));
-jest.mock('../../ragConversation/resolvePhotoRetentionReviewOwner');
-jest.mock('../../storage/nativeProtectedData');
+jest.mock('react-native', () => {
+  const actual = jest.requireActual('react-native');
+  const React = jest.requireActual('react') as typeof import('react');
+  const descriptors = Object.getOwnPropertyDescriptors(actual);
+  return Object.defineProperties(
+    {},
+    {
+      ...descriptors,
+      requireNativeComponent: {
+        configurable: true,
+        value: (name: string) => {
+          if (name !== 'OwnedPhotoSettingsAnchor')
+            return actual.requireNativeComponent(name);
+          return function SettingsAnchor({
+            routeToken,
+            onAnchorReady,
+          }: {
+            routeToken: string;
+            onAnchorReady: (event: { nativeEvent: { token: string } }) => void;
+          }) {
+            const moved = React.useRef(onAnchorReady);
+            moved.current = onAnchorReady;
+            React.useEffect(
+              () => moved.current({ nativeEvent: { token: routeToken } }),
+              [routeToken],
+            );
+            return null;
+          };
+        },
+      },
+    },
+  );
+});
 
 const identity = {
   providerId: 'chatgpt-plan:synthetic-account:photo-model',
@@ -90,23 +116,26 @@ test('a route retired during the pending device write leaves no review after reo
 });
 
 test.each(['confirm', 'cancel', 'leave and return'] as const)(
-  'only the current mounted Settings confirmation saves the review (%s)',
+  'the stock switch follows only native seal readback (%s)',
   async action => {
-    const { review, persistence } = fixture();
-    const methods = [
-      jest
-        .spyOn(conversationPhotoRetentionReview, 'read')
-        .mockImplementation(review.read),
-      jest
-        .spyOn(conversationPhotoRetentionReview, 'approve')
-        .mockImplementation(review.approve),
-      jest
-        .spyOn(conversationPhotoRetentionReview, 'revoke')
-        .mockImplementation(review.revoke),
-    ];
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     let current = true;
     let changed = () => {};
+    let finish: (approved: boolean) => void = () => {};
+    let state: 'on' | 'off' = 'off';
+    const bridge = {
+      photoRetentionSettingsState: jest.fn(async () => state),
+      confirmPhotoRetentionSettings: jest.fn(
+        (_token: string) =>
+          new Promise<boolean>(resolve => {
+            finish = resolve;
+          }),
+      ),
+      revokePhotoRetentionSettings: jest.fn(async () => {
+        state = 'off';
+        return true;
+      }),
+      retirePhotoRetentionSettings: jest.fn(),
+    };
     const ownership = {
       isCurrent: () => current,
       subscribe(listener: () => void) {
@@ -114,58 +143,89 @@ test.each(['confirm', 'cancel', 'leave and return'] as const)(
         return () => {};
       },
     };
-    jest
-      .mocked(resolvePhotoRetentionReviewOwner)
-      .mockImplementation(async signal => ({
-        identity,
-        current: () => !signal.aborted,
-        subscribe: () => () => {},
-      }));
-    jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
-      isForeground: () => true,
-      confirmAvailable: async () => true,
-      readAvailability: async () => true,
-      subscribeToLoss: () => () => {},
-    });
+    const previous = NativeModules.OwnedColdPhotoDisplayModule;
+    NativeModules.OwnedColdPhotoDisplayModule = bridge;
     const view = await render(
       <SettingsPhotoRetentionSection ownership={ownership} />,
     );
     try {
       expect((await screen.findByTestId(toggleId)).props.value).toBe(false);
       await fireEvent(screen.getByTestId(toggleId), 'valueChange', true);
-      expect(persistence.write).not.toHaveBeenCalled();
-      const confirm = alert.mock.lastCall?.[2]?.[1]?.onPress;
-      expect(confirm).toBeDefined();
+      expect(bridge.confirmPhotoRetentionSettings).toHaveBeenCalledTimes(1);
+      const initial = bridge.confirmPhotoRetentionSettings.mock.calls[0]?.[0];
       if (action === 'leave and return') {
         await act(() => {
           current = false;
           changed();
         });
+        expect(bridge.retirePhotoRetentionSettings).toHaveBeenCalledWith(
+          initial,
+        );
         await act(() => {
           current = true;
           changed();
         });
       }
-      if (action !== 'cancel') await act(() => confirm?.());
+      if (action === 'confirm') state = 'on';
+      await act(() => finish(action !== 'cancel'));
+      expect((await screen.findByTestId(toggleId)).props.value).toBe(
+        action === 'confirm',
+      );
       if (action === 'confirm') {
-        await waitFor(() =>
-          expect(screen.getByTestId(toggleId).props.value).toBe(true),
-        );
         await fireEvent(screen.getByTestId(toggleId), 'valueChange', false);
         await waitFor(() =>
           expect(screen.getByTestId(toggleId).props.value).toBe(false),
         );
-        expect(persistence.write).toHaveBeenLastCalledWith({
-          version: 1,
-          status: 'revoked',
-        });
-      } else {
-        expect(persistence.write).not.toHaveBeenCalled();
+        expect(bridge.revokePhotoRetentionSettings).toHaveBeenCalledWith(
+          initial,
+        );
       }
     } finally {
       await view.unmount();
-      alert.mockRestore();
-      methods.forEach(mock => mock.mockRestore());
+      NativeModules.OwnedColdPhotoDisplayModule = previous;
     }
   },
 );
+
+test('an unavailable canonical connection does not prevent durable revocation', async () => {
+  let canonical = false;
+  let tombstone = false;
+  const bridge = {
+    photoRetentionSettingsState: jest.fn(async () =>
+      canonical ? (tombstone ? 'off' : 'on') : 'unavailable',
+    ),
+    confirmPhotoRetentionSettings: jest.fn(),
+    revokePhotoRetentionSettings: jest.fn(async (_token: string) => {
+      expect(canonical).toBe(false);
+      tombstone = true;
+      return true;
+    }),
+    retirePhotoRetentionSettings: jest.fn(),
+  };
+  const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+  const previous = NativeModules.OwnedColdPhotoDisplayModule;
+  NativeModules.OwnedColdPhotoDisplayModule = bridge;
+  let view: Awaited<ReturnType<typeof render>> | undefined;
+  try {
+    view = await render(
+      <SettingsPhotoRetentionSection ownership={ownership} />,
+    );
+    await fireEvent.press(
+      await screen.findByRole('button', { name: '사진 보관 동의 철회' }),
+    );
+    expect(
+      await screen.findByText('사진 보관 동의를 철회했어요.'),
+    ).toBeTruthy();
+    expect(bridge.revokePhotoRetentionSettings).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    canonical = true;
+    view = await render(
+      <SettingsPhotoRetentionSection ownership={ownership} />,
+    );
+    expect((await screen.findByTestId(toggleId)).props.value).toBe(false);
+    expect(bridge.confirmPhotoRetentionSettings).not.toHaveBeenCalled();
+  } finally {
+    await view?.unmount();
+    NativeModules.OwnedColdPhotoDisplayModule = previous;
+  }
+});

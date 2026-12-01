@@ -8,11 +8,14 @@ import UIKit
 final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
     private static let retiredEvent = "OwnedColdPhotoDisplayRetired"
     private let gate = OwnedColdPhotoDisplayGate()
+    let stockPhotoGate = OwnedPhotoStockGate()
+    @MainActor var stockPhotoRuntime: OwnedSentPhotoStockRuntime?
     @MainActor private var canonicalOwner: OwnedSentPhotoCanonicalOwner?
     @MainActor private weak var pickerModule: MedicalDocumentImportModule?
     @MainActor private var loan: Loan?
     @MainActor private var opening: UUID?
     @MainActor private var retired = false
+    @MainActor var isPhotoRuntimeRetired: Bool { retired }
 
     @MainActor
     private final class Loan {
@@ -65,6 +68,10 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
         rejecter _: RCTPromiseRejectBlock,
     ) {
         Task { @MainActor in
+            if let stock = stockRuntime() {
+                stock.resumeCleanup()
+                await stock.installIfNeeded()
+            }
             guard let logical = UUID(uuidString: logicalGeneration),
                   let owner = canonicalOwner, !retired,
                   let mounted = ConversationPhotoRouteOwner.shared.captureCurrentAttachment(for: logical)
@@ -192,6 +199,8 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
     override func invalidate() {
         MainActor.assumeIsolated {
             retired = true
+            stockPhotoRuntime?.invalidate()
+            stockPhotoRuntime = nil
             retireCanonicalOwner()
         }
         super.invalidate()

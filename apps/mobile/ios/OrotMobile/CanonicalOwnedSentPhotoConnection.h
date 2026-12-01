@@ -14,6 +14,19 @@ NS_ASSUME_NONNULL_BEGIN
     NS_SWIFT_NAME(verifiedGeneration(session:version:));
 - (nullable NSString *)verifiedPhotoSendActivationForSelectionKey:(NSString *)selectionKey
     NS_SWIFT_NAME(verifiedPhotoSendActivation(selectionKey:));
+- (nullable NSString *)photoEnrollmentForSelectionKey:(NSString *)selectionKey
+    NS_SWIFT_NAME(photoEnrollment(selectionKey:));
+- (BOOL)persistPhotoEnrollmentForSelectionKey:(NSString *)selectionKey
+                                  activation:(NSString *)activation
+                                  generation:(NSString *)generation
+                                     current:(BOOL (^)(void))current
+    NS_SWIFT_NAME(persistEnrollment(selectionKey:activation:generation:current:));
+- (BOOL)revokePhotoEnrollment:(NSString *)generation current:(BOOL (^)(void))current
+    NS_SWIFT_NAME(revokeEnrollment(generation:current:));
++ (nullable id)photoPickerForRegistry:(id)registry NS_SWIFT_NAME(photoPicker(registry:));
+- (nullable NSArray<NSString *> *)photoMembersForSession:(NSString *)session
+    version:(int64_t)version generation:(int64_t)generation enrollment:(NSString *)enrollment
+    NS_SWIFT_NAME(photoMembers(session:version:generation:enrollment:));
 @end
 
 NS_ASSUME_NONNULL_END

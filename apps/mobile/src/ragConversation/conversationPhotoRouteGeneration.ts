@@ -1,6 +1,9 @@
 import { useLayoutEffect } from 'react';
 import { NativeModules } from 'react-native';
 import type { NavigationController } from '../navigation/navigationController';
+import { chatGPTCredentialMutation } from '../providers/chatGPTConsentIdentity';
+import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
+import { settingsConsentAuthority } from '../storage/settingsConsentAuthority';
 
 interface PhotoRouteGenerationBridge {
   readonly capturePhotoRouteGeneration?: () => unknown;
@@ -37,6 +40,19 @@ export function retirePhotoRouteGeneration(): void {
 export function usePhotoRootNavigation<Name extends string>(
   controller: NavigationController<Name>,
 ) {
+  useLayoutEffect(() => {
+    // Retire photo admission before the model, credential, or consent writer
+    // yields, including replacement with an identical-looking account.
+    const retire = () => {
+      NativeModules.OwnedColdPhotoDisplayModule?.retirePhotoRetentionAuthorization?.();
+    };
+    const stop = [
+      chatGPTCredentialMutation.subscribe(retire),
+      providerSelectionStore.subscribeChanges(retire),
+      settingsConsentAuthority('conversation').subscribe(retire),
+    ];
+    return () => stop.forEach(unsubscribe => unsubscribe());
+  }, []);
   useLayoutEffect(() => {
     const active = () => {
       const { currentRoute, isTransitioning } = controller.getSnapshot();

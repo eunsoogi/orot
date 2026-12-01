@@ -18,7 +18,7 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
     }
 
     static let shared = ConversationPhotoRouteOwner()
-    private let lock = NSLock()
+    private let lock = NSRecursiveLock()
     private var generation = UUID()
     private var claimed = false
     private var witness: Witness?
@@ -110,6 +110,12 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
     // Token identity, rather than value equality, makes same-row replacement sticky.
     func isCurrent(_ session: MountedSession) -> Bool {
         isolated { mountedSession?.epoch == session.epoch }
+    }
+
+    /// The canonical finalizer repeats its captured mount predicate under
+    /// this same lock. Logical retirement cannot pass between that check and commit.
+    func whileRouteStable(finalize: () -> Bool) -> Bool {
+        isolated(finalize)
     }
 
     func observeLoss(of session: MountedSession, notify: @escaping @Sendable () -> Void) -> () -> Void {

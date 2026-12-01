@@ -135,6 +135,31 @@ struct ConversationPhotoSettingsDeviceMetadata: Sendable {
         return value.status == "suspended" && value.generation == generation
     }
 
+    /// A durable tombstone invalidates the device seal before any cleanup or
+    /// SQL can yield. An absent item cannot confer protection or approval.
+    func revokeRetention() -> Bool {
+        switch lookup(.retention) {
+        case .absent: return true
+        case .unavailable: return false
+        case let .data(previous):
+            guard let state = State(data: previous), let item = query(.retention),
+                  let bytes = try? JSONSerialization.data(withJSONObject: [
+                      "version": 1, "status": "revoked", "generation": state.generation,
+                  ])
+            else { return false }
+            if state.status == "revoked" { return true }
+            guard access.update(item, [kSecValueData as String: bytes]) == errSecSuccess,
+                  let readback = self.state(.retention)
+            else { return false }
+            return readback.status == "revoked" && readback.generation == state.generation
+        }
+    }
+
+    func retiredRetentionGeneration() -> String? {
+        guard let state = state(.retention), state.status == "revoked" else { return nil }
+        return state.generation
+    }
+
     static func newGeneration() -> String? {
         var bytes = [UInt8](repeating: 0, count: 32)
         let result = bytes.withUnsafeMutableBytes { raw -> OSStatus in

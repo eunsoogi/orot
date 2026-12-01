@@ -298,6 +298,10 @@
 		44BBB6994703407797A740D0 /* OwnedSentPhotoPrimaryDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */; };
 		F751827D665A49D0929C1912 /* OwnedSentPhotoCanonicalComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */; };
 		9C0E55EEFCB14B2FB83D3DF4 /* OwnedSentPhotoBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */; };
+		842EC4E3502B4ED6B8AA3B40 /* OwnedColdPhotoStockBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B1429C9D6ED46CD88610B9B /* OwnedColdPhotoStockBridge.swift */; };
+		7FE323DE7D0E49B79398CA10 /* OwnedSentPhotoStockRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ADD749692394755A3146AA7 /* OwnedSentPhotoStockRuntime.swift */; };
+		50C9D90CBB86498491125B4D /* OwnedPhotoStockGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A4734DB7AFF49AFBBB42AE7 /* OwnedPhotoStockGate.swift */; };
+		34006291A7DE49BCB666DC74 /* OwnedPhotoSettingsAnchor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B692E856D40463690A45DB8 /* OwnedPhotoSettingsAnchor.swift */; };
 		4EF2286B6AF245F19CDBF60D /* OwnedColdPhotoDisplayGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */; };
 		DA1BAC64EC0C4DB091225DD4 /* OwnedSentPhotoCanonicalOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */; };
 		56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */; };
@@ -857,6 +861,10 @@
 		B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoPrimaryDatabase.swift; path = OrotMobile/OwnedSentPhotoPrimaryDatabase.swift; sourceTree = "<group>"; };
 		99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoCanonicalComposition.swift; path = OrotMobile/OwnedSentPhotoCanonicalComposition.swift; sourceTree = "<group>"; };
 		E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoBootstrap.swift; path = OrotMobile/OwnedSentPhotoBootstrap.swift; sourceTree = "<group>"; };
+		8B1429C9D6ED46CD88610B9B /* OwnedColdPhotoStockBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedColdPhotoStockBridge.swift; path = OrotMobile/OwnedColdPhotoStockBridge.swift; sourceTree = "<group>"; };
+		5ADD749692394755A3146AA7 /* OwnedSentPhotoStockRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoStockRuntime.swift; path = OrotMobile/OwnedSentPhotoStockRuntime.swift; sourceTree = "<group>"; };
+		5A4734DB7AFF49AFBBB42AE7 /* OwnedPhotoStockGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedPhotoStockGate.swift; path = OrotMobile/OwnedPhotoStockGate.swift; sourceTree = "<group>"; };
+		0B692E856D40463690A45DB8 /* OwnedPhotoSettingsAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedPhotoSettingsAnchor.swift; path = OrotMobile/OwnedPhotoSettingsAnchor.swift; sourceTree = "<group>"; };
 		D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedColdPhotoDisplayGate.swift; path = OrotMobile/OwnedColdPhotoDisplayGate.swift; sourceTree = "<group>"; };
 		E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoCanonicalOwner.swift; path = OrotMobile/OwnedSentPhotoCanonicalOwner.swift; sourceTree = "<group>"; };
 		79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoGroupWriter.swift; path = OrotMobile/OwnedSentPhotoGroupWriter.swift; sourceTree = "<group>"; };
@@ -1150,6 +1158,10 @@
 				B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */,
 				99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */,
 				E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */,
+				8B1429C9D6ED46CD88610B9B /* OwnedColdPhotoStockBridge.swift */,
+				5ADD749692394755A3146AA7 /* OwnedSentPhotoStockRuntime.swift */,
+				5A4734DB7AFF49AFBBB42AE7 /* OwnedPhotoStockGate.swift */,
+				0B692E856D40463690A45DB8 /* OwnedPhotoSettingsAnchor.swift */,
 				D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */,
 				E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */,
 				79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */,
@@ -2056,6 +2068,10 @@
 				44BBB6994703407797A740D0 /* OwnedSentPhotoPrimaryDatabase.swift in Sources */,
 				F751827D665A49D0929C1912 /* OwnedSentPhotoCanonicalComposition.swift in Sources */,
 				9C0E55EEFCB14B2FB83D3DF4 /* OwnedSentPhotoBootstrap.swift in Sources */,
+				842EC4E3502B4ED6B8AA3B40 /* OwnedColdPhotoStockBridge.swift in Sources */,
+				7FE323DE7D0E49B79398CA10 /* OwnedSentPhotoStockRuntime.swift in Sources */,
+				50C9D90CBB86498491125B4D /* OwnedPhotoStockGate.swift in Sources */,
+				34006291A7DE49BCB666DC74 /* OwnedPhotoSettingsAnchor.swift in Sources */,
 				4EF2286B6AF245F19CDBF60D /* OwnedColdPhotoDisplayGate.swift in Sources */,
 				DA1BAC64EC0C4DB091225DD4 /* OwnedSentPhotoCanonicalOwner.swift in Sources */,
 				56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */,
@@ -2514,6 +2530,8 @@
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = OrotMobile/Info.plist;
+				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphoneos*]" = "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)";
+				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphonesimulator*]" = OROTSIM000.com.orot.mobile;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2548,6 +2566,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
 				INFOPLIST_FILE = OrotMobile/Info.plist;
+				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphoneos*]" = "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)";
+				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphonesimulator*]" = OROTSIM000.com.orot.mobile;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
