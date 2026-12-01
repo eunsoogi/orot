@@ -98,8 +98,8 @@ test('actual Linux plan reports separate producers, independent suites and the c
     const value = JSON.parse(result.stdout);
     assert.equal(value.macJobs, 33);
     assert.equal(value.maximumConcurrentMacJobs, 30);
-    assert.equal(value.uniqueTestCases, 296);
-    assert.equal(value.scheduledTestObservations, 296);
+    assert.equal(value.uniqueTestCases, 297);
+    assert.equal(value.scheduledTestObservations, 297);
     assert.equal(value.focusedSelectionObservations, undefined);
     assert.equal(value.totalScheduledTestObservations, undefined);
     assert.equal(value.speechSamples, undefined);
