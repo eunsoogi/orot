@@ -46,10 +46,14 @@ export async function openEncryptedStorage(
 export async function initializeOpenedEncryptedStorage(
   database: SqlDatabase,
   markReady: () => Promise<void>,
+  current?: () => boolean,
 ): Promise<RecordRepository> {
   try {
-    await prepareOpenedEncryptedDatabase(database);
+    await prepareOpenedEncryptedDatabase(database, current);
     await markReady();
+    // A native pending owner can retire while readiness is being persisted.
+    // Repository publication must wait for that same owner to survive setup.
+    if (current && !current()) throw new Error('The encrypted database setup owner retired.');
     return createRecordRepository(database);
   } catch (error) {
     try {

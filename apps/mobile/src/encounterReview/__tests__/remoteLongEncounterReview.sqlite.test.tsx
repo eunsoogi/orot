@@ -1,4 +1,3 @@
-import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
@@ -16,6 +15,7 @@ import {
 } from '../../agent/execution/useInferenceConsent';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { resolveSettingsConsentTarget } from '../../agent/execution/settingsConsentOwner';
+import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   isSettingsOnlyExecutionConsent: jest.fn(),
@@ -53,7 +53,7 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
       const fixtureRun = await harness(mode === 'far' ? 65 : 9, lane);
       const widths = mode === 'far' ? [8, 8, 8, 8, 8, 8, 8, 8, 1] : [8, 1];
       const shouldSave = mode === 'save' || mode === 'far';
-      const { choice, service, calls, repository } = fixtureRun;
+      const { choice, prepare, calls, repository } = fixtureRun;
       const evidenceBefore = await repository.list('evidence_span');
       let active = true;
       const listeners = new Set<() => void>();
@@ -149,11 +149,12 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
           ),
         );
       }
+      const restoreBridge =
+        lane === 'plan' ? installSelectedPlanPageBridge(prepare) : undefined;
       const ui = await render(
         <EncounterReviewPanel
           sourceId={recordingId}
           disabled={false}
-          service={service}
           onInteractionChange={() => undefined}
         />,
       );
@@ -225,26 +226,8 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
       } finally {
         releasePageTwo();
         await ui.unmount();
+        restoreBridge?.();
       }
     },
   );
 });
-
-test.each(['unsupported', 'plan-no-owner'] as const)(
-  'no no-owner long remote execution: %s',
-  async lane => {
-    const { controller, calls } = await harness(9, lane);
-    const authorize = jest.fn(async () => 'authorized' as const);
-    const resolve = jest.mocked(resolveSelectedAiProvider);
-    resolve.mockClear();
-    try {
-      await controller.start({ authorize });
-      expect(controller.state.status).toBe('transcript-too-long');
-      expect(resolve).not.toHaveBeenCalled();
-      expect(authorize).not.toHaveBeenCalled();
-      expect(calls()).toBe(0);
-    } finally {
-      controller.dispose();
-    }
-  },
-);

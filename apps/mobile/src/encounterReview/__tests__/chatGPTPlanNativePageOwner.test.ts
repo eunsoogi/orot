@@ -18,6 +18,7 @@ function ownedBridge() {
   let owned = true;
   const bridge = {
     supportsSelectedEncounterPageOwnerV1: true as const,
+    hasSelectedEncounterPageIssuer: jest.fn(async () => owned),
     prepareSelectedEncounterPage: jest.fn(async () => 'opaque-generated'),
     armSelectedEncounterPage: jest.fn(async () => owned),
     retireSelectedEncounterPage: jest.fn(async () => {
@@ -53,6 +54,15 @@ test('keeps prepare inert and only attaches to an exact positive native arm', as
   expect(bridge.completeSelectedEncounterPage).toHaveBeenCalledWith(
     'opaque-generated',
   );
+});
+
+test('a registered bridge without its own issuer reports unavailable', async () => {
+  const { bridge, lose } = ownedBridge();
+  const owner = selectedPlanPageNativeOwner(bridge)!;
+  await expect(owner.isReady()).resolves.toBe(true);
+  lose();
+  await expect(owner.isReady()).resolves.toBe(false);
+  expect(bridge.prepareSelectedEncounterPage).not.toHaveBeenCalled();
 });
 
 test('native expiry or lock must return false even while the JS owner remains current', async () => {

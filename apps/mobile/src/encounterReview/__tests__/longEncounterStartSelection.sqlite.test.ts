@@ -8,6 +8,9 @@ import {
 } from '../__fixtures__/longReviewHarness';
 import { EncounterReviewController } from '../controller';
 import { createEncounterReviewService } from '../service';
+import { encounterPageModel } from '../encounterPageModel';
+import * as extraction from '../../agent/encounter/extraction';
+import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
@@ -82,3 +85,65 @@ test('the stock selected Plan route cannot send long input without a native page
     f.controller.dispose();
   }
 });
+
+test('the page dispatch rechecks the original selection after a successful async source check', async () => {
+  const f = await harness(9);
+  const selected = await resolveSelectedAiProvider();
+  if (selected.status !== 'ready') throw new Error('Synthetic model missing.');
+
+  // Isolate the provider adapter at the last await before its real generate.
+  // The source check has already succeeded when the queued change lands.
+  let current = true;
+  const invoke = jest
+    .spyOn(extraction, 'extractEncounterCandidates')
+    .mockImplementation(async ({ model }) => {
+      await model.provider.generate({ messages: [] });
+      return [];
+    });
+  const page = encounterPageModel({
+    sourceId: recordingId,
+    executionId: 'generated-run',
+    selected,
+    consent,
+    selectionCurrent: () => current,
+  });
+  const transcript = { sourceId: recordingId, segments: [] };
+  const signal = new AbortController().signal;
+  try {
+    const stale = page(transcript, 0, () => Promise.resolve(true), signal);
+    current = false;
+    await expect(stale).rejects.toThrow(
+      'The selected transcript page is unavailable.',
+    );
+    expect(f.ordinaryGenerate).not.toHaveBeenCalled();
+    expect(await fixture.rows()).toEqual([]);
+
+    current = true;
+    await expect(
+      page(transcript, 0, () => Promise.resolve(true), signal),
+    ).resolves.toEqual([]);
+    expect(f.ordinaryGenerate).toHaveBeenCalledTimes(1);
+  } finally {
+    invoke.mockRestore();
+    f.controller.dispose();
+  }
+});
+
+test.each(['unsupported', 'plan-no-owner'] as const)(
+  'no no-owner long remote execution: %s',
+  async lane => {
+    const { controller, calls } = await harness(9, lane);
+    const authorize = jest.fn(async () => 'authorized' as const);
+    const resolve = jest.mocked(resolveSelectedAiProvider);
+    resolve.mockClear();
+    try {
+      await controller.start({ authorize });
+      expect(controller.state.status).toBe('transcript-too-long');
+      expect(resolve).not.toHaveBeenCalled();
+      expect(authorize).not.toHaveBeenCalled();
+      expect(calls()).toBe(0);
+    } finally {
+      controller.dispose();
+    }
+  },
+);

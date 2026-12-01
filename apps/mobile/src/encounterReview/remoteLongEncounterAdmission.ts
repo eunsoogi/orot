@@ -5,23 +5,13 @@ import type { ProviderSelection } from '../providers/selection/types';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { selectedChatGPTAccountId } from '../aiFeatures/integration/savedChatGPTModelLabel';
 import { chatGPTPlanEncounterPage } from './chatGPTPlanEncounterPage';
+import { selectedPlanPageNativeOwner } from './chatGPTPlanNativePageOwner';
 import type { NativeChatGPTEncounterPageOwner } from './chatGPTPlanPageDispatch';
 export type { NativeChatGPTEncounterPageOwner } from './chatGPTPlanPageDispatch';
 import { bindRemoteEncounterPageAuthority } from './remoteEncounterPageAuthority';
 import { encounterPageModel } from './encounterPageModel';
 import { extractLocalTranscriptPages } from './extractLocalTranscriptPages';
 import { openLocalTranscriptPages } from './localTranscriptPages';
-
-/** No provider bridge substitutes for the independently admitted Plan owner. */
-export function supportsRemoteLongEncounter(
-  choice: ProviderSelection,
-  nativePlan?: NativeChatGPTEncounterPageOwner,
-) {
-  return (
-    choice.providerId === APPLE_PCC_PROVIDER_ID ||
-    (nativePlan !== undefined && selectedChatGPTAccountId(choice) !== undefined)
-  );
-}
 
 /** A remote long review keeps only a live owner, not reusable payload approval. */
 export async function admitRemoteLongEncounter(input: {
@@ -35,9 +25,16 @@ export async function admitRemoteLongEncounter(input: {
   readonly nativePlan?: NativeChatGPTEncounterPageOwner;
 }) {
   const { choice, sourceId, lifetime, signal, resolve, consent } = input;
-  if (!supportsRemoteLongEncounter(choice, input.nativePlan)) return null;
-  const nativePlan =
-    choice.providerId === APPLE_PCC_PROVIDER_ID ? undefined : input.nativePlan;
+  const pcc = choice.providerId === APPLE_PCC_PROVIDER_ID;
+  // Resolve at Start so the bridge may be installed after the service loads.
+  // The short-review limit is an application boundary for unavailable paths.
+  const plan = !pcc && selectedChatGPTAccountId(choice);
+  const bridge =
+    plan && !input.nativePlan ? selectedPlanPageNativeOwner() : undefined;
+  const nativePlan = plan
+    ? (input.nativePlan ?? ((await bridge?.isReady()) ? bridge : undefined))
+    : undefined;
+  if (!pcc && !nativePlan) return 'unsupported' as const;
   const { isSettingsOnlyExecutionConsent } =
     require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
   if (!isSettingsOnlyExecutionConsent(consent)) return null;
@@ -132,6 +129,7 @@ export async function admitRemoteLongEncounter(input: {
             selected,
             consent: authority.port,
             executionId,
+            selectionCurrent: () => authority.current() && read.ownerCurrent(),
           });
       if (!extract) return;
       const pages = await openLocalTranscriptPages(read);

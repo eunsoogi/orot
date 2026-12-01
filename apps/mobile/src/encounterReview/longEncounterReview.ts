@@ -56,10 +56,6 @@ export function createLongEncounterReview(
       if (!selectionCurrent()) return { status: 'unavailable' };
       if (!choice) return { status: 'selection-required' };
       const local = choice.providerId === APPLE_PROVIDER_ID;
-      // Eight is the short-review application limit. A supported owner can
-      // review the exact recording in bounded pages with the same selection.
-      if (!local && !remoteReview.supportsRemoteLongEncounter(choice, nativePlan))
-        return { status: 'transcript-too-long' };
       const remote = local
         ? undefined
         : await remoteReview.admitRemoteLongEncounter({
@@ -76,6 +72,7 @@ export function createLongEncounterReview(
       const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
+      if (remote === 'unsupported') return { status: 'transcript-too-long' };
       if (selected && selected.status !== 'ready')
         return { status: selected.status };
       const witness = remote ?? selected?.onDeviceSelectionWitness;

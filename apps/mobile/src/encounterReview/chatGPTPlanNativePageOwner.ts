@@ -9,6 +9,7 @@ import type {
  * Arm returns true only after synchronous same-actor native claim and resume. */
 export interface SelectedPlanPageBridge {
   readonly supportsSelectedEncounterPageOwnerV1: true;
+  hasSelectedEncounterPageIssuer(): Promise<boolean>;
   prepareSelectedEncounterPage(
     entry: NativePlanPageEntry,
   ): Promise<string | null>;
@@ -17,16 +18,19 @@ export interface SelectedPlanPageBridge {
   completeSelectedEncounterPage(token: string): Promise<string | null>;
 }
 
-/** Resolves a scoped transport, never selection, approval, or a substitute
- * transport. The current public native module does not implement this ABI. */
+/** Discover only the dedicated transport. Native preparation remains
+ * responsible for proving the current recording, selection and consent. */
 export function selectedPlanPageNativeOwner(
   candidate: unknown = NativeModules.OrotSelectedEncounterPageOwner,
-): NativeChatGPTEncounterPageOwner | undefined {
+):
+  | (NativeChatGPTEncounterPageOwner & { isReady(): Promise<boolean> })
+  | undefined {
   if (Platform.OS !== 'ios' || !candidate || typeof candidate !== 'object')
     return;
   const native = candidate as Partial<SelectedPlanPageBridge>;
   if (
     native.supportsSelectedEncounterPageOwnerV1 !== true ||
+    typeof native.hasSelectedEncounterPageIssuer !== 'function' ||
     typeof native.prepareSelectedEncounterPage !== 'function' ||
     typeof native.armSelectedEncounterPage !== 'function' ||
     typeof native.retireSelectedEncounterPage !== 'function' ||
@@ -35,6 +39,13 @@ export function selectedPlanPageNativeOwner(
     return;
   const module = native as SelectedPlanPageBridge;
   return {
+    async isReady() {
+      try {
+        return (await module.hasSelectedEncounterPageIssuer()) === true;
+      } catch {
+        return false;
+      }
+    },
     async prepare(entry, signal) {
       if (signal.aborted) return null;
       const token = await module.prepareSelectedEncounterPage(entry);

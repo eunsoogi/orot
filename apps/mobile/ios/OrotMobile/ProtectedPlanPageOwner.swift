@@ -23,6 +23,7 @@ final class ProtectedPlanPageOwner {
 
         let operation: Data
         let source: Data
+        let recordingRevision: Data
         let revisions: [Revision]
         let account: Data
         let subject: Data
@@ -33,17 +34,26 @@ final class ProtectedPlanPageOwner {
         let roles: Roles
     }
 
-    /// This value is private to native app ownership. A bridge token may
-    /// identify a permit, never construct one or vouch for its Binding.
+    /// Only an authoritative native recording owner can supply the two witnesses.
+    /// The dispatch fence holds the source and consent proof through native resume.
     @MainActor final class Permit {
         let binding: Binding
         private let current: () -> Binding?
+        private let deadline: ContinuousClock.Instant
+        private let dispatchFence: (Binding, () -> Bool) -> Bool
         private var consumed = false
         private var retired = false
 
-        init(binding: Binding, current: @escaping () -> Binding?) {
+        init(
+            binding: Binding,
+            deadline: ContinuousClock.Instant,
+            current: @escaping () -> Binding?,
+            dispatchFence: @escaping (Binding, () -> Bool) -> Bool,
+        ) {
             self.binding = binding
+            self.deadline = deadline
             self.current = current
+            self.dispatchFence = dispatchFence
         }
 
         func currentBinding() -> Binding? {
@@ -55,13 +65,26 @@ final class ProtectedPlanPageOwner {
         }
 
         var available: Bool {
-            !consumed && currentBinding() != nil
+            !consumed && ContinuousClock.now < deadline && currentBinding() != nil
         }
 
-        func claim(_ binding: Binding) -> Bool {
-            guard available, self.binding == binding else { return false }
-            consumed = true
-            return true
+        func dispatch(_ start: () -> Bool) -> Bool {
+            guard available else { return false }
+            var didStart = false
+            let stillOwned = dispatchFence(binding) {
+                guard available else { return false }
+                consumed = true
+                didStart = start()
+                return didStart
+            }
+            if !didStart || !stillOwned {
+                retire()
+            }
+            return didStart && stillOwned
+        }
+
+        func retire() {
+            retired = true
         }
     }
 
@@ -87,32 +110,22 @@ final class ProtectedPlanPageOwner {
         case retired
     }
 
-    private let current: () -> Binding?
     private let protection: () -> String?
-    private var permittedIssuer: Permit?
+    private let permit: Permit
 
-    init(current: @escaping () -> Binding?, protection: @escaping () -> String?) {
-        self.current = current
+    init(permit: Permit, protection: @escaping () -> String?) {
+        self.permit = permit
         self.protection = protection
     }
 
-    convenience init(permit: Permit, protection: @escaping () -> String?) {
-        self.init(current: { permit.currentBinding() }, protection: protection)
-        permittedIssuer = permit
-    }
-
-    func prepare(_ permit: Permit, client: ChatGPTOAuthClient) async throws -> Prepared {
-        guard permittedIssuer === permit, permit.available else { throw Denied.stale }
-        return try await prepare(permit.binding, client: client)
-    }
-
     private func matches(_ binding: Binding, generation: UUID) -> Bool {
-        self.generation == generation && protection() == binding.protection && current() == binding
+        self.generation == generation && protection() == binding.protection && permit.currentBinding() == binding
     }
 
-    func prepare(_ binding: Binding, client: ChatGPTOAuthClient) async throws -> Prepared {
+    func prepare(client: ChatGPTOAuthClient) async throws -> Prepared {
+        let binding = permit.binding
         let start = generation
-        guard case .idle = operation, !binding.revisions.isEmpty,
+        guard case .idle = operation, permit.available, !binding.recordingRevision.isEmpty, !binding.revisions.isEmpty,
               matches(binding, generation: start),
               let account = String(data: binding.account, encoding: .utf8),
               let subject = String(data: binding.subject, encoding: .utf8),
@@ -144,21 +157,9 @@ final class ProtectedPlanPageOwner {
         }
     }
 
-    /// The check and actual native resume happen in the same synchronous
-    /// actor turn. Awaiting an implicit URLSession.bytes start is insufficient.
-    func admitAndSubmit(_ ticket: Prepared, binding: Binding) -> Bool {
-        guard permittedIssuer == nil else { return false }
-        return submit(ticket, binding: binding) { true }
-    }
-
-    /// The adapter uses the native-minted exact permit, not a stock request ID.
-    /// The claim occurs inside the synchronous suspended transport arm.
-    func admitAndSubmit(_ ticket: Prepared, permit: Permit) -> Bool {
-        guard permittedIssuer === permit else { return false }
-        return submit(ticket, binding: permit.binding) { permit.claim(permit.binding) }
-    }
-
-    private func submit(_ ticket: Prepared, binding: Binding, claim: () -> Bool) -> Bool {
+    /// Resume inside the issuer's dispatch fence and the same native actor turn.
+    func admitAndSubmit(_ ticket: Prepared) -> Bool {
+        let binding = permit.binding
         guard ticket.owner == owner,
               case let .prepared(prepared, suspended) = operation,
               prepared === ticket
@@ -169,7 +170,11 @@ final class ProtectedPlanPageOwner {
             retire()
             return false
         }
-        guard suspended.admitAndResume(admitted: { matches(binding, generation: ticket.generation) && claim() }) else {
+        guard permit.dispatch({
+            suspended.admitAndResume(admitted: {
+                !Task.isCancelled && matches(binding, generation: ticket.generation)
+            })
+        }) else {
             retire()
             return false
         }
@@ -193,6 +198,7 @@ final class ProtectedPlanPageOwner {
     }
 
     func retire() {
+        permit.retire()
         generation = UUID()
         let previous = operation
         operation = .retired
@@ -202,25 +208,3 @@ final class ProtectedPlanPageOwner {
         }
     }
 }
-
-#if os(iOS)
-    import UIKit
-
-    extension ProtectedPlanPageOwner {
-        /// The RN presenter must bind the permit to the same sticky native lock generation
-        /// observed by the trusted issuer; an unlock never substitutes for an old grant.
-        convenience init(appDelegate: AppDelegate, permit: Permit) {
-            self.init(permit: permit, protection: { [weak appDelegate] in
-                appDelegate?.currentEncounterProtectionGeneration(in: UIApplication.shared)
-            })
-        }
-
-        /// Uses the existing sticky protected-data witness. The recording owner
-        /// must also retire its page on Stop, route removal, and consent revocation.
-        convenience init(appDelegate: AppDelegate, current: @escaping () -> Binding?) {
-            self.init(current: current, protection: { [weak appDelegate] in
-                appDelegate?.currentEncounterProtectionGeneration(in: UIApplication.shared)
-            })
-        }
-    }
-#endif

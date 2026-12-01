@@ -10,6 +10,7 @@ export function encounterPageModel(input: {
   readonly executionId: string;
   readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;
   readonly consent: ExecutionConsentPort;
+  readonly selectionCurrent: () => boolean;
 }): Parameters<typeof extractLocalTranscriptPages>[0]['extract'] {
   return (transcript, index, isCurrent, signal) => {
     const model = composeEncounterModel(
@@ -25,7 +26,14 @@ export function encounterPageModel(input: {
       displayName: model.provider.displayName,
       capabilities: { ...model.provider.capabilities, streaming: false },
       async generate(...args: Parameters<typeof model.provider.generate>) {
-        if (!(await isCurrent()) || signal.aborted || started)
+        // The asynchronous source check can resolve before a queued Settings
+        // change. Recheck the original selection in the dispatch turn.
+        if (
+          !(await isCurrent()) ||
+          signal.aborted ||
+          started ||
+          !input.selectionCurrent()
+        )
           throw new Error('The selected transcript page is unavailable.');
         started = true;
         return model.provider.generate(...args);

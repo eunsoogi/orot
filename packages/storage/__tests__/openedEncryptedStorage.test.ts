@@ -41,3 +41,20 @@ test('ready rejection retires the exact already-open connection', async () => {
   expect(close).toHaveBeenCalledTimes(1);
   await expect(database.execute('SELECT 1')).rejects.toThrow();
 });
+
+test('a connection retired during the readiness write cannot publish its repository', async () => {
+  const database = createDatabase();
+  let current = true;
+  const close = jest.spyOn(database, 'closeAsync');
+  const ready = jest.fn(async () => {
+    // Retire after successful migration, while the readiness step is pending.
+    await database.execute('SELECT count(*) FROM source_records');
+    current = false;
+  });
+  await expect(initializeOpenedEncryptedStorage(database, ready, () => current)).rejects.toThrow(
+    'The encrypted database setup owner retired.',
+  );
+  expect(ready).toHaveBeenCalledTimes(1);
+  expect(close).toHaveBeenCalledTimes(1);
+  await expect(database.execute('SELECT 1')).rejects.toThrow();
+});
