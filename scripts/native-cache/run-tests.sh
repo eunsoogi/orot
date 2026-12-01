@@ -2,8 +2,12 @@
 set -euo pipefail
 platform="$(uname -s)"
 focused=false
+photo_only=false
 case "${1:-}" in
   '') ;;
+  --owned-sent-photo-transaction)
+    photo_only=true
+    ;;
   --canonical-open-retry)
     if [[ "$platform" != Darwin ]]; then
       printf '%s\n' 'The canonical startup retry requires macOS JavaScriptCore and Security frameworks.' >&2
@@ -12,7 +16,7 @@ case "${1:-}" in
     focused=true
     ;;
   *)
-    printf '%s\n' 'Usage: run-tests.sh [--canonical-open-retry]' >&2
+    printf '%s\n' 'Usage: run-tests.sh [--canonical-open-retry | --owned-sent-photo-transaction]' >&2
     exit 2
     ;;
 esac
@@ -24,7 +28,7 @@ package="$(node -p "require('path').dirname(require.resolve('@op-engineering/op-
 react="$(node -p "require('path').dirname(require.resolve('react-native/package.json', {paths: ['./apps/mobile']}))")"
 includes=(-I "$package/cpp" -I "$work" -I "$react/ReactCommon/callinvoker" -I "$react/ReactCommon/jsi")
 flags=(-std=c++20 -Wall -Wextra -Werror)
-if [[ "$focused" == false ]]; then
+if [[ "$focused" == false && "$photo_only" == false ]]; then
   # The installed vendor candidate is the only implementation under test. Query data
   # is static generated source, never a saved user database or runtime bindings.
   node - "$package" "$work" <<'JS'
@@ -73,6 +77,12 @@ fi
 "${CC:-cc}" -O1 "${codec_defines[@]}" "${codec_compile[@]}" \
   -c "$codec/sqlite3.c" -o "$work/sqlcipher.o"
 if [[ "$focused" == false ]]; then
+  "${CXX:-c++}" "${flags[@]}" -DSQLITE_HAS_CODEC -I "$codec" -I "$root/apps/mobile/ios/OrotMobile" \
+    scripts/native-cache/ownedSentPhotoTransaction.test.cpp "$work/sqlcipher.o" "${codec_link[@]}" \
+    -o "$work/ownedSentPhotoTransaction"
+  mkdir "$work/owned-sent-photo-fixtures"
+  "$work/ownedSentPhotoTransaction" "$work/owned-sent-photo-fixtures"
+  if [[ "$photo_only" == true ]]; then exit 0; fi
   "${CXX:-c++}" -std=c++20 -ffunction-sections -fdata-sections \
     -DOP_SQLITE_USE_SQLCIPHER -DSQLITE_HAS_CODEC -I "$codec" "${includes[@]}" \
     -c "$package/cpp/OPBridge.cpp" -o "$work/cipher-bridge.o"
@@ -82,7 +92,7 @@ if [[ "$focused" == false ]]; then
       "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/$suite"
     "$work/$suite"
   done
-  printf 'Native storage host suites: 6 passed (4 system SQLite, 2 installed SQLCipher)\n'
+  printf 'Native storage host suites: 7 passed (4 system SQLite, 3 installed SQLCipher)\n'
 fi
 if [[ "$platform" == Darwin ]]; then
   # Link the application factory with the pinned driver's real JSI bridge.
