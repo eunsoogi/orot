@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { generatedReportCopy } from '../../generatedReports/text';
@@ -52,84 +52,119 @@ async function bookmarked() {
   return { ...f, db, storage, pin, revise, read };
 }
 
-test('the mounted Memory detail reads the exact original after model replacement and attested correction, then retires it on native lock', async () => {
-  const f = await bookmarked();
-  const previous = AppState.currentState;
-  AppState.currentState = 'active';
-  type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
-  type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
-  const listeners = new Set<(event: Event) => void>();
-  const verify = jest.fn().mockResolvedValue(true);
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: verify,
-    subscribe(next: (event: Event) => void) {
-      listeners.add(next);
-      return () => {
-        listeners.delete(next);
-      };
-    },
-  } as unknown as Native);
-  try {
-    const signal = new AbortController().signal;
-    await f.storage.continuousSession(
-      { providerId: 'synthetic', modelId: 'original' },
-      'initial-pointer',
-      '2026-11-01T00:00:00.000Z',
-      signal,
-    );
-    await f.storage.continuousSession(
-      { providerId: 'synthetic', modelId: 'different-model' },
-      'replacement-session',
-      '2026-11-02T00:00:00.000Z',
-      signal,
-    );
-    await f.revise();
-    expect(
-      await f.storage.readSavedHealthSummaryReference(artifactId, current),
-    ).toBeNull();
-    expect(await f.pin()).toBe(false);
-    jest
-      .mocked(openSavedGeneratedReportReferences)
-      .mockResolvedValue(f.storage);
-    // Supply the SQLite listing at the default loader seam so the route uses
-    // the same maintenance admission as a regular Memory detail open.
-    jest.mocked(loadUnifiedLocalMemories).mockImplementationOnce(async () =>
-      (await f.storage.listSavedGeneratedReportReferences()).map(row => ({
-        sourceKind: 'saved_generated_report' as const,
-        id: 'generated-report:' + row.artifactId,
-        artifactId: row.artifactId,
-        reportKind: row.reportKind,
-        text: 'Synthetic report',
-        createdAt: Date.parse(row.savedAt),
-      })),
-    );
-    const memoryId = 'generated-report:' + artifactId;
-    const view = await render(<SavedMemoryDetail memoryId={memoryId} />);
+test.each(['current', 'historical', 'protected'] as const)(
+  'the mounted Memory detail gates statement maintenance on %s Health Summary admission',
+  async scenario => {
+    const f = await bookmarked();
+    const previous = AppState.currentState;
+    AppState.currentState = 'active';
+    type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
+    type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
+    const listeners = new Set<(event: Event) => void>();
+    const verify = jest.fn().mockResolvedValue(scenario !== 'protected');
+    const resume = jest.mocked(resumeStatementMemoryAfterRead);
+    resume.mockClear();
+    jest.mocked(conversationExecutionNative).mockReturnValue({
+      bridgeAvailable: true,
+      currentPhase: () => 'active',
+      protectedDataAvailable: verify,
+      subscribe(next: (event: Event) => void) {
+        listeners.add(next);
+        return () => {
+          listeners.delete(next);
+        };
+      },
+    } as unknown as Native);
+    const strictReadStarted = jest.fn();
+    let releaseStrictRead!: () => void;
+    const strictReadHold = new Promise<void>(resolve => {
+      releaseStrictRead = resolve;
+    });
     try {
-      const original = f.saved.analysis.hypotheses[0]!.summary;
-      expect(await screen.findByText(original)).toBeVisible();
-      expect(
-        screen.getByText(generatedReportCopy.historicalHealthSummary),
-      ).toBeVisible();
-      expect(screen.queryByRole('link')).toBeNull();
-      expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
-      expect(verify).toHaveBeenCalledTimes(2);
-      await act(() =>
-        listeners.forEach(listener =>
-          listener({ kind: 'protectedData', available: false }),
-        ),
+      const signal = new AbortController().signal;
+      await f.storage.continuousSession(
+        { providerId: 'synthetic', modelId: 'original' },
+        'initial-pointer',
+        '2026-11-01T00:00:00.000Z',
+        signal,
       );
-      expect(screen.queryByText(original)).toBeNull();
+      await f.storage.continuousSession(
+        { providerId: 'synthetic', modelId: 'different-model' },
+        'replacement-session',
+        '2026-11-02T00:00:00.000Z',
+        signal,
+      );
+      if (scenario !== 'current') {
+        await f.revise();
+        expect(
+          await f.storage.readSavedHealthSummaryReference(artifactId, current),
+        ).toBeNull();
+        expect(await f.pin()).toBe(false);
+      }
+
+      jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
+        ...f.storage,
+        async readSavedHealthSummaryReference(...args) {
+          strictReadStarted();
+          await strictReadHold;
+          return f.storage.readSavedHealthSummaryReference(...args);
+        },
+      });
+      // Supply the SQLite listing at the default loader seam so the route uses
+      // the same maintenance admission as a regular Memory detail open.
+      jest.mocked(loadUnifiedLocalMemories).mockImplementationOnce(async () =>
+        (await f.storage.listSavedGeneratedReportReferences()).map(row => ({
+          sourceKind: 'saved_generated_report' as const,
+          id: 'generated-report:' + row.artifactId,
+          artifactId: row.artifactId,
+          reportKind: row.reportKind,
+          text: 'Synthetic report',
+          createdAt: Date.parse(row.savedAt),
+        })),
+      );
+      const memoryId = 'generated-report:' + artifactId;
+      const view = await render(<SavedMemoryDetail memoryId={memoryId} />);
+      try {
+        await waitFor(() => expect(strictReadStarted).toHaveBeenCalledTimes(1));
+        expect(resume).not.toHaveBeenCalled();
+        await act(() => releaseStrictRead());
+        const original = f.saved.analysis.hypotheses[0]!.summary;
+        if (scenario === 'protected') {
+          expect(
+            await screen.findByText('원본 보고서를 확인할 수 없어요.'),
+          ).toBeVisible();
+          expect(screen.queryByText(original)).toBeNull();
+        } else {
+          expect(await screen.findByText(original)).toBeVisible();
+        }
+        const historicalNotice = screen.queryByText(
+          generatedReportCopy.historicalHealthSummary,
+        );
+        if (scenario === 'historical') expect(historicalNotice).toBeVisible();
+        else expect(historicalNotice).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(resume).toHaveBeenCalledTimes(scenario === 'current' ? 1 : 0);
+        expect(verify).toHaveBeenCalledTimes(
+          scenario === 'historical' ? 2 : scenario === 'protected' ? 1 : 0,
+        );
+        await act(() =>
+          listeners.forEach(listener =>
+            listener({ kind: 'protectedData', available: false }),
+          ),
+        );
+        expect(screen.queryByText(original)).toBeNull();
+        if (scenario === 'current')
+          expect(resume.mock.calls[0]?.[0]()).toBe(false);
+      } finally {
+        releaseStrictRead();
+        await view.unmount();
+      }
     } finally {
-      await view.unmount();
+      AppState.currentState = previous;
+      f.close();
     }
-  } finally {
-    AppState.currentState = previous;
-    f.close();
-  }
-});
+  },
+);
 
 test.each([
   'unattested',

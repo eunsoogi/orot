@@ -21,6 +21,7 @@ export function SavedGeneratedReportDetail({
   artifactId,
   reportKind,
   isReadCurrent,
+  onCurrentHealthSummary,
 }: {
   artifactId: string;
   reportKind?:
@@ -30,6 +31,7 @@ export function SavedGeneratedReportDetail({
     | 'conversation_disease_possibilities'
     | 'visit_questions';
   isReadCurrent: () => boolean;
+  onCurrentHealthSummary?: (isCurrent: () => boolean) => void;
 }) {
   const [result, setResult] = useState<
     | string
@@ -118,13 +120,14 @@ export function SavedGeneratedReportDetail({
           artifactId,
           isCurrent,
         );
-        return (
-          strict ??
-          storage.readBookmarkedHistoricalHealthSummary(
-            artifactId,
-            isCurrent,
-            admission.confirm,
-          )
+        if (strict) {
+          if (isCurrent()) onCurrentHealthSummary?.(isCurrent);
+          return strict;
+        }
+        return storage.readBookmarkedHistoricalHealthSummary(
+          artifactId,
+          isCurrent,
+          admission.confirm,
         );
       }
       const report = await storage.readSavedGeneratedReportReference(
@@ -145,7 +148,7 @@ export function SavedGeneratedReportDetail({
       controller.abort();
       admission.dispose();
     };
-  }, [artifactId, reportKind, isReadCurrent]);
+  }, [artifactId, reportKind, isReadCurrent, onCurrentHealthSummary]);
   if (!isReadCurrent()) return null;
   return (
     <View style={styles.reader} testID="saved-generated-report-detail">

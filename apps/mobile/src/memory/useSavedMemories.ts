@@ -18,7 +18,8 @@ export type { SavedMemory } from './unifiedSavedMemories';
 type ReadyRead = {
   readonly rows: SavedMemory[];
   readonly request: number;
-  readonly historicalDetailId?: string;
+  readonly historicalDetailId: string | null | undefined;
+  readonly resumeCurrentHealthSummary?: typeof resumeStatementMemoryAfterRead;
   readonly load: () => Promise<SavedMemory[]>;
   readonly isCurrent: () => boolean;
 };
@@ -28,8 +29,11 @@ export function useSavedMemories(
   suppliedLoad?: () => Promise<SavedMemory[]>,
   enabled = true,
   ownership?: NavigationRouteOwnership,
-  historicalDetailId?: string,
+  target: 'list' | { readonly detailId: string | undefined } = 'list',
 ) {
+  // Distinguish a detail without a selection from the browser in read snapshots.
+  const historicalDetailId =
+    target === 'list' ? undefined : (target.detailId ?? null);
   const contextLoad = useContext(SavedMemoryLoaderContext);
   const load = suppliedLoad ?? contextLoad;
   const [loadedSnapshot, setRead] = useState<ReadyRead | null>(null);
@@ -39,7 +43,7 @@ export function useSavedMemories(
   const [readOnlyRequest, setReadOnlyRequest] = useState<{
     readonly load: typeof load;
     readonly ownership: NavigationRouteOwnership | undefined;
-    readonly detailId: string | undefined;
+    readonly detailId: typeof historicalDetailId;
   } | null>(null);
   const generation = useRef(0);
   const active = useRef(AppState.currentState === 'active');
@@ -118,22 +122,28 @@ export function useSavedMemories(
         }
         if (!isCurrent()) return;
         reportSavedMemoryRead('saved_memory_wait', 'completed');
-        setRead({ rows: result, request, load, isCurrent, historicalDetailId });
+        const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
+        const isHealthSummary =
+          selectedDetail &&
+          isGeneratedReportMemory(selectedDetail) &&
+          selectedDetail.reportKind === 'health_summary';
+        setRead({
+          rows: result,
+          request,
+          load,
+          isCurrent,
+          historicalDetailId,
+          // The detail reader can resume only after its current-reference read succeeds.
+          resumeCurrentHealthSummary:
+            resume && isHealthSummary
+              ? resumeStatementMemoryAfterRead
+              : undefined,
+        });
         setState('ready');
-        // A missing selection or a saved Health Summary can only resolve a
-        // protected local presentation. Keep statement embedding out of that open.
-        const canResumeMaintenance =
-          historicalDetailId === undefined ||
-          (selectedDetail &&
-            !missingCurrentSource &&
-            !(
-              isGeneratedReportMemory(selectedDetail) &&
-              selectedDetail.reportKind === 'health_summary'
-            ));
         if (
-          resumeMaintenance &&
-          load === loadUnifiedLocalMemories &&
-          canResumeMaintenance
+          resume &&
+          (historicalDetailId === undefined ||
+            (selectedDetail && !missingCurrentSource && !isHealthSummary))
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {
