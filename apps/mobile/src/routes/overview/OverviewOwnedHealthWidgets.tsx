@@ -34,6 +34,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     store: owner.store,
     active: owner.active,
     isCurrent: owner.isCurrent,
+    actionsCurrent: owner.actionsCurrent,
     openDatabase: openLocalConversationArchiveDatabase,
     isCurrentDatabase,
     send: owner.services.sendRagMessage,
@@ -54,6 +55,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
           onOpenCitation={(selection, citation) => {
             if (
               !owner.isCurrent() ||
+              owner.actionsCurrent?.() === false ||
               selection.target !== target ||
               artifact.state !== 'ready' ||
               artifact.detail.possibilityOriginalCurrent?.() === false

@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   type ReactElement,
   type ReactNode,
@@ -95,6 +96,7 @@ function OwnedVisit({
 export function OverviewOwnedArtifacts({
   children,
   isCurrent,
+  retainedPresentation,
   ownership,
   services,
   onOpenSource,
@@ -102,26 +104,50 @@ export function OverviewOwnedArtifacts({
 }: {
   readonly children: ReactNode;
   readonly isCurrent?: () => boolean;
+  readonly retainedPresentation?: () => boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly services: AiFeatureServices;
   readonly onOpenSource: SummarySourceNavigation['onOpenSource'];
   readonly prepare: OverviewVisitQuestionsOwner['prepare'];
 }) {
   const store = useConversationSessions();
-  const current = useCallback(
+  const actionsCurrent = useCallback(
     () => ownership?.isCurrent() === true && isCurrent?.() === true,
     [ownership, isCurrent],
   );
-  const active = current();
+  // The sibling tab covers this mounted root without changing its report owner.
+  // Read receipts stay protected and subscribed; only the selected tab can act.
+  const reportCurrent = useCallback(
+    () =>
+      actionsCurrent() || (!!ownership && retainedPresentation?.() === true),
+    [actionsCurrent, ownership, retainedPresentation],
+  );
+  const reportOwnership = useMemo(
+    () =>
+      ownership && { isCurrent: reportCurrent, subscribe: ownership.subscribe },
+    [ownership, reportCurrent],
+  );
+  const openReportSource = useCallback<SummarySourceNavigation['onOpenSource']>(
+    (...args) => {
+      if (actionsCurrent()) onOpenSource(...args);
+    },
+    [actionsCurrent, onOpenSource],
+  );
+  const reportOwner = {
+    active: reportCurrent(),
+    ownership: reportOwnership,
+    actionsCurrent,
+  };
+  const active = reportOwner.active;
   const runtimeActive = useAppRuntimeActive();
   const startup = useStartupOverviewReportViews();
   const health = useOverviewOwnedHealthWidgets({
+    ...reportOwner,
     active: active && runtimeActive,
-    isCurrent: current,
-    ownership,
+    isCurrent: reportCurrent,
     store,
     services,
-    onOpenSource,
+    onOpenSource: openReportSource,
   });
   // Once live presentation has committed, later refreshes must not revive
   // a retired startup receipt even on this same retained route.
@@ -133,11 +159,10 @@ export function OverviewOwnedArtifacts({
       handedOff.current.possibility = true;
   }, [runtimeActive, health.summarySettled, health.possibilitySettled]);
   const daily = useOverviewDailyReportArtifact({
-    active,
-    ownership,
+    ...reportOwner,
     store,
     services,
-    onOpenSource,
+    onOpenSource: openReportSource,
   });
   return (
     <OverviewOwnedTemplates.Provider
@@ -160,7 +185,14 @@ export function OverviewOwnedArtifacts({
       }}
     >
       <OverviewVisitOwner.Provider
-        value={{ active, ownership, store, services, onOpenSource, prepare }}
+        value={{
+          active: actionsCurrent(),
+          ownership,
+          store,
+          services,
+          onOpenSource,
+          prepare,
+        }}
       >
         {children}
       </OverviewVisitOwner.Provider>

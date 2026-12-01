@@ -16,6 +16,7 @@ type Inputs = {
   readonly store: ConversationSessions;
   readonly active: boolean;
   readonly isCurrent: () => boolean;
+  readonly actionsCurrent?: () => boolean;
   readonly openDatabase: (signal: AbortSignal) => Promise<SqlDatabase>;
   readonly isCurrentDatabase: (database: SqlDatabase) => boolean;
   readonly send?: ConversationScreenProps['onSend'];
@@ -33,6 +34,7 @@ export function useOverviewPossibilityArtifact({
   store,
   active,
   isCurrent,
+  actionsCurrent,
   openDatabase,
   isCurrentDatabase,
   send,
@@ -190,6 +192,7 @@ export function useOverviewPossibilityArtifact({
   ]);
   const canCreate = Boolean(
     admitted &&
+    actionsCurrent?.() !== false &&
     send &&
     lease &&
     session &&
@@ -202,6 +205,7 @@ export function useOverviewPossibilityArtifact({
       const attached = store.savedReportLease(session.id);
       return (
         isCurrent() &&
+        actionsCurrent?.() !== false &&
         AppState.currentState === 'active' &&
         store.ownsActiveSession(session.id) &&
         attached?.id === lease.id &&
