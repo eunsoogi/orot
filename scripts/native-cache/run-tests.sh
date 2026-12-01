@@ -25,6 +25,9 @@ react="$(node -p "require('path').dirname(require.resolve('react-native/package.
 includes=(-I "$package/cpp" -I "$work" -I "$react/ReactCommon/callinvoker" -I "$react/ReactCommon/jsi")
 flags=(-std=c++20 -Wall -Wextra -Werror)
 if [[ "$focused" == false ]]; then
+  "${CXX:-c++}" "${flags[@]}" "${includes[@]}" -pthread \
+    scripts/native-cache/canonicalRetirement.test.cpp -o "$work/canonical-retirement"
+  "$work/canonical-retirement"
   # The installed vendor candidate is the only implementation under test. Query data
   # is static generated source, never a saved user database or runtime bindings.
   node - "$package" "$work" <<'JS'
@@ -82,7 +85,7 @@ if [[ "$focused" == false ]]; then
       "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/$suite"
     "$work/$suite"
   done
-  printf 'Native storage host suites: 6 passed (4 system SQLite, 2 installed SQLCipher)\n'
+  printf 'Native storage host suites: 7 passed (4 system SQLite, 2 installed SQLCipher, 1 canonical retirement)\n'
 fi
 if [[ "$platform" == Darwin ]]; then
   # Link the application factory with the pinned driver's real JSI bridge.

@@ -146,7 +146,7 @@ index 23da58e..9acd804 100644
  
    js_object.setProperty(rt, "close", HFN(this) {
 +    std::lock_guard canonical_lock(native_open_access);
-+    if (native_open_lifetime) native_open_lifetime->store(false);
++    if (native_open_lifetime) native_open_lifetime->retire();
 +#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
 +    if (selected_transaction_owner || physical_close_requested) {
 +      close_owned_physical();
@@ -183,7 +183,7 @@ index 23da58e..9acd804 100644
      }
  
 +    std::lock_guard canonical_lock(native_open_access);
-+    if (native_open_lifetime) native_open_lifetime->store(false);
++    if (native_open_lifetime) native_open_lifetime->retire();
      invalidated = true;
 +#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
 +    retire_owned_transaction();
@@ -377,7 +377,7 @@ index 23da58e..9acd804 100644
 +  if (!db)
 +    throw std::runtime_error("[op-sqlite] physical closure is unconfirmed");
 +  // Retire the exact native open before interrupting or draining its worker.
-+  if (native_open_lifetime) native_open_lifetime->store(false);
++  if (native_open_lifetime) native_open_lifetime->retire();
 +  physical_close_requested = true;
 +  invalidated = true;
 +  prepared_owner_alive->store(false);
@@ -496,7 +496,7 @@ index 23da58e..9acd804 100644
      return;
    }
  
-+  if (native_open_lifetime) native_open_lifetime->store(false);
++  if (native_open_lifetime) native_open_lifetime->retire();
    invalidated = true;
 +#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
 +  retire_owned_transaction();
@@ -534,10 +534,11 @@ diff --git a/cpp/OPDatabase.hpp b/cpp/OPDatabase.hpp
 index 9e387a6..b3095c2 100644
 --- a/cpp/OPDatabase.hpp
 +++ b/cpp/OPDatabase.hpp
-@@ -17,6 +17,10 @@
+@@ -17,6 +17,11 @@
  #include <memory>
  #include <vector>
  
++#include "OrotCanonicalRetirement.hpp"
 +#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
 +#include "OrotWorkerTransaction.hpp"
 +#endif
@@ -545,7 +546,7 @@ index 9e387a6..b3095c2 100644
  namespace opsqlite {
  
  namespace jsi = facebook::jsi;
-@@ -41,15 +45,20 @@ struct ReactiveQuery {
+@@ -41,15 +46,20 @@ struct ReactiveQuery {
    std::shared_ptr<jsi::Value> callback;
  };
  
@@ -570,7 +571,7 @@ index 9e387a6..b3095c2 100644
  
  #ifdef OP_SQLITE_USE_LIBSQL
    // Constructor for remoteOpen, purely for remote databases
-@@ -77,9 +86,16 @@ public:
+@@ -77,9 +87,16 @@ public:
    void on_commit();
    void on_rollback();
    void invalidate();
@@ -580,6 +581,7 @@ index 9e387a6..b3095c2 100644
  private:
 +  friend struct OrotCanonicalLocalOpenAccess;
 +  friend class CanonicalLocalPublication;
++  friend class OrotLocalRuntimeHolder;
 +  friend class CanonicalLocalOwnership;
 +#if defined(OROT_TESTS)
 +  friend struct OrotNativeCacheTestAccess;
@@ -587,7 +589,7 @@ index 9e387a6..b3095c2 100644
    std::set<std::shared_ptr<ReactiveQuery>> pending_reactive_queries;
    void sync_update_hook_registration();
    void release_hooks();
-@@ -88,8 +104,8 @@ private:
+@@ -88,8 +105,8 @@ private:
    void flush_pending_reactive_queries(const std::shared_ptr<jsi::Value> &resolve);
  
    std::string base_path;
@@ -598,7 +600,7 @@ index 9e387a6..b3095c2 100644
    //
    // NOTE: these deliberately shadow the process-global opsqlite::invoker and
    // opsqlite::generation_alive inside every member function, which is what
-@@ -101,6 +117,24 @@ private:
+@@ -101,6 +118,24 @@ private:
    std::shared_ptr<react::CallInvoker> invoker = opsqlite::invoker;
    std::shared_ptr<std::atomic<bool>> alive = opsqlite::generation_alive;
    std::shared_ptr<ThreadPool> thread_pool;
@@ -623,11 +625,11 @@ index 9e387a6..b3095c2 100644
    std::string db_name;
    std::string delete_db_name;
    std::shared_ptr<jsi::Value> update_hook_callback;
-@@ -110,6 +144,10 @@ private:
+@@ -110,6 +145,10 @@ private:
    std::vector<PendingReactiveInvocation> pending_reactive_invocations;
    bool is_update_hook_registered = false;
    bool invalidated = false;
-+  std::shared_ptr<std::atomic<bool>> native_open_lifetime;
++  std::shared_ptr<OrotCanonicalRetirement> native_open_lifetime;
 +  // A native scoped read may be dispatched by the app's main actor. Reserve
 +  // physical lifetime before dereferencing the SQLite handle across executors.
 +  std::recursive_mutex native_open_access;
@@ -802,7 +804,7 @@ index 7b914f7..20ac242 100644
      return js_db;
    });
  
-@@ -246,3 +252,194 @@ void expoUpdatesWorkaround(const char *base_path) {
+@@ -246,3 +252,211 @@ void expoUpdatesWorkaround(const char *base_path) {
  }
  
  } // namespace opsqlite
@@ -815,7 +817,7 @@ index 7b914f7..20ac242 100644
 +    if (db->invalidated || db->native_open_lifetime) {
 +      throw std::runtime_error("Canonical connection unavailable");
 +    }
-+    db->native_open_lifetime = std::make_shared<std::atomic<bool>>(true);
++    db->native_open_lifetime = std::make_shared<OrotCanonicalRetirement>();
 +    return {opening.runtime(), db, db->native_open_lifetime,
 +            opening.currentWitness()};
 +  }
@@ -845,9 +847,26 @@ index 7b914f7..20ac242 100644
 +  }
 +};
 +
++bool OrotLocalRuntimeHolder::publishCanonicalOwner(
++    std::shared_ptr<const CanonicalLocalOwnership> owner) {
++  std::lock_guard lock(ownerMutex_);
++  if (!gate_->current() || !owner || canonicalOwner_) return false;
++  canonicalRetirement_ = owner->lifetime_;
++  canonicalOwner_ = std::move(owner);
++  return true;
++}
++
 +bool CanonicalLocalOwnership::isOpen() const {
 +  const auto lifetime = lifetime_.lock();
-+  return current_() && lifetime && lifetime->load();
++  return current_() && lifetime && lifetime->isLive();
++}
++
++std::shared_ptr<const OrotCanonicalRetirement::Subscription>
++CanonicalLocalOwnership::observeRetirement(std::function<void()> enqueue) const {
++  const auto lifetime = lifetime_.lock();
++  if (!lifetime || !isOpen()) return {};
++  auto subscription = lifetime->subscribe(std::move(enqueue));
++  return isOpen() ? subscription : nullptr;
 +}
 +
 +bool CanonicalLocalOwnership::belongsToFacadeOnExecutor(
@@ -1519,7 +1538,7 @@ new file mode 100644
 index 0000000..eb49fd4
 --- /dev/null
 +++ b/cpp/OrotCanonicalLocalOpen.hpp
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,108 @@
 +#pragma once
 +
 +#if defined(__APPLE__) && defined(OP_SQLITE_USE_SQLCIPHER)
@@ -1540,6 +1559,11 @@ index 0000000..eb49fd4
 +class CanonicalLocalOwnership final {
 +public:
 +  bool isOpen() const;
++  // The callback must only enqueue. A close can invoke it while holding the
++  // lifetime lock. A queued callback can outlive its subscription, so the
++  // consumer must capture and check its exact operation identity on delivery.
++  std::shared_ptr<const OrotCanonicalRetirement::Subscription>
++  observeRetirement(std::function<void()> enqueue) const;
 +  bool belongsToFacadeOnExecutor(facebook::jsi::Runtime &,
 +                                 const facebook::jsi::Object &) const;
 +
@@ -1550,15 +1574,16 @@ index 0000000..eb49fd4
 +private:
 +  friend struct OrotCanonicalLocalOpenAccess;
 +  friend class CanonicalLocalPublication;
++  friend class OrotLocalRuntimeHolder;
 +  CanonicalLocalOwnership(facebook::jsi::Runtime &runtime,
 +                          std::weak_ptr<OPDatabase> db,
-+                          std::weak_ptr<const std::atomic<bool>> lifetime,
++                          std::weak_ptr<OrotCanonicalRetirement> lifetime,
 +                          OrotLocalRuntimeHolder::StillCurrent current)
 +      : runtime_(&runtime), db_(std::move(db)), lifetime_(std::move(lifetime)),
 +        current_(std::move(current)) {}
 +  facebook::jsi::Runtime *const runtime_;
 +  const std::weak_ptr<OPDatabase> db_;
-+  const std::weak_ptr<const std::atomic<bool>> lifetime_;
++  const std::weak_ptr<OrotCanonicalRetirement> lifetime_;
 +  const OrotLocalRuntimeHolder::StillCurrent current_;
 +};
 +
@@ -1627,9 +1652,10 @@ new file mode 100644
 index 0000000..ad138ad
 --- /dev/null
 +++ b/cpp/OrotLocalRuntimeHolder.hpp
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,126 @@
 +#pragma once
 +
++#include "OrotCanonicalRetirement.hpp"
 +#include <ReactCommon/CallInvoker.h>
 +#include <atomic>
 +#include <functional>
@@ -1716,19 +1742,22 @@ index 0000000..ad138ad
 +    if (!canonicalOwner_) gate_->requested.store(false);
 +  }
 +
-+  bool publishCanonicalOwner(std::shared_ptr<const CanonicalLocalOwnership> owner) {
-+    std::lock_guard lock(ownerMutex_);
-+    if (!gate_->current() || !owner || canonicalOwner_) return false;
-+    canonicalOwner_ = std::move(owner);
-+    return true;
-+  }
++  bool publishCanonicalOwner(std::shared_ptr<const CanonicalLocalOwnership> owner);
 +
 +  std::shared_ptr<const CanonicalLocalOwnership> canonicalOwner() const {
 +    std::lock_guard lock(ownerMutex_);
 +    return gate_->current() ? canonicalOwner_ : nullptr;
 +  }
 +
-+  void retire() noexcept { gate_->retired.store(true); }
++  void retire() noexcept {
++    std::shared_ptr<OrotCanonicalRetirement> retirement;
++    {
++      std::lock_guard lock(ownerMutex_);
++      gate_->retired.store(true);
++      retirement = canonicalRetirement_.lock();
++    }
++    if (retirement) retirement->retire();
++  }
 +
 +private:
 +  struct Gate {
@@ -1746,6 +1775,7 @@ index 0000000..ad138ad
 +  const std::shared_ptr<Invoker> executor_;
 +  const std::shared_ptr<Gate> gate_;
 +  mutable std::mutex ownerMutex_;
++  std::weak_ptr<OrotCanonicalRetirement> canonicalRetirement_;
 +  std::shared_ptr<const CanonicalLocalOwnership> canonicalOwner_;
 +};
 +} // namespace opsqlite
@@ -4543,3 +4573,68 @@ index 74c345d..efc4721 100644
    close: () => void;
    closeAsync: () => Promise<void>;
    /**
+diff --git a/cpp/OrotCanonicalRetirement.hpp b/cpp/OrotCanonicalRetirement.hpp
+new file mode 100644
+--- /dev/null
++++ b/cpp/OrotCanonicalRetirement.hpp
+@@ -0,0 +1,60 @@
++#pragma once
++
++#include <algorithm>
++#include <functional>
++#include <memory>
++#include <mutex>
++#include <utility>
++#include <vector>
++
++namespace opsqlite {
++
++// Registration and retirement share one lock. The returned subscription is
++// only an observation of this owner, never permission to read the database.
++class OrotCanonicalRetirement final {
++public:
++  using Subscription = std::function<void()>;
++
++  bool isLive() const {
++    std::lock_guard lock(mutex_);
++    return live_;
++  }
++
++  std::shared_ptr<const Subscription> subscribe(Subscription enqueue) {
++    std::lock_guard lock(mutex_);
++    if (!live_ || !enqueue) return {};
++    observers_.erase(
++        std::remove_if(observers_.begin(), observers_.end(),
++                       [](const auto &entry) { return entry.expired(); }),
++        observers_.end());
++    auto subscription = std::make_shared<const Subscription>(std::move(enqueue));
++    observers_.push_back(subscription);
++    return subscription;
++  }
++
++  void retire() noexcept {
++    decltype(observers_) observers;
++    {
++      std::lock_guard lock(mutex_);
++      if (!live_) return;
++      live_ = false;
++      observers.swap(observers_);
++    }
++    for (const auto &entry : observers) {
++      if (auto enqueue = entry.lock()) {
++        try {
++          (*enqueue)();
++        } catch (...) {
++          // The owner is already retired. Notification cannot block close.
++        }
++      }
++    }
++  }
++
++private:
++  mutable std::mutex mutex_;
++  bool live_ = true;
++  std::vector<std::weak_ptr<const Subscription>> observers_;
++};
++
++} // namespace opsqlite

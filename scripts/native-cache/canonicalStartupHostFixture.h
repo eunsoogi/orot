@@ -2,9 +2,12 @@
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 #include "jsi/jsi.h"
+#include <ReactCommon/CallInvoker.h>
 #include <cassert>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 static NSString *fixtureMarker = @"ready";
 static bool failMarkerUpdate = false;
@@ -74,3 +77,28 @@ static void prepareSchema(facebook::jsi::Runtime &runtime) {
     runtime.evaluateJavaScript(std::make_shared<facebook::jsi::StringBuffer>(code),
                                "canonical-schema");
 }
+
+namespace {
+void evaluate(facebook::jsi::Runtime &runtime, const char *code) {
+    runtime.evaluateJavaScript(std::make_shared<facebook::jsi::StringBuffer>(code), "canonical-open-retry");
+}
+
+struct Executor : facebook::react::CallInvoker {
+    std::vector<facebook::react::CallFunc> queued;
+
+    void invokeAsync(facebook::react::CallFunc &&task) noexcept override {
+        queued.push_back(std::move(task));
+    }
+
+    void invokeSync(facebook::react::CallFunc &&) override {
+        assert(false && "Unexpected synchronous dispatch");
+    }
+
+    void drain(facebook::jsi::Runtime &runtime) {
+        auto pending = std::exchange(queued, {});
+        for (auto &task : pending)
+            task(runtime);
+        runtime.drainMicrotasks();
+    }
+};
+} // namespace
