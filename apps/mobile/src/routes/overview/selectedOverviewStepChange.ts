@@ -1,6 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
 import {
-  readSelectedOverviewStepEvidence,
+  readSelectedOverviewComparisonEvidence,
   type OverviewComparisonMetric,
 } from './selectedOverviewStepEvidence';
 
@@ -12,7 +12,7 @@ export async function readSelectedOverviewStepChange(
   signal: AbortSignal,
   metric: OverviewComparisonMetric = 'steps',
 ) {
-  const source = await readSelectedOverviewStepEvidence(
+  const source = await readSelectedOverviewComparisonEvidence(
     tx,
     now,
     signal,

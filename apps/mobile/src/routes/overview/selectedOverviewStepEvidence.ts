@@ -16,11 +16,11 @@ export type OverviewComparisonMetric = 'steps' | 'bodyMass';
 
 /** Local-only source equivalence. Run inside the current native guarded
  * snapshot, never on a cached widget or a provider-supplied period. */
-export async function readSelectedOverviewStepEvidence(
+export async function readSelectedOverviewComparisonEvidence(
   tx: SqlExecutor,
   now: Date,
   signal: AbortSignal,
-  metricName: OverviewComparisonMetric = 'steps',
+  metricName: OverviewComparisonMetric,
 ) {
   if (signal.aborted) return;
   const { selection, witness } = await readOverviewPreferenceProof(tx);
@@ -84,4 +84,30 @@ export async function readSelectedOverviewStepEvidence(
     observations,
     selectionWitness: witness,
   };
+}
+
+/** Daily Steps has always bound the full activity report's write generations.
+ * A chart-only comparison source cannot be substituted for that receipt. */
+export async function readSelectedOverviewStepEvidence(
+  tx: SqlExecutor,
+  now: Date,
+  signal: AbortSignal,
+) {
+  const source = await readSelectedOverviewComparisonEvidence(
+    tx,
+    now,
+    signal,
+    'steps',
+  );
+  const period = source?.period;
+  if (
+    !source ||
+    !period ||
+    !('mutationGeneration' in period) ||
+    !('deletionGeneration' in period) ||
+    typeof period.mutationGeneration !== 'number' ||
+    typeof period.deletionGeneration !== 'number'
+  )
+    return;
+  return { ...source, period };
 }
