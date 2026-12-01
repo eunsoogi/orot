@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appointmentTimeLabel } from './nextAppointment';
 import type { ReactNode } from 'react';
+import { usePublishOverviewVisitSelection } from './overview/overviewVisitSelection';
 
 interface OverviewNextVisitCardProps {
   readonly children?: ReactNode;
@@ -31,6 +32,8 @@ export function OverviewNextVisitCard({
 }: OverviewNextVisitCardProps) {
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
+  // The existing retained details remain visible during progress and failure.
+  usePublishOverviewVisitSelection(nextAppointment);
   const questionsLabel = t('visitQuestions.manual.title');
   return (
     <View testID="overview-next-visit-panel">
