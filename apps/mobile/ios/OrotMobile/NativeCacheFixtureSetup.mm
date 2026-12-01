@@ -31,9 +31,8 @@ bool Fixture::verifyReopen(jsi::Runtime &runtime) {
     reopened = true;
     jsi::Object object(runtime);
     std::string name = "fixture.db";
-    auto reopenedOwner =
-        std::make_shared<opsqlite::OPDatabase>(directory, name, directory, false, true, key,
-                                               fixtureInvoker, fixtureAlive);
+    auto reopenedOwner = std::make_shared<opsqlite::OPDatabase>(
+        directory, name, directory, false, true, key, fixtureInvoker, fixtureAlive);
     reopenedOwner->bindLocalFacade(runtime, object);
     sqlite3_stmt *stmt = nullptr;
     const int prepared =
