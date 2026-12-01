@@ -13,6 +13,7 @@ import * as nativeProtection from '../../storage/nativeProtectedData';
 import * as storedPhotos from '../conversationStoredPhotos';
 import * as sessions from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
+import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
@@ -106,7 +107,7 @@ test('History displays the already admitted image attachment without admitting a
   }
 });
 
-test('mounted saved History shows only its stored photo and removes it when protection is lost', async () => {
+test('mounted saved History re-admits a fresh stored photo after unlock and suppresses a stale read', async () => {
   const saved = 'photo-reply:' + 'a'.repeat(32);
   const legacy = 'photo-reply:' + 'b'.repeat(32);
   const f = await directPhotoComposerFixture({
@@ -130,6 +131,26 @@ test('mounted saved History shows only its stored photo and removes it when prot
     },
   });
   const losses = new Set<() => void>();
+  const events = new Set<(event: ConversationExecutionEvent) => void>();
+  const send = (event: ConversationExecutionEvent) =>
+    events.forEach(fn => fn(event));
+  let available = true;
+  let holdNext = false;
+  let release: ((images: string[]) => void) | undefined;
+  let staleCurrent: (() => boolean) | undefined;
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    begin: async () => true,
+    isActive: async () => true,
+    protectedDataAvailable: async () => available,
+    end: () => {},
+    subscribe(listener) {
+      events.add(listener);
+      return () => {
+        events.delete(listener);
+      };
+    },
+  });
   const motion = jest
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
@@ -137,8 +158,8 @@ test('mounted saved History shows only its stored photo and removes it when prot
     .spyOn(nativeProtection, 'createNativeProtectedDataWitness')
     .mockReturnValue({
       isForeground: () => true,
-      readAvailability: async () => true,
-      confirmAvailable: async () => true,
+      readAvailability: async () => available,
+      confirmAvailable: async () => available,
       subscribeToLoss(listener) {
         losses.add(listener);
         return () => {
@@ -148,9 +169,15 @@ test('mounted saved History shows only its stored photo and removes it when prot
     });
   const read = jest
     .spyOn(storedPhotos, 'readStoredConversationPhoto')
-    .mockImplementation(async (_lease, reply, current) =>
-      reply === saved && current() ? [syntheticDirectJPEG] : undefined,
-    );
+    .mockImplementation(async (_lease, reply, current) => {
+      if (reply !== saved || !current()) return;
+      if (!holdNext) return [syntheticDirectJPEG];
+      holdNext = false;
+      staleCurrent = current;
+      return new Promise<string[]>(resolve => {
+        release = resolve;
+      });
+    });
   const useSessions = jest
     .spyOn(sessions, 'useConversationSessions')
     .mockReturnValue(f.store);
@@ -179,10 +206,40 @@ test('mounted saved History shows only its stored photo and removes it when prot
       saved,
       expect.any(Function),
     );
-    await act(() => losses.forEach(listener => listener()));
+    const lock = () => {
+      available = false;
+      losses.forEach(listener => listener());
+    };
+    await act(lock);
     expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
     expect(screen.getByText('Stored photo caption')).toBeVisible();
+    const calls = read.mock.calls.length;
+    await act(async () => send({ kind: 'foreground' }));
+    expect(read).toHaveBeenCalledTimes(calls);
+
+    holdNext = true;
+    await act(async () => {
+      available = true;
+      send({ kind: 'protectedData', available: true });
+    });
+    await waitFor(() => expect(release).toBeDefined());
+    await act(lock);
+    expect(staleCurrent?.()).toBe(false);
+    await act(async () => {
+      available = true;
+      send({ kind: 'foreground' });
+    });
+    await screen.findByTestId('conversation-sent-photo-image');
+    await act(async () => release?.(['/9j/4P/Z']));
+    expect(screen.getByTestId('conversation-sent-photo-image')).toHaveProp(
+      'source',
+      {
+        uri: 'data:image/jpeg;base64,' + syntheticDirectJPEG,
+      },
+    );
   } finally {
+    release?.([]);
+    jest.mocked(conversationExecutionNative).mockReset();
     useSessions.mockRestore();
     read.mockRestore();
     createWitness.mockRestore();

@@ -119,7 +119,7 @@ export function ConversationReadOnlyRoute({
             routeKey={navigationRouteKey}
             photoPresentationAllowed={ownsConversationPresentation}
             photoOwnerKey={store.directPhotoDrafts}
-            storedPhotoOwner={photoCurrent() ? photoOwner : undefined}
+            storedPhotoOwner={photoOwner}
           >
             <ConversationHistory
               {...recovery}
