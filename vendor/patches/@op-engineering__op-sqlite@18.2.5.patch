@@ -11,18 +11,47 @@ index f9a76cc..42a92d3 100644
  )
  
 diff --git a/cpp/OPBridge.cpp b/cpp/OPBridge.cpp
-index 23505cd..8773a33 100644
+index 23505cd..36ff565 100644
 --- a/cpp/OPBridge.cpp
 +++ b/cpp/OPBridge.cpp
-@@ -91,7 +91,6 @@ sqlite3 *opsqlite_open(std::string const &name, std::string const &path,
+@@ -10,6 +10,7 @@
+ #include "OPUtils.hpp"
+ #include <filesystem>
+ #include <iostream>
++#include <memory>
+ #include <sqlite3.h>
+ #include <sstream>
+ #include <stdexcept>
+@@ -91,8 +92,7 @@ sqlite3 *opsqlite_open(std::string const &name, std::string const &path,
                         bool readOnly, bool failOnCreate) {
  #endif
    std::string final_path = opsqlite_get_db_path(name, path);
 -  char *errMsg;
-   sqlite3 *db;
+-  sqlite3 *db;
++  sqlite3 *db = nullptr;
  
    int flags = SQLITE_OPEN_FULLMUTEX;
-@@ -210,7 +209,8 @@ BridgeResult opsqlite_execute_prepared_statement(
+   if (readOnly) {
+@@ -105,6 +105,9 @@ sqlite3 *opsqlite_open(std::string const &name, std::string const &path,
+   }
+
+   int status = sqlite3_open_v2(final_path.c_str(), &db, flags, nullptr);
++  // SQLite can allocate an error handle even when opening the file fails.
++  // No statements escape setup, so unwind the handle before returning failure.
++  std::unique_ptr<sqlite3, decltype(&sqlite3_close_v2)> opening(db, sqlite3_close_v2);
+
+   if (status != SQLITE_OK) {
+     throw std::runtime_error(sqlite3_errmsg(db));
+@@ -147,7 +150,7 @@ sqlite3 *opsqlite_open(std::string const &name, std::string const &path,
+
+   TOKENIZER_LIST
+
+-  return db;
++  return opening.release();
+ }
+
+ void create_dirs_if_needed(const std::string &path) {
+@@ -210,7 +213,8 @@ BridgeResult opsqlite_execute_prepared_statement(
      sqlite3 *db, sqlite3_stmt *statement, std::vector<DumbHostObject> *results,
      std::shared_ptr<std::vector<SmartHostObject>> &metadatas) {
  
@@ -32,7 +61,7 @@ index 23505cd..8773a33 100644
  
    bool isConsuming = true;
    bool isFailed = false;
-@@ -500,7 +500,8 @@ BridgeResult opsqlite_execute_host_objects(
+@@ -500,7 +504,8 @@ BridgeResult opsqlite_execute_host_objects(
      std::shared_ptr<std::vector<SmartHostObject>> &metadatas) {
  
    sqlite3_stmt *statement;
@@ -42,7 +71,7 @@ index 23505cd..8773a33 100644
    const char *remainingStatement = nullptr;
  
    bool isConsuming = true;
-@@ -658,7 +659,8 @@ opsqlite_execute_raw(sqlite3 *db, std::string const &query,
+@@ -658,7 +663,8 @@ opsqlite_execute_raw(sqlite3 *db, std::string const &query,
                       const std::vector<JSVariant> *params,
                       std::vector<std::vector<JSVariant>> *results) {
    sqlite3_stmt *statement;
@@ -53,7 +82,7 @@ index 23505cd..8773a33 100644
  
    bool isConsuming = true;
 diff --git a/cpp/OPDatabase.cpp b/cpp/OPDatabase.cpp
-index 23da58e..eb25451 100644
+index 23da58e..9acd804 100644
 --- a/cpp/OPDatabase.cpp
 +++ b/cpp/OPDatabase.cpp
 @@ -1,4 +1,11 @@
@@ -79,9 +108,13 @@ index 23da58e..eb25451 100644
    if (invalidated) {
      throw std::runtime_error(std::string("[op-sqlite][") + function_name +
                               "] database is closed");
-@@ -263,8 +274,11 @@ OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
- OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
-                            std::string &base_path, std::string &db_name,
+@@ -260,11 +271,13 @@ OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
+
+ #endif
+
+-OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
+-                           std::string &base_path, std::string &db_name,
++OPDatabase::OPDatabase(std::string &base_path, std::string &db_name,
                             std::string &path, bool readOnly,
 -                           bool failOnCreate, std::string &encryption_key)
 -    : base_path(base_path), db_name(db_name), delete_db_name(db_name) {
@@ -93,7 +126,22 @@ index 23da58e..eb25451 100644
    thread_pool = std::make_shared<ThreadPool>();
  
  #ifdef OP_SQLITE_USE_SQLCIPHER
-@@ -344,7 +358,18 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -277,8 +290,12 @@ OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
+ #else
+   db = opsqlite_open(db_name, path, readOnly, failOnCreate);
+ #endif
+-  create_jsi_functions(rt, js_object);
+-};
++}
++
++void OPDatabase::bindLocalFacade(jsi::Runtime &rt, jsi::Object &facade) {
++  create_jsi_functions(rt, facade);
++  facade.setNativeState(rt, shared_from_this());
++}
+
+ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+                                         jsi::Object &js_object) {
+@@ -344,7 +361,18 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
    }));
  
    js_object.setProperty(rt, "close", HFN(this) {
@@ -112,7 +160,7 @@ index 23da58e..eb25451 100644
      // Abort pending native SQLite work before waiting on the thread pool.
  #if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
      if (db != nullptr) {
-@@ -355,6 +380,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -355,6 +383,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      // Without this, a queued/running execute() on the thread pool may
      // dereference the freed sqlite3* pointer → heap corruption / SIGABRT.
      thread_pool->wait_finished();
@@ -122,7 +170,7 @@ index 23da58e..eb25451 100644
      release_hooks();
  #ifdef OP_SQLITE_USE_LIBSQL
      opsqlite_libsql_close(db);
-@@ -389,11 +417,20 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -389,11 +420,20 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
    }));
  
    js_object.setProperty(rt, "delete", HFN(this) {
@@ -143,7 +191,7 @@ index 23da58e..eb25451 100644
      // Abort pending native SQLite work before waiting on the thread pool.
  #if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
      if (db != nullptr) {
-@@ -403,6 +440,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -403,6 +443,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      // Drain any in-flight async queries before closing/removing the db handle.
      // Without this, queued/running work may dereference a freed sqlite handle.
      thread_pool->wait_finished();
@@ -153,7 +201,7 @@ index 23da58e..eb25451 100644
  
      if (delete_db_name.empty()) {
        throw std::runtime_error("[op-sqlite][delete] delete() is not supported "
-@@ -421,6 +461,46 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -421,6 +464,46 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      return {};
    }));
  
@@ -200,7 +248,7 @@ index 23da58e..eb25451 100644
    js_object.setProperty(rt, "executeRaw", HFN(this) {
      throw_if_closed("executeRaw");
  
-@@ -430,7 +510,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -430,7 +513,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
                                                : std::vector<JSVariant>();
  
      return promisify(
@@ -209,7 +257,7 @@ index 23da58e..eb25451 100644
          [this, query, params]() {
            std::vector<std::vector<JSVariant>> results;
  #ifdef OP_SQLITE_USE_LIBSQL
-@@ -496,19 +576,31 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -496,19 +579,31 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
                                          : std::vector<JSVariant>();
  
      return promisify(
@@ -244,7 +292,7 @@ index 23da58e..eb25451 100644
    }));
  
    js_object.setProperty(rt, "executeWithHostObjects", HFN(this) {
-@@ -520,7 +612,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -520,7 +615,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
                                          : std::vector<JSVariant>();
  
      return promisify(
@@ -253,7 +301,7 @@ index 23da58e..eb25451 100644
          [this, query, params]() {
            std::vector<DumbHostObject> results;
            std::shared_ptr<std::vector<SmartHostObject>> metadata =
-@@ -568,7 +660,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -568,7 +663,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      to_batch_arguments(rt, batchParams, &commands);
  
      return promisify(
@@ -262,7 +310,7 @@ index 23da58e..eb25451 100644
          [this, commands]() {
  #ifdef OP_SQLITE_USE_LIBSQL
            auto batchResult = opsqlite_libsql_execute_batch(db, &commands);
-@@ -629,7 +721,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -629,7 +724,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      const std::string sqlFileName = args[0].asString(rt).utf8(rt);
  
      return promisify(
@@ -271,7 +319,7 @@ index 23da58e..eb25451 100644
          [this, sqlFileName]() { return import_sql_file(db, sqlFileName); },
          [](jsi::Runtime &rt, std::any prev) {
            auto result = std::any_cast<BatchResult>(std::move(prev));
-@@ -707,6 +799,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -707,6 +802,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
  
    js_object.setProperty(rt, "reactiveExecute", HFN(this) {
      throw_if_closed("reactiveExecute");
@@ -283,7 +331,7 @@ index 23da58e..eb25451 100644
  
      auto query = args[0].asObject(rt);
  
-@@ -772,6 +869,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -772,6 +872,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
  
    js_object.setProperty(rt, "prepareStatement", HFN(this) {
      throw_if_closed("prepareStatement");
@@ -295,7 +343,7 @@ index 23da58e..eb25451 100644
  
      auto query = args[0].asString(rt).utf8(rt);
  #ifdef OP_SQLITE_USE_LIBSQL
-@@ -780,8 +882,12 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -780,8 +885,12 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      sqlite3_stmt *statement = opsqlite_prepare_statement(db, query);
  #endif
      auto preparedStatementHostObject =
@@ -310,7 +358,7 @@ index 23da58e..eb25451 100644
  
      return jsi::Object::createFromHostObject(rt, preparedStatementHostObject);
    }));
-@@ -830,12 +936,145 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -830,12 +939,145 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
    }));
  }
  
@@ -456,7 +504,7 @@ index 23da58e..eb25451 100644
  
    // Abort whatever is currently inside sqlite3_step so the drain below can
    // actually finish. Parity with the close and delete host functions, which
-@@ -850,6 +1089,9 @@ void OPDatabase::invalidate() {
+@@ -850,6 +1092,9 @@ void OPDatabase::invalidate() {
  
    // Drain in-flight thread pool work before closing the db handle.
    thread_pool->wait_finished();
@@ -466,7 +514,7 @@ index 23da58e..eb25451 100644
    release_hooks();
  
  #ifdef OP_SQLITE_USE_LIBSQL
-@@ -862,6 +1104,14 @@ void OPDatabase::invalidate() {
+@@ -862,6 +1107,14 @@ void OPDatabase::invalidate() {
  #endif
  }
  
@@ -483,7 +531,7 @@ index 23da58e..eb25451 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPDatabase.hpp b/cpp/OPDatabase.hpp
-index 9e387a6..158e577 100644
+index 9e387a6..b3095c2 100644
 --- a/cpp/OPDatabase.hpp
 +++ b/cpp/OPDatabase.hpp
 @@ -17,6 +17,10 @@
@@ -497,7 +545,7 @@ index 9e387a6..158e577 100644
  namespace opsqlite {
  
  namespace jsi = facebook::jsi;
-@@ -41,6 +45,8 @@ struct ReactiveQuery {
+@@ -41,15 +45,20 @@ struct ReactiveQuery {
    std::shared_ptr<jsi::Value> callback;
  };
  
@@ -506,18 +554,23 @@ index 9e387a6..158e577 100644
  class JSI_EXPORT OPDatabase
      : public jsi::NativeState,
        public std::enable_shared_from_this<OPDatabase> {
-@@ -49,7 +55,9 @@ public:
-   OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
-                std::string &base_path, std::string &db_name,
+ public:
+-  // Normal constructor shared between all backends
+-  OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
+-               std::string &base_path, std::string &db_name,
++  // Local opening and JSI binding are separate so a failed binding leaves
++  // the native caller holding the exact handle it must retire.
++  OPDatabase(std::string &base_path, std::string &db_name,
                 std::string &path, bool readOnly, bool failOnCreate,
 -               std::string &encryption_key);
 +               std::string &encryption_key,
 +               const std::shared_ptr<react::CallInvoker> &runtime_invoker,
 +               const std::shared_ptr<std::atomic<bool>> &runtime_alive);
++  void bindLocalFacade(jsi::Runtime &rt, jsi::Object &facade);
  
  #ifdef OP_SQLITE_USE_LIBSQL
    // Constructor for remoteOpen, purely for remote databases
-@@ -77,9 +85,16 @@ public:
+@@ -77,9 +86,16 @@ public:
    void on_commit();
    void on_rollback();
    void invalidate();
@@ -534,7 +587,7 @@ index 9e387a6..158e577 100644
    std::set<std::shared_ptr<ReactiveQuery>> pending_reactive_queries;
    void sync_update_hook_registration();
    void release_hooks();
-@@ -88,8 +103,8 @@ private:
+@@ -88,8 +104,8 @@ private:
    void flush_pending_reactive_queries(const std::shared_ptr<jsi::Value> &resolve);
  
    std::string base_path;
@@ -545,7 +598,7 @@ index 9e387a6..158e577 100644
    //
    // NOTE: these deliberately shadow the process-global opsqlite::invoker and
    // opsqlite::generation_alive inside every member function, which is what
-@@ -101,6 +116,24 @@ private:
+@@ -101,6 +117,24 @@ private:
    std::shared_ptr<react::CallInvoker> invoker = opsqlite::invoker;
    std::shared_ptr<std::atomic<bool>> alive = opsqlite::generation_alive;
    std::shared_ptr<ThreadPool> thread_pool;
@@ -570,7 +623,7 @@ index 9e387a6..158e577 100644
    std::string db_name;
    std::string delete_db_name;
    std::shared_ptr<jsi::Value> update_hook_callback;
-@@ -110,6 +143,10 @@ private:
+@@ -110,6 +144,10 @@ private:
    std::vector<PendingReactiveInvocation> pending_reactive_invocations;
    bool is_update_hook_registered = false;
    bool invalidated = false;
@@ -702,7 +755,7 @@ index 567364a..373e39b 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPSqlite.cpp b/cpp/OPSqlite.cpp
-index 7b914f7..5df30a4 100644
+index 7b914f7..20ac242 100644
 --- a/cpp/OPSqlite.cpp
 +++ b/cpp/OPSqlite.cpp
 @@ -1,4 +1,5 @@
@@ -719,27 +772,7 @@ index 7b914f7..5df30a4 100644
  #include <functional>
  #include <iostream>
  #include <string>
-@@ -43,6 +45,19 @@ void invalidate(const std::shared_ptr<std::atomic<bool>> &generation_alive) {
-   }
- }
- 
-+// Stock and native opt-in opens use the same JSI/connection publication.
-+static std::shared_ptr<OPDatabase>
-+publishLocalDatabase(jsi::Runtime &rt, jsi::Object &object, std::string &path,
-+                     std::string &name, bool readOnly, bool failOnCreate,
-+                     std::string &key,
-+                     const std::shared_ptr<react::CallInvoker> &invoker,
-+                     const std::shared_ptr<std::atomic<bool>> &alive) {
-+  auto db = std::make_shared<OPDatabase>(
-+      rt, object, path, name, path, readOnly, failOnCreate, key, invoker, alive);
-+  object.setNativeState(rt, db);
-+  return db;
-+}
-+
- std::shared_ptr<std::atomic<bool>>
- install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
-         const char *base_path, const char *sqlite_vec_path) {
-@@ -59,10 +74,13 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+@@ -59,10 +61,13 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
    auto local_generation_alive = std::make_shared<std::atomic<bool>>(true);
    opsqlite::generation_alive = local_generation_alive;
  
@@ -755,20 +788,21 @@ index 7b914f7..5df30a4 100644
      std::string location;
      std::string encryption_key;
      bool readOnly = false;
-@@ -96,9 +114,9 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+@@ -96,9 +101,10 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
      }
  
      jsi::Object js_db(rt);
 -    std::shared_ptr<OPDatabase> db = std::make_shared<OPDatabase>(
 -        rt, js_db, path, name, path, readOnly, failOnCreate, encryption_key);
 -    js_db.setNativeState(rt, db);
-+    publishLocalDatabase(rt, js_db, path, name, readOnly, failOnCreate,
-+                         encryption_key, installed_invoker,
-+                         local_generation_alive);
++    auto db = std::make_shared<OPDatabase>(path, name, path, readOnly,
++                                           failOnCreate, encryption_key,
++                                           installed_invoker, local_generation_alive);
++    db->bindLocalFacade(rt, js_db);
      return js_db;
    });
  
-@@ -246,3 +264,190 @@ void expoUpdatesWorkaround(const char *base_path) {
+@@ -246,3 +252,194 @@ void expoUpdatesWorkaround(const char *base_path) {
  }
  
  } // namespace opsqlite
@@ -929,21 +963,25 @@ index 7b914f7..5df30a4 100644
 +    if (closedWithoutPublication) closedWithoutPublication();
 +    throw std::runtime_error("Canonical database unavailable");
 +  }
-+  auto &rt = opening.runtime();
-+  auto facade = jsi::Object(rt);
-+  std::string name = "orot-secure.db";
-+  std::string folder = opening.folder();
-+  auto db = publishLocalDatabase(rt, facade, folder, name, false, true, key,
-+                                 opening.invoker(), opening.alive());
++  std::shared_ptr<OPDatabase> db;
 +  try {
++    auto &rt = opening.runtime();
++    auto facade = jsi::Object(rt);
++    std::string name = "orot-secure.db";
++    std::string folder = opening.folder();
++    db = std::make_shared<OPDatabase>(folder, name, folder, false, true, key,
++                                      opening.invoker(), opening.alive());
++    db->bindLocalFacade(rt, facade);
 +    if (!opening.current() || !protection()) {
 +      throw std::runtime_error("Canonical database retired");
 +    }
 +    auto pending = OrotCanonicalLocalOpenAccess::pending(opening, db, protection);
 +    return {std::move(facade), std::move(pending)};
 +  } catch (...) {
-+    if (OrotCanonicalLocalOpenAccess::retireUnpublished(db) && closedWithoutPublication)
-+      closedWithoutPublication();
++    // A constructor failure unwinds the SQLite setup handle before reaching
++    // here. A constructed owner must confirm strict close before reuse.
++    const bool retired = !db || OrotCanonicalLocalOpenAccess::retireUnpublished(db);
++    if (retired && closedWithoutPublication) closedWithoutPublication();
 +    throw;
 +  }
 +}
