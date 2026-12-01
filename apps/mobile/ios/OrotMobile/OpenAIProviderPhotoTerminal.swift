@@ -161,9 +161,8 @@ final class OpenAIProviderPhotoTerminal {
                 return true
             }
             source.queue.async {
-                if authorityCurrent() {
-                    prepared.perform()
-                }
+                // The prepared writer rechecks the owner before using the custody bytes.
+                prepared.perform()
                 DispatchQueue.main.async {
                     if shared.boundOriginal?.custody === custody {
                         shared.retireOriginal()

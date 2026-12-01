@@ -43,9 +43,9 @@ enum OwnedSentPhotoGroupComposition {
             let current: @Sendable () -> Bool = {
                 live() && now() < deadline && nativeCurrent() && now() < deadline
             }
-            guard current() else { prepared.retire(); return }
+            // Constructing the file owner opens no files. Copy borrowed pixels only inside the live lease.
             guard let files = try? ports.openFiles(), let sealed = try? files.stageOnWorker(
-                intent, sent: exact, orderedJPEGs: buffers.map { Data($0) }, prepared: prepared,
+                intent, sent: exact, borrowed: buffers, prepared: prepared,
                 now: ports.nowMillis,
                 ownsClaim: ports.ownsClaim,
             ), current()

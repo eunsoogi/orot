@@ -92,14 +92,14 @@ final class OwnedSentPhotoGroupWriter {
     func stageOnWorker(
         _ intent: Intent,
         sent: OwnedPhotoAcceptedSourceBinding.ByteIdentity,
-        orderedJPEGs: [Data],
+        borrowed: [UnsafeRawBufferPointer],
         prepared: OwnedSentPhotoWorkerLease,
         now: () -> Int64,
         ownsClaim: (Intent) -> Bool,
     ) throws -> SealedGroup {
         try prepared.use(exact: intent) { approved in
             try stageAuthorized(
-                intent, sent: sent, orderedJPEGs: orderedJPEGs, groupSeal: approved, now: now,
+                intent, sent: sent, orderedJPEGs: borrowed.map { Data($0) }, groupSeal: approved, now: now,
                 claimCommittedOnce: nil, currentlyOwns: { exact in
                     prepared.confirmsClaim(exact) { ownsClaim(exact) }
                 },
