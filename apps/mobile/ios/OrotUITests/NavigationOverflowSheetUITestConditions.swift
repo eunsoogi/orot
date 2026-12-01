@@ -76,9 +76,13 @@ extension NavigationPageActionUITestConditions {
         // Keyboard reflow can leave a stale accessibility node after the dock moves an action into More.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let directExists = direct.exists
-            if directExists, direct.isHittable { return true }
+            if directExists, direct.isHittable {
+                return true
+            }
             let overflowExists = overflow.exists
-            if overflowExists, overflow.isHittable { return true }
+            if overflowExists, overflow.isHittable {
+                return true
+            }
             // Capture the first miss inside the wait because a canceled runner may never reach teardown.
             if let lookupDiagnostics, !capturedLookupMiss {
                 capturedLookupMiss = true
