@@ -32,9 +32,9 @@ bool Fixture::verifyReopen(jsi::Runtime &runtime) {
     jsi::Object object(runtime);
     std::string name = "fixture.db";
     auto reopenedOwner =
-        std::make_shared<opsqlite::OPDatabase>(runtime, object, directory, name, directory, false,
-                                               true, key, fixtureInvoker, fixtureAlive);
-    object.setNativeState(runtime, reopenedOwner);
+        std::make_shared<opsqlite::OPDatabase>(directory, name, directory, false, true, key,
+                                               fixtureInvoker, fixtureAlive);
+    reopenedOwner->bindLocalFacade(runtime, object);
     sqlite3_stmt *stmt = nullptr;
     const int prepared =
         sqlite3_prepare_v2(Access::database(*reopenedOwner),
@@ -95,9 +95,9 @@ std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt) {
     state->raw = std::make_shared<jsi::Object>(rt);
     std::string name = "fixture.db";
     state->owner = std::make_shared<opsqlite::OPDatabase>(
-        rt, *state->raw, state->directory, name, state->directory, false, false, state->key,
-        state->fixtureInvoker, state->fixtureAlive);
-    state->raw->setNativeState(rt, state->owner);
+        state->directory, name, state->directory, false, false, state->key, state->fixtureInvoker,
+        state->fixtureAlive);
+    state->owner->bindLocalFacade(rt, *state->raw);
     require(state->raw->getNativeState<opsqlite::OPDatabase>(rt) == state->owner,
             "Actual OPDatabase NativeState required");
     auto *db = Access::database(*state->owner);
