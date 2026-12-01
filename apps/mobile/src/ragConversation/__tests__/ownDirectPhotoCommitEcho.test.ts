@@ -28,7 +28,13 @@ test.each(['native receipt', 'local retirement'] as const)(
         }),
     );
     const resolvePublish = jest.fn();
-    const pending = echo.publish(acknowledge, () => true).then(resolvePublish);
+    const pending = echo
+      .publish(
+        acknowledge,
+        () => true,
+        async () => true,
+      )
+      .then(resolvePublish);
     await received;
     expect(resolvePublish).not.toHaveBeenCalled();
     if (settle === 'native receipt') resume();

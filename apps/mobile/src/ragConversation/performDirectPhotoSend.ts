@@ -218,7 +218,12 @@ export async function performDirectPhotoSend(input: {
       setState(
         saved ? {} : { message: t('ragConversation.photo.imageReplyNotSaved') },
       );
-      if (saved) await terminal.publish(result.acknowledge, admitted);
+      // A deleted or replaced reply can no longer release the native echo,
+      // even though ordinary caption settlement already succeeded.
+      if (saved)
+        await terminal.publish(result.acknowledge, admitted, () =>
+          retain.confirmCommitted(admitted),
+        );
     } else {
       setState({
         images,

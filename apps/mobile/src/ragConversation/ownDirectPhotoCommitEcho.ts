@@ -33,6 +33,7 @@ export function ownDirectPhotoCommitEcho(
     async publish(
       acknowledge: (() => Promise<void>) | undefined,
       current: () => boolean,
+      confirmCommitted: () => Promise<boolean>,
     ) {
       if (!acknowledge || !stop || !witness) return;
       const owned = () =>
@@ -42,7 +43,13 @@ export function ownDirectPhotoCommitEcho(
         current() &&
         witness?.isForeground() === true;
       try {
-        if (owned() && (await witness.confirmAvailable()) && owned())
+        if (
+          owned() &&
+          (await witness.confirmAvailable()) &&
+          owned() &&
+          (await confirmCommitted()) &&
+          owned()
+        )
           await new Promise<void>(resolve => {
             releasePending = resolve;
             acknowledge().then(resolve, resolve);

@@ -79,7 +79,7 @@ export async function directPhotoComposerFixture({
     restoreSessionPage: jest.fn(),
     async writeDirectPhotoReply(...args) {
       await beforeWrite?.();
-      await storage.writeDirectPhotoReply(...args);
+      return storage.writeDirectPhotoReply(...args);
     },
     retention: createConversationSessionRetention({
       openStorage: async () => storage,

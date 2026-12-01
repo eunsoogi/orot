@@ -71,12 +71,30 @@ const complete = (id: string) =>
     photoTerminalReceipt: receipt,
   });
 
-async function mountPhotoWorkspace(beforeWrite?: () => Promise<void>) {
+async function mountPhotoWorkspace(
+  beforeWrite?: () => Promise<void>,
+  deleteAfterCommit = false,
+) {
   const f = await directPhotoComposerFixture({
     externalBridge: chatGPTPlanNativeBridge,
     beforeWrite,
   });
   const options = f.createOptions();
+  const write = options.writeDirectPhotoReply;
+  const mountedOptions = {
+    ...options,
+    writeDirectPhotoReply:
+      deleteAfterCommit && write
+        ? async (...args: Parameters<typeof write>) => {
+            const proof = await write(...args);
+            await f.database.execute(
+              'DELETE FROM conversation_direct_photo_replies WHERE id = ?',
+              [args[2].id],
+            );
+            return proof;
+          }
+        : write,
+  };
   let store!: ConversationSessions;
   function MountedScreen() {
     store = useConversationSessions();
@@ -89,7 +107,7 @@ async function mountPhotoWorkspace(beforeWrite?: () => Promise<void>) {
     );
   }
   const view = await render(
-    <ConversationSessionsProvider options={options}>
+    <ConversationSessionsProvider options={mountedOptions}>
       <MountedScreen />
     </ConversationSessionsProvider>,
   );
@@ -156,6 +174,21 @@ test('the real app listener echoes once for the current mounted photo reply only
     expect((await f.read())?.rows).toEqual([
       expect.objectContaining({ id, answer, directPhoto: true }),
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+test('the mounted listener denies its echo when the committed reply was deleted before readback', async () => {
+  const f = await mountPhotoWorkspace(undefined, true);
+  try {
+    const id = await sendPhoto();
+    await act(async () => complete(id));
+    expect(f.session()?.currentDisplayMessages).toContainEqual(
+      expect.objectContaining({ directPhotoTurnId: id, content: answer }),
+    );
+    expect((await f.read())?.rows).toEqual([]);
+    expect(native.acknowledgePhotoTerminal).not.toHaveBeenCalled();
   } finally {
     await f.close();
   }

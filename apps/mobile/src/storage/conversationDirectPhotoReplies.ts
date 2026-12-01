@@ -9,7 +9,7 @@ export type DirectPhotoReply = {
   readonly submittedAt?: string;
 };
 const photoId = /^photo-reply:[0-9a-f]{32}$/;
-const owned = `SELECT s.id FROM conversation_artifact_sessions s
+const owned = `SELECT s.id, s.generation FROM conversation_artifact_sessions s
  JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
  WHERE s.id = ? AND s.version = ? AND s.hidden = 0
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions m WHERE m.id = s.id)`;
@@ -90,7 +90,7 @@ export function createDirectPhotoReplyWriter(
     };
     assertCurrent();
     await ensure();
-    let saved = false;
+    let savedGeneration: number | undefined;
     try {
       await database.transaction(async tx => {
         assertCurrent();
@@ -113,11 +113,15 @@ export function createDirectPhotoReplyWriter(
         );
         if (inserted.rowsAffected !== 1) return;
         const remaining = await tx.execute(
-          `SELECT p.id FROM conversation_direct_photo_replies p
+          `SELECT p.id, o.generation FROM conversation_direct_photo_replies p
            JOIN (${owned}) o ON o.id = p.session_id WHERE p.id = ?`,
           [sessionId, version, id],
         );
-        if (!remaining.rows.length) {
+        const generation = remaining.rows[0]?.generation;
+        if (
+          typeof generation !== 'number' ||
+          !Number.isSafeInteger(generation)
+        ) {
           // Respect a deletion or Hide inside this same write; never display the reply.
           await tx.execute(
             'DELETE FROM conversation_direct_photo_replies WHERE id = ?',
@@ -130,14 +134,40 @@ export function createDirectPhotoReplyWriter(
         // revocation during that gap. There is no await between this check and publication.
         assertCurrent();
         tx.commit();
-        saved = true;
+        savedGeneration = generation;
       });
     } catch (error) {
       // A successful explicit commit cannot be undone by a wrapper settlement
       // fault. If native commit itself throws, nothing is retried or republished.
-      if (!saved) throw error;
+      if (savedGeneration === undefined) throw error;
     }
-    if (!saved) throw new Error('Conversation is unavailable.');
+    if (savedGeneration === undefined)
+      throw new Error('Conversation is unavailable.');
+    const committedGeneration = savedGeneration;
+    // A later native echo needs the exact committed row on this connection.
+    // This is an app-side readback, not a native media grant.
+    return async (stillCurrent: () => boolean) => {
+      if (!stillCurrent()) return false;
+      const { rows } = await database.execute(
+        `SELECT p.id FROM conversation_direct_photo_replies p
+         JOIN (${owned}) o ON o.id = p.session_id
+         WHERE o.generation = ? AND p.id = ? AND p.created_at = ? AND p.reply_text = ?
+         AND p.authored_caption IS ? AND p.submitted_at IS ?
+         AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = p.id)
+         AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id = p.id)`,
+        [
+          sessionId,
+          version,
+          committedGeneration,
+          id,
+          createdAt,
+          text,
+          caption,
+          submittedAt ?? null,
+        ],
+      );
+      return stillCurrent() && rows.length === 1 && rows[0]?.id === id;
+    };
   };
 }
 
