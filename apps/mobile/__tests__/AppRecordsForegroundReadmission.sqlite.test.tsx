@@ -57,6 +57,20 @@ jest.mock('../src/healthkit/foregroundWorkoutObservation', () => ({
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
+// Keep lazy-import wiring out of this Jest VM; the adapters delegate to the
+// stock SQLite readers and sync engine, with an explicit synthetic owner lease.
+jest.mock(
+  '../src/routes/recentSourceReader',
+  () => require('../test-support/appRecordsForegroundAdapters').recentSource,
+);
+jest.mock(
+  '../src/healthkit/autoSyncLocal',
+  () => require('../test-support/appRecordsForegroundAdapters').automaticSync,
+);
+jest.mock(
+  '../src/storage/useLegacyMemoryMaintenance',
+  () => require('../test-support/appRecordsForegroundAdapters').maintenance,
+);
 jest.mock('../src/routes/RecordsSnapshotSurface');
 jest.mock(
   'react-native-safe-area-context',
