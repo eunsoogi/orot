@@ -3,7 +3,7 @@ import XCTest
 /// Drive stock Settings against display-only catalog data with a synthetic Refresh failure.
 final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
     @MainActor
-    func testCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh() {
+    func testCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "settings-voice-catalog",
@@ -25,13 +25,14 @@ final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
         XCTAssertTrue(voiceTab.isHittable)
         voiceTab.tap()
 
-        let apple = UITestConditions.element(app, "voice-model-group-local")
-        let system = apple.descendants(matching: .any)["voice-model-apple-system-speech"]
-        let pcc = apple.descendants(matching: .any)["provider-option-0"]
+        // Query the controls directly. The layout-only Apple section need not be
+        // their ancestor in the native accessibility tree.
+        let system = UITestConditions.element(app, "voice-model-apple-system-speech")
+        let pcc = UITestConditions.element(app, "provider-option-0")
         let speech = UITestConditions.element(app, "voice-model-gpt-live-1.1")
         let tools = UITestConditions.element(app, "voice-tool-model-gpt-6-sol")
-        assertRow(system, in: app, scrollID: screenID, contains: ["Apple 시스템 음성"], excludes: ["apple-system-speech"])
-        assertRow(
+        try assertRow(system, in: app, scrollID: screenID, contains: ["Apple 시스템 음성"], excludes: ["apple-system-speech"])
+        try assertRow(
             pcc,
             in: app,
             scrollID: screenID,
@@ -39,13 +40,13 @@ final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
             excludes: ["apple-private-cloud-compute-default"],
         )
         XCTAssertFalse(pcc.isEnabled)
-        assertRow(speech, in: app, scrollID: screenID, contains: ["GPT-Live-1.1", "gpt-live-1.1"])
-        assertRow(tools, in: app, scrollID: screenID, contains: ["GPT-6 Sol", "gpt-6-sol"])
+        try assertRow(speech, in: app, scrollID: screenID, contains: ["GPT-Live-1.1", "gpt-live-1.1"])
+        try assertRow(tools, in: app, scrollID: screenID, contains: ["GPT-6 Sol", "gpt-6-sol"])
         XCTAssertFalse(speech.isEnabled)
         XCTAssertFalse(tools.isEnabled)
 
         let refresh = app.buttons["voice-model-refresh"]
-        guard FormUITestConditions.reveal(refresh, in: app, scrollID: screenID, towardTop: true) != nil else { return }
+        _ = try XCTUnwrap(FormUITestConditions.reveal(refresh, in: app, scrollID: screenID, towardTop: true))
         XCTAssertTrue(refresh.isHittable)
         XCTAssertTrue(refresh.isEnabled)
         XCTAssertEqual(refresh.label, "음성 모델 새로고침")
@@ -66,9 +67,10 @@ final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
         scrollID: String,
         contains: [String],
         excludes: [String] = [],
-    ) {
-        XCTAssertTrue(row.waitForAppearance())
-        guard FormUITestConditions.reveal(row, in: app, scrollID: scrollID, requireHittable: false) != nil else { return }
+    ) throws {
+        // Use the viewport's measured reveal before reading content, including for disabled rows.
+        _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: scrollID, requireHittable: false))
+        XCTAssertTrue(row.exists)
         // React Native can group the rendered copy into the row label or expose text descendants.
         let labels = [row.label] + row.staticTexts.allElementsBoundByIndex.map(\.label)
         for text in contains {
