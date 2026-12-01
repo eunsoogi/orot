@@ -12,7 +12,10 @@ import { t } from '../i18n';
 import { HealthSummaryCard } from '../ragConversation/HealthSummaryCard';
 import type { HealthSummaryResult } from '../ragConversation/healthSummary';
 import type { HistoricalBookmarkedHealthSummary } from '../storage/bookmarkedHistoricalHealthSummary';
-import { savedHistoricalReadAdmission } from '../generatedReports/savedReportNativeProtection';
+import {
+  savedHistoricalReadAdmission,
+  watchSavedReportNativeProtection,
+} from '../generatedReports/savedReportNativeProtection';
 import { generatedReportCopy } from '../generatedReports/text';
 import { openSavedGeneratedReportReferences } from './openSavedGeneratedReportReferences';
 
@@ -121,7 +124,23 @@ export function SavedGeneratedReportDetail({
           isCurrent,
         );
         if (strict) {
-          if (isCurrent()) onCurrentHealthSummary?.(isCurrent);
+          if (onCurrentHealthSummary && isCurrent()) {
+            // A warm DB can resolve the body while native data is locked.
+            // Confirm the maintenance lease independently of presentation.
+            const protection = watchSavedReportNativeProtection(
+              controller.signal,
+              () => {},
+            );
+            if (protection)
+              protection
+                .confirm()
+                .then(confirmed => {
+                  const canMaintain = () => isCurrent() && protection.current();
+                  if (confirmed && canMaintain())
+                    onCurrentHealthSummary(canMaintain);
+                })
+                .catch(() => {}); // A failed protection check admits no maintenance.
+          }
           return strict;
         }
         return storage.readBookmarkedHistoricalHealthSummary(

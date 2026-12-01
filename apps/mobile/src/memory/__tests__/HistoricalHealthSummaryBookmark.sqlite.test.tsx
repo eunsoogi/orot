@@ -52,7 +52,7 @@ async function bookmarked() {
   return { ...f, db, storage, pin, revise, read };
 }
 
-test.each(['current', 'historical', 'protected'] as const)(
+test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
   'the mounted Memory detail gates statement maintenance on %s Health Summary admission',
   async scenario => {
     const f = await bookmarked();
@@ -61,7 +61,11 @@ test.each(['current', 'historical', 'protected'] as const)(
     type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
     type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
     const listeners = new Set<(event: Event) => void>();
-    const verify = jest.fn().mockResolvedValue(scenario !== 'protected');
+    const hasCurrentReference =
+      scenario === 'current' || scenario === 'warm protected';
+    const verify = jest
+      .fn()
+      .mockResolvedValue(scenario === 'current' || scenario === 'historical');
     const resume = jest.mocked(resumeStatementMemoryAfterRead);
     resume.mockClear();
     jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -94,7 +98,7 @@ test.each(['current', 'historical', 'protected'] as const)(
         '2026-11-02T00:00:00.000Z',
         signal,
       );
-      if (scenario !== 'current') {
+      if (!hasCurrentReference) {
         await f.revise();
         expect(
           await f.storage.readSavedHealthSummaryReference(artifactId, current),
@@ -144,9 +148,7 @@ test.each(['current', 'historical', 'protected'] as const)(
         else expect(historicalNotice).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
         expect(resume).toHaveBeenCalledTimes(scenario === 'current' ? 1 : 0);
-        expect(verify).toHaveBeenCalledTimes(
-          scenario === 'historical' ? 2 : scenario === 'protected' ? 1 : 0,
-        );
+        expect(verify).toHaveBeenCalledTimes(scenario === 'historical' ? 2 : 1);
         await act(() =>
           listeners.forEach(listener =>
             listener({ kind: 'protectedData', available: false }),
