@@ -32,15 +32,12 @@ jest.mock('../src/storage/secureDatabase', () => ({
     database === mockDatabase,
   openLocalStorage: async () => mockRepository,
 }));
-jest.mock(
-  '@op-engineering/op-sqlite',
-  () => ({
-    IOS_LIBRARY_PATH: 'synthetic-library',
-    isSQLCipher: () => true,
-    open: jest.fn(),
-  }),
-  { virtual: true },
-);
+// The installed package is ESM; mock its normal resolved entry, not a virtual ID.
+jest.mock('@op-engineering/op-sqlite', () => ({
+  IOS_LIBRARY_PATH: 'synthetic-library',
+  isSQLCipher: () => true,
+  open: jest.fn(),
+}));
 jest.mock('../src/ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
