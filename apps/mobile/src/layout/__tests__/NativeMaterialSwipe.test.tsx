@@ -16,7 +16,6 @@ test('native dispatch stays with the owning callbacks and ignores disabled or in
       onPress: share,
     },
     {
-      caption: 'Delete',
       label: 'Delete recording',
       symbol: 'trash',
       tone: 'destructive' as const,
@@ -37,15 +36,22 @@ test('native dispatch stays with the owning callbacks and ignores disabled or in
   );
   const row = screen.getByTestId('row');
   expect(screen.getByText('Original row')).toBeTruthy();
-  expect(row.props.materialActions).toEqual(
-    actions.map(({ caption, label, symbol, tone, testID }) => ({
-      caption,
-      label,
-      symbol,
-      tone,
-      testID,
-    })),
-  );
+  expect(row.props.materialActions).toEqual([
+    {
+      caption: 'Share',
+      label: 'Share recording',
+      symbol: 'square.and.arrow.up',
+      tone: 'primary',
+      testID: 'share',
+    },
+    {
+      caption: '삭제',
+      label: 'Delete recording',
+      symbol: 'trash',
+      tone: 'destructive',
+      testID: 'delete',
+    },
+  ]);
   await fireEvent(row, 'materialSwipeReveal', {
     nativeEvent: { revealed: true },
   });
