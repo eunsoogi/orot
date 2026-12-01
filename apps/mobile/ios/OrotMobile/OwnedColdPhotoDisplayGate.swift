@@ -17,7 +17,9 @@ final class OwnedColdPhotoDisplayGate: Sendable {
 
     func retire(_ token: UUID) {
         state.update {
-            if $0?.token == token { $0 = nil }
+            if $0?.token == token {
+                $0 = nil
+            }
         }
     }
 

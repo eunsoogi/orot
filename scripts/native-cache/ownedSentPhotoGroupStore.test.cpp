@@ -10,17 +10,21 @@ using namespace orot::photo;
 namespace {
 
 const GroupIntent group{
-    "photo-reply:00000000000000000000000000000001", "synthetic-session",
-    std::string(64, 'a'), "00000000-0000-4000-8000-000000000001", 7, 4, 2000,
-    {"00000000-0000-4000-8000-000000000021", "00000000-0000-4000-8000-000000000020"}
-};
+    "photo-reply:00000000000000000000000000000001",
+    "synthetic-session",
+    std::string(64, 'a'),
+    "00000000-0000-4000-8000-000000000001",
+    7,
+    4,
+    2000,
+    {"00000000-0000-4000-8000-000000000021", "00000000-0000-4000-8000-000000000020"}};
 
 bool exec(sqlite3 *db, const char *sql) {
     return sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK;
 }
 
 class Database {
-public:
+  public:
     explicit Database(const std::filesystem::path &file) {
         assert(sqlite3_open(file.c_str(), &db) == SQLITE_OK);
         constexpr auto key = std::string_view("generated-group-fixture");
@@ -31,10 +35,14 @@ public:
     Database &operator=(const Database &) = delete;
 
     TransactionResult transaction(const Write &body) {
-        return withOwnedSentPhotoTransaction(owner, [&](const UseLockedHandle &visit) { visit(db, owner); },
-            [&] { return live; }, body, [&](const Finalize &finish) {
-                if (live) (void)finish();
-            }, [] { assert(false && "Unexpected uncertain test connection"); });
+        return withOwnedSentPhotoTransaction(
+            owner, [&](const UseLockedHandle &visit) { visit(db, owner); }, [&] { return live; },
+            body,
+            [&](const Finalize &finish) {
+                if (live)
+                    (void)finish();
+            },
+            [] { assert(false && "Unexpected uncertain test connection"); });
     }
 
     std::optional<GroupIntent> read(std::string_view reply, std::string_view enrollment) {
@@ -46,7 +54,8 @@ public:
 
     sqlite3 *db = nullptr;
     bool live = true;
-private:
+
+  private:
     Primary owner = std::make_shared<PrimaryEpoch>();
 };
 
@@ -112,10 +121,12 @@ void test(const std::filesystem::path &file, const char *mutation, bool cleanup 
         assert(reopened.read(group.reply, group.enrollment) == group);
         assert(!reopened.read(group.reply, std::string(64, 'b')));
         assert(!reopened.read("photo-reply:00000000000000000000000000000002", group.enrollment));
-        if (mutation) assert(exec(reopened.db, mutation));
-        else assert(reopened.transaction([&](sqlite3 *db) {
-            return GroupStore(db).retirePending(1002, group.enrollment);
-        }) == TransactionResult::committed);
+        if (mutation)
+            assert(exec(reopened.db, mutation));
+        else
+            assert(reopened.transaction([&](sqlite3 *db) {
+                return GroupStore(db).retirePending(1002, group.enrollment);
+            }) == TransactionResult::committed);
     }
     {
         Database reopened(file);
@@ -124,16 +135,20 @@ void test(const std::filesystem::path &file, const char *mutation, bool cleanup 
             for (auto file = group.files.rbegin(); file != group.files.rend(); ++file) {
                 assert(reopened.transaction([&](sqlite3 *db) {
                     const GroupStore store(db);
-                    return store.nextCleanup() == *file && store.confirmCleanup(*file) && store.finishCleanup(*file);
+                    return store.nextCleanup() == *file && store.confirmCleanup(*file) &&
+                           store.finishCleanup(*file);
                 }) == TransactionResult::committed);
             }
-            assert(reopened.transaction([](sqlite3 *db) { return !GroupStore(db).nextCleanup(); }) ==
-                   TransactionResult::committed);
+            assert(reopened.transaction([](sqlite3 *db) {
+                return !GroupStore(db).nextCleanup();
+            }) == TransactionResult::committed);
         }
         // The photo store must not backfill or rewrite caption-only replies.
         sqlite3_stmt *caption = nullptr;
-        assert(sqlite3_prepare_v2(reopened.db, "SELECT reply_text FROM conversation_direct_photo_replies "
-            "WHERE id='photo-reply:00000000000000000000000000000002'", -1, &caption, nullptr) == SQLITE_OK);
+        assert(sqlite3_prepare_v2(reopened.db,
+                                  "SELECT reply_text FROM conversation_direct_photo_replies "
+                                  "WHERE id='photo-reply:00000000000000000000000000000002'",
+                                  -1, &caption, nullptr) == SQLITE_OK);
         assert(sqlite3_step(caption) == SQLITE_ROW);
         assert(std::string_view(reinterpret_cast<const char *>(sqlite3_column_text(caption, 0))) ==
                "Earlier caption only");
@@ -146,10 +161,14 @@ void test(const std::filesystem::path &file, const char *mutation, bool cleanup 
 int main(int argc, char **argv) {
     assert(argc == 2);
     const auto folder = std::filesystem::path(argv[1]);
-    test(folder / "deleted.sqlite", "DELETE FROM conversation_direct_photo_replies WHERE "
-         "id='photo-reply:00000000000000000000000000000001'", true);
-    test(folder / "missing-member.sqlite", "DELETE FROM conversation_sent_photo_group_members WHERE position=1");
+    test(folder / "deleted.sqlite",
+         "DELETE FROM conversation_direct_photo_replies WHERE "
+         "id='photo-reply:00000000000000000000000000000001'",
+         true);
+    test(folder / "missing-member.sqlite",
+         "DELETE FROM conversation_sent_photo_group_members WHERE position=1");
     test(folder / "retired-session.sqlite", "UPDATE conversation_artifact_sessions SET version=8");
     test(folder / "revoked.sqlite", nullptr, true);
-    std::cout << "PASS: four generated SQLCipher photo groups reopened with exact order, denial and cleanup\n";
+    std::cout << "PASS: four generated SQLCipher photo groups reopened with exact order, denial "
+                 "and cleanup\n";
 }

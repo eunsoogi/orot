@@ -200,7 +200,9 @@ public final class OpenAIProviderModule: RCTEventEmitter {
     #if (DEBUG || OROT_TESTS) && targetEnvironment(simulator)
         var activeSimulatorFixtureClient: ChatGPTOAuthClient? {
             #if OROT_TESTS
-                if OwnedSentPhotoTransportFixture.requested { return OwnedSentPhotoTransportFixture.client }
+                if OwnedSentPhotoTransportFixture.requested {
+                    return OwnedSentPhotoTransportFixture.client
+                }
             #endif
             return fixtureLock.withLock { simulatorFixture?.client }
         }

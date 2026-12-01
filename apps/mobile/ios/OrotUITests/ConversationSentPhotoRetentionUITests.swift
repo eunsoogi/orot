@@ -22,7 +22,7 @@ import XCTest
             tap(app, "settings-provider-load-models")
             let option = app.descendants(matching: .any).matching(NSPredicate(
                 format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
-                "provider-option-", "Synthetic Photo", "GPT-6.2 Sol"
+                "provider-option-", "Synthetic Photo", "GPT-6.2 Sol",
             )).firstMatch
             XCTAssertTrue(option.waitForAppearance(), app.debugDescription)
             UITestConditions.scrollTo(option, in: node(app, "settings-provider-screen"))
@@ -108,7 +108,9 @@ import XCTest
         }
 
         private func restore(_ app: XCUIApplication, caption: String, colors: [Color], excluding foreign: String) throws {
-            if !node(app, "conversation-history-page").exists { try openOverview(app) }
+            if !node(app, "conversation-history-page").exists {
+                try openOverview(app)
+            }
             openHistory(app)
             let row = historyRow(app, caption: caption)
             XCTAssertTrue(row.waitForAppearance() && row.isHittable, app.debugDescription)
@@ -148,7 +150,9 @@ import XCTest
         }
 
         private func openHistory(_ app: XCUIApplication) {
-            if node(app, "conversation-history-page").exists { return }
+            if node(app, "conversation-history-page").exists {
+                return
+            }
             tap(app, "conversation-composer-history")
             NavigationUITestConditions.route(app, markers: ["conversation-history-page"])
         }
@@ -176,6 +180,7 @@ import XCTest
             case red = 0
             case blue = 2
 
+            @MainActor
             func matchesCenter(of image: XCUIElement) -> Bool {
                 guard image.exists, image.isHittable,
                       let source = image.screenshot().image.cgImage,
@@ -191,11 +196,12 @@ import XCTest
 
         /// The fixture supplies distinct center colors in pick order. Read the rendered pixels
         /// so reordered or substituted images fail even when the thumbnail count is correct.
+        @MainActor
         static func verifyRestoredPhotos(
             in app: XCUIApplication,
             caption: String,
             colors: [SyntheticPhotoColor],
-            reveal: (XCUIElement) throws -> Void
+            reveal: (XCUIElement) throws -> Void,
         ) throws {
             let committedCaption = app.staticTexts.matching(identifier: caption)
             XCTAssertTrue(committedCaption.firstMatch.waitForAppearance(), app.debugDescription)

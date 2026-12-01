@@ -96,7 +96,9 @@ enum ConversationPhotoMountedReviewOwner {
             }
         })
         presenter.present(alert, animated: true) { [weak alert, weak presenter] in
-            if alert?.presentingViewController !== presenter { finish(false) }
+            if alert?.presentingViewController !== presenter {
+                finish(false)
+            }
         }
     }
 

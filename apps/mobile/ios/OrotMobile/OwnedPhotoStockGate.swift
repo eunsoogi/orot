@@ -8,11 +8,26 @@ final class OwnedPhotoStockGate: @unchecked Sendable {
     private var blocked = false
     private var observers: [UUID: @Sendable () -> Void] = [:]
 
-    func capture() -> UUID { lock.withLock { epoch } }
-    func isCurrent(_ expected: UUID) -> Bool { lock.withLock { epoch == expected } }
-    func admitsEnrollment() -> Bool { lock.withLock { !blocked } }
-    func whileStable<T>(_ body: () -> T) -> T { lock.withLock(body) }
-    func enableEnrollment() { lock.withLock { blocked = false } }
+    func capture() -> UUID {
+        lock.withLock { epoch }
+    }
+
+    func isCurrent(_ expected: UUID) -> Bool {
+        lock.withLock { epoch == expected }
+    }
+
+    func admitsEnrollment() -> Bool {
+        lock.withLock { !blocked }
+    }
+
+    func whileStable<T>(_ body: () -> T) -> T {
+        lock.withLock(body)
+    }
+
+    func enableEnrollment() {
+        lock.withLock { blocked = false }
+    }
+
     /// Deny live and in-flight use before asking Keychain to settle. The
     /// result reports only durable tombstone success, independent of SQLite.
     func revokeEnrollment(persistTombstone: () -> Bool) -> Bool {
@@ -22,7 +37,10 @@ final class OwnedPhotoStockGate: @unchecked Sendable {
             return persistTombstone()
         }
     }
-    func invalidate() { lock.withLock { retire() } }
+
+    func invalidate() {
+        lock.withLock { retire() }
+    }
 
     func observe(_ expected: UUID, notify: @escaping @Sendable () -> Void) -> () -> Void {
         let key = UUID()
@@ -31,7 +49,9 @@ final class OwnedPhotoStockGate: @unchecked Sendable {
             observers[key] = notify
             return true
         }
-        if !registered { DispatchQueue.main.async(execute: notify) }
+        if !registered {
+            DispatchQueue.main.async(execute: notify)
+        }
         return { [weak self] in self?.lock.withLock { _ = self?.observers.removeValue(forKey: key) } }
     }
 
@@ -39,6 +59,8 @@ final class OwnedPhotoStockGate: @unchecked Sendable {
         epoch = UUID()
         let notify = observers
         observers.removeAll()
-        for callback in notify.values { DispatchQueue.main.async(execute: callback) }
+        for callback in notify.values {
+            DispatchQueue.main.async(execute: callback)
+        }
     }
 }

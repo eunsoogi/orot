@@ -58,7 +58,7 @@ struct ConversationPhotoLocalAdmissionHost {
         let activation = generation + "-conversation-model"
         guard let legacy = issuer.prepare(target: target, owner: owner) else { preconditionFailure() }
         let wrongPath = await issuer.consumeLocalOptIn(legacy, currentSendActivation: { activation },
-            persistLocalApproval: { _ in preconditionFailure("Wrong review kind") })
+                                                       persistLocalApproval: { _ in preconditionFailure("Wrong review kind") })
         precondition(wrongPath == nil)
         let unchangedLegacy = await issuer.consume(legacy, settledActivationID: activation)
         precondition(unchangedLegacy == nil)
@@ -66,23 +66,25 @@ struct ConversationPhotoLocalAdmissionHost {
             preconditionFailure()
         }
         let approved = await issuer.consumeLocalOptIn(local, currentSendActivation: { activation },
-            persistLocalApproval: { candidate in
-                precondition(candidate.primary == exact && candidate.activationID == activation)
-                writes += 1
-                if mode == .accountReplaced {
-                    selected = .init(providerID: "chatgpt-plan:replacement:gpt-6.2-sol", modelID: target.modelID,
-                                     authorityGeneration: generation, credentialEpoch: String(repeating: "b", count: 64))
-                }
-                if mode == .modelSelectionAdvanced {
-                    primary = .init(connection: exact.connection, runtime: exact.runtime,
-                                    protectionEpoch: exact.protectionEpoch, selectionEpoch: 2)
-                }
-                if mode == .revoked { reviewCurrent = false }
-                return .committed
-            })
+                                                      persistLocalApproval: { candidate in
+                                                          precondition(candidate.primary == exact && candidate.activationID == activation)
+                                                          writes += 1
+                                                          if mode == .accountReplaced {
+                                                              selected = .init(providerID: "chatgpt-plan:replacement:gpt-6.2-sol", modelID: target.modelID,
+                                                                               authorityGeneration: generation, credentialEpoch: String(repeating: "b", count: 64))
+                                                          }
+                                                          if mode == .modelSelectionAdvanced {
+                                                              primary = .init(connection: exact.connection, runtime: exact.runtime,
+                                                                              protectionEpoch: exact.protectionEpoch, selectionEpoch: 2)
+                                                          }
+                                                          if mode == .revoked {
+                                                              reviewCurrent = false
+                                                          }
+                                                          return .committed
+                                                      })
         precondition((approved != nil) == (mode == .current) && writes == 1)
         let replay = await issuer.consumeLocalOptIn(local, currentSendActivation: { activation },
-            persistLocalApproval: { _ in preconditionFailure("Replayed local review") })
+                                                    persistLocalApproval: { _ in preconditionFailure("Replayed local review") })
         precondition(replay == nil)
     }
 }

@@ -134,9 +134,7 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
 }
 } // namespace
 
-void OrotSetCanonicalStartupProtected(BOOL available) {
-    orot::startup::setProtected(available);
-}
+void OrotSetCanonicalStartupProtected(BOOL available) { orot::startup::setProtected(available); }
 
 // Linked by the native app. The pinned driver's own install method passes its
 // already-bound runtime holder. No registry lookup or foreign executor can

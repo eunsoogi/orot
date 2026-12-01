@@ -22,7 +22,10 @@ final class OwnedSentPhotoPrimaryDatabase: @unchecked Sendable {
             case .claim: .claim
             case .adopt: .adopt
             }
-            return database.mutate(action, receipt: Self.receipt(intent, enrollment: enrollment), now: now, current: current)
+            // The Objective-C bridge borrows the gate only for this synchronous write.
+            return withoutActuallyEscaping(current) { gate in
+                database.mutate(action, receipt: Self.receipt(intent, enrollment: enrollment), now: now, current: gate)
+            }
         }, ownsStaging: { [self] intent in
             database.ownsStaging(Self.receipt(intent, enrollment: enrollment))
         }, openFiles: {

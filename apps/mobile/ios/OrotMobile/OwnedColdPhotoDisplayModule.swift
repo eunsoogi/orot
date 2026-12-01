@@ -15,7 +15,9 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
     @MainActor private var loan: Loan?
     @MainActor private var opening: UUID?
     @MainActor private var retired = false
-    @MainActor var isPhotoRuntimeRetired: Bool { retired }
+    @MainActor var isPhotoRuntimeRetired: Bool {
+        retired
+    }
 
     @MainActor
     private final class Loan {
@@ -41,9 +43,17 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
         }
     }
 
-    override static func requiresMainQueueSetup() -> Bool { true }
-    override var methodQueue: DispatchQueue! { DispatchQueue.main }
-    override func supportedEvents() -> [String]! { [Self.retiredEvent] }
+    override static func requiresMainQueueSetup() -> Bool {
+        true
+    }
+
+    override var methodQueue: DispatchQueue! {
+        DispatchQueue.main
+    }
+
+    override func supportedEvents() -> [String]! {
+        [Self.retiredEvent]
+    }
 
     @MainActor
     func installCanonicalOwner(_ owner: OwnedSentPhotoCanonicalOwner, picker: MedicalDocumentImportModule) {
@@ -67,7 +77,7 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
         _ logicalGeneration: String, resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter _: RCTPromiseRejectBlock,
     ) {
-        Task { @MainActor in
+        Task { @MainActor [self] in
             if let stock = stockRuntime() {
                 stock.resumeCleanup()
                 await stock.installIfNeeded()
@@ -80,7 +90,9 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
             let attempt = UUID()
             opening = attempt
             defer {
-                if opening == attempt { opening = nil }
+                if opening == attempt {
+                    opening = nil
+                }
             }
             guard let display = await owner.openDisplay(logical), opening == attempt, mounted(),
                   !display.sessionID.isEmpty, display.sessionVersion >= 0, display.generation >= 0
@@ -132,7 +144,9 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
         var published = false
         defer {
             if !published {
-                if captured.reads[reply]?.id == id { captured.reads.removeValue(forKey: reply) }
+                if captured.reads[reply]?.id == id {
+                    captured.reads.removeValue(forKey: reply)
+                }
                 resolve(nil)
             }
         }
@@ -179,18 +193,24 @@ final class OwnedColdPhotoDisplayModule: RCTEventEmitter {
     @objc(closeOwnedColdPhotoDisplay:)
     func closeOwnedColdPhotoDisplay(_ rawToken: String) {
         MainActor.assumeIsolated {
-            if let token = UUID(uuidString: rawToken) { retireLoan(token: token) }
+            if let token = UUID(uuidString: rawToken) {
+                retireLoan(token: token)
+            }
         }
     }
 
     @MainActor
     private func retireLoan(token: UUID? = nil) {
-        if let token, loan?.token != token { return }
+        if let token, loan?.token != token {
+            return
+        }
         opening = nil
         guard let previous = loan else { return }
         loan = nil
         gate.retire(previous.token)
-        for read in previous.reads.values { read.task?.cancel() }
+        for read in previous.reads.values {
+            read.task?.cancel()
+        }
         previous.reads.removeAll()
         previous.stopObserving?()
         sendEvent(withName: Self.retiredEvent, body: previous.token.uuidString.lowercased())

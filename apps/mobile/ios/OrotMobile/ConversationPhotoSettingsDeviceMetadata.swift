@@ -147,7 +147,9 @@ struct ConversationPhotoSettingsDeviceMetadata: Sendable {
                       "version": 1, "status": "revoked", "generation": state.generation,
                   ])
             else { return false }
-            if state.status == "revoked" { return true }
+            if state.status == "revoked" {
+                return true
+            }
             guard access.update(item, [kSecValueData as String: bytes]) == errSecSuccess,
                   let readback = self.state(.retention)
             else { return false }

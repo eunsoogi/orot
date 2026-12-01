@@ -18,7 +18,8 @@ inline opsqlite::CanonicalWriteProtection canonicalWriteProtection() {
         [] { return protectionEpoch.load(); },
         [](uint64_t expected, const std::function<bool()> &commit) {
             std::unique_lock lock(protectionCommitMutex, std::try_to_lock);
-            return lock.owns_lock() && (expected & 1) && protectionEpoch.load() == expected && commit();
+            return lock.owns_lock() && (expected & 1) && protectionEpoch.load() == expected &&
+                   commit();
         },
     };
 }

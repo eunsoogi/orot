@@ -6,25 +6,31 @@ import UIKit
 @MainActor
 @objc(OwnedPhotoSettingsAnchor)
 final class OwnedPhotoSettingsAnchor: UIView {
-    private static weak var mounted: OwnedPhotoSettingsAnchor?
+    private weak static var mounted: OwnedPhotoSettingsAnchor?
     private nonisolated static let admission = Admission()
     private var issued: String?
     private var announced = false
     private var notices: [UUID: @MainActor () -> Void] = [:]
     @objc var routeToken: NSString? {
         didSet {
-            if routeToken != oldValue { detach() }
+            if routeToken != oldValue {
+                detach()
+            }
             setNeedsLayout()
         }
     }
+
     @objc var onAnchorReady: RCTDirectEventBlock? {
         didSet { notifyIfReady() }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { detach() }
-        else { setNeedsLayout() }
+        if window == nil {
+            detach()
+        } else {
+            setNeedsLayout()
+        }
     }
 
     override func layoutSubviews() {
@@ -57,7 +63,9 @@ final class OwnedPhotoSettingsAnchor: UIView {
     nonisolated static func retire(_ token: String) {
         admission.retire(token)
         Task { @MainActor in
-            if mounted?.issued == token { mounted?.detach() }
+            if mounted?.issued == token {
+                mounted?.detach()
+            }
         }
     }
 
@@ -76,18 +84,26 @@ final class OwnedPhotoSettingsAnchor: UIView {
     func presenter() -> UIViewController? {
         guard let root = currentWindow()?.rootViewController else { return nil }
         var target = root
-        while let presented = target.presentedViewController { target = presented }
+        while let presented = target.presentedViewController {
+            target = presented
+        }
         return target.viewIfLoaded?.window === window ? target : nil
     }
 
     private func detach() {
-        if let issued { Self.admission.retire(issued) }
+        if let issued {
+            Self.admission.retire(issued)
+        }
         issued = nil
         announced = false
-        if Self.mounted === self { Self.mounted = nil }
+        if Self.mounted === self {
+            Self.mounted = nil
+        }
         let callbacks = notices
         notices.removeAll()
-        for callback in callbacks.values { callback() }
+        for callback in callbacks.values {
+            callback()
+        }
     }
 
     private func notifyIfReady() {
@@ -104,8 +120,12 @@ final class OwnedPhotoSettingsAnchor: UIView {
               !bounds.isEmpty else { return nil }
         var ancestor: UIView? = self
         while let view = ancestor {
-            if view.isHidden || view.alpha == 0 { return nil }
-            if view === window { return window }
+            if view.isHidden || view.alpha == 0 {
+                return nil
+            }
+            if view === window {
+                return window
+            }
             ancestor = view.superview
         }
         return nil
@@ -114,7 +134,7 @@ final class OwnedPhotoSettingsAnchor: UIView {
     private final class Admission: @unchecked Sendable {
         private let lock = NSRecursiveLock()
         private var token: String?
-        // Route keys are random and never reissued in this process.
+        /// Route keys are random and never reissued in this process.
         private var retired = Set<String>()
 
         func access<T>(_ body: (String?) -> T) -> T {
@@ -132,7 +152,9 @@ final class OwnedPhotoSettingsAnchor: UIView {
         func retire(_ candidate: String) {
             lock.withLock {
                 retired.insert(candidate)
-                if token == candidate { token = nil }
+                if token == candidate {
+                    token = nil
+                }
             }
         }
     }
@@ -140,7 +162,10 @@ final class OwnedPhotoSettingsAnchor: UIView {
 
 @objc(OwnedPhotoSettingsAnchorManager)
 final class OwnedPhotoSettingsAnchorManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool { true }
+    override static func requiresMainQueueSetup() -> Bool {
+        true
+    }
+
     override func view() -> UIView! {
         MainActor.assumeIsolated { OwnedPhotoSettingsAnchor(frame: .zero) }
     }

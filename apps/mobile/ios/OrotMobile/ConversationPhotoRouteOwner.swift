@@ -107,7 +107,7 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
         return session
     }
 
-    // Token identity, rather than value equality, makes same-row replacement sticky.
+    /// Token identity, rather than value equality, makes same-row replacement sticky.
     func isCurrent(_ session: MountedSession) -> Bool {
         isolated { mountedSession?.epoch == session.epoch }
     }
@@ -125,7 +125,9 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
             sessionLoss[observer] = notify
             return true
         }
-        if !added { DispatchQueue.main.async(execute: notify) }
+        if !added {
+            DispatchQueue.main.async(execute: notify)
+        }
         return { [weak self] in
             self?.isolated { _ = self?.sessionLoss.removeValue(forKey: observer) }
         }
@@ -137,7 +139,9 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
         sessionLoss.removeAll()
         // Retirement is immediate under the lock. Observers can call back into
         // the route owner, so deliver after releasing the synchronous bridge.
-        for handler in pending.values { DispatchQueue.main.async(execute: handler) }
+        for handler in pending.values {
+            DispatchQueue.main.async(execute: handler)
+        }
     }
 
     /// Receipt consumers keep the exact weak UIKit probe captured at admission.

@@ -36,8 +36,8 @@ final class OwnedSentPhotoStockRuntime {
                 }
             }
         }), let picker = OrotCanonicalOwnedSentPhotoConnection.photoPicker(registry: registry) as? MedicalDocumentImportModule,
-            let metadata = ConversationPhotoSettingsDeviceMetadata.appTarget(),
-            let device = ConversationPhotoDeviceSeal.appTarget()
+        let metadata = ConversationPhotoSettingsDeviceMetadata.appTarget(),
+        let device = ConversationPhotoDeviceSeal.appTarget()
         else { return nil }
         self.canonical = canonical
         self.metadata = metadata
@@ -48,7 +48,9 @@ final class OwnedSentPhotoStockRuntime {
         self.picker = picker
     }
 
-    var isOpen: Bool { canonical.isOpen }
+    var isOpen: Bool {
+        canonical.isOpen
+    }
 
     private func currentSelection() -> Selection? {
         guard let selected = metadata.readSelected(),
@@ -115,7 +117,8 @@ final class OwnedSentPhotoStockRuntime {
             gate.isCurrent(epoch) && OwnedPhotoSettingsAnchor.isCurrentToken(token) && metadata.readSelected() == selection.selected
         }
         guard await Task.detached(operation: { [primary] in primary.installSchema(current: mayReview) }).value,
-              OwnedPhotoSettingsAnchor.current(token) === anchor, exactOwner() != nil else {
+              OwnedPhotoSettingsAnchor.current(token) === anchor, exactOwner() != nil
+        else {
             reviewing = false
             complete(false)
             return
@@ -138,10 +141,14 @@ final class OwnedSentPhotoStockRuntime {
             complete: { [weak self] approved in
                 guard let self else { complete(false); return }
                 reviewing = false
-                if approved { gate.enableEnrollment() }
+                if approved {
+                    gate.enableEnrollment()
+                }
                 Task { @MainActor in
-                    if approved { await installIfNeeded() }
-                    complete(approved && installedEpoch == gate.capture() && activeBinding(selection) != nil)
+                    if approved {
+                        await self.installIfNeeded()
+                    }
+                    complete(approved && self.installedEpoch == self.gate.capture() && self.activeBinding(selection) != nil)
                 }
             },
         )
@@ -163,7 +170,9 @@ final class OwnedSentPhotoStockRuntime {
         if await OwnedSentPhotoBootstrap.install(
             canonical: canonical, displayModule: display, pickerModule: picker, runtimeCurrent: current,
             mountedEnrollment: { [weak self] route in self?.mountedEnrollment(route: route, epoch: epoch) },
-        ) { installedEpoch = epoch }
+        ) {
+            installedEpoch = epoch
+        }
         resumeCleanup()
     }
 
@@ -201,11 +210,15 @@ final class OwnedSentPhotoStockRuntime {
         let stillRetired: @Sendable () -> Bool = { [gate, metadata] in
             gate.isCurrent(epoch) && (retired == nil || metadata.retiredRetentionGeneration() == retired)
         }
-        if let retired { _ = canonical.revokeEnrollment(generation: retired, current: stillRetired) }
+        if let retired {
+            _ = canonical.revokeEnrollment(generation: retired, current: stillRetired)
+        }
         Task.detached { [primary] in
             for _ in 0 ..< 24 {
                 let now = Int64(Date().timeIntervalSince1970 * 1000)
-                if !primary.cleanupNext(now: now, revokedEnrollment: retired, current: stillRetired) { return }
+                if !primary.cleanupNext(now: now, revokedEnrollment: retired, current: stillRetired) {
+                    return
+                }
             }
         }
     }

@@ -21,6 +21,7 @@ final class ConversationPhotoRouteMountView: UIView {
     @objc var durableSession: NSDictionary? {
         didSet { publishSessionHint() }
     }
+
     @objc var onDurableMount: RCTDirectEventBlock? {
         didSet { publishSessionHint() }
     }
@@ -85,19 +86,20 @@ final class ConversationPhotoRouteMountView: UIView {
 
     private func publishSessionHint() {
         guard let witness else { return }
-        let hint: ConversationPhotoRouteOwner.SessionHint?
-        if let data = durableSession, data.count == 2, let id = data["id"] as? String,
-           (1 ... 512).contains(id.utf8.count), !id.contains("\0"),
-           let version = data["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(),
-           (0 ... 9_007_199_254_740_991).contains(version.doubleValue),
-           Double(version.int64Value) == version.doubleValue
+        let hint: ConversationPhotoRouteOwner.SessionHint? = if let data = durableSession, data.count == 2, let id = data["id"] as? String,
+                                                                (1 ... 512).contains(id.utf8.count), !id.contains("\0"),
+                                                                let version = data["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(),
+                                                                (0 ... 9_007_199_254_740_991).contains(version.doubleValue),
+                                                                Double(version.int64Value) == version.doubleValue
         {
-            hint = .init(id: id, version: version.int64Value)
+            .init(id: id, version: version.int64Value)
         } else {
-            hint = nil
+            nil
         }
         ConversationPhotoRouteOwner.shared.updateAttachedSession(hint, attachment: witness)
-        if hint == nil { notified = nil }
+        if hint == nil {
+            notified = nil
+        }
         guard let hint, let event = onDurableMount, let logicalGeneration, currentWitness != nil,
               notified != hint else { return }
         notified = hint

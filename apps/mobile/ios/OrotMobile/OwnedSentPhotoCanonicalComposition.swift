@@ -64,10 +64,10 @@ enum OwnedSentPhotoCanonicalComposition {
                     let now = connection.nowMillis()
                     // Wall time identifies durable abandoned staging. The
                     // existing worker lease separately enforces monotonic time.
-                    guard now >= 0, now <= Int64.max - 30_000 else { return nil }
+                    guard now >= 0, now <= Int64.max - 30000 else { return nil }
                     let intent = Intent(
                         reply: identity.reply, sessionID: session.id, sessionVersion: session.version,
-                        generation: session.generation, writerEpoch: UUID(), expiresAtMs: now + 30_000,
+                        generation: session.generation, writerEpoch: UUID(), expiresAtMs: now + 30000,
                         files: (0 ..< count).map { _ in UUID() },
                     )
                     guard intent.valid, connection.mutate(.reserve, intent, now, ownerCurrent),

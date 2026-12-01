@@ -4,8 +4,12 @@ extension OwnedColdPhotoDisplayModule {
     @MainActor
     func stockRuntime() -> OwnedSentPhotoStockRuntime? {
         guard !isPhotoRuntimeRetired else { return nil }
-        if let stockPhotoRuntime, stockPhotoRuntime.isOpen { return stockPhotoRuntime }
-        if let stockPhotoRuntime { stockPhotoRuntime.invalidate() }
+        if let stockPhotoRuntime, stockPhotoRuntime.isOpen {
+            return stockPhotoRuntime
+        }
+        if let stockPhotoRuntime {
+            stockPhotoRuntime.invalidate()
+        }
         stockPhotoRuntime = nil
         guard let moduleRegistry else { return nil }
         let runtime = OwnedSentPhotoStockRuntime(registry: moduleRegistry, display: self, gate: stockPhotoGate)
@@ -17,7 +21,7 @@ extension OwnedColdPhotoDisplayModule {
     func photoRetentionSettingsState(
         _ token: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock,
     ) {
-        Task { @MainActor in resolve(await stockRuntime()?.settingsState(token: token) ?? "unavailable") }
+        Task { @MainActor in await resolve(stockRuntime()?.settingsState(token: token) ?? "unavailable") }
     }
 
     @objc(confirmPhotoRetentionSettings:resolver:rejecter:)

@@ -94,7 +94,8 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
         fileprivate var stopObserving: (() -> Void)?
 
         fileprivate init(target: Target, primary: Primary, current: @escaping @MainActor () -> Bool,
-                         begun: UInt64, kind: ReviewKind) {
+                         begun: UInt64, kind: ReviewKind)
+        {
             self.target = target
             self.primary = primary
             self.current = current
@@ -209,9 +210,9 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
             }
         }
         guard let settled = ports.currentPrimary(), settled.sameProtectedOwner(as: prepared.primary),
-              (kind == .modelSelection
-                  ? settled.selectionEpoch > prepared.primary.selectionEpoch
-                  : settled == prepared.primary),
+              kind == .modelSelection
+              ? settled.selectionEpoch > prepared.primary.selectionEpoch
+              : settled == prepared.primary,
               current(prepared, settled), let settledActivationID = await activation(),
               current(prepared, settled)
         else { return nil }
