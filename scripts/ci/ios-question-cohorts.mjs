@@ -35,6 +35,7 @@ export const questionCohorts = {
       'ConversationComposerDockUITests/testFailureKeepsComposerReachable',
       'ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
       'ConversationHealthSummaryUITests/testSyntheticSummaryCardSourceRetryAndVoiceOver',
+      'ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType',
       'ConversationVisitPreparationUITests/testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard',
     ],
   },
