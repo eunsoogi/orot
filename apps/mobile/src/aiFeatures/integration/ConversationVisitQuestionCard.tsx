@@ -26,6 +26,7 @@ export function ConversationVisitQuestionCard({
   onOpenSource,
   theme,
   onRegenerate,
+  regenerating,
   presentation,
   canInteract,
 }: {
@@ -40,6 +41,7 @@ export function ConversationVisitQuestionCard({
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly theme: NextVisitQuestionsTheme;
   readonly onRegenerate: () => void;
+  readonly regenerating?: boolean;
   readonly presentation?: 'overview-widget';
   readonly canInteract?: () => boolean;
 }) {
@@ -160,6 +162,7 @@ export function ConversationVisitQuestionCard({
       <AppButton
         title={t('visitQuestions.conversation.actions.regenerate')}
         disabled={saving}
+        busy={regenerating}
         variant="text"
         size="compact"
         onPress={() => {

@@ -35,6 +35,7 @@ type Props = SummarySourceNavigation & {
   readonly canAct?: () => boolean;
   readonly create: () => void;
   readonly disabled: boolean;
+  readonly actionBusy?: boolean;
   readonly visibleOwner?: {
     readonly store: object;
     readonly mountedSession: number;
@@ -47,6 +48,7 @@ function Card({
   canAct = current,
   create,
   disabled,
+  actionBusy,
   onOpenSource,
   onLinkError,
   visibleOwner,
@@ -88,6 +90,7 @@ function Card({
       intent="health-summary"
       onCreate={create}
       disabled={disabled}
+      actionBusy={actionBusy}
       state={{
         status: 'settled',
         artifact: {

@@ -19,7 +19,13 @@ export function OverviewPossibilityArtifact({
   artifact,
   onOpenCitation,
 }: {
-  readonly artifact: ReturnType<typeof useOverviewPossibilityArtifact>;
+  readonly artifact: ReturnType<
+    typeof useOverviewPossibilityArtifact
+  > extends infer Artifact
+    ? Artifact extends { actionBusy: boolean }
+      ? Omit<Artifact, 'actionBusy'> & { readonly actionBusy?: boolean }
+      : never
+    : never;
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
   >['onOpenCitation'];
@@ -51,6 +57,7 @@ export function OverviewPossibilityArtifact({
         testID="overview-create-possibility"
         onPress={artifact.create}
         disabled={!artifact.canCreate}
+        busy={artifact.state === 'loading' || artifact.actionBusy}
         variant="secondary"
       />
     </View>
