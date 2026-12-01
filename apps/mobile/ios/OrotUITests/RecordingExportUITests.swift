@@ -76,11 +76,12 @@ final class RecordingExportUITests: OrotFailFastTestCase {
         // The audio path never consumes the synthetic cancellation hook.
         captureDismissalGeometry(app, "before-audio-dismissal-touch", frame: resizedFrame, point: resizedPoint,
                                  snapshot: resizedSnapshot, applicationFrame: resizedApplicationFrame)
+        let touchStartedAtMs = Date().timeIntervalSince1970 * 1000
         app.coordinate(withNormalizedOffset: .zero).withOffset(resizedPoint).tap()
         captureDismissalGeometry(app, "after-audio-dismissal-touch", frame: resizedFrame, point: resizedPoint)
         XCTAssertFalse(element(app, "recording-detail").exists, "Dismissing the native share must not select its obscured recording row")
         value(app, "recording-export-status", "내보내기를 취소했어요.")
-        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session)
+        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session, touchStartedAtMs: touchStartedAtMs)
         let result = try json(element(app, "recording-export-result"))
         XCTAssertEqual(result["residueCount"] as? Int, 0)
         XCTAssertEqual(result["sourceUnchanged"] as? Bool, true)

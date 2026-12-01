@@ -61,14 +61,16 @@ export function observedPlaybackService(
     },
     async seekPlayback(recordingId, seekID, positionMs, owner) {
       if (!native.seekPlayback) return false;
+      const generation = observation.generation;
       const accepted = await native.seekPlayback(
         recordingId,
         seekID,
         positionMs,
         owner,
       );
-      // Record the native result while leaving clock events authoritative for the UI.
-      update({ seek: { recordingId, positionMs, accepted } });
+      // A late native receipt must not supply seek evidence for a new play of the same recording.
+      if (generation === observation.generation)
+        update({ seek: { recordingId, positionMs, accepted } });
       return accepted;
     },
     async playRange(recordingId, startMs, endMs) {

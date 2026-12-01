@@ -160,8 +160,9 @@ enum RecordingFixtureUITestConditions {
         let point = try ExportDismissalGeometryRegression.observe(marker) { snapshot, now in
             try ExportDismissalGeometry.point(snapshot: snapshot, session: session, applicationFrame: app.frame, nowMs: now)
         }
+        let touchStartedAtMs = Date().timeIntervalSince1970 * 1000
         app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
-        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session)
+        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session, touchStartedAtMs: touchStartedAtMs)
     }
 
     /// Start only the stock analysis action, whether the route exposes it directly or in its shared menu.

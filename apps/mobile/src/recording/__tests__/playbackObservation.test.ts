@@ -4,10 +4,11 @@ import {
 } from '../../../e2e/transcription/playbackObservation';
 import type {
   RecordingPlaybackRange,
+  RecordingPlaybackService,
   RecordingPlaybackState,
 } from '../recordingTypes';
 
-function fixture() {
+function fixture(seekPlayback?: RecordingPlaybackService['seekPlayback']) {
   let event: ((state: RecordingPlaybackState) => void) | undefined;
   let complete: (value: RecordingPlaybackRange) => void = () => {};
   const completions: Array<(value: RecordingPlaybackRange) => void> = [];
@@ -15,6 +16,7 @@ function fixture() {
   let latest: PlaybackObservation | undefined;
   const service = observedPlaybackService(
     {
+      seekPlayback,
       subscribePlayback(listener) {
         event = listener;
         return () => {
@@ -171,4 +173,35 @@ test('a superseded generation cannot settle or fail the active observation', asy
   });
   await active;
   expect(value.latest()).toMatchObject({ generation: 2, phase: 'stopped' });
+});
+
+test('a seek response from a previous play of the same recording cannot become current proof', async () => {
+  let finishSeek: (accepted: boolean) => void = () => {};
+  const value = fixture(
+    async () =>
+      new Promise(resolve => {
+        finishSeek = resolve;
+      }),
+  );
+  const previous = value.service.playRange('saved', 0, 2585);
+  const seek = value.service.seekPlayback?.('saved', 'previous-token', 1200);
+  const active = value.service.playRange('saved', 0, 2585);
+  value.event(250);
+
+  finishSeek(true);
+  await expect(seek).resolves.toBe(true);
+  expect(value.latest()).toMatchObject({ generation: 2, positionMs: 250 });
+  expect(value.latest()?.seek).toBeUndefined();
+
+  const stopped = {
+    startMs: 0,
+    endMs: 2585,
+    actualStartMs: 0,
+    actualEndMs: 250,
+    completion: 'stopped',
+  } as const;
+  value.completeGeneration(0, stopped);
+  await expect(previous).rejects.toThrow('Playback observation was superseded');
+  value.complete(stopped);
+  await expect(active).resolves.toEqual(stopped);
 });

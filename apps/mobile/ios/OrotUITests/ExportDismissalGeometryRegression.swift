@@ -29,9 +29,9 @@ enum ExportDismissalGeometryRegression {
     }
 
     @MainActor
-    static func waitForDismissal(_ marker: XCUIElement, session: ExportDismissalGeometry.Session) throws {
+    static func waitForDismissal(_ marker: XCUIElement, session: ExportDismissalGeometry.Session, touchStartedAtMs: Double) throws {
         let _: Bool = try observe(marker) { snapshot, now in
-            try ExportDismissalGeometry.isDismissed(snapshot: snapshot, session: session, nowMs: now) ? true : nil
+            try ExportDismissalGeometry.isDismissed(snapshot: snapshot, session: session, touchStartedAtMs: touchStartedAtMs, nowMs: now) ? true : nil
         }
     }
 
@@ -75,9 +75,11 @@ enum ExportDismissalGeometryRegression {
         let baseline = try snapshot(sheet: small)
         let session = try ExportDismissalGeometry.session(snapshot: baseline, nowMs: 10000)
         XCTAssertEqual(try ExportDismissalGeometry.controller(snapshot: baseline, session: session, applicationFrame: window, nowMs: 10000), "activity-1")
-        XCTAssertFalse(try ExportDismissalGeometry.isDismissed(snapshot: baseline, session: session, nowMs: 10000))
+        XCTAssertFalse(try ExportDismissalGeometry.isDismissed(snapshot: baseline, session: session, touchStartedAtMs: 9799, nowMs: 10000))
         let dismissed = try snapshot(sheet: small, count: 0)
-        XCTAssertTrue(try ExportDismissalGeometry.isDismissed(snapshot: dismissed, session: session, nowMs: 10000))
+        XCTAssertFalse(try ExportDismissalGeometry.isDismissed(snapshot: dismissed, session: session, touchStartedAtMs: 9800, nowMs: 10000))
+        let afterTouch = try snapshot(sheet: small, atMs: 9900, count: 0)
+        XCTAssertTrue(try ExportDismissalGeometry.isDismissed(snapshot: afterTouch, session: session, touchStartedAtMs: 9800, nowMs: 10000))
         XCTAssertThrowsError(try ExportDismissalGeometry.controller(snapshot: dismissed, session: session, applicationFrame: window, nowMs: 10000))
         for sheet in [small, expanded] {
             let text = try snapshot(sheet: sheet)

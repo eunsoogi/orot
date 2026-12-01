@@ -91,8 +91,10 @@ enum ExportDismissalGeometry {
         try current(snapshot: text, session: session, applicationFrame: applicationFrame, nowMs: nowMs).presentedViewInWindow.value
     }
 
-    static func isDismissed(snapshot text: String, session: Session, nowMs: Double) throws -> Bool {
-        try boundSnapshot(text, session: session, nowMs: nowMs).presentations.isEmpty
+    static func isDismissed(snapshot text: String, session: Session, touchStartedAtMs: Double, nowMs: Double) throws -> Bool {
+        let snapshot = try boundSnapshot(text, session: session, nowMs: nowMs)
+        // A fresh empty sample taken before the touch cannot establish dismissal.
+        return snapshot.atMs > touchStartedAtMs && snapshot.presentations.isEmpty
     }
 
     private static func boundSnapshot(_ text: String, session: Session, nowMs: Double) throws -> Snapshot {
