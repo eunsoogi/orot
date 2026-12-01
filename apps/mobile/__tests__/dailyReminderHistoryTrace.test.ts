@@ -62,6 +62,15 @@ test.each(['before', 'after'] as const)(
     expect(after.historyRead!.order).toBeLessThan(after.send!.order);
     expect(after.send!.order).toBeLessThan(after.visit!.settled!.order);
     expect(after).toMatchObject({ sends: 1, matchingSends: 1 });
+    expect(after.previousVisitStart?.at).toBeLessThan(tappedAt);
+    now = 23;
+    trace.beginVisit('other-visit');
+    expect(current()).toBe(after);
+    const settleSecondPostTapRead = trace.beginVisit('visit')!;
+    now = 24;
+    settleSecondPostTapRead();
+    expect(current().previousVisitStart).toEqual(after.visit?.start);
+    expect(current().previousVisitStart!.at).toBeGreaterThanOrEqual(tappedAt);
     trace.send(true);
     trace.send(true);
     expect(current()).toMatchObject({

@@ -26,6 +26,7 @@ enum DailyReminderHistoryRetryObservation {
         let visitOwner: String
         let historyOwner: HistoryOwner
         let visit: VisitRead?
+        let previousVisitStart: Stamp?
         let historyRead: Stamp?
         let historyFailure: Stamp?
         let retryRelease: Stamp?
@@ -142,7 +143,8 @@ enum DailyReminderHistoryRetryObservation {
         }
         let phase = visitPhase(dispatch, tappedAt: tappedAt)
         let phaseReceipt = XCTAttachment(string: "Banner tap epoch milliseconds: \(tappedAt)\n\(marker.label)")
-        phaseReceipt.name = "daily-reminder-dispatch-visit-\(phase.rawValue)"
+        let restarted = dispatch.previousVisitStart.map { $0.at >= tappedAt } == true
+        phaseReceipt.name = "daily-reminder-dispatch-visit-\(phase.rawValue)-\(restarted ? "restarted" : "no-restart-observed")"
         phaseReceipt.lifetime = .keepAlways
         testCase.add(phaseReceipt)
         let visitSettled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

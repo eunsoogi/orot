@@ -11,6 +11,7 @@ export type DailyReminderHistoryTrace = {
   visitOwner: string;
   historyOwner: { id: string; version: number };
   visit?: VisitRead;
+  previousVisitStart?: Stamp;
   historyRead?: Stamp;
   historyFailure?: Stamp;
   retryRelease?: Stamp;
@@ -61,7 +62,12 @@ export function createDailyReminderHistoryTrace(
     beginVisit(owner: string) {
       if (owner !== snapshot.visitOwner) return undefined;
       const start = stamp();
-      publish({ visit: { owner, start } });
+      // The last two starts distinguish one post-banner read from a restart
+      // without keeping an unbounded log or including another appointment.
+      publish({
+        visit: { owner, start },
+        previousVisitStart: snapshot.visit?.start,
+      });
       return () => {
         if (snapshot.visit?.start === start && !snapshot.visit.settled)
           publish({ visit: { owner, start, settled: stamp() } });

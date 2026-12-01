@@ -96,7 +96,8 @@ The synthetic sender returns before any model or report generator runs. Save the
 pre-delivery observation and the sender observation, which names the current Visit
 Questions read phase. A saved Visit Questions read qualifies only when it starts at
 or after the banner tap and its own settlement is observed for the same synthetic
-appointment. A pre-tap result or a carried pending read that settles after the tap
+appointment. The sender receipt identifies whether a second matching read had
+already started after the tap. A pre-tap result or a carried pending read that settles after the tap
 cannot satisfy that check. Compare the Retry release, successful History read, and
 sender sequence from the same protected Conversation. These observations do not
 reproduce the device's repeated card rendering.
