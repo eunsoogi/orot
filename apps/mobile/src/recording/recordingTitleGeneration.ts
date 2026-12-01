@@ -1,3 +1,4 @@
+import { commitRecordingTitle } from './recordingTitleCommit';
 import { TranscriptEvidenceSegmentSchema } from '@orot/domain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type {
@@ -219,20 +220,18 @@ export function createRecordingTitleGeneration({
           if (used) return false;
           used = true;
           try {
-            if (!(await confirm())) return false;
-            return await repo.transaction(async (writer, sql) => {
-              const candidate = await snapshot(writer, sql, id, current);
-              if (
-                !candidate ||
-                JSON.stringify(candidate) !== exact ||
-                !(await confirm())
-              )
-                return false;
-              await writer.put('source_record', { ...candidate.source, title });
-              if (!(await confirm()))
-                throw new Error('The recording title owner was retired.');
-              return true;
-            });
+            return await commitRecordingTitle(
+              repo,
+              id,
+              title,
+              confirm,
+              async (writer, sql) => {
+                const candidate = await snapshot(writer, sql, id, current);
+                return candidate && JSON.stringify(candidate) === exact
+                  ? candidate.source
+                  : undefined;
+              },
+            );
           } catch {
             return false;
           } finally {
