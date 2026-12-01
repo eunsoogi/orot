@@ -48,6 +48,9 @@ export function freshSecureDatabaseOpenFixture(failPostOpen = false) {
     readKeychain: jest.MockedFunction<
       typeof import('react-native-keychain').getGenericPassword
     >;
+    writeKeychain: jest.MockedFunction<
+      typeof import('react-native-keychain').setGenericPassword
+    >;
     open: jest.MockedFunction<typeof import('@op-engineering/op-sqlite').open>;
     openNative: jest.MockedFunction<
       typeof import('@op-engineering/op-sqlite').openAppCanonicalDatabase
@@ -69,6 +72,9 @@ export function freshSecureDatabaseOpenFixture(failPostOpen = false) {
       ),
       readKeychain: jest.mocked(
         require('react-native-keychain').getGenericPassword,
+      ),
+      writeKeychain: jest.mocked(
+        require('react-native-keychain').setGenericPassword,
       ),
       open: jest.mocked(driver.open),
       openNative: jest.mocked(driver.openAppCanonicalDatabase),

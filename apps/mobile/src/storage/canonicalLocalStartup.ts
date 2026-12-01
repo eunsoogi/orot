@@ -1,6 +1,7 @@
 import { openAppCanonicalDatabase, type DB } from '@op-engineering/op-sqlite';
 import {
   type DatabaseFileState,
+  type SecureKeyStore,
   ExistingDatabaseFileMissingError,
   initializeOpenedEncryptedStorage,
   PartialDatabaseFileSetError,
@@ -21,19 +22,26 @@ export interface PendingCanonicalLocalStartup {
   releaseAfterClose(): boolean;
 }
 
-/** The absent/partial-file path retains the ordinary Backup error model.
- * Once native open is attempted, a failed handle cannot fall back to open(). */
+/** Preserve Backup recovery before requesting first-run creation. The device
+ * pending marker and key are independently verified by the native factory. */
 export async function readCanonicalStartupPath(
   fileState: () => Promise<DatabaseFileState>,
+  prepareFirstInstallKey: (state: DatabaseFileState) => Promise<unknown>,
 ) {
   const state = await fileState();
-  if (state !== 'present') return { state, pending: undefined };
+  if (state === 'partial') return { state, pending: undefined };
+  if (state === 'missing') await prepareFirstInstallKey(state);
   try {
-    return { state, pending: await openAppCanonicalDatabase?.() };
+    const pending =
+      state === 'missing'
+        ? await openAppCanonicalDatabase?.('first-install')
+        : await openAppCanonicalDatabase?.();
+    return { state, pending };
   } catch (error) {
     const current = await fileState();
     if (current === 'partial') throw new PartialDatabaseFileSetError();
-    if (current === 'missing') throw new ExistingDatabaseFileMissingError();
+    if (state === 'present' && current === 'missing')
+      throw new ExistingDatabaseFileMissingError();
     throw error;
   }
 }
@@ -44,12 +52,27 @@ export async function finishCanonicalLocalStartup(
   pending: PendingCanonicalLocalStartup,
   database: DB,
   repositoryCurrent: () => boolean,
+  marker: Required<
+    Pick<
+      SecureKeyStore,
+      'getDatabaseInitializationState' | 'setDatabaseInitializationState'
+    >
+  >,
 ) {
   const current = () => pending.isCurrent();
-  // This existing-file factory only admits a natively verified ready key.
   const records = await initializeOpenedEncryptedStorage(
     database,
-    async () => {},
+    async () => {
+      // Commit the device's interrupted first-run marker after migrations, never before them.
+      if ((await marker.getDatabaseInitializationState()) !== 'pending') return;
+      if (!current())
+        throw new Error('The native canonical database owner retired.');
+      await marker.setDatabaseInitializationState('ready');
+      if ((await marker.getDatabaseInitializationState()) !== 'ready')
+        throw new Error(
+          'The database initialization state could not be verified.',
+        );
+    },
     current,
   );
   const repository = await completeCanonicalLocalStorageSetup(

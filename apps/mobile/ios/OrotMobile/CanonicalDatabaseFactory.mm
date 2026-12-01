@@ -1,7 +1,7 @@
 #define __STDC_WANT_LIB_EXT1__ 1
 #import "CanonicalDatabaseFactory.h"
-#import <LocalAuthentication/LocalAuthentication.h>
-#import <Security/Security.h>
+#include "CanonicalStartupCredentials.h"
+#include "CanonicalStartupFile.h"
 // The app links the pinned SQLCipher pod. Its private declaration uses the pod build flag.
 #ifndef OP_SQLITE_USE_SQLCIPHER
 #define OP_SQLITE_USE_SQLCIPHER 1
@@ -17,65 +17,6 @@ namespace {
 // Main actor lifecycle writes this word. A lock or scene loss permanently
 // invalidates the receipt held by an in-flight credential or open operation.
 std::atomic<uint64_t> protectionEpoch{0};
-
-struct KeychainItem {
-    OSStatus status;
-    NSDictionary *attributes;
-};
-
-KeychainItem readItem(NSString *service, NSString *account) {
-    LAContext *context = [[LAContext alloc] init];
-    context.interactionNotAllowed = YES;
-    NSDictionary *query = @{
-        (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService : service,
-        (__bridge id)kSecAttrAccount : account,
-        (__bridge id)kSecAttrSynchronizable : @NO,
-        (__bridge id)kSecReturnAttributes : @YES,
-        (__bridge id)kSecReturnData : @YES,
-        (__bridge id)kSecUseAuthenticationContext : context,
-        (__bridge id)kSecMatchLimit : (__bridge id)kSecMatchLimitOne,
-    };
-    CFTypeRef raw = nullptr;
-    OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &raw);
-    id value = CFBridgingRelease(raw);
-    if (status != errSecSuccess)
-        return {status, nil};
-    if (![value isKindOfClass:NSDictionary.class] ||
-        ![value[(__bridge id)kSecAttrAccount] isEqual:account] ||
-        ![value[(__bridge id)kSecAttrService] isEqual:service])
-        return {errSecDecode, nil};
-    return {status, value};
-}
-
-std::optional<std::string> existingReadyKey() {
-    auto marker = readItem(@"com.orot.mobile.database-initialization.v1", @"state");
-    if (marker.status == errSecItemNotFound)
-        return std::nullopt;
-    id data = marker.attributes[(__bridge id)kSecValueData];
-    if (marker.status != errSecSuccess ||
-        ![marker.attributes[(__bridge id)kSecAttrAccessible]
-            isEqual:(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly])
-        throw std::runtime_error("Canonical database marker unavailable");
-    if ([data isEqual:[@"pending" dataUsingEncoding:NSUTF8StringEncoding]])
-        return std::nullopt;
-    if (![data isEqual:[@"ready" dataUsingEncoding:NSUTF8StringEncoding]])
-        throw std::runtime_error("Canonical database marker invalid");
-
-    auto key = readItem(@"com.orot.mobile.database-encryption-key.v1", @"database");
-    // The stock key resolver classifies a genuinely absent item for Backup.
-    // No native connection was opened and first-run creation stays forbidden.
-    if (key.status == errSecItemNotFound)
-        return std::nullopt;
-    id accessibility = key.attributes[(__bridge id)kSecAttrAccessible];
-    id bytes = key.attributes[(__bridge id)kSecValueData];
-    if (key.status != errSecSuccess ||
-        (![accessibility isEqual:(__bridge id)kSecAttrAccessibleWhenUnlocked] &&
-         ![accessibility isEqual:(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) ||
-        ![bytes isKindOfClass:NSData.class] || [bytes length] != 64)
-        throw std::runtime_error("Canonical database key unavailable");
-    return std::string(static_cast<const char *>(((NSData *)bytes).bytes), 64);
-}
 
 // Key bytes stay native and are cleared even if runtime retirement drops the
 // queued invoker callback before the database has opened.
@@ -142,7 +83,10 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
         runtime, "publish",
         noArgumentMethod(runtime, "publish", [pending, holder](jsi::Runtime &rt) {
             auto verified = pending->transfer.publication->finishVerifiedOnExecutor(
-                rt, pending->transfer.facade, orot::verifyCommittedSetup);
+                rt, pending->transfer.facade, [](sqlite3 *database) {
+                    return orot::startup::readMarker() == orot::startup::Marker::ready &&
+                           orot::verifyCommittedSetup(database);
+                });
             if (!verified)
                 return jsi::Value(false);
             return jsi::Value(holder->publishCanonicalOwner(
@@ -173,45 +117,76 @@ void OrotSetCanonicalStartupProtected(BOOL available) {
 __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFactory(
     jsi::Runtime &runtime, const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &holder) {
     auto owner = std::make_shared<AppCanonicalRuntime>();
-    runtime.global().setProperty(
-        runtime, "__orotOpenReadyDatabase",
-        noArgumentMethod(
-            runtime, "__orotOpenReadyDatabase", [holder, owner](jsi::Runtime &rt) -> jsi::Value {
-                if (owner->attempt)
-                    throw std::runtime_error("The canonical database factory was already reserved");
-                const auto epoch = protectionEpoch.load();
-                if ((epoch & 1) == 0) {
-                    if (owner->required)
-                        throw std::runtime_error("Canonical database protection unavailable");
-                    return jsi::Value::null();
-                }
-                auto key = existingReadyKey();
-                if (!key)
-                    return jsi::Value::null();
-                // A retired or rejected native attempt must never switch to the
-                // generic opener on the next call, even if protection is now lost.
-                owner->required = true;
-                auto attempt = std::make_shared<const CanonicalStartupAttempt>();
-                owner->attempt = attempt;
-                const RetireCanonicalAttempt retire{owner, attempt, holder};
-                auto credential = std::make_shared<StartupCredential>(std::move(*key));
-                auto protection = [epoch] { return protectionEpoch.load() == epoch; };
-                auto promise = rt.global().getPropertyAsFunction(rt, "Promise");
-                auto start = jsi::Function::createFromHostFunction(
-                    rt, jsi::PropNameID::forAscii(rt, "open"), 2,
-                    [holder, credential, protection,
-                     retire](jsi::Runtime &current, const jsi::Value &, const jsi::Value *args,
-                             size_t count) -> jsi::Value {
-                        if (count != 2)
-                            throw std::runtime_error("Canonical database continuation unavailable");
-                        auto resolve = std::make_shared<jsi::Function>(
-                            args[0].getObject(current).getFunction(current));
-                        auto reject = std::make_shared<jsi::Function>(
-                            args[1].getObject(current).getFunction(current));
-                        if (!holder->requestCanonicalTransfer(
-                                [credential, protection, resolve, reject, retire](auto &opening) {
+    const auto install = [&](const char *name, bool firstInstall) {
+        runtime.global().setProperty(
+            runtime, name,
+            noArgumentMethod(
+                runtime, name, [holder, owner, firstInstall](jsi::Runtime &rt) -> jsi::Value {
+                    if (owner->attempt)
+                        throw std::runtime_error(
+                            "The canonical database factory was already reserved");
+                    const auto epoch = protectionEpoch.load();
+                    if ((epoch & 1) == 0) {
+                        if (owner->required || firstInstall)
+                            throw std::runtime_error("Canonical database protection unavailable");
+                        return jsi::Value::null();
+                    }
+                    const auto marker = orot::startup::readMarker();
+                    if (firstInstall && marker != orot::startup::Marker::pending)
+                        throw std::runtime_error("Canonical first-run marker unavailable");
+                    auto key = marker ? orot::startup::readKey() : std::nullopt;
+                    if (!key) {
+                        if (firstInstall)
+                            throw std::runtime_error("Canonical first-run key unavailable");
+                        return jsi::Value::null();
+                    }
+                    // A retired or rejected native attempt must never switch to the
+                    // generic opener on the next call, even if protection is now lost.
+                    owner->required = true;
+                    auto attempt = std::make_shared<const CanonicalStartupAttempt>();
+                    owner->attempt = attempt;
+                    const RetireCanonicalAttempt retire{owner, attempt, holder};
+                    auto credential = std::make_shared<StartupCredential>(std::move(*key));
+                    auto protection = [epoch] { return protectionEpoch.load() == epoch; };
+                    auto promise = rt.global().getPropertyAsFunction(rt, "Promise");
+                    auto start = jsi::Function::createFromHostFunction(
+                        rt, jsi::PropNameID::forAscii(rt, "open"), 2,
+                        [holder, credential, protection, retire,
+                         firstInstall](jsi::Runtime &current, const jsi::Value &,
+                                       const jsi::Value *args, size_t count) -> jsi::Value {
+                            if (count != 2)
+                                throw std::runtime_error(
+                                    "Canonical database continuation unavailable");
+                            auto resolve = std::make_shared<jsi::Function>(
+                                args[0].getObject(current).getFunction(current));
+                            auto reject = std::make_shared<jsi::Function>(
+                                args[1].getObject(current).getFunction(current));
+                            if (!holder->requestCanonicalTransfer([credential, protection, resolve,
+                                                                   reject, retire,
+                                                                   firstInstall](auto &opening) {
                                     auto &rt = opening.runtime();
                                     try {
+                                        if (firstInstall) {
+                                            try {
+                                                if (!protection() ||
+                                                    orot::startup::readMarker() !=
+                                                        orot::startup::Marker::pending)
+                                                    throw std::runtime_error(
+                                                        "Canonical first-run owner retired");
+                                                StartupCredential currentKey(
+                                                    orot::startup::readKey().value_or(
+                                                        std::string{}));
+                                                if (!protection() ||
+                                                    currentKey.bytes != credential->bytes)
+                                                    throw std::runtime_error(
+                                                        "Canonical first-run key changed");
+                                                orot::startup::reserveFreshFile(opening.folder());
+                                            } catch (...) {
+                                                // No SQLite handle has been opened by this attempt.
+                                                retire();
+                                                throw;
+                                            }
+                                        }
                                         auto transfer = opsqlite::beginCanonicalLocalOnExecutor(
                                             opening, credential->bytes, protection, retire);
                                         credential->clear();
@@ -224,13 +199,16 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                                                              rt, "Canonical database open failed"));
                                     }
                                 })) {
-                            credential->clear();
-                            reject->call(current,
-                                         jsi::String::createFromAscii(
-                                             current, "Canonical database owner unavailable"));
-                        }
-                        return jsi::Value::undefined();
-                    });
-                return promise.callAsConstructor(rt, std::move(start));
-            }));
+                                credential->clear();
+                                reject->call(current,
+                                             jsi::String::createFromAscii(
+                                                 current, "Canonical database owner unavailable"));
+                            }
+                            return jsi::Value::undefined();
+                        });
+                    return promise.callAsConstructor(rt, std::move(start));
+                }));
+    };
+    install("__orotOpenReadyDatabase", false);
+    install("__orotOpenPendingDatabase", true);
 }

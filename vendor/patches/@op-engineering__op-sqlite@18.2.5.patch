@@ -4244,14 +4244,15 @@ diff --git a/lib/module/functions.js b/lib/module/functions.js
 index c336976..5423567 100644
 --- a/lib/module/functions.js
 +++ b/lib/module/functions.js
-@@ -19,6 +19,24 @@ if (global.__OPSQLiteProxy == null) {
+@@ -19,6 +19,25 @@ if (global.__OPSQLiteProxy == null) {
  }
  const proxy = global.__OPSQLiteProxy;
  export const OPSQLite = proxy;
 +"use strict";
 +// The signed app installs this factory on the driver's original executor.
-+export async function openAppCanonicalDatabase() {
-+  const offer = await globalThis.__orotOpenReadyDatabase?.();
++export async function openAppCanonicalDatabase(mode) {
++  const method = mode === "first-install" ? "__orotOpenPendingDatabase" : "__orotOpenReadyDatabase";
++  const offer = await globalThis[method]?.();
 +  if (!offer) return undefined;
 +  return {
 +    connection: enhanceDB(offer.raw, { name: "orot-secure.db" }),
@@ -4269,7 +4270,7 @@ index c336976..5423567 100644
  function enhanceDB(db, options) {
    const lock = {
      queue: [],
-@@ -200,7 +218,73 @@ function enhanceDB(db, options) {
+@@ -200,7 +219,73 @@ function enhanceDB(db, options) {
        });
      }
    };
@@ -4352,7 +4353,7 @@ index 434e9ea..3ac1545 100644
   * If you want libsql remote or sync connections, use openSync or openRemote
   */
  export declare const open: (params: OpenOptions) => DB;
-+export declare function openAppCanonicalDatabase(): Promise<{
++export declare function openAppCanonicalDatabase(mode?: "first-install"): Promise<{
 +    connection: DB;
 +    isCurrent(): boolean;
 +    publish(): boolean;
@@ -4404,7 +4405,7 @@ index f712b94..e288765 100644
  } from "./types";
  
  declare global {
-@@ -41,6 +42,47 @@ if (global.__OPSQLiteProxy == null) {
+@@ -41,6 +42,48 @@ if (global.__OPSQLiteProxy == null) {
  const proxy = global.__OPSQLiteProxy;
  export const OPSQLite = proxy as OPSQLiteProxy;
  
@@ -4429,11 +4430,12 @@ index f712b94..e288765 100644
 +  releaseAfterClose(): boolean;
 +};
 +
-+export async function openAppCanonicalDatabase() {
-+  const runtime = globalThis as typeof globalThis & {
-+    __orotOpenReadyDatabase?: () => Promise<AppCanonicalDatabaseOffer | null>;
-+  };
-+  const offer = await runtime.__orotOpenReadyDatabase?.();
++export async function openAppCanonicalDatabase(mode?: "first-install") {
++  const runtime = globalThis as typeof globalThis & Partial<Record<
++    "__orotOpenReadyDatabase" | "__orotOpenPendingDatabase", () => Promise<AppCanonicalDatabaseOffer | null>
++  >>;
++  const method = mode === "first-install" ? "__orotOpenPendingDatabase" : "__orotOpenReadyDatabase";
++  const offer = await runtime[method]?.();
 +  if (!offer) return undefined;
 +  return {
 +    connection: enhanceDB(offer.raw, { name: "orot-secure.db" }),
@@ -4452,7 +4454,7 @@ index f712b94..e288765 100644
  function enhanceDB(db: _InternalDB, options: DBParams): DB {
    const lock = {
      queue: [] as _PendingTransaction[],
-@@ -267,7 +309,66 @@ function enhanceDB(db: _InternalDB, options: DBParams): DB {
+@@ -267,7 +310,66 @@ function enhanceDB(db: _InternalDB, options: DBParams): DB {
      },
    };
  

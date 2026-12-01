@@ -15,6 +15,13 @@
             UserDefaults.standard.bool(forKey: "OROT_SELECTED_ENCOUNTER_DETAIL")
         }
 
+        static func accepts(_ value: Data, source: String) -> Bool {
+            if enabled {
+                return [9, 65].contains { value == Data("\(source):\($0)".utf8) }
+            }
+            return value == Data(source.utf8)
+        }
+
         func report() -> [String: [Int]] {
             lock.withLock { widths }
         }

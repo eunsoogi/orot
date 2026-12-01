@@ -19,6 +19,8 @@ extern void
 OrotInstallCanonicalDatabaseFactory(jsi::Runtime &,
                                     const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &);
 
+static NSString *fixtureMarker = @"ready";
+
 extern "C" OSStatus OrotSyntheticCopyMatching(CFDictionaryRef query, CFTypeRef *out) {
     NSDictionary *request = (__bridge NSDictionary *)query;
     NSString *account = request[(__bridge id)kSecAttrAccount];
@@ -27,8 +29,8 @@ extern "C" OSStatus OrotSyntheticCopyMatching(CFDictionaryRef query, CFTypeRef *
     assert(readsKey ? [service isEqualToString:@"com.orot.mobile.database-encryption-key.v1"]
                     : [account isEqualToString:@"state"] &&
                           [service isEqualToString:@"com.orot.mobile.database-initialization.v1"]);
-    NSString *value =
-        readsKey ? [@"" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0] : @"ready";
+    NSString *value = readsKey ? [@"" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0]
+                               : fixtureMarker;
     *out = CFBridgingRetain(@{
         (__bridge id)kSecAttrAccount : account,
         (__bridge id)kSecAttrService : service,
@@ -105,6 +107,64 @@ extern "C" int OrotObserveClose(sqlite3 *handle) {
     return status;
 }
 
+namespace {
+void prepareSchema(jsi::Runtime &runtime) {
+    evaluate(runtime, R"JS(
+          startup.raw._selectOwnedTransactions();
+          startup.raw.executeSync('CREATE TABLE source_records(id INTEGER)');
+          startup.raw.executeSync('CREATE TABLE transcript_segments(id INTEGER)');
+          startup.raw.executeSync('CREATE TABLE visit_question_periods(id INTEGER)');
+          startup.raw.executeSync('CREATE TABLE symptom_summary_runs(id INTEGER)');
+          startup.raw.executeSync('CREATE INDEX visit_question_period_scope ON visit_question_periods(id)');
+          startup.raw.executeSync('CREATE INDEX symptom_summary_order ON symptom_summary_runs(id)');
+          startup.raw.executeSync('CREATE INDEX transcript_segments_local_query_idx ON transcript_segments(id)');
+          startup.raw.executeSync('CREATE TRIGGER evidence_spans_require_source_insert AFTER INSERT ON source_records BEGIN SELECT 1; END');
+          startup.raw.executeSync('PRAGMA user_version = 20');
+        )JS");
+}
+
+// Begin with neither a database file nor a ready marker. A startup interrupted
+// before SQLite opens must leave the folder empty and allow the same owner to retry.
+void verifyFirstInstall(const std::filesystem::path &folder) {
+    assert(std::filesystem::create_directory(folder));
+    const auto path = folder / "orot-secure.db";
+    auto runtime = facebook::jsc::makeJSCRuntime();
+    auto executor = std::make_shared<Executor>();
+    auto generation = opsqlite::install(*runtime, executor, folder.c_str(), "");
+    auto holder = std::make_shared<opsqlite::OrotLocalRuntimeHolder>(*runtime, executor, generation,
+                                                                     folder.string());
+    OrotSetCanonicalStartupProtected(true);
+    OrotInstallCanonicalDatabaseFactory(*runtime, holder);
+    fixtureMarker = @"pending";
+    evaluate(*runtime, R"JS(
+      var startup = null, failure = null;
+      const create = () => __orotOpenPendingDatabase().then(
+        offer => startup = offer, error => failure = error);
+      create();
+    )JS");
+    OrotSetCanonicalStartupProtected(false);
+    executor->drain(*runtime);
+    assert(!std::filesystem::exists(path) && !holder->canonicalOwner());
+    assert(runtime->global().getProperty(*runtime, "startup").isNull());
+    assert(runtime->global().getProperty(*runtime, "failure").isString());
+    OrotSetCanonicalStartupProtected(true);
+    evaluate(*runtime, "failure = null; create();");
+    executor->drain(*runtime);
+    assert(runtime->global().getProperty(*runtime, "failure").isNull());
+    assert(runtime->global().getProperty(*runtime, "startup").isObject());
+    assert(std::filesystem::is_regular_file(path) && !holder->canonicalOwner());
+    prepareSchema(*runtime);
+    fixtureMarker = @"ready";
+    evaluate(*runtime, "var published = startup.publish();");
+    assert(runtime->global().getProperty(*runtime, "published").getBool());
+    const auto canonical = holder->canonicalOwner();
+    assert(canonical && canonical->isOpen());
+    evaluate(*runtime, "startup.raw.close();");
+    executor->drain(*runtime);
+    OrotSetCanonicalStartupProtected(false);
+}
+} // namespace
+
 int main(int argc, char **argv) {
     assert(argc == 2);
     @autoreleasepool {
@@ -156,19 +216,8 @@ int main(int argc, char **argv) {
         executor->drain(*runtime);
         assert(runtime->global().getProperty(*runtime, "openError").isNull());
         assert(runtime->global().getProperty(*runtime, "startup").isObject());
-        evaluate(*runtime, R"JS(
-          startup.raw._selectOwnedTransactions();
-          startup.raw.executeSync('CREATE TABLE source_records(id INTEGER)');
-          startup.raw.executeSync('CREATE TABLE transcript_segments(id INTEGER)');
-          startup.raw.executeSync('CREATE TABLE visit_question_periods(id INTEGER)');
-          startup.raw.executeSync('CREATE TABLE symptom_summary_runs(id INTEGER)');
-          startup.raw.executeSync('CREATE INDEX visit_question_period_scope ON visit_question_periods(id)');
-          startup.raw.executeSync('CREATE INDEX symptom_summary_order ON symptom_summary_runs(id)');
-          startup.raw.executeSync('CREATE INDEX transcript_segments_local_query_idx ON transcript_segments(id)');
-          startup.raw.executeSync('CREATE TRIGGER evidence_spans_require_source_insert AFTER INSERT ON source_records BEGIN SELECT 1; END');
-          startup.raw.executeSync('PRAGMA user_version = 20');
-          var published = startup.publish();
-        )JS");
+        prepareSchema(*runtime);
+        evaluate(*runtime, "var published = startup.publish();");
         assert(runtime->global().getProperty(*runtime, "published").getBool());
         auto ready = holder->canonicalOwner();
         assert(ready && ready->withProtectedReadFence([](sqlite3 *database) {
@@ -184,6 +233,11 @@ int main(int argc, char **argv) {
         executor->drain(*runtime);
         OrotSetCanonicalStartupProtected(false);
     }
+    @autoreleasepool {
+        verifyFirstInstall(std::filesystem::path(argv[1]) / "first-install");
+    }
+    std::cout << "PASS: fresh startup rejects lock and publishes the first database on the "
+                 "original runtime\n";
     std::cout << "PASS: SQLCipher error handle closed before reservation release; original "
                  "database reopened and published on the same JSC owner\n";
 }

@@ -28,13 +28,6 @@
             return "synthetic-selected-encounter-\(token)"
         }
 
-        static func accepts(_ value: Data, source: String) -> Bool {
-            if SelectedEncounterDetailResponse.enabled {
-                return [9, 65].contains { value == Data("\(source):\($0)".utf8) }
-            }
-            return value == Data(source.utf8)
-        }
-
         private static func keychainQuery(service: String, account: String) -> [String: Any] {
             [kSecClass as String: kSecClassGenericPassword,
              kSecAttrService as String: service, kSecAttrAccount as String: account]
@@ -50,7 +43,7 @@
                 + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
         }
 
-        static func seedReadyFile() -> Bool {
+        static func seedReadyFile(create: Bool = true) -> Bool {
             guard source != nil, !initialized else { return false }
             let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
             let file = library.appendingPathComponent("orot-secure.db")
@@ -69,6 +62,9 @@
                   setupQueries.allSatisfy({ SecItemCopyMatching($0 as CFDictionary, nil) == errSecItemNotFound })
             else { return false }
 
+            if !create {
+                return true
+            }
             // The key belongs only to the disposable fixture database. Schema
             // migrations and ready publication run through ordinary startup.
             let key = randomHex()

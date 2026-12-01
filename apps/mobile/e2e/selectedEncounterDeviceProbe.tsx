@@ -27,7 +27,10 @@ const accountFixture = NativeModules.OpenAIProviderModule as {
 };
 
 async function provision(sourceId: string, detail: boolean) {
-  if ((await fixture.selectedEncounterFixture('seed')) !== true)
+  // The saved-detail case exercises first install in this very process.
+  // The separate Stop/revocation diagnostic retains its existing-file control.
+  const startup = detail ? 'verify-empty' : 'seed';
+  if ((await fixture.selectedEncounterFixture(startup)) !== true)
     throw new Error('Fixture requires an empty Simulator installation.');
   const repository = await openLocalStorage();
   if (!(await fixture.hasSelectedEncounterPageIssuer()))

@@ -64,7 +64,7 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         let owner = SelectedEncounterPageSession(
             issue: {
                 #if OROT_TESTS && targetEnvironment(simulator)
-                    if let fixtureSource, !SelectedEncounterDeviceFixture.accepts($0.source, source: fixtureSource) {
+                    if let fixtureSource, !SelectedEncounterDetailResponse.accepts($0.source, source: fixtureSource) {
                         return nil
                     }
                 #endif
@@ -186,6 +186,7 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
                 guard SelectedEncounterDeviceFixture.source != nil else { return resolve(nil) }
                 switch action {
                 case "seed": resolve(SelectedEncounterDeviceFixture.seedReadyFile())
+                case "verify-empty": resolve(SelectedEncounterDeviceFixture.seedReadyFile(create: false))
                 case "hold":
                     SelectedEncounterDeviceFixture.hold()
                     resolve(SelectedEncounterDeviceFixture.report())
