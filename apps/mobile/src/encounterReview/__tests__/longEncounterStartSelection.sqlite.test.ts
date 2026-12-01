@@ -10,6 +10,7 @@ import { EncounterReviewController } from '../controller';
 import { createEncounterReviewService } from '../service';
 import { encounterPageModel } from '../encounterPageModel';
 import * as extraction from '../../agent/encounter/extraction';
+import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 
 jest.mock('../../storage/secureDatabase', () => ({
@@ -68,23 +69,32 @@ test('a stock nine-segment start cannot adopt a later selection after the first 
   }
 });
 
-test('the stock selected Plan route cannot send long input without a native page issuer', async () => {
-  const f = await harness(9, 'plan');
-  const controller = new EncounterReviewController(
-    recordingId,
-    createEncounterReviewService(),
-    jest.fn(),
-  );
-  try {
-    await controller.start(consent);
-    expect(controller.state.status).toBe('transcript-too-long');
-    expect(f.calls()).toBe(0);
-    expect(await fixture.rows()).toEqual([]);
-  } finally {
-    controller.dispose();
-    f.controller.dispose();
-  }
-});
+test.each([false, true])(
+  'stock Plan cannot send with no native issuer, even with the V1 bridge installed (%s)',
+  async bridgeInstalled => {
+    const f = await harness(9, 'plan');
+    const restoreBridge = bridgeInstalled
+      ? installSelectedPlanPageBridge(f.prepare, false)
+      : undefined;
+    const controller = new EncounterReviewController(
+      recordingId,
+      createEncounterReviewService(),
+      jest.fn(),
+    );
+    try {
+      await controller.start(consent);
+      expect(controller.state.status).toBe('transcript-too-long');
+      expect(f.calls()).toBe(0);
+      expect(f.prepare).not.toHaveBeenCalled();
+      expect(f.ordinaryGenerate).not.toHaveBeenCalled();
+      expect(await fixture.rows()).toEqual([]);
+    } finally {
+      restoreBridge?.();
+      controller.dispose();
+      f.controller.dispose();
+    }
+  },
+);
 
 test('the page dispatch rechecks the original selection after a successful async source check', async () => {
   const f = await harness(9);

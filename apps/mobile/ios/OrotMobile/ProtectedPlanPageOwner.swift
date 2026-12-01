@@ -8,6 +8,19 @@ import Foundation
 final class ProtectedPlanPageOwner {
     enum Denied: Error { case stale }
 
+    /// Settings and ChatGPT credential authority persist a 32-byte random
+    /// generation as lower-case hex. Preserve the stored bytes exactly.
+    struct SettingsGeneration: Equatable, Sendable {
+        private let bytes: Data
+
+        init?(_ value: String) {
+            let bytes = Data(value.utf8)
+            guard bytes.count == 64, bytes.allSatisfy({ (48 ... 57).contains($0) || (97 ... 102).contains($0) })
+            else { return nil }
+            self.bytes = bytes
+        }
+    }
+
     struct Binding: Equatable, Sendable {
         struct Revision: Equatable, Sendable {
             let id: Data
@@ -28,8 +41,8 @@ final class ProtectedPlanPageOwner {
         let account: Data
         let subject: Data
         let model: Data
-        let credentialEpoch: UUID
-        let consentEpoch: UUID
+        let credentialEpoch: SettingsGeneration
+        let consentEpoch: SettingsGeneration
         let protection: String
         let roles: Roles
     }

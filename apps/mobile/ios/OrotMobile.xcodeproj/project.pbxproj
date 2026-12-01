@@ -293,6 +293,8 @@
 		A62F00000000000000000015 /* AppleNativeToolTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000015 /* AppleNativeToolTrace.swift */; };
 		A63F00000000000000000001 /* OpenAIProviderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B63F00000000000000000001 /* OpenAIProviderModule.swift */; };
 		0E83A54F7C834AD6BEEF5501 /* ProtectedPlanPageOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */; };
+		0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */; };
+		0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */; };
 		0E83A54F7C834AD6BEEF5505 /* SelectedEncounterPageSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */; };
 		0E83A54F7C834AD6BEEF5504 /* SelectedEncounterPageModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */; };
 		0E83A54F7C834AD6BEEF5503 /* SelectedEncounterPageModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5513 /* SelectedEncounterPageModule.swift */; };
@@ -814,6 +816,8 @@
 		B62F00000000000000000015 /* AppleNativeToolTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleNativeToolTrace.swift; path = OrotMobile/AppleNativeToolTrace.swift; sourceTree = "<group>"; };
 		B63F00000000000000000001 /* OpenAIProviderModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderModule.swift; path = OrotMobile/OpenAIProviderModule.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedPlanPageOwner.swift; path = OrotMobile/ProtectedPlanPageOwner.swift; sourceTree = "<group>"; };
+		0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReactNativeDelegate.swift; path = OrotMobile/ReactNativeDelegate.swift; sourceTree = "<group>"; };
+		0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = CanonicalDatabaseFactory.mm; path = OrotMobile/CanonicalDatabaseFactory.mm; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterPageSession.swift; path = OrotMobile/SelectedEncounterPageSession.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = SelectedEncounterPageModule.m; path = OrotMobile/SelectedEncounterPageModule.m; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5513 /* SelectedEncounterPageModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterPageModule.swift; path = OrotMobile/SelectedEncounterPageModule.swift; sourceTree = "<group>"; };
@@ -1077,6 +1081,8 @@
 				B10940000000000000000001 /* CalendarDecisionsRequest.swift */,
 				B63F00000000000000000001 /* OpenAIProviderModule.swift */,
 				0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */,
+				0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */,
+				0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */,
 				0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */,
 				0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */,
 				0E83A54F7C834AD6BEEF5513 /* SelectedEncounterPageModule.swift */,
@@ -1945,6 +1951,8 @@
 				A10940000000000000000001 /* CalendarDecisionsRequest.swift in Sources */,
 				A63F00000000000000000001 /* OpenAIProviderModule.swift in Sources */,
 				0E83A54F7C834AD6BEEF5501 /* ProtectedPlanPageOwner.swift in Sources */,
+				0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */,
+				0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */,
 				0E83A54F7C834AD6BEEF5505 /* SelectedEncounterPageSession.swift in Sources */,
 				0E83A54F7C834AD6BEEF5504 /* SelectedEncounterPageModule.m in Sources */,
 				0E83A54F7C834AD6BEEF5503 /* SelectedEncounterPageModule.swift in Sources */,

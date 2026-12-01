@@ -479,7 +479,7 @@ index 23da58e..9a754cc 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPDatabase.hpp b/cpp/OPDatabase.hpp
-index 9e387a6..78f1d20 100644
+index 9e387a6..da6bc6e 100644
 --- a/cpp/OPDatabase.hpp
 +++ b/cpp/OPDatabase.hpp
 @@ -17,6 +17,10 @@
@@ -513,7 +513,7 @@ index 9e387a6..78f1d20 100644
  
  #ifdef OP_SQLITE_USE_LIBSQL
    // Constructor for remoteOpen, purely for remote databases
-@@ -77,9 +85,14 @@ public:
+@@ -77,9 +85,15 @@ public:
    void on_commit();
    void on_rollback();
    void invalidate();
@@ -522,13 +522,14 @@ index 9e387a6..78f1d20 100644
  
  private:
 +  friend struct OrotCanonicalLocalOpenAccess;
++  friend class CanonicalLocalPublication;
 +#if defined(OROT_TESTS)
 +  friend struct OrotNativeCacheTestAccess;
 +#endif
    std::set<std::shared_ptr<ReactiveQuery>> pending_reactive_queries;
    void sync_update_hook_registration();
    void release_hooks();
-@@ -88,8 +101,8 @@ private:
+@@ -88,8 +102,8 @@ private:
    void flush_pending_reactive_queries(const std::shared_ptr<jsi::Value> &resolve);
  
    std::string base_path;
@@ -539,7 +540,7 @@ index 9e387a6..78f1d20 100644
    //
    // NOTE: these deliberately shadow the process-global opsqlite::invoker and
    // opsqlite::generation_alive inside every member function, which is what
-@@ -101,6 +114,24 @@ private:
+@@ -101,6 +115,24 @@ private:
    std::shared_ptr<react::CallInvoker> invoker = opsqlite::invoker;
    std::shared_ptr<std::atomic<bool>> alive = opsqlite::generation_alive;
    std::shared_ptr<ThreadPool> thread_pool;
@@ -564,7 +565,7 @@ index 9e387a6..78f1d20 100644
    std::string db_name;
    std::string delete_db_name;
    std::shared_ptr<jsi::Value> update_hook_callback;
-@@ -110,6 +141,7 @@ private:
+@@ -110,6 +142,7 @@ private:
    std::vector<PendingReactiveInvocation> pending_reactive_invocations;
    bool is_update_hook_registered = false;
    bool invalidated = false;
@@ -693,7 +694,7 @@ index 567364a..373e39b 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPSqlite.cpp b/cpp/OPSqlite.cpp
-index 7b914f7..ddf8bef 100644
+index 7b914f7..adbd910 100644
 --- a/cpp/OPSqlite.cpp
 +++ b/cpp/OPSqlite.cpp
 @@ -1,4 +1,5 @@
@@ -759,7 +760,7 @@ index 7b914f7..ddf8bef 100644
      return js_db;
    });
  
-@@ -246,3 +264,124 @@ void expoUpdatesWorkaround(const char *base_path) {
+@@ -246,3 +264,143 @@ void expoUpdatesWorkaround(const char *base_path) {
  }
  
  } // namespace opsqlite
@@ -843,6 +844,25 @@ index 7b914f7..ddf8bef 100644
 +  }
 +  retire();
 +  return std::nullopt;
++}
++
++std::optional<CanonicalLocalOwnership> CanonicalLocalPublication::finishVerifiedOnExecutor(
++    jsi::Runtime &runtime, jsi::Object &facade,
++    const std::function<bool(sqlite3 *)> &verify) {
++  return finishOnExecutor(runtime, facade, [&](jsi::Runtime &, jsi::Object &) {
++    const auto owner = ownership_.db_.lock();
++    if (!owner || !owner->db || !verify) return false;
++    // Hold the connection mutex through readback so no other caller can
++    // start an uncommitted transaction between the two native observations.
++    auto *mutex = sqlite3_db_mutex(owner->db);
++    if (!mutex) return false;
++    sqlite3_mutex_enter(mutex);
++    struct ReleaseMutex {
++      sqlite3_mutex *value;
++      ~ReleaseMutex() { sqlite3_mutex_leave(value); }
++    } release{mutex};
++    return sqlite3_get_autocommit(owner->db) && verify(owner->db);
++  });
 +}
 +
 +PendingCanonicalLocalTransfer beginCanonicalLocalOnExecutor(
@@ -1403,16 +1423,18 @@ index 0000000..9275258
 +}
 diff --git a/cpp/OrotCanonicalLocalOpen.hpp b/cpp/OrotCanonicalLocalOpen.hpp
 new file mode 100644
-index 0000000..371e982
+index 0000000..b8babd2
 --- /dev/null
 +++ b/cpp/OrotCanonicalLocalOpen.hpp
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,95 @@
 +#pragma once
 +
 +#if defined(__APPLE__) && defined(OP_SQLITE_USE_SQLCIPHER)
 +#include "OrotLocalRuntimeHolder.hpp"
 +#include <jsi/jsi.h>
 +#include <optional>
++
++struct sqlite3;
 +
 +namespace opsqlite {
 +using ProtectionCheck = std::function<bool()>;
@@ -1430,6 +1452,7 @@ index 0000000..371e982
 +
 +private:
 +  friend struct OrotCanonicalLocalOpenAccess;
++  friend class CanonicalLocalPublication;
 +  CanonicalLocalOwnership(facebook::jsi::Runtime &runtime,
 +                          std::weak_ptr<OPDatabase> db,
 +                          std::weak_ptr<const std::atomic<bool>> lifetime,
@@ -1459,6 +1482,11 @@ index 0000000..371e982
 +  std::optional<CanonicalLocalOwnership> finishOnExecutor(
 +      facebook::jsi::Runtime &, facebook::jsi::Object &,
 +      const InitializeCanonicalFacade &verifyInitialized);
++  // Only application-native code supplies the schema verifier. It runs
++  // against the original raw SQLite connection, never an overridable JS method.
++  std::optional<CanonicalLocalOwnership> finishVerifiedOnExecutor(
++      facebook::jsi::Runtime &, facebook::jsi::Object &,
++      const std::function<bool(sqlite3 *)> &);
 +  // Native retirement must be delivered here before releasing the owning
 +  // protection/operation generation; it can race finish's final publication.
 +  void retire();
@@ -3981,7 +4009,7 @@ index 88cd811..b3812bf 100644
          if( bCmp<0 || (bCmp==0 && pCsr->nLeTerm<nTerm) ){
            pCsr->bEof = 1;
 diff --git a/ios/OPSQLite.mm b/ios/OPSQLite.mm
-index 23fcd6c..81a502e 100644
+index 23fcd6c..9656360 100644
 --- a/ios/OPSQLite.mm
 +++ b/ios/OPSQLite.mm
 @@ -1,5 +1,8 @@
@@ -3993,7 +4021,7 @@ index 23fcd6c..81a502e 100644
  #import <React/RCTBridge+Private.h>
  #import <React/RCTLog.h>
  #import <React/RCTUtils.h>
-@@ -12,6 +15,11 @@
+@@ -12,6 +15,20 @@
  // RCTBridgeProxy implements `-(void *)runtime` directly (see
  // React/Base/RCTBridgeProxy.mm), so a lightweight duck-typed protocol
  // dodges the need to import either concrete, architecture-specific class.
@@ -4002,10 +4030,19 @@ index 23fcd6c..81a502e 100644
 +        stage, outcome);
 +}
 +
++#if defined(OP_SQLITE_USE_SQLCIPHER)
++// Optional signed app hook. General OP-SQLite callers cannot install a
++// canonical connection or supply the credential through the JS proxy.
++extern void OrotInstallCanonicalDatabaseFactory(
++    facebook::jsi::Runtime &,
++    const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &)
++    __attribute__((weak_import));
++#endif
++
  @protocol OPSQLiteRuntimeProvider <NSObject>
  - (void *)runtime;
  @end
-@@ -23,6 +31,9 @@ @interface OPSQLite () {
+@@ -23,6 +40,9 @@ @interface OPSQLite () {
    // and this module instance is itself per-generation: RN constructs a
    // fresh one for every new RCTInstance.
    std::shared_ptr<std::atomic<bool>> _generationAlive;
@@ -4015,7 +4052,7 @@ index 23fcd6c..81a502e 100644
  }
  @end
  
-@@ -120,9 +131,23 @@ - (NSDictionary *)getConstants {
+@@ -120,9 +140,28 @@ - (NSDictionary *)getConstants {
    NSString *sqlite_vec_path = @"";
  #endif
  
@@ -4036,10 +4073,15 @@ index 23fcd6c..81a502e 100644
                         [sqlite_vec_path UTF8String]);
 +  _orotRuntimeHolder = std::make_shared<opsqlite::OrotLocalRuntimeHolder>(
 +      runtime, callInvoker, _generationAlive, [documentPath UTF8String]);
++#if defined(OP_SQLITE_USE_SQLCIPHER)
++  if (OrotInstallCanonicalDatabaseFactory) {
++    OrotInstallCanonicalDatabaseFactory(runtime, _orotRuntimeHolder);
++  }
++#endif
    return @true;
  }
  
-@@ -176,7 +201,18 @@ - (NSDictionary *)getConstants {
+@@ -176,7 +215,18 @@ - (NSDictionary *)getConstants {
    return;
  }
  
@@ -4076,14 +4118,25 @@ index 0000000..e990ab8
 +@end
 +#endif
 diff --git a/lib/module/functions.js b/lib/module/functions.js
-index c336976..4cb1fd9 100644
+index c336976..0851a55 100644
 --- a/lib/module/functions.js
 +++ b/lib/module/functions.js
-@@ -19,6 +19,12 @@ if (global.__OPSQLiteProxy == null) {
+@@ -19,6 +19,23 @@ if (global.__OPSQLiteProxy == null) {
  }
  const proxy = global.__OPSQLiteProxy;
  export const OPSQLite = proxy;
 +"use strict";
++// The signed app installs this factory on the driver's original executor.
++export async function openAppCanonicalDatabase() {
++  const offer = await globalThis.__orotOpenReadyDatabase?.();
++  if (!offer) return undefined;
++  return {
++    connection: enhanceDB(offer.raw, { name: "orot-secure.db" }),
++    isCurrent: offer.isCurrent,
++    publish: offer.publish,
++  };
++}
++
 +function settlementError(result) {
 +    return new Error(result
 +        ? `[op-sqlite] transaction control failed (${result.controlCode})`
@@ -4092,7 +4145,7 @@ index c336976..4cb1fd9 100644
  function enhanceDB(db, options) {
    const lock = {
      queue: [],
-@@ -200,7 +206,73 @@ function enhanceDB(db, options) {
+@@ -200,7 +217,73 @@ function enhanceDB(db, options) {
        });
      }
    };
@@ -4167,6 +4220,22 @@ index c336976..4cb1fd9 100644
  }
  
  /**
+diff --git a/lib/typescript/src/functions.d.ts b/lib/typescript/src/functions.d.ts
+index 434e9ea..85eb827 100644
+--- a/lib/typescript/src/functions.d.ts
++++ b/lib/typescript/src/functions.d.ts
+@@ -30,6 +30,11 @@ export declare const openRemote: (params: {
+  * If you want libsql remote or sync connections, use openSync or openRemote
+  */
+ export declare const open: (params: OpenOptions) => DB;
++export declare function openAppCanonicalDatabase(): Promise<{
++    connection: DB;
++    isCurrent(): boolean;
++    publish(): boolean;
++} | undefined>;
+ /**
+  * Async wrapper around open().
+  * Useful for cross-platform code that also targets web where openAsync() is required.
 diff --git a/lib/typescript/src/types.d.ts b/lib/typescript/src/types.d.ts
 index 9953ecc..2e329d2 100644
 --- a/lib/typescript/src/types.d.ts
@@ -4199,7 +4268,7 @@ index 905d8e9..7239932 100644
    frameworks = []
  
 diff --git a/src/functions.ts b/src/functions.ts
-index f712b94..d55565a 100644
+index f712b94..3964e9f 100644
 --- a/src/functions.ts
 +++ b/src/functions.ts
 @@ -11,6 +11,7 @@ import type {
@@ -4210,7 +4279,7 @@ index f712b94..d55565a 100644
  } from "./types";
  
  declare global {
-@@ -41,6 +42,25 @@ if (global.__OPSQLiteProxy == null) {
+@@ -41,6 +42,45 @@ if (global.__OPSQLiteProxy == null) {
  const proxy = global.__OPSQLiteProxy;
  export const OPSQLite = proxy as OPSQLiteProxy;
  
@@ -4227,6 +4296,26 @@ index f712b94..d55565a 100644
 +  _beginOwnedTransaction?: () => Promise<ScopedNativeTransaction | null>;
 +};
 +
++// A pending owner is created only by the native app factory on this runtime.
++type AppCanonicalDatabaseOffer = {
++  raw: _InternalDB;
++  isCurrent(): boolean;
++  publish(): boolean;
++};
++
++export async function openAppCanonicalDatabase() {
++  const runtime = globalThis as typeof globalThis & {
++    __orotOpenReadyDatabase?: () => Promise<AppCanonicalDatabaseOffer | null>;
++  };
++  const offer = await runtime.__orotOpenReadyDatabase?.();
++  if (!offer) return undefined;
++  return {
++    connection: enhanceDB(offer.raw, { name: "orot-secure.db" }),
++    isCurrent: offer.isCurrent,
++    publish: offer.publish,
++  };
++}
++
 +function settlementError(result?: NativeSettlement) {
 +  return new Error(result
 +    ? `[op-sqlite] transaction control failed (${result.controlCode})`
@@ -4236,7 +4325,7 @@ index f712b94..d55565a 100644
  function enhanceDB(db: _InternalDB, options: DBParams): DB {
    const lock = {
      queue: [] as _PendingTransaction[],
-@@ -267,7 +287,66 @@ function enhanceDB(db: _InternalDB, options: DBParams): DB {
+@@ -267,7 +307,66 @@ function enhanceDB(db: _InternalDB, options: DBParams): DB {
      },
    };
  

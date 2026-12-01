@@ -10,6 +10,7 @@ import type {
  * preparation and final response inside the synthetic fixture. */
 export function installSelectedPlanPageBridge(
   prepare: NativeChatGPTEncounterPageOwner['prepare'],
+  issuerReady = true,
 ) {
   const original = NativeModules.OrotSelectedEncounterPageOwner;
   const entries = new Map<
@@ -19,7 +20,7 @@ export function installSelectedPlanPageBridge(
   let sequence = 0;
   const bridge: SelectedPlanPageBridge = {
     supportsSelectedEncounterPageOwnerV1: true,
-    hasSelectedEncounterPageIssuer: async () => true,
+    hasSelectedEncounterPageIssuer: async () => issuerReady,
     async prepareSelectedEncounterPage(entry) {
       const prepared = await prepare(entry, new AbortController().signal);
       if (!prepared) return null;

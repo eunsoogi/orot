@@ -1,11 +1,4 @@
-import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
-import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import { createSecureOverviewReader } from './secureOverviewReader';
-import {
-  guardedNativeDatabase,
-  aliasProtectedReadEpoch,
-} from './protectedReadEpoch';
-import { observeSharedDatabase } from './sharedDatabaseDiagnostics';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
 import {
   ACCESSIBLE,
@@ -32,6 +25,11 @@ import { reportSecureDatabaseOpenFailure } from './secureDatabaseOpenDiagnostics
 import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
+import {
+  finishCanonicalLocalStartup,
+  guardCanonicalConnection,
+  takeCanonicalLocalStartup,
+} from './canonicalLocalStartup';
 const DATABASE_NAME = 'orot-secure.db';
 const KEYCHAIN_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
 const KEYCHAIN_ACCOUNT = 'database';
@@ -104,6 +102,17 @@ export function openLocalStorage(): Promise<RecordRepository> {
       } catch {
         // BackupStatusRecovery retries and reports this without rotating the SQLCipher key.
       }
+      const installConnection = (connection: DB) =>
+        guardCanonicalConnection(connection, retire => {
+          retireOpenedDatabase = retire;
+        });
+      const pending = await takeCanonicalLocalStartup();
+      if (pending) {
+        const owner = installConnection(pending.connection);
+        const records = await finishCanonicalLocalStartup(pending, owner);
+        database = owner;
+        return records;
+      }
       let repositoryOwner: DB | undefined;
       const records = await openEncryptedStorage({
         name: DATABASE_NAME,
@@ -118,18 +127,8 @@ export function openLocalStorage(): Promise<RecordRepository> {
             encryptionKey,
             failOnCreate: !allowCreate,
           });
-          const selected = inspectSelectedDatabaseConnection(connection);
-          // A failed setup cannot expose a successor until this exact handle closes.
-          retireOpenedDatabase = selected.retire;
-          const nativeSettlement = selected.select();
-          const guarded = guardedNativeDatabase(
-            connection,
-            manualDeletionNativeDiagnostics(),
-            nativeSettlement,
-          );
-          database = observeSharedDatabase(guarded);
-          aliasProtectedReadEpoch(guarded, database);
-          repositoryOwner = database;
+          repositoryOwner = installConnection(connection);
+          database = repositoryOwner;
           return repositoryOwner;
         },
       });
