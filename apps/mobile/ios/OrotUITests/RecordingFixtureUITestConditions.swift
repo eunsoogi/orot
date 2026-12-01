@@ -124,7 +124,7 @@ enum RecordingFixtureUITestConditions {
 
     /// Export the saved correction through the actual review route and native share sheet.
     static func verifySavedTranscriptExport(_ app: XCUIApplication, testCase: XCTestCase) throws {
-        NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
+        NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절", lookupDiagnostics: testCase)
         let status = UITestConditions.element(app, "encounter-status")
         let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
         XCTAssertEqual(UITestConditions.wait(for: [denied]), .completed)
