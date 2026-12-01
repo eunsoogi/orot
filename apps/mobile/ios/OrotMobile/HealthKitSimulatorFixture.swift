@@ -92,7 +92,7 @@
                 return [sample("synthetic-dose-event", "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent", start, end,
                                medicationConceptIdentifier: "c3ludGhldGljLW1lZGljYXRpb24=", doseQuantity: updatedOnRelaunch ? 2 : 1, doseUnit: "tablet")]
             case "heartRate":
-                return [sample("synthetic-heart-rate", "HKQuantityTypeIdentifierHeartRate", start, end,
+                return RecordsWorkoutHeartRateFixture.unlinkedSample ?? [sample("synthetic-heart-rate", "HKQuantityTypeIdentifierHeartRate", start, end,
                                value: 72, unit: "count/min")]
             case "restingHeartRate":
                 return [sample("synthetic-resting-heart-rate", "HKQuantityTypeIdentifierRestingHeartRate", start, end,
@@ -108,7 +108,7 @@
                 return [sample("synthetic-steps", "HKQuantityTypeIdentifierStepCount", start, end,
                                value: 1200, unit: "count")]
             default:
-                return []
+                return RecordsWorkoutHeartRateFixture.workoutSamples(for: query.feature)
             }
         }
 

@@ -132,3 +132,32 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         )
     }
 }
+
+extension HealthImportUITests {
+    /// Uses the system screen reader and the stock adjustable chart's real gesture.
+    @MainActor
+    func assertWorkoutChartVoiceOver(_ chart: XCUIElement) throws {
+        guard #available(iOS 27.0, *) else {
+            XCTFail("The VoiceOver speech service requires iOS 27")
+            return
+        }
+        let session = VoiceOverTestSession()
+        session.registerRestoration(in: self)
+        // Leave ordinary touch enabled for the empty-state relaunch, even if an assertion fails.
+        defer { try? session.prepareForStandardInteraction() }
+        try session.assertSpeech(from: chart, expected: "운동 심박수", forbiddenTerms: [], phase: "workout-chart-focus", testCase: self)
+
+        // Decrement starts at the newest calendar slot. The range fixture is two UTC days old,
+        // so local date boundaries can place up to three missing slots before it.
+        let range = "최저 90 BPM, 최고 150 BPM, 평균 120 BPM"
+        for _ in 0 ..< 4 where !chart.label.contains(range) || chart.label.contains("측정되지 않음") {
+            let previous = chart.label
+            chart.swipeDown()
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != previous }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, chart.debugDescription)
+        }
+        XCTAssertTrue(chart.label.contains(range), chart.label)
+        XCTAssertFalse(chart.label.contains("측정되지 않음"), chart.label)
+        try session.assertSpeech(from: chart, expected: "150", forbiddenTerms: ["195"], phase: "workout-chart-selected-range", testCase: self)
+    }
+}

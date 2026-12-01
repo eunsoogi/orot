@@ -8,6 +8,7 @@ export const healthCohorts = {
     ...healthFixture,
     cases: [
       'HealthImportUITests/testCommonObservationsUseEncryptedStorageAndIdempotentReplay',
+      'HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
       'UnifiedImportUITests/testSyntheticConsentMeasurementsAndExplicitCalendarConfirmation',
     ],
   },

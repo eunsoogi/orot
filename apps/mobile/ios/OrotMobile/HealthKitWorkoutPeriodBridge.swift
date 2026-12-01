@@ -12,7 +12,18 @@ public extension HealthKitModule {
         WorkoutPeriodDiagnostics.report(.bridgeReceived)
         #if DEBUG && targetEnvironment(simulator)
             if hasSyntheticFixture {
-                resolve(["status": "unavailable"])
+                guard RecordsWorkoutHeartRateFixture.enabled, hasSyntheticFixture(for: "workouts") else {
+                    resolve(["status": "unavailable"])
+                    return
+                }
+                // Run the production Records request decoder before substituting synthetic measurements.
+                let result = WorkoutPeriodReadCall(request, resolve: resolve).map {
+                    RecordsWorkoutHeartRateFixture.read(
+                        $0.period, from: $0.from, to: $0.to, imported: $0.workouts,
+                        zone: $0.timeZone, zoneID: $0.requestedTimeZone,
+                    )
+                }
+                resolve(result ?? ["status": "unavailable"])
                 return
             }
         #endif

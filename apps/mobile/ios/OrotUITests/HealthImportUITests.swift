@@ -69,7 +69,40 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func launch(_ app: XCUIApplication, scenario: String, updated: Bool = false) {
+    func testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays() throws {
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        for mode in ["linked", "empty"] {
+            launch(app, scenario: "common-observations", workoutFixture: mode)
+            if mode == "linked" {
+                try saveAutoSyncSelection(app, features: ["workouts", "heartRate"])
+                try assertCompletedSyncStatus(app)
+            }
+            try openHealthLibrary(app)
+            let owners: [HealthRecordsBoundaryUITestConditions.Owner] = [
+                .init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true),
+            ]
+            try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "health-record-filter-workouts", owners: owners, testCase: self)
+            let chart = node(app, "health-records-workout-heart-rate-chart")
+            if mode == "linked" {
+                XCTAssertTrue(chart.waitForAppearance(), app.debugDescription)
+                FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll")
+                for text in ["운동 심박수. 104 BPM. 출처", "최저 90 BPM, 최고 150 BPM, 평균 120 BPM", "측정되지 않음", "건강 앱이 운동에 연결한"] {
+                    XCTAssertTrue(chart.label.contains(text), chart.label)
+                }
+                XCTAssertFalse(chart.label.contains("195 BPM"), chart.label)
+                try assertWorkoutChartVoiceOver(chart)
+            } else {
+                XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)
+                XCTAssertFalse(chart.exists)
+            }
+            capture(app, "records-workout-heart-rate-\(mode)")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func launch(_ app: XCUIApplication, scenario: String, updated: Bool = false, workoutFixture: String? = nil) {
         // This journey tests health import, not first-run appearance onboarding.
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", scenario,
@@ -78,6 +111,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         if updated {
             app.launchArguments.append("-OROT_HEALTH_FIXTURE_UPDATED")
         }
+        if let workoutFixture { app.launchArguments += ["-OROT_RECORDS_WORKOUT_FIXTURE", workoutFixture] }
         app.launch()
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         DebugUITestConditions.dismissWarningToast(app)
