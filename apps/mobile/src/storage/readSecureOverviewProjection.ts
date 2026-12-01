@@ -1,3 +1,8 @@
+import type { ObserveOverviewProtectionRefusal } from './overviewKeychainReadiness';
+import {
+  bindOverviewReadContinuity,
+  type OverviewProjectionPublication,
+} from './overviewReadContinuity';
 import type { DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import { createNativeProtectedDataWitness } from './nativeProtectedData';
@@ -28,9 +33,9 @@ export async function readSecureOverviewProjection<T>(input: {
   open: Parameters<typeof readIndependentOverviewSnapshot>[0];
   project: (tx: SqlExecutor) => Promise<T>;
   signal: AbortSignal;
-  publish: (value: T) => void;
+  publish: OverviewProjectionPublication<T>;
   protectedChart: boolean;
-  onInitialProtectionDenied?: (() => void) | undefined;
+  onInitialProtectionDenied?: ObserveOverviewProtectionRefusal | undefined;
   reborrow?: OpenOverviewReborrow | undefined;
 }): Promise<OverviewReadOutcome> {
   const protection = createNativeProtectedDataWitness();
@@ -74,12 +79,13 @@ export async function readSecureOverviewProjection<T>(input: {
     if (!current() || !epoch) return 'discarded';
     const physicalReader = epoch.beginPhysicalReader();
     if (!physicalReader) return 'discarded';
+    const publication = bindOverviewReadContinuity(input, confirm);
     return readIndependentOverviewSnapshot(
       input.open,
       current,
-      confirm,
+      publication.confirm,
       input.project,
-      input.publish,
+      publication.publish,
       physicalReader,
     );
   };
@@ -88,7 +94,8 @@ export async function readSecureOverviewProjection<T>(input: {
     if (!current()) return 'discarded';
     const availability = await protection.readAvailability();
     if (!current()) return 'discarded';
-    if (availability === false) input.onInitialProtectionDenied?.();
+    if (availability === false)
+      input.onInitialProtectionDenied?.(input.ownerIsCurrent);
     if (availability !== true) return 'discarded';
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
