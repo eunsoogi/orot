@@ -43,6 +43,7 @@ export function useOverviewProtectedParentActivity(
     let phaseRevision = 0;
     let mounted = true;
     let offset: ReturnType<typeof captureOverviewForegroundOffset>;
+    let parkedRefusal: typeof heartReceipt.current;
     const recovery = createOverviewForegroundRecovery();
     const foreground = () =>
       AppState.currentState === 'active' &&
@@ -72,7 +73,12 @@ export function useOverviewProtectedParentActivity(
       if (!focused || sawLock) return;
       const receipt = heartReceipt.current;
       if (phase === 'inactive' || phase === 'background') {
-        if (receipt?.revalidate)
+        if (!parked)
+          parkedRefusal =
+            receipt?.workout.status === 'unavailable' && !activeRead.current
+              ? receipt
+              : undefined;
+        if (receipt?.revalidate || parkedRefusal)
           offset ??= captureOverviewForegroundOffset(
             position,
             loadGeneration.current,
@@ -168,6 +174,16 @@ export function useOverviewProtectedParentActivity(
             });
           };
           receipt.revalidate().then(finish, () => finish('unavailable'));
+        } else if (parked && parkedRefusal && receipt === parkedRefusal) {
+          markResumed();
+          // Refusal is terminal for these data. Only restore the viewport;
+          // the existing capture yields to new touches and the predicate
+          // rejects a replaced, locked, or no-longer-presented owner.
+          restoreOffset(
+            () =>
+              receipt === heartReceipt.current &&
+              (receipt.recoveryOwnerCurrent?.() ?? true),
+          );
         } else offset = undefined;
       }
     };
