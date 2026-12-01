@@ -117,7 +117,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
 
         guard RecordingFixtureUITestConditions.openSavedTranscript(app) else { return }
 
-        guard RecordingFixtureUITestConditions.startSavedAnalysis(app) else { return }
+        // Selection is restored from the saved fixture before the reflow begins.
         let selection = UITestConditions.element(app, "encounter-select-candidate-0")
         FormUITestConditions.reveal(selection, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(selection.isSelected)
@@ -125,6 +125,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(selection.isSelected)
 
         let edit = UITestConditions.element(app, "transcript-edit-0")
+        let transcriptText = UITestConditions.element(app, "transcript-text-0")
         FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll")
         edit.tap()
         let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
@@ -149,6 +150,8 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let cancel = UITestConditions.element(app, "transcript-cancel-0")
         guard FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
         cancel.tap()
+        UITestConditions.value(transcriptText, equals: "합성약 5 mg을 논의했어요. 다음 주 기록을 확인해요.")
+        XCTAssertFalse(input.exists, "Cancel must dismiss the transcript editor")
 
         // Resolve the existing candidate before reopening and saving a transcript correction.
         NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
@@ -162,7 +165,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let save = UITestConditions.element(app, "transcript-save-0")
         guard FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
         save.tap()
-        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
+        UITestConditions.value(transcriptText, equals: correction)
     }
 
     @MainActor
@@ -175,7 +178,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_REVIEW_MODE", "seed",
             "-OROT_TEST_UI_GEOMETRY", "YES",
             "-OROT_TEST_ROTATION_GEOMETRY_SESSION", rotationSession,
-            "-OROT_TEST_REVIEW_SAVED_TITLE", "YES",
+            "-OROT_TEST_REVIEW_REFLOW", "YES",
         ]
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")

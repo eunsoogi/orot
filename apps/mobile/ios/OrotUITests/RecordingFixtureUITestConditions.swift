@@ -96,38 +96,6 @@ enum RecordingFixtureUITestConditions {
         XCTAssertEqual(UITestConditions.wait(for: [state]), .completed)
     }
 
-    /// Start only the stock analysis action, whether the route exposes it directly or in its shared menu.
-    static func startSavedAnalysis(_ app: XCUIApplication) -> Bool {
-        let direct = UITestConditions.element(app, "encounter-start")
-        let menu = app.buttons["recording-analysis-menu"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            (direct.exists && direct.isEnabled) || (menu.exists && menu.isEnabled)
-        }, object: nil)
-        guard XCTWaiter.wait(for: [ready], timeout: 8) == .completed else {
-            XCTFail("No enabled saved recording analysis action")
-            return false
-        }
-        if !menu.exists {
-            if !direct.isHittable {
-                FormUITestConditions.reveal(direct, in: app, scrollID: "navigation-route-scroll")
-            }
-            guard direct.isHittable else { XCTFail("Saved recording analysis is not hittable"); return false }
-            direct.tap()
-            return true
-        }
-        guard menu.isHittable else { XCTFail("Saved recording analysis menu is not hittable"); return false }
-        menu.tap()
-        let start = app.sheets.buttons.matching(
-            NSPredicate(format: "label IN %@", ["이 녹음에서 후보 찾기", "새 검토 시작"]),
-        )
-        guard start.firstMatch.waitForExistence(timeout: 8), start.count == 1, start.firstMatch.isEnabled, start.firstMatch.isHittable else {
-            XCTFail("The stock analysis menu has no unique enabled candidate action")
-            return false
-        }
-        start.firstMatch.tap()
-        return true
-    }
-
     struct ReviewLayout {
         let window: CGRect
         let scroll: CGRect

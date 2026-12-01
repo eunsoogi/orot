@@ -57,7 +57,8 @@ function ProbeRoute() {
   const configured = useMemo(settings, []);
   const sourceId = String(configured.OROT_REVIEW_FIXTURE ?? '') + ':ui-review';
   const mode = configured.OROT_REVIEW_MODE;
-  const seedSavedTitle = configured.OROT_TEST_REVIEW_SAVED_TITLE === 'YES';
+  const seedReflowReview =
+    mode === 'seed' && configured.OROT_TEST_REVIEW_REFLOW === 'YES';
   const synthetic = useMemo(
     () => syntheticEncounterModel(sourceId, mode !== 'restore'),
     [sourceId, mode],
@@ -90,7 +91,7 @@ function ProbeRoute() {
     [synthetic, mode, sourceId],
   );
   useEffect(() => {
-    let active = true;
+    const setup = new AbortController();
     (async () => {
       if (!/^test-persistence-[a-f0-9-]{36}:ui-review$/i.test(sourceId))
         throw new Error('Owned UI fixture required.');
@@ -108,20 +109,26 @@ function ProbeRoute() {
       }
       if (source?.sourceKind !== 'audio_recording')
         throw new Error('Recording fixture missing.');
-      // Persist the fixture title before the list reads it and opens recording details.
-      if (seedSavedTitle && mode === 'seed')
+      if (seedReflowReview) {
+        // The reflow case begins with a stored candidate selection to exercise.
         await repository.put('source_record', {
           ...source,
           title: '합성 저장 녹음 제목',
         });
-      if (active) setReady(true);
+        const review = await service.start(
+          sourceId,
+          synthetic.model.consent,
+          setup.signal,
+        );
+        if (review.status !== 'pending' || !review.pending.candidates.length)
+          throw new Error('Reflow fixture needs selectable review candidates.');
+      }
+      if (!setup.signal.aborted) setReady(true);
     })().catch(() => {
-      if (active) setFailure(true);
+      if (!setup.signal.aborted) setFailure(true);
     });
-    return () => {
-      active = false;
-    };
-  }, [sourceId, mode, seedSavedTitle]);
+    return () => setup.abort();
+  }, [sourceId, mode, seedReflowReview, service, synthetic]);
   async function readback() {
     const sequence = ++readbackSequence.current;
     setReport(
