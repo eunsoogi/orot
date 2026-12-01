@@ -116,7 +116,7 @@ export async function readStartupOverviewReports(
       result: {
         paragraphs,
         ...(conversationPossibility ? { conversationPossibility } : {}),
-        ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
+        possibilityOriginalCurrent,
       },
     };
   };

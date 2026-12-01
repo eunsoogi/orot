@@ -1,4 +1,4 @@
-import { seedInterruptedStartupConversation } from './seedInterruptedStartupConversation';
+import { seedInterruptedStartupConversation } from '../__fixtures__/seedInterruptedStartupConversation';
 import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import {
   getGenericPassword,
