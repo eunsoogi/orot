@@ -106,8 +106,8 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         XCTAssertGreaterThan(UITestConditions.element(app, "overview-title").frame.height, normalTitleHeight)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         try NavigationBottomGapUITestConditions.assertDockedHomeBottom(app, testCase: self)
-        // The dock identifies Home after a tab tap at any position in the reading list.
-        try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-input"])
+        // Home's root stays measurable across scroll positions, independently of the shared composer.
+        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-screen"])
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         capture(app, "home-xxxl-glass-tabs")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
