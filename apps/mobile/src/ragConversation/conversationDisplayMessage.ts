@@ -20,6 +20,8 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Live display-only identity: never include either photo message in provider history. */
   readonly directPhotoTurnId?: string;
   readonly archivedDirectPhotoId?: string;
+  /** A live display-only row may ask the protected archive after publication settles. */
+  readonly directPhotoStorageSettled?: true;
   readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
   readonly savedCitations?: readonly import('./savedArchivedCitations').SavedArchivedCitation[];
   /** Original accepted reply instant; omitted for legacy messages without one. */
