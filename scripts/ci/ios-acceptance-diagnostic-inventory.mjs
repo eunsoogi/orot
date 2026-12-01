@@ -2,6 +2,8 @@
 export const iosAcceptanceDiagnosticTests = [
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
   'OrotUITests/SelectedEncounterNativeUITests/testStockPanelDispatchesOnceAndRejectsStoppedOrRevokedPages',
+  // Uses only two generated Photos assets and an offline provider on a clean owned Simulator.
+  'OrotUITests/ConversationSentPhotoRetentionUITests/testExplicitRetentionRestoresOwnedPhotoOrderAndHonorsRevocationAndDeletion',
   'OrotUITests/SelectedEncounterNativeUITests/testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval',
   // Exercise Settings persistence across app relaunches on a fresh owned Simulator.
   'OrotUITests/RootNavigationUITests/testDisplayModeExplicitChoicesSurviveColdRelaunch',
