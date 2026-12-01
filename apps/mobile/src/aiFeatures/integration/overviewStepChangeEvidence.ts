@@ -42,7 +42,8 @@ export function overviewStepChangeLocator(value: unknown): boolean {
     typeof value === 'object' &&
     !Array.isArray(value) &&
     'kind' in value &&
-    value.kind === 'overview_steps_comparison',
+    (value.kind === 'overview_steps_comparison' ||
+      value.kind === 'overview_body_mass_comparison'),
   );
 }
 
@@ -51,7 +52,7 @@ export function validOverviewStepChangeSource(
 ) {
   const { reference, records } = source;
   const receipt = decodeOverviewStepChangeReceipt(reference.locator);
-  const id = receipt && 'overview-steps-comparison:' + receipt.revision;
+  const id = receipt && comparisonPrefix(receipt) + receipt.revision;
   return Boolean(
     receipt &&
     reference.sourceKind === 'personal_record' &&
@@ -61,7 +62,7 @@ export function validOverviewStepChangeSource(
     reference.evidenceRevision === receipt.revision &&
     reference.reviewState === 'unknown' &&
     reference.effectiveTime === null &&
-    reference.unit === 'count' &&
+    reference.unit === comparisonUnit(receipt) &&
     records.length >= 2 &&
     records.length <= 4096 &&
     records.every(record => record.kind === 'health_observation') &&
@@ -70,7 +71,21 @@ export function validOverviewStepChangeSource(
 }
 
 export function overviewStepChangeContent(prepared: Prepared) {
-  return 'overview_step_change: ' + JSON.stringify(prepared.fact);
+  const label =
+    prepared.retained.kind === 'overview_steps_comparison'
+      ? 'overview_step_change'
+      : 'overview_body_mass_comparison';
+  return label + ': ' + JSON.stringify(prepared.fact);
+}
+
+function comparisonPrefix(receipt: Receipt) {
+  return receipt.kind === 'overview_steps_comparison'
+    ? 'overview-steps-comparison:'
+    : 'overview-body-mass-comparison:';
+}
+
+function comparisonUnit(receipt: Receipt) {
+  return receipt.kind === 'overview_steps_comparison' ? 'count' : 'kg';
 }
 
 /** Save original, complete-window record dependencies with the narrow result. */
@@ -80,7 +95,7 @@ export function registerOverviewStepChangeEvidence(
   original?: EvidenceReference,
 ) {
   const { retained } = prepared;
-  const id = 'overview-steps-comparison:' + retained.revision;
+  const id = comparisonPrefix(retained) + retained.revision;
   return registry.add({
     reference: original ?? {
       sourceKind: 'personal_record',
@@ -89,7 +104,7 @@ export function registerOverviewStepChangeEvidence(
       evidenceId: id,
       evidenceRevision: retained.revision,
       locator: retained,
-      unit: 'count',
+      unit: comparisonUnit(retained),
       effectiveTime: null,
       reviewState: 'unknown',
     },
