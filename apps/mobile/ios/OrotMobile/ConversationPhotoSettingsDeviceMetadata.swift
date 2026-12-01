@@ -208,12 +208,14 @@ struct ConversationPhotoSettingsDeviceMetadata: Sendable {
               row[kSecAttrAccessible as String] as? String == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String,
               let bytes = row[kSecValueData as String] as? Data, (1 ... 4096).contains(bytes.count)
         else { return .unavailable }
-        if let sync = row[kSecAttrSynchronizable as String] {
-            // Security can box the false attribute as numeric zero instead of CFBoolean.
-            guard let bit = sync as? NSNumber, bit.doubleValue == 0
-            else { return .unavailable }
-        }
+        guard Self.acceptsNonsynchronizableAttribute(row[kSecAttrSynchronizable as String]) else { return .unavailable }
         return .data(bytes)
+    }
+
+    /// Security can omit the flag or box false as numeric zero rather than CFBoolean.
+    static func acceptsNonsynchronizableAttribute(_ attribute: Any?) -> Bool {
+        guard let attribute else { return true }
+        return (attribute as? NSNumber)?.doubleValue == 0
     }
 }
 

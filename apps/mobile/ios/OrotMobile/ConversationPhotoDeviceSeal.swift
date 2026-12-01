@@ -1,4 +1,3 @@
-import CoreFoundation
 import CryptoKit
 import Foundation
 import LocalAuthentication
@@ -191,10 +190,7 @@ struct ConversationPhotoDeviceSeal {
               envelope.binding.selectedDigest.count == 32,
               Issuer.Selection.isGeneration(envelope.binding.deviceGeneration)
         else { return .denied }
-        if let sync = row[kSecAttrSynchronizable as String] {
-            guard let bit = sync as? NSNumber, CFGetTypeID(bit) == CFBooleanGetTypeID(), !bit.boolValue
-            else { return .denied }
-        }
+        guard Metadata.acceptsNonsynchronizableAttribute(row[kSecAttrSynchronizable as String]) else { return .denied }
         return .found(envelope)
     }
 }
