@@ -122,8 +122,13 @@ test.each(['same', 'lock'] as const)(
         expect(screen.queryByText('120 BPM')).toBeNull();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       } else {
-        expect(await screen.findByText('120 BPM')).toBeVisible();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        expect(screen.getByText('66 BPM')).toBeVisible();
+        expect(
+          screen.getByTestId('overview-workout-heart-rate-result'),
+        ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+        expect(screen.queryByText('120 BPM')).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        expect(isolated).toHaveBeenCalledTimes(2);
       }
     } finally {
       chartRelease.release();

@@ -94,7 +94,7 @@ export async function readOverviewHeartWorkout(
     let priorCohort = previous?.cohort;
     let priorChoice = previous?.choice;
     let originalVersion: number | undefined;
-    let preparedAgain = false;
+    let preparedForRecovery: boolean | undefined;
     let recoveredNative = false;
     while (owned()) {
       let epoch = acquireWorkoutReadEpoch(database);
@@ -158,7 +158,9 @@ export async function readOverviewHeartWorkout(
         if (
           !validated &&
           !nativeUnavailable &&
-          (cohort.dispatched() ? !recoveredNative : !preparedAgain) &&
+          (cohort.dispatched()
+            ? !recoveredNative
+            : preparedForRecovery !== recoveredNative) &&
           (await canReacquireOverviewWorkoutSnapshot(
             target.epoch?.current(),
             owned,
@@ -166,14 +168,14 @@ export async function readOverviewHeartWorkout(
             confirm,
           ))
         ) {
-          priorCohort = cohort.dispatched() ?? observed;
-          priorChoice = observedChoice;
+          priorCohort ??= cohort.dispatched() ?? observed;
+          if (priorChoice === undefined) priorChoice = observedChoice;
           if (cohort.dispatched()) {
             recoveredNative = true;
             continue;
           }
-          // Pre-dispatch preparation leaves the one dispatched recovery intact.
-          preparedAgain = true;
+          // An epoch lost before native dispatch cannot spend that recovery.
+          preparedForRecovery = recoveredNative;
           if (priorCohort || (await ordinaryReady)) continue;
         }
         // A refused stale epoch only defers reproof to a distinct foreground.

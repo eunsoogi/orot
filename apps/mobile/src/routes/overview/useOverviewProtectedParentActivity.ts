@@ -1,8 +1,5 @@
 import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
-import {
-  resumeUnavailableWorkout,
-  restoreOverviewWorkoutProof,
-} from './restoreOverviewWorkoutProof';
+import { restoreOverviewWorkoutProof } from './restoreOverviewWorkoutProof';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
@@ -23,6 +20,7 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     heartReceipt,
     deferredRead,
+    interruptedWorkout,
     retry,
     clearSnapshot,
     retireWorkout,
@@ -42,10 +40,10 @@ export function useOverviewProtectedParentActivity(
     let sawLock = locked.current;
     let resumed = false;
     let parked = false;
-    let wentToBackground = false;
     let phaseRevision = 0;
     let mounted = true;
     let offset: ReturnType<typeof captureOverviewForegroundOffset>;
+    let parkedRefusal: typeof heartReceipt.current;
     const recovery = createOverviewForegroundRecovery();
     const foreground = () =>
       AppState.currentState === 'active' &&
@@ -54,7 +52,6 @@ export function useOverviewProtectedParentActivity(
       const saved = offset;
       offset = undefined;
       const revision = phaseRevision;
-      // Restore only geometry, after the same owner has settled.
       saved?.restore(
         () =>
           mounted &&
@@ -76,26 +73,26 @@ export function useOverviewProtectedParentActivity(
       if (!focused || sawLock) return;
       const receipt = heartReceipt.current;
       if (phase === 'inactive' || phase === 'background') {
-        const canPark =
-          receipt?.revalidate ?? receipt?.recoverWorkoutOnForeground;
-        if (canPark)
+        if (!parked)
+          parkedRefusal =
+            receipt?.workout.status === 'unavailable' && !activeRead.current
+              ? receipt
+              : undefined;
+        if (receipt?.revalidate || parkedRefusal)
           offset ??= captureOverviewForegroundOffset(
             position,
             loadGeneration.current,
           );
         resumed = false;
-        if (phase === 'background') wentToBackground = true;
         recovery.pause();
         phaseRevision++;
         parked = true;
-        if (activeRead.current) {
+        if (!interruptedWorkout.current?.pause() && activeRead.current) {
           deferredRead.current ??= 0;
           activeRead.current.abort();
           activeRead.current = undefined;
         }
       } else if (phase === 'active' && !resumed && foreground()) {
-        const fromBackground = wentToBackground;
-        wentToBackground = false;
         const generation = loadGeneration.current;
         const revision = phaseRevision;
         if (deferredRead.current !== undefined) {
@@ -103,22 +100,8 @@ export function useOverviewProtectedParentActivity(
           recovery.clear();
           markResumed();
           retry();
-        } else if (recovery.resume()) {
+        } else if (interruptedWorkout.current?.resume() || recovery.resume()) {
           markResumed();
-        } else if (fromBackground && receipt?.recoverWorkoutOnForeground) {
-          markResumed();
-          resumeUnavailableWorkout(
-            receipt,
-            owner =>
-              mounted &&
-              !sawLock &&
-              generation === loadGeneration.current &&
-              revision === phaseRevision &&
-              owner === heartReceipt.current &&
-              foreground(),
-            publishWorkout,
-            restoreOffset,
-          );
         } else if (parked && receipt?.revalidate) {
           markResumed();
           const stillOwned = () =>
@@ -191,6 +174,16 @@ export function useOverviewProtectedParentActivity(
             });
           };
           receipt.revalidate().then(finish, () => finish('unavailable'));
+        } else if (parked && parkedRefusal && receipt === parkedRefusal) {
+          markResumed();
+          // Refusal is terminal for these data. Only restore the viewport;
+          // the existing capture yields to new touches and the predicate
+          // rejects a replaced, locked, or no-longer-presented owner.
+          restoreOffset(
+            () =>
+              receipt === heartReceipt.current &&
+              (receipt.recoveryOwnerCurrent?.() ?? true),
+          );
         } else offset = undefined;
       }
     };
@@ -236,6 +229,7 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     heartReceipt,
     deferredRead,
+    interruptedWorkout,
     retry,
     clearSnapshot,
     retireWorkout,

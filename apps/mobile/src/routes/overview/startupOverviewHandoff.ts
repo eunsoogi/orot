@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { StartupOverviewLoan } from '../../storage/startupOverviewProjection';
+import type { OverviewProjectionPublication } from '../../storage/overviewReadContinuity';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 
 type Prepare = (
@@ -84,7 +85,9 @@ export function createStartupOverviewHandoff() {
         restart() {
           if (consumerLive()) refreshWindow();
         },
-        async publish(publish: (snapshot: SelectedOverviewSnapshot) => void) {
+        async publish(
+          publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
+        ) {
           try {
             const localSignal = exact.controller.signal;
             const loan = await whileCurrent(exact.pending, localSignal);
@@ -100,7 +103,8 @@ export function createStartupOverviewHandoff() {
               !loan.current()
             )
               return false;
-            publish(loan.snapshot);
+            if (loan.continuity) publish(loan.snapshot, loan.continuity);
+            else publish(loan.snapshot);
             return true;
           } finally {
             retire();

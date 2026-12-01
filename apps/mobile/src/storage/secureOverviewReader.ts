@@ -1,3 +1,4 @@
+import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
 import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
@@ -36,7 +37,7 @@ export function createSecureOverviewReader(
   const run = async <T>(
     project: (tx: SqlExecutor) => Promise<T>,
     signal: AbortSignal,
-    publish: (value: T) => void,
+    publish: OverviewProjectionPublication<T>,
     protectedChart = false,
     onInitialProtectionDenied?: () => void,
     reborrow?: OpenOverviewReborrow,
@@ -79,7 +80,7 @@ export function createSecureOverviewReader(
   const readOverview = (
     now: Date,
     signal: AbortSignal,
-    publish: (value: SelectedOverviewSnapshot) => void,
+    publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
     onInitialProtectionDenied?: () => void,
     reborrow?: OpenOverviewReborrow,
   ) =>
