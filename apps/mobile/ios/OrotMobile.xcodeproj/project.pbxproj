@@ -271,6 +271,7 @@
 		A62F00000000000000000001 /* AppleFoundationModelsModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000001 /* AppleFoundationModelsModule.swift */; };
 		A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000002 /* AppleFoundationModelsModule.m */; };
 		A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000001 /* ConversationExecutionModule.swift */; };
+		2F9C11472C7242888A807C24 /* PhysicalConversationRoutingIsolation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */; };
 		8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */; };
 		A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000006 /* RecordsSnapshotSurface.swift */; };
 		A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000002 /* RecordsSnapshotShield.swift */; };
@@ -784,6 +785,7 @@
 		B62F00000000000000000001 /* AppleFoundationModelsModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsModule.swift; path = OrotMobile/AppleFoundationModelsModule.swift; sourceTree = "<group>"; };
 		B62F00000000000000000002 /* AppleFoundationModelsModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = AppleFoundationModelsModule.m; path = OrotMobile/AppleFoundationModelsModule.m; sourceTree = "<group>"; };
 		B7F000000000000000000001 /* ConversationExecutionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationExecutionModule.swift; path = OrotMobile/ConversationExecutionModule.swift; sourceTree = "<group>"; };
+		6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhysicalConversationRoutingIsolation.swift; path = OrotMobile/PhysicalConversationRoutingIsolation.swift; sourceTree = "<group>"; };
 		174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationNativeSceneOwnership.swift; path = OrotMobile/ConversationNativeSceneOwnership.swift; sourceTree = "<group>"; };
 		A19740000000000000000006 /* RecordsSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotSurface.swift; path = OrotMobile/RecordsSnapshotSurface.swift; sourceTree = "<group>"; };
 		A19740000000000000000002 /* RecordsSnapshotShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotShield.swift; path = OrotMobile/RecordsSnapshotShield.swift; sourceTree = "<group>"; };
@@ -1038,6 +1040,7 @@
 				B62F00000000000000000001 /* AppleFoundationModelsModule.swift */,
 				B62F00000000000000000002 /* AppleFoundationModelsModule.m */,
 				B7F000000000000000000001 /* ConversationExecutionModule.swift */,
+				6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */,
 				174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */,
 				A19740000000000000000006 /* RecordsSnapshotSurface.swift */,
 				A19740000000000000000002 /* RecordsSnapshotShield.swift */,
@@ -1898,6 +1901,7 @@
 				A62F00000000000000000001 /* AppleFoundationModelsModule.swift in Sources */,
 				A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */,
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
+				2F9C11472C7242888A807C24 /* PhysicalConversationRoutingIsolation.swift in Sources */,
 				8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */,
 				A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */,
 				A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */,
@@ -2324,7 +2328,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = OrotMobile/OrotMobile.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(OROT_DEVICE_ENTITLEMENTS)";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "$(OROT_SIMULATOR_ENTITLEMENTS)";
 				CURRENT_PROJECT_VERSION = 1;
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
@@ -2342,7 +2346,9 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.orot.mobile;
+				OROT_APP_BUNDLE_IDENTIFIER = com.orot.mobile;
+				OROT_DEVICE_ENTITLEMENTS = OrotMobile/OrotMobile.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OROT_APP_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = Orot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OBJC_BRIDGING_HEADER = "OrotMobile/OrotMobile-Bridging-Header.h";
@@ -2359,7 +2365,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = OrotMobile/OrotMobile.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(OROT_DEVICE_ENTITLEMENTS)";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "$(OROT_SIMULATOR_ENTITLEMENTS)";
 				CURRENT_PROJECT_VERSION = 1;
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
@@ -2376,7 +2382,9 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.orot.mobile;
+				OROT_APP_BUNDLE_IDENTIFIER = com.orot.mobile;
+				OROT_DEVICE_ENTITLEMENTS = OrotMobile/OrotMobile.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OROT_APP_BUNDLE_IDENTIFIER)";
 				PRODUCT_NAME = Orot;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OBJC_BRIDGING_HEADER = "OrotMobile/OrotMobile-Bridging-Header.h";

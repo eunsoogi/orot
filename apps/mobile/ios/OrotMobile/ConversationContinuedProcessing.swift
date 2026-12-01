@@ -19,7 +19,7 @@ func observeConversationExecution(_ stage: ConversationExecutionStage) {
 /// System cancellation, resource pressure and force quit remain terminal; no silent retry.
 @available(iOS 26.0, *)
 final class ConversationContinuedProcessing {
-    private let identifier = "com.orot.mobile.conversation.\(UUID().uuidString)"
+    private let identifier = "\(Bundle.main.bundleIdentifier ?? "com.orot.mobile").conversation.\(UUID().uuidString)"
     private var task: BGContinuedProcessingTask?
     private var finished = false
     private enum Stage: String {

@@ -6,7 +6,7 @@
 	<key>UIBackgroundModes</key>
 	<array><string>audio</string><string>voip</string></array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array><string>com.orot.mobile.conversation.*</string></array>
+	<array><string>$(PRODUCT_BUNDLE_IDENTIFIER).conversation.*</string></array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true />
 	<key>CFBundleDevelopmentRegion</key>
@@ -17,6 +17,8 @@
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>OrotRoutingDiagnosticAppIDPrefix</key>
+	<string>$(OROT_ROUTING_DIAGNOSTIC_APP_ID_PREFIX)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

@@ -53,6 +53,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         _: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil,
     ) -> Bool {
+        #if OROT_TESTS && OROT_PHYSICAL_BACKGROUND_ROUTING_TEST && !targetEnvironment(simulator)
+            guard PhysicalConversationRoutingIsolation.permitsLaunch() else { return false }
+        #endif
         self.launchOptions = launchOptions
 
         // Confirm that launch opt-in reached this process before the JS bridge starts.
