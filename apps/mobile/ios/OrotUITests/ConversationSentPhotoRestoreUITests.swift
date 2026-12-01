@@ -231,6 +231,5 @@ import XCTest
             abs(first.minX - second.minX) <= 1 && abs(first.minY - second.minY) <= 1 &&
                 abs(first.maxX - second.maxX) <= 1 && abs(first.maxY - second.maxY) <= 1
         }
-
     }
 #endif

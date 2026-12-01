@@ -115,7 +115,8 @@ constexpr const char *storedPhotoReplyOwner = R"sql(
 
 bool ownsStoredPhotoReply(sqlite3 *db, NSString *reply, NSString *session, NSInteger version) {
     Statement statement;
-    return sqlite3_prepare_v2(db, storedPhotoReplyOwner, -1, &statement.value, nullptr) == SQLITE_OK &&
+    return sqlite3_prepare_v2(db, storedPhotoReplyOwner, -1, &statement.value, nullptr) ==
+               SQLITE_OK &&
            sqlite3_bind_text(statement.value, 1, reply.UTF8String,
                              (int)[reply lengthOfBytesUsingEncoding:NSUTF8StringEncoding],
                              SQLITE_TRANSIENT) == SQLITE_OK &&

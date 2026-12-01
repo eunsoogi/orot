@@ -145,9 +145,15 @@
     }
 
     private final class OwnedSentPhotoFixtureURLProtocol: URLProtocol {
-        // Claim unknown routes too. No request from this client can fall through to the network.
-        override class func canInit(with request: URLRequest) -> Bool { true }
-        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        /// Claim unknown routes too. No request from this client can fall through to the network.
+        override class func canInit(with _: URLRequest) -> Bool {
+            true
+        }
+
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+            request
+        }
+
         override func stopLoading() {}
 
         override func startLoading() {
@@ -210,8 +216,12 @@
             var buffer = [UInt8](repeating: 0, count: 4096)
             while bytes.count <= 6 * 1024 * 1024 {
                 let count = stream.read(&buffer, maxLength: buffer.count)
-                if count == 0 { return bytes }
-                if count < 0 { return nil }
+                if count == 0 {
+                    return bytes
+                }
+                if count < 0 {
+                    return nil
+                }
                 bytes.append(contentsOf: buffer.prefix(count))
             }
             return nil

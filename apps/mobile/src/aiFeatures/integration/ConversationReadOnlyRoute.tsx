@@ -199,7 +199,7 @@ export function ConversationReadOnlyRoute({
               footer={
                 canPaint &&
                 services.dailyReport &&
-                session.taskCards?.map(({ task, id }) => {
+                session.taskCards?.map(({ task, id: cardId }) => {
                   if (task.kind !== 'daily_report' || !task.report) return null;
                   const { report } = task;
                   if (
@@ -213,7 +213,7 @@ export function ConversationReadOnlyRoute({
                   )
                     return null;
                   return (
-                    <Fragment key={id}>
+                    <Fragment key={cardId}>
                       <ConversationSavedReportMessage
                         target={report}
                         services={services}

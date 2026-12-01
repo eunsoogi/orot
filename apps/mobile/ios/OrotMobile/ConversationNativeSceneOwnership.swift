@@ -122,11 +122,15 @@ struct ConversationShortLeaseBook<Resource> {
         precondition(entries[requestId] == nil)
         let witness = ConversationShortLeaseWitness()
         entries[requestId] = Entry(epoch: epoch, resource: resource, witness: witness)
-        if originals[requestId] == nil { originals[requestId] = witness }
+        if originals[requestId] == nil {
+            originals[requestId] = witness
+        }
     }
 
     mutating func retire(_ requestId: String, matching epoch: UUID? = nil, endingRequest: Bool = false) -> Resource? {
-        if endingRequest { originals.removeValue(forKey: requestId) }
+        if endingRequest {
+            originals.removeValue(forKey: requestId)
+        }
         guard let entry = entries[requestId], epoch == nil || entry.epoch == epoch else { return nil }
         entry.witness.retire()
         entries.removeValue(forKey: requestId)

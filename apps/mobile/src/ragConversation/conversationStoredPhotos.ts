@@ -25,7 +25,6 @@ type NativeFiles = {
     images: readonly string[],
   ): Promise<unknown>;
   read(reply: string, session: string): Promise<unknown>;
-  discard(reply: string): Promise<unknown>;
   reconcile(replies: readonly string[]): Promise<unknown>;
 };
 export type StoreDirectPhoto = (
@@ -37,11 +36,7 @@ export type StoreDirectPhoto = (
 
 function nativeFiles(): NativeFiles | undefined {
   const files = NativeModules.ConversationStoredPhotoModule;
-  return Platform.OS === 'ios' &&
-    files?.save &&
-    files?.read &&
-    files?.discard &&
-    files?.reconcile
+  return Platform.OS === 'ios' && files?.save && files?.read && files?.reconcile
     ? files
     : undefined;
 }
@@ -95,8 +90,10 @@ export function createConversationStoredPhotos(
         if (
           !(await protection.confirmAvailable()) ||
           !(await owned(storage, lease, reply, current))
-        )
-          await files.discard(reply);
+        ) {
+          // A lost route or a pending Undo must not erase a published bundle.
+          await files.reconcile(await storage.listStoredPhotoReplies());
+        }
       } finally {
         stop();
       }
