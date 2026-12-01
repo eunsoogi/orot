@@ -11,7 +11,7 @@ import XCTest
         func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color]) throws {
             let input = node(app, "rag-conversation-input")
             XCTAssertTrue(input.waitForAppearance() && input.isHittable, app.debugDescription)
-            tap(app, "사진 첨부")
+            tapReadyPhotoButton(app.buttons["사진 첨부"], in: app)
             let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
             let grid = picker.images.matching(identifier: "PXGGridLayout-Info")
             XCTAssertTrue(grid.firstMatch.waitForAppearance())
@@ -29,7 +29,16 @@ import XCTest
             input.tap()
             input.typeText(caption)
             XCTAssertEqual(input.value as? String, caption)
-            tap(app, "rag-conversation-send")
+            tapReadyPhotoButton(app.buttons["rag-conversation-send"], in: app)
+        }
+
+        /// The native Send UIButton shares its identifier with noninteractive host views.
+        private func tapReadyPhotoButton(_ button: XCUIElement, in app: XCUIApplication) {
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                button.exists && button.isEnabled && button.isHittable
+            }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+            button.tap()
         }
 
         func openModelSettings(_ app: XCUIApplication) throws {
