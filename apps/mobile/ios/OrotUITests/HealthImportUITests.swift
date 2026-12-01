@@ -91,6 +91,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
                     XCTAssertTrue(chart.label.contains(text), chart.label)
                 }
                 XCTAssertFalse(chart.label.contains("195 BPM"), chart.label)
+                try assertRenderedWorkoutChartScale(chart, in: app)
                 try assertWorkoutChartVoiceOver(chart)
             } else {
                 XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)

@@ -134,6 +134,21 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
 }
 
 extension HealthImportUITests {
+    /// The accessibility summary can exist before the SVG plot paints. Check its actual labeled scale.
+    @MainActor
+    func assertRenderedWorkoutChartScale(_ chart: XCUIElement, in app: XCUIApplication) throws {
+        let sample = RenderedTextUITestConditions.sample(chart, in: app)
+        XCTAssertTrue(sample.appFrame.contains(sample.frame), chart.debugDescription)
+        let screenshot = XCTAttachment(screenshot: sample.screenshot)
+        screenshot.name = "records-workout-heart-rate-rendered-scale"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let visible = try RenderedTextUITestConditions.recognizedText(in: sample).joined(separator: " ")
+        for bpm in ["90", "150"] {
+            XCTAssertNotNil(visible.range(of: #"\b"# + bpm + #"\s*BPM\b"#, options: .regularExpression), visible)
+        }
+    }
+
     /// Uses the system screen reader and the stock adjustable chart's real gesture.
     @MainActor
     func assertWorkoutChartVoiceOver(_ chart: XCUIElement) throws {
