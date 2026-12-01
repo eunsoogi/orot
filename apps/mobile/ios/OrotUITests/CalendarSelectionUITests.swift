@@ -48,6 +48,7 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let day = UITestConditions.element(app, "calendar-day-2035-06-02")
         expectValue(day, equals: "2035년 6월 2일, 합성 외래 방문, 합성 후속 방문, 합성 세 번째 일정, 일정 1개 더 있음")
         capture(app, "calendar-seven-column-grid")
+        recordClinicHitTest(app, in: window)
         tap(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
         let candidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-clinic")
         XCTAssertTrue(candidate.waitForExistence(timeout: 15), app.debugDescription)
@@ -69,35 +70,68 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-appointment")
 
-        // The date-specific overflow remains reachable without changing the saved visit.
+        // The fourth event exceeds even the expanded grid's three inline slots.
+        let overflowEventID = "calendar-synthetic-fourth"
+        let draftBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-\(overflowEventID)")
+        XCTAssertFalse(draftBar.exists, app.debugDescription)
         let overflow = app.buttons.matching(identifier: "schedule-date-event-overflow")
             .matching(NSPredicate(format: "label BEGINSWITH %@", "2035년 6월 2일, 일정 ")).firstMatch
         XCTAssertTrue(overflow.waitForExistence(timeout: 15), app.debugDescription)
         FormUITestConditions.reveal(overflow, in: app, scrollID: "calendar-screen")
         XCTAssertTrue(overflow.isHittable, app.debugDescription)
         overflow.tap()
-        let followup = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "합성 후속 방문,")).firstMatch
-        XCTAssertTrue(followup.waitForExistence(timeout: 15), app.debugDescription)
-        followup.tap()
+        let overflowRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "합성 네 번째 일정,")).firstMatch
+        XCTAssertTrue(overflowRow.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(overflowRow.isHittable, app.debugDescription)
+        overflowRow.tap()
         let detailTime = UITestConditions.element(app, "schedule-event-detail-time")
-        expectValue(detailTime, equals: "2035년 6월 2일 11:00–12:00 · Asia/Seoul")
+        expectValue(detailTime, equals: "2035년 6월 2일 15:00–16:00 · Asia/Seoul")
         XCTAssertFalse(UITestConditions.element(app, "calendar-confirm-selected").exists)
+        capture(app, "calendar-overflow-event-detail")
         let close = UITestConditions.element(app, "schedule-event-sheet-close")
         XCTAssertTrue(close.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(close.isHittable, app.debugDescription)
         close.tap()
+        let sheetDismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !detailTime.exists }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [sheetDismissed], timeout: 15), .completed, app.debugDescription)
+        XCTAssertTrue(selectedBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
+        XCTAssertFalse(confirmation.exists, app.debugDescription)
 
         XCTAssertTrue(overflow.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(overflow.isHittable, app.debugDescription)
         overflow.tap()
-        XCTAssertTrue(followup.waitForExistence(timeout: 15), app.debugDescription)
-        followup.tap()
-        let followupCandidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-followup")
-        XCTAssertTrue(followupCandidate.waitForExistence(timeout: 15), app.debugDescription)
-        followupCandidate.tap()
-        XCTAssertTrue(UITestConditions.element(app, "calendar-confirm-selected").waitForExistence(timeout: 15), app.debugDescription)
-        let draftBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-followup")
+        XCTAssertTrue(overflowRow.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(overflowRow.isHittable, app.debugDescription)
+        overflowRow.tap()
+        let overflowCandidate = UITestConditions.element(app, "calendar-candidate-\(overflowEventID)")
+        XCTAssertTrue(overflowCandidate.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(overflowCandidate.isHittable, app.debugDescription)
+        overflowCandidate.tap()
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 15), app.debugDescription)
+        expectValue(UITestConditions.element(app, "calendar-selected-event-title"), equals: "합성 네 번째 일정")
         XCTAssertTrue(draftBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(draftBar.isSelected, app.debugDescription)
+        capture(app, "calendar-overflow-unsaved-draft")
+    }
+
+    @MainActor
+    private func recordClinicHitTest(_ app: XCUIApplication, in window: XCUIElement) {
+        // Record the stationary row before reveal can move a visible but non-hittable button offscreen.
+        let clinic = window.buttons["schedule-event-bar-2035-06-02-calendar-synthetic-clinic"]
+        let viewport = UITestConditions.element(app, "calendar-screen")
+        let dates = (2 ... 8).map { day in
+            let date = window.buttons["calendar-day-2035-06-0\(day)"]
+            return "\(day): \(date.exists ? String(describing: date.frame) : "missing")"
+        }
+        let attachment = XCTAttachment(string: """
+        viewport=\(viewport.frame)
+        clinic=\(clinic.exists ? String(describing: clinic.frame) : "missing"), hittable=\(clinic.isHittable)
+        June 2–8: \(dates.joined(separator: ", "))
+        """)
+        attachment.name = "calendar-clinic-before-reveal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     @MainActor
