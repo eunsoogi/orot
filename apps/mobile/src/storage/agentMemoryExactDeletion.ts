@@ -4,6 +4,10 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { projectDefaultSavedMemory } from '@orot/agent-memory';
+import {
+  authoredMemorySource,
+  retireAuthoredMemorySource,
+} from './authoredMemoryRetirement';
 import { memoryParentAvailable } from './agentMemoryParentQuarantine';
 import {
   decodeAgentMemoryRecord,
@@ -23,6 +27,7 @@ import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEve
 export function isExactDeletableAgentMemory(
   row: NonNullable<ReturnType<typeof projectDefaultSavedMemory>>,
 ) {
+  if (authoredMemorySource(row)) return true;
   const provenance = row.provenance;
   const references = provenance.sourceReferences ?? [];
   // Unreviewed/authored projections have their own source-deletion authority.
@@ -47,6 +52,7 @@ function storedSourceKind(kind: string): kind is ReferencedKind {
 }
 
 async function exactMemoryParentsPresent(tx: SqlExecutor, memory: Projected) {
+  if (authoredMemorySource(memory)) return true;
   for (const { id, kind } of memory.provenance.sourceReferences ?? []) {
     const sql =
       kind === 'manual_history'
@@ -101,13 +107,20 @@ export async function deleteExactAgentMemory(
     );
     if (removed.has(id) || referencesAnySource(record, removed)) return;
     requireCurrent();
+    if (authoredMemorySource(projected)) {
+      if (!(await retireAuthoredMemorySource(tx, projected))) return;
+      requireCurrent();
+    }
+    // Staging before DELETE makes the upgraded trigger skip only the typed
+    // explicit deletion, not the existing ordinary source-removal behavior.
+    await writeExactAgentMemoryDeletion(tx, id);
+    requireCurrent();
     const deleted = await tx.execute(
       'DELETE FROM agent_memory_records WHERE id = ? AND record_json = ?',
       [id, serialized],
     );
     if (deleted.rowsAffected !== 1)
       throw new Error('Saved Memory revision did not delete exactly once.');
-    await writeExactAgentMemoryDeletion(tx, id);
     requireCurrent();
     changed = true;
   });
