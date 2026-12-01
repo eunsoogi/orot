@@ -1,3 +1,4 @@
+import { readSavedBookmarkRemovalCatalog } from './savedBookmarkRemoval';
 export async function openSavedGeneratedReportReferences() {
   const [
     { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase },
@@ -17,6 +18,13 @@ export async function openSavedGeneratedReportReferences() {
     isCurrentLocalAgentMemoryDatabase(database) && current();
   return {
     ...storage,
+    listSavedBookmarkRemovalCatalog: () =>
+      readSavedBookmarkRemovalCatalog(
+        database,
+        () => isCurrentLocalAgentMemoryDatabase(database),
+        storage.listSavedGeneratedReportReferences,
+        storage.listSavedConversationAnswers,
+      ),
     bookmarkDailyReport: (
       input: Parameters<typeof storage.bookmarkDailyReport>[0],
     ) =>

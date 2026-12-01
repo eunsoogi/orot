@@ -1,3 +1,4 @@
+import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   createConversationPossibilityOriginalReader,
@@ -13,6 +14,10 @@ async function setup(tx: SqlExecutor) {
     artifact_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL,
     session_version INTEGER NOT NULL, created_at TEXT NOT NULL, saved_at TEXT NOT NULL
   )`);
+  await setupSavedBookmarkIncarnations(
+    tx,
+    'conversation_disease_possibilities',
+  );
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS saved_conversation_possibility_removed
     AFTER DELETE ON conversation_artifacts BEGIN
       DELETE FROM ${table} WHERE artifact_id=OLD.id;

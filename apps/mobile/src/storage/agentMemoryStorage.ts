@@ -18,6 +18,7 @@ import {
 } from './agentMemorySymptomQuarantine';
 import { savedAgentMemoryRevision } from './savedAgentMemoryRevision';
 import { compactAgentMemory } from './agentMemoryCompaction';
+import { exactAgentMemoryDeletionRevision } from './agentMemoryDeletionMarkers';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 import type {
   AgentMemoryStorageAdapter,
@@ -26,6 +27,7 @@ import type {
 import {
   decodeAgentMemoryRecord,
   listSupersededTranscriptRevisionIds,
+  listRemovedAgentMemorySourceIds,
   referencesAnySource,
 } from './agentMemoryStorageRecords';
 
@@ -54,13 +56,8 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     let changed = false;
     await this.database.transaction(transaction =>
       observeDatabaseOwner('memory', async () => {
-        const removedResult = await transaction.execute(
-          'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
-        );
         const removedSourceIds = new Set(
-          removedResult.rows.flatMap(row =>
-            typeof row.source_id === 'string' ? [row.source_id] : [],
-          ),
+          await listRemovedAgentMemorySourceIds(transaction),
         );
         const invalidatedSourceIds =
           await listSupersededTranscriptRevisionIds(transaction);
@@ -68,7 +65,11 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
         const result = await transaction.execute(
           'SELECT id, record_json FROM agent_memory_records ORDER BY id',
         );
+        const retired = new Set(
+          await exactAgentMemoryDeletionRevision(transaction),
+        );
         for (const row of result.rows) {
+          if (retired.has(row.id)) continue;
           const record = decodeAgentMemoryRecord(row.record_json);
           if (referencesDeletedSymptom(record, removedSymptoms)) continue;
           if (
@@ -82,7 +83,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
             changed = (deleted.rowsAffected ?? 0) > 0 || changed;
           } else if (await memoryParentAvailable(transaction, record)) {
             retained.push(record);
-            if (typeof row.record_json === 'string')
+            if (row.id === record.id && typeof row.record_json === 'string')
               this.observeAdmitted?.(record.id, row.record_json);
           }
         }
@@ -127,12 +128,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
 
   async listRemovedSourceIds(): Promise<string[]> {
     await this.ensureTable();
-    const result = await this.database.execute(
-      'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
-    );
-    return result.rows.flatMap(row =>
-      typeof row.source_id === 'string' ? [row.source_id] : [],
-    );
+    return listRemovedAgentMemorySourceIds(this.database);
   }
 
   async listInvalidatedSourceIds(): Promise<string[]> {
@@ -153,7 +149,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   };
   async listUnavailableMetadata() {
     await this.ensureTable();
-    return unavailableMemoryMetadata(this.database);
+    return unavailableMemoryMetadata(this.database, this.observeAdmitted);
   }
   async markSourceRemoved(
     sourceId: string,

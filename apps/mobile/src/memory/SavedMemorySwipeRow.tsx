@@ -5,7 +5,6 @@ import {
   manualHistoryEffectiveDateLabel,
   manualHistoryReviewLabel,
 } from '../manualHistory/manualHistoryLabels';
-import { savedAgentMemoryDeletion } from './savedAgentMemoryDeletion';
 import { isHistoryMemory, type SavedMemory } from './unifiedSavedMemories';
 
 export function SavedMemorySwipeRow({
@@ -28,7 +27,7 @@ export function SavedMemorySwipeRow({
   onOpen?: () => void;
 }) {
   const history = isHistoryMemory(row);
-  const swipable = enabled && (history || !!savedAgentMemoryDeletion(row));
+  const swipable = enabled;
   const entry = (
     <MaterialLibraryRow
       testID={`saved-memory-entry-${row.id}`}
@@ -60,10 +59,7 @@ export function SavedMemorySwipeRow({
       faceTestID={`saved-memory-entry-${row.id}-face`}
       actions={[
         {
-          label: t(
-            history ? 'manualHistory.detail.delete' : 'savedMemory.delete',
-          ),
-          caption: t('ragConversation.history.deleteAction'),
+          label: t('savedMemory.delete'),
           onPress: onDelete,
           symbol: 'trash',
           tone: 'destructive',

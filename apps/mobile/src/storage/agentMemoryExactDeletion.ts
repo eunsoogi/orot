@@ -86,42 +86,47 @@ export async function deleteExactAgentMemory(
       return;
     const record = decodeAgentMemoryRecord(exact.rows[0]?.record_json);
     const projected = projectDefaultSavedMemory(record);
-    if (
-      record.id !== id ||
-      !projected ||
-      !isExactDeletableAgentMemory(projected) ||
-      !(await exactMemoryParentsPresent(tx, projected)) ||
-      !(await memoryParentAvailable(tx, record)) ||
-      referencesDeletedSymptom(record, await deletedSymptomIds(tx)) ||
-      referencesAnySource(record, await listSupersededTranscriptRevisionIds(tx))
-    )
-      return;
-    const removed = new Set(
-      (
-        await tx.execute(
-          'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
-        )
-      ).rows.flatMap(row =>
-        typeof row.source_id === 'string' ? [row.source_id] : [],
-      ),
-    );
-    if (removed.has(id) || referencesAnySource(record, removed)) return;
-    requireCurrent();
-    if (authoredMemorySource(projected)) {
-      if (!(await retireAuthoredMemorySource(tx, projected))) return;
-      requireCurrent();
+    if (record.id !== id) return;
+    // An exact admitted projection with unverifiable provenance may be hidden,
+    // but it must not dispatch physical deletion and trigger source cascades.
+    let physical =
+      !!projected &&
+      isExactDeletableAgentMemory(projected) &&
+      (await exactMemoryParentsPresent(tx, projected)) &&
+      (await memoryParentAvailable(tx, record)) &&
+      !referencesDeletedSymptom(record, await deletedSymptomIds(tx)) &&
+      !referencesAnySource(
+        record,
+        await listSupersededTranscriptRevisionIds(tx),
+      );
+    if (physical) {
+      const removed = new Set(
+        (
+          await tx.execute(
+            'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
+          )
+        ).rows.flatMap(row =>
+          typeof row.source_id === 'string' ? [row.source_id] : [],
+        ),
+      );
+      physical = !removed.has(id) && !referencesAnySource(record, removed);
     }
-    // Staging before DELETE makes the upgraded trigger skip only the typed
-    // explicit deletion, not the existing ordinary source-removal behavior.
+    requireCurrent();
+    if (physical && projected && authoredMemorySource(projected))
+      physical = await retireAuthoredMemorySource(tx, projected);
+    requireCurrent();
+    // Use the existing saved-Agent namespace, never a source-ID tombstone.
     await writeExactAgentMemoryDeletion(tx, id);
     requireCurrent();
-    const deleted = await tx.execute(
-      'DELETE FROM agent_memory_records WHERE id = ? AND record_json = ?',
-      [id, serialized],
-    );
-    if (deleted.rowsAffected !== 1)
-      throw new Error('Saved Memory revision did not delete exactly once.');
-    requireCurrent();
+    if (physical) {
+      const deleted = await tx.execute(
+        'DELETE FROM agent_memory_records WHERE id = ? AND record_json = ?',
+        [id, serialized],
+      );
+      if (deleted.rowsAffected !== 1)
+        throw new Error('Saved Memory revision did not delete exactly once.');
+      requireCurrent();
+    }
     changed = true;
   });
   if (changed) notifyCommittedAgentMemoryVisibility(database);
