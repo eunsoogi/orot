@@ -209,7 +209,8 @@ struct ConversationPhotoSettingsDeviceMetadata: Sendable {
               let bytes = row[kSecValueData as String] as? Data, (1 ... 4096).contains(bytes.count)
         else { return .unavailable }
         if let sync = row[kSecAttrSynchronizable as String] {
-            guard let bit = sync as? NSNumber, CFGetTypeID(bit) == CFBooleanGetTypeID(), !bit.boolValue
+            // Security can box the false attribute as numeric zero instead of CFBoolean.
+            guard let bit = sync as? NSNumber, bit.doubleValue == 0
             else { return .unavailable }
         }
         return .data(bytes)
