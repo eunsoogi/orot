@@ -65,7 +65,8 @@ export function AppOverviewDataBoundary({
     loadAppointments,
     loadRecordings,
     active.overview,
-    useIndexForRecords ? active.overview : active.recordings,
+    // The stock index owns audio; no root or child consumes the legacy list.
+    !useIndexForRecords && active.recordings,
     !useIndexForRecords,
   );
   const appointmentData = useMemo(
