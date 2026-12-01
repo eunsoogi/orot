@@ -37,9 +37,14 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
-test.each(['answer', 'generated'] as const)(
-  'the first Saved Memory browse after cold admission unlinks the exact %s',
-  async family => {
+test.each([
+  ['answer', 'prepared'],
+  ['answer', 'retired'],
+  ['generated', 'prepared'],
+  ['generated', 'retired'],
+] as const)(
+  'the first Saved Memory browse unlinks the exact %s after %s admission',
+  async (family, admission) => {
     jest.replaceProperty(Platform, 'OS', 'android');
     const oldPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -147,9 +152,13 @@ test.each(['answer', 'generated'] as const)(
           async () => {
             reportReads++;
             if (reportReads === 1) {
-              // Stage actual archive preparation by another cold route after the
-              // Memory cohort starts, using the same production schema owner.
+              // The canonical owner already prepared Archive. A second route
+              // entering should not retire this cohort unless another writer commits.
               await ensureConversationArtifactSchema(owner);
+              if (admission === 'retired')
+                await owner.execute(
+                  'CREATE TABLE synthetic_other_writer (id INTEGER)',
+                );
             }
             return storage.listSavedGeneratedReportReferences();
           },
@@ -182,7 +191,7 @@ test.each(['answer', 'generated'] as const)(
       );
       await screen.findByTestId('saved-memory-entry-' + target);
       await screen.findByTestId('saved-memory-swipe-' + target);
-      expect(reportReads).toBe(2);
+      expect(reportReads).toBe(admission === 'retired' ? 2 : 1);
       const handlers = pan.mock.calls.at(-1)![0];
       type Release = NonNullable<typeof handlers.onPanResponderRelease>;
       const gesture = {

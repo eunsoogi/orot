@@ -31,9 +31,8 @@ export async function expectReportBookmarkMounted(
   historical: ConversationArtifact,
   mode: 'tap' | 'explicit-local' | 'semantic' | 'semantic-exact-device',
 ) {
-  jest
-    .mocked(openSavedGeneratedReportReferences)
-    .mockResolvedValue(withUnownedBookmarkCatalogFixture(conversations));
+  const opened = withUnownedBookmarkCatalogFixture(conversations);
+  jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue(opened);
   const reader = conversationSavedHistoryDisplayOption(
     async () => conversations,
   );
@@ -150,7 +149,7 @@ export async function expectReportBookmarkMounted(
     );
     const original = await conversations.read(historical.id);
     expect(original?.dailyReport).toBeDefined();
-    const bookmark = jest.spyOn(conversations, 'bookmarkDailyReport');
+    const bookmark = jest.spyOn(opened, 'bookmarkDailyReport');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     try {
       if (mode === 'tap') {
