@@ -113,13 +113,20 @@ export function createDailyReminderConversation(input: {
     if (fresh && !retained && prepareFresh) {
       const root = input.controller.getSnapshot();
       const rootCurrent = input.capturePromptRoot?.();
-      const stillOwned = () =>
-        !input.signal?.aborted &&
-        input.isCurrent?.() !== false &&
-        rootCurrent?.() === true &&
-        input.controller.getSnapshot() === root &&
-        input.sessions.getSnapshot().activeId === owner &&
-        identity.key === todayIdentity()?.key;
+      const stillOwned = () => {
+        const navigation = input.controller.getSnapshot();
+        // A settled transition can republish the same stack while the intent
+        // write finishes. A changed stack or tab epoch loses the handoff.
+        return (
+          !input.signal?.aborted &&
+          input.isCurrent?.() !== false &&
+          rootCurrent?.() === true &&
+          !navigation.isTransitioning &&
+          navigation.routes === root.routes &&
+          input.sessions.getSnapshot().activeId === owner &&
+          identity.key === todayIdentity()?.key
+        );
+      };
       prepareFresh(() => {
         if (input.canEnter?.() !== false && stillOwned()) {
           dailyReminderPromptRendezvous(input.sessions).offer({
