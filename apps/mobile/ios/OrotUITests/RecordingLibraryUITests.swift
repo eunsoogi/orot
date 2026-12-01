@@ -195,7 +195,8 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         if liveTheme || editTranscript {
             reveal(app, "transcript-create").tap()
             _ = reveal(app, "transcript-text-0")
-            XCTAssertEqual(UITestConditions.text(reveal(app, "transcript-review-0")), "검토 전 초안")
+            // Generated machine text is unreviewed; only an explicit review state gets a chip.
+            XCTAssertFalse(UITestConditions.element(app, "transcript-review-0").exists)
             XCTAssertFalse(UITestConditions.element(app, "transcript-engine-0").exists)
             XCTAssertFalse(UITestConditions.element(app, "transcript-runtime-0").exists)
             capture(app, "recording-transcript-review-\(suffix)")
