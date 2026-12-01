@@ -12,6 +12,8 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { useConversationSessions } from '../../../ragConversation/ConversationSessionsContext';
 import type { ConversationSessions } from '../../../ragConversation/conversationSessions';
 import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNavigationState';
+import { useOverviewOwnedHealthWidgets } from '../../../routes/overview/OverviewOwnedHealthWidgets';
+import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { AiFeatureFlow } from '../AiFeatureFlow';
 import type {
   AiFeatureServiceDependencies,
@@ -25,7 +27,7 @@ export async function createMountedShortcutRoundTrip(
     dependencies: AiFeatureServiceDependencies;
     consent: ExecutionConsentPort;
   }>,
-  options: { readonly archiveOwner?: true } = {},
+  options: { readonly archiveOwner?: true; readonly overview?: true } = {},
 ) {
   const folder = mkdtempSync(join(tmpdir(), 'orot-shortcut-round-trip-'));
   const file = join(folder, 'synthetic.sqlite');
@@ -37,7 +39,24 @@ export async function createMountedShortcutRoundTrip(
   AppState.currentState = 'active';
   let db = openSqliteTestDatabase(file);
   await runMigrations(db.database);
-  let storage = createConversationArtifactStorage(db.database);
+  function adapter() {
+    if (!options.overview) return db.database;
+    let tail = Promise.resolve();
+    const native = db.database;
+    return guardedNativeDatabase({
+      ...native,
+      transaction(operation) {
+        const result = tail.then(() => native.transaction(operation));
+        tail = result.then(
+          () => {},
+          () => {},
+        );
+        return result;
+      },
+    });
+  }
+  let database = adapter();
+  let storage = createConversationArtifactStorage(database);
   let store!: ConversationSessions;
   let open: Awaited<ReturnType<typeof render>> | undefined;
   const route = {
@@ -52,11 +71,27 @@ export async function createMountedShortcutRoundTrip(
     registerLeaveState: () => () => {},
   };
   const isCurrent = () => true;
+  const noop = () => {};
+
   async function mount() {
-    const { services, dependencies, consent } = await setup(db.database);
+    const { services, dependencies, consent } = await setup(database);
+
+    function Widget() {
+      const owner = useConversationSessions();
+      return (
+        useOverviewOwnedHealthWidgets({
+          active: true,
+          isCurrent,
+          ownership: route.ownership,
+          services,
+          store: owner,
+          onOpenSource: noop,
+        }).possibility ?? null
+      );
+    }
     function Scene() {
       store = useConversationSessions();
-      return (
+      const flow = (
         <AiFeatureFlow
           consent={consent}
           services={services}
@@ -65,6 +100,14 @@ export async function createMountedShortcutRoundTrip(
           onOpenArticle={jest.fn()}
           isEntryCurrent={isCurrent}
         />
+      );
+      return options.overview ? (
+        <>
+          {flow}
+          <Widget />
+        </>
+      ) : (
+        flow
       );
     }
     open = await render(
@@ -77,7 +120,7 @@ export async function createMountedShortcutRoundTrip(
     return open;
   }
   return {
-    database: () => db.database,
+    database: () => database,
     storage: () => storage,
     mount,
     async reopen(synchronize = true) {
@@ -86,7 +129,8 @@ export async function createMountedShortcutRoundTrip(
       await open?.unmount();
       db.close();
       db = openSqliteTestDatabase(file);
-      storage = createConversationArtifactStorage(db.database);
+      database = adapter();
+      storage = createConversationArtifactStorage(database);
       const reopened = await mount();
       if (synchronize)
         await act(async () => {

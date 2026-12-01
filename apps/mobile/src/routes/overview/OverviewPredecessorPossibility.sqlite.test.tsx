@@ -131,7 +131,9 @@ test.each([
       if (mode === 'unlinked' || mode === 'current legacy') {
         expect(
           await screen.findByText(
-            '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+            mode === 'current legacy'
+              ? '저장한 질병 가능성 보고서를 불러오지 못했어요.'
+              : '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
           ),
         ).toBeTruthy();
         expect(screen.queryByText(answer.observations)).toBeNull();

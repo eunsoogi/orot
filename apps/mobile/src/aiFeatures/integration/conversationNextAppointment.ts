@@ -4,6 +4,7 @@ import type { AppointmentRepository } from '@orot/storage';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
+import type { OverviewVisitSelection } from '../../routes/overview/overviewVisitSelection';
 import { selectNextAppointment } from '../../routes/nextAppointment';
 import { prepareConversationVisitTarget } from './conversationVisitTarget';
 
@@ -15,6 +16,7 @@ export async function readConversationNextAppointment(input: {
   readonly data: AiFeatureLocalData;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly repository: Pick<AppointmentRepository, 'list'>;
+  readonly displayed?: OverviewVisitSelection | null;
   readonly signal: AbortSignal;
   readonly owner: {
     current(): boolean;
@@ -22,10 +24,13 @@ export async function readConversationNextAppointment(input: {
   };
   readonly now?: () => number;
 }) {
-  const { data, registry, repository, signal, owner } = input;
+  const { data, registry, repository, displayed, signal, owner } = input;
   const now = input.now ?? Date.now;
   const current = (candidateSignal: AbortSignal) =>
-    !signal.aborted && !candidateSignal.aborted && owner.current() === true;
+    !signal.aborted &&
+    !candidateSignal.aborted &&
+    owner.current() === true &&
+    (displayed === undefined || displayed?.current() === true);
   const protectedCurrent = async (candidateSignal: AbortSignal) =>
     current(candidateSignal) &&
     (await owner.protectedDataAvailable()) === true &&
@@ -37,6 +42,8 @@ export async function readConversationNextAppointment(input: {
     const candidates = await repository.list();
     if (!(await protectedCurrent(signal))) return unavailable;
     const selected = selectNextAppointment(candidates, now());
+    if (displayed && (!selected || !displayed.matches(selected)))
+      return unavailable;
     if (!selected) return { status: 'no_eligible_appointment' } as const;
     const item = await prepareConversationVisitTarget({
       data,
@@ -52,6 +59,7 @@ export async function readConversationNextAppointment(input: {
           const exact = selectNextAppointment(latest, now());
           return (
             exact?.id === expected.id &&
+            (!displayed || displayed.matches(exact)) &&
             localEvidenceFingerprint(exact) ===
               localEvidenceFingerprint(expected)
           );

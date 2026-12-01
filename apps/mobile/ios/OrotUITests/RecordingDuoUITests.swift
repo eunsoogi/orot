@@ -150,8 +150,8 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let cancel = UITestConditions.element(app, "transcript-cancel-0")
         guard FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
         cancel.tap()
-        UITestConditions.value(transcriptText, equals: "합성약 5 mg을 논의했어요. 다음 주 기록을 확인해요.")
         XCTAssertFalse(input.exists, "Cancel must dismiss the transcript editor")
+        try RecordingFixtureUITestConditions.verifyTranscriptAfterReopen(app, fixture: fixture, text: transcriptText, expected: "합성약 5 mg을 논의했어요. 다음 주 기록을 확인해요.")
 
         // Resolve the existing candidate before reopening and saving a transcript correction.
         NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
@@ -165,7 +165,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let save = UITestConditions.element(app, "transcript-save-0")
         guard FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
         save.tap()
-        UITestConditions.value(transcriptText, equals: correction)
+        try RecordingFixtureUITestConditions.verifyTranscriptAfterReopen(app, fixture: fixture, text: transcriptText, expected: correction)
     }
 
     @MainActor

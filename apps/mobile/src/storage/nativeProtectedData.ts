@@ -69,7 +69,7 @@ export function createNativeProtectedDataWitness() {
       return (await readAvailability()) === true;
     },
     // A positive or unrelated execution event cannot re-admit a stopped read.
-    subscribeToLoss(onLoss: () => void) {
+    subscribeToLoss(onLoss: () => void, foregroundOnly = true) {
       const protection = emitter.addListener(
         'ConversationExecutionChanged',
         (event: { kind?: unknown; available?: unknown } | null) => {
@@ -82,12 +82,14 @@ export function createNativeProtectedDataWitness() {
             onLoss();
         },
       );
-      const phase = AppState.addEventListener('change', value => {
-        if (value !== 'active') onLoss();
-      });
+      const phase = foregroundOnly
+        ? AppState.addEventListener('change', value => {
+            if (value !== 'active') onLoss();
+          })
+        : undefined;
       return () => {
         protection.remove();
-        phase.remove();
+        phase?.remove();
       };
     },
   };

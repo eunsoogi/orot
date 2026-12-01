@@ -39,17 +39,21 @@ enum RecordingFixtureUITestConditions {
         testCase.add(attachment)
     }
 
-    /// Recording starts disabled until consent; reveal each control in its measured viewport before checking reachability.
+    /// Bring the full consent card into view while the microphone stays fixed outside the reading scroll.
     static func prepareRecordingAction(_ app: XCUIApplication, microphone: XCUIElement) {
-        let scrollID = "recording-controls-scroll"
         XCTAssertTrue(microphone.exists)
         XCTAssertFalse(microphone.isEnabled, "Recording requires explicit consent")
         let consent = UITestConditions.element(app, "recording-consent")
-        FormUITestConditions.reveal(consent, in: app, scrollID: scrollID, keyboardMayBeVisible: false)
+        let reading = UITestConditions.element(app, "recording-capture-reading-scroll")
+        XCTAssertTrue(reading.exists, "Large-text capture must separate reading from its fixed actions")
+        XCTAssertNotNil(FormUITestConditions.reveal(consent, in: app, scrollID: "recording-capture-reading-scroll", keyboardMayBeVisible: false))
+        XCTAssertTrue(consent.exists && consent.isHittable)
+        XCTAssertTrue(app.frame.contains(consent.frame))
         consent.tap()
         XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-consent-status")), "동의 확인됨")
-        XCTAssertTrue(microphone.isEnabled)
-        FormUITestConditions.reveal(microphone, in: app, scrollID: scrollID, towardTop: true, keyboardMayBeVisible: false)
+        XCTAssertTrue(microphone.isEnabled, "Consent must enable recording")
+        XCTAssertTrue(microphone.isHittable, "The microphone must remain clear of the consent card")
+        XCTAssertTrue(app.frame.contains(microphone.frame))
     }
 
     /// Prove the visible title and whole-section disclosure before editing any segment.
@@ -80,6 +84,23 @@ enum RecordingFixtureUITestConditions {
         return true
     }
 
+    /// A fresh detail route must read the same saved source without relaunching the seeding fixture.
+    static func verifyTranscriptAfterReopen(_ app: XCUIApplication, fixture: String, text: XCUIElement, expected: String) throws {
+        UITestConditions.value(text, equals: expected)
+        let back = UITestConditions.element(app, "navigation-back")
+        guard back.waitForExistence(timeout: 8), back.isHittable else {
+            return XCTFail("Saved detail Back action is not hittable")
+        }
+        back.tap()
+        let row = app.buttons.matching(identifier: "recording-details-\(fixture):ui-review").firstMatch
+        _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(row.isEnabled && row.isHittable)
+        row.tap()
+        guard openSavedTranscript(app) else { return }
+        _ = try XCTUnwrap(FormUITestConditions.reveal(text, in: app, scrollID: "navigation-route-scroll"))
+        UITestConditions.value(text, equals: expected)
+    }
+
     /// The encounter fixture starts with an actual native tool modal.
     static func setReviewTools(_ app: XCUIApplication, open: Bool) {
         let modal = UITestConditions.element(app, "encounter-probe-close")
@@ -94,6 +115,38 @@ enum RecordingFixtureUITestConditions {
         button.tap()
         let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == %@", NSNumber(value: open)), object: modal)
         XCTAssertEqual(UITestConditions.wait(for: [state]), .completed)
+    }
+
+    /// Start only the stock analysis action, whether the route exposes it directly or in its shared menu.
+    static func startSavedAnalysis(_ app: XCUIApplication) -> Bool {
+        let direct = UITestConditions.element(app, "encounter-start")
+        let menu = app.buttons["recording-analysis-menu"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (direct.exists && direct.isEnabled) || (menu.exists && menu.isEnabled)
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 8) == .completed else {
+            XCTFail("No enabled saved recording analysis action")
+            return false
+        }
+        if !menu.exists {
+            if !direct.isHittable {
+                FormUITestConditions.reveal(direct, in: app, scrollID: "navigation-route-scroll")
+            }
+            guard direct.isHittable else { XCTFail("Saved recording analysis is not hittable"); return false }
+            direct.tap()
+            return true
+        }
+        guard menu.isHittable else { XCTFail("Saved recording analysis menu is not hittable"); return false }
+        menu.tap()
+        let start = app.sheets.buttons.matching(
+            NSPredicate(format: "label IN %@", ["이 녹음에서 후보 찾기", "새 검토 시작"]),
+        )
+        guard start.firstMatch.waitForExistence(timeout: 8), start.count == 1, start.firstMatch.isEnabled, start.firstMatch.isHittable else {
+            XCTFail("The stock analysis menu has no unique enabled candidate action")
+            return false
+        }
+        start.firstMatch.tap()
+        return true
     }
 
     struct ReviewLayout {

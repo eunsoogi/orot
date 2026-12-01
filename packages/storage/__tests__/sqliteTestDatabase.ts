@@ -15,7 +15,10 @@ const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (path: string) => SyncDatabase;
 };
 
-export function openSqliteTestDatabase(path: string): {
+export function openSqliteTestDatabase(
+  path: string,
+  mode: 'immediate' | 'deferred' = 'immediate',
+): {
   database: SqlDatabase;
   close(): void;
 } {
@@ -54,7 +57,7 @@ export function openSqliteTestDatabase(path: string): {
     execute,
     async transaction(operation) {
       await exclusive(async () => {
-        handle.exec('BEGIN IMMEDIATE');
+        handle.exec(mode === 'deferred' ? 'BEGIN DEFERRED' : 'BEGIN IMMEDIATE');
         let active = true;
         const transaction: SqlTransaction = {
           execute: async (query, parameters = []) => executeSync(query, parameters),

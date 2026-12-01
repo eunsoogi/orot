@@ -1,3 +1,4 @@
+import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import { setupSavedHealthSummarySections } from './savedHealthSummarySections';
 import { createSavedVisitQuestionReferences } from './savedVisitQuestionReferences';
 import {
@@ -50,6 +51,7 @@ export async function setupSavedGeneratedReportReferences(tx: SqlExecutor) {
     AFTER DELETE ON conversation_artifacts BEGIN
       DELETE FROM saved_generated_report_refs WHERE artifact_id = OLD.id;
     END`);
+  await setupSavedBookmarkIncarnations(tx);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS saved_generated_report_run_removed
     AFTER DELETE ON symptom_summary_runs BEGIN
       DELETE FROM saved_generated_report_refs WHERE report_id = OLD.id;

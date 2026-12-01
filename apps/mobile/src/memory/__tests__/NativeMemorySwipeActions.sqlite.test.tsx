@@ -94,7 +94,8 @@ test.each([
       expect(screen.getByTestId('saved-memory-swipe-' + id)).toBeVisible();
       const viewport = screen.getByTestId('saved-memory-swipe-' + id);
       expect(viewport.props.materialActions).toHaveLength(1);
-      expect(viewport.props.materialActions[0].label).toBe('기록 삭제');
+      expect(viewport.props.materialActions[0].label).toBe('기억 삭제');
+      expect(viewport.props.materialActions[0].caption).toBe('삭제');
       expect(share).not.toHaveBeenCalled();
       expect(alert).not.toHaveBeenCalled();
       expect(await repository.list()).toEqual([original]);

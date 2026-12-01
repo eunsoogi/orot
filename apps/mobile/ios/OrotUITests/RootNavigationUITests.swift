@@ -105,15 +105,13 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         // Observe the actual rendered enlargement, rather than treating the launch argument as proof of large text.
         XCTAssertGreaterThan(UITestConditions.element(app, "overview-title").frame.height, normalTitleHeight)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
-        try NavigationBottomGapUITestConditions.assertLongHomeBottom(app, testCase: self)
-        // At large text the metrics editor is above the scrolled viewport; confirm Home using its visible lower section.
-        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-recent-changes"])
+        try NavigationBottomGapUITestConditions.assertDockedHomeBottom(app, testCase: self)
+        // Home's root stays measurable across scroll positions, independently of the shared composer.
+        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-screen"])
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         capture(app, "home-xxxl-glass-tabs")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try RecordingCaptureUITestConditions.open(fromRecords: app)
-        NavigationUITestConditions.route(app, markers: ["recording-controls-scroll"])
-        try NavigationUITestConditions.scrollToBottom(app, "recording-controls-scroll")
         let microphone = UITestConditions.element(app, "recording-microphone-control")
         RecordingFixtureUITestConditions.prepareRecordingAction(app, microphone: microphone)
         XCTAssertTrue(microphone.exists && microphone.isHittable)
