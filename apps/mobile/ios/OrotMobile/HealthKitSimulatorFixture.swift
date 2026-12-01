@@ -93,7 +93,7 @@
                                medicationConceptIdentifier: "c3ludGhldGljLW1lZGljYXRpb24=", doseQuantity: updatedOnRelaunch ? 2 : 1, doseUnit: "tablet")]
             case "heartRate":
                 return RecordsWorkoutHeartRateFixture.unlinkedSample ?? [sample("synthetic-heart-rate", "HKQuantityTypeIdentifierHeartRate", start, end,
-                               value: 72, unit: "count/min")]
+                                                                                value: 72, unit: "count/min")]
             case "restingHeartRate":
                 return [sample("synthetic-resting-heart-rate", "HKQuantityTypeIdentifierRestingHeartRate", start, end,
                                value: 60, unit: "count/min")]

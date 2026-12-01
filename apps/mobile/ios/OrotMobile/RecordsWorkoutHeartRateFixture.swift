@@ -8,11 +8,16 @@
             let id: UUID
             let start: Date
             let bpm: [Double]
-            var end: Date { start.addingTimeInterval(1800) }
+            var end: Date {
+                start.addingTimeInterval(1800)
+            }
         }
 
         private static let mode = UserDefaults.standard.string(forKey: "OROT_RECORDS_WORKOUT_FIXTURE")
-        static var enabled: Bool { mode == "linked" || mode == "empty" }
+        static var enabled: Bool {
+            mode == "linked" || mode == "empty"
+        }
+
         private static let source = "com.orot.healthkit.synthetic.workouts"
         private static let workouts: [Workout] = {
             let today = floor(Date().timeIntervalSince1970 / 86400) * 86400

@@ -107,11 +107,8 @@ final class HealthImportUITests: OrotFailFastTestCase {
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", scenario,
             "-OROT_HEALTH_IMPORT_APPEARANCE", "synthetic",
-        ]
-        if updated {
-            app.launchArguments.append("-OROT_HEALTH_FIXTURE_UPDATED")
-        }
-        if let workoutFixture { app.launchArguments += ["-OROT_RECORDS_WORKOUT_FIXTURE", workoutFixture] }
+        ] + (updated ? ["-OROT_HEALTH_FIXTURE_UPDATED"] : [])
+            + (workoutFixture.map { ["-OROT_RECORDS_WORKOUT_FIXTURE", $0] } ?? [])
         app.launch()
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         DebugUITestConditions.dismissWarningToast(app)
