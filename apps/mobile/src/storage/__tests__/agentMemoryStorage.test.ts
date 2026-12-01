@@ -45,6 +45,8 @@ class TranscriptMemoryDatabase implements SqlDatabase {
     )
       return { rows: [{ 1: 1 }] };
     if (query === 'SELECT id FROM legacy_symptom_deleted') return { rows: [] };
+    if (query.startsWith('SELECT source_id FROM typed_deletion_markers'))
+      return { rows: [] };
     if (query.startsWith('SELECT source_id FROM agent_memory_removed_sources'))
       return { rows: [] };
     if (query.startsWith('SELECT DISTINCT json_extract(payload_json')) {

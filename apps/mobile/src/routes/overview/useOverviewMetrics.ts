@@ -4,22 +4,26 @@ import {
   settleOverviewRead,
   useOverviewPresentationInvalidators,
   overviewTabPublicationGate,
-  useOverviewPendingTabRead,
+  useOverviewPendingTabRead as useTabRead,
   useOverviewReadRefs,
 } from './useOverviewPendingTabRead';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { createOverviewHeartGeneration } from './overviewHeartGeneration';
 import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
 import { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
+import { deferOverviewRead } from './overviewForegroundReadPolicy';
+import {
+  readStartupOrCanonicalOverview,
+  StartupOverviewContext,
+} from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
-declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
-  const { focused, visible, pendingRead, readOwner } =
-    useOverviewPendingTabRead();
+  const { focused, visible, pendingRead, readOwner } = useTabRead();
+  const startup = useContext(StartupOverviewContext);
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
@@ -91,7 +95,7 @@ export function useOverviewMetrics() {
   );
   useEffect(() => {
     if (!readOwner || !visible.current || protectedDataLocked) return;
-    if (/^(inactive|background)$/.test(AppState.currentState ?? '')) {
+    if (deferOverviewRead()) {
       deferredRead.current ??= 0;
       return;
     }
@@ -101,7 +105,6 @@ export function useOverviewMetrics() {
     pendingRead.current = true;
     let withheld = false;
     const controller = (activeRead.current = new AbortController());
-
     const selectionReadGeneration = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
     setState(hasSnapshot.current ? 'refreshing' : 'loading');
@@ -109,7 +112,12 @@ export function useOverviewMetrics() {
       active &&
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
-    const heartRead = createOverviewHeartGeneration(controller.signal, current);
+    const warm = startup?.take(controller.signal, current, retry);
+    const heartRead = createOverviewHeartGeneration(
+      controller.signal,
+      current,
+      warm?.now,
+    );
     const mayPublish = overviewTabPublicationGate(
       heartRead.now,
       visible,
@@ -149,8 +157,10 @@ export function useOverviewMetrics() {
       }
       reads.current++;
       try {
-        const storage = require('../../storage/secureDatabase');
-        const result = await storage.readIsolatedOverview?.(
+        const storage: SecureDatabase = require('../../storage/secureDatabase');
+        const result = await readStartupOrCanonicalOverview(
+          warm,
+          storage.readIsolatedOverview,
           heartRead.now,
           controller.signal,
           publish,
@@ -159,8 +169,8 @@ export function useOverviewMetrics() {
               startupProtection.current.generation = currentLoadGeneration;
           },
         );
-        if (result === 'published' || controller.signal.aborted)
-          return await finish();
+        const done = result === 'published' || controller.signal.aborted;
+        if (done) return await finish();
         if (result === 'discarded' || discardRetries > 0)
           return retries.discard(discardRetries);
         if (!mayPublish()) return;
@@ -205,6 +215,7 @@ export function useOverviewMetrics() {
       if (activeRead.current === controller) activeRead.current = undefined;
     };
   }, [
+    startup,
     readOwner,
     protectedDataLocked,
     attempt,

@@ -11,10 +11,17 @@ test('fixture groups partition conversation, appointment, document-import, and o
   const groups = Object.keys(iosFixtureGroups).map((group) => iosTestInventory('fixtures', group));
   assert.deepEqual(
     groups.map((group) => group.length),
-    [13, 11, 26, 29],
+    [13, 11, 27, 29],
   );
   assert.equal(new Set(groups.flat()).size, original.length);
-  assert.equal(original.length, 79);
+  assert.equal(original.length, 80);
+  const a2ui =
+    'OrotUITests/ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType';
+  assert.equal(iosTestInventory('fixtures', 'questions').filter((id) => id === a2ui).length, 1);
+  assert.equal(
+    iosTestCohortTasks('questions-accessibility')[0].identifiers.filter((id) => id === a2ui).length,
+    1,
+  );
   assert.equal(
     iosTestInventory('fixtures', 'questions').filter(
       (identifier) =>

@@ -10,12 +10,14 @@ export function useOwnedOverviewContent(
   services: AiFeatureServices,
   onOpenSource: SummarySourceNavigation['onOpenSource'],
   prepare: ConversationScreenProps['prepareVisitQuestions'],
+  retainedPresentation?: () => boolean,
 ) {
   const home = useContext(ConversationOverviewContent);
   if (!home) return undefined;
   return (
     <OverviewOwnedArtifacts
       isCurrent={isCurrent}
+      retainedPresentation={retainedPresentation}
       ownership={home.ownership}
       services={services}
       onOpenSource={onOpenSource}

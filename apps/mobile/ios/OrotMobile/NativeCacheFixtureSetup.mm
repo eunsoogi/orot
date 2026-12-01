@@ -1,8 +1,45 @@
-#include "NativeCacheFixtureState.h"
+#include <TargetConditionals.h>
 #if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+// Only this test fixture calls sqlite3_key. Use the declaration from the pinned SQLCipher header.
+#ifndef SQLITE_HAS_CODEC
+#define SQLITE_HAS_CODEC 1
+#endif
+#include "CanonicalDatabaseFactory.h"
+#include "CanonicalStartupFile.h"
+#include "NativeCacheFixtureState.h"
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 #include <array>
+#include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotPhysicalClose.hpp"
+
+BOOL OrotCreateSelectedEncounterFixtureFile(NSString *folder, NSString *key) {
+    const auto path = std::string(folder.fileSystemRepresentation) + "/orot-secure.db";
+    sqlite3 *db = nullptr;
+    const auto result =
+        sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE, nullptr);
+    const bool created =
+        result == SQLITE_OK &&
+        sqlite3_key(db, key.UTF8String, static_cast<int>(key.length)) == SQLITE_OK &&
+        sqlite3_exec(db, "VACUUM", nullptr, nullptr, nullptr) == SQLITE_OK;
+    if (db && orot::closePhysical(db) != SQLITE_OK)
+        return NO;
+    if (created) {
+        try {
+            // The independent ready-file fixture must establish the same
+            // exact Complete metadata before normal startup consumes it.
+            orot::startup::protectPendingFiles(path);
+            return YES;
+        } catch (...) {
+            // Closed diagnostics come from the shared protection check.
+        }
+    } else if (result != SQLITE_OK) {
+        orot::startup::traceStartup(orot::startup::StartupEvent::sqlCipherOpenFailed);
+    }
+    // The fixture admits an empty installation before creating this file set.
+    for (const char *suffix : {"", "-wal", "-shm", "-journal"})
+        [[NSFileManager defaultManager] removeItemAtPath:@((path + suffix).c_str()) error:nil];
+    return NO;
+}
 namespace orot_test {
 bool Fixture::cleanup() {
     if (owner)
@@ -26,14 +63,14 @@ Fixture::~Fixture() {
     }
 }
 bool Fixture::verifyReopen(jsi::Runtime &runtime) {
-    require(disposed && !directory.empty() && !reopened,
+    require(disposed && !directory.empty() && !reopened && fixtureAlive->load(),
             "Reopen requires a new invalidated fixture");
     reopened = true;
     jsi::Object object(runtime);
     std::string name = "fixture.db";
-    auto reopenedOwner = std::make_shared<opsqlite::OPDatabase>(runtime, object, directory, name,
-                                                                directory, false, true, key);
-    object.setNativeState(runtime, reopenedOwner);
+    auto reopenedOwner = std::make_shared<opsqlite::OPDatabase>(
+        directory, name, directory, false, true, key, fixtureInvoker, fixtureAlive);
+    reopenedOwner->bindLocalFacade(runtime, object);
     sqlite3_stmt *stmt = nullptr;
     const int prepared =
         sqlite3_prepare_v2(Access::database(*reopenedOwner),
@@ -65,9 +102,12 @@ void seed(sqlite3 *db) {
             "Synthetic schema failed");
 }
 std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt) {
-    require(opsqlite::invoker && opsqlite::generation_alive && opsqlite::generation_alive->load(),
-            "Live Hermes database generation required");
     auto state = std::make_shared<Fixture>();
+    // Capture the fixture installation once; reopen never borrows successor callbacks.
+    state->fixtureInvoker = opsqlite::invoker;
+    state->fixtureAlive = opsqlite::generation_alive;
+    require(state->fixtureInvoker && state->fixtureAlive && state->fixtureAlive->load(),
+            "Live Hermes database generation required");
     NSString *directory = [NSTemporaryDirectory()
         stringByAppendingPathComponent:[@"orot-native-owner-"
                                            stringByAppendingString:NSUUID.UUID.UUIDString]];
@@ -91,8 +131,9 @@ std::shared_ptr<Fixture> makeFixtureState(jsi::Runtime &rt) {
     state->raw = std::make_shared<jsi::Object>(rt);
     std::string name = "fixture.db";
     state->owner = std::make_shared<opsqlite::OPDatabase>(
-        rt, *state->raw, state->directory, name, state->directory, false, false, state->key);
-    state->raw->setNativeState(rt, state->owner);
+        state->directory, name, state->directory, false, false, state->key, state->fixtureInvoker,
+        state->fixtureAlive);
+    state->owner->bindLocalFacade(rt, *state->raw);
     require(state->raw->getNativeState<opsqlite::OPDatabase>(rt) == state->owner,
             "Actual OPDatabase NativeState required");
     auto *db = Access::database(*state->owner);

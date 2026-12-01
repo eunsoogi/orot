@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
-import { t } from '../i18n';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
+import { canRemoveCatalogRow } from './otherCatalogExclusions';
 
 /** These tiles only remove the catalog projection, never the shared answer. */
 export function GeneratedReportCatalogRemoval({
@@ -21,13 +21,7 @@ export function GeneratedReportCatalogRemoval({
   readonly children: (insideSwipeFace: boolean) => ReactNode;
   readonly divider: boolean;
 }) {
-  if (
-    !remove ||
-    row.origin !== 'conversation' ||
-    row.kind !== 'possibilities' ||
-    row.unavailable
-  )
-    return children(false);
+  if (!remove || !canRemoveCatalogRow(row)) return children(false);
   return (
     <MaterialLibrarySwipeRow
       disabled={false}
@@ -40,7 +34,6 @@ export function GeneratedReportCatalogRemoval({
         {
           testID: `generated-report-remove-${row.key}`,
           label: copy.catalogRemove,
-          caption: t('ragConversation.history.deleteAction'),
           symbol: 'trash',
           tone: 'destructive',
           onPress: () => {
