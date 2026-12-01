@@ -23,15 +23,19 @@ const probeEntry =
     ? (
         require('../src/encounterReview/NativeReviewProbe') as typeof import('../src/encounterReview/NativeReviewProbe')
       ).NativeReviewProbe
-    : configuredProbeMode === 'recording-session-visual'
-      ? RecordingSessionVisualProbe
-      : configuredProbeMode === 'recording-library-visual'
-        ? RecordingLibraryVisualProbe
-        : configuredProbeMode === 'transcript-evidence'
-          ? TranscriptEvidenceProbe
-          : configuredProbeMode === 'recording-export'
-            ? RecordingExportProbeHarness
-            : TranscriptionProbe;
+    : configuredProbeMode === 'selected-encounter-native'
+      ? (
+          require('./selectedEncounterDeviceProbe') as typeof import('./selectedEncounterDeviceProbe')
+        ).SelectedEncounterDeviceProbe
+      : configuredProbeMode === 'recording-session-visual'
+        ? RecordingSessionVisualProbe
+        : configuredProbeMode === 'recording-library-visual'
+          ? RecordingLibraryVisualProbe
+          : configuredProbeMode === 'transcript-evidence'
+            ? TranscriptEvidenceProbe
+            : configuredProbeMode === 'recording-export'
+              ? RecordingExportProbeHarness
+              : TranscriptionProbe;
 
 // Only an explicit fixture selector mounts the production saved-library review journey.
 AppRegistry.registerComponent(appName, () => probeEntry);

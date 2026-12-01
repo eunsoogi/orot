@@ -2,62 +2,7 @@ import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: {
-    WHEN_UNLOCKED: 'unlocked',
-    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'this-device',
-  },
-  getGenericPassword: jest.fn(async ({ service }: { service: string }) =>
-    service.includes('initialization')
-      ? { username: 'state', password: 'ready' }
-      : { username: 'database', password: 'a'.repeat(64) },
-  ),
-  setGenericPassword: jest.fn(async () => true),
-}));
-jest.mock('../../backup/nativeBackupMigration', () => ({
-  getDatabaseFileState: jest.fn(async () => 'present'),
-  isDatabaseKeyBackupEligible: jest.fn(async () => false),
-  migrateDatabaseKeyForBackup: jest.fn(async () => {}),
-}));
-let mockFailPostOpen = true;
-jest.mock('../visitQuestionPeriods', () => {
-  const actual = jest.requireActual('../visitQuestionPeriods');
-  return {
-    ...actual,
-    async setupVisitQuestionPeriods(...args: unknown[]) {
-      if (mockFailPostOpen) {
-        mockFailPostOpen = false;
-        throw new Error('Synthetic post-open setup failure.');
-      }
-      return actual.setupVisitQuestionPeriods(...args);
-    },
-  };
-});
-
-function freshFixture() {
-  let result!: {
-    storage: typeof import('../secureDatabase');
-    open: jest.MockedFunction<typeof import('@op-engineering/op-sqlite').open>;
-  };
-  mockFailPostOpen = true;
-  jest.isolateModules(() => {
-    result = {
-      storage:
-        require('../secureDatabase') as typeof import('../secureDatabase'),
-      open: jest.mocked(
-        (
-          require('@op-engineering/op-sqlite') as typeof import('@op-engineering/op-sqlite')
-        ).open,
-      ),
-    };
-  });
-  return result;
-}
+import { freshSecureDatabaseOpenFixture } from '../__fixtures__/secureDatabaseOpenFixture';
 
 test.each([
   ['post-open setup', 'closes'],
@@ -67,7 +12,9 @@ test.each([
 ] as const)(
   'a failed canonical open never overlaps its replacement: %s, %s',
   async (stage, mode) => {
-    const { storage, open } = freshFixture();
+    const { storage, open } = freshSecureDatabaseOpenFixture(
+      stage === 'post-open setup',
+    );
     let release!: () => void;
     let reached!: () => void;
     const waiting = new Promise<void>(resolve => {
@@ -76,7 +23,6 @@ test.each([
     const held = new Promise<void>(resolve => {
       release = resolve;
     });
-    if (stage === 'initial SQL') mockFailPostOpen = false;
     let failInitialSQL = stage === 'initial SQL';
     const failureMessage =
       stage === 'initial SQL'

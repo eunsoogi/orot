@@ -46,6 +46,8 @@ test('a long review cannot adopt a newer selection after its initial protected r
   const selection = await providerSelectionStore.load();
   if (!selection) throw new Error('Synthetic selection missing.');
   jest.mocked(providerSelectionStore.load).mockRestore();
+  // Exercise the real selection epoch across both Keychain writes.
+  jest.mocked(providerSelectionStore.liveWitness).mockRestore();
   const keychain = {
     username: 'synthetic',
     service: 'synthetic',
@@ -63,7 +65,6 @@ test('a long review cannot adopt a newer selection after its initial protected r
   const ui = await render(
     <EncounterReviewPanel
       sourceId={recordingId}
-      service={review.service}
       disabled={false}
       onInteractionChange={() => undefined}
     />,

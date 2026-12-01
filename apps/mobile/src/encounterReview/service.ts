@@ -125,12 +125,15 @@ async function resume(
 export function createEncounterReviewService(
   resolveSelected = resolveSelectedAiProvider,
   observations?: ReviewDiagnostics,
+  nativePlan?: Parameters<typeof createLongEncounterReview>[1],
 ): EncounterReviewService {
   const stock = resolveSelected === resolveSelectedAiProvider;
   const restore = createProtectedEncounterRestore(stock, (sourceId, signal) =>
     resume(sourceId, signal, undefined, observations?.current()),
   );
-  const long = stock ? createLongEncounterReview(resolveSelected) : undefined;
+  const long = stock
+    ? createLongEncounterReview(resolveSelected, nativePlan)
+    : undefined;
   return {
     diagnostics: observations,
     restore,
