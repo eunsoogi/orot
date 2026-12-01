@@ -37,11 +37,11 @@ test('proves the settled displayed appointment without substituting a different 
   let now = Date.parse('2035-06-02T00:00:00Z');
   const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
   const native = NativeModules.ConversationExecutionModule;
+  let generation = '00000000-0000-4000-8000-000000000001';
   NativeModules.ConversationExecutionModule = {
     addListener: jest.fn(),
     removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () =>
-      '00000000-0000-4000-8000-000000000001',
+    encounterProtectedDataGeneration: async () => generation,
   };
   try {
     await runMigrations(connection.database);
@@ -109,7 +109,6 @@ test('proves the settled displayed appointment without substituting a different 
       </OverviewVisitSelectionContext.Provider>,
     );
     expect(await screen.findByText('Visible synthetic A')).toBeVisible();
-
     const registry = new LocalEvidenceReferenceRegistry();
     const signal = new AbortController().signal;
     const source = {
@@ -151,10 +150,9 @@ test('proves the settled displayed appointment without substituting a different 
       return result;
     }
     const exact = await search();
-    expect(exact.items).toHaveLength(1);
-    expect(exact.items[0]?.content).toContain('Visible synthetic A');
-    // Loading and failed refresh both retain the real card. It is safe to
-    // return only the still-current SQL row that independently proves A again.
+    expect(exact.items.map(item => item.content)).toEqual([
+      expect.stringContaining('Visible synthetic A'),
+    ]);
     let rejectDisplay!: (error: Error) => void;
     list.mockImplementationOnce(
       () =>
@@ -177,28 +175,41 @@ test('proves the settled displayed appointment without substituting a different 
     expect(screen.getByRole('alert')).toBeVisible();
     const retainedFailed = await search();
     expect(retainedFailed.items[0]?.content).toContain('Visible synthetic A');
-
+    const commitRefresh = () => act(async () => refresh?.());
+    function holdToolRead() {
+      let entered!: () => void;
+      const started = new Promise<void>(resolve => {
+        entered = resolve;
+      });
+      let release!: () => void;
+      const resume = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      source.list.mockImplementationOnce(async () => {
+        entered();
+        await resume;
+        return repo.list();
+      });
+      const pending = search();
+      return { started, release, pending };
+    }
+    // A successful refresh reads new objects, but the visible row is unchanged.
+    const refreshed = holdToolRead();
+    await refreshed.started;
+    await commitRefresh();
+    expect(screen.getByText('Visible synthetic A')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    refreshed.release();
+    const unchanged = await refreshed.pending;
+    expect(unchanged.items[0]?.content).toContain('Visible synthetic A');
+    const revoked = holdToolRead();
+    await revoked.started;
+    generation = '00000000-0000-4000-8000-000000000002';
+    revoked.release();
+    expect((await revoked.pending).items).toEqual([]);
     const old = selection.capture();
-    expect(old?.current()).toBe(true);
-
-    // Hold an already-authorized read across a committed A-to-B card switch.
-    let entered!: () => void;
-    const started = new Promise<void>(resolve => {
-      entered = resolve;
-    });
-    let release!: () => void;
-    const resume = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    source.list.mockImplementationOnce(async () => {
-      entered();
-      await resume;
-      return repo.list();
-    });
-    const pending = search(old);
-    await started;
-
-    // The protected DB's selector sees B, but the still-ready display shows A.
+    const replaced = holdToolRead();
+    await replaced.started;
     now += 2 * 3_600_000;
     const diverged = await search();
     expect(diverged.items).toEqual([]);
@@ -206,27 +217,18 @@ test('proves the settled displayed appointment without substituting a different 
       'next_appointment_unavailable',
     ]);
     expect(screen.getByText('Visible synthetic A')).toBeVisible();
-
-    // The same visible but now stale A cannot publish B while display
-    // refresh is failed. An absent/unmounted card is tested below as well.
-    expect(screen.getByRole('alert')).toBeVisible();
-    expect(selection.capture()).toBe(old);
-
-    // Recover and actually commit B. Then isolate route owner retirement:
-    // the next underlying DB read can return A again, but the display now owns B.
-    await act(async () => {
-      await refresh?.();
-    });
+    await commitRefresh();
     expect(screen.getByText('Eligible synthetic B')).toBeVisible();
     const changed = await search();
     expect(changed.items[0]?.content).toContain('Eligible synthetic B');
     now -= 2 * 3_600_000;
-    release();
-    const retired = await pending;
+    await commitRefresh();
+    expect(screen.getByText('Visible synthetic A')).toBeVisible();
+    replaced.release();
+    const retired = await replaced.pending;
     expect(retired.items).toEqual([]);
     expect(retired.coverage[0]?.gaps).toEqual(['next_appointment_unavailable']);
     expect(old?.current()).toBe(false);
-
     await mounted.rerender(
       <OverviewVisitSelectionContext.Provider value={selection}>
         {null}
@@ -236,8 +238,6 @@ test('proves the settled displayed appointment without substituting a different 
     const missing = await search();
     expect(missing.items).toEqual([]);
     expect(missing.coverage[0]?.gaps).toEqual(['next_appointment_unavailable']);
-
-    // Non-Overview callers have no local capability and retain the prior contract.
     now += 2 * 3_600_000;
     const legacy = await search(null, false);
     expect(legacy.items[0]?.content).toContain('Eligible synthetic B');
