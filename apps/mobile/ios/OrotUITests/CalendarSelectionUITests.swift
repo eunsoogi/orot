@@ -61,8 +61,17 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         XCTAssertTrue(selectedBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
         capture(app, "calendar-selected-candidate-action")
-        tap(app, "calendar-confirm-selected")
-        let confirmation = UITestConditions.element(app, "calendar-confirm-selected")
+        // The draft panel is a sibling of the calendar scroll area and stays fixed while it scrolls.
+        let panel = UITestConditions.element(app, "calendar-selection")
+        let confirmation = window.buttons["calendar-confirm-selected"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(panel.exists, app.debugDescription)
+        let confirmationFrame = confirmation.frame
+        XCTAssertFalse(confirmationFrame.isEmpty, app.debugDescription)
+        XCTAssertTrue(panel.frame.contains(confirmationFrame), app.debugDescription)
+        XCTAssertTrue(window.frame.contains(confirmationFrame), app.debugDescription)
+        XCTAssertTrue(confirmation.isEnabled && confirmation.isHittable, app.debugDescription)
+        confirmation.tap()
         let absent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !confirmation.exists }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [absent], timeout: 15), .completed, app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "schedule-next-visit-summary").exists)
@@ -201,14 +210,6 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: 15), .completed,
                        "Expected \(expected). Last observation: \(last ?? "unavailable")", file: file, line: line)
-    }
-
-    @MainActor
-    private func tap(_ app: XCUIApplication, _ identifier: String) {
-        let target = UITestConditions.element(app, identifier)
-        XCTAssertTrue(target.waitForExistence(timeout: 15), app.debugDescription)
-        FormUITestConditions.reveal(target, in: app, scrollID: "calendar-screen")
-        target.tap()
     }
 
     @MainActor
