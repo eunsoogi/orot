@@ -37,15 +37,25 @@ test('History fixtures keep native Retry and owned sender observations distinct 
     ),
     'utf8',
   );
-  assert.match(source, /notification\.tap\(\)[\s\S]*assertDispatch\(app, fixture: fixture/u);
+  assert.match(
+    source,
+    /tapBanner\(notification, app: app\)[\s\S]*assertDispatch\(app, fixture: fixture,/u,
+  );
+  assert.match(observation, /let tappedAt = Int64\(Date\(\)[^\n]*\n\s*notification\.tap\(\)/u);
   assert.match(
     observation,
     /try assertRetryTouch\(app, testCase: testCase\)[\s\S]*XCTAssertEqual\(held.sends, 0[\s\S]*release\.tap\(\)/u,
   );
   assert.match(observation, /XCTAssertEqual\(observed\.sends, 1/u);
   assert.match(observation, /XCTAssertEqual\(observed\.matchingSends, 1/u);
-  assert.match(observation, /observed\.visitSettled > 0/u);
-  assert.match(observation, /XCTAssertGreaterThan\(observed\.visitLoads, 0/u);
+  assert.match(
+    observation,
+    /read\.start\.at >= tappedAt[\s\S]*\.postTapPending : \.postTapSettled/u,
+  );
+  assert.match(observation, /settled\.at < tappedAt \? \.previouslySettled : \.carriedSettlement/u);
+  assert.match(observation, /return visitPhase\(value, tappedAt: tappedAt\) == \.postTapSettled/u);
+  assert.match(observation, /XCTAssertLessThan\(released\.order, restored\.order/u);
+  assert.match(observation, /XCTAssertLessThan\(restored\.order, send\.order/u);
 });
 
 test('the original real OS and explicit warm/cold boundaries remain in the journey', () => {
@@ -56,7 +66,7 @@ test('the original real OS and explicit warm/cold boundaries remain in the journ
     'app.terminate()',
     'XCUIDevice.shared.press(.home)',
     'ReminderJourneyObservation.deliveredBanner(',
-    'notification.tap()',
+    'tapBanner(notification, app: app)',
     'notification.label == "오늘의 기록을 확인해 보세요."',
     'scheduleReminder(app, status: status)',
   ])

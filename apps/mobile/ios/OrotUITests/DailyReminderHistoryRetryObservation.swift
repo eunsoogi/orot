@@ -1,17 +1,41 @@
 import XCTest
 
-/// Read bounded fixture counters independently of visible Conversation and Visit Questions cards.
+/// Observe the sender and the exact Visit Questions read on either side of the system tap.
 @MainActor
 enum DailyReminderHistoryRetryObservation {
     enum Mode: String { case ready, retry }
 
-    private struct Counts: Decodable {
-        let historyReads: Int
-        let historyFailures: Int
+    struct Stamp: Decodable {
+        let order: Int
+        let at: Int64
+    }
+
+    struct VisitRead: Decodable {
+        let owner: String
+        let start: Stamp
+        let settled: Stamp?
+    }
+
+    struct HistoryOwner: Decodable, Equatable {
+        let id: String
+        let version: Int
+    }
+
+    struct Snapshot: Decodable {
+        let launchAt: Int64
+        let visitOwner: String
+        let historyOwner: HistoryOwner
+        let visit: VisitRead?
+        let historyRead: Stamp?
+        let historyFailure: Stamp?
+        let retryRelease: Stamp?
+        let send: Stamp?
         let sends: Int
         let matchingSends: Int
-        let visitLoads: Int
-        let visitSettled: Int
+    }
+
+    private enum VisitPhase: String {
+        case absent, previouslySettled, carriedPending, carriedSettlement, postTapPending, postTapSettled
     }
 
     static func mode(_ environment: [String: String]) throws -> Mode? {
@@ -34,24 +58,46 @@ enum DailyReminderHistoryRetryObservation {
         return args
     }
 
-    private static func counts(_ marker: XCUIElement) -> Counts? {
+    private static func snapshot(_ marker: XCUIElement) -> Snapshot? {
         guard marker.exists else { return nil }
-        return try? JSONDecoder().decode(Counts.self, from: Data(marker.label.utf8))
+        return try? JSONDecoder().decode(Snapshot.self, from: Data(marker.label.utf8))
     }
 
-    static func assertBeforeDelivery(_ app: XCUIApplication, fixture: Mode, testCase: XCTestCase) throws {
+    static func assertBeforeDelivery(_ app: XCUIApplication, fixture: Mode, testCase: XCTestCase) throws -> Snapshot {
         let marker = UITestConditions.element(app, "daily-reminder-history-observation")
         XCTAssertTrue(UITestConditions.exists(marker), app.debugDescription)
-        let before = try XCTUnwrap(counts(marker))
+        let before = try XCTUnwrap(snapshot(marker))
         XCTAssertEqual(before.sends, 0, marker.label)
         if fixture == .ready {
-            XCTAssertGreaterThan(before.historyReads, 0, marker.label)
-            XCTAssertEqual(before.historyFailures, 0, marker.label)
+            XCTAssertNotNil(before.historyRead, marker.label)
+            XCTAssertNil(before.historyFailure, marker.label)
         }
         capture(app, "daily-reminder-history-before-delivery", testCase: testCase)
+        return before
     }
 
-    static func assertDispatch(_ app: XCUIApplication, fixture: Mode, testCase: XCTestCase) throws {
+    static func tapBanner(_ notification: XCUIElement, app: XCUIApplication) -> Int64 {
+        // The fixture uses the same wall clock in milliseconds. The app is
+        // already backgrounded or terminated when XCTest takes this sample.
+        let tappedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        notification.tap()
+        let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
+        return tappedAt
+    }
+
+    private static func visitPhase(_ value: Snapshot, tappedAt: Int64) -> VisitPhase {
+        guard let read = value.visit, read.owner == value.visitOwner else { return .absent }
+        if read.start.at >= tappedAt {
+            return read.settled == nil ? .postTapPending : .postTapSettled
+        }
+        guard let settled = read.settled else { return .carriedPending }
+        return settled.at < tappedAt ? .previouslySettled : .carriedSettlement
+    }
+
+    static func assertDispatch(
+        _ app: XCUIApplication, fixture: Mode, before: Snapshot, tappedAt: Int64, cold: Bool, testCase: XCTestCase,
+    ) throws {
         let marker = UITestConditions.element(app, "daily-reminder-history-observation")
         let retry = app.buttons["conversation-history-retry"]
         let progress = UITestConditions.element(app, "conversation-history-restoring")
@@ -60,26 +106,62 @@ enum DailyReminderHistoryRetryObservation {
             let release = app.buttons["daily-reminder-history-release"]
             XCTAssertTrue(UITestConditions.exists(release), app.debugDescription)
             XCTAssertTrue(release.isEnabled && release.isHittable, app.debugDescription)
-            let held = try XCTUnwrap(counts(marker))
-            XCTAssertGreaterThan(held.historyFailures, 0, marker.label)
-            XCTAssertEqual(held.historyReads, 0, marker.label)
+            let held = try XCTUnwrap(snapshot(marker))
+            XCTAssertEqual(held.historyOwner, before.historyOwner, marker.label)
+            XCTAssertNotNil(held.historyFailure, marker.label)
+            XCTAssertNil(held.retryRelease, marker.label)
+            XCTAssertNil(held.historyRead, marker.label)
             XCTAssertEqual(held.sends, 0, marker.label)
             release.tap()
         }
         let sent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard let observed = counts(marker) else { return false }
-            return observed.sends > 0 && observed.visitSettled > 0 &&
-                !retry.exists && !progress.exists
+            (snapshot(marker)?.sends ?? 0) > 0 && !retry.exists && !progress.exists
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [sent]), .completed, app.debugDescription)
-        let observed = try XCTUnwrap(counts(marker))
-        XCTAssertGreaterThan(observed.historyReads, 0, marker.label)
-        XCTAssertGreaterThan(observed.visitLoads, 0, marker.label)
+        let dispatch = try XCTUnwrap(snapshot(marker))
+        XCTAssertEqual(dispatch.visitOwner, before.visitOwner, marker.label)
+        XCTAssertEqual(dispatch.historyOwner, before.historyOwner, marker.label)
+        XCTAssertEqual(dispatch.sends, 1, marker.label)
+        XCTAssertEqual(dispatch.matchingSends, 1, marker.label)
+        if cold {
+            XCTAssertGreaterThanOrEqual(dispatch.launchAt, tappedAt, marker.label)
+            XCTAssertNotEqual(dispatch.launchAt, before.launchAt, marker.label)
+        } else {
+            XCTAssertEqual(dispatch.launchAt, before.launchAt, marker.label)
+        }
+        let restored = try XCTUnwrap(dispatch.historyRead)
+        let send = try XCTUnwrap(dispatch.send)
+        XCTAssertGreaterThanOrEqual(send.at, tappedAt, marker.label)
+        XCTAssertLessThan(restored.order, send.order, marker.label)
+        if fixture == .retry {
+            let released = try XCTUnwrap(dispatch.retryRelease)
+            XCTAssertGreaterThanOrEqual(released.at, tappedAt, marker.label)
+            XCTAssertLessThan(released.order, restored.order, marker.label)
+        } else {
+            XCTAssertNil(dispatch.historyFailure, marker.label)
+        }
+        let phase = visitPhase(dispatch, tappedAt: tappedAt)
+        let phaseReceipt = XCTAttachment(string: "Banner tap epoch milliseconds: \(tappedAt)\n\(marker.label)")
+        phaseReceipt.name = "daily-reminder-dispatch-visit-\(phase.rawValue)"
+        phaseReceipt.lifetime = .keepAlways
+        testCase.add(phaseReceipt)
+        let visitSettled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let value = snapshot(marker), value.visitOwner == before.visitOwner else { return false }
+            // A carried read can finish after the banner. Only a matched
+            // start and settlement belonging to the post-tap read qualify.
+            return visitPhase(value, tappedAt: tappedAt) == .postTapSettled
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [visitSettled]), .completed, app.debugDescription)
+        let observed = try XCTUnwrap(snapshot(marker))
+        let visit = try XCTUnwrap(observed.visit)
+        let settled = try XCTUnwrap(visit.settled)
+        XCTAssertEqual(observed.launchAt, dispatch.launchAt, marker.label)
+        XCTAssertEqual(visit.owner, before.visitOwner, marker.label)
+        XCTAssertGreaterThanOrEqual(visit.start.at, tappedAt, marker.label)
+        XCTAssertGreaterThanOrEqual(settled.at, visit.start.at, marker.label)
+        XCTAssertLessThan(visit.start.order, settled.order, marker.label)
         XCTAssertEqual(observed.sends, 1, marker.label)
         XCTAssertEqual(observed.matchingSends, 1, marker.label)
-        if fixture == .ready {
-            XCTAssertEqual(observed.historyFailures, 0, marker.label)
-        }
         XCTAssertFalse(retry.exists, app.debugDescription)
         XCTAssertFalse(progress.exists, app.debugDescription)
         capture(app, "daily-reminder-history-sender-and-visit-loader", testCase: testCase)

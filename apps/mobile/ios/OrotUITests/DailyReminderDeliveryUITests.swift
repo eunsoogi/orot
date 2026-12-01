@@ -68,7 +68,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         XCTAssertTrue(UITestConditions.exists(status), app.debugDescription)
         try scheduleReminder(app, status: status)
         attach(app, name: "daily-reminder-scheduled")
-        if let fixture {
+        let beforeDelivery = try fixture.map { fixture in
             try DailyReminderHistoryRetryObservation.assertBeforeDelivery(app, fixture: fixture, testCase: self)
         }
 
@@ -105,11 +105,9 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         guard titleReadiness == .completed else { return }
         XCTAssertTrue(banner.appIcon.exists && banner.appIcon.label == "오롯", springboard.debugDescription)
         attach(springboard, name: "daily-reminder-system-banner")
-        notification.tap()
-        let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
-        if let fixture {
-            try DailyReminderHistoryRetryObservation.assertDispatch(app, fixture: fixture, testCase: self)
+        let tappedAt = DailyReminderHistoryRetryObservation.tapBanner(notification, app: app)
+        if let fixture, let beforeDelivery {
+            try DailyReminderHistoryRetryObservation.assertDispatch(app, fixture: fixture, before: beforeDelivery, tappedAt: tappedAt, cold: mode == "cold", testCase: self)
             try assertConversationRoot(app)
             return
         }
