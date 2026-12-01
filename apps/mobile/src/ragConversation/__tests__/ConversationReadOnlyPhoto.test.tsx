@@ -8,6 +8,9 @@ import {
 import { AccessibilityInfo, AppState } from 'react-native';
 import { ConversationReadOnlyRoute } from '../../aiFeatures/integration/ConversationReadOnlyRoute';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
+import * as nativeProtection from '../../storage/nativeProtectedData';
+import * as storedPhotos from '../conversationStoredPhotos';
 import * as sessions from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { conversationExecutionNative } from '../conversationExecutionNative';
@@ -100,5 +103,90 @@ test('History displays the already admitted image attachment without admitting a
     f.close();
     AppState.currentState = phase;
     motion.mockRestore();
+  }
+});
+
+test('mounted saved History shows only its stored photo and removes it when protection is lost', async () => {
+  const saved = 'photo-reply:' + 'a'.repeat(32);
+  const legacy = 'photo-reply:' + 'b'.repeat(32);
+  const f = await directPhotoComposerFixture({
+    async seed(storage) {
+      for (const [id, authoredCaption] of [
+        [saved, 'Stored photo caption'],
+        [legacy, 'Attachment without stored media'],
+      ]) {
+        await storage.writeDirectPhotoReply(
+          'selected',
+          0,
+          {
+            id,
+            authoredCaption,
+            createdAt: '2026-10-05T00:00:00.000Z',
+            text: 'Synthetic photo reply',
+          },
+          () => true,
+        );
+      }
+    },
+  });
+  const losses = new Set<() => void>();
+  const motion = jest
+    .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+    .mockResolvedValue(true);
+  const createWitness = jest
+    .spyOn(nativeProtection, 'createNativeProtectedDataWitness')
+    .mockReturnValue({
+      isForeground: () => true,
+      readAvailability: async () => true,
+      confirmAvailable: async () => true,
+      subscribeToLoss(listener) {
+        losses.add(listener);
+        return () => {
+          losses.delete(listener);
+        };
+      },
+    });
+  const read = jest
+    .spyOn(storedPhotos, 'readStoredConversationPhoto')
+    .mockImplementation(async (_lease, reply, current) =>
+      reply === saved && current() ? [syntheticDirectJPEG] : undefined,
+    );
+  const useSessions = jest
+    .spyOn(sessions, 'useConversationSessions')
+    .mockReturnValue(f.store);
+  try {
+    await render(
+      <ConversationReadOnlyRoute
+        isEntryCurrent={() => true}
+        navigationRouteKey="saved-conversation"
+        onBack={jest.fn()}
+        onOpenSource={jest.fn()}
+        ownsConversationPresentation={() => true}
+        services={{} as AiFeatureServices}
+      />,
+    );
+    expect(
+      await screen.findByTestId('conversation-sent-photo-image'),
+    ).toHaveProp('source', {
+      uri: 'data:image/jpeg;base64,' + syntheticDirectJPEG,
+    });
+    expect(screen.getAllByTestId('conversation-sent-photo-image')).toHaveLength(
+      1,
+    );
+    expect(screen.getByText('Attachment without stored media')).toBeVisible();
+    expect(read).toHaveBeenCalledWith(
+      { id: 'selected', version: 0 },
+      saved,
+      expect.any(Function),
+    );
+    await act(() => losses.forEach(listener => listener()));
+    expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
+    expect(screen.getByText('Stored photo caption')).toBeVisible();
+  } finally {
+    useSessions.mockRestore();
+    read.mockRestore();
+    createWitness.mockRestore();
+    motion.mockRestore();
+    f.close();
   }
 });
