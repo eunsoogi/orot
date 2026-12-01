@@ -208,7 +208,16 @@ struct FormScrollGeometry {
         let overflow = measuredTarget.map { above ? viewport.minY - $0.minY : $0.maxY - viewport.maxY } ?? travelLimit
         // Virtualized lists can opt into longer travel while an offscreen row is being located.
         // The 70% ceiling keeps both endpoints inside the viewport from the existing 25%/75% origins.
-        let distance = min(max(overflow + 8, 30), travelLimit)
+        var requestedDistance = max(overflow + 8, 30)
+        if let measuredTarget, overflow > 0, viewport.intersects(measuredTarget) {
+            let clearance = viewport.height - measuredTarget.height
+            // Center a nearly fitting target instead of overshooting its opposite edge. In the
+            // tight transcript viewport, a 30-point UIKit drag moved the content only 20 points.
+            if clearance >= 0, overflow + clearance / 2 + 10 < requestedDistance {
+                requestedDistance = overflow + clearance / 2 + 10
+            }
+        }
+        let distance = min(requestedDistance, travelLimit)
         let x = viewport.minX + viewport.width * horizontalPosition - application.minX
         let y = gestureViewport.minY + gestureViewport.height * (above ? 0.25 : 0.75) - application.minY
         let endY = y + (above ? distance : -distance)

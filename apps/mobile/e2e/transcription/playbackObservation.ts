@@ -2,6 +2,24 @@ import type {
   RecordingPlaybackRange,
   RecordingPlaybackService,
 } from '../../src/recording/recordingTypes';
+import { createRecordingPlaybackOwner } from '../../src/recording/recordingPlaybackOwner';
+
+/** Synthetic play uses its own native entry, so its seek and stop must share that play's owner. */
+export function observedSyntheticPlaybackService(
+  native: RecordingPlaybackService,
+  playRange: RecordingPlaybackService['playRange'],
+  readDuration: RecordingPlaybackService['readDuration'],
+  publish: (observation: PlaybackObservation) => void,
+): RecordingPlaybackService {
+  return observedPlaybackService(
+    {
+      ...native,
+      ...createRecordingPlaybackOwner({ ...native, playRange }),
+      readDuration,
+    },
+    publish,
+  );
+}
 
 export interface PlaybackObservation {
   readonly generation: number;
@@ -73,7 +91,7 @@ export function observedPlaybackService(
         update({ seek: { recordingId, positionMs, accepted } });
       return accepted;
     },
-    async playRange(recordingId, startMs, endMs) {
+    async playRange(recordingId, startMs, endMs, owner) {
       activeRecordingId = recordingId;
       observation = {
         generation: observation.generation + 1,
@@ -84,7 +102,13 @@ export function observedPlaybackService(
       publish(observation);
       const generation = observation.generation;
       try {
-        const range = await native.playRange(recordingId, startMs, endMs);
+        // Forward the same route owner as seek and stop so instrumentation remains transparent.
+        const range = await native.playRange(
+          recordingId,
+          startMs,
+          endMs,
+          owner,
+        );
         if (generation !== observation.generation)
           throw new Error('Playback observation was superseded');
         if (

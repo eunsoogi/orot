@@ -1,5 +1,6 @@
 import {
   observedPlaybackService,
+  observedSyntheticPlaybackService,
   type PlaybackObservation,
 } from '../../../e2e/transcription/playbackObservation';
 import type {
@@ -7,6 +8,44 @@ import type {
   RecordingPlaybackService,
   RecordingPlaybackState,
 } from '../recordingTypes';
+
+test('synthetic play registers the owner before forwarding a real seek and stop', async () => {
+  const owner = Symbol('synthetic saved detail');
+  const nativeSeek = jest.fn(async () => true);
+  const nativeStop = jest.fn(async () => {});
+  let finish!: (range: RecordingPlaybackRange) => void;
+  const syntheticPlay = jest.fn(
+    () =>
+      new Promise<RecordingPlaybackRange>(resolve => {
+        finish = resolve;
+      }),
+  );
+  const service = observedSyntheticPlaybackService(
+    {
+      playRange: jest.fn(),
+      seekPlayback: nativeSeek,
+      stopPlayback: nativeStop,
+    },
+    syntheticPlay,
+    undefined,
+    jest.fn(),
+  );
+  const playing = service.playRange('fixture', 0, 2000, owner);
+  await expect(
+    service.seekPlayback?.('fixture', 'token', 1200, Symbol()),
+  ).resolves.toBe(false);
+  expect(nativeSeek).not.toHaveBeenCalled();
+  await expect(
+    service.seekPlayback?.('fixture', 'token', 1200, owner),
+  ).resolves.toBe(true);
+  expect(nativeSeek).toHaveBeenCalledWith('fixture', 'token', 1200);
+  await service.stopPlayback?.(owner);
+  expect(nativeStop).toHaveBeenCalledTimes(1);
+  finish({ startMs: 0, endMs: 2000, actualStartMs: 0 });
+  await expect(playing).rejects.toThrow(
+    'Native playback completion evidence is missing',
+  );
+});
 
 function fixture(seekPlayback?: RecordingPlaybackService['seekPlayback']) {
   let event: ((state: RecordingPlaybackState) => void) | undefined;

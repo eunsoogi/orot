@@ -11,6 +11,7 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
 
     @MainActor
     func testNativeReviewHistoryPlaybackAndDeleteConfirmation() throws {
+        try verifyTightTranscriptViewport()
         let app = XCUIApplication()
         app.launchArguments = ["-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "transcript-evidence", "-OROT_TEST_EXPORT_OBSERVATION", "YES"]
         addTeardownBlock { @MainActor in
@@ -87,6 +88,23 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         let absent = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element(app, "recording-library-item-\(source)"))
         XCTAssertEqual(UITestConditions.wait(for: [absent]), .completed)
         ownedSource = nil
+    }
+
+    private func verifyTightTranscriptViewport() throws {
+        let app = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let viewport = CGRect(x: 12, y: 438, width: 378, height: 108)
+        let geometry = try XCTUnwrap(FormScrollGeometry(application: app, scroll: viewport, keyboard: nil))
+        // The retained native run alternated between these two frames after 30-point drags.
+        for y in [435.1666463216145, 455.16664632161456] {
+            let input = CGRect(x: 39.5, y: y, width: 323, height: 93)
+            XCTAssertFalse(geometry.contains(input))
+            let drag = try XCTUnwrap(geometry.gesture(target: input, towardTop: false, horizontalPosition: 0.96))
+            let travel = drag.end.dy - drag.start.dy
+            XCTAssertTrue(viewport.contains(CGPoint(x: drag.start.dx, y: drag.start.dy)))
+            XCTAssertTrue(viewport.contains(CGPoint(x: drag.end.dx, y: drag.end.dy)))
+            let observedScroll = travel > 0 ? travel - 10 : travel + 10
+            XCTAssertTrue(geometry.contains(input.offsetBy(dx: 0, dy: observedScroll)))
+        }
     }
 
     @MainActor
