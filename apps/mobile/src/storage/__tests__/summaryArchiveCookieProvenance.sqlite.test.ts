@@ -1,7 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createRecordRepository, runMigrations } from '@orot/storage';
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { agentMemoryDatabaseFacade } from '../agentMemoryDatabaseFacade';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
@@ -35,7 +38,7 @@ function diskFixture() {
   let transactions = 0;
   const owner = guardedNativeDatabase({
     ...source.database,
-    execute(statement, bindings) {
+    execute(statement, bindings = []) {
       if (statement === 'PRAGMA temp_store = MEMORY')
         events.push('temp-setter');
       return hideCookie && statement === 'PRAGMA schema_version'
