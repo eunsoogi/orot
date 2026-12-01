@@ -7,7 +7,7 @@ import {
   useOverviewPendingTabRead as useTabRead,
   useOverviewReadRefs,
 } from './useOverviewPendingTabRead';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { createOverviewHeartGeneration } from './overviewHeartGeneration';
 import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
@@ -15,15 +15,12 @@ import { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
 import { deferOverviewRead } from './overviewForegroundReadPolicy';
-import {
-  readStartupOrCanonicalOverview,
-  StartupOverviewContext,
-} from './startupOverviewHandoff';
+import { readStartupOrCanonicalOverview } from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
-  const { focused, visible, pendingRead, readOwner } = useTabRead();
-  const startup = useContext(StartupOverviewContext);
+  const { focused, visible, pendingRead, readOwner, claimStartup } =
+    useTabRead();
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
@@ -112,7 +109,7 @@ export function useOverviewMetrics() {
       active &&
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
-    const warm = startup?.take(controller.signal, current, retry);
+    const warm = claimStartup(controller, current, retry);
     const heartRead = createOverviewHeartGeneration(
       controller.signal,
       current,
@@ -215,7 +212,7 @@ export function useOverviewMetrics() {
       if (activeRead.current === controller) activeRead.current = undefined;
     };
   }, [
-    startup,
+    claimStartup,
     readOwner,
     protectedDataLocked,
     attempt,

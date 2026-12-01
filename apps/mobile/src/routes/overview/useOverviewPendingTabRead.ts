@@ -8,7 +8,15 @@ import {
 } from '../../storage/localDataClearEvents';
 import { armOverviewMetricDayBoundary } from './overviewForegroundReadPolicy';
 import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
-import { useContext, useEffect, useMemo, useRef, type RefObject } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  type RefObject,
+} from 'react';
+import { StartupOverviewContext } from './startupOverviewHandoff';
 import { AppState } from 'react-native';
 
 /** A covered but still mounted root may finish already-dispatched work; opening
@@ -20,10 +28,49 @@ export function useOverviewPendingTabRead() {
   const visible = useRef(focused);
   visible.current = focused;
   const pendingRead = useRef(false);
+  const startup = useContext(StartupOverviewContext);
+  const pendingLoan = useRef<AbortController | undefined>(undefined);
+  useEffect(() => {
+    // A speculative startup loan must not survive a winning explicit entry.
+    // A canonical chart or workout is owned separately and may stay parked.
+    if (!visible.current) pendingLoan.current?.abort();
+  }, [focused]);
+  const claimStartup = useCallback(
+    (
+      controller: AbortController,
+      current: () => boolean,
+      retry: () => void,
+    ) => {
+      const loan = startup?.take(controller.signal, current, retry);
+      if (!loan) return undefined;
+      pendingLoan.current = controller;
+      const release = () => {
+        controller.signal.removeEventListener('abort', release);
+        if (pendingLoan.current === controller) pendingLoan.current = undefined;
+      };
+      controller.signal.addEventListener('abort', release, { once: true });
+      return {
+        ...loan,
+        async publish(publish: Parameters<typeof loan.publish>[0]) {
+          try {
+            return await loan.publish(snapshot => {
+              // The consumer may synchronously adopt and start chart/workout work.
+              release();
+              publish(snapshot);
+            });
+          } finally {
+            release();
+          }
+        },
+      };
+    },
+    [startup],
+  );
   return {
     focused,
     visible,
     pendingRead,
+    claimStartup,
     readOwner: routeFocused && (focused || pendingRead.current),
   };
 }
