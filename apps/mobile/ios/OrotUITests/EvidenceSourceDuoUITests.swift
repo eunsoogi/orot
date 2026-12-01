@@ -219,8 +219,9 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         try require("Synthetic source question is ready to send") { send.exists && send.isHittable && send.isEnabled }
         send.tap()
         let stop = node(app, "rag-conversation-cancel")
+        // The glass action swaps between Send and Stop. The caller checks the separate History control.
         try require("Synthetic request leaves the composer before opening History") {
-            (input.value as? String)?.lowercased() != "source" && !stop.exists && send.exists
+            (input.value as? String)?.lowercased() != "source" && !stop.exists
         }
     }
 
