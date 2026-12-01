@@ -107,7 +107,7 @@ export function SelectedEncounterDeviceProbe() {
     if (!ready) return;
     let active = true;
     const timer = setInterval(() => {
-      void fixture.selectedEncounterFixture('report').then(
+      fixture.selectedEncounterFixture('report').then(
         value => {
           if (active) setReport(JSON.stringify(value));
         },
