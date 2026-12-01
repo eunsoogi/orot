@@ -73,13 +73,13 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.text(extractedText).lowercased().contains("synthetic clinic"), app.debugDescription)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         XCTAssertTrue(first.waitForAppearance() && first.isHittable, app.debugDescription)
+        XCTAssertEqual(first.frame.minY - restingHeader.maxY, 12, accuracy: 1)
         captureCatalog(app, "imported-document-catalog-at-rest")
         // Move part of the real photo under the header while leaving its lower area visible.
-        let restingPhotoTop = first.frame.minY
         let dragStart = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let dragEnd = dragStart.withOffset(CGVector(dx: 0, dy: -48))
         dragStart.press(forDuration: 0.1, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.2)
-        XCTAssertLessThan(first.frame.minY, restingPhotoTop)
+        XCTAssertLessThan(first.frame.minY, restingHeader.maxY)
         XCTAssertGreaterThan(first.frame.maxY, restingHeader.maxY)
         captureCatalog(app, "imported-document-catalog-photo-under-header")
         FormUITestConditions.reveal(target, in: app, scroll: scroll)
