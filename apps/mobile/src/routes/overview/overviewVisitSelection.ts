@@ -12,14 +12,16 @@ export function createOverviewVisitSelection() {
   let selection: OverviewVisitSelection | null = null;
   return {
     capture: () => selection,
-    publish(appointment: Appointment | null) {
-      const revision = appointment && localEvidenceFingerprint(appointment);
-      const owner: OverviewVisitSelection | null = appointment && {
-        matches: candidate =>
-          candidate.id === appointment.id &&
-          localEvidenceFingerprint(candidate) === revision,
-        current: () => selection === owner,
-      };
+    publish(id: Appointment['id'] | null, revision: string | null) {
+      const owner: OverviewVisitSelection | null =
+        revision !== null
+          ? {
+              matches: candidate =>
+                candidate.id === id &&
+                localEvidenceFingerprint(candidate) === revision,
+              current: () => selection === owner,
+            }
+          : null;
       selection = owner;
       return () => {
         if (selection === owner) selection = null;
@@ -36,5 +38,9 @@ export function usePublishOverviewVisitSelection(
   appointment: Appointment | null,
 ) {
   const owner = useContext(OverviewVisitSelectionContext);
-  useLayoutEffect(() => owner?.publish(appointment), [owner, appointment]);
+  const id = appointment?.id ?? null;
+  const revision = appointment && localEvidenceFingerprint(appointment);
+  // A fresh SQLite object alone does not retire the visible row. Owner or exact
+  // value changes still clean up the prior lease, as does an actual unmount.
+  useLayoutEffect(() => owner?.publish(id, revision), [owner, id, revision]);
 }
