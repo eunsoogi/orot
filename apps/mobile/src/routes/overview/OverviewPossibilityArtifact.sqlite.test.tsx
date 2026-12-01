@@ -100,7 +100,7 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
       ({ unmount } = await render(<Screen store={cold} send={send} />));
       if (mode === 'identical legacy') {
         await screen.findByText(
-          '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+          '저장한 질병 가능성 보고서를 불러오지 못했어요.',
         );
         expect(screen.queryByText(answer.observations)).toBeNull();
         expect(onOpenCitation).not.toHaveBeenCalled();
