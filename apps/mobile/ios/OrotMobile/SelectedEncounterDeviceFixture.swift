@@ -1,6 +1,6 @@
 #if OROT_TESTS && targetEnvironment(simulator)
     import Foundation
-    import OpenAIProvider
+    @_spi(SelectedEncounterNative) import OpenAIProvider
     import Security
 
     /// Fixture setup owns an empty Simulator installation. The approved input
@@ -20,8 +20,12 @@
         private static var retired = 0
         private static var completed = 0
 
+        static var isRequested: Bool {
+            preferences.string(forKey: "OROT_TRANSCRIPTION_PROBE_MODE") == "selected-encounter-native"
+        }
+
         static var source: String? {
-            guard preferences.string(forKey: "OROT_TRANSCRIPTION_PROBE_MODE") == "selected-encounter-native",
+            guard isRequested,
                   let token = preferences.string(forKey: "OROT_REVIEW_FIXTURE"),
                   UUID(uuidString: token) != nil
             else { return nil }
@@ -85,11 +89,11 @@
             return true
         }
 
-        static func client(using store: any ChatGPTCredentialStore) -> ChatGPTOAuthClient {
-            let configuration = URLSessionConfiguration.ephemeral
-            // Claim every request. The fixture has no URL fallback even on an unexpected route.
-            configuration.protocolClasses = [SelectedEncounterFixtureURLProtocol.self]
-            return ChatGPTOAuthClient(session: URLSession(configuration: configuration), credentialStore: store)
+        static func client(using store: any ChatGPTCredentialStore, source: String) -> ChatGPTOAuthClient {
+            let detail = SelectedEncounterDetailResponse.enabled
+            return .selectedEncounterFixture(credentialStore: store, protocolClass: SelectedEncounterFixtureURLProtocol.self) { request in
+                SelectedEncounterDetailResponse.admitsFixtureRequest(request, source: source, detail: detail)
+            }
         }
 
         static func holdForDetailProgress(_ claim: SelectedEncounterPageClaim) async {
@@ -172,7 +176,7 @@
         }
     }
 
-    private final class SelectedEncounterFixtureURLProtocol: URLProtocol, @unchecked Sendable {
+    private final class SelectedEncounterFixtureURLProtocol: URLProtocol {
         private final class Counts: @unchecked Sendable {
             private let lock = NSLock()
             private var starts = 0

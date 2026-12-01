@@ -5,10 +5,7 @@ import XCTest
 final class SuspendedEncounterResponseTests: XCTestCase {
     @MainActor
     func testSelectedPlanFactoryNeverStartsDeclinedPageAndEmitsOneCompletedTerminal() async throws {
-        let transport = URLSessionChatGPTResponsesHTTPTransport(
-            session: .shared, encounterProtocolClasses: [EncounterInertSSEProtocol.self],
-        )
-        let client = try responsesClient(transport)
+        let client = try fixtureClient()
         let account = accountAccess()
         func page() -> ChatGPTSelectedEncounterPage {
             .init(accountID: account.issuedClientID, subject: account.subject, model: "selected-model",
@@ -60,6 +57,98 @@ final class SuspendedEncounterResponseTests: XCTestCase {
         XCTAssertNil(body["tools"])
         XCTAssertNil(body["previous_response_id"])
     }
+
+    func testFixtureRejectsForeignRequestsBeforeConstructingAnyProtectedTask() async throws {
+        let initialStarts = EncounterInertSSEProtocol.requests.count
+        let fixture = try fixtureClient()
+        var expected = URLRequest(url: ChatGPTResponsesRequestBuilder.endpoint)
+        expected.httpMethod = "POST"
+        expected.httpBody = Data(#"{"model":"selected-model"}"#.utf8)
+        expected.setValue("Bearer fixture-access-token", forHTTPHeaderField: "Authorization")
+
+        var foreignEndpoint = expected
+        foreignEndpoint.url = try XCTUnwrap(URL(string: "https://example.invalid/responses"))
+        var wrongMethod = expected
+        wrongMethod.httpMethod = "GET"
+        var foreignAccount = expected
+        foreignAccount.setValue("Bearer wrong-account", forHTTPHeaderField: "Authorization")
+        var foreignModel = expected
+        foreignModel.httpBody = Data(#"{"model":"foreign-model"}"#.utf8)
+        var noBody = expected
+        noBody.httpBody = nil
+        for request in [foreignEndpoint, wrongMethod, foreignAccount, foreignModel, noBody] {
+            XCTAssertThrowsError(try fixture.responsesTransport.prepareSuspendedEncounterPage(for: request)) {
+                XCTAssertEqual($0 as? ChatGPTResponsesError, .invalidRequest)
+            }
+        }
+
+        let declining = try fixtureClient(protocolClass: DecliningEncounterProtocol.self)
+        XCTAssertThrowsError(try declining.responsesTransport.prepareSuspendedEncounterPage(for: expected)) {
+            XCTAssertEqual($0 as? ChatGPTResponsesError, .invalidRequest)
+        }
+        do {
+            _ = try await fixture.transport.data(for: expected)
+            XCTFail("Fixture transport accepted ordinary OAuth traffic.")
+        } catch let error as ChatGPTResponsesError {
+            XCTAssertEqual(error, .transportUnavailable)
+        }
+        do {
+            _ = try await fixture.responsesTransport.stream(for: expected)
+            XCTFail("Fixture transport accepted ordinary Responses traffic.")
+        } catch let error as ChatGPTResponsesError {
+            XCTAssertEqual(error, .transportUnavailable)
+        }
+        XCTAssertEqual(EncounterInertSSEProtocol.requests.count, initialStarts)
+    }
+
+    func testFixtureSessionRejectsRequestsThatEscapeTheInertProtocol() async throws {
+        let fixture = try fixtureClient(protocolClass: OneTimeEncounterProtocol.self)
+        var request = URLRequest(url: ChatGPTResponsesRequestBuilder.endpoint)
+        request.httpMethod = "POST"
+        request.httpBody = Data(#"{"model":"selected-model"}"#.utf8)
+        request.setValue("Bearer fixture-access-token", forHTTPHeaderField: "Authorization")
+
+        let http = try fixture.responsesTransport.prepareSuspendedEncounterPage(for: request)
+        XCTAssertTrue(http.resumeOnce())
+        defer { http.cancel() }
+        do {
+            _ = try await http.response()
+            XCTFail("Request bypassed the deny-only fallback.")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .unsupportedURL)
+        }
+    }
+
+    private func fixtureClient(protocolClass: URLProtocol.Type = EncounterInertSSEProtocol.self) throws -> ChatGPTOAuthClient {
+        let store = InMemoryChatGPTCredentialStore()
+        try store.saveAccount(syntheticAccount(expiresAt: Date().addingTimeInterval(3600)))
+        return .selectedEncounterFixture(credentialStore: store, protocolClass: protocolClass) { request in
+            guard request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-access-token",
+                  let data = request.httpBody,
+                  let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            else { return false }
+            return body["model"] as? String == "selected-model"
+        }
+    }
+}
+
+private final class DecliningEncounterProtocol: URLProtocol {
+    override class func canInit(with _: URLRequest) -> Bool {
+        false
+    }
+}
+
+/// The preflight sees an eligible handler, but the session cannot use it.
+private final class OneTimeEncounterProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var available = true
+
+    override class func canInit(with _: URLRequest) -> Bool {
+        lock.withLock {
+            defer { available = false }
+            return available
+        }
+    }
 }
 
 private actor SecondCheckDeclines {
@@ -71,7 +160,7 @@ private actor SecondCheckDeclines {
     }
 }
 
-private final class EncounterInertSSEProtocol: URLProtocol, @unchecked Sendable {
+private final class EncounterInertSSEProtocol: URLProtocol {
     private static let lock = NSLock()
     private nonisolated(unsafe) static var started = [URLRequest]()
     private nonisolated(unsafe) static var body: Data?

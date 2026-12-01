@@ -47,12 +47,15 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         var credentials = KeychainChatGPTCredentialStore()
         #if OROT_TESTS && targetEnvironment(simulator)
             let fixtureSource = SelectedEncounterDeviceFixture.source
-            if fixtureSource != nil {
+            let client: ChatGPTOAuthClient
+            if SelectedEncounterDeviceFixture.isRequested {
+                // A malformed fixture launch must not acquire a real transport.
+                guard let fixtureSource else { return nil }
                 credentials = KeychainChatGPTCredentialStore(service: "com.orot.provider.openai.simulator-fixture")
+                client = SelectedEncounterDeviceFixture.client(using: credentials, source: fixtureSource)
+            } else {
+                client = ChatGPTOAuthClient(credentialStore: credentials)
             }
-            let client = fixtureSource == nil
-                ? ChatGPTOAuthClient(credentialStore: credentials)
-                : SelectedEncounterDeviceFixture.client(using: credentials)
         #else
             let client = ChatGPTOAuthClient(credentialStore: credentials)
         #endif
