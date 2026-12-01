@@ -32,8 +32,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         let divider = UITestConditions.element(app, "conversation-choices-divider")
         let choices = UITestConditions.element(app, "conversation-quick-choices")
         let history = UITestConditions.element(app, "rag-conversation-history")
-        let boundaryHeading = app.staticTexts["이전 대화"] // The test ID covers the restored heading and its two decorative rules.
-        XCTAssertTrue(UITestConditions.exists(divider) && boundaryHeading.exists && divider.frame.contains(boundaryHeading.frame))
+        let headings = divider.children(matching: .staticText).matching(NSPredicate(format: "label == %@", "이전 대화")) // The heading wrapper contains a matching React Native accessibility text node.
+        XCTAssertTrue(UITestConditions.exists(divider) && headings.count == 1 && divider.frame.contains(headings.element.frame))
         XCTAssertGreaterThan(divider.frame.width, 200)
         XCTAssertLessThanOrEqual(restored.frame.maxY, divider.frame.minY)
         for identifier in ["conversation-open-possibilities", "conversation-open-visit-questions", "conversation-open-health-summary", "daily-report-request"] {
