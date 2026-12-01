@@ -146,13 +146,7 @@ export function OverviewMetrics({
               <OverviewHeartPanel
                 width={width}
                 metrics={data.metrics}
-                state={
-                  data.state === 'ready' || data.state === 'stale'
-                    ? 'ready'
-                    : data.state === 'failed'
-                      ? 'failed'
-                      : 'loading'
-                }
+                state={data.state}
                 workout={data.heart?.workout}
               />
             ) : isOverviewSnapshotMetric(metric) ? (
