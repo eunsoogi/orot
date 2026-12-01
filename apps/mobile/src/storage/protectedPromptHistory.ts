@@ -37,9 +37,9 @@ export function createProtectedPromptHistory(
   database: SqlExecutor,
   ensure: () => Promise<void>,
 ) {
-  return {
-    /** Read only committed text; no source blobs, attachment data or tool rows may cross. */
-    async readProtectedPromptHistory(
+  const reader = {
+    /** Detect an older eligible turn in the same snapshot without returning its text. */
+    async readProtectedPromptHistoryWindow(
       sessionId: string,
       version: number,
       expectedIds: readonly string[],
@@ -50,10 +50,12 @@ export function createProtectedPromptHistory(
       await ensure();
       if (signal.aborted) return null;
       const { rows } = await database.execute(
-        `SELECT * FROM (WITH owner AS (${owner}), wanted(id) AS (SELECT value FROM json_each(?)), recent AS (
-          SELECT a.id FROM conversation_artifacts a JOIN owner o ON o.id=a.session_id
+        `SELECT * FROM (WITH owner AS (${owner}), wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
+          SELECT a.id, a.created_at FROM conversation_artifacts a JOIN owner o ON o.id=a.session_id
           WHERE ${eligibleText} AND ? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)
-          ORDER BY a.created_at DESC, a.id DESC LIMIT 4
+          ORDER BY a.created_at DESC, a.id DESC LIMIT 5
+        ), recent AS (
+          SELECT id FROM lookahead ORDER BY created_at DESC, id DESC LIMIT 4
         ), selected AS (
           SELECT id FROM recent
           UNION SELECT id FROM wanted
@@ -64,7 +66,8 @@ export function createProtectedPromptHistory(
           JOIN owner o ON o.id=a.session_id
           WHERE ${eligibleText}
         )
-        SELECT r.id, r.created_at, r.question, r.answer FROM owner o
+        SELECT r.id, r.created_at, r.question, r.answer,
+          EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns FROM owner o
         LEFT JOIN text_rows r ON 1 ORDER BY r.created_at ASC, r.id ASC)`,
         [
           sessionId,
@@ -89,7 +92,7 @@ export function createProtectedPromptHistory(
             answer: row.answer,
           });
       }
-      return turns;
+      return { turns, hasOlderEligibleTurns: rows[0]?.has_older_turns === 1 };
     },
     /** Recheck only the active owner and admitted committed identities, never sources. */
     async protectedPromptHistoryIsCurrent(
@@ -115,6 +118,17 @@ export function createProtectedPromptHistory(
         [sessionId, version, JSON.stringify(parents)],
       );
       return !signal.aborted && rows[0]?.current === 1;
+    },
+  };
+  return {
+    ...reader,
+    /** Preserve the text-only result for existing explicit and archive readers. */
+    async readProtectedPromptHistory(
+      ...args: Parameters<typeof reader.readProtectedPromptHistoryWindow>
+    ) {
+      return (
+        (await reader.readProtectedPromptHistoryWindow(...args))?.turns ?? null
+      );
     },
   };
 }

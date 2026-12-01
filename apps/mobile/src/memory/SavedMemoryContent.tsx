@@ -47,7 +47,12 @@ export function SavedMemoryContent({ memory }: { memory: AgentSavedMemory }) {
         </AppText>
       </View>
       <View style={styles.metadata} testID="saved-memory-metadata">
-        <AppText accessibilityRole="header" style={styles.heading}>
+        {/* Identify the text itself so native tests can distinguish it from its AX label projection. */}
+        <AppText
+          accessibilityRole="header"
+          style={styles.heading}
+          testID="saved-memory-metadata-heading"
+        >
           {t('savedMemory.metadataTitle')}
         </AppText>
         <View
@@ -74,7 +79,9 @@ export function SavedMemoryContent({ memory }: { memory: AgentSavedMemory }) {
               fontScale <= 1.3 ? styles.metadataGroup : styles.stackedGroup
             }
           >
-            <AppText style={styles.kind}>{review}</AppText>
+            <AppText style={styles.kind} testID="saved-memory-metadata-review">
+              {review}
+            </AppText>
             {!memory.historicalSnapshot && (
               <AppText style={styles.detail}>
                 {t('savedMemory.sourceCount', {

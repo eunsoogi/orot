@@ -1,5 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, AppState, I18nManager, StyleSheet } from 'react-native';
+import {
+  Alert,
+  AppState,
+  I18nManager,
+  Platform,
+  StyleSheet,
+} from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import type { GeneratedReportRow } from '../types';
@@ -76,7 +82,11 @@ const x = (item: GeneratedReportRow) =>
       .style,
   )?.transform?.[0]?.translateX;
 
-beforeEach(() => jest.useFakeTimers());
+beforeEach(() => {
+  // Exercise the retained continuous fallback rather than mocking UIKit.
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.useFakeTimers();
+});
 afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
@@ -165,6 +175,13 @@ test.each([false, true])(
     expect(x(first)).toBe(-64);
     expect(clip(first)?.width).toBe(64);
     expect(visibleAction()).toHaveLength(1);
+    const action = visibleAction()[0]!;
+    expect(action.children[0]).toHaveStyle({ borderRadius: 24, width: 48 });
+    expect(action.children[1]).toHaveTextContent('삭제');
+    expect(action.children[1]).toHaveStyle({
+      color: appColors.secondary,
+      fontSize: 11,
+    });
 
     const releaseSecond = await drag(second);
     expect(x(second)).toBe(-47);

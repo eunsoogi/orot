@@ -1,11 +1,10 @@
 import { resolveDatabaseKey } from './key';
 import type { DatabaseFileState } from './key';
-import { runMigrations } from './migrations';
+import { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 import { createRecordRepository } from './repository';
 import type { RecordRepository } from './repository';
 import type { RandomByteSource, SecureKeyStore } from './key';
 import type { SqlDatabase } from './sql';
-import { ensureSourceLinkedCheckpointCleanupIndexes } from './sourceLinkedCheckpoints';
 
 export interface OpenEncryptedStorageOptions {
   name: string;
@@ -49,9 +48,7 @@ export async function initializeOpenedEncryptedStorage(
   markReady: () => Promise<void>,
 ): Promise<RecordRepository> {
   try {
-    await database.execute('SELECT count(*) AS schema_count FROM sqlite_master');
-    await runMigrations(database);
-    await ensureSourceLinkedCheckpointCleanupIndexes(database);
+    await prepareOpenedEncryptedDatabase(database);
     await markReady();
     return createRecordRepository(database);
   } catch (error) {

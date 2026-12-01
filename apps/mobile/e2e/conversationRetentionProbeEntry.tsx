@@ -24,7 +24,10 @@ import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../src/navigation/navigationController';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
+import { createNavigationRootTabs } from '../src/navigation/rootTabs';
 import type { ConversationSender } from '../src/ragConversation/conversationSessionTypes';
+import { conversationRetentionTimestampClock } from './conversationRetentionTimestampClock';
+import { ContinuousRetentionProbeStatus } from './ContinuousRetentionProbeStatus';
 
 const settings =
   NativeModules.SettingsManager?.settings ??
@@ -33,6 +36,9 @@ const settings =
 const continuousEntry = settings.OROT_TEST_CONTINUOUS_RETENTION === 'YES';
 const rootTabEntry =
   continuousEntry && settings.OROT_TEST_RETENTION_ROOT_TABS === 'YES';
+const timestampClock =
+  continuousEntry &&
+  conversationRetentionTimestampClock(settings.OROT_TEST_RETENTION_CLOCK);
 
 // This opt-in test entry uses the app's protected database; only synthetic values enter its counter.
 const options = createConversationSessionOptions({
@@ -64,6 +70,8 @@ const send: ConversationSender = async (
   await db.execute(
     'INSERT INTO conversation_retention_probe_dispatches DEFAULT VALUES',
   );
+  // The timestamp case simulates one provider acceptance through the real delivery observer.
+  if (timestampClock) observer?.onProviderReceipt?.('accepted');
   const boundary = await observer!.onPreviewBoundary!();
   await observer!.onPreviewPrepared!(boundary, {
     providerId: 'synthetic',
@@ -127,16 +135,27 @@ function Probe() {
             <View style={styles.controls}>
               <View style={styles.control}>
                 <Button
-                  testID="retention-probe-tab"
-                  title={otherTab ? 'Return' : 'Tab'}
-                  onPress={() => setOtherTab(value => !value)}
+                  testID={
+                    timestampClock
+                      ? 'retention-probe-age-submission'
+                      : 'retention-probe-tab'
+                  }
+                  title={timestampClock ? 'Age' : otherTab ? 'Return' : 'Tab'}
+                  onPress={() => {
+                    if (timestampClock) timestampClock.ageSubmission();
+                    else setOtherTab(value => !value);
+                  }}
                 />
               </View>
               <View style={styles.control}>
                 <Button
                   testID="retention-probe-release"
                   title="Finish"
-                  onPress={() => release?.()}
+                  onPress={() => {
+                    if (!release) return;
+                    timestampClock && timestampClock.complete();
+                    release();
+                  }}
                 />
               </View>
               <View style={styles.control}>
@@ -151,7 +170,11 @@ function Probe() {
                 />
               </View>
             </View>
-            <Text testID="retention-probe-status">{status}</Text>
+            {continuousEntry ? (
+              <ContinuousRetentionProbeStatus status={status} />
+            ) : (
+              <Text testID="retention-probe-status">{status}</Text>
+            )}
           </SafeAreaView>
           {otherTab ? (
             <Text testID="retention-probe-other-tab">Other test tab</Text>
@@ -163,7 +186,7 @@ function Probe() {
               }
               rootTabs={
                 rootTabEntry
-                  ? { activeTab: 'conversation', onSelect: () => {} }
+                  ? createNavigationRootTabs('conversation', () => {})
                   : undefined
               }
               leaveState={{

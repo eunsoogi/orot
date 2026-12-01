@@ -1,10 +1,11 @@
-import { Fragment, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { type ReactElement } from 'react';
+import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
-import { AppButton } from '../../layout/AppButton';
 import { t } from '../../i18n';
 import type { ChartStatus } from '../../ui/charts';
 import {
+  appendDefaultOverviewArtifacts,
+  isOverviewArtifactChoice,
   isOverviewSnapshotMetric,
   type OverviewMetricChoice,
 } from './metricSelection';
@@ -14,7 +15,8 @@ import {
   OverviewMetricCard,
   OverviewMetricChartPlaceholder,
 } from './OverviewMetricCard';
-import { resolveOverviewMetricGridLayout } from './overviewMetricLayout';
+import { OverviewMetricTiles } from './OverviewMetricTiles';
+import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import {
@@ -22,33 +24,46 @@ import {
   groupOverviewCardSelection,
 } from './OverviewHeartPanel';
 /** Shows saved calendar-day metrics; an isolated route owns uncommitted edits. */
-export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
+export function OverviewMetrics({
+  onEdit,
+  dailyReportTemplate,
+  diseasePossibilityWidget,
+  healthSummaryWidget,
+}: {
+  readonly onEdit?: () => void;
+  readonly dailyReportTemplate?: ReactElement;
+  readonly diseasePossibilityWidget?: ReactElement;
+  readonly healthSummaryWidget?: ReactElement;
+}) {
   const data = useOverviewMetrics();
-  const { fontScale } = useWindowDimensions();
-  const [gridWidth, setGridWidth] = useState(0);
+
   const cards = groupOverviewCardSelection(data.selection);
-  const gridLayout = resolveOverviewMetricGridLayout(
-    gridWidth,
-    cards.length,
-    fontScale,
+  const reports = {
+    possibilities: diseasePossibilityWidget,
+    'health-summary': healthSummaryWidget,
+  };
+  // Reports already have an independent protected owner. A terminal chart
+  // failure must not remove the legacy report actions.
+  const widgets = (
+    data.widgets ??
+    (data.state === 'loading' ? cards : appendDefaultOverviewArtifacts(cards))
+  ).filter(
+    choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
   );
   const placeholderStatus: Extract<
     ChartStatus,
     'loading' | 'stale' | 'error' | 'empty'
   > =
-    data.state === 'loading' || data.state === 'refreshing'
+    data.state === 'loading'
       ? 'loading'
       : data.state === 'failed'
         ? 'error'
         : data.state === 'stale'
           ? 'stale'
           : 'empty';
-  const chartStatus =
-    data.state === 'refreshing'
-      ? 'loading'
-      : data.state === 'stale'
-        ? 'stale'
-        : undefined;
+  // The producer enters refreshing only with a settled snapshot. A
+  // second read should not hide that snapshot's plotted or empty values.
+  const chartStatus = data.state === 'stale' ? 'stale' : undefined;
   const metricCard = (
     metric: Exclude<OverviewMetricChoice, 'workoutHeartRate'>,
     width: number | '100%',
@@ -66,7 +81,7 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
         initialPending={data.state === 'loading'}
         width={width}
         emptyMessage={
-          data.state === 'ready'
+          data.state === 'ready' || data.state === 'refreshing'
             ? metric !== 'sleep' && data.quantityTruncated
               ? t('overview.metricTruncated')
               : t('overview.metricWindowEmpty')
@@ -87,8 +102,9 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
         available={canShowComparisons}
         initialPending={data.state === 'loading'}
       />
+      {dailyReportTemplate}
       <View style={styles.section} testID="overview-health-overview-section">
-        {cards.length > 0 ? <OverviewWidgetAmbient /> : null}
+        {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
           <Text accessibilityRole="header" style={styles.title}>
             {t('overview.healthOverview')}
@@ -105,30 +121,30 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
           </Pressable>
         </View>
         {data.state === 'failed' ? (
-          <>
-            <Text accessibilityRole="alert">{t('overview.metricError')}</Text>
-            <AppButton title={t('appointments.retry')} onPress={data.retry} />
-          </>
+          <Text accessibilityRole="alert" testID="overview-metric-load-error">
+            {t('overview.metricError')}
+          </Text>
         ) : null}
         {data.state === 'stale' && (
-          <>
-            <Text accessibilityRole="alert">{t('overview.metricStale')}</Text>
-            <AppButton title={t('appointments.retry')} onPress={data.retry} />
-          </>
+          <Text accessibilityRole="alert">{t('overview.metricStale')}</Text>
         )}
-        <View
-          style={styles.grid}
-          testID="overview-metric-grid"
-          onLayout={event => {
-            const { width } = event.nativeEvent.layout;
-            setGridWidth(current => (current === width ? current : width));
-          }}
-        >
-          {cards.map(metric =>
-            metric === 'heartRate' ? (
+        <OverviewMetricTiles
+          choices={widgets}
+          renderTile={(metric, width) =>
+            isOverviewArtifactChoice(metric) ? (
+              <OverviewReportGridCard
+                testID={
+                  metric === 'possibilities'
+                    ? 'overview-disease-widget-slot'
+                    : 'overview-summary-widget-slot'
+                }
+                width={width}
+              >
+                {reports[metric]}
+              </OverviewReportGridCard>
+            ) : metric === 'heartRate' ? (
               <OverviewHeartPanel
-                key={metric}
-                width={gridLayout.cardWidth}
+                width={width}
                 metrics={data.metrics}
                 state={
                   data.state === 'ready' || data.state === 'stale'
@@ -140,12 +156,10 @@ export function OverviewMetrics({ onEdit }: { readonly onEdit?: () => void }) {
                 workout={data.heart?.workout}
               />
             ) : isOverviewSnapshotMetric(metric) ? (
-              <Fragment key={metric}>
-                {metricCard(metric, gridLayout.cardWidth)}
-              </Fragment>
-            ) : null,
-          )}
-        </View>
+              metricCard(metric, width)
+            ) : null
+          }
+        />
       </View>
     </View>
   );

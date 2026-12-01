@@ -30,15 +30,22 @@ export async function prepareConversationVisitTarget(input: {
   readonly appointmentId: string;
   readonly signal: AbortSignal;
   readonly now?: () => number;
+  readonly confirmsSelection?: (
+    expected: Appointment,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
 }) {
   const { data, registry, appointmentId, signal } = input;
   const now = input.now ?? Date.now;
+  const confirmsSelection = input.confirmsSelection;
   const appointment = await data.repository.readRecord(
     'appointment',
     appointmentId,
     signal,
   );
   if (signal.aborted || !appointment || !eligible(appointment, now()))
+    return null;
+  if (confirmsSelection && !(await confirmsSelection(appointment, signal)))
     return null;
   const sourceIds = [...new Set(appointment.provenance.sourceRecordIds)];
   if (sourceIds.length > 1024)
@@ -87,7 +94,9 @@ export async function prepareConversationVisitTarget(input: {
         return { status: 'changed' };
       rows.push({ kind: dependency.kind, record } as LocalHealthEvidenceRecord);
     }
-    return readSignal.aborted
+    const selected =
+      !confirmsSelection || (await confirmsSelection(current, readSignal));
+    return !selected || readSignal.aborted
       ? { status: 'unavailable' }
       : {
           status: 'available',
@@ -108,6 +117,8 @@ export async function prepareConversationVisitTarget(input: {
   // Keep the selected visit intact; identifiers are still redacted before dispatch.
   for (const id of await data.findIdentifiers(content, signal))
     registry.registerSensitiveIdentifier(id);
+  if (confirmsSelection && !(await confirmsSelection(appointment, signal)))
+    return null;
   if (signal.aborted) return null;
   return registry.add({
     reference: {
@@ -116,7 +127,10 @@ export async function prepareConversationVisitTarget(input: {
       sourceRevision: fingerprint(appointment),
       evidenceId: appointmentId,
       evidenceRevision: fingerprint(appointment),
-      locator: { kind: 'structured_record', recordId: appointmentId },
+      locator: {
+        kind: confirmsSelection ? 'live_next_appointment' : 'structured_record',
+        recordId: appointmentId,
+      },
       effectiveTime: appointment.effectiveAt,
       reviewState:
         appointment.reviewState.status === 'reviewed'

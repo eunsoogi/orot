@@ -171,6 +171,7 @@ test.each(historicalMemoryBoundaryCases)(
           ).toBeTruthy();
         }
         expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
+        expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
         expect(createAgentMemory).not.toHaveBeenCalled();
       } finally {
         await view.unmount();

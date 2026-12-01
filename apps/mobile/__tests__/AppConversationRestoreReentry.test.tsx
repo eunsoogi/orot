@@ -48,6 +48,15 @@ function deferredPage() {
   };
 }
 
+async function openTranscript() {
+  // Overview owns the draft and dashboard scroll, not the archived transcript.
+  await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeVisible();
+  return screen.findByTestId('rag-conversation-history');
+}
+
 afterEach(() => jest.restoreAllMocks());
 
 test.each(['same', 'changed'] as const)(
@@ -85,9 +94,11 @@ test.each(['same', 'changed'] as const)(
       expect(await screen.findByTestId('records-title')).toBeTruthy();
       expect(firstSignal.aborted).toBe(false);
       if (selection === 'changed') fixture.select('b');
-      await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+      await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
       expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
-      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2), {
+        timeout: 5_000,
+      });
       const [freshId, freshSignal] = read.mock.calls[1]!;
       expect(freshId === firstId).toBe(selection === 'same');
       expect(freshSignal).not.toBe(firstSignal);
@@ -97,7 +108,9 @@ test.each(['same', 'changed'] as const)(
       await act(async () => old.settle(oldAnswer));
       expect(screen.queryByText(oldAnswer)).toBeNull();
       await act(async () => fresh.settle(newAnswer));
-      expect(await screen.findByText(newAnswer)).toBeTruthy();
+      expect(screen.queryByText(newAnswer)).toBeNull();
+      await openTranscript();
+      expect(await screen.findByText(newAnswer)).toBeVisible();
       expect(screen.queryByText(oldAnswer)).toBeNull();
       expect(read).toHaveBeenCalledTimes(2);
     } finally {
@@ -111,9 +124,10 @@ test.each(['same', 'changed'] as const)(
       fixture.close();
     }
   },
+  20_000,
 );
 
-test('keeps the settled transcript and draft across root tabs without another model or archive read', async () => {
+test('retains the Overview draft and scroll without re-reading or exposing the archive', async () => {
   jest
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
@@ -130,8 +144,9 @@ test('keeps the settled transcript and draft across root tabs without another mo
     releaseLookup = resolve;
   });
   let firstResolution = true;
+  let archiveExplicitlyRequested = false;
   const lookup = jest.fn(async () => {
-    if (!firstResolution) await blocked;
+    if (!firstResolution && !archiveExplicitlyRequested) await blocked;
     firstResolution = false;
     return {
       id: sessionId,
@@ -152,8 +167,9 @@ test('keeps the settled transcript and draft across root tabs without another mo
     });
   const app = await render(<App />);
   try {
-    expect(await screen.findByText(answer)).toBeTruthy();
-    const scroll = screen.getByTestId('rag-conversation-history');
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(answer)).toBeNull();
+    const scroll = screen.getByTestId('navigation-route-scroll');
     await fireEvent(scroll, 'scrollBeginDrag');
     await fireEvent.scroll(scroll, {
       nativeEvent: {
@@ -177,18 +193,18 @@ test('keeps the settled transcript and draft across root tabs without another mo
     expect(await screen.findByTestId('records-title')).toBeTruthy();
     expect(screen.queryByText(answer)).toBeNull();
     expect(
-      screen.getByText(answer, { includeHiddenElements: true }),
-    ).toBeTruthy();
+      screen.queryByText(answer, { includeHiddenElements: true }),
+    ).toBeNull();
     expect(
-      screen.getByTestId('rag-conversation-history', {
+      screen.getAllByTestId('navigation-route-scroll', {
         includeHiddenElements: true,
       }),
-    ).toBe(scroll);
-    await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+    ).toContain(scroll);
+    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     // A redundant new lookup would still be blocked on the first accessible render.
-    expect(await screen.findByTestId('rag-conversation-history')).toBe(scroll);
-    expect(screen.getByText(answer)).toBeTruthy();
-    expect(screen.getByTestId('rag-conversation-history')).toBe(scroll);
+    expect(await screen.findByTestId('navigation-route-scroll')).toBe(scroll);
+    expect(screen.queryByText(answer)).toBeNull();
+    expect(screen.getByTestId('navigation-route-scroll')).toBe(scroll);
     expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
       draft,
     );
@@ -198,11 +214,27 @@ test('keeps the settled transcript and draft across root tabs without another mo
     expect(jump).not.toHaveBeenCalled();
     expect(follow).not.toHaveBeenCalled();
 
+    archiveExplicitlyRequested = true;
+    await openTranscript();
+    expect(await screen.findByText(answer)).toBeVisible();
+    expect(screen.getByText('이전 대화')).toBeVisible();
+    expect(screen.queryByTestId('conversation-history-list')).toBeNull();
+    expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(
+      await screen.findByTestId('overview-overview-sections'),
+    ).toBeVisible();
+
     // An actual privacy invalidation still wins while Chat is hidden.
     await fireEvent.press(screen.getByTestId('navigation-tab-records'));
+    archiveExplicitlyRequested = false;
     await act(async () => notifyLocalDataCleared());
-    await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     expect(screen.queryByText(answer)).toBeNull();
+    await openTranscript();
+    expect(
+      screen.queryByText(answer, { includeHiddenElements: true }),
+    ).toBeNull();
     expect(f.strict).not.toHaveBeenCalled();
     expect(f.forbidden).not.toHaveBeenCalled();
   } finally {
@@ -211,4 +243,4 @@ test('keeps the settled transcript and draft across root tabs without another mo
     if (original) Object.defineProperty(AppState, 'currentState', original);
     f.f.close();
   }
-});
+}, 20_000);

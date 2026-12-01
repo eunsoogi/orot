@@ -1,0 +1,136 @@
+import { useState, type ReactNode } from 'react';
+import { AppText } from '../../layout/AppText';
+import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
+import { View, useWindowDimensions } from 'react-native';
+import {
+  OverviewFloatingProfileReply,
+  overviewReplyChrome,
+} from './OverviewFloatingProfileReply';
+import { overviewProfileReply } from './overviewProfileReply';
+import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
+import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
+import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
+import {
+  FloatingComposerSurface,
+  useFloatingComposerInset,
+} from '../../ragConversation/FloatingComposerSurface';
+import { OverviewComposerOmitsFooter } from '../../ragConversation/ConversationOverviewContent';
+import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
+
+/** The dashboard keeps one native scroll owner between the existing profile
+ * and composer. Neither measurement can reset the active conversation. */
+export function OverviewConversationSurface({
+  session,
+  composer,
+  children,
+  profileVisualLift,
+  mayShowReply = false,
+}: {
+  readonly session: ConversationSession;
+  readonly composer: ReactNode;
+  readonly children: ReactNode;
+  readonly profileVisualLift?: number;
+  readonly mayShowReply?: boolean;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const [dockHeight, setDockHeight] = useState<number | null>(null);
+  const [replyViewport, setReplyViewport] = useState<number | null>(null);
+  const [measured, setMeasured] = useState<{
+    replyKey: string;
+    height: number;
+  } | null>(null);
+  // At accessibility sizes the dock and dashboard need separate hit-tested bands.
+  const docked = fontScale >= 2;
+  const reply = overviewProfileReply(session, mayShowReply);
+  const appearance = useAssistantAppearance();
+  const bodyViewport =
+    replyViewport == null
+      ? undefined
+      : Math.max(0, replyViewport - overviewReplyChrome);
+  // A shorter lane cannot host a usable scrolling control. Keep the full
+  // message in the existing reading scroll until the viewport reopens.
+  const inReadingFlow = bodyViewport !== undefined && bodyViewport < 44;
+  const replyKey = reply ? reply.type + ':' + reply.text : '';
+  const overflowing =
+    bodyViewport !== undefined &&
+    measured?.replyKey === replyKey &&
+    measured.height > bodyViewport + 1;
+  const floating = reply && !inReadingFlow;
+  const fallbackAlert = reply?.type === 'error' && !appearance?.ready;
+  return (
+    <FloatingAssistantSurface
+      session={session}
+      profileVisualLift={profileVisualLift}
+      reply={
+        floating ? (
+          <OverviewFloatingProfileReply
+            key={replyKey}
+            text={reply.text}
+            error={reply.type === 'error'}
+            bodyViewport={bodyViewport}
+            scrollable={overflowing}
+            onContentHeight={height =>
+              setMeasured(current =>
+                current?.replyKey === replyKey && current.height === height
+                  ? current
+                  : { replyKey, height },
+              )
+            }
+          />
+        ) : null
+      }
+      replyBottomClearance={dockHeight}
+      onReplyViewport={setReplyViewport}
+      interactiveReply={overflowing}
+    >
+      <FloatingComposerSurface
+        docked={docked}
+        onDockLayout={setDockHeight}
+        composer={
+          <OverviewComposerOmitsFooter.Provider value={true}>
+            {composer}
+          </OverviewComposerOmitsFooter.Provider>
+        }
+      >
+        <OverviewConversationScroll
+          ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
+        >
+          {fallbackAlert && reply ? (
+            <AppText accessibilityRole="alert" testID="rag-conversation-error">
+              {reply.text}
+            </AppText>
+          ) : null}
+          {inReadingFlow && reply && appearance?.ready ? (
+            <OverviewFloatingProfileReply
+              text={reply.text}
+              error={reply.type === 'error'}
+            />
+          ) : null}
+          {children}
+        </OverviewConversationScroll>
+      </FloatingComposerSurface>
+    </FloatingAssistantSurface>
+  );
+}
+
+function OverviewConversationScroll({
+  children,
+  ownsBottom,
+}: {
+  readonly children: ReactNode;
+  readonly ownsBottom: boolean;
+}) {
+  const profile = useFloatingIdentityInset();
+  const composer = useFloatingComposerInset();
+  return (
+    <NavigationRouteScrollView ownedBottomGap={ownsBottom ? 8 : undefined}>
+      <View accessible={false} style={{ height: profile }} />
+      {children}
+      <View
+        accessible={false}
+        testID="overview-composer-end-clearance"
+        style={{ height: composer }}
+      />
+    </NavigationRouteScrollView>
+  );
+}

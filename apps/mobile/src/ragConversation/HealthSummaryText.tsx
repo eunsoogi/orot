@@ -8,13 +8,16 @@ import { styles } from './ConversationScreen.styles';
 export const HealthSummaryText = memo(function SummaryProse({
   text,
   title = false,
+  testID,
 }: {
   readonly text: string;
   readonly title?: boolean;
+  readonly testID?: string;
 }) {
   return (
     <AppText
       accessibilityRole={title ? 'header' : undefined}
+      testID={testID}
       style={title ? titleStyle : styles.messageText}
       allowFontScaling
       adjustsFontSizeToFit={false}

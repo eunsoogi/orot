@@ -1,0 +1,56 @@
+import type { Appointment } from '@orot/domain';
+import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
+import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
+
+/** Opaque display identity only. Neither role is a grant to read or send. */
+export type OverviewVisitDisplayReceipt =
+  | Readonly<{ role: 'live_generated'; mountedSession: number; turnId: string }>
+  | Readonly<{ role: 'saved_local_preview' }>;
+
+export function selectOverviewVisitDisplayReceipt(input: {
+  readonly pending: boolean;
+  readonly access: boolean;
+  readonly live?: { readonly mountedSession: number; readonly turnId: string };
+  readonly savedPreviewVisible: boolean;
+}): OverviewVisitDisplayReceipt | undefined {
+  if (input.pending || !input.access) return;
+  if (input.live)
+    return {
+      role: 'live_generated',
+      mountedSession: input.live.mountedSession,
+      turnId: input.live.turnId,
+    };
+  if (input.savedPreviewVisible) return { role: 'saved_local_preview' };
+}
+
+export function matchesGeneratedVisitDisplay(
+  candidate: OverviewVisitDisplayReceipt | undefined,
+  session: number,
+  turnId: string,
+) {
+  return (
+    candidate?.role === 'live_generated' &&
+    candidate.mountedSession === session &&
+    candidate.turnId === turnId
+  );
+}
+
+export function latestOverviewVisitMessage(
+  messages: readonly DisplayMessage[] | undefined,
+  appointment: Appointment | null | undefined,
+) {
+  if (!appointment) return undefined;
+  return messages
+    ?.slice()
+    .reverse()
+    .find(
+      item =>
+        item.visitQuestions &&
+        samePreparedVisit(item.visitQuestions.appointment, appointment) &&
+        item.retainedTurnId &&
+        !item.savedHistoryDisplayOnly &&
+        !item.visitQuestionsUnavailable &&
+        !item.incomplete &&
+        item.completion !== 'partial',
+    );
+}

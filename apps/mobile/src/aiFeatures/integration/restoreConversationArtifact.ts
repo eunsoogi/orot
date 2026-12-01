@@ -1,3 +1,4 @@
+import { conversationArtifactTimestampMetadata } from '../../storage/archivedConversationPresentationMetadata';
 import type { ConversationCaptureOwner } from './evidenceCaptureBatch';
 import type { ConversationArtifact } from '../../storage/conversationArtifactCodec';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -26,7 +27,6 @@ import { restoreResearchSource } from './restoreResearchSource';
 import { rebindConversationVisitCandidates } from './rebindConversationVisitCandidates';
 import { registerConversationPhotoEvidence } from './conversationPhotoEvidence';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
-
 type ParentHydration = (
   id: string,
   discovery: Parameters<ParentSnapshot>[0],
@@ -109,6 +109,7 @@ async function hydrate(
     // Conversation rebinds aliases; it never reviews the saved prose as a summary.
     'omit',
     input.observationHydration?.current() ? initial : undefined,
+    input.signal,
   );
   if (restored.sourceChanged || input.signal.aborted) return null;
   const photoSources = saved.sources.filter(isConversationPhotoSource);
@@ -214,14 +215,13 @@ async function hydrate(
   return {
     id: saved.id,
     sessionId: saved.sessionId,
-    createdAt: saved.createdAt,
+    ...conversationArtifactTimestampMetadata(saved),
     providerId: saved.providerId,
     modelId: saved.modelId,
     ...(saved.entryIntent ? { entryIntent: saved.entryIntent } : {}),
     ...(saved.dailyReport ? { dailyReport: saved.dailyReport } : {}),
     status: saved.status,
     question: saved.question,
-    ...(saved.delivery ? { delivery: saved.delivery } : {}),
     ...(saved.submittedInput ? { submittedInput: saved.submittedInput } : {}),
     answer: saved.answer,
     ...(saved.initialResponse

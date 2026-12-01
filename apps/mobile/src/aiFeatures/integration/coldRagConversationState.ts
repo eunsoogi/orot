@@ -8,6 +8,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { createResearchInputTracker } from './researchInputTracker';
 import type { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { captureConversationSources } from './captureConversationSources';
+import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 
 /** Bump when the allowlisted task/tool factory semantics change; no stored functions or grants. */
 export const COLD_RAG_FACTORY_VERSION = 'rag-cold-v1';
@@ -28,6 +29,44 @@ export async function captureColdRagConversationState(input: {
   signal: AbortSignal;
 }): Promise<JsonObject> {
   const registry = input.registry.snapshot();
+  if (
+    registry.entries.some(
+      ({ original: { locator } }) =>
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'view' in locator &&
+        locator.view === 'prepared_visit_questions',
+    )
+  )
+    throw new Error(
+      'The live prepared review requires a fresh protected lookup.',
+    );
+  if (
+    registry.entries.some(({ original }) => {
+      const locator = original.locator;
+      return (
+        locator &&
+        typeof locator === 'object' &&
+        !Array.isArray(locator) &&
+        'kind' in locator &&
+        (locator.kind === 'live_next_appointment' ||
+          locator.kind === 'overview_steps' ||
+          locator.kind === 'overview_steps_comparison' ||
+          locator.kind === 'overview_body_mass_comparison' ||
+          locator.kind === 'overview_body_mass' ||
+          locator.kind === 'overview_sleep_episode' ||
+          locator.kind === 'overview_workout_duration' ||
+          ('view' in locator &&
+            (locator.view === 'overview_daily_report' ||
+              locator.view === overviewSummaryView ||
+              locator.view === 'overview_possibility')))
+      );
+    })
+  )
+    throw new Error(
+      'The selected Overview result requires a fresh protected lookup.',
+    );
   const captured = await captureConversationSources(
     registry.entries.map(value => value.alias),
     input.registry,

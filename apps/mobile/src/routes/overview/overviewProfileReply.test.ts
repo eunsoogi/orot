@@ -1,0 +1,84 @@
+import { overviewProfileReply } from './overviewProfileReply';
+import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
+
+const initialResponse = {
+  callId: 'current-opening',
+  text: 'An opening response',
+};
+const pendingMessage = { id: 1, activity: '', content: '', initialResponse };
+const live = { pendingMessage, busy: true, error: '', messages: [] };
+
+test('only a reviewed opening in the current eligible pending turn is visible', () => {
+  expect(overviewProfileReply(live, true)).toEqual({
+    type: 'opening',
+    text: 'An opening response',
+  });
+  expect(
+    overviewProfileReply({ ...live, pendingMessage: null }, true),
+  ).toBeUndefined();
+  expect(overviewProfileReply(live, false)).toBeUndefined();
+  expect(
+    overviewProfileReply(
+      {
+        ...live,
+        pendingMessage: { ...pendingMessage, withholdHealthBody: true },
+      },
+      true,
+    ),
+  ).toBeUndefined();
+  expect(
+    overviewProfileReply(
+      {
+        ...live,
+        pendingMessage: {
+          ...pendingMessage,
+          initialResponse: { ...initialResponse, source: 'receipt' },
+        },
+      },
+      true,
+    ),
+  ).toBeUndefined();
+});
+
+test('shows the existing error once rather than retaining the old opening', () => {
+  const failed = { ...live, error: 'Existing Conversation failure' };
+  expect(overviewProfileReply(failed, true)).toEqual({
+    type: 'error',
+    text: failed.error,
+  });
+  expect(overviewProfileReply(failed, false)).toBeUndefined();
+  expect(
+    overviewProfileReply(
+      { ...failed, errorSurface: 'composerPreflight' },
+      true,
+    ),
+  ).toBeUndefined();
+});
+
+test('shows only a live exact interruption and never stopped, restored, or completed prose', () => {
+  const interrupted = {
+    id: 1,
+    role: 'assistant',
+    content: 'Abandoned partial answer',
+    activity: 'Existing interruption copy',
+    incomplete: true,
+    interruptionReason: 'provider-failed',
+  } as const;
+  const terminal = { ...live, busy: false, pendingMessage: null };
+  const replies = (messages: ConversationSession['messages']) =>
+    overviewProfileReply({ ...terminal, messages }, true);
+  expect(replies([interrupted])).toEqual({
+    type: 'error',
+    text: interrupted.activity,
+  });
+  expect(replies([{ ...interrupted, restoredHistory: true }])).toBeUndefined();
+  expect(
+    replies([{ ...interrupted, interruptionReason: 'user-stopped' }]),
+  ).toBeUndefined();
+  expect(
+    replies([
+      interrupted,
+      { id: 2, role: 'assistant', content: 'Final answer' },
+    ]),
+  ).toBeUndefined();
+});

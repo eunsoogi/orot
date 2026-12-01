@@ -18,6 +18,7 @@ export function conversationCompletedAnswer(input: {
   retainedRequest?: Readonly<{
     toolMessageId: string;
     requestCreatedAt: string;
+    answerCreatedAt?: () => string | undefined;
   }>;
   retentionUnavailable?: boolean;
   dailyReport?: ConversationSession['dailyReport'];
@@ -135,6 +136,9 @@ export function conversationCompletedAnswer(input: {
       {
         id: messageId,
         role: 'assistant',
+        answerCreatedAt:
+          input.retainedRequest?.answerCreatedAt?.() ??
+          new Date().toISOString(),
         ...(clarification ? { localClarification: true as const } : {}),
         content,
         initialResponse: session.pendingMessage?.withholdHealthBody
@@ -158,6 +162,13 @@ export function conversationCompletedAnswer(input: {
                 ? {
                     committedPossibilityOriginal: true as const,
                     committedPossibilityCreatedAt:
+                      input.retainedRequest?.requestCreatedAt,
+                  }
+                : {}),
+              ...(input.retainedTurnId &&
+              outcome.committedOverviewPossibilityOriginal
+                ? {
+                    committedOverviewPossibilityCreatedAt:
                       input.retainedRequest?.requestCreatedAt,
                   }
                 : {}),

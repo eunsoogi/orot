@@ -64,7 +64,6 @@ export function AppRouteContent({
           <OverviewRoute
             appointment={nextAppointment}
             appointmentState={appointmentState}
-            onRetryAppointments={() => refreshAppointments()}
             onPrepareVisit={openOverviewPreparation}
             onOpenSchedule={() => actions.push('schedule')}
             onEditMetricSelection={() =>

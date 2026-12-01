@@ -40,19 +40,27 @@ function captureConversationSends() {
 }
 
 async function enterHomeConversation() {
-  await fireEvent.press(await screen.findByTestId('overview-prepare-visit'));
-  expect(await screen.findByTestId('visit-day-questions')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
-  await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+  // The Visit action is now inline. Ordinary text must not inherit its appointment.
+  expect(
+    await screen.findByTestId('overview-artifact-visit-questions-create'),
+  ).toBeVisible();
+  expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
   expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
   expect(screen.queryByTestId('conversation-visit-prepare')).toBeNull();
-  expect(screen.getByTestId('navigation-tab-conversation')).toHaveProp(
+  expect(screen.getByTestId('navigation-tab-overview')).toHaveProp(
     'accessibilityState',
     expect.objectContaining({ selected: true }),
   );
 }
 
-test('provider and provider selection detours preserve the existing conversation after Overview appointment changes', async () => {
+/** Re-enter the real Overview root now that the separate Conversation tab is gone. */
+async function reenterOverview() {
+  await fireEvent.press(screen.getByTestId('navigation-tab-records'));
+  expect(await screen.findByTestId('records-title')).toBeVisible();
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+}
+
+test('model Settings detours preserve the existing conversation after Overview appointment changes', async () => {
   const send = captureConversationSends();
   const a = futureOverviewVisit('Home A');
   const b = futureOverviewVisit('Home B');
@@ -62,25 +70,38 @@ test('provider and provider selection detours preserve the existing conversation
     screen.getByTestId('rag-conversation-input'),
     'A만의 준비 초안',
   );
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
     'A만의 준비 초안',
   );
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await fireEvent.press(screen.getByTestId('rag-conversation-send'));
   await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   expect(send.mock.calls[0]?.[0]).toBe('A만의 준비 초안');
   expect(send.mock.calls[0]?.[4]?.appointmentId).toBeUndefined();
   await store.repository.cancel(a.id);
   query.mockResolvedValue(b);
-  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+  await reenterOverview();
   expect(await screen.findByText('Home B')).toBeTruthy();
   await enterHomeConversation();
-  expect(screen.getByText('A만의 준비 초안')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeVisible();
+  expect(screen.queryByTestId('conversation-history-list')).toBeNull();
+  expect(await screen.findByText('A만의 준비 초안')).toBeVisible();
+  expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(await screen.findByTestId('overview-overview-sections')).toBeVisible();
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),
     'B만의 준비 요청',
@@ -89,12 +110,11 @@ test('provider and provider selection detours preserve the existing conversation
   await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
   expect(send.mock.calls[1]?.[4]?.appointmentId).toBeUndefined();
   expect(generate).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-  await fireEvent.press(screen.getByTestId('navigation-tab-conversation'));
+  await reenterOverview();
   expect(screen.getByTestId('rag-conversation-screen')).toBeTruthy();
   expect(screen.queryByTestId('ai-features-screen')).toBeNull();
   expect(screen.queryByTestId('next-visit-question-text-0')).toBeNull();
-});
+}, 15000);
 
 test('an in-flight reply remains in the same conversation after Overview reentry', async () => {
   const send = captureConversationSends();
@@ -118,7 +138,7 @@ test('an in-flight reply remains in the same conversation after Overview reentry
   const signal = send.mock.calls[0]?.[2];
   await store.repository.cancel(a.id);
   query.mockResolvedValue(b);
-  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+  await reenterOverview();
   expect(await screen.findByText('Home B')).toBeTruthy();
   await enterHomeConversation();
   // Tab changes retain the same request owner and must not cancel or replace it.
@@ -130,11 +150,25 @@ test('an in-flight reply remains in the same conversation after Overview reentry
       citations: [],
     }),
   );
-  expect(screen.getByText('A에게만 속한 늦은 답변')).toBeTruthy();
+  expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue('');
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
+  await screen.findByTestId('settings-provider-screen');
   await fireEvent.press(screen.getByTestId('navigation-back'));
-  expect(await screen.findByText('A에게만 속한 늦은 답변')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+  await enterHomeConversation();
+  expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+  await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeVisible();
+  expect(screen.queryByTestId('conversation-history-list')).toBeNull();
+  expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
+  expect(await screen.findByText('A에게만 속한 늦은 답변')).toBeVisible();
+  expect(send).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await enterHomeConversation();
   // Provider selection return must not attach the Overview appointment to an ordinary conversation.
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),

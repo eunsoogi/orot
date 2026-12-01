@@ -1,5 +1,5 @@
 import type { NavigationController } from '../navigation/navigationController';
-import { useContext, useLayoutEffect, useMemo, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
@@ -51,16 +51,27 @@ export function AppRetainedConversationTab({
   actions,
   activeTab,
   renderConversation,
+  conversationOnOverview = false,
   children,
 }: {
   readonly actions: RouteActions;
   readonly activeTab: AppRootTab;
-  readonly renderConversation: (actions: RouteActions) => ReactNode;
+  readonly renderConversation: (
+    actions: RouteActions,
+    overview?: ReactNode,
+  ) => ReactNode;
+  readonly conversationOnOverview?: boolean;
   readonly children: ReactNode;
 }) {
   const root = actions.route.name === 'root';
-  const visible = root && activeTab === 'conversation';
+  const visible =
+    root &&
+    activeTab === (conversationOnOverview ? 'overview' : 'conversation');
   const [opened, setOpened] = useState(visible);
+  const retainedOverview = useRef(children);
+  useLayoutEffect(() => {
+    if (visible && conversationOnOverview) retainedOverview.current = children;
+  }, [children, conversationOnOverview, visible]);
   useLayoutEffect(() => {
     if (visible && !opened) setOpened(true);
   }, [visible, opened]);
@@ -91,7 +102,14 @@ export function AppRetainedConversationTab({
             <NavigationPrimaryActionContext.Provider
               value={visible ? primary : null}
             >
-              {renderConversation(conversationActions)}
+              {renderConversation(
+                conversationActions,
+                conversationOnOverview
+                  ? visible
+                    ? children
+                    : retainedOverview.current
+                  : undefined,
+              )}
             </NavigationPrimaryActionContext.Provider>
           </NavigationLeaveStateRegistrationProvider>
         </View>

@@ -1,7 +1,8 @@
+import { useVisitPreparationAdapter } from './useVisitPreparationAdapter';
+import { useOwnedOverviewContent } from './useOwnedOverviewContent';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
-import { ResolveArchivedCitationContext } from '../../ragConversation/useArchivedCitationOpen';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
-import { DailyReportSourceResolverContext } from './DailyReportSourceLinks';
+import { ConversationSourcePresentationScopes } from './ConversationSourcePresentationScopes';
 import { DailyReportFlowScreen } from './DailyReportFlowScreen';
 import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
 import { ConversationReportTask } from './ConversationReportTask';
@@ -10,6 +11,7 @@ import { AiProviderSelectorRow } from './AiProviderSelectorRow';
 import { SummaryHistoryScreen } from '../../diseaseHypotheses/SummaryHistoryScreen';
 import { ConversationSummaryHistory } from '../../diseaseHypotheses/ConversationSummaryHistory';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
+import { ConversationReadOnlyRoute } from './ConversationReadOnlyRoute';
 import { useColorScheme } from 'react-native';
 import { createNextVisitQuestionsTheme } from './nextVisitQuestionsRoutePresentation';
 import { ConversationVisitQuestionCard } from './ConversationVisitQuestionCard';
@@ -23,7 +25,13 @@ export type {
 import type { AiFeatureFlowScreenProps } from './AiFeatureFlowScreenTypes';
 
 /** Renders one stack destination while the parent keeps source/provider overlays mounted above it. */
-export function AiFeatureFlowScreen({
+export function AiFeatureFlowScreen(props: AiFeatureFlowScreenProps) {
+  if (props.route === 'conversation-history')
+    return <ConversationReadOnlyRoute {...props} />;
+  return <EditableFeatureScreen {...props} />;
+}
+
+function EditableFeatureScreen({
   isEntryCurrent,
   ownsConversationPresentation,
   onRestoreSummary,
@@ -47,6 +55,18 @@ export function AiFeatureFlowScreen({
   selectedAiRevision,
   services,
 }: AiFeatureFlowScreenProps) {
+  const prepare = useVisitPreparationAdapter(
+    services,
+    resolveSelectedAi,
+    confirmConsent,
+    consent,
+  );
+  const home = useOwnedOverviewContent(
+    isEntryCurrent,
+    services,
+    onOpenSource,
+    prepare,
+  );
   const providerSelection = (
     <AiProviderSelectorRow
       embedded
@@ -133,6 +153,7 @@ export function AiFeatureFlowScreen({
       onNavigationStateChange={onFeatureNavigationStateChange}
       onBack={onBack}
       onOpenHistory={onOpenConversationHistory}
+      overviewContent={home}
       onOpenDailyReport={onOpenDailyReport}
       retainedActions={{
         possibilities: onOpenDiseaseHypotheses,
@@ -144,20 +165,7 @@ export function AiFeatureFlowScreen({
       resolveToolSource={services.resolveToolSource}
       resolveColdToolSource={services.resolveColdConversationToolSource}
       discoverManualVisits={services.conversationArtifacts}
-      prepareVisitQuestions={
-        services.prepareVisitQuestionTurn
-          ? (question, _history, signal, observer, context) =>
-              services.prepareVisitQuestionTurn!({
-                question,
-                context,
-                signal: signal ?? new AbortController().signal,
-                observer,
-                resolveSelectedAi,
-                confirmConsent,
-                consent,
-              })
-          : undefined
-      }
+      prepareVisitQuestions={prepare}
       renderVisitQuestions={(message, sessionId, store, onRegenerate) =>
         message.savedHistoryDisplayOnly && message.archivedVisitBookmark ? (
           <ArchivedConversationVisitQuestions
@@ -184,15 +192,12 @@ export function AiFeatureFlowScreen({
     />
   );
   const conversation = (
-    <DailyReportSourceResolverContext.Provider
-      value={services.dailyReportSources}
+    <ConversationSourcePresentationScopes
+      owner={isEntryCurrent}
+      services={services}
     >
-      <ResolveArchivedCitationContext.Provider
-        value={services.resolveArchivedCitation}
-      >
-        {conversationScreen}
-      </ResolveArchivedCitationContext.Provider>
-    </DailyReportSourceResolverContext.Provider>
+      {conversationScreen}
+    </ConversationSourcePresentationScopes>
   );
   if (intent !== null) return conversation;
 
@@ -228,8 +233,6 @@ export function AiFeatureFlowScreen({
           onOpenSource={onOpenSource}
         />
       );
-    case 'conversation-history':
-      return conversation;
     case 'summary-history':
       return services.summaryHistory && onRestoreSummary ? (
         <SummaryHistoryScreen

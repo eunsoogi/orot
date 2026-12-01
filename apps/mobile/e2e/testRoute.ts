@@ -28,6 +28,7 @@ export const capabilityScenarios = [
   'local-query',
   'provider-selection',
   'settings-accounts-layout',
+  'settings-scroll-indicator',
   'settings-provider-layout',
   'visit-questions',
   'openai-tools',

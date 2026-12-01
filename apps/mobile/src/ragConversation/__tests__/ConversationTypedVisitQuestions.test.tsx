@@ -215,7 +215,8 @@ test.each([
         );
       }
       expect(screen.getByText(prompt)).toBeTruthy();
-      if (mode === 'visit-followup') {
+      const follow = ['visit-followup', 'shortcut', 'selected'].includes(mode);
+      if (follow) {
         await submitVisitFixturePrompt(followup);
         await waitFor(() =>
           expect(screen.getAllByTestId('inline-visit-regenerate')).toHaveLength(
@@ -230,15 +231,14 @@ test.each([
         expect(send).not.toHaveBeenCalled();
         expect(await countVisitFixtureCompletions(f.database)).toBe(2);
       }
-      if (mode === 'typed' || mode === 'natural' || mode === 'visit-followup') {
+      if (mode === 'typed' || mode === 'natural' || follow) {
         await submitVisitFixturePrompt(ordinary);
         await screen.findByText('합성 일반 답변');
-        expect(prepare).toHaveBeenCalledTimes(
-          mode === 'visit-followup' ? 2 : 1,
-        );
+        const originalCards = follow ? 2 : 1;
+        expect(prepare).toHaveBeenCalledTimes(originalCards);
         expect(send).toHaveBeenCalledTimes(1);
         expect(screen.getAllByTestId('inline-visit-regenerate')).toHaveLength(
-          mode === 'visit-followup' ? 2 : 1,
+          originalCards,
         );
       }
     } finally {

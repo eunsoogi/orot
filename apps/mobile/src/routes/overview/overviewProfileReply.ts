@@ -1,0 +1,48 @@
+import { getRagConversationCopy } from '../../ragConversation/copy';
+import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
+import { restoredConversationInterruptionCopy } from '../../ragConversation/restoredConversationInterruptionCopy';
+
+/** Render only the current owned outcome, never an older or restored reply. */
+export function overviewProfileReply(
+  session: Pick<
+    ConversationSession,
+    'busy' | 'pendingMessage' | 'error' | 'errorSurface' | 'messages'
+  >,
+  canPaint: boolean,
+) {
+  if (!canPaint) return undefined;
+  if (session.error.trim()) {
+    // Composer preflight has its own local, draft-bound alert.
+    return session.errorSurface !== 'composerPreflight'
+      ? { type: 'error' as const, text: session.error }
+      : undefined;
+  }
+  if (!session.busy) {
+    const latest = session.messages.at(-1);
+    if (
+      latest?.role === 'assistant' &&
+      latest.incomplete &&
+      latest.interruptionReason &&
+      latest.interruptionReason !== 'user-stopped' &&
+      !latest.restoredHistory &&
+      !latest.savedHistoryDisplayOnly &&
+      !latest.previousDisplayOnly &&
+      !latest.historyUnavailable
+    )
+      return {
+        type: 'error' as const,
+        text:
+          latest.activity ??
+          restoredConversationInterruptionCopy(latest.interruptionReason) ??
+          getRagConversationCopy().progressInterrupted,
+      };
+    return undefined;
+  }
+  const pending = session.pendingMessage;
+  const opening = pending?.initialResponse;
+  return !pending?.withholdHealthBody &&
+    opening?.source !== 'receipt' &&
+    opening?.text.trim()
+    ? { type: 'opening' as const, text: opening.text }
+    : undefined;
+}

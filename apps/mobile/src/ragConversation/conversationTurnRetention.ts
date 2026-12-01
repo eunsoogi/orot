@@ -1,3 +1,5 @@
+import { materializeConversationAnswer } from './materializeConversationAnswer';
+import { captureMessageInstant } from './conversationMessageTimestamp';
 import { conversationDailyReportMemoryAdmission } from './conversationDailyReportMemoryAdmission';
 import { observeToolRetention } from './conversationToolRetentionDiagnostic';
 import { conversationLocalClarification } from './conversationLocalClarification';
@@ -6,14 +8,10 @@ import { createConversationOpeningRetention } from './conversationOpeningRetenti
 import { notifyConversationInterruption } from '../replyNotifications/notifyConversationInterruption';
 import { completedMemorySource } from './ordinaryConversationMemoryTask';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
-import {
-  decodeConversationArtifact,
-  type ConversationArtifact,
-} from '../storage/conversationArtifactCodec';
+import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
 import {
   type ConversationRetentionCandidate,
   type PrepareConversationRetention,
-  withoutLiveMemoryAdvice,
 } from './conversationRetention';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 export function createConversationTurnRetention(
@@ -28,6 +26,7 @@ export function createConversationTurnRetention(
   let suspended = false;
   let resumeRequested = false;
   let authoredCheckpoint: string | undefined;
+  const answerClock: { value?: string } = {};
   const write = async (value: ConversationArtifact, signal?: AbortSignal) => {
     if (writing)
       throw new Error('The conversation output is already being saved.');
@@ -56,31 +55,30 @@ export function createConversationTurnRetention(
     }
   };
   const materialize = (candidate: ConversationRetentionCandidate) => {
-    const value = decodeConversationArtifact(
-      JSON.stringify({
-        ...withoutLiveMemoryAdvice(candidate),
-        ...opening.openingMetadata(),
-        ...delivery.deliveryMetadata(),
-        id: input.turnId,
-        sessionId: input.sessionId,
-        createdAt: input.createdAt,
-        status: candidate.status ?? 'complete',
-      }),
+    const metadata = delivery.deliveryMetadata();
+    const { delivery: receipt } = metadata;
+    // Capture once when an accepted answer enters retention, including save retries.
+    answerClock.value ??= captureMessageInstant('answer', receipt?.submittedAt);
+    return materializeConversationAnswer(
+      candidate,
+      input,
+      answerClock.value,
+      opening.openingMetadata(),
+      metadata,
     );
-    if (!value) throw new Error('The conversation output cannot be saved.');
-    return value;
   };
   return {
     ...conversationDailyReportMemoryAdmission(input),
     retainOpening: opening.retainOpening,
     persistReviewedOpening: opening.persistReviewedOpening,
-    ...conversationLocalClarification(input, opening, delivery),
+    ...conversationLocalClarification(input, opening, delivery, answerClock),
     retainDelivery: delivery.retainDelivery,
     discardOpening() {
       opening.discardOpening();
       delivery.discardDelivery();
     },
     ...{ toolMessageId: input.turnId, requestCreatedAt: input.createdAt },
+    answerCreatedAt: () => answerClock.value,
     ordinaryMemorySource: () =>
       completedMemorySource(input, authoredCheckpoint),
     ...(input.storage.openWorkflowContinuation
@@ -199,6 +197,8 @@ export function createConversationTurnRetention(
       await write(value, signal);
     },
     defer(prepare: PrepareConversationRetention) {
+      // A delayed source retry must retain the first accepted answer time.
+      answerClock.value ??= new Date().toISOString();
       if (!pending && !preparation) preparation = prepare;
     },
     canRetry: () => Boolean(pending || preparation) && !writing && !preparing,

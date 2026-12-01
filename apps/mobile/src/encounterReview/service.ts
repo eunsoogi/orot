@@ -127,29 +127,25 @@ export function createEncounterReviewService(
   observations?: ReviewDiagnostics,
   nativePlan?: Parameters<typeof createLongEncounterReview>[1],
 ): EncounterReviewService {
-  const productionSelection = resolveSelected === resolveSelectedAiProvider;
-  const restore = createProtectedEncounterRestore(
-    productionSelection,
-    (sourceId, signal) =>
-      resume(sourceId, signal, undefined, observations?.current()),
+  const stock = resolveSelected === resolveSelectedAiProvider;
+  const restore = createProtectedEncounterRestore(stock, (sourceId, signal) =>
+    resume(sourceId, signal, undefined, observations?.current()),
   );
-  const long =
-    productionSelection &&
-    createLongEncounterReview(resolveSelected, nativePlan);
+  const long = stock ? createLongEncounterReview(resolveSelected, nativePlan) : undefined;
   return {
     diagnostics: observations,
     restore,
     async decide(sourceId, approval, signal) {
       return (
-        (await (long ? long.decide(sourceId, approval, signal) : undefined)) ??
+        (await long?.decide(sourceId, approval, signal)) ??
         resume(sourceId, signal, approval, observations?.current())
       );
     },
     async start(sourceId, consent, signal, lifetime, step) {
       const production = createEncounterStartDiagnostics();
       const diagnostics = observations?.current() ?? production;
-      // Long review must not adopt a selection changed while storage is opening.
-      const startOwner = long && providerSelectionStore.liveWitness();
+      // Switching away and back must not renew a Start waiting for local data.
+      const startSelection = long ? providerSelectionStore.liveWitness() : null;
       diagnostics?.stage('source_lookup');
       const repo = await openLocalStorage();
       const source = await repo.get('source_record', sourceId);
@@ -170,9 +166,11 @@ export function createEncounterReviewService(
           return { status: 'no-transcript' };
         if (!(error instanceof EncounterTranscriptTooLong)) throw error;
         if (lifetime && long)
-          return startOwner && startOwner()
-            ? long.start(sourceId, repo, consent, signal, lifetime, step)
-            : { status: 'unavailable' };
+          return long.start(sourceId, repo, consent, signal, {
+            lifetime,
+            selectionCurrent: startSelection,
+            progress: step,
+          });
         diagnostics?.unavailable('transcript_read');
         return { status: 'transcript-too-long' };
       }
@@ -185,14 +183,10 @@ export function createEncounterReviewService(
         return { status: selected.status };
       }
       if (signal.aborted) return { status: 'cancelled' };
-      const admission = createEncounterStartAdmission(
-        selected,
-        consent,
-        productionSelection,
-      );
+      const admission = createEncounterStartAdmission(selected, consent, stock);
       if (!admission.selectionCurrent()) return { status: 'unavailable' };
       return runWithEncounterNativeAdmission(
-        !selected.remoteProcessing && productionSelection,
+        !selected.remoteProcessing && stock,
         signal,
         admission.selectionCurrent,
         async (executionSignal, confirm) => {

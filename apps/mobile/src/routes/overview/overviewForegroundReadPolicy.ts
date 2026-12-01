@@ -1,27 +1,29 @@
 const recheckDelays = [100, 300] as const;
 
-/** An inconclusive receipt can be followed by at most two brief rechecks.
- * A fresh exact active native proof is required before requesting any read. */
+/** An inconclusive receipt can be followed by two bounded protected reads.
+ * No ordinary value is accepted without the chart reader’s own proof. */
 export function recoverOverviewForegroundProtection(input: {
   current: () => boolean;
-  confirm: () => Promise<boolean | null | undefined> | undefined;
-  retry: () => void;
+  confirm: (signal: AbortSignal) => Promise<boolean>;
+  reject: () => void;
+  accept: () => void;
   reportUnavailable: () => void;
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
-  const current = () => !stopped && input.current();
+  const controller = new AbortController();
+  const current = () => !controller.signal.aborted && input.current();
   async function check(attempt: number) {
     if (!current()) return;
     let positive = false;
     try {
-      positive = (await input.confirm()) === true;
+      positive = (await input.confirm(controller.signal)) === true;
     } catch {
       // A failed native probe is not permission to read.
     }
     if (!current()) return;
-    if (positive) input.retry();
+    if (positive) input.accept();
     else {
+      input.reject();
       const delay = recheckDelays[attempt];
       if (delay === undefined) input.reportUnavailable();
       else timer = setTimeout(() => launch(attempt + 1), delay);
@@ -30,7 +32,7 @@ export function recoverOverviewForegroundProtection(input: {
   const launch = (attempt: number) => check(attempt).catch(() => undefined);
   launch(0);
   return () => {
-    stopped = true;
+    controller.abort();
     clearTimeout(timer);
   };
 }
@@ -69,9 +71,9 @@ export function createOverviewForegroundRecovery() {
     }
     cancel ??= recoverOverviewForegroundProtection({
       ...owner,
-      retry() {
+      accept() {
         clear();
-        owner.retry();
+        owner.accept();
       },
       reportUnavailable() {
         clear();
@@ -90,4 +92,17 @@ export function createOverviewForegroundRecovery() {
       resume();
     },
   };
+}
+
+/** Hold only the display offset and generation, never any protected data. */
+export function captureOverviewForegroundOffset(
+  position:
+    | {
+        capture: (yieldToNewTouch: boolean) => (current: () => boolean) => void;
+      }
+    | null
+    | undefined,
+  generation: number,
+) {
+  if (position) return { generation, restore: position.capture(true) };
 }

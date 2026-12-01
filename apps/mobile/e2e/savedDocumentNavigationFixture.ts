@@ -14,6 +14,19 @@ const documents: MedicalDocumentSourceRecord[] = Array.from(
   }),
 );
 
+// The catalog journey needs enough mixed tiles to scroll on supported widths.
+const catalogDocuments: MedicalDocumentSourceRecord[] = Array.from(
+  { length: 36 },
+  (_, index) => ({
+    id: `synthetic-catalog-document-${index}`,
+    sourceKind: 'medical_document',
+    title: `Synthetic catalog ${index}.${index % 2 === 0 ? 'jpg' : 'pdf'}`,
+    ingestedAt: new Date(Date.UTC(2026, 10, 28 - index)).toISOString(),
+    provenance: { origin: 'imported', sourceRecordIds: [] },
+    reviewState: { status: 'unreviewed' },
+  }),
+);
+
 /** A selected test entry seeds local records, not files, to isolate UIKit navigation from system-picker readiness. */
 export async function prepareSavedDocumentNavigation(
   settings: Record<string, unknown> | undefined,
@@ -22,12 +35,17 @@ export async function prepareSavedDocumentNavigation(
   if (
     settings?.OROT_TEST_PROFILE !== 'core' ||
     settings.OROT_E2E_PROBE !== 'medical-document-import' ||
-    settings.OROT_TEST_SAVED_DOCUMENT_NAVIGATION !== 'synthetic'
+    (settings.OROT_TEST_SAVED_DOCUMENT_NAVIGATION !== 'synthetic' &&
+      settings.OROT_TEST_SAVED_DOCUMENT_NAVIGATION !== 'catalog')
   )
     return;
   const records = await repository();
+  const selected =
+    settings.OROT_TEST_SAVED_DOCUMENT_NAVIGATION === 'catalog'
+      ? catalogDocuments
+      : documents;
   // Schema decoding may reorder keys; compare canonical content and never overwrite a conflicting row.
-  for (const document of documents) {
+  for (const document of selected) {
     const existing = await records.get('source_record', document.id);
     if (existing && stableJson(existing) !== stableJson(document))
       throw new Error('Reserved synthetic navigation record already exists');

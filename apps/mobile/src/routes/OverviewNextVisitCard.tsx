@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
-import { AppButton } from '../layout/AppButton';
 import { AppProgress } from '../layout/AppProgress';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -13,27 +12,28 @@ import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appointmentTimeLabel } from './nextAppointment';
 import type { ReactNode } from 'react';
+import { usePublishOverviewVisitSelection } from './overview/overviewVisitSelection';
 
 interface OverviewNextVisitCardProps {
   readonly children?: ReactNode;
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly onRetryAppointments: () => void;
-  readonly onPrepareVisit: () => void;
+  readonly onPrepareVisit?: () => void;
   readonly onOpenSchedule: () => void;
 }
 
-/** One informational visit section, with its existing question and recovery entry points. */
+/** One informational visit section, with its existing question and Schedule entry points. */
 export function OverviewNextVisitCard({
   children,
   appointment,
   appointmentState,
-  onRetryAppointments,
   onPrepareVisit,
   onOpenSchedule,
 }: OverviewNextVisitCardProps) {
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
+  // The existing retained details remain visible during progress and failure.
+  usePublishOverviewVisitSelection(nextAppointment);
   const questionsLabel = t('visitQuestions.manual.title');
   return (
     <View testID="overview-next-visit-panel">
@@ -69,11 +69,6 @@ export function OverviewNextVisitCard({
         ) : appointmentState === 'failed' ? (
           <View style={styles.inlineState}>
             <Text accessibilityRole="alert">{t('appointments.loadError')}</Text>
-            <AppButton
-              onPress={onRetryAppointments}
-              testID="overview-appointments-retry"
-              title={t('appointments.retry')}
-            />
           </View>
         ) : null}
         {nextAppointment ? (
@@ -95,20 +90,22 @@ export function OverviewNextVisitCard({
                 time: 'overview-next-visit-time',
               }}
             />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={questionsLabel}
-              onPress={onPrepareVisit}
-              style={styles.preparationAction}
-              testID="overview-prepare-visit"
-            >
-              <Text style={styles.preparationLabel}>{questionsLabel}</Text>
-              <AppSymbol
-                name="chevron.right"
-                size={12}
-                color={appColors.primaryText}
-              />
-            </Pressable>
+            {onPrepareVisit ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={questionsLabel}
+                onPress={onPrepareVisit}
+                style={styles.preparationAction}
+                testID="overview-prepare-visit"
+              >
+                <Text style={styles.preparationLabel}>{questionsLabel}</Text>
+                <AppSymbol
+                  name="chevron.right"
+                  size={12}
+                  color={appColors.primaryText}
+                />
+              </Pressable>
+            ) : null}
             {children}
           </>
         ) : appointmentState === 'ready' ? (

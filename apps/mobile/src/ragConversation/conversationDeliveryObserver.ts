@@ -1,4 +1,5 @@
 import type { ConversationSession } from './conversationSessionTypes';
+import { captureMessageInstant } from './conversationMessageTimestamp';
 import {
   observeConversationDelivery,
   type ConversationMessageDelivery,
@@ -28,7 +29,7 @@ export function createConversationDeliveryObserver(input: {
       const delivery = observeConversationDelivery(
         previous,
         receipt,
-        new Date().toISOString(),
+        captureMessageInstant('receipt', previous.submittedAt),
       );
       input.retain?.(delivery);
       input.update(input.sessionId, {

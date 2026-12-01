@@ -1,6 +1,7 @@
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
 import { getRagConversationCopy } from './copy';
 import { t } from '../i18n';
+import { captureMessageInstant } from './conversationMessageTimestamp';
 import type {
   ConversationSession,
   PendingTurn,
@@ -64,7 +65,12 @@ export function prepareConversationRequest(
         id: request.userMessageId,
         role: 'user',
         content: question,
-        delivery: { submittedAt: new Date().toISOString() },
+        delivery: {
+          submittedAt:
+            restorePromptToComposer && !hasPhoto
+              ? captureMessageInstant('submission', question)
+              : new Date().toISOString(),
+        },
         deliveryPending: true,
         ...(hasPhoto ? { photoAttached: true } : {}),
       },

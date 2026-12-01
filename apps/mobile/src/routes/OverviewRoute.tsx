@@ -1,3 +1,8 @@
+import type { ReactElement } from 'react';
+import {
+  OverviewVisitArtifactBoundary,
+  useOverviewOwnedTemplates,
+} from './overview/OverviewOwnedArtifacts';
 import { OverviewPreparedVisits } from './OverviewPreparedVisits';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import { PageHeading } from '../layout/PageHeading';
@@ -6,8 +11,6 @@ import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
-import { hubSpacing } from '../layout/hubSpacing';
-import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { OverviewNextVisitCard } from './OverviewNextVisitCard';
 import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
@@ -15,25 +18,48 @@ import { OverviewMetrics } from './overview/OverviewMetrics';
 import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 
 export interface OverviewRouteProps extends OverviewPreparationLoaders {
+  /** A supplied inline owner replaces the legacy Visit actions as one unit. */
+  readonly visitQuestionsTemplate?: ReactElement;
+  readonly dailyReportTemplate?: ReactElement;
+  readonly diseasePossibilityWidget?: ReactElement;
+  readonly healthSummaryWidget?: ReactElement;
   readonly discoverManualVisits?: AiFeatureServices['conversationArtifacts'];
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly onRetryAppointments: () => void;
   readonly onPrepareVisit: () => void;
   readonly onOpenSchedule: () => void;
   readonly onEditMetricSelection: () => void;
 }
 
 /** Keeps visit preparation and health metrics in one ordered page. */
-export default function OverviewRoute({
+export default function OverviewRoute(props: OverviewRouteProps) {
+  return (
+    <OverviewVisitArtifactBoundary
+      appointment={props.appointment}
+      loadSaved={props.loadSavedVisitQuestions}
+      render={visit => (
+        <OverviewRouteBody
+          {...props}
+          visitQuestionsTemplate={props.visitQuestionsTemplate ?? visit}
+        />
+      )}
+    />
+  );
+}
+
+function OverviewRouteBody({
   appointment,
   appointmentState,
-  onRetryAppointments,
   onPrepareVisit,
   onOpenSchedule,
   onEditMetricSelection,
   discoverManualVisits,
+  visitQuestionsTemplate,
+  dailyReportTemplate,
+  diseasePossibilityWidget,
+  healthSummaryWidget,
 }: OverviewRouteProps) {
+  const owned = useOverviewOwnedTemplates();
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -52,14 +78,22 @@ export default function OverviewRoute({
           appointment={appointment}
           appointmentState={appointmentState}
           onOpenSchedule={onOpenSchedule}
-          onPrepareVisit={onPrepareVisit}
-          onRetryAppointments={onRetryAppointments}
+          onPrepareVisit={visitQuestionsTemplate ? undefined : onPrepareVisit}
         />
-        <OverviewPreparedVisits
-          appointmentId={appointment?.id}
-          discover={discoverManualVisits}
+        {visitQuestionsTemplate ?? (
+          <OverviewPreparedVisits
+            appointmentId={appointment?.id}
+            discover={discoverManualVisits}
+          />
+        )}
+        <OverviewMetrics
+          onEdit={onEditMetricSelection}
+          dailyReportTemplate={dailyReportTemplate ?? owned.daily}
+          diseasePossibilityWidget={
+            diseasePossibilityWidget ?? owned.possibility
+          }
+          healthSummaryWidget={healthSummaryWidget ?? owned.summary}
         />
-        <OverviewMetrics onEdit={onEditMetricSelection} />
       </View>
     </ChartTooltipHost>
   );
@@ -70,8 +104,7 @@ const styles = StyleSheet.create({
     // Let the shared ScrollView measure long Dynamic Type content past its viewport.
     gap: 24,
     ...pageHeadingStyles.inset,
-    // The outer route scroller already contributes the shared navigation gap.
-    paddingBottom: hubSpacing.bottom - NAVIGATION_CONTENT_GAP,
+    // The route scroller supplies the only end gutter before the composer.
     backgroundColor: appColors.background,
   },
   sections: { gap: 24, minWidth: 0 },

@@ -26,6 +26,8 @@ export function ConversationVisitQuestionCard({
   onOpenSource,
   theme,
   onRegenerate,
+  presentation,
+  canInteract,
 }: {
   readonly message: DisplayMessage;
   readonly sessionId: number;
@@ -38,6 +40,8 @@ export function ConversationVisitQuestionCard({
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly theme: NextVisitQuestionsTheme;
   readonly onRegenerate: () => void;
+  readonly presentation?: 'overview-widget';
+  readonly canInteract?: () => boolean;
 }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,8 +74,8 @@ export function ConversationVisitQuestionCard({
     <View style={{ gap: theme.tokens.spacing.md }}>
       <InlineVisitQuestionCard
         state={visit.review}
-        appointment={visit.appointment}
         theme={theme}
+        presentation={presentation}
         isSaving={saving}
         saveMessage={notice}
         restorationNotice={
@@ -94,10 +98,12 @@ export function ConversationVisitQuestionCard({
           visit.restorationWarning !== false
         }
         onChange={review => {
+          if (canInteract?.() === false) return;
           store.updateVisitQuestionReview(sessionId, message.id, review);
           setNotice(null);
         }}
         onOpenSource={reference => {
+          if (canInteract?.() === false) return;
           const resolved = services.resolveSource(reference);
           onOpenSource(
             resolved
@@ -108,6 +114,7 @@ export function ConversationVisitQuestionCard({
           );
         }}
         onSave={async () => {
+          if (canInteract?.() === false) return;
           setSaving(true);
           setNotice(null);
           try {
@@ -155,7 +162,9 @@ export function ConversationVisitQuestionCard({
         disabled={saving}
         variant="text"
         size="compact"
-        onPress={onRegenerate}
+        onPress={() => {
+          if (canInteract?.() !== false) onRegenerate();
+        }}
         testID="inline-visit-regenerate"
       />
     </View>

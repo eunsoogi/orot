@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
@@ -13,18 +13,42 @@ export function FloatingAssistantSurface({
   children,
   identityWidth,
   profileVisualLift = 0,
+  reply,
+  replyBottomClearance,
+  onReplyViewport,
+  interactiveReply = false,
 }: {
   session: ConversationSession;
   children: ReactNode;
   identityWidth?: number;
   profileVisualLift?: number;
+  reply?: ReactNode;
+  replyBottomClearance?: number | null;
+  onReplyViewport?: (height: number | null) => void;
+  interactiveReply?: boolean;
 }) {
   const [height, setHeight] = useState(0);
+  const [surfaceHeight, setSurfaceHeight] = useState(0);
   const appearance = useAssistantAppearance();
   const topIndicator = useNavigationContentFrame()?.systemIndicatorAtTop;
   const reservedHeight = appearance?.ready ? height : 0;
+  useEffect(() => {
+    onReplyViewport?.(
+      surfaceHeight > 0 && reservedHeight > 0 && replyBottomClearance != null
+        ? Math.max(0, surfaceHeight - reservedHeight - replyBottomClearance)
+        : null,
+    );
+  }, [onReplyViewport, replyBottomClearance, reservedHeight, surfaceHeight]);
   return (
-    <View style={styles.surface} testID="assistant-floating-surface">
+    <View
+      style={styles.surface}
+      testID="assistant-floating-surface"
+      onLayout={
+        onReplyViewport
+          ? event => setSurfaceHeight(event.nativeEvent.layout.height)
+          : undefined
+      }
+    >
       <FloatingIdentityInset.Provider value={reservedHeight}>
         {children}
       </FloatingIdentityInset.Provider>
@@ -33,17 +57,31 @@ export function FloatingAssistantSurface({
           pointerEvents="box-none"
           style={[
             styles.overlay,
-            topIndicator && styles.overlayAtSystemTop,
             identityWidth !== undefined && {
               width: identityWidth,
               right: undefined,
             },
           ]}
           testID="assistant-floating-overlay"
-          onLayout={event => setHeight(event.nativeEvent.layout.height)}
         >
-          <FloatingProfileGradient />
-          <AssistantHeader session={session} visualLift={profileVisualLift} />
+          <View
+            pointerEvents="box-none"
+            style={[styles.profile, topIndicator && styles.profileAtSystemTop]}
+            testID="assistant-floating-profile-frame"
+            onLayout={event => setHeight(event.nativeEvent.layout.height)}
+          >
+            <FloatingProfileGradient />
+            <AssistantHeader session={session} visualLift={profileVisualLift} />
+          </View>
+          {reply ? (
+            <View
+              pointerEvents={interactiveReply ? 'box-none' : 'none'}
+              style={styles.replyAccessory}
+              testID="assistant-floating-reply-accessory"
+            >
+              {reply}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -57,10 +95,22 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
+    zIndex: 1,
+  },
+  profile: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
-    zIndex: 1,
   },
-  overlayAtSystemTop: { paddingTop: 0 },
+  // Normal flow in the floating shell follows the live profile on the same
+  // layout pass, including wrapped names and changing activity subtitles.
+  // Only the profile above owns the transcript inset.
+  replyAccessory: {
+    alignSelf: 'stretch',
+    marginHorizontal: 16,
+    alignItems: 'center',
+  },
+  profileAtSystemTop: { paddingTop: 0 },
 });

@@ -125,6 +125,7 @@ export function dailyReportSleepContext(
     return {
       text,
       modelText: text,
+      ...(conflict ? { materialConflict: true as const } : {}),
       sourceReferences: sourceRefs(group.indexes),
     };
   });

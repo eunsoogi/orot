@@ -1,14 +1,12 @@
-import { entryIntentSender } from './entryIntentSender';
 import { createConversationScreenHeader } from './ConversationScreenHeader';
 import { conversationHistoryRecoveryProps } from './conversationHistoryRecoveryProps';
-import { conversationComposerDisabled } from './conversationComposerDisabled';
 import { useConversationPresentationSnapshot } from './useConversationPresentationSnapshot';
 import { useMemo } from 'react';
 import { useContinuousConversationEntry } from './useContinuousConversationEntry';
 import { useConversationSessions } from './ConversationSessionsContext';
-import { ConversationSteeringComposer } from './ConversationSteeringComposer';
-import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import { ConversationOwnedComposer } from './ConversationOwnedComposer';
 import { ConversationWorkspace } from './ConversationWorkspace';
+import { ConversationOverviewWorkspace } from './ConversationOverviewWorkspace';
 import { useConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { styles } from './ConversationScreen.styles';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
@@ -39,6 +37,8 @@ export function ConversationScreen({
   renderStoredReportTask,
   onNavigationStateChange,
   onBack,
+  onOpenHistory,
+  overviewContent,
   onOpenDailyReport,
   retainedActions,
   onSend,
@@ -79,10 +79,7 @@ export function ConversationScreen({
   ]);
   const preflightError =
     session.errorSurface === 'composerPreflight' ? error : '';
-  // Confirmed retries retain feature scope instead of becoming ordinary chat.
-  const restart = (question: string) =>
-    store.sendPrompt(id, question, entryIntentSender(store, id, onSend));
-  const { photo, focus, quickChoices, ...composer } =
+  const { photo, focus, quickChoices, restart, ...composer } =
     useConversationScreenControls(
       store,
       id,
@@ -111,6 +108,9 @@ export function ConversationScreen({
     0,
     onNavigationStateChange,
   );
+  const Workspace = overviewContent
+    ? ConversationOverviewWorkspace
+    : ConversationWorkspace;
   return (
     <KeyboardAvoidingView
       behavior={
@@ -125,7 +125,7 @@ export function ConversationScreen({
         testID="conversation-content-viewport"
         onLayout={event => setContentHeight(event.nativeEvent.layout.height)}
       >
-        <ConversationWorkspace
+        <Workspace
           localDraftOwner={localDraftOwner}
           session={session}
           sourceActions={sourceActions}
@@ -134,116 +134,109 @@ export function ConversationScreen({
           photoPresentationAllowed={ownsConversationPresentation}
           photoOwnerKey={store.directPhotoDrafts}
           composer={
-            <ConversationSteeringComposer
-              {...composer}
-              photo={photo}
+            <ConversationOwnedComposer
+              controls={{ ...composer, photo }}
               session={session}
               store={store}
               isEntryCurrent={isEntryCurrent}
-              cancelling={session.requestActivity?.stage === 'cancelling'}
-              disabled={conversationComposerDisabled(session, store.continuous)}
               compact={composerLayout.compact}
               maximumInputHeight={composerLayout.maximumInputHeight}
               preflightError={preflightError}
-              onChangeText={value => store.setDraft(id, value)}
-              onSend={composerSendWithReportBookmark(
-                store,
-                id,
-                isEntryCurrent,
-                onSend,
-                prepareVisitQuestions,
-              )}
-              onCancel={() => store.cancel(id)}
+              onSend={onSend}
+              onOpenHistory={onOpenHistory}
+              prepareVisitQuestions={prepareVisitQuestions}
             />
           }
         >
-          <ConversationHistory
-            previousDisplayOwner={{ store, route: isEntryCurrent }}
-            coldResumeBusy={busy || session.restoring || session.retryingSave}
-            onContinueCold={requestId =>
-              store.resumeCold(id, requestId).catch(() => {})
-            }
-            {...conversationHistoryRecoveryProps(session, store, canPaint)}
-            sessionId={id}
-            requestSessionId={id}
-            requestActivity={session.requestActivity}
-            compact={composerLayout.compact}
-            header={createConversationScreenHeader(
-              navigationRouteKey,
-              onBack,
-              providerSelection,
-            )}
-            steeringInstructions={session.steeringInstructions}
-            messages={projectQuickChoice(session, canPaint)}
-            pendingMessage={pendingMessage}
-            error={preflightError ? '' : error}
-            unsavedCount={session.unsavedCount}
-            retryingSave={session.retryingSave || busy}
-            onRetrySave={() => {
-              store.retrySave(id);
-            }}
-            {...{ ...sourceActions, replyFocus: focus }}
-            resolveColdToolSource={resolveColdToolSource}
-            renderVisitQuestions={
-              renderVisitQuestions
-                ? message =>
-                    renderVisitQuestions(message, id, store, () =>
-                      regenerateVisitQuestions({
-                        store,
-                        sessionId: id,
-                        message,
-                        prepare: prepareVisitQuestions,
-                      }),
-                    )
-                : undefined
-            }
-            beforeMessages={
-              <ManualVisitTargetPanels
-                content="recaps"
-                store={store}
-                sessionId={id}
-                durableSessionId={sourceActions.toolSourceSessionId}
-                discover={discoverManualVisits}
-                messages={messages}
-                session={session}
-                compact={composerLayout.compact}
-                disclaimer={copy.disclaimer}
-              />
-            }
-            entryChoices={
-              <ConversationQuickChoices>
-                <ConversationTasks.ConversationTaskHeader
+          {overviewContent || (
+            <ConversationHistory
+              previousDisplayOwner={{ store, route: isEntryCurrent }}
+              coldResumeBusy={busy || session.restoring || session.retryingSave}
+              onContinueCold={requestId =>
+                store.resumeCold(id, requestId).catch(() => {})
+              }
+              {...conversationHistoryRecoveryProps(session, store, canPaint)}
+              sessionId={id}
+              requestSessionId={id}
+              requestActivity={session.requestActivity}
+              compact={composerLayout.compact}
+              header={createConversationScreenHeader(
+                navigationRouteKey,
+                onBack,
+                providerSelection,
+              )}
+              steeringInstructions={session.steeringInstructions}
+              messages={projectQuickChoice(session, canPaint)}
+              pendingMessage={pendingMessage}
+              error={preflightError ? '' : error}
+              unsavedCount={session.unsavedCount}
+              retryingSave={session.retryingSave || busy}
+              onRetrySave={() => {
+                store.retrySave(id);
+              }}
+              {...{ ...sourceActions, replyFocus: focus }}
+              resolveColdToolSource={resolveColdToolSource}
+              renderVisitQuestions={
+                renderVisitQuestions
+                  ? message =>
+                      renderVisitQuestions(message, id, store, () =>
+                        regenerateVisitQuestions({
+                          store,
+                          sessionId: id,
+                          message,
+                          prepare: prepareVisitQuestions,
+                        }),
+                      )
+                  : undefined
+              }
+              beforeMessages={
+                <ManualVisitTargetPanels
+                  content="recaps"
+                  store={store}
+                  sessionId={id}
+                  durableSessionId={sourceActions.toolSourceSessionId}
+                  discover={discoverManualVisits}
+                  messages={messages}
+                  session={session}
+                  compact={composerLayout.compact}
+                  disclaimer={copy.disclaimer}
+                />
+              }
+              entryChoices={
+                <ConversationQuickChoices>
+                  <ConversationTasks.ConversationTaskHeader
+                    store={store}
+                    session={session}
+                    onOpenSource={onOpenSource}
+                    selectedReport={selectedReport}
+                    routeKey={navigationRouteKey}
+                    reportOwner={reportOwner}
+                    onOpenDailyReport={onOpenDailyReport}
+                    retainedActions={quickChoices}
+                    visitAction={
+                      <ConversationEntryAction
+                        {...{ store, session, prepareVisitQuestions }}
+                      />
+                    }
+                    renderReportTask={renderReportTask}
+                    renderSavedReport={renderSavedReport}
+                  />
+                </ConversationQuickChoices>
+              }
+              footer={
+                <ConversationTasks.ConversationStoredTaskCards
+                  onRestart={restart}
                   store={store}
                   session={session}
                   onOpenSource={onOpenSource}
-                  selectedReport={selectedReport}
                   routeKey={navigationRouteKey}
-                  reportOwner={reportOwner}
-                  onOpenDailyReport={onOpenDailyReport}
-                  retainedActions={quickChoices}
-                  visitAction={
-                    <ConversationEntryAction
-                      {...{ store, session, prepareVisitQuestions }}
-                    />
-                  }
-                  renderReportTask={renderReportTask}
-                  renderSavedReport={renderSavedReport}
+                  durableSessionId={sourceActions.toolSourceSessionId}
+                  renderStoredReportTask={renderStoredReportTask}
                 />
-              </ConversationQuickChoices>
-            }
-            footer={
-              <ConversationTasks.ConversationStoredTaskCards
-                onRestart={restart}
-                store={store}
-                session={session}
-                onOpenSource={onOpenSource}
-                routeKey={navigationRouteKey}
-                durableSessionId={sourceActions.toolSourceSessionId}
-                renderStoredReportTask={renderStoredReportTask}
-              />
-            }
-          />
-        </ConversationWorkspace>
+              }
+            />
+          )}
+        </Workspace>
       </View>
     </KeyboardAvoidingView>
   );

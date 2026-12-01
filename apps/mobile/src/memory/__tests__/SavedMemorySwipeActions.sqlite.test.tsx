@@ -1,6 +1,13 @@
 import { createManualHistoryRepository } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, AppState, PanResponder, Share, StyleSheet } from 'react-native';
+import {
+  Alert,
+  AppState,
+  PanResponder,
+  Platform,
+  Share,
+  StyleSheet,
+} from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
@@ -33,8 +40,9 @@ test.each([
   'locked-delete',
   'foreground ABA',
 ] as const)(
-  'saved Memory row only acts after selecting its revealed icon: %s',
+  'non-iOS saved Memory row only acts after selecting its revealed icon: %s',
   async action => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     const previous = AppState.currentState;
     AppState.currentState = 'active';
     const f = await healthContextFixture();
@@ -124,7 +132,13 @@ test.each([
       expect(screen.queryByTestId(deleteID)).toBeNull();
       await act(() => responder.onPanResponderRelease?.(event, gesture));
       expect(screen.queryByTestId(shareID)).toBeNull();
-      expect(await screen.findByTestId(deleteID)).toBeEnabled();
+      const deleteAction = await screen.findByTestId(deleteID);
+      expect(deleteAction).toBeEnabled();
+      expect(deleteAction.children[0]).toHaveStyle({
+        borderRadius: 24,
+        width: 48,
+      });
+      expect(deleteAction.children[1]).toHaveTextContent('삭제');
       expect(share).not.toHaveBeenCalled();
       expect(alert).not.toHaveBeenCalled();
       expect(await repository.list()).toEqual([original]);

@@ -24,7 +24,12 @@ export async function readOverviewWorkoutChoicePeriod(
   if (owner.readSavedSelection) {
     const preference = await loadOverviewMetricSelectionProof(owner.repository);
     if (!owner.current() || !preference.selection.includes('heartRate'))
-      return { result: undefined, stale: false, nativeUnavailable: false };
+      return {
+        result: undefined,
+        stale: false,
+        nativeUnavailable: false,
+        explicitNativeRefusal: false,
+      };
     if (owner.observeSelection)
       await owner.observeSelection(preference.witness ?? null);
   }
@@ -41,6 +46,7 @@ export async function readOverviewWorkoutChoicePeriod(
         result: undefined,
         stale: status === 'stale',
         nativeUnavailable: false,
+        explicitNativeRefusal: false,
       };
   }
   const read = await readOwnedWorkoutPeriod(period, {

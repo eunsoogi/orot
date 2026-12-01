@@ -1,0 +1,69 @@
+import type { SqlExecutor } from '@orot/storage';
+import {
+  readSelectedOverviewComparisonEvidence,
+  type OverviewComparisonMetric,
+} from './selectedOverviewStepEvidence';
+
+/** Reuse the exact Steps widget's chosen sensor, provenance and two complete
+ * seven-day windows. The private source is a reproof input, not tool content. */
+export async function readSelectedOverviewStepChange(
+  tx: SqlExecutor,
+  now: Date,
+  signal: AbortSignal,
+  metric: OverviewComparisonMetric = 'steps',
+) {
+  const source = await readSelectedOverviewComparisonEvidence(
+    tx,
+    now,
+    signal,
+    metric,
+  );
+  const change = source?.metric.comparison;
+  if (!source || !change || signal.aborted) return;
+  const round =
+    metric === 'steps'
+      ? Math.round
+      : (value: number) =>
+          Number(
+            new Intl.NumberFormat('en-US', {
+              useGrouping: false,
+              maximumFractionDigits: 1,
+            }).format(value),
+          );
+  const previous = round(change.previous);
+  const recent = round(change.recent);
+  // The UI rounds the actual delta, not the difference of rounded endpoints.
+  const magnitude = round(Math.abs(change.recent - change.previous));
+  if (
+    ![previous, recent, magnitude].every(
+      metric === 'steps' ? Number.isSafeInteger : Number.isFinite,
+    )
+  )
+    return;
+  const window = (
+    dates: readonly string[],
+    coverage: number,
+    mean: number,
+  ) => ({
+    from: dates[0]!,
+    through: dates[6]!,
+    recordedDays: coverage,
+    totalDays: 7 as const,
+    mean,
+  });
+  const fact = Object.freeze({
+    metric: metric === 'steps' ? ('steps' as const) : ('body_mass' as const),
+    statistic: 'selected_sensor_recorded_day_mean' as const,
+    previous: window(change.previousDates, change.previousCoverage, previous),
+    recent: window(change.recentDates, change.recentCoverage, recent),
+    direction:
+      magnitude === 0
+        ? ('similar' as const)
+        : change.recent > change.previous
+          ? ('up' as const)
+          : ('down' as const),
+    magnitude,
+    ...(metric === 'bodyMass' ? { unit: 'kg' as const } : {}),
+  });
+  return { fact, source };
+}

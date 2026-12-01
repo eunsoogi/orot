@@ -25,7 +25,9 @@ import { useNavigationEdgeVerticalScroll } from './navigationEdgeScroll';
 interface NavigationRouteScrollPosition {
   readonly preserve: () => void;
   readonly restore: () => void;
-  readonly capture: () => (current: () => boolean) => void;
+  readonly capture: (
+    yieldToNewTouch?: boolean,
+  ) => (current: () => boolean) => void;
   readonly suspendScroll: () => () => void;
 }
 
@@ -47,10 +49,13 @@ export function NavigationRouteScrollView({
   children,
   pullToRefresh = false,
   testID = 'navigation-route-scroll',
+  ownedBottomGap,
 }: {
   readonly children: ReactNode;
   readonly pullToRefresh?: boolean;
   readonly testID?: string;
+  /** Only for routes whose own measured dock fully reserves the bottom edge. */
+  readonly ownedBottomGap?: number;
 }) {
   const refresh = useNavigationRouteRefreshHost();
   const navigationInset = useNavigationContentInset();
@@ -77,6 +82,10 @@ export function NavigationRouteScrollView({
     };
   }, []);
   const currentOffset = useRef(0);
+  const touchRevision = useRef(0);
+  const noteTouch = useCallback(() => {
+    touchRevision.current++;
+  }, []);
   const preservedOffset = useRef<number | null>(null);
   const restoreFrame = useRef<number | null>(null);
   const preserve = useCallback(() => {
@@ -95,11 +104,18 @@ export function NavigationRouteScrollView({
       preservedOffset.current = null;
     });
   }, []);
-  const capture = useCallback(() => {
+  const capture = useCallback((yieldToNewTouch = false) => {
     const offset = currentOffset.current;
+    const revision = touchRevision.current;
     return (current: () => boolean) => {
       requestAnimationFrame(() => {
-        if (!current()) return;
+        // Programmatic clamping may move the viewport while its content is hidden,
+        // but a new touch or drag wins over an old presentation offset.
+        if (
+          !current() ||
+          (yieldToNewTouch && revision !== touchRevision.current)
+        )
+          return;
         scrollViewRef.current?.scrollTo({ x: 0, y: offset, animated: false });
         currentOffset.current = offset;
       });
@@ -136,10 +152,13 @@ export function NavigationRouteScrollView({
           contentContainerStyle={[
             styles.content,
             navigationInset,
+            ownedBottomGap !== undefined && { paddingBottom: ownedBottomGap },
             edge.contentStyle,
           ]}
           keyboardShouldPersistTaps="handled"
           onScroll={updateCurrentOffset}
+          onScrollBeginDrag={noteTouch}
+          onTouchStart={noteTouch}
           refreshControl={
             pullToRefresh ? (
               <RefreshControl

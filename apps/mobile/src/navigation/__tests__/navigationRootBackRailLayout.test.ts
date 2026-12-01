@@ -12,7 +12,7 @@ test('keeps Back separate from root tabs and falls back below the complete group
     placement: 'right' as const,
     reservedRightWidth: 72,
     contentWidth: 400,
-    windowHeight: 305,
+    windowHeight: 251,
     railTopInset: 20,
     railBottomInset: 20,
     railRightInset: 12,
@@ -21,14 +21,14 @@ test('keeps Back separate from root tabs and falls back below the complete group
   expect(
     navigationRailPresentation(layout, 0, true, 0, 0).rightLayout,
   ).toBeDefined();
-  expect(fitsNavigationRootRail(305, 20, 20)).toBe(true);
-  expect(fitsNavigationRootRail(305, 20, 20, true)).toBe(false);
+  expect(fitsNavigationRootRail(251, 20, 20)).toBe(true);
+  expect(fitsNavigationRootRail(251, 20, 20, true)).toBe(false);
   expect(
     navigationRailPresentation(layout, 0, true, 1, 0, true).rightLayout,
   ).toBeUndefined();
   expect(
     navigationRailPresentation(
-      { ...layout, windowHeight: 306 },
+      { ...layout, windowHeight: 252 },
       0,
       true,
       1,
@@ -83,8 +83,8 @@ test('keeps measured page actions above Back and the fixed root rail', () => {
   expect(backTop - pageActionBottom).toBeGreaterThanOrEqual(8);
 });
 
-test('uses four current destinations without stretching their touch targets', () => {
-  expect(NAVIGATION_ROOT_RAIL_HEIGHT).toBe(4 * 52 + 3 * 2);
-  expect(fitsNavigationRootRail(254, 20, 20)).toBe(true);
-  expect(fitsNavigationRootRail(253, 20, 20)).toBe(false);
+test('uses three current destinations without stretching their touch targets', () => {
+  expect(NAVIGATION_ROOT_RAIL_HEIGHT).toBe(3 * 52 + 2 * 2);
+  expect(fitsNavigationRootRail(200, 20, 20)).toBe(true);
+  expect(fitsNavigationRootRail(199, 20, 20)).toBe(false);
 });

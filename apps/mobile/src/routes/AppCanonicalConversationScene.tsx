@@ -1,0 +1,60 @@
+import {
+  useContext,
+  useMemo,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
+import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
+import { OverviewVisitSelectionContext } from './overview/overviewVisitSelection';
+import { ConversationOverviewContent } from '../ragConversation/ConversationOverviewContent';
+import { AppConversationScene } from './AppConversationScene';
+
+/** Only the retained root slot carries Overview data into the shared Conversation scene. */
+export function AppCanonicalConversationScene({
+  dashboard,
+  services,
+  ...scene
+}: ComponentProps<typeof AppConversationScene> & {
+  readonly dashboard?: ReactNode;
+}) {
+  const capture = useContext(OverviewVisitSelectionContext)?.capture;
+  const canonical = scene.defaultConversation === true;
+  const hasDashboard = Boolean(dashboard);
+  const routeCurrent = scene.isEntryCurrent;
+  const scopedServices = useMemo((): AiFeatureServices => {
+    if (!canonical) return services;
+    return {
+      ...services,
+      sendRagMessage(question, history, signal, observer, entryContext) {
+        const shown =
+          hasDashboard && routeCurrent?.() === true
+            ? (capture?.() ?? null)
+            : null;
+        return services.sendRagMessage(
+          question,
+          history,
+          signal,
+          {
+            ...observer,
+            overviewVisitSelection: shown && {
+              matches: shown.matches,
+              current: () => routeCurrent?.() === true && shown.current(),
+            },
+          },
+          entryContext,
+        );
+      },
+    };
+  }, [canonical, capture, hasDashboard, routeCurrent, services]);
+  return (
+    <ConversationOverviewContent.Provider
+      value={
+        dashboard
+          ? { body: dashboard, ownership: scene.actions.ownership }
+          : null
+      }
+    >
+      <AppConversationScene {...scene} services={scopedServices} />
+    </ConversationOverviewContent.Provider>
+  );
+}

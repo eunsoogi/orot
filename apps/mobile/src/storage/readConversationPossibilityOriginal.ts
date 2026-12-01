@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { readOverviewPossibilityOriginal } from '../conversationTools/overviewPossibilityOriginal';
 import { readPossibilityOriginal } from '../conversationTools/possibilityOriginalReceipt';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
@@ -39,6 +40,7 @@ export async function selectConversationPossibilityOriginal(
   >,
   current: () => boolean,
   validate: ReadOnlyPeriodValidation,
+  presentation: 'strict' | 'overview' = 'strict',
 ) {
   const {
     artifactId,
@@ -63,18 +65,24 @@ export async function selectConversationPossibilityOriginal(
     original.createdAt !== createdAt ||
     !original.sources.length ||
     !original.citations?.length ||
-    original.sources.some(
-      source => source.reference.sourceKind !== 'personal_record',
-    ) ||
     original.citations.some(
       reference => reference.sourceKind !== 'personal_record',
     )
   )
     return null;
-  const result = readPossibilityOriginal(
-    original.possibilityOriginal,
-    original.answer,
-  );
+  const result =
+    presentation === 'overview' && original.possibilityOverviewOriginal
+      ? readOverviewPossibilityOriginal(
+          original.possibilityOverviewOriginal,
+          original.answer,
+          original.sources,
+          original.citations,
+        )
+      : original.sources.every(
+            source => source.reference.sourceKind === 'personal_record',
+          )
+        ? readPossibilityOriginal(original.possibilityOriginal, original.answer)
+        : undefined;
   if (!result) return null;
   await assertConversationArtifactCurrent(
     tx,
@@ -83,7 +91,7 @@ export async function selectConversationPossibilityOriginal(
     false,
     validate,
   );
-  return current() ? { raw, result } : null;
+  return current() ? { raw, original, result } : null;
 }
 
 export function createConversationPossibilityOriginalReader(

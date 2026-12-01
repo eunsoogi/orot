@@ -100,7 +100,7 @@ describe('OpenAI native usage packet boundary', () => {
         }),
       ).resolves.toMatchObject({
         ok: false,
-        error: { code: 'internal_error', retryable: false },
+        error: { code: 'malformed_response', retryable: false },
       });
       expect(mockStartResponse).toHaveBeenCalledTimes(1);
       expect(mockCancelResponse).toHaveBeenCalledTimes(1);

@@ -8,7 +8,7 @@ import { NativeStreamingChatModel } from './streaming';
 import { NativeChatModelError } from './chatModel';
 import { toLangChainMessages } from './messages';
 
-/** Native snapshots may replace prior text. Buffer until completion without claiming live deltas. */
+/** Every production provider uses its terminal response for final text. Live text is preview-only. */
 export function createProductionChatModel(provider: LanguageModelProvider) {
   return new NativeStreamingChatModel(provider, 'buffered');
 }

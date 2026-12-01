@@ -1,6 +1,6 @@
 import XCTest
 
-/// Only App-backed synthetic Routes cases opt into the real onboarding UI.
+/// App-backed synthetic UI cases use the real onboarding UI when a choice is missing.
 /// Existing choices are retained; no fixture storage or production gate is bypassed.
 @MainActor
 enum RoutesAppearanceUITestConditions {

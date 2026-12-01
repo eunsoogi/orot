@@ -1,9 +1,16 @@
 import type { ManualHistoryEvidence, ManualHistoryQuery } from '@orot/domain';
-import type { ManualHistoryRepository } from '@orot/storage';
+import {
+  manualHistoryEvidenceLaneLimits,
+  type ManualHistoryRepository,
+} from '@orot/storage';
 import type { EvidenceCandidateScope } from './evidenceCandidateScope';
 
-const MAX_MANUAL_HISTORY_CANDIDATES = 40;
-const MANUAL_HISTORY_QUERY_LIMIT = 13;
+const {
+  candidates: MAX_MANUAL_HISTORY_CANDIDATES,
+  matches: MANUAL_HISTORY_QUERY_LIMIT,
+  terms: MAX_MANUAL_HISTORY_TERMS,
+  termLength: MAX_MANUAL_HISTORY_TERM_LENGTH,
+} = manualHistoryEvidenceLaneLimits;
 
 export interface ManualHistoryCandidateSelection {
   readonly candidates: readonly ManualHistoryEvidence[];
@@ -44,7 +51,9 @@ function dateOverlapsRange(
 
 function queryTerms(query: string): string[] {
   const terms = query.normalize('NFKC').match(/[\p{L}\p{M}\p{N}]{2,}/gu) ?? [];
-  return [...new Set(terms)].slice(0, 3).map(term => term.slice(0, 64));
+  return [...new Set(terms)]
+    .slice(0, MAX_MANUAL_HISTORY_TERMS)
+    .map(term => term.slice(0, MAX_MANUAL_HISTORY_TERM_LENGTH));
 }
 
 /** Reads a small current-only window, with matching older entries alongside recent entries. */
@@ -76,20 +85,10 @@ export async function readManualHistoryCandidates(
         entry !== null && dateOverlapsRange(entry, scope),
     );
   } else {
-    const recent = await repository.listEvidence({
-      ...range,
-      limit: MAX_MANUAL_HISTORY_CANDIDATES + 1,
-    });
     const terms = queryTerms(query);
-    const matching = await Promise.all(
-      terms.map(search =>
-        repository.listEvidence({
-          ...range,
-          search,
-          limit: MANUAL_HISTORY_QUERY_LIMIT,
-        }),
-      ),
-    );
+    const { recent, matching } = repository.listEvidenceLanes
+      ? await repository.listEvidenceLanes(range, terms)
+      : await readIndividualLanes(repository, range, terms);
     hasMoreCandidates =
       recent.length > MAX_MANUAL_HISTORY_CANDIDATES ||
       matching.some(entries => entries.length >= MANUAL_HISTORY_QUERY_LIMIT);
@@ -105,4 +104,26 @@ export async function readManualHistoryCandidates(
   if (signal?.aborted)
     throw new Error('The local evidence request was cancelled.');
   return { candidates, hasMoreCandidates };
+}
+
+/** Preserve the existing read sequence for adapters without the bounded SQL capability. */
+async function readIndividualLanes(
+  repository: ManualHistoryRepository,
+  range: ReturnType<typeof dateQuery>,
+  terms: readonly string[],
+) {
+  const recent = await repository.listEvidence({
+    ...range,
+    limit: MAX_MANUAL_HISTORY_CANDIDATES + 1,
+  });
+  const matching = await Promise.all(
+    terms.map(search =>
+      repository.listEvidence({
+        ...range,
+        search,
+        limit: MANUAL_HISTORY_QUERY_LIMIT,
+      }),
+    ),
+  );
+  return { recent, matching };
 }

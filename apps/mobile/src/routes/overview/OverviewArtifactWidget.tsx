@@ -1,0 +1,191 @@
+import { useContext } from 'react';
+import { OverviewReportInGridCard } from './OverviewReportGridCard';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { View } from 'react-native';
+import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
+import { t } from '../../i18n';
+import { AppButton } from '../../layout/AppButton';
+import { OverviewArtifactHeading } from './OverviewArtifactHeading';
+import { AppText } from '../../layout/AppText';
+import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
+import { ConversationReportText } from '../../ragConversation/ConversationReportText';
+import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
+import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
+
+export type OverviewArtifactIntent = Extract<
+  ConversationIntent,
+  'visit-questions' | 'daily-report' | 'possibilities' | 'health-summary'
+>;
+
+type ReportContent = {
+  readonly report: ConversationReport;
+  /** Existing owner-rendered date/version and source controls, never inferred from prose. */
+  readonly metadata?: ReactNode;
+  readonly sources?: ReactNode;
+};
+
+type Artifacts = {
+  /** Pass the existing authorized editor; this widget does not own or create another draft. */
+  readonly 'visit-questions': {
+    readonly editor: ReactElement;
+    readonly ownsCreateAction?: boolean;
+    readonly showGenerationError?: boolean;
+  };
+  readonly 'daily-report': ReportContent;
+  readonly possibilities: ReportContent;
+  readonly 'health-summary': {
+    readonly summary: Omit<
+      ComponentProps<typeof HealthSummaryCard>,
+      'presentation' | 'testIDPrefix'
+    >;
+  };
+};
+
+type WidgetState<Intent extends OverviewArtifactIntent> =
+  | { readonly status: 'empty' | 'loading' | 'error' | 'ineligible' }
+  | (Intent extends 'health-summary'
+      ? { readonly status: 'source-changed' }
+      : never)
+  | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] };
+
+export type OverviewArtifactWidgetProps = {
+  [Intent in OverviewArtifactIntent]: {
+    readonly intent: Intent;
+    readonly state: WidgetState<Intent>;
+    readonly onCreate: (intent: OverviewArtifactIntent) => void;
+    readonly disabled?: boolean;
+  };
+}[OverviewArtifactIntent];
+
+/** Present retained content without a duplicate empty state or creation action. */
+export function visitState(
+  status: 'empty' | 'loading' | 'error' | 'ineligible',
+  editor: ReactElement | undefined,
+  ownsCreateAction: boolean,
+): WidgetState<'visit-questions'> {
+  return editor
+    ? {
+        status: 'settled',
+        artifact: {
+          editor,
+          ownsCreateAction,
+          showGenerationError: !ownsCreateAction && status === 'error',
+        },
+      }
+    : { status };
+}
+
+const roles = {
+  'visit-questions': {
+    create: 'overview.artifact.visitCreate',
+    empty: 'overview.artifact.visitEmpty',
+  },
+  'daily-report': {
+    create: 'overview.artifact.dailyCreate',
+    empty: 'overview.artifact.dailyEmpty',
+  },
+  possibilities: {
+    create: 'overview.artifact.possibilityCreate',
+    empty: 'overview.artifact.possibilityEmpty',
+  },
+  'health-summary': {
+    create: 'overview.artifact.summaryCreate',
+    empty: 'overview.artifact.summaryEmpty',
+  },
+} as const;
+
+function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
+  if (props.state.status !== 'settled') return null;
+  switch (props.intent) {
+    case 'visit-questions':
+      return (
+        <>
+          {props.state.artifact.showGenerationError ? (
+            <AppText accessibilityRole="alert" style={styles.caption}>
+              {t('overview.artifact.error')}
+            </AppText>
+          ) : null}
+          {props.state.artifact.editor}
+        </>
+      );
+    case 'health-summary':
+      return (
+        <HealthSummaryCard
+          {...props.state.artifact.summary}
+          presentation="reader"
+          testIDPrefix={testID}
+        />
+      );
+    case 'daily-report':
+    case 'possibilities': {
+      const { report, metadata, sources } = props.state.artifact;
+      return (
+        <>
+          {metadata}
+          <ConversationReportText report={report} showTitle={false} />
+          {sources}
+        </>
+      );
+    }
+  }
+}
+
+/** Share validated artifact renderers with Conversation. This surface neither
+ * creates nor loads an artifact; the one app-owned dispatch provides its state. */
+export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
+  const { intent, state, onCreate, disabled } = props;
+  const role = roles[intent];
+  const testID = `overview-artifact-${intent}`;
+  const contained = useContext(OverviewReportInGridCard);
+  const loading = state.status === 'loading';
+  // The authorized live editor supplies its own Regenerate action.
+  const ownsCreateAction =
+    props.intent === 'visit-questions' &&
+    props.state.status === 'settled' &&
+    props.state.artifact.ownsCreateAction;
+  const sourcesChanged =
+    intent === 'health-summary' && state.status === 'source-changed';
+  return (
+    <View style={contained ? styles.contained : styles.widget} testID={testID}>
+      <OverviewArtifactHeading intent={intent} />
+      {state.status === 'settled' ? (
+        <View style={styles.body} testID={`${testID}-body`}>
+          {renderArtifact(props, testID)}
+        </View>
+      ) : (
+        <AppText
+          accessibilityRole={state.status === 'error' ? 'alert' : undefined}
+          accessibilityLiveRegion={state.status === 'empty' ? 'none' : 'polite'}
+          style={styles.caption}
+        >
+          {t(
+            loading
+              ? 'overview.artifact.loading'
+              : state.status === 'error'
+                ? 'overview.artifact.error'
+                : sourcesChanged
+                  ? 'overview.artifact.summarySourceChanged'
+                  : state.status === 'ineligible' &&
+                      intent === 'visit-questions'
+                    ? 'nextVisit.appointment.none'
+                    : role.empty,
+          )}
+        </AppText>
+      )}
+      {!ownsCreateAction ? (
+        <AppButton
+          testID={`${testID}-create`}
+          title={t(
+            sourcesChanged
+              ? 'overview.artifact.summaryRegenerate'
+              : role.create,
+          )}
+          variant="secondary"
+          disabled={disabled}
+          busy={loading}
+          onPress={() => onCreate(intent)}
+        />
+      ) : null}
+    </View>
+  );
+}

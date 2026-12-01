@@ -42,45 +42,44 @@ export function createLongEncounterReview(
       repository: RecordRepository,
       consent: ExecutionConsentPort,
       signal: AbortSignal,
-      lifetime: AbortSignal,
-      progress?: (completed: number) => void,
+      start: {
+        lifetime: AbortSignal;
+        selectionCurrent: (() => boolean) | null;
+        progress?: (completed: number) => void;
+      },
     ): Promise<ReviewResult> {
-      const selectionCurrent = providerSelectionStore.liveWitness();
+      const { lifetime, selectionCurrent, progress } = start;
+      if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
+      if (!selectionCurrent?.()) return { status: 'unavailable' };
       const choice = await providerSelectionStore.load();
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
+      if (!selectionCurrent()) return { status: 'unavailable' };
       if (!choice) return { status: 'selection-required' };
       const local = choice.providerId === APPLE_PROVIDER_ID;
-      if (
-        !local &&
-        !remoteReview.supportsRemoteLongEncounter(choice, nativePlan)
-      )
+      // Eight is the short-review application limit. A supported owner can
+      // review the exact recording in bounded pages with the same selection.
+      if (!local && !remoteReview.supportsRemoteLongEncounter(choice, nativePlan))
         return { status: 'transcript-too-long' };
-      const remote =
-        !local && selectionCurrent?.()
-          ? await remoteReview.admitRemoteLongEncounter({
-              choice,
-              selectionCurrent,
-              sourceId,
-              lifetime,
-              signal,
-              resolve,
-              consent,
-              nativePlan,
-            })
-          : undefined;
+      const remote = local
+        ? undefined
+        : await remoteReview.admitRemoteLongEncounter({
+            choice,
+            selectionCurrent,
+            sourceId,
+            lifetime,
+            signal,
+            resolve,
+            consent,
+            nativePlan,
+          });
+      // Reprove the original Start after resolving the current model.
+      const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
-      if (!local && !remote) return { status: 'unavailable' };
-      // The resolved owner may belong to a newer selection of the same model.
-      // Keep the Settings epoch captured before the initial read for this Start.
-      const selected = local && selectionCurrent?.() ? await resolve() : null;
-      if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
-      if (local && !selectionCurrent?.()) return { status: 'unavailable' };
+      if (!selectionCurrent()) return { status: 'unavailable' };
       if (selected && selected.status !== 'ready')
         return { status: selected.status };
       const witness = remote ?? selected?.onDeviceSelectionWitness;
-      const current = () =>
-        (!local || selectionCurrent?.() === true) &&
-        witness?.isCurrent() === true;
+      const current = () => selectionCurrent() && witness?.isCurrent() === true;
       if (
         !witness ||
         !current() ||

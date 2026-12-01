@@ -29,9 +29,9 @@ function report(cohort) {
 
 test('Linux aggregation retains all first-attempt observations from each compatible cohort', () => {
   for (const [cohort, count] of [
-    ['release', 259],
-    ['release-core', 208],
-    ['release-ui', 51],
+    ['release', 262],
+    ['release-core', 209],
+    ['release-ui', 53],
     ['speech', 9],
     ['debug', 33],
   ])
