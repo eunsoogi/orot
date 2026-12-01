@@ -7,25 +7,26 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     private let maximumCornerRadius: CGFloat?
     private let scheduleMask = UIView()
     private let taperedMask = HeaderMaterialMask()
-    private var installedTaper: CGFloat = 0
+    private var installedTaper: (start: CGFloat, end: CGFloat, solid: Bool) = (0, 0, false)
+    @objc var solidTaperBottomInset: CGFloat = 0 {
+        didSet { setNeedsLayout() }
+    }
+
     @objc var taperedMaterialHeight: CGFloat = 0 {
         didSet {
             updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
             setNeedsLayout()
         }
     }
-
     private var tapered: Bool {
         taperedMaterialHeight.isFinite && taperedMaterialHeight > 0
     }
-
     @objc var rectangularMaterial = false {
         didSet {
             updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
             setNeedsLayout()
         }
     }
-
     init(maximumCornerRadius: CGFloat? = 28) {
         self.maximumCornerRadius = maximumCornerRadius
         super.init(effect: nil)
@@ -50,15 +51,13 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         layer.cornerRadius = rectangularMaterial || tapered ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
         updateBackdropMask()
     }
-
     deinit {
         NotificationCenter.default.removeObserver(self)
     }
-
     func updateMaterial(reduceTransparencyEnabled: Bool) {
-        // The gallery mask feathers both the system blur and its contrast scrim.
+        // The gallery uses a light contrast scrim; the mask fades both tint and blur.
         contentView.backgroundColor = tapered && !reduceTransparencyEnabled
-            ? UIColor.systemBackground.withAlphaComponent(0.48)
+            ? UIColor.systemBackground.withAlphaComponent(0.18)
             : .clear
         guard !reduceTransparencyEnabled else {
             effect = nil
@@ -66,10 +65,9 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
             updateBackdropMask()
             return
         }
-
         backgroundColor = .clear
         if tapered {
-            effect = UIBlurEffect(style: .systemMaterial)
+            effect = UIBlurEffect(style: .systemThinMaterial)
         } else if rectangularMaterial {
             effect = UIBlurEffect(style: .systemUltraThinMaterial)
         } else if #available(iOS 26.0, *) {
@@ -79,15 +77,17 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         }
         updateBackdropMask()
     }
-
     private func updateBackdropMask() {
         if tapered, !bounds.isEmpty {
             let frame = CGRect(origin: .zero, size: bounds.size)
-            let length = min(taperedMaterialHeight, frame.height)
-            guard mask !== taperedMask || taperedMask.frame != frame || installedTaper != length else { return }
+            let solid = effect == nil
+            // Keep the original solid fallback clear of the photo row even as blur extends into it.
+            let inset = solid && solidTaperBottomInset.isFinite ? max(0, solidTaperBottomInset) : 0
+            let taper = (start: max(0, 1 - taperedMaterialHeight / frame.height), end: max(0, 1 - inset / frame.height), solid: solid)
+            guard mask !== taperedMask || taperedMask.frame != frame || installedTaper != taper else { return }
             taperedMask.frame = frame
-            taperedMask.setTaper(start: 1 - length / frame.height)
-            installedTaper = length
+            taperedMask.setTaper(start: min(taper.start, taper.end), end: taper.end, solid: solid)
+            installedTaper = taper
             // Apply to UIVisualEffectView itself; UIKit copies to its internal backdrop views.
             mask = taperedMask
             return
@@ -105,7 +105,6 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         scheduleMask.frame = frame
         mask = scheduleMask
     }
-
     @objc private func reduceTransparencyPreferenceChanged() {
         updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
     }
@@ -116,17 +115,17 @@ private final class HeaderMaterialMask: UIView {
     override class var layerClass: AnyClass {
         CAGradientLayer.self
     }
-
-    func setTaper(start: CGFloat) {
+    func setTaper(start: CGFloat, end: CGFloat, solid: Bool) {
         guard let gradient = layer as? CAGradientLayer else { return }
-        let fade = 1 - start
+        let fade = end - start
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.colors = [1.0, 1.0, 1.0, 0.85, 0.45, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
-        gradient.locations = [0, Double(start), Double(start + fade * 0.4), Double(start + fade * 0.6), Double(start + fade * 0.83), 1]
-            .map { NSNumber(value: $0) }
+        let alphas: [CGFloat] = solid ? [1, 1, 1, 0.85, 0.45, 0, 0] : [1, 1, 0.88, 0.67, 0.34, 0.0]
+        let points: [CGFloat] = solid ? [0, 0.4, 0.6, 0.83, 1] : [0, 0.18, 0.4, 0.72, 1]
+        gradient.colors = alphas.map { UIColor.black.withAlphaComponent($0).cgColor }
+        gradient.locations = ([0] + points.map { start + fade * $0 } + (solid ? [1] : [])).map { NSNumber(value: Double($0)) }
         CATransaction.commit()
     }
 }
@@ -136,7 +135,6 @@ final class ComposerGlassViewManager: RCTViewManager {
     override static func requiresMainQueueSetup() -> Bool {
         true
     }
-
     override func view() -> UIView! {
         ComposerGlassSurfaceView()
     }
@@ -243,7 +241,6 @@ final class ComposerGlassActionViewManager: RCTViewManager {
     override static func requiresMainQueueSetup() -> Bool {
         true
     }
-
     override func view() -> UIView! {
         ComposerGlassActionView()
     }
