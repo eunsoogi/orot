@@ -89,7 +89,9 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         visible(app, "Synthetic corrected unknown history")
         tap(app, "manual-history-delete", in: "navigation-route-scroll")
         tap(app, "manual-history-confirm-delete", in: "navigation-route-scroll")
-        XCTAssertTrue(UITestConditions.exists(app.staticTexts["이 기억은 더 이상 볼 수 없어요."]))
+        // The active detail acknowledges its committed deletion before the next process reads the list.
+        let deletionReceipt = app.staticTexts["기록과 수정 이력을 삭제했어요."]
+        XCTAssertTrue(deletionReceipt.waitForExistence(timeout: 10), app.debugDescription)
 
         app.terminate()
         ManualHistoryUITestSupport.launch(app, seed: "unknown")
@@ -109,14 +111,16 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         try openManualHistory(app, title: "Synthetic draft original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
-        guard replace(app, "manual-history-title-input", with: "Synthetic unsaved draft", useNativeSelectAllMenu: true) else { return }
+        // One nonempty character changes the draft without repeating keyboard-idle waits for a full title.
+        let draftTitle = "Z"
+        guard replace(app, "manual-history-title-input", with: draftTitle, useNativeSelectAllMenu: true) else { return }
 
         ManualHistoryBackUITestSupport.swipeBack(app)
         let leavePrompt = app.alerts["저장하지 않은 내용이 있어요"]
         XCTAssertTrue(UITestConditions.exists(leavePrompt), app.debugDescription)
         leavePrompt.buttons["계속 편집"].tap()
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "manual-history-title-input")))
-        XCTAssertEqual(UITestConditions.element(app, "manual-history-title-input").value as? String, "Synthetic unsaved draft")
+        XCTAssertEqual(UITestConditions.element(app, "manual-history-title-input").value as? String, draftTitle)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         let confirmLeave = app.alerts["저장하지 않은 내용이 있어요"].buttons["내용 버리고 나가기"]
@@ -124,7 +128,8 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         confirmLeave.tap()
         NavigationUITestConditions.route(app, markers: ["saved-memory-browser"])
         try openManualHistory(app, title: "Synthetic draft original")
-        XCTAssertFalse(app.staticTexts["Synthetic unsaved draft"].exists)
+        visible(app, "Synthetic draft original")
+        XCTAssertFalse(app.staticTexts[draftTitle].exists)
     }
 
     @MainActor
