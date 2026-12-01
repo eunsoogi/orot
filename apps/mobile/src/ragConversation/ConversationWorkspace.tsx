@@ -23,6 +23,10 @@ import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds
 import { useConversationVoiceOverDock } from './useConversationVoiceOverDock';
 
 import { conversationComposerDisabled } from './conversationComposerDisabled';
+import {
+  StoredPhotoRouteContext,
+  type StoredPhotoRoute,
+} from './useStoredConversationPhoto';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
 
 type SourceActions = Pick<
@@ -38,6 +42,7 @@ type Props = {
   composer?: ReactNode;
   photoPresentationAllowed?: () => boolean;
   photoOwnerKey?: object;
+  storedPhotoOwner?: StoredPhotoRoute;
   routeKey?: string;
 };
 
@@ -125,7 +130,11 @@ export function ConversationWorkspace(props: Props) {
                         <ConversationTranscriptTrailingLane.Provider
                           value={trailingLane}
                         >
-                          {props.children}
+                          <StoredPhotoRouteContext.Provider
+                            value={props.storedPhotoOwner}
+                          >
+                            {props.children}
+                          </StoredPhotoRouteContext.Provider>
                         </ConversationTranscriptTrailingLane.Provider>
                       </ConversationA2UILocalDraftOwner.Provider>
                     </FloatingComposerSurface>

@@ -144,6 +144,16 @@ export function createConversationDirectPhotoRetention(
         });
         return true;
       },
+      async storeCommittedPhoto(
+        images: readonly string[],
+        admitted: () => boolean,
+      ) {
+        // Reply settlement completes first. A retired lease can discard the
+        // optional file without undoing the committed text or restoring its draft.
+        const ownsStoredReply = () => current() && admitted();
+        if (ownsStoredReply())
+          await options.storeDirectPhoto?.(lease, id, images, ownsStoredReply);
+      },
     };
   };
 }
