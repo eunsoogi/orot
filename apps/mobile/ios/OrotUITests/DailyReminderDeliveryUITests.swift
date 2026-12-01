@@ -63,10 +63,9 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         FormUITestConditions.reveal(notifications, in: app, scrollID: "navigation-route-scroll")
         notifications.tap()
         NavigationUITestConditions.route(app, markers: ["settings-notifications-title"])
-        let status = UITestConditions.element(app, "settings-daily-reminder-status")
-        UITestConditions.scrollTo(status, in: app.scrollViews.firstMatch)
-        XCTAssertTrue(UITestConditions.exists(status), app.debugDescription)
-        try scheduleReminder(app, status: status)
+        let scroll = UITestConditions.element(app, "settings-notifications-scroll").scrollViews.firstMatch
+        XCTAssertTrue(UITestConditions.exists(scroll), app.debugDescription)
+        try scheduleReminder(app, in: scroll)
         attach(app, name: "daily-reminder-scheduled")
         let beforeDelivery = try fixture.map { fixture in
             try DailyReminderHistoryRetryObservation.assertBeforeDelivery(app, fixture: fixture, testCase: self)
@@ -144,13 +143,13 @@ final class DailyReminderDeliveryUITests: XCTestCase {
     }
 
     /// Use observed localized picker values; unknown AX wheels fail rather than select a guessed control.
-    private func scheduleReminder(_ app: XCUIApplication, status: XCUIElement) throws {
-        let toggle = UITestConditions.element(app, "settings-daily-reminder-switch")
-        UITestConditions.scrollTo(toggle, in: app.scrollViews.firstMatch)
+    private func scheduleReminder(_ app: XCUIApplication, in scroll: XCUIElement) throws {
+        let toggle = scroll.switches["settings-daily-reminder-switch"]
+        UITestConditions.scrollTo(toggle, in: scroll)
         XCTAssertTrue(toggle.exists && toggle.isHittable, toggle.debugDescription)
         // Settings disables the switch until both saved preference and scheduler reads settle.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in toggle.isEnabled }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, status.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, toggle.debugDescription)
         let toggleValue = try XCTUnwrap(toggle.value as? String)
         guard toggleValue == "0" || toggleValue == "1" else {
             throw NSError(domain: "DailyReminderSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown reminder switch value: \(toggleValue)"])
@@ -159,7 +158,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             toggle.tap()
         } else {
             let time = UITestConditions.element(app, "settings-daily-reminder-time")
-            UITestConditions.scrollTo(time, in: app.scrollViews.firstMatch)
+            UITestConditions.scrollTo(time, in: scroll)
             XCTAssertTrue(time.exists && time.isHittable, time.debugDescription)
             time.tap()
         }
@@ -206,6 +205,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         let save = UITestConditions.element(app, "settings-daily-reminder-save-time")
         XCTAssertTrue(save.exists && save.isHittable, save.debugDescription)
         save.tap()
+        let status = UITestConditions.element(app, "settings-daily-reminder-status")
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let prompt = springboard.alerts.firstMatch

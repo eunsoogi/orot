@@ -68,10 +68,24 @@ test('the original real OS and explicit warm/cold boundaries remain in the journ
     'ReminderJourneyObservation.deliveredBanner(',
     'tapBanner(notification, app: app)',
     'notification.label == "오늘의 기록을 확인해 보세요."',
-    'scheduleReminder(app, status: status)',
+    'scheduleReminder(app, in: scroll)',
   ])
     assert.ok(source.includes(token), token);
   assert.doesNotMatch(source, /enqueueSyntheticReply|simctl push/u);
+});
+
+test('fresh reminder setup uses the visible switch and reads the status only after Save', () => {
+  const schedule = source.slice(source.indexOf('private func scheduleReminder'));
+  assert.match(source, /element\(app, "settings-notifications-scroll"\)\.scrollViews\.firstMatch/u);
+  assert.match(schedule, /scroll\.switches\["settings-daily-reminder-switch"\]/u);
+  assert.match(schedule, /UITestConditions\.scrollTo\(toggle, in: scroll\)/u);
+  const save = schedule.indexOf('save.tap()');
+  assert.ok(save >= 0);
+  assert.doesNotMatch(schedule.slice(0, save), /settings-daily-reminder-status/u);
+  assert.match(
+    schedule.slice(save),
+    /settings-daily-reminder-status[\s\S]*contains\(successText\)/u,
+  );
 });
 
 // Home is not itself proof of backgrounding; activation must follow observed state.
