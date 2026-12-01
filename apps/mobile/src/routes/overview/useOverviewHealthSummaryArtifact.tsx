@@ -1,3 +1,8 @@
+import {
+  startupCanonicalReportPresentation as presentation,
+  useRetireReportActionOnUnmount,
+  type StartupSummaryReadState,
+} from './startupCanonicalReportPresentation';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -15,7 +20,6 @@ import { subscribeConversationVisibility } from '../../storage/conversationVisib
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import {
   OverviewHealthSummaryResult,
-  type ReadSummary,
   type SummarySourceNavigation,
 } from './OverviewHealthSummaryResult';
 import {
@@ -26,7 +30,6 @@ import {
   readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
 import { useOverviewSummaryUnlock } from './useOverviewSummaryUnlock';
-
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
@@ -37,7 +40,12 @@ export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   >;
   readonly openStorage?: typeof openOverviewHealthSummaryStorage;
 };
-export function useOverviewHealthSummaryArtifact({
+export function useOverviewHealthSummaryArtifact(
+  input: OverviewHealthSummaryOwner,
+) {
+  return useOverviewHealthSummaryArtifactState(input)?.view;
+}
+export function useOverviewHealthSummaryArtifactState({
   active,
   ownership,
   store,
@@ -48,11 +56,9 @@ export function useOverviewHealthSummaryArtifact({
   const epoch = useRef<AbortController | undefined>(undefined);
   const start = useRef<Promise<unknown> | undefined>(undefined);
   const failed = useRef<string | undefined>(undefined);
-  const [state, setState] = useState<
-    | { status: 'loading' | 'empty' | 'error' }
-    | { status: 'saved'; value: ReadSummary; key: string }
-    | { status: 'source-changed'; key: string }
-  >({ status: 'loading' });
+  const [state, setState] = useState<StartupSummaryReadState>({
+    status: 'loading',
+  });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const [busy, setBusy] = useState(false);
   const protect =
@@ -176,7 +182,6 @@ export function useOverviewHealthSummaryArtifact({
   const create = async () => {
     const native = protect.current;
     if (disabled || start.current || !native || !current()) return;
-    // Own the synchronous tap before the protected native probe yields.
     const operation = (async () => {
       if (!(await native.confirm()) || !current()) return;
       if (!selectConversationChoice(store, 'health-summary', current)) return;
@@ -211,15 +216,11 @@ export function useOverviewHealthSummaryArtifact({
       }
     }
   };
-  useEffect(
-    () => () => {
-      start.current = undefined;
-    },
-    [],
-  );
+  useRetireReportActionOnUnmount(start);
   if (!canAccess()) return undefined;
   if (!busy && state.status === 'saved' && state.key === key && current())
-    return (
+    return presentation(
+      true,
       <OverviewHealthSummaryResult
         {...navigation}
         current={current}
@@ -228,23 +229,22 @@ export function useOverviewHealthSummaryArtifact({
         validated={state.value}
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
-      />
+      />,
     );
-  return (
+  const status =
+    busy ||
+    state.status === 'saved' ||
+    session?.restoring ||
+    (state.status === 'source-changed' && (state.key !== key || !current()))
+      ? 'loading'
+      : state.status;
+  return presentation(
+    status !== 'loading' && Boolean(lease) && current(),
     <OverviewArtifactWidget
       intent="health-summary"
       onCreate={create}
       disabled={disabled}
-      state={{
-        status:
-          busy ||
-          state.status === 'saved' ||
-          session?.restoring ||
-          (state.status === 'source-changed' &&
-            (state.key !== key || !current()))
-            ? 'loading'
-            : state.status,
-      }}
-    />
+      state={{ status }}
+    />,
   );
 }

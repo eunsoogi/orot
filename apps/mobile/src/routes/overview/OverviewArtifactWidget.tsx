@@ -1,3 +1,7 @@
+import {
+  StartupVisitPreviewReceipt,
+  useStartupOverviewGroupReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
 import { useContext } from 'react';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
@@ -54,6 +58,7 @@ export type OverviewArtifactWidgetProps = {
     readonly state: WidgetState<Intent>;
     readonly onCreate: (intent: OverviewArtifactIntent) => void;
     readonly disabled?: boolean;
+    readonly displayOnly?: boolean;
   };
 }[OverviewArtifactIntent];
 
@@ -112,6 +117,7 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
       return (
         <HealthSummaryCard
           {...props.state.artifact.summary}
+          showCitations={!props.displayOnly}
           presentation="reader"
           testIDPrefix={testID}
         />
@@ -133,10 +139,41 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
 /** Share validated artifact renderers with Conversation. This surface neither
  * creates nor loads an artifact; the one app-owned dispatch provides its state. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
-  const { intent, state, onCreate, disabled } = props;
+  const { intent, state, onCreate, disabled, displayOnly } = props;
   const role = roles[intent];
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
+  const savedPreview = useContext(StartupVisitPreviewReceipt);
+  const group =
+    intent === 'daily-report'
+      ? 'dailySummary'
+      : intent === 'health-summary'
+        ? 'healthSummary'
+        : intent === 'visit-questions'
+          ? 'savedVisitQuestions'
+          : undefined;
+  useStartupOverviewGroupReceipt(
+    group,
+    state.status === 'loading'
+      ? undefined
+      : intent === 'visit-questions'
+        ? !savedPreview
+          ? undefined
+          : state.status === 'settled'
+            ? savedPreview === 'unavailable'
+              ? 'unavailable'
+              : 'ready'
+            : state.status === 'error' || state.status === 'ineligible'
+              ? 'unavailable'
+              : savedPreview === 'verified-empty'
+                ? 'verified-empty'
+                : undefined
+        : state.status === 'settled'
+          ? 'ready'
+          : state.status === 'empty'
+            ? 'verified-empty'
+            : 'unavailable',
+  );
   const loading = state.status === 'loading';
   // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
@@ -172,7 +209,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           )}
         </AppText>
       )}
-      {!ownsCreateAction ? (
+      {!displayOnly && !ownsCreateAction ? (
         <AppButton
           testID={`${testID}-create`}
           title={t(

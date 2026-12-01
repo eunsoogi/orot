@@ -1,7 +1,7 @@
 import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
 import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
@@ -12,7 +12,6 @@ import {
   canSelectConversationChoice,
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
-
 type Inputs = {
   readonly store: ConversationSessions;
   readonly active: boolean;
@@ -21,17 +20,14 @@ type Inputs = {
   readonly isCurrentDatabase: (database: SqlDatabase) => boolean;
   readonly send?: ConversationScreenProps['onSend'];
 };
-
 type Display =
   | { readonly state: 'empty' | 'loading' | 'error' }
   | { readonly state: 'ready'; readonly detail: GeneratedReportDetail };
-
 function subscribePhase(change: () => void) {
   const subscription = AppState.addEventListener('change', change);
   return () => subscription.remove();
 }
 const phaseSnapshot = () => AppState.currentState;
-
 /** Never load saved output on render or turn a visible local record into dispatch permission. */
 export function useOverviewPossibilityArtifact({
   store,
@@ -69,7 +65,14 @@ export function useOverviewPossibilityArtifact({
   const createdAt =
     latest?.committedPossibilityCreatedAt ??
     latest?.committedOverviewPossibilityCreatedAt;
-  const [display, setDisplay] = useState<Display>({ state: 'empty' });
+  const [display, setDisplay] = useState<Display>({ state: 'loading' });
+  const settledLease = useRef<string | undefined>(undefined);
+  const displayKey = JSON.stringify([
+    sessionId,
+    leaseId,
+    leaseVersion,
+    modelAdmission,
+  ]);
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
   const { denied, unlockVersion } = useColdPossibilityUnlock(
     admitted,
@@ -85,6 +88,7 @@ export function useOverviewPossibilityArtifact({
       setDisplay({ state: active && leaseId ? 'loading' : 'empty' });
       return;
     }
+    settledLease.current = undefined;
     const owner = new AbortController();
     const current = () => {
       if (
@@ -114,8 +118,8 @@ export function useOverviewPossibilityArtifact({
     const retire = () => {
       if (owner.signal.aborted) return;
       owner.abort();
-      // The same report may be re-admitted on return; a normal phase change
-      // is not a failed read and never leaves the old protected pixels visible.
+      settledLease.current = displayKey;
+      // A normal phase change retires protected pixels, not the report.
       setDisplay({
         state: AppState.currentState === 'active' ? 'error' : 'loading',
       });
@@ -150,10 +154,12 @@ export function useOverviewPossibilityArtifact({
               artifactId && createdAt ? { artifactId, createdAt } : undefined,
             waiting: () => setDisplay({ state: 'loading' }),
             retire,
-            publish: detail =>
+            publish: detail => {
+              settledLease.current = displayKey;
               setDisplay(
                 detail ? { state: 'ready', detail } : { state: 'empty' },
-              ),
+              );
+            },
           });
         })
         .catch(() => {
@@ -174,6 +180,7 @@ export function useOverviewPossibilityArtifact({
     isCurrentDatabase,
     artifactId,
     createdAt,
+    displayKey,
     leaseId,
     leaseVersion,
     modelAdmission,
@@ -181,7 +188,6 @@ export function useOverviewPossibilityArtifact({
     sessionId,
     store,
   ]);
-
   const canCreate = Boolean(
     admitted &&
     send &&
@@ -233,6 +239,11 @@ export function useOverviewPossibilityArtifact({
       : display;
   return {
     ...visible,
+    settledForHandoff:
+      admitted &&
+      Boolean(lease) &&
+      visible.state !== 'loading' &&
+      settledLease.current === displayKey,
     canCreate,
     create,
   };

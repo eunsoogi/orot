@@ -1,3 +1,4 @@
+import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
@@ -133,6 +134,20 @@ export function OverviewHeartPanel({
         state === 'ready' || state === 'stale',
       ),
     );
+  const workoutReading = resolveHeartReading(
+    state,
+    projectWorkoutReading(workout),
+  );
+  useStartupOverviewGroupReceipt(
+    'workoutHeart',
+    workoutReading.status === 'loading'
+      ? undefined
+      : workoutReading.status === 'failed'
+        ? 'unavailable'
+        : workoutReading.status === 'value'
+          ? 'ready'
+          : 'verified-empty',
+  );
   return (
     <View
       style={[
@@ -169,7 +184,7 @@ export function OverviewHeartPanel({
         <HeartPanelRule />
         <HeartReadingValue
           metric="workoutHeartRate"
-          reading={resolveHeartReading(state, projectWorkoutReading(workout))}
+          reading={workoutReading}
           focused={focused}
         />
       </View>
