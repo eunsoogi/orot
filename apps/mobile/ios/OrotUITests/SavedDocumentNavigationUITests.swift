@@ -36,7 +36,7 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         XCTAssertTrue(source.waitForAppearance() && source.isHittable, app.debugDescription)
     }
 
-    /// Exercise the actual catalog scroll and shared Back using content-free records.
+    /// Exercise the actual catalog with a persisted photo and synthetic file tiles.
     func testImportedCatalogKeepsItsScrollPositionAfterDetailBack() throws {
         let app = XCUIApplication()
         app.launchArguments = [
@@ -44,23 +44,50 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
             "-OROT_E2E_PROBE", "medical-document-import",
             "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
             "-OROT_TEST_SAVED_DOCUMENT_NAVIGATION", "catalog",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
         defer { app.terminate() }
         XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        try importCatalogPhoto(app)
         let destination = UITestConditions.element(app, "records-open-imported-medical-documents")
         FormUITestConditions.reveal(destination, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(destination.isHittable, app.debugDescription)
         destination.tap()
         let scroll = UITestConditions.element(app, "medical-document-library-scroll")
         XCTAssertTrue(scroll.waitForAppearance(), app.debugDescription)
+        let header = UITestConditions.element(app, "medical-document-library-header")
         let first = UITestConditions.element(app, "medical-document-source-0")
-        let target = UITestConditions.element(app, "medical-document-source-25")
+        let target = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic catalog 25.pdf")).firstMatch
         XCTAssertTrue(first.waitForAppearance() && first.isHittable, app.debugDescription)
+        XCTAssertFalse(first.label.contains("Synthetic catalog"), "The photo saved in this journey must lead the catalog.")
+        XCTAssertTrue(header.waitForAppearance() && !header.frame.isEmpty, app.debugDescription)
+        let restingHeader = header.frame
+        // The visual material can overlap the first row; the title layout itself keeps its gap.
+        XCTAssertEqual(first.frame.minY - restingHeader.maxY, 12, accuracy: 1)
+        first.tap()
+        let original = UITestConditions.element(app, "medical-document-source-original-image")
+        XCTAssertTrue(original.waitForAppearance(), app.debugDescription)
+        let extractedText = UITestConditions.element(app, "medical-document-source-text-0")
+        XCTAssertTrue(UITestConditions.text(extractedText).lowercased().contains("synthetic clinic"), app.debugDescription)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        XCTAssertTrue(first.waitForAppearance() && first.isHittable, app.debugDescription)
+        captureCatalog(app, "imported-document-catalog-at-rest")
+        // Move part of the real photo under the header while leaving its lower area visible.
+        let restingPhotoTop = first.frame.minY
+        let dragStart = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let dragEnd = dragStart.withOffset(CGVector(dx: 0, dy: -48))
+        dragStart.press(forDuration: 0.1, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertLessThan(first.frame.minY, restingPhotoTop)
+        XCTAssertGreaterThan(first.frame.maxY, restingHeader.maxY)
+        captureCatalog(app, "imported-document-catalog-photo-under-header")
         FormUITestConditions.reveal(target, in: app, scroll: scroll)
         XCTAssertTrue(target.isHittable, app.debugDescription)
         XCTAssertFalse(first.isHittable, app.debugDescription)
+        XCTAssertEqual(header.frame.minY, restingHeader.minY, accuracy: 1)
+        XCTAssertEqual(header.frame.maxY, restingHeader.maxY, accuracy: 1)
+        captureCatalog(app, "imported-document-catalog-scrolled")
         let anchor = target.frame.minY
         let label = target.label
         XCTAssertTrue(label.contains("Synthetic catalog 25.pdf"), app.debugDescription)
@@ -71,6 +98,33 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         XCTAssertEqual(target.label, label)
         XCTAssertEqual(target.frame.minY, anchor, accuracy: 2)
         XCTAssertFalse(first.isHittable, app.debugDescription)
+    }
+
+    private func importCatalogPhoto(_ app: XCUIApplication) throws {
+        // Select and save through the product so the catalog uses a native stored original and its hash.
+        let action = UITestConditions.element(app, "records-import-medical-photo")
+        FormUITestConditions.reveal(action, in: app, scrollID: "navigation-route-scroll")
+        XCTAssertTrue(action.isHittable, app.debugDescription)
+        action.tap()
+        XCTAssertTrue(app.navigationBars["Photos"].waitForAppearance(), app.debugDescription)
+        try MedicalDocumentPhotoSelectionUITestConditions.selectLeadingPhotoAndAwaitReview(app, testCase: self)
+        let text = UITestConditions.element(app, "medical-document-review-text-0")
+        XCTAssertTrue(UITestConditions.text(text).lowercased().contains("synthetic clinic"), app.debugDescription)
+        let save = UITestConditions.element(app, "medical-document-save")
+        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll")
+        XCTAssertTrue(save.isHittable, app.debugDescription)
+        save.tap()
+        let status = UITestConditions.element(app, "medical-document-import-status")
+        XCTAssertTrue(status.waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(UITestConditions.text(status).contains("문서와 출처를 저장했어요."), app.debugDescription)
+    }
+
+    /// Keep the actual window for visual review of material outside the content lane.
+    private func captureCatalog(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }
 
