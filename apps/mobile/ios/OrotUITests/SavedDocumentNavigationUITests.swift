@@ -106,7 +106,14 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(action, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(action.isHittable, app.debugDescription)
         action.tap()
-        XCTAssertTrue(app.navigationBars["Photos"].waitForAppearance(), app.debugDescription)
+        let photos = app.navigationBars["Photos"]
+        let status = UITestConditions.element(app, "medical-document-import-status")
+        // A rejected pre-picker import reports a terminal Records status without presenting Photos.
+        let openedOrRejected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            photos.exists || status.exists
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [openedOrRejected]), .completed)
+        _ = try XCTUnwrap(photos.exists ? photos : nil, "Photo picker did not open: \(UITestConditions.text(status))")
         try MedicalDocumentPhotoSelectionUITestConditions.selectLeadingPhotoAndAwaitReview(app, testCase: self)
         let text = UITestConditions.element(app, "medical-document-review-text-0")
         XCTAssertTrue(UITestConditions.text(text).lowercased().contains("synthetic clinic"), app.debugDescription)
@@ -114,7 +121,6 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(save.isHittable, app.debugDescription)
         save.tap()
-        let status = UITestConditions.element(app, "medical-document-import-status")
         XCTAssertTrue(status.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(UITestConditions.text(status).contains("문서와 출처를 저장했어요."), app.debugDescription)
     }
