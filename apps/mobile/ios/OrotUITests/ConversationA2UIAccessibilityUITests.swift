@@ -125,51 +125,32 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
         // The renderer's structural marker distinguishes the accepted card from plain fallback prose.
         let bubbles = app.descendants(matching: .any).matching(identifier: bubbleID)
         let columns = bubbles.firstMatch.descendants(matching: .any).matching(identifier: columnID)
-        if observedWindow != nil {
-            try requireLayoutElement(columns.firstMatch, "A2UI column in the completed assistant bubble")
-        } else {
-            XCTAssertTrue(UITestConditions.exists(columns.firstMatch))
-        }
+        try requireReplyElement(columns.firstMatch, "A2UI column in the completed assistant bubble")
         let owner = try FormWindowOwnership.resolveStage(app, observed: observedWindow, required: [historyID, bubbleID, columnID])
         func element(in container: XCUIElement, _ id: String) -> XCUIElement {
             container.descendants(matching: .any).matching(identifier: id).firstMatch
         }
         let history = element(in: owner, historyID)
         let bubble = element(in: history, bubbleID)
-        let column = element(in: bubble, columnID)
-        // React Native projects each text label as an outer element with an identically labelled child.
-        func label(_ name: String) -> XCUIElement {
-            let matches = column.staticTexts.matching(identifier: name)
-            let text = matches.firstMatch
-            XCTAssertTrue(UITestConditions.exists(text))
-            XCTAssertEqual(text.label, name)
-            XCTAssertEqual(matches.count, 2)
-            XCTAssertEqual(text.staticTexts.matching(identifier: name).count, 1)
-            return text
-        }
         let composer = element(in: owner, "conversation-floating-composer-overlay")
-        if observedWindow != nil {
-            try requireLayoutElement(composer, "composer overlay in the reply window")
-            // Native AX projects the two paragraph elements beside the column marker under the
-            // message body. Require the same body for structure and both exact text labels.
-            let body = element(in: bubble, "conversation-message-body")
-            XCTAssertEqual(body.descendants(matching: .any).matching(identifier: columnID).count, 1)
-            return try CompletedReply(
-                owner: owner, history: history, composer: composer,
-                first: layoutLabel(firstLabel, in: body), second: layoutLabel(secondLabel, in: body),
-            )
-        }
-        XCTAssertTrue(UITestConditions.exists(composer))
-        return CompletedReply(owner: owner, history: history, composer: composer, first: label(firstLabel), second: label(secondLabel))
+        try requireReplyElement(composer, "composer overlay in the reply window")
+        // The native AX tree projects both paragraphs beside the column marker. Resolve those
+        // same accessible children for layout measurements and VoiceOver focus checks.
+        let body = element(in: bubble, "conversation-message-body")
+        XCTAssertEqual(body.descendants(matching: .any).matching(identifier: columnID).count, 1)
+        return try CompletedReply(
+            owner: owner, history: history, composer: composer,
+            first: replyLabel(firstLabel, in: body), second: replyLabel(secondLabel, in: body),
+        )
     }
 
-    private func layoutLabel(_ name: String, in body: XCUIElement) throws -> XCUIElement {
+    private func replyLabel(_ name: String, in body: XCUIElement) throws -> XCUIElement {
         let predicate = NSPredicate(format: "label == %@", name)
         let matches = body.staticTexts.matching(predicate)
         let paragraph = matches.firstMatch
         let leaves = paragraph.staticTexts.matching(predicate)
         let leaf = leaves.firstMatch
-        try requireLayoutElement(leaf, "native paragraph label ‘\(name)’ in the owned reply")
+        try requireReplyElement(leaf, "native paragraph label ‘\(name)’ in the owned reply")
         // The Fabric paragraph is a container. Measure and hit-test its accessible child.
         XCTAssertEqual(matches.count, 2)
         XCTAssertEqual(leaves.count, 1)
@@ -177,10 +158,10 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
         return leaf
     }
 
-    private func requireLayoutElement(_ element: XCUIElement, _ description: String) throws {
+    private func requireReplyElement(_ element: XCUIElement, _ description: String) throws {
         guard element.waitForExistence(timeout: 10) else {
             XCTFail("Missing \(description)")
-            throw ReadingTargetError.missingLayoutElement
+            throw ReadingTargetError.missingReplyElement
         }
     }
 
@@ -210,7 +191,7 @@ final class ConversationA2UIAccessibilityUITests: OrotFailFastTestCase {
     }
 
     private enum ReadingTargetError: Error {
-        case missingLayoutElement
+        case missingReplyElement
         case notVisible
     }
 }

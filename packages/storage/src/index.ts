@@ -99,6 +99,7 @@ export type {
 export { localQueryTimestampKey, localQueryTimestampKeyExpression } from './localQueryTimestamp';
 export type { HealthMedicationPage, HealthMedicationPageRequest } from './healthMedicationPages';
 
+export { manualHistoryEvidenceLaneLimits } from './manualHistoryEvidenceLanes';
 export { insertManualHistoryEntry, readManualHistoryEntry } from './manualHistoryPersistence';
 
 export {

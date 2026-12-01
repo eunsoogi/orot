@@ -1,0 +1,246 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { setGenericPassword } from 'react-native-keychain';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createAppleSelectionOption } from '../../providers/selection/options';
+import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
+import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
+import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
+import { writeSettingsVoicePairSelection } from '../../storage/settingsVoicePairSelection';
+import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
+import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
+import { SettingsProviderRoute } from '../SettingsProviderRoute';
+
+import {
+  installSyntheticKeychain,
+  key,
+  publishSavedPair,
+} from '../testSupport/settingsVoiceReopenFixture';
+
+// Keep the real Voice store and inject the host SQLite reader in place of the
+// native module's lazy import, which the standard Jest runner cannot load.
+jest.mock('../../voiceSettings/voiceSettingsStore', () => {
+  const { createVoiceSettingsStore } = jest.requireActual(
+    '../../voiceSettings/createVoiceSettingsStore',
+  );
+  const { apiCredentialMutation, beginVoiceSettingsMutation } =
+    jest.requireActual('../../voiceSettings/voiceConsentIdentity');
+  const { currentVoicePairAuthorities } = jest.requireActual(
+    '../../voiceSettings/voicePairAuthorities',
+  );
+  const { readSettingsVoicePairSelection } = jest.requireActual(
+    '../../storage/settingsVoicePairSelection',
+  );
+  const { openLocalAgentMemoryDatabase: openFixtureDatabase } =
+    jest.requireMock('../../storage/secureDatabase');
+  return {
+    voiceSettingsStore: createVoiceSettingsStore({
+      service: 'synthetic-settings-voice',
+      beginSettingsMutation: beginVoiceSettingsMutation,
+      beginCredentialMutation: () => apiCredentialMutation.begin(),
+      readVoicePairActive: currentVoicePairAuthorities,
+      readVoicePairSelection: async () =>
+        readSettingsVoicePairSelection(await openFixtureDatabase()),
+    }),
+  };
+});
+
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
+jest.mock('../../navigation', () => ({
+  useNavigationLeaveStateRegistration: () => undefined,
+}));
+jest.mock('react-native-keychain', () => ({
+  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
+  getGenericPassword: jest.fn(),
+  setGenericPassword: jest.fn(),
+}));
+jest.mock('../../storage/secureDatabase', () => ({
+  openLocalAgentMemoryDatabase: jest.fn(),
+}));
+jest.mock('../../storage/settingsConsentAuthority', () => ({
+  settingsConsentAuthority: jest.fn(),
+}));
+jest.mock('../../storage/settingsConsentRepository', () => ({
+  settingsConsentRepository: jest.fn(),
+}));
+jest.mock('../../voiceSettings/voiceRuntimeCapability', () => ({
+  hasLiveVoiceRuntime: () => true,
+  hasLiveResponsesRuntime: () => true,
+}));
+
+async function openVoiceModelSettings() {
+  const view = await render(
+    <SettingsProviderRoute
+      actions={
+        {
+          route: { key: 'synthetic-settings', name: 'settings-provider' },
+          onBack: jest.fn(async () => {}),
+          push: jest.fn(),
+        } as never
+      }
+      onSelectionCommitted={jest.fn()}
+      serviceDependencies={
+        {
+          selectedAi: {
+            selectionStore: {
+              load: async () => null,
+              save: jest.fn(),
+              clear: jest.fn(),
+            },
+            chatGPTServices: {
+              listAccounts: async () => [],
+              listModels: jest.fn(),
+              signIn: jest.fn(),
+              signOut: jest.fn(),
+              cancelSignIn: jest.fn(),
+            },
+            loadAppleOption: async () =>
+              createAppleSelectionOption('available'),
+          },
+        } as never
+      }
+    />,
+  );
+  await fireEvent.press(screen.getByTestId('model-tab-voice'));
+  return view;
+}
+
+test.each([
+  ['complete catalog', [liveVoiceModelId, 'gpt-6-sol', 'gpt-6-luna'], key],
+  [
+    'catalog missing saved tool',
+    [liveVoiceModelId, 'gpt-6-luna'],
+    'synthetic-replacement-key',
+  ],
+  ['catalog missing saved speech', ['gpt-6-sol'], key],
+] as const)(
+  'cold opens the exact saved Voice pair with %s',
+  async (catalog, ids, replacement) => {
+    const db = openSqliteTestDatabase(':memory:');
+    const store = createSettingsConsentStorage(db.database);
+    jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(db.database);
+    jest.mocked(settingsConsentRepository).mockResolvedValue(store);
+    const items = installSyntheticKeychain();
+    let sequence = 0;
+    const random = jest
+      .spyOn(globalThis.crypto, 'getRandomValues')
+      .mockImplementation(target => {
+        (target as Uint8Array).fill(++sequence);
+        return target;
+      });
+    const fetch = jest
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error('network'));
+    try {
+      const pair = await publishSavedPair(store);
+      fetch.mockResolvedValueOnce({
+        url: 'https://api.openai.com/v1/models',
+        ok: true,
+        json: async () => ({ data: ids.map(id => ({ id })) }),
+      } as Response);
+      await voiceSettingsStore.refreshDisplayModels(
+        new AbortController().signal,
+      );
+      fetch.mockClear();
+      jest.mocked(setGenericPassword).mockClear();
+
+      let reopened = await openVoiceModelSettings();
+      const language = await screen.findByTestId('live-voice-language');
+      const voice = screen.getByTestId('live-voice-voice');
+      expect(language).toHaveProp('accessibilityValue', { text: '한국어' });
+      expect(voice).toHaveProp('accessibilityValue', { text: '노을 · 한국어' });
+      for (const model of [
+        'voice-model-gpt-live-1.1',
+        'voice-tool-model-gpt-6-sol',
+      ]) {
+        expect(screen.getByTestId(model)).toHaveProp(
+          'accessibilityState',
+          expect.objectContaining({ selected: true, disabled: true }),
+        );
+      }
+      if (ids.some(id => id === 'gpt-6-luna'))
+        expect(
+          screen.getByTestId('voice-tool-model-gpt-6-luna'),
+        ).toBeDisabled();
+      const save = screen.getByTestId('voice-settings-save');
+      expect(language).toBeDisabled();
+      expect(voice).toBeDisabled();
+      expect(save).toBeDisabled();
+      await fireEvent.press(language);
+      await fireEvent.press(save);
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+      expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      expect(setGenericPassword).not.toHaveBeenCalled();
+      expect(await store.read('voice-responses')).toMatchObject({
+        identity: {
+          credentialEpoch: pair.credentialEpoch,
+          modelId: pair.backendModel,
+        },
+      });
+      await fireEvent.press(screen.getByTestId('voice-model-refresh'));
+      expect(screen.getByTestId('live-voice-voice')).toBeDisabled();
+      expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
+
+      if (catalog === 'catalog missing saved tool') {
+        fetch.mockResolvedValueOnce({
+          url: 'https://api.openai.com/v1/models',
+          ok: true,
+          json: async () => ({ data: ids.map(id => ({ id })) }),
+        } as Response);
+        await fireEvent.press(screen.getByTestId('voice-model-refresh'));
+        expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+        expect(screen.getByTestId('voice-tool-model-gpt-6-luna')).toBeEnabled();
+        expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
+      }
+
+      if (catalog === 'complete catalog') {
+        await reopened.unmount();
+        // A different protected configuration under the same credential
+        // cannot inherit the device candidate's saved preferences.
+        await writeSettingsVoicePairSelection(db.database, {
+          ...pair,
+          backendModel: 'gpt-6-luna',
+        });
+        const mismatch = await openVoiceModelSettings();
+        expect(
+          await screen.findByTestId('voice-tool-model-gpt-6-luna'),
+        ).toHaveProp(
+          'accessibilityState',
+          expect.objectContaining({ selected: false, disabled: true }),
+        );
+        expect(screen.queryByTestId('live-voice-language')).toBeNull();
+        expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
+        await mismatch.unmount();
+        await writeSettingsVoicePairSelection(db.database, pair);
+        reopened = await openVoiceModelSettings();
+        await screen.findByTestId('live-voice-language');
+      }
+
+      await act(() => voiceSettingsStore.setAccountKey(replacement));
+      expect(screen.queryByTestId('live-voice-language')).toBeNull();
+      expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+      await reopened.unmount();
+      const newOwner = await openVoiceModelSettings();
+      expect(screen.queryByTestId('live-voice-voice')).toBeNull();
+      expect(screen.queryByTestId('voice-model-gpt-live-1.1')).toBeNull();
+      expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+      expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
+      expect(await voiceSettingsStore.consentAccountEpoch()).not.toBe(
+        pair.credentialEpoch,
+      );
+      expect(
+        [...items.keys()].some(service =>
+          service.includes('model-catalog-display'),
+        ),
+      ).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(
+        catalog === 'catalog missing saved tool' ? 2 : 1,
+      );
+      await newOwner.unmount();
+    } finally {
+      fetch.mockRestore();
+      random.mockRestore();
+      db.close();
+    }
+  },
+);
