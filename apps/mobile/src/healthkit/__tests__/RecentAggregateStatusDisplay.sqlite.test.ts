@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { createBoundReadResultWitness } from '../../storage/boundReadResultWitness';
@@ -32,6 +31,7 @@ test.each([
   'recent presentation alone can tolerate an exact aggregate write [%s]',
   async scenario => {
     const fixture = openOpSqliteFileQueue();
+    const { DatabaseSync } = require('node:sqlite');
     const physical = new DatabaseSync(fixture.filename);
     let hasStatus = false;
     const database = guardedNativeDatabase(
