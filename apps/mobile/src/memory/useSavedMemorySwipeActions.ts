@@ -4,12 +4,18 @@ import { watchEncounterNativeAdmission } from '../encounterReview/nativeAdmissio
 import { t } from '../i18n';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import { savedAgentMemoryDeletion } from './savedAgentMemoryDeletion';
 import { isHistoryMemory, type SavedMemory } from './unifiedSavedMemories';
 import type { useSavedMemories } from './useSavedMemories';
 
 type Read = NonNullable<ReturnType<typeof useSavedMemories>['readyRead']>;
 type Protection = NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
-type Target = { read: Read; started?: true; protection?: Protection };
+type Target = {
+  read: Read;
+  row: SavedMemory;
+  started?: true;
+  protection?: Protection;
+};
 
 /** One confirmation per current list read, including while the native alert is open. */
 export function useSavedMemorySwipeActions({
@@ -45,7 +51,7 @@ export function useSavedMemorySwipeActions({
     if (!read?.isCurrent() || owner?.isCurrent() !== true || pending.current)
       return;
     if (!read.rows.includes(row)) return;
-    const target: Target = { read };
+    const target: Target = { read, row };
     pending.current = target;
     const protection = watchEncounterNativeAdmission(
       conversationExecutionNative(),
@@ -87,7 +93,11 @@ export function useSavedMemorySwipeActions({
       if (current(target) && !protection?.signal.aborted)
         setFailure({
           read: target.read,
-          message: t('manualHistory.error.delete'),
+          message: t(
+            isHistoryMemory(target.row)
+              ? 'manualHistory.error.delete'
+              : 'savedMemory.deleteFailed',
+          ),
         });
     } finally {
       release(target);
@@ -95,15 +105,21 @@ export function useSavedMemorySwipeActions({
   }
 
   function requestDelete(row: SavedMemory) {
-    if (!isHistoryMemory(row)) return;
+    const history = isHistoryMemory(row);
+    const deleteAgent = savedAgentMemoryDeletion(row);
+    if (!history && !deleteAgent) return;
     const target = claim(row);
     if (!target) return;
     const cancel = () => {
       if (!target.started) release(target);
     };
     Alert.alert(
-      t('manualHistory.detail.delete'),
-      t('manualHistory.detail.confirmDelete'),
+      t(history ? 'manualHistory.detail.delete' : 'savedMemory.delete'),
+      t(
+        history
+          ? 'manualHistory.detail.confirmDelete'
+          : 'savedMemory.confirmDelete',
+      ),
       [
         {
           text: t('manualHistory.detail.cancelDelete'),
@@ -111,18 +127,24 @@ export function useSavedMemorySwipeActions({
           onPress: cancel,
         },
         {
-          text: t('manualHistory.detail.confirmDeleteAction'),
+          text: history
+            ? t('manualHistory.detail.confirmDeleteAction')
+            : t('ragConversation.history.deleteAction'),
           style: 'destructive',
           onPress: () =>
             perform(target, async protection => {
-              const { openLocalCurrentHistoryDeletion } =
-                require('../manualHistory/localRepository') as typeof import('../manualHistory/localRepository');
-              const repository = await openLocalCurrentHistoryDeletion();
-              if (!(await protection.confirm())) return;
               const canDelete = () =>
                 current(target) && !protection.signal.aborted;
-              if (!(await repository.deleteCurrent(row.record.id, canDelete)))
-                throw new Error('Selected history is no longer current.');
+              if (history) {
+                const { openLocalCurrentHistoryDeletion } =
+                  require('../manualHistory/localRepository') as typeof import('../manualHistory/localRepository');
+                const repository = await openLocalCurrentHistoryDeletion();
+                if (!(await protection.confirm())) return;
+                if (!(await repository.deleteCurrent(row.record.id, canDelete)))
+                  throw new Error('Selected history is no longer current.');
+              } else if (!(await deleteAgent?.(canDelete))) {
+                throw new Error('Selected Memory is no longer current.');
+              }
               if (canDelete()) await refresh();
             }),
         },

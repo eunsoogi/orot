@@ -22,11 +22,14 @@ const transformed = transformSync(readFileSync(filename, 'utf8'), {
 const loaded = { exports: {} };
 const dependencies = {
   '../i18n': () => require('../../i18n'),
+  './savedAgentMemoryDeletion': () => require('../savedAgentMemoryDeletion'),
   './savedMemoryReadDiagnostics': () =>
     require('../savedMemoryReadDiagnostics'),
   '@orot/agent-memory': () => require('@orot/agent-memory'),
   '../storage/agentMemoryStorage': () =>
     require('../../storage/agentMemoryStorage'),
+  '../storage/agentMemoryExactDeletion': () =>
+    require('../../storage/agentMemoryExactDeletion'),
   '../storage/secureDatabase': () => require('../../storage/secureDatabase'),
 };
 runInNewContext(transformed.code, {
@@ -43,6 +46,7 @@ jest.mock('../../providers/diagnostics', () => ({
 }));
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 jest.mock('../../storage/agentMemoryStorage', () => ({
   SqlCipherAgentMemoryStorage: jest.fn(() => ({
