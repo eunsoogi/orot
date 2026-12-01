@@ -133,8 +133,9 @@ export function SavedMemoryDetail({
           }}
           onChanged={id => {
             if (!readyRead.isCurrent()) return;
+            // Changing the selected ID starts its protected read. A refresh
+            // here would queue an obsolete read ahead of the corrected detail.
             setCorrectionTarget({ original: memoryId, id });
-            refresh();
           }}
         />
       )}
