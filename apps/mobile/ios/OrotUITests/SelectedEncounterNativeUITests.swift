@@ -36,6 +36,150 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
     }
 
     @MainActor
+    func testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval() throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["OROT_SELECTED_ENCOUNTER_NATIVE_DIAGNOSTIC"] == "YES",
+            "This diagnostic requires an explicitly selected disposable Simulator.",
+        )
+        let app = XCUIApplication()
+        let token = UUID().uuidString
+        let base = "synthetic-selected-encounter-\(token)"
+        app.launchArguments = [
+            "-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "selected-encounter-native",
+            "-OROT_REVIEW_FIXTURE", token, "-OROT_SELECTED_ENCOUNTER_DETAIL", "YES",
+        ]
+        app.launch()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        UITestConditions.value(UITestConditions.element(app, "selected-encounter-native-setup"), equals: "ready")
+
+        try openDetail(app, source: base + ":9")
+        try tap(app, "encounter-start")
+        try verifyCandidates(app)
+        try checkWidths(app, expected: ["9": [8, 1]])
+        try tap(app, "encounter-deny")
+        try tap(app, "navigation-back")
+
+        try openDetail(app, source: base + ":65")
+        try tap(app, "encounter-start")
+        let progress = UITestConditions.element(app, "encounter-batch-progress")
+        FormUITestConditions.reveal(progress, in: app, scrollID: "navigation-route-scroll", requireHittable: false)
+        UITestConditions.value(progress, equals: "전사 묶음 1개를 처리했어요.")
+        XCTAssertFalse(UITestConditions.element(app, "encounter-save").exists)
+        let report = UITestConditions.element(app, "selected-encounter-native-report")
+        let held = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (try? report.snapshot().label.contains(#""held":true"#)) == true
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [held]), .completed)
+        try control(app, "release", receipt: "release")
+        try verifyCandidates(app)
+        try checkWidths(app, expected: ["9": [8, 1], "65": [8, 8, 8, 8, 8, 8, 8, 8, 1]])
+        let before = try detailReceipt(app, sequence: 1)
+        XCTAssertEqual(try XCTUnwrap(before["records"] as? [[String: Any]]).count, 0)
+        XCTAssertEqual(try XCTUnwrap(before["spans"] as? [[String: Any]]).count, 0)
+        try tap(app, "encounter-save")
+        let status = UITestConditions.element(app, "encounter-status")
+        let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "저장했어요"), object: status)
+        XCTAssertEqual(UITestConditions.wait(for: [saved]), .completed)
+
+        let readback = try detailReceipt(app, sequence: 2)
+        let records = try XCTUnwrap(readback["records"] as? [[String: Any]])
+        XCTAssertEqual(records.count, 2)
+        XCTAssertEqual(Set(records.compactMap { $0["concept"] as? String }), ["encounter_medication_statement", "encounter_plan"])
+        for row in records {
+            XCTAssertEqual(row["status"] as? String, "reviewed")
+            XCTAssertTrue((row["sources"] as? [String])?.contains(base + ":65") == true)
+        }
+        let quote = "합성약을 논의하고 추적 방문을 계획해요."
+        let spans = try XCTUnwrap(readback["spans"] as? [[String: Any]])
+        XCTAssertEqual(spans.count, 4)
+        var locators: [String: Int] = [:]
+        for span in spans {
+            XCTAssertEqual(span["segment"] as? String, base + ":65:segment:64:r2")
+            XCTAssertEqual(span["text"] as? String, quote)
+            let locator = try XCTUnwrap(span["locator"] as? [String: Any])
+            let kind = try XCTUnwrap(locator["kind"] as? String)
+            locators[kind, default: 0] += 1
+            if kind == "text_range" {
+                XCTAssertEqual(locator["startOffset"] as? Int, 0)
+                XCTAssertEqual(locator["endOffset"] as? Int, quote.utf16.count)
+            } else {
+                XCTAssertEqual(kind, "audio_time_range")
+                XCTAssertEqual(locator["startMs"] as? Int, 2560)
+                XCTAssertEqual(locator["endMs"] as? Int, 2600)
+            }
+        }
+        XCTAssertEqual(locators, ["text_range": 2, "audio_time_range": 2])
+        try tap(app, "navigation-back")
+        try openDetail(app, source: base + ":65")
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "encounter-start")))
+        try checkWidths(app, expected: ["9": [8, 1], "65": [8, 8, 8, 8, 8, 8, 8, 8, 1]])
+    }
+
+    @MainActor
+    private func openDetail(_ app: XCUIApplication, source: String) throws {
+        let row = app.buttons.matching(identifier: "recording-details-\(source)").firstMatch
+        FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
+        XCTAssertTrue(row.isHittable)
+        row.tap()
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "encounter-review-panel")))
+    }
+
+    @MainActor
+    private func verifyCandidates(_ app: XCUIApplication) throws {
+        for (index, expected) in ["합성약", "추적 방문"].enumerated() {
+            let id = "encounter-text-candidate-\(index)"
+            let field = FormUITestConditions.multilineInput(app, identifier: id)
+            FormUITestConditions.reveal(field, in: app, scrollID: "navigation-route-scroll", requireHittable: false)
+            XCTAssertEqual(field.value as? String, expected)
+        }
+        let evidence = UITestConditions.element(app, "encounter-evidence-candidate-0-0")
+        FormUITestConditions.reveal(evidence, in: app, scrollID: "navigation-route-scroll", requireHittable: false)
+        XCTAssertTrue(evidence.staticTexts["합성약을 논의하고 추적 방문을 계획해요."].exists)
+    }
+
+    @MainActor
+    private func checkWidths(_ app: XCUIApplication, expected: [String: [Int]]) throws {
+        let target = UITestConditions.element(app, "selected-encounter-native-report")
+        let count = expected.values.reduce(0) { $0 + $1.count }
+        var observed: [String: Any] = [:]
+        let current = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let snapshot = try? target.snapshot(),
+                  let report = try? JSONSerialization.jsonObject(with: Data(snapshot.label.utf8)) as? [String: Any]
+            else { return false }
+            observed = report
+            return (report["unexpected"] as? Int ?? 0) > 0
+                || (report["widths"] as? [String: [Int]] == expected && report["completed"] as? Int == count)
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [current]), .completed)
+        XCTAssertEqual(observed["widths"] as? [String: [Int]], expected)
+        XCTAssertEqual(observed["starts"] as? Int, count)
+        XCTAssertEqual(observed["completed"] as? Int, count)
+        XCTAssertEqual(observed["unexpected"] as? Int, 0)
+        let data = try JSONSerialization.data(withJSONObject: observed, options: [.sortedKeys])
+        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+        attachment.name = "selected-encounter-detail-dispatch-\(count)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    private func detailReceipt(_ app: XCUIApplication, sequence: Int) throws -> [String: Any] {
+        try tap(app, "selected-encounter-detail-read")
+        let target = UITestConditions.element(app, "selected-encounter-detail-receipt")
+        let prefix = "\(sequence):"
+        let current = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (try? target.snapshot().label.hasPrefix(prefix)) == true
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [current]), .completed)
+        let raw = try Data(target.snapshot().label.dropFirst(prefix.count).utf8)
+        let attachment = XCTAttachment(data: raw, uniformTypeIdentifier: "public.json")
+        attachment.name = "selected-encounter-detail-receipt-\(sequence)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: raw) as? [String: Any])
+    }
+
+    @MainActor
     private func tap(_ app: XCUIApplication, _ id: String) throws {
         let element = UITestConditions.element(app, id)
         let actionable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

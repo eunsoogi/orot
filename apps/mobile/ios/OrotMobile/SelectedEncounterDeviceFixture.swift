@@ -12,6 +12,7 @@
         private static var held: CheckedContinuation<Void, Never>?
         private static var initialized = false
         private static var holdNext = false
+        private static var heldDetailProgress = false
         private static var revokeOnArm = false
         private static var revoked = false
         private static var armCalls = 0
@@ -25,6 +26,13 @@
                   UUID(uuidString: token) != nil
             else { return nil }
             return "synthetic-selected-encounter-\(token)"
+        }
+
+        static func accepts(_ value: Data, source: String) -> Bool {
+            if SelectedEncounterDetailResponse.enabled {
+                return [9, 65].contains { value == Data("\(source):\($0)".utf8) }
+            }
+            return value == Data(source.utf8)
         }
 
         private static func keychainQuery(service: String, account: String) -> [String: Any] {
@@ -94,6 +102,16 @@
             return ChatGPTOAuthClient(session: URLSession(configuration: configuration), credentialStore: store)
         }
 
+        static func holdForDetailProgress(_ claim: SelectedEncounterPageClaim) async {
+            guard SelectedEncounterDetailResponse.enabled, let source,
+                  claim.source == Data("\(source):65".utf8), !heldDetailProgress, held == nil,
+                  SelectedEncounterDetailResponse.shared.report()["65"] == [8]
+            else { return }
+            // Pause before issuance so observing the first completed page does not spend the next permit.
+            heldDetailProgress = true
+            await withCheckedContinuation { held = $0 }
+        }
+
         static func observePrepared() async {
             guard source != nil else { return }
             prepared += 1
@@ -136,7 +154,9 @@
         }
 
         static func observeCompletion(_ terminal: String?) {
-            if source != nil, terminal == "fixture-terminal" {
+            if source != nil, let terminal,
+               terminal == "fixture-terminal" || SelectedEncounterDetailResponse.enabled
+            {
                 completed += 1
             }
         }
@@ -157,7 +177,8 @@
             let counts = SelectedEncounterFixtureURLProtocol.counts
             return ["prepared": prepared, "held": held != nil, "starts": counts.starts,
                     "unexpected": counts.unexpected, "armCalls": armCalls,
-                    "armed": armed, "retired": retired, "revoked": revoked, "completed": completed]
+                    "armed": armed, "retired": retired, "revoked": revoked, "completed": completed,
+                    "widths": SelectedEncounterDetailResponse.shared.report()]
         }
     }
 
@@ -203,13 +224,20 @@
                 client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
                 return
             }
+            let text = SelectedEncounterDetailResponse.enabled
+                ? SelectedEncounterDetailResponse.shared.terminalText(for: request)
+                : "fixture-terminal"
+            let event: [String: Any] = ["type": "response.completed",
+                                        "response": ["status": "completed", "output_text": text ?? ""]]
+            guard text != nil, let data = try? JSONSerialization.data(withJSONObject: event) else {
+                Self.counter.record(valid: false)
+                client?.urlProtocol(self, didFailWithError: URLError(.cannotParseResponse))
+                return
+            }
             Self.counter.record(valid: true)
-            // A syntactically valid native terminal reaches JS but is not a
-            // candidate envelope, so the stock extractor never starts page two.
             let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
                                            headerFields: ["Content-Type": "text/event-stream"])!
-            let event = #"{"type":"response.completed","response":{"status":"completed","output_text":"fixture-terminal"}}"#
-            let body = Data("event: response.completed\ndata: \(event)\n\n".utf8)
+            let body = Data("event: response.completed\ndata: \(String(decoding: data, as: UTF8.self))\n\n".utf8)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)

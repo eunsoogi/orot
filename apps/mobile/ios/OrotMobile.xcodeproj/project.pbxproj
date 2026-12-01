@@ -298,6 +298,7 @@
 		0E83A54F7C834AD6BEEF5509 /* CanonicalEncounterPageIssuer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5519 /* CanonicalEncounterPageIssuer.swift */; };
 		0E83A54F7C834AD6BEEF550A /* SelectedEncounterPageWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551A /* SelectedEncounterPageWire.swift */; };
 		0E83A54F7C834AD6BEEF550C /* SelectedEncounterDeviceFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551C /* SelectedEncounterDeviceFixture.swift */; };
+		0E83A54F7C834AD6BEEF550E /* SelectedEncounterDetailResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551E /* SelectedEncounterDetailResponse.swift */; };
 		0E83A54F7C834AD6BEEF550B /* SelectedEncounterSettingsWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551B /* SelectedEncounterSettingsWitness.swift */; };
 		0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */; };
 		0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */; };
@@ -827,6 +828,7 @@
 		0E83A54F7C834AD6BEEF5519 /* CanonicalEncounterPageIssuer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CanonicalEncounterPageIssuer.swift; path = OrotMobile/CanonicalEncounterPageIssuer.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF551A /* SelectedEncounterPageWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterPageWire.swift; path = OrotMobile/SelectedEncounterPageWire.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF551C /* SelectedEncounterDeviceFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterDeviceFixture.swift; path = OrotMobile/SelectedEncounterDeviceFixture.swift; sourceTree = "<group>"; };
+		0E83A54F7C834AD6BEEF551E /* SelectedEncounterDetailResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterDetailResponse.swift; path = OrotMobile/SelectedEncounterDetailResponse.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF551B /* SelectedEncounterSettingsWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterSettingsWitness.swift; path = OrotMobile/SelectedEncounterSettingsWitness.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReactNativeDelegate.swift; path = OrotMobile/ReactNativeDelegate.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = CanonicalDatabaseFactory.mm; path = OrotMobile/CanonicalDatabaseFactory.mm; sourceTree = "<group>"; };
@@ -1097,6 +1099,7 @@
 				0E83A54F7C834AD6BEEF5519 /* CanonicalEncounterPageIssuer.swift */,
 				0E83A54F7C834AD6BEEF551A /* SelectedEncounterPageWire.swift */,
 				0E83A54F7C834AD6BEEF551C /* SelectedEncounterDeviceFixture.swift */,
+				0E83A54F7C834AD6BEEF551E /* SelectedEncounterDetailResponse.swift */,
 				0E83A54F7C834AD6BEEF551B /* SelectedEncounterSettingsWitness.swift */,
 				0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */,
 				0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */,
@@ -1973,6 +1976,7 @@
 				0E83A54F7C834AD6BEEF5509 /* CanonicalEncounterPageIssuer.swift in Sources */,
 				0E83A54F7C834AD6BEEF550A /* SelectedEncounterPageWire.swift in Sources */,
 				0E83A54F7C834AD6BEEF550C /* SelectedEncounterDeviceFixture.swift in Sources */,
+				0E83A54F7C834AD6BEEF550E /* SelectedEncounterDetailResponse.swift in Sources */,
 				0E83A54F7C834AD6BEEF550B /* SelectedEncounterSettingsWitness.swift in Sources */,
 				0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */,
 				0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */,

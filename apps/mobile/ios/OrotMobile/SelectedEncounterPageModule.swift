@@ -64,7 +64,7 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         let owner = SelectedEncounterPageSession(
             issue: {
                 #if OROT_TESTS && targetEnvironment(simulator)
-                    if let fixtureSource, $0.source != Data(fixtureSource.utf8) {
+                    if let fixtureSource, !SelectedEncounterDeviceFixture.accepts($0.source, source: fixtureSource) {
                         return nil
                     }
                 #endif
@@ -113,6 +113,9 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
             return
         }
         Task { @MainActor in
+            #if OROT_TESTS && targetEnvironment(simulator)
+                await SelectedEncounterDeviceFixture.holdForDetailProgress(claim)
+            #endif
             let token = await currentSession()?.prepare(claim)
             #if OROT_TESTS && targetEnvironment(simulator)
                 if token != nil {

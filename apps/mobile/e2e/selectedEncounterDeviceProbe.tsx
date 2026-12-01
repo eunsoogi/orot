@@ -10,6 +10,10 @@ import { AppButton } from '../src/layout/AppButton';
 import { AppText } from '../src/layout/AppText';
 import { providerSelectionStore } from '../src/providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../src/storage/secureDatabase';
+import {
+  seedSelectedEncounterDetails,
+  SelectedEncounterDetailFixture,
+} from './selectedEncounterDetailFixture';
 
 const fixture = NativeModules.OrotSelectedEncounterPageOwner as {
   selectedEncounterFixture(action: string): Promise<unknown>;
@@ -22,12 +26,36 @@ const accountFixture = NativeModules.OpenAIProviderModule as {
   restoreSyntheticAccountForSignIn(): Promise<void>;
 };
 
-async function provision(sourceId: string) {
+async function provision(sourceId: string, detail: boolean) {
   if ((await fixture.selectedEncounterFixture('seed')) !== true)
     throw new Error('Fixture requires an empty Simulator installation.');
   const repository = await openLocalStorage();
   if (!(await fixture.hasSelectedEncounterPageIssuer()))
     throw new Error('Canonical issuer unavailable after normal startup.');
+  if (detail) await seedSelectedEncounterDetails(repository, sourceId);
+  else await seedDispatchProbe(repository, sourceId);
+  const { issuedClientID } =
+    await accountFixture.prepareSyntheticFixture('completed');
+  await accountFixture.restoreSyntheticAccountForSignIn();
+  const modelId = 'gpt-synthetic';
+  const providerId = `chatgpt-plan:${issuedClientID}:${modelId}`;
+  const recipient = settingsConsentRecipient(providerId);
+  if (!recipient) throw new Error('Synthetic recipient unavailable.');
+  await saveModelSettingsConsent({
+    slot: 'conversation',
+    selection: { providerId, modelId },
+    remote: true,
+    recipient,
+    store: providerSelectionStore,
+    signal: new AbortController().signal,
+    isCurrent: () => true,
+  });
+}
+
+async function seedDispatchProbe(
+  repository: Awaited<ReturnType<typeof openLocalStorage>>,
+  sourceId: string,
+) {
   const time = new Date().toISOString();
   await seedSyntheticEncounter(repository, sourceId, time);
   await repository.transcripts.append(
@@ -55,24 +83,7 @@ async function provision(sourceId: string) {
       };
     }),
   );
-  const { issuedClientID } =
-    await accountFixture.prepareSyntheticFixture('completed');
-  await accountFixture.restoreSyntheticAccountForSignIn();
-  const modelId = 'gpt-synthetic';
-  const providerId = `chatgpt-plan:${issuedClientID}:${modelId}`;
-  const recipient = settingsConsentRecipient(providerId);
-  if (!recipient) throw new Error('Synthetic recipient unavailable.');
-  await saveModelSettingsConsent({
-    slot: 'conversation',
-    selection: { providerId, modelId },
-    remote: true,
-    recipient,
-    store: providerSelectionStore,
-    signal: new AbortController().signal,
-    isCurrent: () => true,
-  });
 }
-
 const noInteraction = () => {};
 
 /** The probe supplies only fixture data, persistence and observation. The
@@ -84,6 +95,9 @@ export function SelectedEncounterDeviceProbe() {
     {};
   const token = String(settings.OROT_REVIEW_FIXTURE ?? '');
   const sourceId = 'synthetic-selected-encounter-' + token;
+  const detail =
+    settings.OROT_SELECTED_ENCOUNTER_DETAIL === 'YES' ||
+    settings.OROT_SELECTED_ENCOUNTER_DETAIL === true;
   const [ready, setReady] = useState(false);
   const [setup, setSetup] = useState('loading');
   const [report, setReport] = useState('');
@@ -94,13 +108,13 @@ export function SelectedEncounterDeviceProbe() {
       setSetup('invalid-fixture');
       return;
     }
-    provision(sourceId)
+    provision(sourceId, detail)
       .then(() => {
         setReady(true);
         setSetup('ready');
       })
       .catch(() => setSetup('fixture-setup-failed'));
-  }, [sourceId, token]);
+  }, [sourceId, token, detail]);
 
   // Count-only polling starts after setup and stays on the opt-in probe.
   useEffect(() => {
@@ -137,7 +151,12 @@ export function SelectedEncounterDeviceProbe() {
         <AppText testID="selected-encounter-native-setup">{setup}</AppText>
         <AppText testID="selected-encounter-native-report">{report}</AppText>
         <AppText testID="selected-encounter-native-control">{control}</AppText>
-        {ready ? (
+        {ready && detail ? (
+          <SelectedEncounterDetailFixture
+            base={sourceId}
+            release={() => command('release')}
+          />
+        ) : ready ? (
           <View>
             <AppButton
               title="Hold"
