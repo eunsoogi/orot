@@ -59,8 +59,10 @@ final class DailyReminderSystemCenterTests: XCTestCase {
         guard settings.authorizationStatus == .authorized else { return }
 
         let time = Calendar.current.dateComponents([.hour, .minute], from: Date().addingTimeInterval(5 * 60))
+        let hour = try XCTUnwrap(time.hour)
+        let minute = try XCTUnwrap(time.minute)
         let preference = try XCTUnwrap(DailyReminderPreference([
-            "enabled": true, "hour": try XCTUnwrap(time.hour), "minute": try XCTUnwrap(time.minute),
+            "enabled": true, "hour": hour, "minute": minute,
         ]))
         let daily = preference.request()
         let repeating = try XCTUnwrap(daily.trigger as? UNCalendarNotificationTrigger)
