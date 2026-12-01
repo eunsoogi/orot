@@ -16,7 +16,9 @@ export function createAppearanceStore(open: () => Promise<SqlDatabase>) {
     return database;
   };
   return {
-    async load(): Promise<AssistantAppearance | null> {
+    async load(
+      onConfigured?: (owner: SqlDatabase) => void,
+    ): Promise<AssistantAppearance | null> {
       const database = await prepare();
       const result = await database.execute(
         'SELECT value FROM assistant_appearance WHERE singleton = 1',
@@ -25,7 +27,9 @@ export function createAppearanceStore(open: () => Promise<SqlDatabase>) {
       const value = result.rows[0]?.value;
       if (typeof value !== 'string')
         throw new Error('Invalid appearance storage');
-      return parseAppearance(value);
+      const appearance = parseAppearance(value);
+      if (appearance) onConfigured?.(database);
+      return appearance;
     },
     async save(appearance: AssistantAppearance): Promise<AssistantAppearance> {
       if (!isAvatarId(appearance.avatar)) throw new Error('avatar');

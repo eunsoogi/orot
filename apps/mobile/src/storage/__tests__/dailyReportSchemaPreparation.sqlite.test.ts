@@ -145,14 +145,26 @@ test('a newly opened Overview does not retire the chart when today and tomorrow 
   }
 });
 
-test.each(['concurrent head', 'cancelled'] as const)(
-  'the no-head probe never publishes an obsolete absence (%s)',
+test.each([
+  'concurrent head',
+  'tombstone removed',
+  'tombstone replaced',
+  'cancelled',
+] as const)(
+  'the Overview probe discards its head state when the admission ends (%s)',
   async mode => {
     const sqlite = openSqliteTestDatabase(':memory:');
     const controller = new AbortController();
     try {
       await runMigrations(sqlite.database);
+      if (mode !== 'concurrent head') {
+        await sqlite.database.execute(
+          'INSERT INTO daily_report_heads(identity_key, active_run_id, revision, deleted) VALUES (?, NULL, 1, 1)',
+          [today.key],
+        );
+      }
       let interleaved = false;
+      let fullLookup = false;
       let mutation: ReturnType<SqlDatabase['execute']> | undefined;
       const owner: SqlDatabase = guardedNativeDatabase({
         execute: sqlite.database.execute,
@@ -161,18 +173,26 @@ test.each(['concurrent head', 'cancelled'] as const)(
             operation({
               ...tx,
               async execute(sql, parameters) {
+                if (sql.includes('LEFT JOIN symptom_summary_runs'))
+                  fullLookup = true;
                 const result = await tx.execute(sql, parameters);
                 if (
-                  sql.startsWith('SELECT 1 FROM daily_report_heads') &&
+                  sql.startsWith('SELECT deleted FROM daily_report_heads') &&
                   !interleaved
                 ) {
                   interleaved = true;
                   if (mode === 'cancelled') controller.abort();
-                  else
-                    mutation = owner.execute(
-                      'INSERT INTO daily_report_heads(identity_key, active_run_id, revision, deleted) VALUES (?, NULL, 1, 1)',
-                      [today.key],
-                    );
+                  else {
+                    const statements = {
+                      'concurrent head':
+                        'INSERT INTO daily_report_heads(identity_key, active_run_id, revision, deleted) VALUES (?, NULL, 1, 1)',
+                      'tombstone removed':
+                        'DELETE FROM daily_report_heads WHERE identity_key = ?',
+                      'tombstone replaced':
+                        "UPDATE daily_report_heads SET active_run_id = 'replacement', deleted = 0, revision = 2 WHERE identity_key = ?",
+                    };
+                    mutation = owner.execute(statements[mode], [today.key]);
+                  }
                 }
                 return result;
               },
@@ -188,7 +208,17 @@ test.each(['concurrent head', 'cancelled'] as const)(
       );
       await mutation;
       expect(interleaved).toBe(true);
-      expect(result.status).toBe(mode === 'cancelled' ? 'error' : 'deleted');
+      expect(fullLookup).toBe(mode !== 'cancelled');
+      expect(result.status).toBe(
+        {
+          'concurrent head': 'deleted',
+          'tombstone removed': 'missing',
+          // The complete saved-head lookup, not the just-observed tombstone,
+          // applies the existing rule for a replacement without a usable body.
+          'tombstone replaced': 'deleted',
+          cancelled: 'error',
+        }[mode],
+      );
     } finally {
       sqlite.close();
     }

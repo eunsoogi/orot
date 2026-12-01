@@ -31,7 +31,13 @@ test('keeps the same answer mounted when the streamed draft becomes the validate
       }}
     />,
   );
-  expect(frameClock).toHaveBeenCalledTimes(1);
+  expect(frameClock).toHaveBeenCalledTimes(2);
+  expect(
+    frameClock.mock.calls.filter(([, delay]) => delay === 16),
+  ).toHaveLength(1);
+  expect(
+    frameClock.mock.calls.filter(([, delay]) => delay === 60_000),
+  ).toHaveLength(1);
   expect(view.queryByTestId('ai-response-fragment')).toBeNull();
   await view.rerender(
     <ConversationHistory
@@ -48,7 +54,13 @@ test('keeps the same answer mounted when the streamed draft becomes the validate
       pendingMessage={null}
     />,
   );
-  expect(frameClock).toHaveBeenCalledTimes(1);
+  expect(frameClock).toHaveBeenCalledTimes(2);
+  expect(
+    frameClock.mock.calls.filter(([, delay]) => delay === 16),
+  ).toHaveLength(1);
+  expect(
+    frameClock.mock.calls.filter(([, delay]) => delay === 60_000),
+  ).toHaveLength(1);
   expect(view.queryByTestId('ai-response-fragment')).toBeNull();
   await view.unmount();
   frameClock.mockRestore();

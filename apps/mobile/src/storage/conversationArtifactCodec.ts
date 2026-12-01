@@ -1,11 +1,11 @@
+import { sanitizeConversationDisplayMetadata } from './archivedConversationPresentationMetadata';
 import {
   overviewStepLocator,
   validOverviewStepSource,
 } from '../aiFeatures/integration/overviewStepRetainedEvidence';
-import { validPossibilityOriginalArtifact } from '../conversationTools/possibilityOriginalReceipt';
+import { validOverviewPossibilityOriginalArtifact } from '../conversationTools/overviewPossibilityOriginal';
 import { recoverArchiveLayout } from './conversationArchiveA2UI';
 import { validHistoricalDialogueParents } from './conversationHistoricalDialogue';
-import { parseConversationMessageDelivery } from '../ragConversation/conversationMessageDelivery';
 import { validConversationReportTarget } from './conversationReportTarget';
 import { validConversationPhotoArtifactSource } from './conversationPhotoArtifactValidation';
 import { isRecordKind } from '@orot/storage';
@@ -84,7 +84,7 @@ export function decodeConversationArtifact(
         ))
     )
       return null;
-    if (!validPossibilityOriginalArtifact(value)) return null;
+    if (!validOverviewPossibilityOriginalArtifact(value)) return null;
     if (!validConversationArtifactInput(value)) return null;
     for (const source of value.sources) {
       if (!object(source) || !object(source.reference)) return null;
@@ -237,12 +237,9 @@ export function decodeConversationArtifact(
     )
       return null;
     if (value.proactiveMemory !== true) delete value.proactiveMemory;
+    sanitizeConversationDisplayMetadata(value);
     // A damaged optional presentation never makes an accepted answer unreadable.
     if (!recoverArchiveLayout(value)) delete value.archivedA2UILayout;
-    // Bad optional receipts must not make a valid answer impossible to save.
-    const delivery = parseConversationMessageDelivery(value.delivery);
-    delete value.delivery;
-    if (delivery) value.delivery = delivery;
     return value as unknown as ConversationArtifact;
   } catch {
     return null;

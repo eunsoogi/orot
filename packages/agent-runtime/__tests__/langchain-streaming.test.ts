@@ -8,6 +8,7 @@ import type {
 } from '@orot/model-runtime';
 import { NativeChatModelError } from '../src/langchain/chatModel';
 import { NativeStreamingChatModel } from '../src/langchain/streaming';
+import { invokeProductionRequest } from '../src/langchain/production';
 
 function response(text: string, usage?: LanguageModelResponse['usage']): LanguageModelResponse {
   return { text, toolCalls: [], finishReason: 'complete', ...(usage ? { usage } : {}) };
@@ -105,22 +106,32 @@ describe('native chat streaming', () => {
     expect(callbacks.handleLLMError).not.toHaveBeenCalled();
   });
 
-  it('buffers revised snapshots and reconciles the terminal response before emitting a chunk', async () => {
-    const { provider, generate, stream } = fixture([
-      event({ type: 'text_delta', text: 'draft' }),
-      event({ type: 'text_snapshot', text: 'final' }),
-      event({ type: 'completed', response: response('final answer') }),
-    ]);
-
-    const chunks = await collect(
-      await new NativeStreamingChatModel(provider, 'buffered').stream('Question'),
-    );
-
-    expect(chunks).toHaveLength(1);
-    expect(aggregate(chunks).content).toBe('final answer');
-    expect(stream).toHaveBeenCalledTimes(1);
-    expect(generate).not.toHaveBeenCalled();
-  });
+  it.each(['chatgpt-plan', 'openai-api', 'apple-intelligence'])(
+    'uses only the terminal answer on the common production path (%s)',
+    async (id) => {
+      const preview = jest.fn();
+      const display = jest.fn();
+      const { provider, generate, stream } = fixture([
+        event({ type: 'text_delta', text: 'Different preview' }),
+        event({ type: 'text_snapshot', text: 'Revised preview' }),
+        event({ type: 'completed', response: response('Final answer') }),
+      ]);
+      const final = await invokeProductionRequest(
+        { ...provider, id },
+        { messages: [{ role: 'user', content: 'Question' }] },
+        undefined,
+        true,
+        display,
+        undefined,
+        preview,
+      );
+      expect(preview).toHaveBeenCalledWith({ type: 'text_delta', text: 'Different preview' });
+      expect(display.mock.calls).toEqual([['Final answer']]);
+      expect(final.text).toBe('Final answer');
+      expect(generate).not.toHaveBeenCalled();
+      expect(stream).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('does not invent a delta when an append-only provider contradicts its terminal text', async () => {
     const { provider } = fixture([

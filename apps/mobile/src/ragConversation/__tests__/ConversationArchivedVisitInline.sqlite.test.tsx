@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createNextVisitQuestionsTheme } from '../../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
@@ -95,7 +96,9 @@ test.each(['valid', 'locked', 'replaced'] as const)(
         isActive: async () => true,
       });
       const open = jest.mocked(openSavedGeneratedReportReferences);
-      open.mockClear().mockResolvedValue(f.storage);
+      open
+        .mockClear()
+        .mockResolvedValue(withUnownedBookmarkCatalogFixture(f.storage));
       const recover = jest.fn(async () => {
         throw new Error('No regen or full restore');
       });

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { HealthKitImportScreen } from '../../healthkit/unifiedImport/HealthKitImportScreen';
 import { unifiedHealthImportCopy } from '../../healthkit/unifiedImport/copy';
 import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
@@ -65,10 +65,14 @@ test('health settings only lends its full measured panel, without moving save or
         onToggle={onToggle}
         saving={false}
         selected={new Set(['sleep'])}
+        testScrollContent={<View testID="synthetic-health-overflow" />}
       />,
     ),
   );
   const scroll = screen.getByTestId('health-data-scroll');
+  expect(scroll).toContainElement(
+    screen.getByTestId('synthetic-health-overflow'),
+  );
   const measure = async (width: number) => {
     const lane = screen.queryByTestId('health-data-scroll-lane');
     if (lane) {

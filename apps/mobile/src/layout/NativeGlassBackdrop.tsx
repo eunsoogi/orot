@@ -7,7 +7,11 @@ import {
 } from 'react-native';
 import { appColors } from './appColors';
 
-type GlassProps = ViewProps & { readonly rectangularMaterial?: boolean };
+type GlassProps = ViewProps & {
+  readonly rectangularMaterial?: boolean;
+  /** Bottom taper of an otherwise fully covered rectangular header. */
+  readonly taperedMaterialHeight?: number;
+};
 
 const NativeGlass =
   Platform.OS === 'ios'
@@ -18,11 +22,13 @@ const NativeGlass =
 export function NativeGlassBackdrop({
   testID,
   rectangularMaterial,
+  taperedMaterialHeight,
 }: GlassProps = {}) {
   return NativeGlass ? (
     <NativeGlass
       testID={testID}
       rectangularMaterial={rectangularMaterial}
+      taperedMaterialHeight={taperedMaterialHeight}
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
     />

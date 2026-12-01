@@ -1,5 +1,98 @@
 import XCTest
 
+/// Exercises the real native row, confirmation and source removal with a synthetic original.
+@MainActor
+enum ManualHistorySwipeUITestSupport {
+    static func verify() throws {
+        verifyHistorySettlement()
+        let app = XCUIApplication()
+        ManualHistoryUITestSupport.launch(app, seed: "known")
+        defer { app.terminate() }
+        try ManualHistoryUITestSupport.openMemory(app)
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "saved-memory-entry-manual-history:"),
+        ).firstMatch
+        XCTAssertTrue(UITestConditions.exists(row), app.debugDescription)
+        FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
+        XCTAssertTrue(row.isHittable)
+        let table = app.tables.containing(.button, identifier: row.identifier).firstMatch
+        XCTAssertTrue(table.exists && table.frame.insetBy(dx: -1, dy: -1).contains(row.frame), app.debugDescription)
+        let initialRowTop = row.frame.minY
+        // The detail screen has its own Remove button with the same spoken name.
+        let delete = app.buttons.matching(NSPredicate(
+            format: "label == %@ AND identifier != %@", "기록 삭제", "manual-history-delete",
+        )).firstMatch
+        let verifyList = {
+            XCTAssertTrue(UITestConditions.element(app, "saved-memory-browser").exists, app.debugDescription)
+            XCTAssertFalse(UITestConditions.element(app, "saved-memory-detail").exists, app.debugDescription)
+            XCTAssertTrue(row.exists, app.debugDescription)
+            XCTAssertEqual(row.frame.minY, initialRowTop, accuracy: 1, "A horizontal swipe must keep the row at its original vertical position.")
+        }
+        revealAndReverse(row, action: delete, in: app, afterDrag: verifyList)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        drag(row, from: 0.95, to: 0.05)
+        verifyList()
+        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
+        XCTAssertTrue(row.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        delete.tap()
+        let confirmation = app.alerts["기록 삭제"]
+        XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
+        XCTAssertTrue(row.exists)
+        confirmation.buttons["취소"].tap()
+        XCTAssertTrue(UITestConditions.exists(row))
+        drag(row, from: 0.9, to: 0.55)
+        verifyList()
+        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
+        delete.tap()
+        XCTAssertTrue(UITestConditions.exists(confirmation))
+        confirmation.buttons["기록과 수정 이력 삭제"].tap()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
+        XCTAssertEqual(UITestConditions.wait(for: [removed]), .completed)
+    }
+
+    private static func verifyHistorySettlement() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-OROT_TEST_SCENARIO", "conversation-visual", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "rag-conversation-screen")))
+        let input = UITestConditions.element(app, "rag-conversation-input")
+        input.tap()
+        input.typeText("Synthetic swipe comparison")
+        app.buttons["rag-conversation-send"].tap()
+        // The compact composer owns History; its action also dismisses the keyboard.
+        let history = app.buttons["conversation-composer-history"]
+        XCTAssertTrue(UITestConditions.exists(history) && history.isHittable, app.debugDescription)
+        history.tap()
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "conversation-history-session-"),
+        ).firstMatch
+        XCTAssertTrue(UITestConditions.exists(row) && row.isHittable, app.debugDescription)
+        revealAndReverse(row, action: app.buttons["삭제"].firstMatch, in: app)
+    }
+
+    /// These are separate touches; continuous in-drag reversal still requires native evidence.
+    private static func revealAndReverse(
+        _ row: XCUIElement, action: XCUIElement, in app: XCUIApplication, afterDrag: () -> Void = {},
+    ) {
+        drag(row, from: 0.9, to: 0.55)
+        afterDrag()
+        XCTAssertTrue(UITestConditions.exists(action) && action.isHittable, app.debugDescription)
+        XCTAssertTrue(row.exists)
+        drag(row, from: 0.3, to: 0.8)
+        afterDrag()
+        XCTAssertFalse(action.isHittable)
+        XCTAssertTrue(row.exists)
+    }
+
+    private static func drag(_ row: XCUIElement, from: CGFloat, to: CGFloat) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)),
+                   withVelocity: XCUIGestureVelocity(rawValue: 80), thenHoldForDuration: 0.5)
+    }
+}
+
 /// Shares the manual-history launch configuration across persistence and sheet journeys.
 enum ManualHistoryUITestSupport {
     @MainActor

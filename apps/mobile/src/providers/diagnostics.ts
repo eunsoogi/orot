@@ -141,6 +141,7 @@ export function reportWorkflowOutcome(
     case 'authentication_required':
     case 'credential_unavailable':
     case 'internal_error':
+    case 'malformed_response':
     case 'invalid_provider':
     case 'invalid_request':
     case 'provider_unavailable':

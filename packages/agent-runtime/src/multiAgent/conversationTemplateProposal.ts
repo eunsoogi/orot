@@ -22,7 +22,7 @@ const guidance =
   'Choose ordinary for uncertainty, urgent or safety questions, histories, saved results, explanation, discussion, proofreading, negation, hypotheticals, quotations, multiple separate requested deliverables, or when the user requests no special report. A proposal grants no access or consent. Do not make a clinical claim or select a target, date, record, or provider. Call the supplied function with exactly one intent.';
 
 const visitFollowupGuidance =
-  ' The active conversation just completed a Visit Questions template. If the current user asks to turn a follow-up topic into a new question for that visit, choose visit-questions-followup even if they omit the appointment. For a request explicitly about a different appointment or asking for the next eligible appointment, use visit-questions instead. This is only a presentation hint. A plain question asking for an answer, an explicitly unrelated request, or a request to see a saved result remains ordinary.';
+  ' The active conversation has a current Visit Questions template. If the current user asks to add or refine a question for that visit, choose visit-questions-followup even if they omit the appointment. For a request explicitly about a different appointment or asking for the next eligible appointment, use visit-questions instead. This is only a presentation hint. A plain question asking for an answer, an unrelated rewrite of ordinary chat, or a request to see a saved result remains ordinary.';
 
 function parse(
   response: LanguageModelResponse,

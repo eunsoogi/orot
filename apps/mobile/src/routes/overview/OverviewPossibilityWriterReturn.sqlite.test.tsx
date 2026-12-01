@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
@@ -114,6 +115,135 @@ test.each([
       cold.dispose();
       AppState.currentState = previous;
       fixture.close();
+    }
+  },
+);
+
+test.each(['once', 'consecutive', 'lock', 'unconfirmed', 'deleted'] as const)(
+  'cold Possibility reproof after a same-owner write: %s',
+  async mode => {
+    const f = await healthContextFixture();
+    const previous = AppState.currentState;
+    AppState.currentState = 'active';
+    const protection = installProtection();
+    const { newStore, Screen, database } = await openFixture(f);
+    const { send, generate } = stockSender(f);
+    const prior = newStore();
+    const cold = newStore();
+    let unmount: (() => Promise<void>) | undefined;
+    let enter!: () => void;
+    let release!: (value: boolean) => void;
+    const entered = new Promise<void>(resolve => {
+      enter = resolve;
+    });
+    const held = new Promise<boolean>(resolve => {
+      release = resolve;
+    });
+    let enterRetry!: () => void;
+    let releaseRetry!: (value: boolean) => void;
+    const enteredRetry = new Promise<void>(resolve => {
+      enterRetry = resolve;
+    });
+    const heldRetry = new Promise<boolean>(resolve => {
+      releaseRetry = resolve;
+    });
+    let read: ReturnType<typeof acquireIndependentReadEpoch>;
+    let physicalClose: ReturnType<
+      NonNullable<typeof read>['beginPhysicalReader']
+    >;
+    try {
+      await prior.attachExisting('selected', 0, now);
+      ({ unmount } = await render(<Screen store={prior} send={send} />));
+      await fireEvent.press(
+        await screen.findByTestId('overview-create-possibility'),
+      );
+      expect(await screen.findByText(answer.observations)).toBeVisible();
+      await unmount();
+      unmount = undefined;
+      await cold.attachExisting('selected', 0, now);
+      // Leave the first opening check affirmative; hold only the next exact
+      // reproof after the cold selected read enrolled its pre-dispatch observer.
+      protection.probe
+        .mockResolvedValueOnce(true)
+        .mockImplementationOnce(() => {
+          enter();
+          return held;
+        });
+      if (mode === 'consecutive')
+        protection.probe.mockImplementationOnce(() => {
+          enterRetry();
+          return heldRetry;
+        });
+      ({ unmount } = await render(<Screen store={cold} send={send} />));
+      await act(async () => entered);
+      expect(screen.queryByText(answer.observations)).toBeNull();
+      const writer = () =>
+        database.execute(
+          'UPDATE conversation_artifact_sessions SET hidden=hidden WHERE id=?',
+          ['selected'],
+        );
+      if (mode === 'unconfirmed') {
+        read = acquireIndependentReadEpoch(database);
+        physicalClose = read?.beginPhysicalReader();
+        expect(physicalClose).toBeDefined();
+        await act(async () => {
+          const pending = writer();
+          physicalClose?.(false);
+          await expect(pending).rejects.toThrow('did not close');
+          release(true);
+        });
+      } else if (mode === 'deleted') {
+        await act(async () => {
+          await database.execute('DELETE FROM health_observations WHERE id=?', [
+            f.inside.id,
+          ]);
+          release(true);
+        });
+      } else {
+        await act(async () => {
+          const pending = writer();
+          if (mode === 'lock') {
+            protection.protect(false);
+            protection.protect(true);
+          }
+          await pending;
+          release(true);
+        });
+      }
+      if (mode === 'consecutive') {
+        await act(async () => enteredRetry);
+        expect(screen.queryByText(answer.observations)).toBeNull();
+        await act(async () => {
+          await writer();
+          releaseRetry(true);
+        });
+      }
+      if (mode === 'once' || mode === 'consecutive')
+        expect(await screen.findByText(answer.observations)).toBeVisible();
+      else {
+        expect(
+          await screen.findByText(
+            mode === 'deleted'
+              ? '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.'
+              : '저장한 질병 가능성 보고서를 불러오지 못했어요.',
+          ),
+        ).toBeVisible();
+        expect(screen.queryByText(answer.observations)).toBeNull();
+        expect(
+          screen.queryByTestId('generated-report-source-citation-0'),
+        ).toBeNull();
+      }
+      expect(generate).toHaveBeenCalledTimes(1);
+    } finally {
+      release(true);
+      releaseRetry(true);
+      physicalClose?.(true);
+      read?.dispose();
+      await unmount?.();
+      prior.dispose();
+      cold.dispose();
+      AppState.currentState = previous;
+      f.close();
     }
   },
 );

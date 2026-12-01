@@ -12,6 +12,7 @@ import {
 } from '@orot/agent-runtime';
 import { conversationWorkflowEvidenceCache } from '../aiFeatures/integration/conversationWorkflowEvidenceCache';
 import { bindConversationProviderExecution } from '../aiFeatures/integration/observeConversationProviderExecution';
+import { inheritLivePossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
 import type { RagConversationObserver } from './conversationObserver';
 
 export type ConversationGraphInvocation = MultiAgentInvocation &
@@ -95,6 +96,12 @@ export async function runContinuableConversationWorkflow<T>(
   if (!continuation) return runOwnedGraph(options, invocation, background);
   const signal = invocation.signal ?? new AbortController().signal;
   const original = conversationWorkflowEvidenceCache(options);
+  inheritLivePossibilityAttempt(
+    options.context,
+    original.context,
+    options.request,
+    signal,
+  );
   await continuation.persisted.initialize(
     options as MultiAgentWorkflowOptions<unknown>,
     signal,

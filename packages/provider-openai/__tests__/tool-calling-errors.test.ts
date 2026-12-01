@@ -23,7 +23,7 @@ describe('ChatGPT plan tool-call errors and cancellation', () => {
         provider.stream!(requestWithTools)[Symbol.asyncIterator]().next(),
       ).resolves.toMatchObject({
         done: false,
-        value: { ok: false, error: { code: 'internal_error', retryable: false } },
+        value: { ok: false, error: { code: 'malformed_response', retryable: false } },
       });
       expect(bridge.cancelled).toEqual(['request-1']);
     },
@@ -38,7 +38,7 @@ describe('ChatGPT plan tool-call errors and cancellation', () => {
     await expect(provider.generate(requestWithTools)).resolves.toEqual({
       ok: false,
       error: {
-        code: 'internal_error',
+        code: 'malformed_response',
         message: 'ChatGPT returned a malformed response.',
         retryable: false,
       },

@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
@@ -11,6 +11,7 @@ import { formatRecordedAt } from './formatRecordedAt';
 import { formatRecordingDuration } from './recordingTypes';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
+import { useRecordingAccessibleSwipe } from './useRecordingAccessibleSwipe';
 
 interface RecordingLibrarySummaryRowProps {
   readonly summary: RecordingLibrarySummary;
@@ -75,6 +76,10 @@ export default function RecordingLibrarySummaryRow({
   onRevealedChange,
 }: RecordingLibrarySummaryRowProps) {
   const { source } = summary;
+  const accessibleSwipe = useRecordingAccessibleSwipe(
+    revealed,
+    onRevealedChange,
+  );
   const title = source.title ?? t('recording.library.untitled');
   const recordedAt = formatRecordedAt(source.recordedAt);
   const duration =
@@ -83,6 +88,8 @@ export default function RecordingLibrarySummaryRow({
       : formatRecordingDuration(summary.durationMs);
   const review = reviewLabel(summary);
   const deleteLabel = t('recording.library.delete');
+  // Match the revealed History tile's visual and spoken action name.
+  const swipeDeleteLabel = t('ragConversation.history.deleteAction');
 
   const swipeID = `recording-library-item-${source.id}`;
   const faceID = `recording-row-content-${source.id}`;
@@ -119,6 +126,16 @@ export default function RecordingLibrarySummaryRow({
               ]
         }
         onAccessibilityAction={event => {
+          // UIKit cannot programmatically open its swipe lane; keep the
+          // existing accessible reveal before either action can be selected.
+          if (!disabled && materialRow && Platform.OS === 'ios') {
+            if (
+              event.nativeEvent.actionName === 'delete' ||
+              (onShare && event.nativeEvent.actionName === 'share')
+            )
+              accessibleSwipe.reveal();
+            return;
+          }
           if (
             !disabled &&
             (event.nativeEvent.actionName === 'delete' ||
@@ -161,8 +178,7 @@ export default function RecordingLibrarySummaryRow({
 
   if (materialRow) {
     const deleteTile: SwipeActionIconTile = {
-      label: deleteLabel,
-      caption: t('ragConversation.history.deleteAction'),
+      label: swipeDeleteLabel,
       symbol: 'trash',
       tone: 'destructive',
       onPress: onDelete,
@@ -171,6 +187,7 @@ export default function RecordingLibrarySummaryRow({
     return (
       <MaterialLibrarySwipeRow
         {...swipeProps}
+        accessibleFallback={accessibleSwipe.fallback}
         divider={divider}
         faceTestID={faceID}
         tileTestID={laneID}
@@ -205,15 +222,13 @@ export default function RecordingLibrarySummaryRow({
         <View style={styles.swipeActionSlot} testID={laneID}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={deleteLabel}
+            accessibilityLabel={swipeDeleteLabel}
             disabled={!enabled}
             onPress={onDelete}
             style={styles.swipeDelete}
             testID={`recording-delete-${source.id}`}
           >
-            <Text style={styles.swipeDeleteText}>
-              {t('recording.library.confirmDelete')}
-            </Text>
+            <Text style={styles.swipeDeleteText}>{swipeDeleteLabel}</Text>
           </Pressable>
         </View>
       )}

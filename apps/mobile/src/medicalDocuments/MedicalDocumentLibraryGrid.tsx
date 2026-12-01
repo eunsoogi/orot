@@ -42,7 +42,6 @@ export function MedicalDocumentLibraryGrid({
   readonly viewport: Readonly<{
     height: number;
     y: number;
-    headerHeight: number;
   }>;
   /** Reserved for separately admitted explicit actions; never wired from a gesture alone. */
   readonly renderCellAccessory?: (
@@ -61,7 +60,7 @@ export function MedicalDocumentLibraryGrid({
   const columns = containedColumns(available, fontScale);
   const side =
     Math.floor(((available - gap * (columns - 1)) / columns) * scale) / scale;
-  const mode = `${available}:${columns}:${side}:${viewport.height}:${viewport.headerHeight}`;
+  const mode = `${available}:${columns}:${side}:${viewport.height}`;
   const [pin, setPin] = useState<{
     scope: MedicalDocumentThumbnailScope;
     mode: string;
@@ -109,9 +108,7 @@ export function MedicalDocumentLibraryGrid({
     >
       {side > 0
         ? tiles.map(({ document, title, date, photo }, index) => {
-            const top =
-              viewport.headerHeight +
-              Math.floor(index / columns) * (side + gap);
+            const top = Math.floor(index / columns) * (side + gap);
             const inViewport =
               top < viewport.y + viewport.height && top + side > viewport.y;
             const thumbnailHash =

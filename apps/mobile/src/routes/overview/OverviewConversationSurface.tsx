@@ -92,7 +92,9 @@ export function OverviewConversationSurface({
           </OverviewComposerOmitsFooter.Provider>
         }
       >
-        <OverviewConversationScroll>
+        <OverviewConversationScroll
+          ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
+        >
           {fallbackAlert && reply ? (
             <AppText accessibilityRole="alert" testID="rag-conversation-error">
               {reply.text}
@@ -113,16 +115,22 @@ export function OverviewConversationSurface({
 
 function OverviewConversationScroll({
   children,
+  ownsBottom,
 }: {
   readonly children: ReactNode;
+  readonly ownsBottom: boolean;
 }) {
   const profile = useFloatingIdentityInset();
   const composer = useFloatingComposerInset();
   return (
-    <NavigationRouteScrollView>
+    <NavigationRouteScrollView ownedBottomGap={ownsBottom ? 8 : undefined}>
       <View accessible={false} style={{ height: profile }} />
       {children}
-      <View accessible={false} style={{ height: composer }} />
+      <View
+        accessible={false}
+        testID="overview-composer-end-clearance"
+        style={{ height: composer }}
+      />
     </NavigationRouteScrollView>
   );
 }

@@ -1,3 +1,4 @@
+import { bindSavedBookmarkRemoval } from './savedBookmarkRemovalTarget';
 import { t } from '../i18n';
 import type { AgentMemoryHit } from '@orot/agent-memory';
 import type { ManualHistoryScreenRecord } from '../manualHistory/types';
@@ -103,48 +104,69 @@ export async function loadUnifiedLocalMemories(): Promise<SavedMemory[]> {
   const [memories, repository, { generated, answers }] = await Promise.all([
     loadSavedLocalMemories(),
     openLocalManualHistoryRepository(),
-    openSavedGeneratedReportReferences().then(async storage => ({
-      generated: await storage.listSavedGeneratedReportReferences(),
-      answers: await storage.listSavedConversationAnswers(),
-    })),
-  ]);
-  const reportReferences: GeneratedReportSavedMemory[] = generated.map(row => ({
-    sourceKind: 'saved_generated_report',
-    id:
-      (row.reportKind === 'health_summary_section'
-        ? 'generated-health-summary-section:'
-        : row.reportKind === 'conversation_disease_possibilities'
-          ? 'generated-conversation-disease-report:'
-          : row.reportKind === 'disease_possibilities'
-            ? 'generated-disease-report:'
-            : row.reportKind === 'visit_questions'
-              ? 'generated-visit-questions:'
-              : 'generated-report:') + row.artifactId,
-    artifactId: row.artifactId,
-    ...(row.reportKind ? { reportKind: row.reportKind } : {}),
-    text: t(
-      row.reportKind === 'health_summary_section'
-        ? 'savedMemory.generatedReportHealthSummarySection'
-        : row.reportKind === 'health_summary'
-          ? 'savedMemory.generatedReportHealthSummary'
-          : row.reportKind === 'disease_possibilities' ||
-              row.reportKind === 'conversation_disease_possibilities'
-            ? 'savedMemory.generatedReportDiseasePossibilities'
-            : row.reportKind === 'visit_questions'
-              ? 'savedMemory.generatedReportVisitQuestions'
-              : 'savedMemory.generatedReportDaily',
+    openSavedGeneratedReportReferences().then(
+      storage =>
+        storage.listSavedBookmarkRemovalCatalog?.() ??
+        Promise.all([
+          storage.listSavedGeneratedReportReferences(),
+          storage.listSavedConversationAnswers(),
+        ]).then(([legacyReports, legacyAnswers]) => ({
+          generated: legacyReports.map(row => ({
+            ...row,
+            unlinkBookmark: undefined,
+          })),
+          answers: legacyAnswers.map(row => ({
+            ...row,
+            unlinkBookmark: undefined,
+          })),
+        })),
     ),
-    createdAt: Date.parse(row.savedAt),
-  }));
+  ]);
+  const reportReferences: GeneratedReportSavedMemory[] = generated.map(row => {
+    const result: GeneratedReportSavedMemory = {
+      sourceKind: 'saved_generated_report',
+      id:
+        (row.reportKind === 'health_summary_section'
+          ? 'generated-health-summary-section:'
+          : row.reportKind === 'conversation_disease_possibilities'
+            ? 'generated-conversation-disease-report:'
+            : row.reportKind === 'disease_possibilities'
+              ? 'generated-disease-report:'
+              : row.reportKind === 'visit_questions'
+                ? 'generated-visit-questions:'
+                : 'generated-report:') + row.artifactId,
+      artifactId: row.artifactId,
+      ...(row.reportKind ? { reportKind: row.reportKind } : {}),
+      text: t(
+        row.reportKind === 'health_summary_section'
+          ? 'savedMemory.generatedReportHealthSummarySection'
+          : row.reportKind === 'health_summary'
+            ? 'savedMemory.generatedReportHealthSummary'
+            : row.reportKind === 'disease_possibilities' ||
+                row.reportKind === 'conversation_disease_possibilities'
+              ? 'savedMemory.generatedReportDiseasePossibilities'
+              : row.reportKind === 'visit_questions'
+                ? 'savedMemory.generatedReportVisitQuestions'
+                : 'savedMemory.generatedReportDaily',
+      ),
+      createdAt: Date.parse(row.savedAt),
+    };
+    bindSavedBookmarkRemoval(result, row.unlinkBookmark);
+    return result;
+  });
   return [
     ...unifySavedMemories(memories, await repository.list()),
     ...reportReferences,
-    ...answers.map(row => ({
-      sourceKind: 'saved_conversation_answer' as const,
-      id: 'conversation-answer:' + row.artifactId,
-      artifactId: row.artifactId,
-      text: t('historyDisplay.answerMemoryTitle'),
-      createdAt: Date.parse(row.savedAt),
-    })),
+    ...answers.map(row => {
+      const result: ConversationAnswerSavedMemory = {
+        sourceKind: 'saved_conversation_answer',
+        id: 'conversation-answer:' + row.artifactId,
+        artifactId: row.artifactId,
+        text: t('historyDisplay.answerMemoryTitle'),
+        createdAt: Date.parse(row.savedAt),
+      };
+      bindSavedBookmarkRemoval(result, row.unlinkBookmark);
+      return result;
+    }),
   ].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
 }
