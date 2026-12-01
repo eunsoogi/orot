@@ -31,7 +31,10 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         tap(app, "transcript-create")
         let original = text(app, "transcript-text-0")
         XCTAssertFalse(original.isEmpty)
-        XCTAssertEqual(text(app, "transcript-review-0"), "검토 전 초안")
+        // Generated text is unreviewed: the UI shows its machine origin and clinician status without a review badge.
+        XCTAssertFalse(element(app, "transcript-review-0").exists)
+        XCTAssertEqual(text(app, "transcript-origin-0"), "기계 전사")
+        XCTAssertEqual(text(app, "transcript-clinician-verification-0"), "의료진 확인 기록 없음")
         XCTAssertFalse(element(app, "transcript-engine-0").exists)
         XCTAssertFalse(element(app, "transcript-runtime-0").exists)
         XCTAssertEqual(text(app, "transcript-range-0"), "00:00.250–00:01.801")

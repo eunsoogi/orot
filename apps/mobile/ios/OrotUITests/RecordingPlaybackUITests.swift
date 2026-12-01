@@ -25,12 +25,20 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
         play.tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["녹음 재생 중…"]))
         progress(app)
-        let slider = reveal(app, "recording-playback-progress")
+        let slider = reveal(app, "recording-playback-seek")
         XCTAssertTrue(slider.isHittable)
-        // Tap the real slider track; the receipt comes from the native seek response.
-        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
-        let sought = observation(app) { ($0["seek"] as? [String: Any])?["accepted"] as? Bool == true }
+        let frame = slider.frame
+        let application = app.frame
+        // The iOS adjustable wrapper bounds the native track. A horizontal drag commits even if the moving thumb is under the initial contact.
+        XCTAssertTrue(application.contains(frame))
+        let travel: CGFloat = 24
+        XCTAssertGreaterThan(frame.width, travel * 2)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: frame.midX - application.minX, dy: frame.midY - application.minY))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: travel, dy: 0)))
+        let sought = observation(app) { $0["seek"] != nil || ["completed", "stopped", "failed"].contains($0["phase"] as? String ?? "") }
         let seek = try XCTUnwrap(sought["seek"] as? [String: Any])
+        XCTAssertEqual(seek["accepted"] as? Bool, true)
         XCTAssertEqual(seek["recordingId"] as? String, source)
         XCTAssertGreaterThan(seek["positionMs"] as? Double ?? 0, 0)
         XCTAssertEqual(sought["recordingId"] as? String, source)
