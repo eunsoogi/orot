@@ -105,9 +105,9 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         // Observe the actual rendered enlargement, rather than treating the launch argument as proof of large text.
         XCTAssertGreaterThan(UITestConditions.element(app, "overview-title").frame.height, normalTitleHeight)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
-        try NavigationBottomGapUITestConditions.assertLongHomeBottom(app, testCase: self)
-        // At large text the metrics editor is above the scrolled viewport; confirm Home using its visible lower section.
-        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-recent-changes"])
+        try NavigationBottomGapUITestConditions.assertDockedHomeBottom(app, testCase: self)
+        // The dock identifies Home after a tab tap at any position in the reading list.
+        try NavigationUITestConditions.openTab(app, "overview", markers: ["rag-conversation-input"])
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         capture(app, "home-xxxl-glass-tabs")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
