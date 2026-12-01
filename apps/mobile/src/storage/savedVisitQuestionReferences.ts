@@ -1,3 +1,4 @@
+import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import {
   createArchivedVisitBookmarkAccess,
   type VisitBookmarkQuestion,
@@ -17,6 +18,7 @@ export async function setupSavedVisitQuestionReferences(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS saved_visit_question_refs (artifact_id TEXT PRIMARY KEY NOT NULL, revision TEXT NOT NULL, saved_at TEXT NOT NULL)',
   );
+  await setupSavedBookmarkIncarnations(tx, 'visit_questions');
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS saved_visit_question_removed
     AFTER DELETE ON conversation_artifacts BEGIN
       DELETE FROM saved_visit_question_refs WHERE artifact_id = OLD.id;

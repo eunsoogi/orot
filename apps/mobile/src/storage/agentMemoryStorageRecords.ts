@@ -1,10 +1,23 @@
 import {
   exactMemoryMarker,
+  exactAgentMemoryDeletionRevision,
   isExactAgentMemoryRetired,
 } from './agentMemoryDeletionMarkers';
 import type { SqlExecutor, SqlTransaction } from '@orot/storage';
 import { projectDefaultSavedMemory } from '@orot/agent-memory';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
+
+/** Read source-removal markers independently of the captured Memory rows. */
+export async function listRemovedAgentMemorySourceIds(
+  executor: SqlExecutor,
+): Promise<string[]> {
+  const result = await executor.execute(
+    'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
+  );
+  return result.rows.flatMap(row =>
+    typeof row.source_id === 'string' ? [row.source_id] : [],
+  );
+}
 
 /** Transcript corrections append superseding revisions, so every prior ID is stale memory provenance. */
 export async function listSupersededTranscriptRevisionIds(
@@ -125,10 +138,12 @@ export async function reconcileAgentMemoryRecords(
     'SELECT id, record_json FROM agent_memory_records ORDER BY id',
   );
   const next = new Map(records.map(record => [record.id, record]));
+  const retired = new Set(await exactAgentMemoryDeletionRevision(transaction));
   for (const row of existing.rows) {
     if (typeof row.id !== 'string')
       throw new Error('Encrypted agent-memory data is invalid.');
-    if (!next.has(row.id)) {
+    // Display-only retirement retains protected bytes without invoking cascades.
+    if (!next.has(row.id) && !retired.has(row.id)) {
       const deleted = await transaction.execute(
         'DELETE FROM agent_memory_records WHERE id = ?',
         [row.id],
