@@ -154,8 +154,17 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
             XCTAssertEqual(field.value as? String, expected)
         }
         let evidence = UITestConditions.element(app, "encounter-evidence-candidate-0-0")
-        FormUITestConditions.reveal(evidence, in: app, scrollID: "navigation-route-scroll", requireHittable: false)
-        XCTAssertTrue(evidence.staticTexts["합성약을 논의하고 추적 방문을 계획해요."].exists)
+        let evidenceFrame = try XCTUnwrap(
+            FormUITestConditions.reveal(evidence, in: app, scrollID: "navigation-route-scroll", requireHittable: false),
+        )
+        let quote = "합성약을 논의하고 추적 방문을 계획해요."
+        // Fabric exposes paragraph text through AX elements. Bind the exact
+        // label to this evidence row by its frame instead of AX ancestry.
+        let matchingQuotes = app.staticTexts.matching(NSPredicate(format: "label == %@", quote))
+        XCTAssertTrue(matchingQuotes.allElementsBoundByIndex.contains { text in
+            guard let snapshot = try? text.snapshot() else { return false }
+            return snapshot.label == quote && FormScrollGeometry.valid(snapshot.frame) && evidenceFrame.contains(snapshot.frame)
+        }, "Expected the exact transcript quote inside the revealed evidence row")
     }
 
     @MainActor
