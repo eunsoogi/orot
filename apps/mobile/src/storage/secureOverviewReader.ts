@@ -38,7 +38,7 @@ export function createSecureOverviewReader(
   readExistingKey: () => Promise<string | null>,
   name: string,
 ) {
-  const run = async <T,>(
+  const run = async <T>(
     project: (tx: SqlExecutor) => Promise<T>,
     signal: AbortSignal,
     publish: OverviewProjectionPublication<T>,
