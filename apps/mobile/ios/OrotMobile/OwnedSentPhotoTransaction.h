@@ -41,13 +41,17 @@ struct FinalizerState {
     bool ambiguous = false;
 };
 
-inline TransactionResult onLockedHandle(sqlite3 *connection, const Current &current, const Write &write,
+inline TransactionResult onLockedHandle(sqlite3 *connection, const Current &current,
+                                        const Write &write,
                                         const WhileCommitCurrent &whileCommitCurrent) {
-    if (!connection || !sqlite3_get_autocommit(connection)) return TransactionResult::denied;
+    if (!connection || !sqlite3_get_autocommit(connection))
+        return TransactionResult::denied;
     auto state = std::make_shared<FinalizerState>();
-    if (!current()) return TransactionResult::denied;
+    if (!current())
+        return TransactionResult::denied;
     if (!execute(connection, "BEGIN IMMEDIATE"))
-        return sqlite3_get_autocommit(connection) ? TransactionResult::denied : TransactionResult::uncertain;
+        return sqlite3_get_autocommit(connection) ? TransactionResult::denied
+                                                  : TransactionResult::uncertain;
 
     try {
         if (current() && write(connection) && current() && !sqlite3_get_autocommit(connection)) {
@@ -56,10 +60,13 @@ inline TransactionResult onLockedHandle(sqlite3 *connection, const Current &curr
             // this finalizer, while the original handle lock remains held.
             whileCommitCurrent([scoped, connection, &current] {
                 const auto live = scoped.lock();
-                if (!live || live->thread != std::this_thread::get_id() || live->used) return false;
+                if (!live || live->thread != std::this_thread::get_id() || live->used)
+                    return false;
                 live->used = true;
-                if (!current() || sqlite3_get_autocommit(connection)) return false;
-                live->committed = execute(connection, "COMMIT") && sqlite3_get_autocommit(connection);
+                if (!current() || sqlite3_get_autocommit(connection))
+                    return false;
+                live->committed =
+                    execute(connection, "COMMIT") && sqlite3_get_autocommit(connection);
                 live->ambiguous = !live->committed && sqlite3_get_autocommit(connection);
                 return live->committed;
             });
@@ -69,12 +76,14 @@ inline TransactionResult onLockedHandle(sqlite3 *connection, const Current &curr
     }
     const auto finished = *state;
     state.reset();
-    if (finished.committed) return TransactionResult::committed;
+    if (finished.committed)
+        return TransactionResult::committed;
     // Unexpected autocommit or a failed rollback cannot authorize cleanup.
-    if (finished.ambiguous || sqlite3_get_autocommit(connection)) return TransactionResult::uncertain;
+    if (finished.ambiguous || sqlite3_get_autocommit(connection))
+        return TransactionResult::uncertain;
     return execute(connection, "ROLLBACK") && sqlite3_get_autocommit(connection)
-        ? TransactionResult::denied
-        : TransactionResult::uncertain;
+               ? TransactionResult::denied
+               : TransactionResult::uncertain;
 }
 
 } // namespace detail
@@ -87,20 +96,25 @@ inline TransactionResult onLockedHandle(sqlite3 *connection, const Current &curr
 /// never grants authority to unlink staged files. On uncertain settlement
 /// the caller must synchronously retire the connection before releasing the
 /// lock, deferring physical close until after unlocking.
-inline TransactionResult withOwnedSentPhotoTransaction(
-    const Primary &primary, const WithLockedHandle &withLockedHandle, const Current &current,
-    const Write &write, const WhileCommitCurrent &whileCommitCurrent, const Quarantine &quarantine) {
+inline TransactionResult withOwnedSentPhotoTransaction(const Primary &primary,
+                                                       const WithLockedHandle &withLockedHandle,
+                                                       const Current &current, const Write &write,
+                                                       const WhileCommitCurrent &whileCommitCurrent,
+                                                       const Quarantine &quarantine) {
     if (!primary || !withLockedHandle || !current || !write || !whileCommitCurrent || !quarantine)
         return TransactionResult::denied;
     auto result = TransactionResult::denied;
     bool visited = false;
     try {
         withLockedHandle([&](sqlite3 *connection, const Primary &observed) {
-            if (visited) return;
+            if (visited)
+                return;
             visited = true;
-            if (!detail::samePrimary(primary, observed)) return;
+            if (!detail::samePrimary(primary, observed))
+                return;
             result = detail::onLockedHandle(connection, current, write, whileCommitCurrent);
-            if (result == TransactionResult::uncertain) quarantine();
+            if (result == TransactionResult::uncertain)
+                quarantine();
         });
     } catch (...) {
         // A lock wrapper failure after commit does not roll that commit back.
