@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
@@ -89,7 +90,11 @@ beforeEach(() => {
 test('production recording route restores evidence without extraction and saves only the explicitly edited snapshot', async () => {
   const view = await render(<RecordingReviewRoute />);
   await screen.findByTestId('encounter-save');
-  expect(screen.getByText('전사 버전 2')).toBeTruthy();
+  const evidence = within(
+    screen.getByTestId('encounter-evidence-candidate-0-0'),
+  );
+  expect(evidence.getByText('약물', { exact: true })).toBeTruthy();
+  expect(evidence.getByText('전사 버전 2', { exact: true })).toBeTruthy();
   for (const id of [
     'encounter-review-panel',
     'encounter-candidate-0',
@@ -99,7 +104,6 @@ test('production recording route restores evidence without extraction and saves 
     expect(style.borderWidth ?? 0).toBe(0);
     expect(style.borderLeftWidth ?? 0).toBe(0);
   }
-  expect(screen.getByText('약물')).toBeTruthy();
   expect(screen.getByText('충돌: 기존 기록과 다름')).toBeTruthy();
   expect(encounterReviewService.start).not.toHaveBeenCalled();
   expect(encounterReviewService.decide).not.toHaveBeenCalled();
