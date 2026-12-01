@@ -18,14 +18,14 @@ import { SettingsRoute } from './SettingsRoute';
 import { SettingsDetailsRoute } from './SettingsDetailsRoute';
 import { HealthRecordsRoute } from './HealthRecordsRoute';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
+import { useRootTabPresentation } from './RetainedRootTabPresentation';
 import type { AppRouteContentProps } from './AppProps';
 export type { AppNavigationRoute } from './appNavigationRoute';
-/** Renders the selected root or guarded detail within the shared navigation shell. */
 export function AppRouteContent({
   documentImportService,
   loadSavedVisitQuestions,
   discoverManualVisits,
-  actions,
+  actions: routeActions,
   activeTab,
   recordsTabAuthority,
   appointmentRepository,
@@ -49,7 +49,8 @@ export function AppRouteContent({
   healthRecordDetailSelection,
   onHealthRecordDetailSelectionChange,
 }: AppRouteContentProps) {
-  const active = useIsFocused();
+  const { actions, visible, guard } = useRootTabPresentation(routeActions);
+  const active = useIsFocused() && visible;
   const recordNav = useRecordNav(actions, active, recordsTabAuthority);
   const { sourceId, openMemory, openDocument } = recordNav;
   const openOverviewPreparation = useVisitDayQuestionsEntry(
@@ -89,9 +90,9 @@ export function AppRouteContent({
             documentImportService={documentImportService}
             recordings={recordings}
             recordingState={recordingState}
-            onRetryRecordings={() => refreshRecordings()}
+            onRetryRecordings={guard(refreshRecordings)}
             onOpenSavedRecordings={() => actions.push('saved-recordings')}
-            onOpenRecording={openRecording}
+            onOpenRecording={guard(openRecording)}
             onOpenHealthLibrary={() => actions.push('health-records')}
             onOpenManualHistory={() => actions.push('manual-history')}
           />
