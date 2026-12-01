@@ -164,6 +164,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_TEST_REVIEW_EXPORT", "YES",
             "-OROT_TEST_EXPORT_OBSERVATION", "YES",
             "-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES",
+            "-OROT_TEST_DUO_RAIL_MOUNT_OBSERVATION", "YES",
         ]
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")

@@ -69,7 +69,11 @@ extension NavigationPageActionUITestConditions {
         assertToolbar(app, marker: destination, actions: [summary])
     }
 
-    static func pageAction(_ app: XCUIApplication, id: String, label: String, lookupDiagnostics: XCTestCase? = nil) -> XCUIElement {
+    static func pageAction(_ app: XCUIApplication, id: String, label: String) -> XCUIElement {
+        lookupPageAction(app, id: id, label: label) ?? app.buttons.matching(identifier: id).firstMatch
+    }
+
+    private static func lookupPageAction(_ app: XCUIApplication, id: String, label: String, lookupDiagnostics: XCTestCase? = nil) -> XCUIElement? {
         let direct = app.buttons.matching(identifier: id).firstMatch
         let overflow = app.buttons["navigation-page-action-overflow"]
         var capturedLookupMiss = false
@@ -95,7 +99,14 @@ extension NavigationPageActionUITestConditions {
             }
             return false
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        // The focused recording probe already captures the first miss. Fail that journey if the rail never returns.
+        let result = lookupDiagnostics == nil
+            ? UITestConditions.wait(for: [ready])
+            : XCTWaiter.wait(for: [ready], timeout: 8)
+        guard result == .completed else {
+            XCTFail("Page action \(id) and its overflow did not become hittable: \(result)")
+            return nil
+        }
         if direct.exists, direct.isHittable {
             return direct
         }
@@ -109,9 +120,22 @@ extension NavigationPageActionUITestConditions {
         return item
     }
 
-    static func tap(_ app: XCUIApplication, id: String, label: String, lookupDiagnostics: XCTestCase? = nil) {
-        let target = pageAction(app, id: id, label: label, lookupDiagnostics: lookupDiagnostics)
+    static func tap(_ app: XCUIApplication, id: String, label: String) {
+        let target = pageAction(app, id: id, label: label)
         XCTAssertTrue(target.exists && target.isHittable, app.debugDescription)
         target.tap()
+    }
+
+    static func tap(_ app: XCUIApplication, id: String, label: String, lookupDiagnostics: XCTestCase) throws {
+        guard let target = lookupPageAction(app, id: id, label: label, lookupDiagnostics: lookupDiagnostics),
+              target.exists, target.isHittable
+        else {
+            throw LookupError.actionUnavailable(id)
+        }
+        target.tap()
+    }
+
+    private enum LookupError: Error {
+        case actionUnavailable(String)
     }
 }
