@@ -1,8 +1,6 @@
-import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { useEffect, useState } from 'react';
 import { NativeModules, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { seedSyntheticEncounter } from '../src/agent/encounter/syntheticFixture';
 import { saveModelSettingsConsent } from '../src/agent/execution/saveModelSettingsConsent';
 import { settingsConsentRecipient } from '../src/agent/execution/settingsConsentRecipient';
 import { EncounterReviewPanel } from '../src/encounterReview/EncounterReviewPanel';
@@ -10,10 +8,11 @@ import { AppButton } from '../src/layout/AppButton';
 import { AppText } from '../src/layout/AppText';
 import { providerSelectionStore } from '../src/providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../src/storage/secureDatabase';
+import { SelectedEncounterDetailFixture } from './selectedEncounterDetailFixture';
 import {
   seedSelectedEncounterDetails,
-  SelectedEncounterDetailFixture,
-} from './selectedEncounterDetailFixture';
+  seedSelectedEncounterDispatch,
+} from './selectedEncounterRecordings';
 
 const fixture = NativeModules.OrotSelectedEncounterPageOwner as {
   selectedEncounterFixture(action: string): Promise<unknown>;
@@ -47,7 +46,7 @@ async function provision(sourceId: string, detail: boolean) {
       return 'fixture-issuer-failed';
     stage = 'recording';
     if (detail) await seedSelectedEncounterDetails(repository, sourceId);
-    else await seedDispatchProbe(repository, sourceId);
+    else await seedSelectedEncounterDispatch(repository, sourceId);
     stage = 'account';
     const { issuedClientID } =
       await accountFixture.prepareSyntheticFixture('completed');
@@ -74,38 +73,6 @@ async function provision(sourceId: string, detail: boolean) {
   }
 }
 
-async function seedDispatchProbe(
-  repository: Awaited<ReturnType<typeof openLocalStorage>>,
-  sourceId: string,
-) {
-  const time = new Date().toISOString();
-  await seedSyntheticEncounter(repository, sourceId, time);
-  await repository.transcripts.append(
-    Array.from({ length: 8 }, (_, index): TranscriptEvidenceSegment => {
-      const segmentOrdinal = index + 1;
-      const transcriptId = `${sourceId}:tail:${segmentOrdinal}`;
-      return {
-        id: transcriptId + ':r1',
-        transcriptId,
-        recordingSourceId: sourceId,
-        segmentOrdinal,
-        revision: 1,
-        text: '합성 경과를 확인했어요.',
-        language: 'ko',
-        recordingDurationMs: 3000,
-        audioRange: {
-          startMs: segmentOrdinal * 200,
-          endMs: (segmentOrdinal + 1) * 200,
-        },
-        effectiveAt: time,
-        recordedAt: time,
-        ingestedAt: time,
-        reviewState: { status: 'unreviewed' },
-        provenance: { origin: 'derived', sourceRecordIds: [sourceId] },
-      };
-    }),
-  );
-}
 const noInteraction = () => {};
 
 /** The probe supplies only fixture data, persistence and observation. The
