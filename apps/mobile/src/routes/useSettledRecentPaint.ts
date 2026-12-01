@@ -3,16 +3,24 @@ import { AppState } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { readmitSettledRecentPair } from '../storage/settledRecentPublication';
+import type { RecentMaterialReadyLease } from '../generatedReports/certifiedRecentMaterialPage';
 import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
 import type { RecordsTabAuthority } from './useAppRootTab';
-
+import {
+  captureRecentPaintReceipt,
+  createRecentPaintReadmission,
+  matchesRecentPaintRows,
+} from './recentPaintReadmission';
+import { useRetainedRecentReadmission } from './useRetainedRecentReadmission';
 type ReceiptSlot = { receipt: SettledRecentReceipt; release: () => void };
 type Paint<T> = { value: T; media: ReceiptSlot; material: ReceiptSlot };
-
 export function useSettledRecentPaint<T>(
   eligible: boolean,
   ownership?: NavigationRouteOwnership,
   tab?: RecordsTabAuthority,
+  paintOwner?: RecentMaterialReadyLease,
+  freshLease?: RecentMaterialReadyLease,
+  visible = true,
 ) {
   const latest = useRef<{ media?: ReceiptSlot; material?: ReceiptSlot }>({});
   const painted = useRef<Paint<T> | undefined>(undefined);
@@ -21,6 +29,12 @@ export function useSettledRecentPaint<T>(
     () => ({ eligible, ownership, tab }),
     [eligible, ownership, tab],
   );
+  const [wake, setWake] = useState(0);
+  const admission = useMemo(
+    () => createRecentPaintReadmission(),
+    [routeIdentity, paintOwner],
+  );
+  const signal = () => setWake(value => value + 1);
   const lastPhase = useRef(AppState.currentState);
   const [warm, setWarm] = useState<{ value: T; route: object }>();
   const [blocked, setBlocked] = useState(false);
@@ -30,6 +44,7 @@ export function useSettledRecentPaint<T>(
   }, []);
   const dispose = useCallback(() => {
     generation.current++;
+    admission.revoke();
     const slots = new Set([
       latest.current.media,
       latest.current.material,
@@ -39,7 +54,7 @@ export function useSettledRecentPaint<T>(
     latest.current = {};
     painted.current = undefined;
     for (const slot of slots) release(slot);
-  }, [release]);
+  }, [admission, release]);
   const clear = useCallback(() => {
     dispose();
     setWarm(undefined);
@@ -47,20 +62,11 @@ export function useSettledRecentPaint<T>(
   }, [dispose]);
   const receive = useCallback(
     (role: 'media' | 'material', receipt?: SettledRecentReceipt) => {
-      if (!receipt) {
-        clear();
-        return;
-      }
-      const releaseWatch = receipt.beforeRetire(clear);
-      if (!releaseWatch || role !== receipt.role) {
-        releaseWatch?.();
-        receipt.dispose();
-        clear();
-        return;
-      }
+      const next = captureRecentPaintReceipt(role, clear, receipt);
+      if (!next) return;
       const previous = latest.current[role];
       if (previous && previous !== painted.current?.[role]) release(previous);
-      latest.current[role] = { receipt, release: releaseWatch };
+      latest.current[role] = next;
     },
     [clear, release],
   );
@@ -72,7 +78,6 @@ export function useSettledRecentPaint<T>(
     (r?: SettledRecentReceipt) => receive('material', r),
     [receive],
   );
-
   useLayoutEffect(() => {
     if (!eligible) {
       clear();
@@ -84,13 +89,20 @@ export function useSettledRecentPaint<T>(
     let mounted = true;
     const sameTab = tab?.capture();
     const native = conversationExecutionNative();
+    const cover = () => {
+      admission.cover();
+      setWarm(undefined);
+      setBlocked(Boolean(painted.current));
+    };
     const releaseNative = native?.bridgeAvailable
       ? native.subscribe(event => {
           if (event.kind === 'protectedData' && !event.available) clear();
           if (event.kind === 'phase') {
             const phase = native.currentPhase?.();
-            if (phase === 'background' || phase === 'unknown' || !phase)
-              clear();
+            if (phase === 'unknown' || !phase) clear();
+            else if (paintOwner && phase !== 'active') cover();
+            else if (phase === 'background') clear();
+            else if (paintOwner) signal();
             else if (phase === 'inactive') {
               generation.current++;
               setWarm(undefined);
@@ -100,12 +112,25 @@ export function useSettledRecentPaint<T>(
         })
       : undefined;
     const route = ownership?.subscribe(() => {
-      if (!ownership.isCurrent()) clear();
+      if (!ownership.isCurrent()) {
+        if (paintOwner?.isCurrent()) cover();
+        else clear();
+      } else if (paintOwner) signal();
     });
-    const tabEvents = tab?.subscribe(clear);
+    const tabEvents = tab?.subscribe(() => {
+      if (!paintOwner) clear();
+      else if (tab.capture()()) signal();
+      else cover();
+    });
     const change = AppState.addEventListener('change', phase => {
       const previous = lastPhase.current;
       lastPhase.current = phase;
+      if (paintOwner) {
+        if (phase === 'inactive' || phase === 'background') cover();
+        else if (phase === 'active') signal();
+        else clear();
+        return;
+      }
       if (
         phase === 'background' ||
         (phase !== 'inactive' && phase !== 'active')
@@ -134,21 +159,21 @@ export function useSettledRecentPaint<T>(
         (sameTab?.() ?? true);
       const media = exact.media.receipt;
       const material = exact.material.receipt;
-      readmitSettledRecentPair(
-        {
-          media: { receipt: media, frontier: media.frontier },
-          material: { receipt: material, frontier: material.frontier },
-          firstPageOnly: true,
-          activeOwner: current,
-          protectedReadable: () => native.protectedDataAvailable(),
+      const pair = {
+        media: { receipt: media, frontier: media.frontier },
+        material: { receipt: material, frontier: material.frontier },
+        firstPageOnly: true,
+        protectedReadable: () => native.protectedDataAvailable(),
+      };
+      const reveal = () => {
+        setWarm({ value: exact.value, route: routeIdentity });
+        setBlocked(false);
+      };
+      readmitSettledRecentPair({ ...pair, activeOwner: current }, reveal).then(
+        ok => {
+          if (!ok && mounted && generation.current === ticket) clear();
         },
-        () => {
-          setWarm({ value: exact.value, route: routeIdentity });
-          setBlocked(false);
-        },
-      ).then(ok => {
-        if (!ok && mounted && generation.current === ticket) clear();
-      });
+      );
     });
     return () => {
       mounted = false;
@@ -158,11 +183,36 @@ export function useSettledRecentPaint<T>(
       tabEvents?.();
       dispose();
     };
-  }, [eligible, ownership, tab, clear, dispose, routeIdentity]);
+  }, [
+    admission,
+    eligible,
+    ownership,
+    tab,
+    clear,
+    dispose,
+    paintOwner,
+    routeIdentity,
+  ]);
+  useRetainedRecentReadmission({
+    admission,
+    clear,
+    eligible,
+    freshLease,
+    ownership,
+    paintOwner,
+    painted,
+    routeIdentity,
+    tab,
+    visible,
+    wake,
+    setWarm,
+    setBlocked,
+  });
   return {
     blocked,
     rejectWarm: clear,
     warm:
+      visible &&
       AppState.currentState === 'active' &&
       warm?.route === routeIdentity &&
       (ownership?.isCurrent() ?? true) &&
@@ -177,25 +227,17 @@ export function useSettledRecentPaint<T>(
       mediaRows: readonly { key: string; createdAt: string }[],
       materialRows: readonly { key: string; createdAt: string }[],
     ) {
-      if (!eligible || AppState.currentState !== 'active') return;
+      if (!eligible || !visible || AppState.currentState !== 'active') return;
       if (!firstPage) {
         if (painted.current) clear();
         return;
       }
       const { media, material } = latest.current;
-      const matches = (slot: ReceiptSlot, rows: typeof mediaRows) =>
-        slot.receipt.frontier.positions.length === rows.length &&
-        rows.every((row, index) => {
-          const position = slot.receipt.frontier.positions[index];
-          return (
-            position?.key === row.key && position.createdAt === row.createdAt
-          );
-        });
       if (
         !media?.receipt.current() ||
         !material?.receipt.current() ||
-        !matches(media, mediaRows) ||
-        !matches(material, materialRows)
+        !matchesRecentPaintRows(media.receipt, mediaRows) ||
+        !matchesRecentPaintRows(material.receipt, materialRows)
       )
         return;
       const old = painted.current;

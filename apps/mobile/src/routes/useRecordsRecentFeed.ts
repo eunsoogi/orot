@@ -22,7 +22,7 @@ import { useSettledRecentPaint } from './useSettledRecentPaint';
 import { useRecentRecordEntries } from './useRecentRecordEntries';
 import { useRecentPageDemand } from './useRecentPageDemand';
 import { useRecentSavedMaterial } from './useRecentSavedMaterial';
-import { refreshRecentPages } from './recentPageRefresh';
+import { useRecordsRecentRefresh } from './useRecordsRecentRefresh';
 import {
   describeRecentFeed,
   recentStreamHasError,
@@ -40,6 +40,7 @@ export function useRecordsRecentFeed(
     ownership,
     tabAuthority,
     recentMaterialReadyLease,
+    retainedPaintOwner,
     showAll = false,
     pagedAudio = false,
     pagedDocuments = false,
@@ -53,11 +54,16 @@ export function useRecordsRecentFeed(
   const presentationEligible =
     active && pagedAudio && pagedDocuments && Boolean(onOpenReport);
   // Read readiness retires on phase changes; the attached UIKit view does not.
-  const warmEligible = presentationEligible && !!recentMaterialReadyLease;
+  const warmEligible =
+    (presentationEligible && !!recentMaterialReadyLease) ||
+    (!!retainedPaintOwner && pagedAudio && pagedDocuments && !!onOpenReport);
   const painted = useSettledRecentPaint<RecentPaint>(
     warmEligible,
     ownership,
     tabAuthority,
+    retainedPaintOwner,
+    recentMaterialReadyLease,
+    active,
   );
   const mounted = useMountedRecentRoutePaint<RecentPaint>(
     presentationEligible && shield?.bound === true,
@@ -65,7 +71,10 @@ export function useRecordsRecentFeed(
     tabAuthority,
     recentMaterialReadyLease?.database,
   );
-  const scopedMaterial = useScopedRecentMaterial(recentMaterialReadyLease);
+  const scopedMaterial = useScopedRecentMaterial(
+    recentMaterialReadyLease,
+    retainedPaintOwner,
+  );
   const { ownershipReady, readsActive } = useScopedRecentReadActivity(
     active,
     presentationEligible,
@@ -73,7 +82,17 @@ export function useRecordsRecentFeed(
   );
   const paintPort = (publish: typeof painted.publishMedia) =>
     warmEligible
-      ? { blocked: painted.blocked, publish, awaitWriterSettlement: !showAll }
+      ? {
+          blocked: painted.blocked,
+          publish,
+          awaitWriterSettlement: !showAll,
+          ...(retainedPaintOwner &&
+            (!recentMaterialReadyLease ||
+              retainedPaintOwner.database ===
+                recentMaterialReadyLease.database) && {
+              settledOwner: retainedPaintOwner.isCurrent,
+            }),
+        }
       : undefined;
   const reports = useRecentSavedMaterial(
     readsActive,
@@ -101,9 +120,6 @@ export function useRecordsRecentFeed(
   );
   const [limit, setLimit] = useState(recentPageSize);
   const requestedDepth = useRef(recentPageSize);
-  const refreshInFlight = useRef(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const retryRefresh = useRef(false);
   const reportDemand = useRecentPageDemand(
     reports,
     recentPageSize,
@@ -119,28 +135,11 @@ export function useRecordsRecentFeed(
     ...(onOpenReport ? [reports] : []),
     ...(pagedAudio || pagedDocuments ? [media] : []),
   ];
-  async function refresh(acceptGesture?: () => void) {
-    if (refreshInFlight.current || !reports.isRouteCurrent()) return;
-    refreshInFlight.current = true;
-    setRefreshing(true);
-    retryRefresh.current = false;
-    acceptGesture?.();
-    try {
-      await refreshRecentPages(
-        streams.map(stream => stream.prepareRefresh),
-        () => {
-          requestedDepth.current = recentPageSize;
-          setLimit(recentPageSize);
-        },
-        () => {
-          retryRefresh.current = true;
-        },
-      );
-    } finally {
-      refreshInFlight.current = false;
-      setRefreshing(false);
-    }
-  }
+  const { refresh, refreshInFlight, refreshing, retryRefresh } =
+    useRecordsRecentRefresh(streams, reports.isRouteCurrent, () => {
+      requestedDepth.current = recentPageSize;
+      setLimit(recentPageSize);
+    });
   useNavigationRouteRefresh(showAll && active && streams.length > 0, refresh);
   const legacyRecordingState = pagedAudio ? 'ready' : recordingState;
   const legacyDocumentState = pagedDocuments ? 'ready' : documentsState;

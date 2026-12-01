@@ -43,6 +43,7 @@ export interface RecordsRecentSourcesProps {
   readonly ownership?: NavigationRouteOwnership;
   readonly tabAuthority?: RecordsTabAuthority;
   readonly recentMaterialReadyLease?: RecentMaterialReadyLease;
+  readonly retainedPaintOwner?: RecentMaterialReadyLease;
 }
 
 /** Renders actual local activity in one grouped timeline while preserving each existing destination. */
