@@ -10,6 +10,7 @@ import {
   toCommonObservationRecord,
 } from './mapper';
 import {
+  canNotifyCommittedWorkout,
   measureCommonObservationOperation,
   commonSyncResult as result,
   type CommonObservationSyncResult,
@@ -33,15 +34,27 @@ export function syncCommonObservationChanges(
   options: SyncCommonObservationChangesOptions,
 ): Promise<CommonObservationSyncResult> {
   return serializeFeatureSync(options, async () => {
-    const outcome = await syncCommonObservationChangesExclusive(options);
-    if (options.feature === 'workouts' && outcome.upserted > 0)
-      notifyWorkoutImportCommitted();
-    return outcome;
+    let committedWorkout = false;
+    const markWorkout =
+      options.feature === 'workouts'
+        ? () => {
+            committedWorkout = true;
+          }
+        : undefined;
+    try {
+      return await syncCommonObservationChangesExclusive(options, markWorkout);
+    } finally {
+      // A later native page can fail after an earlier page and its anchor committed.
+      // Keep one wake per serialized sync, including incomplete syncs.
+      if (committedWorkout && canNotifyCommittedWorkout(options))
+        notifyWorkoutImportCommitted();
+    }
   });
 }
 /** Commits each complete native page before using its opaque cursor for the next one. */
 async function syncCommonObservationChangesExclusive(
   options: SyncCommonObservationChangesOptions,
+  markWorkout?: () => void,
 ): Promise<CommonObservationSyncResult> {
   const { feature, healthKit, repository, now } = options;
   // Observer invalidation may arrive while queued, during native read, or
@@ -206,6 +219,7 @@ async function syncCommonObservationChangesExclusive(
             current: options.operationCurrent,
           }),
       );
+      if (committed.upserted > 0) markWorkout?.();
       upserted += committed.upserted;
       deleted += committed.deleted;
     }

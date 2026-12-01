@@ -52,6 +52,8 @@ interface SyncCommonObservationChangesSharedOptions {
   /** Optional owned observer lifetime, restrictive only. */
   readonly operationCurrent?: () => boolean;
   readonly confirmOperationCurrent?: () => Promise<boolean>;
+  /** Canonical data authority for a committed wake, independent of a transient scene lease. */
+  readonly committedWorkoutOwnerCurrent?: () => boolean;
   /** Observes phases without replacing the repository object used for its lock. */
   readonly instrumentation?: CommonObservationInstrumentation;
   readonly now: () => string;
@@ -104,4 +106,18 @@ export function commonSyncResult(
     skipped,
     cursorAdvanced,
   };
+}
+
+// An observer disappearing is not permission to address another database.
+export function canNotifyCommittedWorkout(
+  options: SyncCommonObservationChangesOptions,
+): boolean {
+  try {
+    const current =
+      options.committedWorkoutOwnerCurrent ?? options.operationCurrent;
+    return current ? current() === true : true;
+  } catch {
+    // Do not hide the original importer error or manufacture a wake.
+    return false;
+  }
 }

@@ -10,6 +10,7 @@ export async function syncObservedWorkoutChanges(input: {
   healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
   confirmProtected(): Promise<boolean>;
   current(): boolean;
+  committedWorkoutOwnerCurrent?: () => boolean;
   now(): string;
 }) {
   const key = healthKitAutoSyncCheckpointKey('workouts');
@@ -27,7 +28,22 @@ export async function syncObservedWorkoutChanges(input: {
     repository: input.repository,
     permissionPreviouslyRequested: true,
     operationCurrent: input.current,
+    committedWorkoutOwnerCurrent: input.committedWorkoutOwnerCurrent,
     confirmOperationCurrent: input.confirmProtected,
     now: input.now,
   });
+}
+
+/** Per-mounted watcher, ties a data receipt to an exact database and clear epoch. */
+export function createWorkoutCommitAuthority() {
+  let epoch = 0;
+  return {
+    capture(databaseCurrent: () => boolean) {
+      const original = epoch;
+      return () => original === epoch && databaseCurrent();
+    },
+    retire() {
+      epoch++;
+    },
+  };
 }

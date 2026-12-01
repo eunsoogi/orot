@@ -2,7 +2,10 @@ import { AppState } from 'react-native';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { healthKitAutoSyncCheckpointKey } from './autoSyncCheckpoint';
-import { syncObservedWorkoutChanges } from './workoutAnchoredObservation';
+import {
+  createWorkoutCommitAuthority,
+  syncObservedWorkoutChanges,
+} from './workoutAnchoredObservation';
 import { createWorkoutObservationOwner } from './workoutObservationOwner';
 import { healthKit, workoutChangeBridge } from './nativeBridge';
 
@@ -19,6 +22,7 @@ export function observeForegroundWorkoutChanges() {
   const protection = bridge ? createNativeProtectedDataWitness() : null;
   if (!bridge || !protection) return () => {};
   const key = healthKitAutoSyncCheckpointKey('workouts');
+  const commitAuthority = createWorkoutCommitAuthority();
   const owner = createWorkoutObservationOwner({
     foreground: protection.isForeground,
     notify: bridge.subscribe,
@@ -33,6 +37,8 @@ export function observeForegroundWorkoutChanges() {
       const repository = await openLocalStorage();
       const database = await openLocalAgentMemoryDatabase();
       const ownsDatabase = () => isCurrentLocalAgentMemoryDatabase(database);
+      const committedWorkoutOwnerCurrent =
+        commitAuthority.capture(ownsDatabase);
       if (
         (await repository.getSyncCheckpoint(key))?.value !== 'requested' ||
         !ownsDatabase() ||
@@ -46,6 +52,7 @@ export function observeForegroundWorkoutChanges() {
             healthKit: { querySampleChanges: healthKit.querySampleChanges },
             confirmProtected: protection.confirmAvailable,
             current: () => isCurrent() && ownsDatabase(),
+            committedWorkoutOwnerCurrent,
             now: () => new Date().toISOString(),
           }),
       };
@@ -61,13 +68,17 @@ export function observeForegroundWorkoutChanges() {
     else owner.retire();
   });
   const lost = protection.subscribeToLoss(owner.retire);
-  const clear = subscribeLocalDataClear(owner.retire);
+  const clear = subscribeLocalDataClear(() => {
+    commitAuthority.retire();
+    owner.retire();
+  });
   refresh();
   return () => {
     selectionListeners.delete(refresh);
     phase.remove();
     lost();
     clear();
+    commitAuthority.retire();
     owner.dispose();
   };
 }
