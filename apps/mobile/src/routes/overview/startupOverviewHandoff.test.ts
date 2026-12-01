@@ -113,3 +113,26 @@ test('no first focused mount means the startup value expires', async () => {
     slot.take(new AbortController().signal, () => true, jest.fn()),
   ).toBeUndefined();
 });
+
+test('an adopted chart forwards only its existing continuity witness after the loan is confirmed', async () => {
+  const slot = createStartupOverviewHandoff();
+  const continuity = jest.fn(async () => true);
+  const receipt = gate();
+  slot.prepare(async () => ({
+    ...loan,
+    continuity,
+    confirm: async () => {
+      await receipt.reached;
+      return true;
+    },
+  }));
+  const owner = new AbortController();
+  const warm = slot.take(owner.signal, () => true, jest.fn());
+  const paint = jest.fn();
+  const result = warm?.publish(paint);
+  expect(paint).not.toHaveBeenCalled();
+  receipt.release();
+  await expect(result).resolves.toBe(true);
+  expect(paint).toHaveBeenCalledWith(snapshot, continuity);
+  expect(continuity).not.toHaveBeenCalled();
+});

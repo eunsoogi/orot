@@ -1,6 +1,10 @@
+import type { ObserveOverviewProtectionRefusal } from './overviewKeychainReadiness';
+import {
+  bindOverviewReadContinuity,
+  type OverviewProjectionPublication,
+} from './overviewReadContinuity';
 import type { DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
-import type { ObserveOverviewProtectionRefusal } from './overviewKeychainReadiness';
 import { createNativeProtectedDataWitness } from './nativeProtectedData';
 import {
   acquireIndependentReadEpoch,
@@ -29,7 +33,7 @@ export async function readSecureOverviewProjection<T>(input: {
   open: Parameters<typeof readIndependentOverviewSnapshot>[0];
   project: (tx: SqlExecutor) => Promise<T>;
   signal: AbortSignal;
-  publish: (value: T) => void;
+  publish: OverviewProjectionPublication<T>;
   protectedChart: boolean;
   onInitialProtectionDenied?: ObserveOverviewProtectionRefusal | undefined;
   reborrow?: OpenOverviewReborrow | undefined;
@@ -75,12 +79,13 @@ export async function readSecureOverviewProjection<T>(input: {
     if (!current() || !epoch) return 'discarded';
     const physicalReader = epoch.beginPhysicalReader();
     if (!physicalReader) return 'discarded';
+    const publication = bindOverviewReadContinuity(input, confirm);
     return readIndependentOverviewSnapshot(
       input.open,
       current,
-      confirm,
+      publication.confirm,
       input.project,
-      input.publish,
+      publication.publish,
       physicalReader,
     );
   };

@@ -51,12 +51,13 @@ jest.mock(
 );
 
 const chartQuery = (sql: string) => sql.includes('quantity_sources');
-test.each(['deleted', 'workout-restarts'] as const)(
-  'real root-tab return preserves the settled chart only for a %s source',
+test.each(['deleted', 'settled'] as const)(
+  'root-tab return reloads only a committed invalidation: %s',
   async mode => {
     const f = await fixture();
     mockReader = f.read;
-    jest.mocked(readOverviewHeartWorkout).mockClear();
+    const workout = jest.mocked(readOverviewHeartWorkout);
+    workout.mockClear();
     const appointments = createAppointmentStore();
     jest.useFakeTimers();
     jest.setSystemTime(first);
@@ -89,23 +90,22 @@ test.each(['deleted', 'workout-restarts'] as const)(
       await waitFor(() => expect(edit()).toBeEnabled());
       expect(ordinaryValue()).toBeVisible();
       expect(f.queries.filter(chartQuery).length).toBe(1);
-      expect(readOverviewHeartWorkout).toHaveBeenCalledTimes(1);
-
-      const firstWorkout = jest.mocked(readOverviewHeartWorkout).mock
-        .calls[0]?.[0];
+      expect(workout).toHaveBeenCalledTimes(1);
+      const [firstWorkout] = workout.mock.calls[0]!;
       await openRecords();
-      if (mode === 'workout-restarts')
-        expect(firstWorkout?.signal.aborted).toBe(true);
       if (mode === 'deleted')
-        await f.repository.delete('health_observation', 'now');
+        await act(async () => {
+          await f.repository.delete('health_observation', 'now');
+          notifyLocalSourceDeleted('local', new Set(['now']));
+        });
+      expect(firstWorkout.signal.aborted).toBe(mode === 'deleted');
       f.queries.length = 0;
       await openOverview();
       await waitFor(() => expect(edit()).toBeEnabled());
-      if (mode === 'workout-restarts')
-        expect(readOverviewHeartWorkout).toHaveBeenCalledTimes(2);
       if (mode === 'deleted') expect(ordinaryValue()).toBeNull();
       else expect(ordinaryValue()).toBeVisible();
-      expect(f.queries.filter(chartQuery).length).toBe(1);
+      expect(workout).toHaveBeenCalledTimes(mode === 'deleted' ? 2 : 1);
+      expect(f.queries.filter(chartQuery)).toHaveLength(+(mode === 'deleted'));
       await view.unmount();
     } finally {
       jest.useRealTimers();

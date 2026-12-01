@@ -1,3 +1,8 @@
+import {
+  isOverviewKeychainTemporarilyLocked,
+  type ObserveOverviewProtectionRefusal,
+} from './overviewKeychainReadiness';
+import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
 import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
@@ -7,10 +12,6 @@ import { AppState, Platform } from 'react-native';
 import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
-import {
-  isOverviewKeychainTemporarilyLocked,
-  type ObserveOverviewProtectionRefusal,
-} from './overviewKeychainReadiness';
 import {
   readSelectedOverviewProjection,
   readOverviewPreferenceProof,
@@ -37,10 +38,10 @@ export function createSecureOverviewReader(
   readExistingKey: () => Promise<string | null>,
   name: string,
 ) {
-  const run = async <T>(
+  const run = async <T,>(
     project: (tx: SqlExecutor) => Promise<T>,
     signal: AbortSignal,
-    publish: (value: T) => void,
+    publish: OverviewProjectionPublication<T>,
     protectedChart = false,
     onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
@@ -91,7 +92,7 @@ export function createSecureOverviewReader(
   const readOverview = (
     now: Date,
     signal: AbortSignal,
-    publish: (value: SelectedOverviewSnapshot) => void,
+    publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
     onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
   ) =>

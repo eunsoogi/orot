@@ -1,6 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { SelectedOverviewSnapshot } from '../routes/overview/selectedOverviewSnapshot';
 import { createNativeProtectedDataWitness } from './nativeProtectedData';
+import type { OverviewReadContinuity } from './overviewReadContinuity';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 
 type SecureStorage = Pick<
@@ -23,6 +24,7 @@ async function version(owner: SqlDatabase) {
 
 export type StartupOverviewLoan = {
   snapshot: SelectedOverviewSnapshot;
+  continuity?: OverviewReadContinuity;
   current(): boolean;
   confirm(): Promise<boolean>;
 };
@@ -71,12 +73,25 @@ export async function prepareStartupOverviewProjection(
       (await confirmProtection());
 
     let snapshot: SelectedOverviewSnapshot | undefined;
-    const outcome = await storage.readIsolatedOverview(now, signal, value => {
-      if (current()) snapshot = value;
-    });
+    let continuity: OverviewReadContinuity | undefined;
+    const outcome = await storage.readIsolatedOverview(
+      now,
+      signal,
+      (value, proof) => {
+        if (!current()) return;
+        snapshot = value;
+        // Preserve the reader's optional proof; the startup loan never grants one.
+        continuity = proof;
+      },
+    );
     if (outcome !== 'published' || !snapshot || !current()) return;
     transferred = true;
-    return { snapshot, current, confirm };
+    return {
+      snapshot,
+      current,
+      confirm,
+      ...(continuity ? { continuity } : {}),
+    };
   } finally {
     if (!transferred) retire();
   }
