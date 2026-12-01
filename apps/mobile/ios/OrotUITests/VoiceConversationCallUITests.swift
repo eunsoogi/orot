@@ -67,7 +67,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         end.tap()
         let dismissed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"),
-            object: UITestConditions.element(app, "voice-call-screen")
+            object: UITestConditions.element(app, "voice-call-screen"),
         )
         XCTAssertEqual(UITestConditions.wait(for: [dismissed]), .completed)
     }

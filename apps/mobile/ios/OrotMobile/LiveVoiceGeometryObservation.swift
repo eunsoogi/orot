@@ -35,7 +35,9 @@
                         // A fraction of a point can arise from native pixel rounding.
                         visible = visible && current.bounds.insetBy(dx: -0.5, dy: -0.5).contains(view.convert(view.bounds, to: current))
                     }
-                    if current === window { break }
+                    if current === window {
+                        break
+                    }
                     ancestor = current.superview
                 }
                 return ["frame": NavigationGeometryTestObservation.finiteRect(frame), "visible": visible && ancestor === window]
