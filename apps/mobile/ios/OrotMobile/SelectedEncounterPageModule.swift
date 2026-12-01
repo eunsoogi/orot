@@ -44,16 +44,34 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
             return (application.delegate as? AppDelegate)?.currentEncounterProtectionGeneration(in: application)
         }
         guard protection() != nil else { return nil }
-        let credentials = KeychainChatGPTCredentialStore()
+        var credentials = KeychainChatGPTCredentialStore()
+        #if OROT_TESTS && targetEnvironment(simulator)
+            let fixtureSource = SelectedEncounterDeviceFixture.source
+            if fixtureSource != nil {
+                credentials = KeychainChatGPTCredentialStore(service: "com.orot.provider.openai.simulator-fixture")
+            }
+            let client = fixtureSource == nil
+                ? ChatGPTOAuthClient(credentialStore: credentials)
+                : SelectedEncounterDeviceFixture.client(using: credentials)
+        #else
+            let client = ChatGPTOAuthClient(credentialStore: credentials)
+        #endif
         let issuer = CanonicalEncounterPageIssuer(
             store: store,
             settings: { SelectedEncounterSettingsWitness.resolve($0, account: $1, model: $2, store: credentials) },
             protection: protection,
         )
         let owner = SelectedEncounterPageSession(
-            issue: { issuer.issue($0) },
+            issue: {
+                #if OROT_TESTS && targetEnvironment(simulator)
+                    if let fixtureSource, $0.source != Data(fixtureSource.utf8) {
+                        return nil
+                    }
+                #endif
+                return issuer.issue($0)
+            },
             protection: protection,
-            client: ChatGPTOAuthClient(credentialStore: credentials),
+            client: client,
             attempts: attempts,
         )
         canonicalStore = store
@@ -95,7 +113,13 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
             return
         }
         Task { @MainActor in
-            await resolve(currentSession()?.prepare(claim))
+            let token = await currentSession()?.prepare(claim)
+            #if OROT_TESTS && targetEnvironment(simulator)
+                if token != nil {
+                    await SelectedEncounterDeviceFixture.observePrepared()
+                }
+            #endif
+            resolve(token)
         }
     }
 
@@ -103,13 +127,24 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
     func armSelectedEncounterPage(_ token: String, resolver resolve: RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
         // React schedules these methods on the main queue. Claim and actual
         // resume happen here, so the reply is not an enqueue acknowledgement.
-        MainActor.assumeIsolated { resolve(session?.arm(token) == true) }
+        MainActor.assumeIsolated {
+            #if OROT_TESTS && targetEnvironment(simulator)
+                let started = SelectedEncounterDeviceFixture.applyQueuedRevocation() && session?.arm(token) == true
+                SelectedEncounterDeviceFixture.observeArm(started)
+            #else
+                let started = session?.arm(token) == true
+            #endif
+            resolve(started)
+        }
     }
 
     @objc(retireSelectedEncounterPage:resolver:rejecter:)
     func retireSelectedEncounterPage(_ token: String, resolver resolve: RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
         MainActor.assumeIsolated {
             session?.retire(token)
+            #if OROT_TESTS && targetEnvironment(simulator)
+                SelectedEncounterDeviceFixture.observeRetirement()
+            #endif
             resolve(nil)
         }
     }
@@ -119,7 +154,11 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         _ token: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock,
     ) {
         Task { @MainActor in
-            await resolve(session?.complete(token))
+            let terminal = await session?.complete(token)
+            #if OROT_TESTS && targetEnvironment(simulator)
+                SelectedEncounterDeviceFixture.observeCompletion(terminal)
+            #endif
+            resolve(terminal)
         }
     }
 
@@ -133,3 +172,30 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         super.invalidate()
     }
 }
+
+#if OROT_TESTS && targetEnvironment(simulator)
+    extension SelectedEncounterPageModule {
+        @objc(selectedEncounterFixture:resolver:rejecter:)
+        func selectedEncounterFixture(
+            _ action: String, resolver resolve: RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock,
+        ) {
+            MainActor.assumeIsolated {
+                guard SelectedEncounterDeviceFixture.source != nil else { return resolve(nil) }
+                switch action {
+                case "seed": resolve(SelectedEncounterDeviceFixture.seedReadyFile())
+                case "hold":
+                    SelectedEncounterDeviceFixture.hold()
+                    resolve(SelectedEncounterDeviceFixture.report())
+                case "release":
+                    SelectedEncounterDeviceFixture.release()
+                    resolve(SelectedEncounterDeviceFixture.report())
+                case "revoke-on-arm":
+                    SelectedEncounterDeviceFixture.queueRevocation()
+                    resolve(SelectedEncounterDeviceFixture.report())
+                case "report": resolve(SelectedEncounterDeviceFixture.report())
+                default: resolve(nil)
+                }
+            }
+        }
+    }
+#endif

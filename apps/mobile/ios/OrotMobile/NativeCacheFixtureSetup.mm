@@ -1,8 +1,26 @@
 #include "NativeCacheFixtureState.h"
+#include "CanonicalDatabaseFactory.h"
 #if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 #include <array>
+#include "OrotPhysicalClose.hpp"
+
+BOOL OrotCreateSelectedEncounterFixtureFile(NSString *folder, NSString *key) {
+    const auto path = std::string(folder.fileSystemRepresentation) + "/orot-secure.db";
+    sqlite3 *db = nullptr;
+    const auto result =
+        sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE, nullptr);
+    const bool created =
+        result == SQLITE_OK &&
+        sqlite3_key(db, key.UTF8String, static_cast<int>(key.length)) == SQLITE_OK &&
+        sqlite3_exec(db, "VACUUM", nullptr, nullptr, nullptr) == SQLITE_OK;
+    if (db && orot::closePhysical(db) != SQLITE_OK)
+        return NO;
+    if (!created)
+        [[NSFileManager defaultManager] removeItemAtPath:@(path.c_str()) error:nil];
+    return created;
+}
 namespace orot_test {
 bool Fixture::cleanup() {
     if (owner)
