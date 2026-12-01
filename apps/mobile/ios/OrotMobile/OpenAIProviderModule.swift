@@ -184,7 +184,7 @@ public final class OpenAIProviderModule: RCTEventEmitter {
     @objc(acknowledgePhotoTerminal:receipt:resolver:rejecter:)
     public func acknowledgePhotoTerminal(
         _ requestId: String, receipt: String,
-        resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock,
+        resolve: @escaping RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock,
     ) {
         OpenAIProviderPhotoTerminal.consume(requestId, receipt: receipt, emitter: self) { resolve($0) }
     }
