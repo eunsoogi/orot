@@ -163,7 +163,10 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     bottom: 0,
     right: 0,
   });
+  expect(glass.props.fallbackFillColor).toEqual(appColors.surface);
+  expect(glass.props.fallbackBorderColor).toEqual(appColors.border);
   expect(glass.props.pointerEvents).toBe('none');
+  expect(glass.props.accessible).toBe(false);
   expect(glass.props.accessibilityElementsHidden).toBe(true);
   expect(reply).toHaveStyle(conversationStyles.messageText);
   expect(reply.props.numberOfLines).toBeUndefined();

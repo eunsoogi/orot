@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
@@ -110,7 +111,9 @@ test.each([
         savedReportLease: () => ({ id: 'selected', version: 0 }),
       } as unknown as ReturnType<typeof useConversationSessions>);
       const open = jest.mocked(openSavedGeneratedReportReferences);
-      open.mockClear().mockResolvedValue(f.storage);
+      open
+        .mockClear()
+        .mockResolvedValue(withUnownedBookmarkCatalogFixture(f.storage));
       let routeVisible = true;
       const route = Object.assign(() => routeVisible, {
         subscribeRoot(cb: (visible: boolean) => void) {

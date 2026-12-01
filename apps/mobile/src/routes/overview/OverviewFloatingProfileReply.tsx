@@ -5,6 +5,7 @@ import {
   UIManager,
   View,
   requireNativeComponent,
+  type ColorValue,
   type ViewProps,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -13,7 +14,13 @@ import { appColors } from '../../layout/appColors';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 
 const replyGlassViewName = 'OverviewReplyGlassView';
-let NativeReplyGlass: ReturnType<typeof requireNativeComponent<ViewProps>>;
+type ReplyGlassProps = ViewProps & {
+  fallbackFillColor: ColorValue;
+  fallbackBorderColor: ColorValue;
+};
+let NativeReplyGlass: ReturnType<
+  typeof requireNativeComponent<ReplyGlassProps>
+>;
 
 function getReplyGlass() {
   // requireNativeComponent can return a lazy host wrapper before a manager exists.
@@ -23,7 +30,7 @@ function getReplyGlass() {
   )
     return null;
   return (NativeReplyGlass ??=
-    requireNativeComponent<ViewProps>(replyGlassViewName));
+    requireNativeComponent<ReplyGlassProps>(replyGlassViewName));
 }
 
 /** Preserve the historical assistant bubble without inserting a message row. */
@@ -70,6 +77,8 @@ export function OverviewFloatingProfileReply({
         <Glass
           testID="overview-assistant-reply-glass"
           style={StyleSheet.absoluteFill}
+          fallbackFillColor={appColors.surface}
+          fallbackBorderColor={appColors.border}
           pointerEvents="none"
           accessible={false}
           accessibilityElementsHidden

@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { setupConversationArtifactSchema } from './conversationArtifactSchema';
+import { canonicalRetentionPreparation } from './canonicalRetentionSchema';
 
 type Readiness = { version?: number; pending?: Promise<void> };
 const readiness = new WeakMap<SqlDatabase, Readiness>();
@@ -16,6 +17,8 @@ async function schemaVersion(executor: SqlExecutor) {
  * An import that changes triggers/indexes must reinitialize even on the same
  * connection; ordinary row changes do not change SQLite's schema version. */
 export function ensureConversationArtifactSchema(database: SqlDatabase) {
+  const canonical = canonicalRetentionPreparation(database);
+  if (canonical) return canonical;
   const state = readiness.get(database) ?? {};
   if (state.pending) return state.pending;
   const pending = Promise.resolve()

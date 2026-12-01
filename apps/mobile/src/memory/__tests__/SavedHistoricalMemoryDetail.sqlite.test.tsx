@@ -1,3 +1,4 @@
+import { openOwnedHistoricalMemoryFixture as historicalMemoryFixture } from '../testSupport/ownedHistoricalMemoryFixture';
 import { historicalMemoryBoundaryCases } from '../testSupport/historicalMemoryBoundaryCases';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -9,7 +10,6 @@ import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { resumeStatementMemoryAfterRead } from '../resumeStatementMemoryAfterRead';
 import {
   checkProtection,
-  historicalMemoryFixture,
   nativeListeners,
   resetHistoricalProtectionMock,
   invalidateHistoricalMemoryFixture,
@@ -60,6 +60,7 @@ jest.mock('../savedLocalMemories', () =>
 );
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: async () => ({ list: async () => [] }),

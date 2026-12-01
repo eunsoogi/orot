@@ -21,6 +21,8 @@ struct Fixture final : jsi::NativeState {
     std::shared_ptr<opsqlite::OPDatabase> owner;
     std::shared_ptr<jsi::Object> raw;
     NativeCacheTrace trace;
+    std::shared_ptr<facebook::react::CallInvoker> fixtureInvoker;
+    std::shared_ptr<std::atomic<bool>> fixtureAlive;
     std::string directory, key;
     bool disposed = false;
     bool executionSubmitted = false;

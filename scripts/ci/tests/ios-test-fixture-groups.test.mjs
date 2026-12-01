@@ -11,17 +11,25 @@ test('fixture groups partition conversation, appointment, document-import, and o
   const groups = Object.keys(iosFixtureGroups).map((group) => iosTestInventory('fixtures', group));
   assert.deepEqual(
     groups.map((group) => group.length),
-    [13, 11, 27, 29],
+    [13, 11, 28, 29],
   );
   assert.equal(new Set(groups.flat()).size, original.length);
-  assert.equal(original.length, 80);
-  const a2ui =
-    'OrotUITests/ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType';
-  assert.equal(iosTestInventory('fixtures', 'questions').filter((id) => id === a2ui).length, 1);
-  assert.equal(
-    iosTestCohortTasks('questions-accessibility')[0].identifiers.filter((id) => id === a2ui).length,
-    1,
-  );
+  assert.equal(original.length, 81);
+  const a2ui = [
+    'OrotUITests/ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType',
+    'OrotUITests/ConversationA2UIAccessibilityUITests/testVoiceOverReadsCompletedReplyInOrder',
+  ];
+  for (const identifiers of [
+    iosTestInventory('fixtures', 'questions'),
+    iosTestCohortTasks('questions-accessibility')[0].identifiers,
+  ]) {
+    assert.deepEqual(
+      identifiers.filter((id) =>
+        id.startsWith('OrotUITests/ConversationA2UIAccessibilityUITests/'),
+      ),
+      a2ui,
+    );
+  }
   assert.equal(
     iosTestInventory('fixtures', 'questions').filter(
       (identifier) =>

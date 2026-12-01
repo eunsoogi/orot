@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
@@ -112,7 +113,11 @@ test.each(
         .mockResolvedValue(selectedRecord);
       jest
         .mocked(openSavedGeneratedReportReferences)
-        .mockResolvedValue(createConversationArtifactStorage(database));
+        .mockResolvedValue(
+          withUnownedBookmarkCatalogFixture(
+            createConversationArtifactStorage(database),
+          ),
+        );
       return {
         services: { ...services, prepareVisitQuestionTurn },
         dependencies,

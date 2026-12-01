@@ -21,8 +21,8 @@ export type OverviewHeartWorkoutSnapshot = Readonly<{
 export function createOverviewHeartGeneration(
   signal: AbortSignal,
   current: () => boolean,
+  now = new Date(),
 ) {
-  const now = new Date();
   let acceptOrdinary!: (value: boolean) => void;
   const ordinaryReady = new Promise<boolean>(resolve => {
     acceptOrdinary = resolve;
@@ -84,5 +84,5 @@ export function createOverviewHeartGeneration(
       clearTimeout(timeout);
     }
   };
-  return { now, acceptOrdinary, settled: settle() };
+  return { now, acceptOrdinary, retire, settled: settle() };
 }

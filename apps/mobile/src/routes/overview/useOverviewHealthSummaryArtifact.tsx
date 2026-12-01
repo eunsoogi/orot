@@ -15,7 +15,7 @@ import { subscribeConversationVisibility } from '../../storage/conversationVisib
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import {
   OverviewHealthSummaryResult,
-  type ReadSummary,
+  type SummaryState,
   type SummarySourceNavigation,
 } from './OverviewHealthSummaryResult';
 import {
@@ -30,6 +30,7 @@ import { useOverviewSummaryUnlock } from './useOverviewSummaryUnlock';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
+  readonly actionsCurrent?: () => boolean;
   readonly store: ConversationSessions;
   readonly services: Pick<
     AiFeatureServices,
@@ -40,6 +41,7 @@ export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
 export function useOverviewHealthSummaryArtifact({
   active,
   ownership,
+  actionsCurrent,
   store,
   services,
   openStorage = openOverviewHealthSummaryStorage,
@@ -48,11 +50,7 @@ export function useOverviewHealthSummaryArtifact({
   const epoch = useRef<AbortController | undefined>(undefined);
   const start = useRef<Promise<unknown> | undefined>(undefined);
   const failed = useRef<string | undefined>(undefined);
-  const [state, setState] = useState<
-    | { status: 'loading' | 'empty' | 'error' }
-    | { status: 'saved'; value: ReadSummary; key: string }
-    | { status: 'source-changed'; key: string }
-  >({ status: 'loading' });
+  const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const [busy, setBusy] = useState(false);
   const protect =
@@ -167,23 +165,24 @@ export function useOverviewHealthSummaryArtifact({
       ),
     [canAccess, key, lease, renderedEpoch, snapshot.activeId, store],
   );
+  const canAct = () => current() && actionsCurrent?.() !== false;
   const disabled =
     busy ||
-    !current() ||
+    !canAct() ||
     !protect.current ||
     !session ||
     !canSelectConversationChoice(store, session);
   const create = async () => {
     const native = protect.current;
-    if (disabled || start.current || !native || !current()) return;
+    if (disabled || start.current || !native || !canAct()) return;
     // Own the synchronous tap before the protected native probe yields.
     const operation = (async () => {
-      if (!(await native.confirm()) || !current()) return;
-      if (!selectConversationChoice(store, 'health-summary', current)) return;
+      if (!(await native.confirm()) || !canAct()) return;
+      if (!selectConversationChoice(store, 'health-summary', canAct)) return;
       const selected = store
         .getSnapshot()
         .sessions.find(row => row.id === snapshot.activeId);
-      if (!selected?.entryPrompt || !current()) return;
+      if (!selected?.entryPrompt || !canAct()) return;
       failed.current = undefined;
       await store.sendQuickPrompt(
         selected.id,
@@ -223,6 +222,7 @@ export function useOverviewHealthSummaryArtifact({
       <OverviewHealthSummaryResult
         {...navigation}
         current={current}
+        canAct={canAct}
         create={create}
         disabled={disabled}
         validated={state.value}
