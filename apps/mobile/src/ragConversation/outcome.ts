@@ -9,6 +9,7 @@ export type RagConversationFailureKind =
   | 'provider_configuration'
   | 'provider_refused'
   | 'provider_unavailable'
+  | 'provider_internal'
   | 'provider_response_malformed'
   | 'consent_required'
   | 'cancelled'
@@ -106,8 +107,8 @@ export function providerFailureKind(
     case 'malformed_response':
       return 'provider_response_malformed';
     case 'internal_error':
-      // A failed operation is not evidence of an account or connection outage.
-      return 'unavailable';
+      // Keep identified processing failures distinct from generic workflow fallback.
+      return 'provider_internal';
     case 'provider_unavailable':
       return 'provider_unavailable';
     default:
