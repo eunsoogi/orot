@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   createRecordRepository,
@@ -137,6 +138,18 @@ test.each(['opening', 'report'] as const)(
       };
     });
 
+    const previous = NativeModules.OrotProviderDiagnostics;
+    const diagnostic = jest.fn();
+    NativeModules.OrotProviderDiagnostics = {
+      enabled: true,
+      report: diagnostic,
+    };
+    const readMarker = () =>
+      diagnostic.mock.calls.filter(
+        ([feature, stage]) =>
+          feature === 'daily_report' &&
+          stage === 'conversation_receipt_response_started',
+      );
     try {
       await feature.mount();
       await fireEvent.press(screen.getByTestId('daily-report-request'));
@@ -150,11 +163,15 @@ test.each(['opening', 'report'] as const)(
         expect(receipts.report).toBeDefined();
       });
       expect(receipt()).not.toHaveTextContent(/읽음/);
+      expect(readMarker()).toEqual([]);
       noOutput();
 
       // The other provider request has not acknowledged or produced output.
       await act(async () => receipts[first]!());
       await waitFor(() => expect(receipt()).toHaveTextContent(/읽음/));
+      expect(readMarker()).toEqual([
+        ['daily_report', 'conversation_receipt_response_started', 'completed'],
+      ]);
       noOutput();
       expect(reviewed).not.toHaveBeenCalled();
 
@@ -168,11 +185,13 @@ test.each(['opening', 'report'] as const)(
       await act(async () => report.release());
       expect(await screen.findByText('오늘의 핵심')).toBeVisible();
       expect(generate).toHaveBeenCalledTimes(3);
+      expect(readMarker()).toHaveLength(1);
     } finally {
       opening.release();
       review.release();
       report.release();
       await feature.close();
+      NativeModules.OrotProviderDiagnostics = previous;
     }
   },
 );
