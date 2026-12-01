@@ -31,6 +31,7 @@ test.each([
   'superseded',
   'locked-delete',
   'foreground ABA',
+  'accessibility',
 ] as const)(
   'native Memory callback retains protected confirmation: %s',
   async action => {
@@ -88,7 +89,13 @@ test.each([
       });
       const load = async () => unifySavedMemories([], await repository.list());
       const route = { isCurrent: () => true, subscribe: () => () => {} };
-      await render(<SavedMemoryBrowser load={load} ownership={route} />);
+      await render(
+        <SavedMemoryBrowser
+          load={load}
+          ownership={route}
+          onOpenMemory={jest.fn()}
+        />,
+      );
       const id = 'manual-history:' + original.id;
       await screen.findByTestId('saved-memory-entry-' + id);
       expect(screen.getByTestId('saved-memory-swipe-' + id)).toBeVisible();
@@ -102,10 +109,29 @@ test.each([
       await fireEvent(viewport, 'materialSwipeReveal', {
         nativeEvent: { revealed: true },
       });
-      expect(alert).not.toHaveBeenCalled();
-      await fireEvent(viewport, 'materialSwipeAction', {
-        nativeEvent: { index: 0, actionID: 'saved-memory-delete-' + id },
+      await fireEvent(viewport, 'materialSwipeReveal', {
+        nativeEvent: { revealed: false },
       });
+      expect(alert).not.toHaveBeenCalled();
+      if (action === 'accessibility') {
+        // A custom action on the row reaches confirmation with the lane closed.
+        const row = screen.getByTestId('saved-memory-entry-' + id);
+        expect(row.props.accessibilityActions).toEqual([
+          { name: 'delete', label: '기억 삭제' },
+        ]);
+        await fireEvent(row, 'accessibilityAction', {
+          nativeEvent: { actionName: 'delete' },
+        });
+        expect(
+          screen.getByTestId('saved-memory-entry-' + id).props
+            .accessibilityActions,
+        ).toBeUndefined();
+      } else {
+        await fireEvent(viewport, 'materialSwipeAction', {
+          nativeEvent: { index: 0, actionID: 'saved-memory-delete-' + id },
+        });
+      }
+      expect(alert).toHaveBeenCalledTimes(1);
       expect(await repository.list()).toEqual([original]);
       const buttons = alert.mock.calls.at(-1)?.[2];
       if (action === 'cancel') {

@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   type ButtonProps,
+  type AccessibilityProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -23,7 +24,10 @@ export type AppButtonVariant =
 
 export type AppButtonSize = 'regular' | 'compact';
 
-interface AppButtonProps extends ButtonProps {
+interface AppButtonProps
+  extends
+    ButtonProps,
+    Pick<AccessibilityProps, 'accessibilityActions' | 'onAccessibilityAction'> {
   /** Selects the action surface and semantic emphasis. */
   readonly variant?: AppButtonVariant;
   /** Compact keeps a 44pt target; labels can still grow with Dynamic Type. */
@@ -57,6 +61,8 @@ export function AppButton({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  accessibilityActions,
+  onAccessibilityAction,
   variant = 'primary',
   size = 'regular',
   style: callerStyle,
@@ -81,6 +87,8 @@ export function AppButton({
       accessibilityRole="button"
       accessibilityLabel={accessibleName}
       accessibilityHint={accessibilityHint}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       accessibilityState={{
         ...accessibilityState,
         busy: isBusy,
