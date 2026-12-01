@@ -52,19 +52,20 @@ final class ProtectedPlanPageOwner {
     @MainActor final class Permit {
         let binding: Binding
         private let current: () -> Binding?
-        private let deadline: ContinuousClock.Instant
+        private let deadlineNanoseconds: UInt64
         private let dispatchFence: (Binding, () -> Bool) -> Bool
         private var consumed = false
         private var retired = false
 
         init(
             binding: Binding,
-            deadline: ContinuousClock.Instant,
+            lifetimeNanoseconds: UInt64,
             current: @escaping () -> Binding?,
             dispatchFence: @escaping (Binding, () -> Bool) -> Bool,
         ) {
             self.binding = binding
-            self.deadline = deadline
+            // Darwin's continuous monotonic time also covers the app's iOS 15 baseline.
+            deadlineNanoseconds = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) + lifetimeNanoseconds
             self.current = current
             self.dispatchFence = dispatchFence
         }
@@ -78,7 +79,7 @@ final class ProtectedPlanPageOwner {
         }
 
         var available: Bool {
-            !consumed && ContinuousClock.now < deadline && currentBinding() != nil
+            !consumed && clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) < deadlineNanoseconds && currentBinding() != nil
         }
 
         func dispatch(_ start: () -> Bool) -> Bool {

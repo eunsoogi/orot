@@ -79,7 +79,7 @@ final class CanonicalEncounterPageIssuer {
         guard let binding = current() else { return nil }
         return .init(
             binding: binding,
-            deadline: ContinuousClock.now.advanced(by: .seconds(30)),
+            lifetimeNanoseconds: 30_000_000_000,
             current: current,
             dispatchFence: { expected, start in
                 withBinding { actual, settingsCurrent in
