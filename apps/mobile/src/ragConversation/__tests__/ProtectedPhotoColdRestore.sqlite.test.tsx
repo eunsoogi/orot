@@ -18,11 +18,12 @@ import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/di
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { setupOwnedSentPhotoReceipts } from '../../storage/ownedSentPhotoReceipt';
 import { conversationDirectPhotoPorts } from '../conversationDirectPhotoPorts';
-import { conversationExecutionNative } from '../conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 import { createProtectedColdPhotoDisplay } from '../createProtectedColdPhotoDisplay';
-import { protectedColdPhotoFixture } from '../testSupport/protectedColdPhotoFixture';
+import {
+  mockProtectedColdPhotoExecution,
+  protectedColdPhotoFixture,
+} from '../testSupport/protectedColdPhotoFixture';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
 jest.mock('../conversationDirectPhotoPorts', () => ({
@@ -42,38 +43,7 @@ const caption = 'Owned synthetic caption';
 const imageID = 'conversation-sent-photo-image';
 const fileId = '00000000-0000-4000-8000-000000000001';
 
-function inertNative() {
-  let protectedNow = true;
-  const listeners = new Set<(e: ConversationExecutionEvent) => void>();
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () =>
-      AppState.currentState === 'active' ? 'active' : 'background',
-    protectedDataAvailable: async () => protectedNow,
-    begin: async () => true,
-    end: jest.fn(),
-    work: jest.fn(),
-    isActive: async () => true,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  });
-  const emit = (event: ConversationExecutionEvent) => {
-    for (const listener of listeners) listener(event);
-  };
-  return {
-    emit,
-    lock() {
-      protectedNow = false;
-      emit({ kind: 'protectedData', available: false });
-    },
-  };
-}
-
-test.each(['complete', 'lock', 'no-retention'] as const)(
+test.each(['complete', 'lock', 'no-retention', 'delete'] as const)(
   'stock pending photo presentation and exact cold protected photo reach only eligible completion: %s',
   async mode => {
     const root = mkdtempSync(join(tmpdir(), 'orot-photo-cold-mount-'));
@@ -84,7 +54,7 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
     AppState.currentState = 'active';
-    const native = inertNative();
+    const native = mockProtectedColdPhotoExecution();
     let active:
       Awaited<ReturnType<typeof directPhotoComposerFixture>> | undefined;
     let archive: ReturnType<typeof openSqliteTestDatabase> | undefined;
@@ -149,7 +119,7 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
       const generation = await entry.storage.currentGeneration();
       // This test connects the checked renderer to the SQL port. The native
       // authority and file-seal tests exercise the actual writer separately.
-      if (mode === 'complete') {
+      if (mode === 'complete' || mode === 'delete') {
         photoFixtureFiles.writeFileSync(media, syntheticDirectJPEG);
         const inserted = await entry.database.execute(
           'INSERT INTO conversation_direct_photo_media(reply_id, file_id) SELECT id, ? FROM conversation_direct_photo_replies WHERE id = ? AND authored_caption = ?',
@@ -195,6 +165,15 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
           ? photoFixtureFiles.readFileSync(media, 'utf8')
           : undefined,
       );
+      const finishBorrow = { resolve: (_: string) => {} };
+      if (mode === 'delete') {
+        borrow.mockImplementationOnce(
+          () =>
+            new Promise(resolve => {
+              finishBorrow.resolve = resolve;
+            }),
+        );
+      }
       const owner = createProtectedColdPhotoDisplay({
         database,
         lease,
@@ -221,6 +200,24 @@ test.each(['complete', 'lock', 'no-retention'] as const)(
         expect(screen.queryByTestId(imageID)).toBeNull();
         expect(screen.getByText(caption)).toBeVisible();
         photoFixtureFiles.unlinkSync(media);
+      } else if (mode === 'delete') {
+        await waitFor(() => expect(borrow).toHaveBeenCalledTimes(1));
+        // Remove the exact reply while its file loan is in flight. Keep the
+        // mounted snapshot and owner alive so only SQL reproof can deny paint.
+        const removed = await database.execute(
+          'DELETE FROM conversation_direct_photo_replies WHERE id = ?',
+          [id],
+        );
+        expect(removed.rowsAffected).toBe(1);
+        expect(
+          (
+            await database.execute(
+              'SELECT file_id FROM conversation_direct_photo_media_cleanup',
+            )
+          ).rows,
+        ).toEqual([{ file_id: fileId }]);
+        await act(() => finishBorrow.resolve(syntheticDirectJPEG));
+        expect(screen.queryByTestId(imageID)).toBeNull();
       } else {
         expect(screen.queryByTestId(imageID)).toBeNull();
         expect(borrow).not.toHaveBeenCalled();

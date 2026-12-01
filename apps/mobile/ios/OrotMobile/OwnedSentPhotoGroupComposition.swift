@@ -9,7 +9,7 @@ enum OwnedSentPhotoGroupComposition {
     struct WorkerPorts: Sendable {
         let current: @Sendable () -> Bool
         let nowMillis: @Sendable () -> Int64
-        let openFiles: @Sendable () -> OwnedSentPhotoGroupWriter
+        let openFiles: @Sendable () throws -> OwnedSentPhotoGroupWriter
         let claimCommittedOnce: @Sendable (Intent) -> Bool
         let ownsReservation: @Sendable (Intent) -> Bool
         /// The authentic native primary owns the transaction and repeats current
@@ -42,8 +42,7 @@ enum OwnedSentPhotoGroupComposition {
             guard !Thread.isMainThread else { prepared.retire(); return }
             let current: @Sendable () -> Bool = { live() && nativeCurrent() }
             guard current() else { prepared.retire(); return }
-            let files = ports.openFiles()
-            guard let sealed = try? files.stageOnWorker(
+            guard let files = try? ports.openFiles(), let sealed = try? files.stageOnWorker(
                 intent, sent: exact, orderedJPEGs: buffers.map { Data($0) }, prepared: prepared,
                 now: ports.nowMillis, claimCommittedOnce: ports.claimCommittedOnce,
                 currentlyOwns: { current() && ports.ownsReservation($0) },

@@ -1,107 +1,18 @@
-import { AppState } from 'react-native';
+import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
-import { DirectPhotoPresentationScope } from '../DirectPhotoPresentationScope';
-import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 import {
-  OwnedColdPhotoDisplayContext,
-  useOwnedColdPhotoTranscript,
-  type OwnedColdPhotoDisplay,
-} from '../ownedColdPhotoDisplay';
+  draw,
+  fixture,
+  id,
+  image,
+  imageID,
+  openerID,
+} from '../testSupport/ownedColdPhotoDisplayFixture';
 
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
-const image =
-  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIABADASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAcI/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/EABQBAQAAAAAAAAAAAAAAAAAAAAD/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCMtmAD/9k=';
-const id = 'photo-reply:0123456789abcdef0123456789abcdef';
-const createdAt = '2026-11-26T03:00:00.000Z';
-const imageID = 'conversation-sent-photo-image';
-const openerID = 'conversation-sent-photo-open';
-const rows = savedHistoryTranscript(
-  [
-    {
-      questionId: -1,
-      answerId: -2,
-      row: {
-        kind: 'answer',
-        id,
-        createdAt,
-        directPhoto: true,
-        question: '',
-        answer: 'Synthetic reply',
-      },
-    },
-  ],
-  [],
-);
-
-const captionRows = rows.map(row =>
-  row.role === 'user' ? { ...row, content: 'Synthetic authored caption' } : row,
-);
-function Transcript({
-  sessionId,
-  caption = false,
-}: {
-  sessionId: number;
-  caption?: boolean;
-}) {
-  const transcript = useOwnedColdPhotoTranscript(
-    caption ? captionRows : rows,
-    false,
-    sessionId,
-  );
-  return (
-    <ConversationTranscriptMessages
-      messages={transcript}
-      sessionId={sessionId}
-      instructions={undefined}
-      replyFocus={undefined}
-      onLayout={jest.fn()}
-      messageProps={{ onOpenSource: jest.fn(), onLinkError: jest.fn() }}
-    />
-  );
-}
-function draw(
-  owner?: OwnedColdPhotoDisplay,
-  sessionId = 1,
-  caption = false,
-  available = true,
-  routeCurrent?: () => boolean,
-) {
-  return (
-    <OwnedColdPhotoDisplayContext.Provider value={owner}>
-      <DirectPhotoPresentationScope
-        sessionId={sessionId}
-        available={available}
-        routeCurrent={routeCurrent}
-      >
-        <Transcript sessionId={sessionId} caption={caption} />
-      </DirectPhotoPresentationScope>
-    </OwnedColdPhotoDisplayContext.Provider>
-  );
-}
-function fixture() {
-  const stop = new AbortController();
-  const generation = {};
-  const accepted = { photoReplyId: id, generation, jpegs: [image] };
-  const read = jest
-    .fn<
-      ReturnType<OwnedColdPhotoDisplay['read']>,
-      Parameters<OwnedColdPhotoDisplay['read']>
-    >()
-    .mockResolvedValue(accepted);
-  const owner: OwnedColdPhotoDisplay = {
-    sessionId: 1,
-    signal: stop.signal,
-    generation,
-    admits: candidate => candidate === id,
-    current: () => true,
-    read,
-  };
-  return { stop, read, owner, accepted };
-}
 
 test('stock saved photo bubble mounts and zooms only the exact owned cold JPEG; protection loss removes both', async () => {
   const f = fixture();
@@ -128,6 +39,58 @@ test('stock saved photo bubble mounts and zooms only the exact owned cold JPEG; 
   }
 });
 
+test('the primary mounted scope needs its own native admission and withdraws its loan on retirement', async () => {
+  const inherited = fixture();
+  const route = '11111111-1111-4111-8111-111111111111';
+  const token = '22222222-2222-4222-8222-222222222222';
+  const oldDisplay = NativeModules.OwnedColdPhotoDisplayModule;
+  const oldExecution = NativeModules.ConversationExecutionModule;
+  const testWorkspace = () =>
+    draw(inherited.owner, 1, true, true, undefined, true);
+  let ui: Awaited<ReturnType<typeof render>> | undefined;
+  try {
+    delete NativeModules.OwnedColdPhotoDisplayModule;
+    ui = await render(testWorkspace());
+    expect(inherited.read).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(imageID)).toBeNull();
+    await ui.unmount();
+    ui = undefined;
+    NativeModules.ConversationExecutionModule = {
+      capturePhotoRouteGeneration: () => route,
+      retirePhotoRouteGeneration: jest.fn(),
+    };
+    const close = jest.fn();
+    NativeModules.OwnedColdPhotoDisplayModule = {
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
+      openOwnedColdPhotoDisplay: async () => token,
+      isOwnedColdPhotoDisplayCurrent: () => true,
+      admitsOwnedColdPhotoReply: (_: string, reply: string) => reply === id,
+      readOwnedColdPhotoReply: async () => ({
+        token,
+        replyId: id,
+        jpegs: [image],
+      }),
+      releaseOwnedColdPhotoReply: jest.fn(),
+      closeOwnedColdPhotoDisplay: close,
+    };
+    ui = await render(testWorkspace());
+    expect(await screen.findByTestId(imageID)).toBeVisible();
+    await fireEvent.press(screen.getByTestId(openerID));
+    await act(() =>
+      DeviceEventEmitter.emit('OwnedColdPhotoDisplayRetired', token),
+    );
+    expect(close).toHaveBeenCalledWith(token);
+    expect(screen.queryByTestId(imageID)).toBeNull();
+    expect(screen.queryByTestId('conversation-photo-viewer-image')).toBeNull();
+    expect(screen.getByText('Synthetic authored caption')).toBeVisible();
+  } finally {
+    await ui?.unmount();
+    NativeModules.OwnedColdPhotoDisplayModule = oldDisplay;
+    NativeModules.ConversationExecutionModule = oldExecution;
+  }
+});
+
 test('a marker alone, nonmatching mounted session and explicit unavailable admission do not request pixels', async () => {
   const f = fixture();
   const ui = await render(draw());
@@ -145,6 +108,31 @@ test('a marker alone, nonmatching mounted session and explicit unavailable admis
   }
 });
 
+test('an owned cold group renders in loan order and opens the selected member', async () => {
+  const f = fixture();
+  // Distinct inline projections let the mounted test observe identity and order.
+  const jpegs = ['/9j/C//Z', image, '/9j/DP/Z'];
+  const sources = jpegs.map(jpeg => 'data:image/jpeg;base64,' + jpeg);
+  f.read.mockResolvedValue({ ...f.accepted, jpegs });
+  const ui = await render(draw(f.owner, 1, true));
+  try {
+    expect(
+      screen.getAllByTestId(imageID).map(node => node.props.source.uri),
+    ).toEqual(sources);
+    expect(screen.getAllByText('Synthetic authored caption')).toHaveLength(1);
+    await fireEvent.press(screen.getAllByTestId(openerID)[1]!);
+    expect(
+      screen.getByTestId('conversation-photo-viewer-image').props.source.uri,
+    ).toBe(sources[1]);
+    await act(() => f.stop.abort());
+    expect(screen.queryAllByTestId(imageID)).toHaveLength(0);
+    expect(screen.queryByTestId('conversation-photo-viewer-image')).toBeNull();
+    expect(screen.getByText('Synthetic authored caption')).toBeVisible();
+  } finally {
+    await ui.unmount();
+  }
+});
+
 test('null, wrong exact generation/request and non-JPEG results remain empty', async () => {
   const f = fixture();
   const ui = await render(draw());
@@ -154,12 +142,13 @@ test('null, wrong exact generation/request and non-JPEG results remain empty', a
       { ...f.accepted, generation: {} },
       { ...f.accepted, photoReplyId: id + 'miss' },
       { ...f.accepted, jpegs: ['file:///not-a-display-projection'] },
+      { ...f.accepted, jpegs: [image, 'file:///not-a-display-projection'] },
     ]) {
       f.read.mockResolvedValueOnce(result);
       await ui.rerender(draw({ ...f.owner }));
       expect(screen.queryByTestId(openerID)).toBeNull();
     }
-    expect(f.read).toHaveBeenCalledTimes(4);
+    expect(f.read).toHaveBeenCalledTimes(5);
   } finally {
     await ui.unmount();
   }

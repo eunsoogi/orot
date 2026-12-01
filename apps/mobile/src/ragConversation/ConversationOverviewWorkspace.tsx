@@ -39,6 +39,7 @@ export function ConversationOverviewWorkspace({
       ) : null}
       <DirectPhotoPresentationScope
         sessionId={session.id}
+        nativeColdRoute={Boolean(routeKey && isEntryCurrent?.() === true)}
         ownerKey={photoOwnerKey}
         routeCurrent={ownsPresentation}
         available={

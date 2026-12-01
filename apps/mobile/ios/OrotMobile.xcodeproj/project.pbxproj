@@ -290,6 +290,15 @@
 		131D0CCD41F586B70FA9AC4E /* OwnedSentPhotoFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */; };
 		EBC8DFD89EB5F84533B78B87 /* OwnedSentPhotoGroupComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */; };
 		E182EFAB8251910A65183514 /* OwnedSentPhotoColdRead.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B0982D74819F873F09E5096 /* OwnedSentPhotoColdRead.swift */; };
+		10A9E64D5EF04A62B0B8F8EC /* OwnedColdPhotoDisplayModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 3DEBB3E408AF482186BC6488 /* OwnedColdPhotoDisplayModule.m */; };
+		0CA3B6BFDCE74D3B9FF93110 /* OwnedColdPhotoDisplayModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBE09BF4376346A198388AFA /* OwnedColdPhotoDisplayModule.swift */; };
+		16D7E26E80134C998D39B3C8 /* CanonicalOwnedSentPhotoConnection.mm in Sources */ = {isa = PBXBuildFile; fileRef = C680DA4819C642CFAF589066 /* CanonicalOwnedSentPhotoConnection.mm */; };
+		043C9D62289949F6A717A446 /* OwnedSentPhotoGroupDatabase.mm in Sources */ = {isa = PBXBuildFile; fileRef = F4E39DE82DD54222829C0D26 /* OwnedSentPhotoGroupDatabase.mm */; };
+		44BBB6994703407797A740D0 /* OwnedSentPhotoPrimaryDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */; };
+		F751827D665A49D0929C1912 /* OwnedSentPhotoCanonicalComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */; };
+		9C0E55EEFCB14B2FB83D3DF4 /* OwnedSentPhotoBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */; };
+		4EF2286B6AF245F19CDBF60D /* OwnedColdPhotoDisplayGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */; };
+		DA1BAC64EC0C4DB091225DD4 /* OwnedSentPhotoCanonicalOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */; };
 		56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */; };
 		E4D8D3A3A03D8C2C3C461FAF /* OwnedSentPhotoPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */; };
 		1150C8197357FAF0D6F593BA /* OwnedSentPhotoProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */; };
@@ -839,6 +848,15 @@
 		9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoFiles.swift; path = OrotMobile/OwnedSentPhotoFiles.swift; sourceTree = "<group>"; };
 		3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoGroupComposition.swift; path = OrotMobile/OwnedSentPhotoGroupComposition.swift; sourceTree = "<group>"; };
 		0B0982D74819F873F09E5096 /* OwnedSentPhotoColdRead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoColdRead.swift; path = OrotMobile/OwnedSentPhotoColdRead.swift; sourceTree = "<group>"; };
+		3DEBB3E408AF482186BC6488 /* OwnedColdPhotoDisplayModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OwnedColdPhotoDisplayModule.m; path = OrotMobile/OwnedColdPhotoDisplayModule.m; sourceTree = "<group>"; };
+		EBE09BF4376346A198388AFA /* OwnedColdPhotoDisplayModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedColdPhotoDisplayModule.swift; path = OrotMobile/OwnedColdPhotoDisplayModule.swift; sourceTree = "<group>"; };
+		C680DA4819C642CFAF589066 /* CanonicalOwnedSentPhotoConnection.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = CanonicalOwnedSentPhotoConnection.mm; path = OrotMobile/CanonicalOwnedSentPhotoConnection.mm; sourceTree = "<group>"; };
+		F4E39DE82DD54222829C0D26 /* OwnedSentPhotoGroupDatabase.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = OwnedSentPhotoGroupDatabase.mm; path = OrotMobile/OwnedSentPhotoGroupDatabase.mm; sourceTree = "<group>"; };
+		B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoPrimaryDatabase.swift; path = OrotMobile/OwnedSentPhotoPrimaryDatabase.swift; sourceTree = "<group>"; };
+		99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoCanonicalComposition.swift; path = OrotMobile/OwnedSentPhotoCanonicalComposition.swift; sourceTree = "<group>"; };
+		E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoBootstrap.swift; path = OrotMobile/OwnedSentPhotoBootstrap.swift; sourceTree = "<group>"; };
+		D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedColdPhotoDisplayGate.swift; path = OrotMobile/OwnedColdPhotoDisplayGate.swift; sourceTree = "<group>"; };
+		E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoCanonicalOwner.swift; path = OrotMobile/OwnedSentPhotoCanonicalOwner.swift; sourceTree = "<group>"; };
 		79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoGroupWriter.swift; path = OrotMobile/OwnedSentPhotoGroupWriter.swift; sourceTree = "<group>"; };
 		266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoPayload.swift; path = OrotMobile/OwnedSentPhotoPayload.swift; sourceTree = "<group>"; };
 		FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoProtection.swift; path = OrotMobile/OwnedSentPhotoProtection.swift; sourceTree = "<group>"; };
@@ -1123,6 +1141,15 @@
 				9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */,
 				3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */,
 				0B0982D74819F873F09E5096 /* OwnedSentPhotoColdRead.swift */,
+				3DEBB3E408AF482186BC6488 /* OwnedColdPhotoDisplayModule.m */,
+				EBE09BF4376346A198388AFA /* OwnedColdPhotoDisplayModule.swift */,
+				C680DA4819C642CFAF589066 /* CanonicalOwnedSentPhotoConnection.mm */,
+				F4E39DE82DD54222829C0D26 /* OwnedSentPhotoGroupDatabase.mm */,
+				B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */,
+				99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */,
+				E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */,
+				D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */,
+				E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */,
 				79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */,
 				266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */,
 				FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */,
@@ -2019,6 +2046,15 @@
 				131D0CCD41F586B70FA9AC4E /* OwnedSentPhotoFiles.swift in Sources */,
 				EBC8DFD89EB5F84533B78B87 /* OwnedSentPhotoGroupComposition.swift in Sources */,
 				E182EFAB8251910A65183514 /* OwnedSentPhotoColdRead.swift in Sources */,
+				10A9E64D5EF04A62B0B8F8EC /* OwnedColdPhotoDisplayModule.m in Sources */,
+				0CA3B6BFDCE74D3B9FF93110 /* OwnedColdPhotoDisplayModule.swift in Sources */,
+				16D7E26E80134C998D39B3C8 /* CanonicalOwnedSentPhotoConnection.mm in Sources */,
+				043C9D62289949F6A717A446 /* OwnedSentPhotoGroupDatabase.mm in Sources */,
+				44BBB6994703407797A740D0 /* OwnedSentPhotoPrimaryDatabase.swift in Sources */,
+				F751827D665A49D0929C1912 /* OwnedSentPhotoCanonicalComposition.swift in Sources */,
+				9C0E55EEFCB14B2FB83D3DF4 /* OwnedSentPhotoBootstrap.swift in Sources */,
+				4EF2286B6AF245F19CDBF60D /* OwnedColdPhotoDisplayGate.swift in Sources */,
+				DA1BAC64EC0C4DB091225DD4 /* OwnedSentPhotoCanonicalOwner.swift in Sources */,
 				56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */,
 				E4D8D3A3A03D8C2C3C461FAF /* OwnedSentPhotoPayload.swift in Sources */,
 				1150C8197357FAF0D6F593BA /* OwnedSentPhotoProtection.swift in Sources */,

@@ -57,7 +57,12 @@ export function SettingsDetailsRoute({
         />
       );
     case 'settings-privacy':
-      return <SettingsPrivacyRoute calendarSync={calendarSync} />;
+      return (
+        <SettingsPrivacyRoute
+          calendarSync={calendarSync}
+          ownership={actions.ownership}
+        />
+      );
     case 'settings-privacy-policy':
       return <SettingsPrivacyRoute policy />;
     case 'settings-display-mode':

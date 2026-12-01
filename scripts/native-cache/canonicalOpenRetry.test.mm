@@ -13,6 +13,7 @@
 #include <sqlite3.h>
 #include <utility>
 #include <vector>
+#include "canonicalProtectedWriteHostFixture.h"
 
 namespace jsi = facebook::jsi;
 namespace react = facebook::react;
@@ -164,7 +165,7 @@ void verifyFirstInstall(const std::filesystem::path &folder) {
     assert(runtime->global().getProperty(*runtime, "published").getBool());
     const auto canonical = holder->canonicalOwner();
     assert(canonical && canonical->isOpen());
-    evaluate(*runtime, "startup.raw.close();");
+    canonical_write_fixture::verifyStableAndQuarantined(*runtime, *canonical, *executor);
     executor->drain(*runtime);
     OrotSetCanonicalStartupProtected(false);
 }
@@ -234,7 +235,7 @@ int main(int argc, char **argv) {
             assert(sqlite3_finalize(read) == SQLITE_OK);
             return original;
         }));
-        evaluate(*runtime, "startup.raw.close();");
+        canonical_write_fixture::verifyRetirementAndReopen(*runtime, *ready, holder, folder);
         executor->drain(*runtime);
         OrotSetCanonicalStartupProtected(false);
     }

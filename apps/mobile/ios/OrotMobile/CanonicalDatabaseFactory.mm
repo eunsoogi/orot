@@ -10,13 +10,12 @@
 #include <sqlite3.h>
 #include <string.h>
 #include "CanonicalStartupSchema.h"
+#include "CanonicalStartupWriteProtection.h"
 
 using namespace facebook;
 
 namespace {
-// Main actor lifecycle writes this word. A lock or scene loss permanently
-// invalidates the receipt held by an in-flight credential or open operation.
-std::atomic<uint64_t> protectionEpoch{0};
+using orot::startup::protectionEpoch;
 
 // Key bytes stay native and are cleared even if runtime retirement drops the
 // queued invoker callback before the database has opened.
@@ -115,7 +114,8 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
         noArgumentMethod(runtime, "publish", [pending, holder](jsi::Runtime &rt) {
             auto verified = pending->transfer.publication->finishVerifiedOnExecutor(
                 rt, pending->transfer.facade,
-                [pending](sqlite3 *database) { return pending->verify(database); });
+                [pending](sqlite3 *database) { return pending->verify(database); },
+                orot::startup::canonicalWriteProtection());
             if (!verified)
                 return jsi::Value(false);
             return jsi::Value(holder->publishCanonicalOwner(
@@ -135,9 +135,7 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
 } // namespace
 
 void OrotSetCanonicalStartupProtected(BOOL available) {
-    const auto epoch = protectionEpoch.load();
-    if (static_cast<bool>(epoch & 1) != static_cast<bool>(available))
-        protectionEpoch.store(epoch + 1);
+    orot::startup::setProtected(available);
 }
 
 // Linked by the native app. The pinned driver's own install method passes its

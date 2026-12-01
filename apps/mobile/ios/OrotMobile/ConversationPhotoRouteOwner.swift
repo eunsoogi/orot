@@ -78,8 +78,10 @@ final class ConversationPhotoRouteOwner: @unchecked Sendable {
     /// Receipt consumers keep the exact weak UIKit probe captured at admission.
     /// A later mount cannot substitute for it, and an observed loss stays lost.
     @MainActor
-    func captureCurrentAttachment() -> (@MainActor () -> Bool)? {
-        let attachment = isolated { (witness, liveView) }
+    func captureCurrentAttachment(for logicalGeneration: UUID? = nil) -> (@MainActor () -> Bool)? {
+        let attachment = isolated {
+            logicalGeneration == nil || logicalGeneration == generation ? (witness, liveView) : (nil, nil)
+        }
         guard let expected = attachment.0, let liveView = attachment.1 else { return nil }
         let current: @MainActor () -> Bool = { [weak self] in
             guard let self, isCurrent(expected) else { return false }

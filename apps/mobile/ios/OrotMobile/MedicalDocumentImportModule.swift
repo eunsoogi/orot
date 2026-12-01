@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelegate {
     private let fileStore = MedicalDocumentFileStore()
     private let photoPicker = MedicalDocumentPhotoPicker()
+    @MainActor var conversationPhotoOwner: OwnedSentPhotoCanonicalOwner?
     private var pendingPicker: UIDocumentPickerViewController?
     private var pendingPromise: (resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock)?
 
@@ -70,7 +71,8 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
                 reject("IMPORT_FAILED", "The photo picker is unavailable.", nil)
                 return
             }
-            self.photoPicker.present(from: presenter, mode: mode) { result in
+            let original = mode == .transientJPEG ? self.conversationPhotoOwner?.captureOriginal() : nil
+            self.photoPicker.present(from: presenter, mode: mode, localOriginal: original) { result in
                 switch result {
                 case let .success(document): resolve(document as Any? ?? NSNull())
                 case let .failure(error): MedicalDocumentImportErrorMapper.reject(reject, error: error)

@@ -16,6 +16,7 @@ import {
 } from './directPhotoPresentation';
 import { OwnedColdPhotoDisplayContext } from './ownedColdPhotoDisplay';
 import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
+import { useOwnedColdPhotoNativeDisplay } from './useOwnedColdPhotoNativeDisplay';
 
 const noAccepted = () => null;
 const noSubscription = () => () => {};
@@ -33,12 +34,14 @@ export function DirectPhotoPresentationScope({
   available: sceneAvailable,
   routeCurrent,
   ownerKey,
+  nativeColdRoute = false,
   children,
 }: {
   readonly sessionId: number;
   readonly available: boolean;
   readonly routeCurrent?: () => boolean;
   readonly ownerKey?: object;
+  readonly nativeColdRoute?: boolean;
   readonly children: ReactNode;
 }) {
   // The route predicate can depend on AppState even when the session snapshot
@@ -49,7 +52,12 @@ export function DirectPhotoPresentationScope({
     () => routeCurrent?.() ?? true,
   );
   const available = sceneAvailable && currentRoute;
-  const coldOwner = useContext(OwnedColdPhotoDisplayContext);
+  const inheritedColdOwner = useContext(OwnedColdPhotoDisplayContext);
+  const nativeColdOwner = useOwnedColdPhotoNativeDisplay(
+    sessionId,
+    available && nativeColdRoute,
+  );
+  const coldOwner = nativeColdRoute ? nativeColdOwner : inheritedColdOwner;
   const [value, setValue] = useState(empty);
   const accepted = ownerKey && acceptedPhotoPresentation(ownerKey);
   const outgoing = useSyncExternalStore(
@@ -89,8 +97,8 @@ export function DirectPhotoPresentationScope({
   return (
     <Publish.Provider value={publish}>
       <Value.Provider value={displayed}>
-        {/* The screen gate only narrows an existing protected reader. It must
-            not mint one from the archived row or the outgoing preview owner. */}
+        {/* The screen gate narrows an independently granted reader. Archive
+            markers and outgoing previews cannot mint a loan. */}
         <OwnedColdPhotoDisplayContext.Provider
           value={
             available && coldOwner?.sessionId === sessionId
