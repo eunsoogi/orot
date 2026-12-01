@@ -1,5 +1,9 @@
 import type { SqlDatabase } from '@orot/storage';
 import { ownedDirectPhotoSession } from './conversationDirectPhotoReplies';
+import {
+  conversationPhotoUndoRevision,
+  hasConversationPhotoUndo,
+} from './conversationPhotoUndoProtection';
 
 export const storedPhotoReplyID = /^photo-reply:[0-9a-f]{32}$/;
 const notDeleted = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = p.id)
@@ -27,17 +31,26 @@ export function createConversationStoredPhotoLinks(
     },
     async listStoredPhotoReplies() {
       await ensure();
-      // Hidden sessions remain eligible for Undo. Permanent or invalid rows never retain a file.
-      const { rows } = await database.execute(
-        `SELECT p.id FROM conversation_direct_photo_replies p
+      // A hide or Undo may commit while SQLite is returning the inventory. Retry
+      // if protection changed so a stale hidden row cannot discard restored bytes.
+      for (;;) {
+        const revision = conversationPhotoUndoRevision();
+        const { rows } = await database.execute(
+          `SELECT p.id, p.session_id, s.hidden, s.version FROM conversation_direct_photo_replies p
          JOIN conversation_artifact_sessions s ON s.id = p.session_id
          JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
          WHERE ${notDeleted}
          AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id = s.id)`,
-      );
-      return rows.flatMap(({ id }) =>
-        typeof id === 'string' && storedPhotoReplyID.test(id) ? [id] : [],
-      );
+        );
+        if (revision !== conversationPhotoUndoRevision()) continue;
+        return rows.flatMap(({ id, session_id, hidden, version }) =>
+          typeof id === 'string' &&
+          storedPhotoReplyID.test(id) &&
+          (hidden === 0 || hasConversationPhotoUndo(session_id, version))
+            ? [id]
+            : [],
+        );
+      }
     },
   };
 }

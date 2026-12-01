@@ -9,6 +9,8 @@ import {
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createConversationStoredPhotos } from '../../ragConversation/conversationStoredPhotos';
 
+import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
+
 const createdAt = '2026-10-05T00:00:00.000Z';
 const exact = 'photo-reply:' + '1'.repeat(32);
 const legacy = 'photo-reply:' + '2'.repeat(32);
@@ -73,9 +75,7 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
     expect(
       await photo.read({ id: 'owned', version: 0 }, exact, () => true),
     ).toBeUndefined();
-    expect(await storage.listStoredPhotoReplies()).toEqual(
-      expect.arrayContaining([exact, legacy]),
-    );
+    expect(await storage.listStoredPhotoReplies()).toEqual([]);
     await storage.finalizeHiddenSession('owned', hidden!);
     await photo.reconcile();
     expect(native.reconcile).toHaveBeenCalledWith([]);
@@ -83,6 +83,113 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
       await photo.read({ id: 'owned', version: 0 }, exact, () => true),
     ).toBeUndefined();
   } finally {
+    connection.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('keeps files for live Undo across hide and inventory races and cleans up after restart', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'orot-photo-undo-'));
+  const path = join(root, 'records.sqlite');
+  let connection = openSqliteTestDatabase(path);
+  let storage = createConversationArtifactStorage(connection.database);
+  const files = new Map([
+    [exact, images],
+    [legacy, images],
+  ]);
+  const photo = createConversationStoredPhotos(
+    async () => storage,
+    () => ({
+      save: jest.fn(),
+      read: async reply => files.get(reply),
+      discard: jest.fn(),
+      reconcile: async retained => {
+        for (const reply of files.keys())
+          if (!retained.includes(reply)) files.delete(reply);
+      },
+    }),
+  );
+  const retention = createConversationSessionRetention({
+    openStorage: async () => storage,
+    createId: () => 'unused',
+    now: () => createdAt,
+    reconcileStoredPhotos: photo.reconcile,
+  });
+  try {
+    await runMigrations(connection.database);
+    const generation = await storage.currentGeneration();
+    const active = 'photo-reply:' + '3'.repeat(32);
+    for (const [session, reply] of [
+      ['owned', exact],
+      ['other', legacy],
+      ['active', active],
+    ] as const) {
+      await storage.createSession(session, generation);
+      await storage.writeDirectPhotoReply(
+        session,
+        0,
+        { id: reply, createdAt, text: 'Synthetic reply' },
+        () => true,
+      );
+    }
+    files.set(active, images);
+    await retention.attachExisting(1, 'owned', 0);
+    const hide = storage.hideSession;
+    jest
+      .spyOn(storage, 'hideSession')
+      .mockImplementationOnce(async (...args) => {
+        const version = await hide(...args);
+        // SQLite committed the hide but the caller has not received its handle.
+        await photo.reconcile();
+        expect([...files.keys()]).toEqual([exact, legacy, active]);
+        return version;
+      });
+    const handle = await retention.hide(1);
+    await photo.reconcile();
+    expect([...files.keys()]).toEqual([exact, legacy, active]);
+    expect(await storage.ownsStoredPhotoReply('owned', 0, exact)).toBe(false);
+
+    const execute = connection.database.execute.bind(connection.database);
+    let observedStaleInventory = false;
+    const inventory = jest
+      .spyOn(connection.database, 'execute')
+      .mockImplementation(async (...args) => {
+        const result = await execute(...args);
+        if (
+          !observedStaleInventory &&
+          args[0].includes('SELECT p.id, p.session_id')
+        ) {
+          observedStaleInventory = true;
+          await retention.undo(1, handle);
+        }
+        return result;
+      });
+    await photo.reconcile();
+    inventory.mockRestore();
+    expect(observedStaleInventory).toBe(true);
+    expect(
+      await photo.read({ id: 'owned', version: 2 }, exact, () => true),
+    ).toEqual(images);
+    expect([...files.keys()]).toEqual([exact, legacy, active]);
+
+    await retention.finalize(await retention.hide(1));
+    expect([...files.keys()]).toEqual([legacy, active]);
+
+    await retention.attachExisting(2, 'other', 0);
+    const lostHandle = await retention.hide(2);
+    // Drop process-local handles before reopening the durable database.
+    retention.invalidate();
+    connection.close();
+    connection = openSqliteTestDatabase(path);
+    storage = createConversationArtifactStorage(connection.database);
+    await photo.reconcile();
+    expect([...files.keys()]).toEqual([active]);
+    // File cleanup does not finalize or change the durable session.
+    expect(await storage.undoHiddenSession('other', lostHandle!.version!)).toBe(
+      2,
+    );
+  } finally {
+    retention.invalidate();
     connection.close();
     rmSync(root, { recursive: true, force: true });
   }
