@@ -92,7 +92,7 @@ export function isOverviewHeartRate(metric: OverviewMetric): boolean {
 }
 export const minimumOverviewMetricCount = 2;
 // Keep the existing storage key so an upgrade preserves each user's selection.
-const selectionKey = 'home:metric-selection:v1';
+export const metricSelectionKey = 'home:metric-selection:v1';
 export const defaultOverviewMetrics: readonly OverviewMetric[] = [
   'sleep',
   'heartRate',
@@ -124,7 +124,7 @@ export async function loadOverviewMetricSelection(
 export async function loadOverviewMetricSelectionProof(
   repository: Pick<RecordRepository, 'getSyncCheckpoint'>,
 ) {
-  const checkpoint = await repository.getSyncCheckpoint(selectionKey);
+  const checkpoint = await repository.getSyncCheckpoint(metricSelectionKey);
   const selection = checkpoint
     ? validateOverviewMetricSelection(JSON.parse(checkpoint.value))
     : [...defaultOverviewMetrics];
@@ -144,7 +144,7 @@ export async function saveOverviewMetricSelection(
   const valid = validateOverviewMetricSelection(selection);
   await repository.transaction(writer =>
     writer.putSyncCheckpoint({
-      key: selectionKey,
+      key: metricSelectionKey,
       value: JSON.stringify(valid),
       updatedAt: now(),
     }),
@@ -159,7 +159,7 @@ export function canSaveOverviewWidgetSelection(
   );
 }
 
-const widgetKey = 'home:widget-selection:v1';
+export const widgetSelectionKey = 'home:widget-selection:v1';
 
 function decodeOverviewWidgetSelection(value: unknown): OverviewWidgetChoice[] {
   if (
@@ -192,7 +192,7 @@ export async function loadStoredOverviewWidgetSelection(
   repository: Pick<RecordRepository, 'getSyncCheckpoint'>,
   selection: readonly OverviewMetricChoice[],
 ) {
-  const checkpoint = await repository.getSyncCheckpoint(widgetKey);
+  const checkpoint = await repository.getSyncCheckpoint(widgetSelectionKey);
   if (!checkpoint) return;
   let widgets: OverviewWidgetChoice[];
   try {
@@ -234,12 +234,12 @@ export async function saveOverviewWidgetSelection(
   await repository.transaction(async writer => {
     if (!sameOrder(previous, metrics))
       await writer.putSyncCheckpoint({
-        key: selectionKey,
+        key: metricSelectionKey,
         value: JSON.stringify(metrics),
         updatedAt,
       });
     await writer.putSyncCheckpoint({
-      key: widgetKey,
+      key: widgetSelectionKey,
       value: JSON.stringify({ version: 1, widgets }),
       updatedAt,
     });

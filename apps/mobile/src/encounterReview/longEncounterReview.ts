@@ -1,6 +1,6 @@
 import { bindLocalEncounterProtection } from './localEncounterProtection';
 import { matchesLocalEncounterSelection } from './localEncounterSelection';
-import { admitRemoteLongEncounter } from './remoteLongEncounterAdmission';
+import * as remoteReview from './remoteLongEncounterAdmission';
 import {
   encounterCanonical,
   validateEncounterApproval,
@@ -11,7 +11,7 @@ import type {
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
-import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../storage/secureDatabase';
@@ -33,6 +33,7 @@ type Owner = {
 
 export function createLongEncounterReview(
   resolve: typeof resolveSelectedAiProvider,
+  nativePlan?: remoteReview.NativeChatGPTEncounterPageOwner,
 ) {
   const owners = new Map<string, Owner>();
   return {
@@ -41,46 +42,41 @@ export function createLongEncounterReview(
       repository: RecordRepository,
       consent: ExecutionConsentPort,
       signal: AbortSignal,
-      lifetime: AbortSignal,
-      progress?: (completed: number) => void,
+      start: {
+        lifetime: AbortSignal;
+        selectionCurrent: (() => boolean) | null;
+        progress?: (completed: number) => void;
+      },
     ): Promise<ReviewResult> {
-      const selectionCurrent = providerSelectionStore.liveWitness();
+      const { lifetime, selectionCurrent, progress } = start;
+      if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
+      if (!selectionCurrent?.()) return { status: 'unavailable' };
       const choice = await providerSelectionStore.load();
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
+      if (!selectionCurrent()) return { status: 'unavailable' };
       if (!choice) return { status: 'selection-required' };
-      // The native PCC adapter admits one app call per page. Leave the existing
-      // short-only remote transports untouched until their replay boundary is proved.
-      if (
-        choice.providerId !== APPLE_PROVIDER_ID &&
-        choice.providerId !== APPLE_PCC_PROVIDER_ID
-      )
-        return { status: 'transcript-too-long' };
       const local = choice.providerId === APPLE_PROVIDER_ID;
-      const remote =
-        !local && selectionCurrent?.()
-          ? await admitRemoteLongEncounter({
-              choice,
-              selectionCurrent,
-              sourceId,
-              lifetime,
-              signal,
-              resolve,
-              consent,
-            })
-          : undefined;
+      const remote = local
+        ? undefined
+        : await remoteReview.admitRemoteLongEncounter({
+            choice,
+            selectionCurrent,
+            sourceId,
+            lifetime,
+            signal,
+            resolve,
+            consent,
+            nativePlan,
+          });
+      // Reprove the original Start after resolving the current model.
+      const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
-      if (!local && !remote) return { status: 'unavailable' };
-      // The resolved owner may belong to a newer selection of the same model.
-      // Keep the Settings epoch captured before the initial read for this Start.
-      const selected = local && selectionCurrent?.() ? await resolve() : null;
-      if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
-      if (local && !selectionCurrent?.()) return { status: 'unavailable' };
+      if (!selectionCurrent()) return { status: 'unavailable' };
+      if (remote === 'unsupported') return { status: 'transcript-too-long' };
       if (selected && selected.status !== 'ready')
         return { status: selected.status };
       const witness = remote ?? selected?.onDeviceSelectionWitness;
-      const current = () =>
-        (!local || selectionCurrent?.() === true) &&
-        witness?.isCurrent() === true;
+      const current = () => selectionCurrent() && witness?.isCurrent() === true;
       if (
         !witness ||
         !current() ||

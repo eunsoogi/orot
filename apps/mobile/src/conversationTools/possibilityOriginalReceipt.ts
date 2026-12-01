@@ -1,4 +1,7 @@
-import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
+import {
+  fingerprint,
+  stableJson,
+} from '../aiFeatures/integration/evidenceUtils';
 
 const fresh = Symbol('fresh-possibility-execution');
 const accepted = Symbol('accepted-possibility-creation');
@@ -8,6 +11,7 @@ type Seal = Readonly<{
   attempt: PossibilityAttempt;
   prefix: string;
   ranges: readonly Range[];
+  finalCoverage?: boolean;
 }>;
 export type StoredPossibilityOriginal = Readonly<{
   version: 1;
@@ -25,6 +29,35 @@ export function armPossibilityAttempt(
   const attempt = Object.freeze({ question });
   Object.defineProperty(context, fresh, { value: attempt, enumerable: true });
   return attempt;
+}
+
+/** JSON normalizes durable input and deliberately excludes this admission.
+ * Only a live, already armed owner may attach it to its normalized in-memory context. */
+export function inheritLivePossibilityAttempt(
+  original: unknown,
+  normalized: unknown,
+  request: string,
+  signal: AbortSignal,
+) {
+  if (
+    signal.aborted ||
+    !original ||
+    typeof original !== 'object' ||
+    !normalized ||
+    typeof normalized !== 'object' ||
+    original === normalized
+  )
+    return;
+  const attempt = (original as { [fresh]?: PossibilityAttempt })[fresh];
+  if (
+    attempt?.question !== request ||
+    stableJson(original) !== stableJson(normalized)
+  )
+    return;
+  Object.defineProperty(normalized, fresh, {
+    value: attempt,
+    enumerable: true,
+  });
 }
 
 export function acceptPossibilityCreation<T extends object>(
@@ -45,20 +78,23 @@ export function forwardPossibilityCreation<T extends object>(
   result: T,
   validated: object,
   attempt: PossibilityAttempt | undefined,
+  finalCoverage: boolean,
 ): T {
   const seal = (validated as { [accepted]?: Seal })[accepted];
   return seal && seal.attempt === attempt
-    ? { ...result, [accepted]: seal }
+    ? { ...result, [accepted]: { ...seal, finalCoverage } }
     : result;
 }
 
 export function storePossibilityOriginal(
   outcome: { answer: string },
   question: string,
+  requireFinalCoverage = false,
 ): StoredPossibilityOriginal | undefined {
   const seal = (outcome as { [accepted]?: Seal })[accepted];
   if (
     !seal ||
+    (requireFinalCoverage && seal.finalCoverage !== true) ||
     seal.attempt.question !== question ||
     outcome.answer.length > maxAnswer ||
     !outcome.answer.startsWith(seal.prefix)

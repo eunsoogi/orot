@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import {
   fireEvent,
   render,
@@ -99,15 +100,14 @@ test.each(healthSummarySectionCases)(
         option,
         mode,
       );
-      const database = f.db;
       const storage = createConversationArtifactStorage(
-        database,
-        handle => handle === database,
+        f.db,
+        handle => handle === f.db,
       );
       const read = jest.spyOn(storage, 'readExactHealthSummarySections');
       jest
         .mocked(openSavedGeneratedReportReferences)
-        .mockResolvedValue(storage);
+        .mockResolvedValue(withUnownedBookmarkCatalogFixture(storage));
       const session = await storage.continuousSession(
         model,
         'fixture-active',

@@ -23,7 +23,7 @@ import {
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
-import { t } from '../../i18n';
+import { expectPreviousArchive } from '../testSupport/expectPreviousArchive';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import { conversationExecutionNative } from '../conversationExecutionNative';
@@ -48,6 +48,7 @@ test.each([
   'clear',
   'guarded delete',
   'revoke and recover',
+  'absent opening',
 ] as const)(
   'only displays the prior owner through a cold model rollover, then retires it on %s',
   async action => {
@@ -97,13 +98,14 @@ test.each([
         createdAt: at,
       };
       await oldStorage.startRequest(request);
-      await oldStorage.writeReviewedOpening({
-        ...request,
-        version: original.version,
-        opening: { callId: 'approved', text: first },
-        current: () => true,
-        signal,
-      });
+      if (action !== 'absent opening')
+        await oldStorage.writeReviewedOpening({
+          ...request,
+          version: original.version,
+          opening: { callId: 'approved', text: first },
+          current: () => true,
+          signal,
+        });
       await oldStorage.append({
         ...request,
         ...previous,
@@ -169,16 +171,12 @@ test.each([
           />
         </ConversationSessionsProvider>,
       );
-      expect(await screen.findByText(first)).toBeTruthy();
-      expect(screen.getAllByText(first)).toHaveLength(1);
-      expect(screen.getAllByText(final)).toHaveLength(1);
-      expect(
-        screen.getByText(t('ragConversation.history.previousConversation')),
-      ).toBeTruthy();
-      const mounted = JSON.stringify(view.toJSON());
-      expect(mounted.indexOf(first)).toBeLessThan(mounted.indexOf(final));
-      for (const oldText of [oldQuestion, first, final])
-        expect(mounted).not.toContain(`"copyText":"${oldText}"`);
+      await expectPreviousArchive(view, {
+        first,
+        final,
+        oldQuestion,
+        hasOpening: action !== 'absent opening',
+      });
       expect(
         screen.queryByTestId('conversation-reviewed-opening-a2ui'),
       ).toBeNull();
@@ -222,7 +220,7 @@ test.each([
             [original.id],
           );
         if (action === 'revoke and recover') protect(false);
-        if (action === 'hide')
+        if (action === 'hide' || action === 'absent opening')
           await storage.hideSession(original.id, original.version);
         if (action === 'delete') await storage.deleteSession(original.id);
         if (action === 'clear') {

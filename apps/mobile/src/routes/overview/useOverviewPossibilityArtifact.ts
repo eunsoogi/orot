@@ -17,6 +17,7 @@ type Inputs = {
   readonly store: ConversationSessions;
   readonly active: boolean;
   readonly isCurrent: () => boolean;
+  readonly actionsCurrent?: () => boolean;
   readonly openDatabase: (signal: AbortSignal) => Promise<SqlDatabase>;
   readonly isCurrentDatabase: (database: SqlDatabase) => boolean;
   readonly send?: ConversationScreenProps['onSend'];
@@ -37,6 +38,7 @@ export function useOverviewPossibilityArtifact({
   store,
   active,
   isCurrent,
+  actionsCurrent,
   openDatabase,
   isCurrentDatabase,
   send,
@@ -60,9 +62,15 @@ export function useOverviewPossibilityArtifact({
   const latest = session?.messages
     .slice()
     .reverse()
-    .find(row => row.committedPossibilityOriginal);
+    .find(
+      row =>
+        row.committedPossibilityOriginal ||
+        row.committedOverviewPossibilityCreatedAt,
+    );
   const artifactId = latest?.retainedTurnId;
-  const createdAt = latest?.committedPossibilityCreatedAt;
+  const createdAt =
+    latest?.committedPossibilityCreatedAt ??
+    latest?.committedOverviewPossibilityCreatedAt;
   const [display, setDisplay] = useState<Display>({ state: 'empty' });
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
   const { denied, unlockVersion } = useColdPossibilityUnlock(
@@ -178,6 +186,7 @@ export function useOverviewPossibilityArtifact({
 
   const canCreate = Boolean(
     admitted &&
+    actionsCurrent?.() !== false &&
     send &&
     lease &&
     session &&
@@ -190,6 +199,7 @@ export function useOverviewPossibilityArtifact({
       const attached = store.savedReportLease(session.id);
       return (
         isCurrent() &&
+        actionsCurrent?.() !== false &&
         AppState.currentState === 'active' &&
         store.ownsActiveSession(session.id) &&
         attached?.id === lease.id &&

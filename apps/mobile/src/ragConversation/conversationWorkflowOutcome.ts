@@ -175,6 +175,7 @@ export async function conversationWorkflowOutcome(
             candidate,
             result.value,
             possibilityAttempt,
+            result.partialEvidence !== true,
           )
         : candidate,
     );

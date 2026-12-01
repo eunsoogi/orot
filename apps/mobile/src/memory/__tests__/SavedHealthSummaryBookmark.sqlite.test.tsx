@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { conversationHealthSummaryBookmarkAction } from '../../aiFeatures/integration/conversationHealthSummaryBookmarkAction';
 import { answerMemoryOutcome } from '../../aiFeatures/integration/finishConversationWorkflow';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
@@ -81,9 +82,8 @@ test.each([
       });
       const settled = jest.fn();
       const opening = jest.mocked(openSavedGeneratedReportReferences);
-      opening.mockClear();
-      opening.mockResolvedValue({
-        ...f.storage,
+      opening.mockClear().mockResolvedValue({
+        ...withUnownedBookmarkCatalogFixture(f.storage),
         async bookmarkHealthSummary(input) {
           entered(input.artifactId);
           await hold;

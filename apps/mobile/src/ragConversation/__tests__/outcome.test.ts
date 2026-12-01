@@ -1,4 +1,6 @@
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
+import { conversationFallbackOutcome } from '../../aiFeatures/integration/conversationFallbackOutcome';
+import { getRagConversationFailureCopy } from '../copy';
 import { failureFromWorkflow } from '../outcome';
 import type { GroundedRagAnswer } from '../task';
 
@@ -21,7 +23,8 @@ test.each([
   ['unsupported_capability', 'provider_configuration'],
   ['unsupported_input', 'provider_configuration'],
   ['safety_refusal', 'provider_refused'],
-  ['internal_error', 'provider_unavailable'],
+  ['internal_error', 'provider_internal'],
+  ['malformed_response', 'provider_response_malformed'],
   ['provider_unavailable', 'provider_unavailable'],
 ] as const)(
   'maps provider code %s to a closed recovery category',
@@ -86,4 +89,36 @@ test('keeps other clarification outcomes separate and private', () => {
   expect(JSON.stringify(outcome)).not.toContain(
     'Private missing-evidence details',
   );
+});
+
+test('keeps an identified internal failure distinct from an overlapping local lookup failure', () => {
+  const base = {
+    status: 'unavailable',
+    reason: 'Synthetic failure',
+    checkpoint: {},
+  };
+  const internal = failureFromWorkflow(
+    failure({ ...base, providerErrorCode: 'internal_error' }),
+  );
+  if (internal.status !== 'failure') throw new Error('Unexpected outcome');
+  expect(getRagConversationFailureCopy(internal.kind)).toBe(
+    getRagConversationFailureCopy('unavailable'),
+  );
+  expect(conversationFallbackOutcome(internal, false, true)).toBeUndefined();
+  expect(
+    conversationFallbackOutcome(
+      failureFromWorkflow(
+        failure({ ...base, providerErrorCode: 'provider_unavailable' }),
+      ),
+      false,
+      true,
+    ),
+  ).toBeUndefined();
+  expect(
+    conversationFallbackOutcome(
+      failureFromWorkflow(failure(base)),
+      false,
+      true,
+    ),
+  ).toEqual({ status: 'failure', kind: 'retrieval_failed' });
 });
