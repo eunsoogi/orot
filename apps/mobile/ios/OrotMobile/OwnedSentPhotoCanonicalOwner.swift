@@ -47,7 +47,7 @@ struct OwnedSentPhotoCanonicalOwner {
         let observeLoss: (@escaping @Sendable () -> Void) -> () -> Void
         /// Try a bounded transaction on the same primary. The exact reply
         /// must already be committed; permission to send does not qualify.
-        let reserve: (OwnedPhotoAcceptedSourceBinding.ByteIdentity, Int) -> ReservedWrite?
+        let reserve: (OwnedPhotoAcceptedSourceBinding.ByteIdentity, Int, @escaping @Sendable () -> Bool) -> ReservedWrite?
     }
 
     let openCapture: @MainActor () -> Capture?
@@ -74,7 +74,7 @@ struct OwnedSentPhotoCanonicalOwner {
             prepare: { identity, borrowed, stillBorrowed in
                 MainActor.assumeIsolated {
                     guard mounted(), capture.enrollment.current(), stillBorrowed(),
-                          let write = capture.reserve(identity, borrowed.count),
+                          let write = capture.reserve(identity, borrowed.count, stillBorrowed),
                           write.enrollment.binding == capture.enrollment.binding,
                           write.enrollment.selected == selected, mounted(), stillBorrowed()
                     else { return nil }
@@ -90,9 +90,8 @@ struct OwnedSentPhotoCanonicalOwner {
         let ports: OwnedSentPhotoGroupComposition.WorkerPorts
 
         /// Native terminal custody provides the accepted bytes once. The
-        /// canonical owner must already have reserved this ordered intent
-        /// against the exact completed reply, then claim and adopt atomically
-        /// under its fence. Failed adoption leaves cleanup to durable receipts.
+        /// canonical owner commits the ordered claim before minting worker tags.
+        /// Failed adoption leaves cleanup to durable receipts.
         func prepare(
             identity: OwnedPhotoAcceptedSourceBinding.ByteIdentity,
             borrowed: [UnsafeRawBufferPointer],

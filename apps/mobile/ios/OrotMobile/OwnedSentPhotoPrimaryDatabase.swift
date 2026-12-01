@@ -18,16 +18,15 @@ final class OwnedSentPhotoPrimaryDatabase: @unchecked Sendable {
         .init(mutate: { [self] mutation, intent, now, current in
             guard intent.valid, current() else { return false }
             let action: OrotOwnedSentPhotoMutation = switch mutation {
-            case .reserve: .reserve
-            case .claim: .claim
+            case .reserveClaimed: .reserveClaimed
             case .adopt: .adopt
             }
             // The Objective-C bridge borrows the gate only for this synchronous write.
             return withoutActuallyEscaping(current) { gate in
                 database.mutate(action, receipt: Self.receipt(intent, enrollment: enrollment), now: now, current: gate)
             }
-        }, ownsStaging: { [self] intent in
-            database.ownsStaging(Self.receipt(intent, enrollment: enrollment))
+        }, ownsClaimed: { [self] intent in
+            database.ownsClaimed(Self.receipt(intent, enrollment: enrollment))
         }, openFiles: {
             try .localWorker()
         }, nowMillis: {

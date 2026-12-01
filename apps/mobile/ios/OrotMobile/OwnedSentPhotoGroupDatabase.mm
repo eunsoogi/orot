@@ -104,10 +104,8 @@ OrotOwnedSentPhotoGroupReceipt *pack(const GroupIntent &intent) {
         withPhotoWrite:^BOOL(sqlite3 *db) {
           const GroupStore store(db);
           switch (mutation) {
-          case OrotOwnedSentPhotoMutationReserve:
-              return store.reserve(*intent, now);
-          case OrotOwnedSentPhotoMutationClaim:
-              return store.claim(*intent, now);
+          case OrotOwnedSentPhotoMutationReserveClaimed:
+              return store.reserve(*intent, now, /*claimImmediately=*/true);
           case OrotOwnedSentPhotoMutationAdopt:
               return store.adopt(*intent, now);
           }
@@ -116,10 +114,10 @@ OrotOwnedSentPhotoGroupReceipt *pack(const GroupIntent &intent) {
                current:current];
 }
 
-- (BOOL)ownsStagingReceipt:(OrotOwnedSentPhotoGroupReceipt *)receipt {
+- (BOOL)ownsClaimedReceipt:(OrotOwnedSentPhotoGroupReceipt *)receipt {
     const auto intent = unpack(receipt);
     return intent && [_connection withPhotoRead:^BOOL(sqlite3 *db) {
-             return GroupStore(db).ownsStaging(*intent);
+             return GroupStore(db).ownsClaimed(*intent);
            }];
 }
 

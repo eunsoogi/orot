@@ -178,11 +178,50 @@ void test(const std::filesystem::path &file, const char *mutation, bool cleanup 
     }
 }
 
+void testReserveClaimed(const std::filesystem::path &file) {
+    {
+        Database db(file);
+        seed(db);
+        const GroupStore store(db.db);
+        assert(db.transaction([&](sqlite3 *) {
+            assert(store.reserve(group, 1000, /*claimImmediately=*/true));
+            assert(store.ownsClaimed(group));
+            db.live = false; // Captured custody was retired before finalization.
+            return true;
+        }) == TransactionResult::denied);
+    }
+    {
+        Database db(file);
+        const GroupStore store(db.db);
+        assert(db.transaction([&](sqlite3 *) {
+            assert(!store.ownsClaimed(group));
+            return store.reserve(group, 1001, /*claimImmediately=*/true);
+        }) == TransactionResult::committed);
+        assert(!db.read(group.reply, group.enrollment)); // A claim does not expose media.
+    }
+    {
+        Database db(file);
+        const GroupStore store(db.db);
+        auto wrong = group;
+        std::swap(wrong.files[0], wrong.files[1]);
+        assert(db.transaction([&](sqlite3 *) {
+            assert(store.ownsClaimed(group));
+            assert(!store.ownsClaimed(wrong));
+            assert(!store.claim(group, 1002));
+            assert(!store.reserve(group, 1002, /*claimImmediately=*/true));
+            assert(!store.adopt(wrong, 1002));
+            return store.adopt(group, 1002);
+        }) == TransactionResult::committed);
+        assert(db.read(group.reply, group.enrollment) == group);
+    }
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
     assert(argc == 2);
     const auto folder = std::filesystem::path(argv[1]);
+    testReserveClaimed(folder / "claimed-before-tags.sqlite");
     test(folder / "deleted.sqlite",
          "DELETE FROM conversation_direct_photo_replies WHERE "
          "id='photo-reply:00000000000000000000000000000001'",
@@ -193,6 +232,6 @@ int main(int argc, char **argv) {
     test(folder / "retired-session.sqlite",
          "UPDATE conversation_artifact_sessions SET version=8 WHERE id='synthetic-session'");
     test(folder / "revoked.sqlite", nullptr, true);
-    std::cout << "PASS: four generated SQLCipher photo groups reopened with exact order, denial "
+    std::cout << "PASS: five generated SQLCipher photo groups reopened with exact order, denial "
                  "and cleanup\n";
 }

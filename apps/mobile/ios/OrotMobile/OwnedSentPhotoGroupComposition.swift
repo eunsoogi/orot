@@ -10,7 +10,6 @@ enum OwnedSentPhotoGroupComposition {
         let current: @Sendable () -> Bool
         let nowMillis: @Sendable () -> Int64
         let openFiles: @Sendable () throws -> OwnedSentPhotoGroupWriter
-        let claimCommittedOnce: @Sendable (Intent) -> Bool
         let ownsReservation: @Sendable (Intent) -> Bool
         /// The authentic native primary owns the transaction and repeats current
         /// and exact protected-row proof through final commit. False never unlinks.
@@ -44,7 +43,7 @@ enum OwnedSentPhotoGroupComposition {
             guard current() else { prepared.retire(); return }
             guard let files = try? ports.openFiles(), let sealed = try? files.stageOnWorker(
                 intent, sent: exact, orderedJPEGs: buffers.map { Data($0) }, prepared: prepared,
-                now: ports.nowMillis, claimCommittedOnce: ports.claimCommittedOnce,
+                now: ports.nowMillis,
                 currentlyOwns: { current() && ports.ownsReservation($0) },
             ), current()
             else { return }

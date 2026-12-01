@@ -80,7 +80,7 @@ final class OwnedSentPhotoGroupWriter {
         orderedJPEGs: [Data],
         seal: OwnedSentPhotoEnvelope.Seal,
         now: () -> Int64,
-        claimCommittedOnce: (Intent) -> Bool,
+        claimCommittedOnce: @escaping (Intent) -> Bool,
         currentlyOwns: (Intent) -> Bool,
     ) throws -> SealedGroup {
         try stageAuthorized(
@@ -95,13 +95,12 @@ final class OwnedSentPhotoGroupWriter {
         orderedJPEGs: [Data],
         prepared: OwnedSentPhotoWorkerLease,
         now: () -> Int64,
-        claimCommittedOnce: (Intent) -> Bool,
         currentlyOwns: (Intent) -> Bool,
     ) throws -> SealedGroup {
         try prepared.use(exact: intent) { approved, live in
             try stageAuthorized(
                 intent, sent: sent, orderedJPEGs: orderedJPEGs, groupSeal: approved, now: now,
-                claimCommittedOnce: claimCommittedOnce, currentlyOwns: { exact in
+                claimCommittedOnce: nil, currentlyOwns: { exact in
                     live() && currentlyOwns(exact)
                 },
             )
@@ -114,7 +113,7 @@ final class OwnedSentPhotoGroupWriter {
         orderedJPEGs: [Data],
         groupSeal: OwnedSentPhotoEnvelope.Seal,
         now: () -> Int64,
-        claimCommittedOnce: (Intent) -> Bool,
+        claimCommittedOnce: ((Intent) -> Bool)?,
         currentlyOwns: (Intent) -> Bool,
     ) throws -> SealedGroup {
         try lock.withLock {
@@ -125,8 +124,11 @@ final class OwnedSentPhotoGroupWriter {
             guard intent.valid, sent.reply == intent.reply,
                   Self.validJPEGs(orderedJPEGs, count: intent.files.count),
                   sent.matchesBorrowedBytes(orderedJPEGs),
-                  current(), claimCommittedOnce(intent), current()
+                  current()
             else { throw OwnedSentPhotoFiles.Failure.denied }
+            if let claimCommittedOnce, !claimCommittedOnce(intent) || !current() {
+                throw OwnedSentPhotoFiles.Failure.denied
+            }
             for (file, jpeg) in zip(intent.files, orderedJPEGs) {
                 guard current() else { throw OwnedSentPhotoFiles.Failure.denied }
                 let member = Member(reply: intent.reply, file: file, jpeg: jpeg)

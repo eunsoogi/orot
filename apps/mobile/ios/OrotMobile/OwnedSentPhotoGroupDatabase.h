@@ -35,8 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 typedef NS_ENUM(NSInteger, OrotOwnedSentPhotoMutation) {
-    OrotOwnedSentPhotoMutationReserve,
-    OrotOwnedSentPhotoMutationClaim,
+    OrotOwnedSentPhotoMutationReserveClaimed,
     OrotOwnedSentPhotoMutationAdopt,
 };
 
@@ -50,7 +49,7 @@ typedef NS_ENUM(NSInteger, OrotOwnedSentPhotoMutation) {
        receipt:(OrotOwnedSentPhotoGroupReceipt *)receipt
            now:(int64_t)now
        current:(BOOL (^)(void))current NS_SWIFT_NAME(mutate(_:receipt:now:current:));
-- (BOOL)ownsStagingReceipt:(OrotOwnedSentPhotoGroupReceipt *)receipt NS_SWIFT_NAME(ownsStaging(_:));
+- (BOOL)ownsClaimedReceipt:(OrotOwnedSentPhotoGroupReceipt *)receipt NS_SWIFT_NAME(ownsClaimed(_:));
 - (nullable OrotOwnedSentPhotoGroupReceipt *)readCommittedReply:(NSString *)reply
                                                      enrollment:(NSString *)enrollment
     NS_SWIFT_NAME(readCommitted(reply:enrollment:));

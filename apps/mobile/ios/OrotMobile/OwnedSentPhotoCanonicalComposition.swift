@@ -9,14 +9,14 @@ enum OwnedSentPhotoCanonicalComposition {
     typealias Intent = Owner.Intent
 
     enum Mutation: Sendable {
-        case reserve, claim, adopt
+        case reserveClaimed, adopt
     }
 
     struct Connection: Sendable {
         /// Each mutation repeats the exact current reply, session, enrollment
         /// and complete ordered-intent checks inside the canonical transaction.
         let mutate: @Sendable (Mutation, Intent, Int64, @Sendable () -> Bool) -> Bool
-        let ownsStaging: @Sendable (Intent) -> Bool
+        let ownsClaimed: @Sendable (Intent) -> Bool
         let openFiles: @Sendable () throws -> OwnedSentPhotoGroupWriter
         let nowMillis: @Sendable () -> Int64
     }
@@ -59,7 +59,7 @@ enum OwnedSentPhotoCanonicalComposition {
             return Owner.Capture(
                 account: session.account, enrollment: session.enrollment, workerCurrent: ownerCurrent,
                 observeLoss: session.observeWorkerLoss,
-                reserve: { identity, count in
+                reserve: { identity, count, stillBorrowed in
                     guard session.isReady(), (1 ... 3).contains(count) else { return nil }
                     let now = connection.nowMillis()
                     // Wall time identifies durable abandoned staging. The
@@ -70,15 +70,14 @@ enum OwnedSentPhotoCanonicalComposition {
                         generation: session.generation, writerEpoch: UUID(), expiresAtMs: now + 30000,
                         files: (0 ..< count).map { _ in UUID() },
                     )
-                    guard intent.valid, connection.mutate(.reserve, intent, now, ownerCurrent),
-                          session.isReady() else { return nil }
+                    // Allocate and claim the entire ordered group in the existing pre-tag transaction.
+                    let current: @Sendable () -> Bool = { stillBorrowed() && ownerCurrent() }
+                    guard intent.valid, connection.mutate(.reserveClaimed, intent, now, current),
+                          stillBorrowed(), session.isReady() else { return nil }
                     return Owner.ReservedWrite(intent: intent, enrollment: session.enrollment, ports: .init(
                         current: ownerCurrent, nowMillis: connection.nowMillis, openFiles: connection.openFiles,
-                        claimCommittedOnce: { exact in
-                            exact == intent && connection.mutate(.claim, exact, connection.nowMillis(), ownerCurrent)
-                        },
                         ownsReservation: { exact in
-                            exact == intent && ownerCurrent() && connection.ownsStaging(exact)
+                            exact == intent && ownerCurrent() && connection.ownsClaimed(exact)
                         },
                         adopt: { sealed, stillBorrowed in
                             guard sealed.intent == intent, ownerCurrent(), stillBorrowed() else { return false }

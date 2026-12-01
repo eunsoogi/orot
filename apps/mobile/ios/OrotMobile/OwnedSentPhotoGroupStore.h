@@ -33,18 +33,20 @@ class GroupStore final {
 
     /// A false result must roll back the caller's transaction, including any
     /// prefix. No file writer can start until the complete reservation commits.
-    bool reserve(const GroupIntent &intent, std::int64_t now) const {
+    bool reserve(const GroupIntent &intent, std::int64_t now, bool claimImmediately = false) const {
         if (!transaction() || !valid(intent) || now < 0 || intent.expires <= now || !owned(intent))
             return false;
         Statement insert(db_, R"sql(
           INSERT INTO conversation_sent_photo_groups
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'reserved')
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         )sql");
+        const auto state = claimImmediately ? "claimed" : "reserved";
         if (!insert.bind(1, intent.reply) || !insert.bind(2, intent.session) ||
             !insert.bind(3, intent.version) || !insert.bind(4, intent.generation) ||
             !insert.bind(5, intent.enrollment) || !insert.bind(6, intent.writer) ||
             !insert.bind(7, intent.expires) ||
-            !insert.bind(8, static_cast<std::int64_t>(intent.files.size())) || !insert.done())
+            !insert.bind(8, static_cast<std::int64_t>(intent.files.size())) ||
+            !insert.bind(9, state) || !insert.done())
             return false;
         std::int64_t position = 0;
         for (const auto &file : intent.files) {
@@ -54,7 +56,7 @@ class GroupStore final {
                 !member.bind(3, file) || !member.done())
                 return false;
         }
-        return lookup(intent.reply, intent.enrollment, "reserved") == intent;
+        return lookup(intent.reply, intent.enrollment, state) == intent;
     }
 
     bool claim(const GroupIntent &intent, std::int64_t now) const {
@@ -65,10 +67,9 @@ class GroupStore final {
         return transition(intent, now, "claimed", "committed");
     }
 
-    bool ownsStaging(const GroupIntent &intent) const {
+    bool ownsClaimed(const GroupIntent &intent) const {
         return transaction() && owned(intent) &&
-               (lookup(intent.reply, intent.enrollment, "reserved") == intent ||
-                lookup(intent.reply, intent.enrollment, "claimed") == intent);
+               lookup(intent.reply, intent.enrollment, "claimed") == intent;
     }
 
     std::optional<GroupIntent> committed(std::string_view reply,
