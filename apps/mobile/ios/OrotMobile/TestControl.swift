@@ -109,6 +109,10 @@
         @objc(navigationSnapshot:rejecter:)
         func navigationSnapshot(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
             DispatchQueue.main.async {
+                if UserDefaults.standard.string(forKey: "OROT_E2E_PROBE") == "live-voice-geometry" {
+                    resolve(LiveVoiceGeometryObservation.snapshot())
+                    return
+                }
                 var controllers: [UINavigationController] = []
                 var presentations: [[String: Any]] = []
                 func visit(_ controller: UIViewController) {
