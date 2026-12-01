@@ -100,9 +100,9 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         let fixture = "test-persistence-" + UUID().uuidString.lowercased()
         let app = XCUIApplication()
         let originalOrientation = XCUIDevice.shared.orientation
-        defer {
-            cleanReviewFixture(app)
-            XCUIDevice.shared.orientation = originalOrientation
+        addTeardownBlock { @MainActor in
+            defer { XCUIDevice.shared.orientation = originalOrientation }
+            self.cleanReviewFixture(app, fixture: fixture)
         }
         XCUIDevice.shared.orientation = .portrait
         let rotationSession = UUID().uuidString
@@ -180,20 +180,29 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func cleanReviewFixture(_ app: XCUIApplication) {
-        XCUIDevice.shared.orientation = .portrait
-        let cancel = UITestConditions.element(app, "transcript-cancel-0")
-        if cancel.exists {
-            FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll")
-            cancel.tap()
-        }
-        RecordingFixtureUITestConditions.setReviewTools(app, open: true)
-        let cleanup = UITestConditions.element(app, "encounter-probe-cleanup")
-        XCTAssertTrue(UITestConditions.exists(cleanup))
-        XCTAssertTrue(cleanup.isHittable)
-        cleanup.tap()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-report"), equals: "cleaned")
+    private func cleanReviewFixture(_ app: XCUIApplication, fixture: String) {
+        // A failed share can still cover the original app. Restore this UUID into a fresh process without seeding.
         app.terminate()
+        defer { app.terminate() }
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "encounter-review", "-OROT_REVIEW_FIXTURE", fixture, "-OROT_REVIEW_MODE", "restore"]
+        app.launch()
+        let cleanup = UITestConditions.element(app, "encounter-probe-cleanup")
+        let setup = UITestConditions.element(app, "encounter-probe-ready")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            setup.exists && ["ready", "failed"].contains(UITestConditions.text(setup))
+                && cleanup.exists && cleanup.isEnabled && cleanup.isHittable
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 8) == .completed else {
+            return XCTFail("Owned recording review cleanup button did not become hittable after relaunch")
+        }
+        cleanup.tap()
+        let report = UITestConditions.element(app, "encounter-probe-report")
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            report.exists && ["cleaned", "cleanup-failed"].contains(UITestConditions.text(report))
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 8), .completed, "Owned recording review cleanup did not return a result")
+        XCTAssertEqual(UITestConditions.text(report), "cleaned")
     }
 
     @MainActor

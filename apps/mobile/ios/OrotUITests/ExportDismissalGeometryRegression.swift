@@ -8,12 +8,14 @@ enum ExportDismissalGeometryRegression {
 
     /// Wait for the UIKit observation and report its last rejection if presentation cannot be established.
     @MainActor
-    static func observe<T>(_ marker: XCUIElement, _ read: @escaping (String, Double) throws -> T?) throws -> T {
+    static func observe<T>(_ marker: XCUIElement, diagnosticName: String? = nil, _ read: @escaping (String, Double) throws -> T?) throws -> T {
         var observed: T?
         var lastError: Error?
+        var lastSnapshot = ""
         let condition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             // The snapshot timestamp must precede the comparison clock.
             let snapshot = UITestConditions.text(marker)
+            lastSnapshot = snapshot
             do {
                 observed = try read(snapshot, Date().timeIntervalSince1970 * 1000)
                 return observed != nil
@@ -23,14 +25,25 @@ enum ExportDismissalGeometryRegression {
             }
         }, object: nil)
         guard XCTWaiter.wait(for: [condition], timeout: 8) == .completed, let observed else {
-            throw lastError ?? ExportDismissalGeometry.Failure.unready
+            let failure = lastError ?? ExportDismissalGeometry.Failure.unready
+            if let diagnosticName {
+                // Report before teardown can replace the process or remove the live share surface.
+                print("OROT_TEST_EXPORT_OBSERVATION_FAILED stage=\(diagnosticName) reason=\(failure)")
+                XCTContext.runActivity(named: diagnosticName) { activity in
+                    let attachment = XCTAttachment(string: lastSnapshot)
+                    attachment.name = diagnosticName
+                    attachment.lifetime = .keepAlways
+                    activity.add(attachment)
+                }
+            }
+            throw failure
         }
         return observed
     }
 
     @MainActor
-    static func waitForDismissal(_ marker: XCUIElement, session: ExportDismissalGeometry.Session, touchStartedAtMs: Double) throws {
-        let _: Bool = try observe(marker) { snapshot, now in
+    static func waitForDismissal(_ marker: XCUIElement, session: ExportDismissalGeometry.Session, touchStartedAtMs: Double, diagnosticName: String? = nil) throws {
+        let _: Bool = try observe(marker, diagnosticName: diagnosticName) { snapshot, now in
             try ExportDismissalGeometry.isDismissed(snapshot: snapshot, session: session, touchStartedAtMs: touchStartedAtMs, nowMs: now) ? true : nil
         }
     }
