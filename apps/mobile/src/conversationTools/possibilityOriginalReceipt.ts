@@ -1,4 +1,7 @@
-import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
+import {
+  fingerprint,
+  stableJson,
+} from '../aiFeatures/integration/evidenceUtils';
 
 const fresh = Symbol('fresh-possibility-execution');
 const accepted = Symbol('accepted-possibility-creation');
@@ -26,6 +29,35 @@ export function armPossibilityAttempt(
   const attempt = Object.freeze({ question });
   Object.defineProperty(context, fresh, { value: attempt, enumerable: true });
   return attempt;
+}
+
+/** JSON normalizes durable input and deliberately excludes this admission.
+ * Only a live, already armed owner may attach it to its normalized in-memory context. */
+export function inheritLivePossibilityAttempt(
+  original: unknown,
+  normalized: unknown,
+  request: string,
+  signal: AbortSignal,
+) {
+  if (
+    signal.aborted ||
+    !original ||
+    typeof original !== 'object' ||
+    !normalized ||
+    typeof normalized !== 'object' ||
+    original === normalized
+  )
+    return;
+  const attempt = (original as { [fresh]?: PossibilityAttempt })[fresh];
+  if (
+    attempt?.question !== request ||
+    stableJson(original) !== stableJson(normalized)
+  )
+    return;
+  Object.defineProperty(normalized, fresh, {
+    value: attempt,
+    enumerable: true,
+  });
 }
 
 export function acceptPossibilityCreation<T extends object>(
