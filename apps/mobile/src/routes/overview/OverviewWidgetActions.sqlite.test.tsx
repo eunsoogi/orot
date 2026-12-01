@@ -24,6 +24,20 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
+// The button is the accessible busy announcement; the visual spinner is
+// deliberately hidden from VoiceOver to avoid announcing the action twice.
+const visualSpinner = (id: string) =>
+  screen.queryByTestId(`${id}-progress`, { includeHiddenElements: true });
+function expectBusyAction(id: string) {
+  expect(screen.getByTestId(id)).toHaveProp(
+    'accessibilityState',
+    expect.objectContaining({ busy: true, disabled: true }),
+  );
+  const spinner = visualSpinner(id);
+  expect(spinner?.type).toBe('ActivityIndicator');
+  expect(spinner).toHaveProp('accessibilityElementsHidden', true);
+}
+
 test('a widget action keeps a settled body while suppressing only its own repeat tap', async () => {
   const createVisit = jest.fn();
   const sibling = jest.fn();
@@ -55,18 +69,14 @@ test('a widget action keeps a settled body while suppressing only its own repeat
     body,
   );
   expect(within(body).getByText('Synthetic saved questions')).toBeVisible();
-  expect(screen.getByTestId(button)).toHaveProp(
-    'accessibilityState',
-    expect.objectContaining({ busy: true, disabled: true }),
-  );
-  expect(screen.getByTestId(`${button}-progress`)).toBeVisible();
-  expect(screen.queryByTestId(`${other}-progress`)).toBeNull();
+  expectBusyAction(button);
+  expect(visualSpinner(other)).toBeNull();
   await fireEvent.press(screen.getByTestId(button));
   await fireEvent.press(screen.getByTestId(other));
   expect(createVisit).toHaveBeenCalledTimes(1);
   expect(sibling).toHaveBeenCalledWith('daily-report');
   await view.rerender(surface(false));
-  expect(screen.queryByTestId(`${button}-progress`)).toBeNull();
+  expect(visualSpinner(button)).toBeNull();
   expect(screen.getByTestId(button)).toBeEnabled();
 });
 test('admitted initial read uses the widget spinner, not the adjacent action or a permanent lock', async () => {
@@ -87,14 +97,12 @@ test('admitted initial read uses the widget spinner, not the adjacent action or 
   );
   const view = await render(body('loading'));
   const action = 'overview-artifact-daily-report-create';
-  expect(screen.getByTestId(`${action}-progress`)).toBeVisible();
-  expect(
-    screen.queryByTestId('overview-artifact-health-summary-create-progress'),
-  ).toBeNull();
+  expectBusyAction(action);
+  expect(visualSpinner('overview-artifact-health-summary-create')).toBeNull();
   await fireEvent.press(screen.getByTestId(action));
   expect(run).not.toHaveBeenCalled();
   await view.rerender(body('error'));
-  expect(screen.queryByTestId(`${action}-progress`)).toBeNull();
+  expect(visualSpinner(action)).toBeNull();
   expect(screen.getByTestId(action)).toBeEnabled();
   await view.rerender(body('empty'));
   await fireEvent.press(screen.getByTestId(action));
@@ -119,21 +127,14 @@ test('a held regenerate keeps the admitted questions and reports busy on its own
     });
     await fireEvent.press(screen.getByTestId('inline-visit-regenerate'));
     expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
-    const action = screen.getByTestId('inline-visit-regenerate');
-    expect(action).toHaveProp(
-      'accessibilityState',
-      expect.objectContaining({ busy: true, disabled: true }),
-    );
-    await fireEvent.press(action);
+    const action = 'inline-visit-regenerate';
+    expectBusyAction(action);
+    await fireEvent.press(screen.getByTestId(action));
     await waitFor(() =>
       expect(f.loadAppointment).toHaveBeenCalledTimes(before + 1),
     );
     await act(async () => finish());
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('inline-visit-regenerate-progress'),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(visualSpinner(action)).toBeNull());
   } finally {
     finish();
     await view.unmount();
@@ -166,15 +167,11 @@ test('Possibility shows busy only for the widget-dispatched action until it sett
     const createButton = 'overview-create-possibility';
     await waitFor(() => expect(screen.getByTestId(createButton)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(createButton));
-    await waitFor(() =>
-      expect(screen.getByTestId(createButton + '-progress')).toBeVisible(),
-    );
+    await waitFor(() => expectBusyAction(createButton));
     await fireEvent.press(screen.getByTestId(createButton));
     expect(heldSender).toHaveBeenCalledTimes(1);
     await act(async () => release());
-    await waitFor(() =>
-      expect(screen.queryByTestId(createButton + '-progress')).toBeNull(),
-    );
+    await waitFor(() => expect(visualSpinner(createButton)).toBeNull());
   } finally {
     release();
     await unmount?.();
