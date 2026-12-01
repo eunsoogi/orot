@@ -10,6 +10,10 @@ NS_ASSUME_NONNULL_BEGIN
     NS_SWIFT_NAME(init(moduleRegistry:commitGate:));
 - (instancetype)init NS_UNAVAILABLE;
 @property(nonatomic, readonly, getter=isOpen) BOOL open;
+- (nullable NSNumber *)verifiedGenerationForSession:(NSString *)session version:(int64_t)version
+    NS_SWIFT_NAME(verifiedGeneration(session:version:));
+- (nullable NSString *)verifiedPhotoSendActivationForSelectionKey:(NSString *)selectionKey
+    NS_SWIFT_NAME(verifiedPhotoSendActivation(selectionKey:));
 @end
 
 NS_ASSUME_NONNULL_END

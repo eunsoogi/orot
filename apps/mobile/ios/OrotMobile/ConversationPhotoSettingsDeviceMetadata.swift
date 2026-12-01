@@ -207,3 +207,14 @@ extension ConversationPhotoSettingsEnrollmentIssuer {
         ))
     }
 }
+
+extension ConversationPhotoDeviceSeal {
+    /// The signed target identifier and the same noninteractive Keychain
+    /// access must own both enrollment metadata and the file manifest key.
+    static func appTarget() -> Self? {
+        guard ConversationPhotoSettingsDeviceMetadata.appTarget() != nil,
+              let identifier = Bundle.main.object(forInfoDictionaryKey: "OrotPrivateApplicationIdentifier") as? String
+        else { return nil }
+        return Self(checkedApplicationIdentifier: identifier, access: .system)
+    }
+}

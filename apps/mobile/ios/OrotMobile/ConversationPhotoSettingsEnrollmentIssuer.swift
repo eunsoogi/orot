@@ -52,6 +52,7 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
     }
 
     enum SQLResult: Equatable, Sendable { case committed, denied, unknown }
+    enum ReviewKind { case modelSelection, localPhotoRetention }
 
     struct Candidate: Equatable, Sendable {
         let activationID: String
@@ -89,13 +90,16 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
         fileprivate let primary: Primary
         fileprivate let current: @MainActor () -> Bool
         fileprivate let begun: UInt64
+        fileprivate let kind: ReviewKind
         fileprivate var stopObserving: (() -> Void)?
 
-        fileprivate init(target: Target, primary: Primary, current: @escaping @MainActor () -> Bool, begun: UInt64) {
+        fileprivate init(target: Target, primary: Primary, current: @escaping @MainActor () -> Bool,
+                         begun: UInt64, kind: ReviewKind) {
             self.target = target
             self.primary = primary
             self.current = current
             self.begun = begun
+            self.kind = kind
         }
     }
 
@@ -138,7 +142,7 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
 
     /// Captured on the actual reviewed Settings owner before showing disclosure.
     /// Nothing is read/written in Keychain here and no persisted marker is resumed.
-    func prepare(target: Target, owner: ReviewOwner) -> Prepared? {
+    func prepare(target: Target, owner: ReviewOwner, kind: ReviewKind = .modelSelection) -> Prepared? {
         guard !settling, owner.isCurrent(), !Task.isCancelled, timebase.numer > 0, timebase.denom > 0,
               (1 ... 128).contains(target.issuedClientID.utf8.count),
               (1 ... 256).contains(target.modelID.utf8.count),
@@ -148,7 +152,8 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
         if let prior = open {
             retire(prior)
         }
-        let prepared = Prepared(target: target, primary: origin, current: owner.isCurrent, begun: continuousTicks())
+        let prepared = Prepared(target: target, primary: origin, current: owner.isCurrent,
+                                begun: continuousTicks(), kind: kind)
         open = prepared
         let stop = owner.observeLoss { [weak self, weak prepared] in
             if let prepared {
@@ -172,7 +177,26 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
     /// Called only when the native review owner receives the actual settled
     /// app Settings receipt. No caller nomination can replace native reproof.
     func consume(_ prepared: Prepared, settledActivationID: String) async -> PendingSeal? {
-        guard open === prepared, !settling else { return nil }
+        await settle(prepared, kind: .modelSelection, activation: { settledActivationID },
+                     persist: ports.consumeReviewedMarker)
+    }
+
+    /// The native Settings confirmation calls this on its one-use prepared
+    /// review. The activation reader proves the current v4 send receipt; the
+    /// writer must instead commit the separate local retention enrollment.
+    func consumeLocalOptIn(
+        _ prepared: Prepared, currentSendActivation: () async -> String?,
+        persistLocalApproval: (Candidate) async -> SQLResult,
+    ) async -> PendingSeal? {
+        await settle(prepared, kind: .localPhotoRetention, activation: currentSendActivation,
+                     persist: persistLocalApproval)
+    }
+
+    private func settle(
+        _ prepared: Prepared, kind: ReviewKind, activation: () async -> String?,
+        persist: (Candidate) async -> SQLResult,
+    ) async -> PendingSeal? {
+        guard open === prepared, prepared.kind == kind, !settling else { return nil }
         guard Self.deviceWriter == nil else { retire(prepared); return nil }
         let writer = ObjectIdentifier(self)
         Self.deviceWriter = writer
@@ -185,7 +209,11 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
             }
         }
         guard let settled = ports.currentPrimary(), settled.sameProtectedOwner(as: prepared.primary),
-              settled.selectionEpoch > prepared.primary.selectionEpoch, current(prepared, settled)
+              (kind == .modelSelection
+                  ? settled.selectionEpoch > prepared.primary.selectionEpoch
+                  : settled == prepared.primary),
+              current(prepared, settled), let settledActivationID = await activation(),
+              current(prepared, settled)
         else { return nil }
         guard let selected = await ports.readSelected(),
               current(prepared, settled),
@@ -200,7 +228,7 @@ final class ConversationPhotoSettingsEnrollmentIssuer {
               await ports.confirmsSuspended(generation), current(prepared, settled),
               await ports.readSelected() == selected, current(prepared, settled)
         else { return nil }
-        guard await ports.consumeReviewedMarker(candidate) == .committed,
+        guard await persist(candidate) == .committed,
               current(prepared, settled),
               await ports.readSelected() == selected, current(prepared, settled),
               await ports.confirmsSuspended(generation), current(prepared, settled)

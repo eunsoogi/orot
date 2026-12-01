@@ -9,6 +9,7 @@ import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
 import { ConversationPhotoNativeMount } from './ConversationPhotoNativeMount';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
+import { useConversationSessions } from './ConversationSessionsContext';
 
 /** Change the workspace layout without changing the owning session or its photo authority. */
 export function ConversationOverviewWorkspace({
@@ -25,6 +26,7 @@ export function ConversationOverviewWorkspace({
 }) {
   const { ref, measure, profileVisualLift } =
     useConversationWorkspaceBounds(routeKey);
+  const store = useConversationSessions();
   const ownsPresentation = () =>
     (photoPresentationAllowed?.() ?? true) && (isEntryCurrent?.() ?? true);
   return (
@@ -35,7 +37,9 @@ export function ConversationOverviewWorkspace({
       testID="conversation-workspace-host"
     >
       {routeKey && isEntryCurrent?.() === true ? (
-        <ConversationPhotoNativeMount />
+        <ConversationPhotoNativeMount
+          durableSession={store.savedReportLease(session.id) ?? undefined}
+        />
       ) : null}
       <DirectPhotoPresentationScope
         sessionId={session.id}

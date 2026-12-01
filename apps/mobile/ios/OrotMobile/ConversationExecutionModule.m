@@ -39,4 +39,5 @@ RCT_EXTERN_METHOD(encounterProtectedDataGeneration : (RCTPromiseResolveBlock)
 
 @interface RCT_EXTERN_MODULE (ConversationPhotoRouteMountViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(logicalGeneration, NSString)
+RCT_EXPORT_VIEW_PROPERTY(durableSession, NSDictionary)
 @end

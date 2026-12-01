@@ -38,18 +38,33 @@ enum OwnedSentPhotoBootstrap {
         else { return false }
 
         func capture(_ route: UUID) -> Composition.Session? {
-            guard runtimeCurrent(), canonical.isOpen, let proof = mountedEnrollment(route), proof.route == route,
-                  proof.current(), proof.enrollment.current() else { return nil }
+            let routeOwner = ConversationPhotoRouteOwner.shared
+            guard runtimeCurrent(), canonical.isOpen, let mount = routeOwner.captureMountedSession(for: route),
+                  let proof = mountedEnrollment(route), proof.route == route,
+                  proof.sessionID == mount.hint.id, proof.version == mount.hint.version,
+                  canonical.verifiedGeneration(session: mount.hint.id, version: mount.hint.version)?.int64Value ==
+                  proof.generation, routeOwner.isCurrent(mount), proof.current(), proof.enrollment.current()
+            else { return nil }
             let deviceGeneration = proof.enrollment.binding.deviceGeneration
             let session = proof.sessionID
             let version = proof.version
             let generation = proof.generation
             let mountedCurrent = proof.current
-            let current: @Sendable () -> Bool = { runtimeCurrent() && mountedCurrent() }
+            let current: @Sendable () -> Bool = {
+                runtimeCurrent() && routeOwner.isCurrent(mount) && mountedCurrent()
+            }
             return .init(
                 id: session, version: version, generation: generation, account: proof.account,
                 enrollment: proof.enrollment, connection: primary.makeConnection(enrollment: deviceGeneration),
-                current: current, observeWorkerLoss: proof.observeWorkerLoss, observeDisplayLoss: proof.observeDisplayLoss,
+                current: current, observeWorkerLoss: { notify in
+                    let stopRoute = routeOwner.observeLoss(of: mount, notify: notify)
+                    let stopProof = proof.observeWorkerLoss(notify)
+                    return { stopRoute(); stopProof() }
+                }, observeDisplayLoss: { notify in
+                    let stopRoute = routeOwner.observeLoss(of: mount) { MainActor.assumeIsolated { notify() } }
+                    let stopProof = proof.observeDisplayLoss(notify)
+                    return { stopRoute(); stopProof() }
+                },
                 admitsDisplay: proof.admitsDisplay,
                 committedGroup: { reply in
                     guard current() else { return nil }

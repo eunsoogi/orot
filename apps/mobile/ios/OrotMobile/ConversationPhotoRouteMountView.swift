@@ -1,3 +1,4 @@
+import CoreFoundation
 import React
 import UIKit
 
@@ -14,6 +15,10 @@ final class ConversationPhotoRouteMountView: UIView {
             detachWitness()
             setNeedsLayout()
         }
+    }
+
+    @objc var durableSession: NSDictionary? {
+        didSet { publishSessionHint() }
     }
 
     init() {
@@ -65,12 +70,29 @@ final class ConversationPhotoRouteMountView: UIView {
         }
         if witness != nil {
             witnessWindow = window
+            publishSessionHint()
         }
         #if OROT_TESTS
             if let currentWitness {
                 ConversationPhotoRouteOwner.shared.observeProvenNativeMount(currentWitness)
             }
         #endif
+    }
+
+    private func publishSessionHint() {
+        guard let witness else { return }
+        let hint: ConversationPhotoRouteOwner.SessionHint?
+        if let data = durableSession, data.count == 2, let id = data["id"] as? String,
+           (1 ... 512).contains(id.utf8.count), !id.contains("\0"),
+           let version = data["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(),
+           (0 ... 9_007_199_254_740_991).contains(version.doubleValue),
+           Double(version.int64Value) == version.doubleValue
+        {
+            hint = .init(id: id, version: version.int64Value)
+        } else {
+            hint = nil
+        }
+        ConversationPhotoRouteOwner.shared.updateAttachedSession(hint, attachment: witness)
     }
 
     /// Rechecked by the same native mount probe when the photo terminal is bound, offered or echoed.
