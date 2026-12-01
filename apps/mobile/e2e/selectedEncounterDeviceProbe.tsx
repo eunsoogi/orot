@@ -30,29 +30,48 @@ async function provision(sourceId: string, detail: boolean) {
   // The saved-detail case exercises first install in this very process.
   // The separate Stop/revocation diagnostic retains its existing-file control.
   const startup = detail ? 'verify-empty' : 'seed';
-  if ((await fixture.selectedEncounterFixture(startup)) !== true)
-    throw new Error('Fixture requires an empty Simulator installation.');
-  const repository = await openLocalStorage();
-  if (!(await fixture.hasSelectedEncounterPageIssuer()))
-    throw new Error('Canonical issuer unavailable after normal startup.');
-  if (detail) await seedSelectedEncounterDetails(repository, sourceId);
-  else await seedDispatchProbe(repository, sourceId);
-  const { issuedClientID } =
-    await accountFixture.prepareSyntheticFixture('completed');
-  await accountFixture.restoreSyntheticAccountForSignIn();
-  const modelId = 'gpt-synthetic';
-  const providerId = `chatgpt-plan:${issuedClientID}:${modelId}`;
-  const recipient = settingsConsentRecipient(providerId);
-  if (!recipient) throw new Error('Synthetic recipient unavailable.');
-  await saveModelSettingsConsent({
-    slot: 'conversation',
-    selection: { providerId, modelId },
-    remote: true,
-    recipient,
-    store: providerSelectionStore,
-    signal: new AbortController().signal,
-    isCurrent: () => true,
-  });
+  let stage:
+    | typeof startup
+    | 'storage-open'
+    | 'issuer'
+    | 'recording'
+    | 'account'
+    | 'settings' = startup;
+  try {
+    if ((await fixture.selectedEncounterFixture(startup)) !== true)
+      return `fixture-${startup}-failed`;
+    stage = 'storage-open';
+    const repository = await openLocalStorage();
+    stage = 'issuer';
+    if (!(await fixture.hasSelectedEncounterPageIssuer()))
+      return 'fixture-issuer-failed';
+    stage = 'recording';
+    if (detail) await seedSelectedEncounterDetails(repository, sourceId);
+    else await seedDispatchProbe(repository, sourceId);
+    stage = 'account';
+    const { issuedClientID } =
+      await accountFixture.prepareSyntheticFixture('completed');
+    await accountFixture.restoreSyntheticAccountForSignIn();
+    stage = 'settings';
+    const modelId = 'gpt-synthetic';
+    const providerId = `chatgpt-plan:${issuedClientID}:${modelId}`;
+    const recipient = settingsConsentRecipient(providerId);
+    if (!recipient) return 'fixture-settings-failed';
+    await saveModelSettingsConsent({
+      slot: 'conversation',
+      selection: { providerId, modelId },
+      remote: true,
+      recipient,
+      store: providerSelectionStore,
+      signal: new AbortController().signal,
+      isCurrent: () => true,
+    });
+    return 'ready';
+  } catch {
+    // Only the closed setup stage is observable, even when native errors
+    // include credentials, recording details, or a protected file path.
+    return `fixture-${stage}-failed`;
+  }
 }
 
 async function seedDispatchProbe(
@@ -111,12 +130,10 @@ export function SelectedEncounterDeviceProbe() {
       setSetup('invalid-fixture');
       return;
     }
-    provision(sourceId, detail)
-      .then(() => {
-        setReady(true);
-        setSetup('ready');
-      })
-      .catch(() => setSetup('fixture-setup-failed'));
+    provision(sourceId, detail).then(outcome => {
+      setReady(outcome === 'ready');
+      setSetup(outcome);
+    });
   }, [sourceId, token, detail]);
 
   // Count-only polling starts after setup and stays on the opt-in probe.

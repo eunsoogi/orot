@@ -5,6 +5,7 @@
 #define SQLITE_HAS_CODEC 1
 #endif
 #include "CanonicalDatabaseFactory.h"
+#include "CanonicalStartupFile.h"
 #include "NativeCacheFixtureState.h"
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
@@ -22,9 +23,22 @@ BOOL OrotCreateSelectedEncounterFixtureFile(NSString *folder, NSString *key) {
         sqlite3_exec(db, "VACUUM", nullptr, nullptr, nullptr) == SQLITE_OK;
     if (db && orot::closePhysical(db) != SQLITE_OK)
         return NO;
-    if (!created)
-        [[NSFileManager defaultManager] removeItemAtPath:@(path.c_str()) error:nil];
-    return created;
+    if (created) {
+        try {
+            // The independent ready-file fixture must establish the same
+            // exact Complete metadata before normal startup consumes it.
+            orot::startup::protectPendingFiles(path);
+            return YES;
+        } catch (...) {
+            // Closed diagnostics come from the shared protection check.
+        }
+    } else if (result != SQLITE_OK) {
+        orot::startup::traceStartup(orot::startup::StartupEvent::sqlCipherOpenFailed);
+    }
+    // The fixture admits an empty installation before creating this file set.
+    for (const char *suffix : {"", "-wal", "-shm", "-journal"})
+        [[NSFileManager defaultManager] removeItemAtPath:@((path + suffix).c_str()) error:nil];
+    return NO;
 }
 namespace orot_test {
 bool Fixture::cleanup() {

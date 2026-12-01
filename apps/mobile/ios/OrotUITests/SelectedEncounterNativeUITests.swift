@@ -17,7 +17,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        UITestConditions.value(UITestConditions.element(app, "selected-encounter-native-setup"), equals: "ready")
+        guard requireFixtureReady(app) else { return }
         try tap(app, "encounter-start")
         try report(app, prepared: 1, arms: 1, cancellations: 0, held: false, revoked: false, starts: 1)
 
@@ -50,7 +50,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        UITestConditions.value(UITestConditions.element(app, "selected-encounter-native-setup"), equals: "ready")
+        guard requireFixtureReady(app) else { return }
 
         try openDetail(app, source: base + ":9")
         try tap(app, "encounter-start")
@@ -113,6 +113,27 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         try openDetail(app, source: base + ":65")
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "encounter-start")))
         try checkWidths(app, expected: ["9": [8, 1], "65": [8, 8, 8, 8, 8, 8, 8, 8, 1]])
+    }
+
+    /// Observe a terminal setup state so a failed fixture cannot consume the run budget.
+    @MainActor
+    private func requireFixtureReady(_ app: XCUIApplication) -> Bool {
+        let status = UITestConditions.element(app, "selected-encounter-native-setup")
+        var terminal: String?
+        let outcome = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let snapshot = try? status.snapshot() else { return false }
+            terminal = [snapshot.label, snapshot.value as? String].compactMap(\.self).first {
+                $0 == "ready" || $0 == "invalid-fixture" ||
+                    ($0.hasPrefix("fixture-") && $0.hasSuffix("-failed"))
+            }
+            return terminal != nil
+        }, object: nil)
+        guard UITestConditions.wait(for: [outcome]) == .completed else {
+            XCTFail("Selected encounter fixture setup was interrupted")
+            return false
+        }
+        XCTAssertEqual(terminal, "ready", "Selected encounter fixture setup failed")
+        return terminal == "ready"
     }
 
     @MainActor

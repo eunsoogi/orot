@@ -1,4 +1,5 @@
 #pragma once
+#include "CanonicalStartupDiagnostic.h"
 #import <Foundation/Foundation.h>
 #include <TargetConditionals.h>
 #include <cerrno>
@@ -39,18 +40,53 @@ inline std::optional<FileIdentity> requireComplete(const std::string &path) {
 #elif TARGET_OS_IOS
     NSFileManager *manager = [NSFileManager defaultManager];
     NSString *file = @(path.c_str());
-    auto isComplete = [&] {
+    auto isComplete = [&](bool repairMissingMetadata) {
         NSDictionary *attributes = [manager attributesOfItemAtPath:file error:nullptr];
-        return [attributes[NSFileProtectionKey] isEqual:NSFileProtectionComplete];
+        if (!attributes)
+            return false;
+        id raw = attributes[NSFileProtectionKey];
+        if (raw && ![raw isEqual:NSFileProtectionComplete])
+            return false;
+        // Foundation may omit the FileManager attribute on Simulator. Its
+        // URL metadata must then independently report the exact protection.
+        auto readProtection = [&]() -> id {
+            id observed = nil;
+            return [[NSURL fileURLWithPath:file] getResourceValue:&observed
+                                                           forKey:NSURLFileProtectionKey
+                                                            error:nullptr]
+                       ? observed
+                       : nil;
+        };
+        id observed = readProtection();
+        if ([observed isEqual:NSURLFileProtectionComplete] || (raw && !observed))
+            return true;
+        if (raw || !repairMissingMetadata)
+            return false;
+        if (![[NSURL fileURLWithPath:file] setResourceValue:NSURLFileProtectionComplete
+                                                     forKey:NSURLFileProtectionKey
+                                                      error:nullptr]) {
+            traceStartup(StartupEvent::protectionSetFailed);
+            throw std::runtime_error("Canonical database file protection unavailable");
+        }
+        return [readProtection() isEqual:NSURLFileProtectionComplete];
     };
-    if (!isComplete() && (![manager setAttributes:@{NSFileProtectionKey : NSFileProtectionComplete}
-                                     ofItemAtPath:file
-                                            error:nullptr] ||
-                          !isComplete()))
-        throw std::runtime_error("Canonical database file protection unavailable");
+    if (!isComplete(false)) {
+        if (![manager setAttributes:@{NSFileProtectionKey : NSFileProtectionComplete}
+                       ofItemAtPath:file
+                              error:nullptr]) {
+            traceStartup(StartupEvent::protectionSetFailed);
+            throw std::runtime_error("Canonical database file protection unavailable");
+        }
+        traceStartup(StartupEvent::protectionSet);
+        if (!isComplete(true)) {
+            traceStartup(StartupEvent::protectionReadbackFailed);
+            throw std::runtime_error("Canonical database file protection unavailable");
+        }
+    }
 #endif
     if (regularFile(path) != original)
         throw std::runtime_error("Canonical database file changed during protection");
+    traceStartup(StartupEvent::protectionReadback);
     return original;
 }
 

@@ -47,7 +47,7 @@
             guard source != nil, !initialized else { return false }
             let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
             let file = library.appendingPathComponent("orot-secure.db")
-            let paths = [file.path, file.path + "-shm", file.path + "-wal"]
+            let paths = ["", "-shm", "-wal", "-journal"].map { file.path + $0 }
             let services = [
                 ("com.orot.mobile.database-encryption-key.v1", "database"),
                 ("com.orot.mobile.database-initialization.v1", "state"),
@@ -69,12 +69,6 @@
             // migrations and ready publication run through ordinary startup.
             let key = randomHex()
             guard OrotCreateSelectedEncounterFixtureFile(library.path, key) else { return false }
-            do {
-                try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
-            } catch {
-                paths.forEach { try? FileManager.default.removeItem(atPath: $0) }
-                return false
-            }
             var written: [[String: Any]] = []
             for (query, value) in zip(queries, [key, "ready"]) {
                 var item = query

@@ -218,13 +218,17 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                                             retire();
                                             throw;
                                         }
-                                        auto transfer = opsqlite::beginCanonicalLocalOnExecutor(
-                                            opening, credential->bytes, protection, retire);
+                                        auto transfer = orot::startup::traceSQLCipherOpen([&] {
+                                            return opsqlite::beginCanonicalLocalOnExecutor(
+                                                opening, credential->bytes, protection, retire);
+                                        });
                                         credential->clear();
                                         auto pending = std::make_shared<Pending>(
                                             Pending{std::move(transfer), protection, binding,
                                                     std::move(files)});
                                         resolve->call(rt, offer(rt, pending, retire));
+                                        orot::startup::traceStartup(
+                                            orot::startup::StartupEvent::offerResolved);
                                     } catch (...) {
                                         credential->clear();
                                         reject->call(rt, jsi::String::createFromAscii(
