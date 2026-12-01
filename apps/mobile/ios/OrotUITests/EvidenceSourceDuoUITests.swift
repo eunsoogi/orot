@@ -123,14 +123,27 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         input.tap()
         try requireOverviewDraft(input, send: send, keyboard: keyboard)
         try openTranscript(app)
-        let answer = node(app, "rag-conversation-answer-body")
-        let citation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기")).firstMatch
-        try ConversationHitUITestObservation.require("The saved answer and citation remain reachable after tab return") {
-            answer.exists && answer.isHittable && citation.exists && citation.isHittable
+        // Read-only History must own its own viewport, not a still-mounted Overview surface.
+        let transcript = node(app, "conversation-read-only-transcript")
+        let history = transcript.scrollViews["rag-conversation-history"].firstMatch
+        let answer = history.staticTexts["화면 동작 확인을 위한 합성 원문입니다."].firstMatch
+        let citation = history.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기")).firstMatch
+        try ConversationHitUITestObservation.require("Read-only History settles without the Overview keyboard") {
+            !keyboard.exists && history.exists && answer.exists && citation.exists
+        }
+        let window = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: history, target: citation))
+        let viewport = history.frame.intersection(transcript.frame).intersection(window.frame)
+        XCTAssertTrue(FormScrollGeometry.valid(viewport), "History viewport: \(viewport)")
+        for target in [answer, citation] {
+            XCTAssertTrue(target.isHittable)
+            XCTAssertTrue(viewport.insetBy(dx: -1, dy: -1).contains(target.frame),
+                          "History target \(target.frame) clipped by \(viewport)")
         }
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try requireOverview(app)
         XCTAssertEqual((input.value as? String)?.lowercased(), "draft")
+        input.tap()
+        try requireOverviewDraft(input, send: send, keyboard: keyboard)
     }
 
     /// Overview owns the stock composer while its History action owns completed replies and citations.
