@@ -93,7 +93,9 @@ final class OverviewReplyGlassView: UIVisualEffectView {
 }
 
 private final class OverviewReplySilhouette: UIView {
-    var path: CGPath? { (layer as? CAShapeLayer)?.path }
+    var path: CGPath? {
+        (layer as? CAShapeLayer)?.path
+    }
 
     override class var layerClass: AnyClass {
         CAShapeLayer.self

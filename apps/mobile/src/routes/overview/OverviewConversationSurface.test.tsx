@@ -92,6 +92,15 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     messages: [],
   };
   const composer = <MockView testID="overview-composer" />;
+  const updatedReport = (nextSession: ConversationSession) => (
+    <OverviewConversationSurface
+      session={nextSession}
+      composer={composer}
+      mayShowReply
+    >
+      <MockView testID="updated-report" />
+    </OverviewConversationSurface>
+  );
   const { rerender } = await render(
     <OverviewConversationSurface session={session} composer={composer}>
       <MockView testID="daily-report" />
@@ -114,13 +123,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   };
   const pending = { id: 2, activity: '', content: '', initialResponse };
   await rerender(
-    <OverviewConversationSurface
-      session={{ ...session, pendingMessage: pending, busy: true }}
-      composer={composer}
-      mayShowReply
-    >
-      <MockView testID="updated-report" />
-    </OverviewConversationSurface>,
+    updatedReport({ ...session, pendingMessage: pending, busy: true }),
   );
   expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
   expect(screen.getByTestId('overview-assistant-reply')).toHaveTextContent(
@@ -183,13 +186,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     .repeat(5)
     .trim();
   await rerender(
-    <OverviewConversationSurface
-      session={{ ...session, pendingMessage: pending, busy: true, error }}
-      composer={composer}
-      mayShowReply
-    >
-      <MockView testID="updated-report" />
-    </OverviewConversationSurface>,
+    updatedReport({ ...session, pendingMessage: pending, busy: true, error }),
   );
   const alert = screen.getByRole('alert');
   expect(alert).toHaveTextContent(error);
@@ -237,15 +234,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     initialResponse,
   };
   for (const message of [final, { ...final, restoredHistory: true as const }]) {
-    await rerender(
-      <OverviewConversationSurface
-        session={{ ...session, messages: [message] }}
-        composer={composer}
-        mayShowReply
-      >
-        <MockView testID="updated-report" />
-      </OverviewConversationSurface>,
-    );
+    await rerender(updatedReport({ ...session, messages: [message] }));
     expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
