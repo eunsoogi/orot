@@ -1,3 +1,5 @@
+import { NativeModules } from 'react-native';
+import { providerDiagnostic } from '../../providers/diagnostics';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationProviderReceipt } from './conversationReceiptProvider';
 
@@ -61,6 +63,20 @@ export function dailyReportReceiptObservers(operationSignal: AbortSignal) {
       )
         return;
       latest = receipt;
+      // Report the one real Daily operation observation, not each joined observer
+      // or its replay. This distinguishes receipt ingestion from visible React output.
+      try {
+        if (NativeModules.OrotProviderDiagnostics?.enabled === true)
+          providerDiagnostic(
+            'daily_report',
+            receipt === 'accepted'
+              ? 'conversation_receipt_accepted'
+              : 'conversation_receipt_response_started',
+            'completed',
+          );
+      } catch {
+        // An opt-in sink must not delay or suppress normal receipt delivery.
+      }
       for (const observer of [...observers.keys()]) deliver(observer, receipt);
     },
     dispose,
