@@ -28,7 +28,12 @@ import XCTest
             UITestConditions.scrollTo(option, in: node(app, "settings-provider-screen"))
             option.tap()
             tap(app, "provider-selection-confirm")
-            tap(app, "inference-disclosure-allow")
+            tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+            // The provider route closes only after the approved model selection settles.
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !app.buttons["inference-disclosure-allow"].exists && !app.buttons["provider-selection-confirm"].exists
+            }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, app.debugDescription)
 
             // Transmission approval must leave original retention off. Only the separate
             // Settings control and explicit disclosure may change its durable state.
@@ -163,8 +168,11 @@ import XCTest
                 .containing(.staticText, identifier: caption).firstMatch
         }
 
-        private func tap(_ app: XCUIApplication, _ identifier: String) {
+        private func tap(_ app: XCUIApplication, _ identifier: String, scroll: String? = nil) {
             let control = node(app, identifier)
+            if let scroll {
+                FormUITestConditions.reveal(control, in: app, scroll: node(app, scroll))
+            }
             XCTAssertTrue(control.waitForAppearance() && control.isHittable && control.isEnabled, app.debugDescription)
             control.tap()
         }

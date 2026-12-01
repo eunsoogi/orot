@@ -132,6 +132,8 @@
                 && preferences.string(forKey: "OROT_TEST_SENT_PHOTO") == "synthetic"
         }
 
+        static let credentials = KeychainChatGPTCredentialStore(service: "com.orot.provider.openai.simulator-fixture")
+
         static let client: ChatGPTOAuthClient = {
             let config = URLSessionConfiguration.ephemeral
             config.urlCache = nil
@@ -139,8 +141,7 @@
             config.httpShouldSetCookies = false
             config.protocolClasses = [OwnedSentPhotoFixtureURLProtocol.self]
             // The existing fixture provisions this dedicated account and store before App mounts.
-            return ChatGPTOAuthClient(session: URLSession(configuration: config), credentialStore:
-                KeychainChatGPTCredentialStore(service: "com.orot.provider.openai.simulator-fixture"))
+            return ChatGPTOAuthClient(session: URLSession(configuration: config), credentialStore: credentials)
         }()
     }
 

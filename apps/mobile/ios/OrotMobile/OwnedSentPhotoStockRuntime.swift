@@ -14,7 +14,16 @@ final class OwnedSentPhotoStockRuntime {
     private let primary: OwnedSentPhotoPrimaryDatabase
     private let runtimeID = UUID()
     private let connectionID = UUID()
-    private let credentials = KeychainChatGPTCredentialStore()
+    private let credentials: KeychainChatGPTCredentialStore = {
+        #if OROT_TESTS && targetEnvironment(simulator)
+            // The offline transport owns the synthetic account in a separate Keychain service.
+            if OwnedSentPhotoTransportFixture.requested {
+                return OwnedSentPhotoTransportFixture.credentials
+            }
+        #endif
+        return KeychainChatGPTCredentialStore()
+    }()
+
     private weak var display: OwnedColdPhotoDisplayModule?
     private weak var picker: MedicalDocumentImportModule?
     private var reviewing = false
