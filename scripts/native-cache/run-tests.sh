@@ -42,6 +42,13 @@ fs.writeFileSync(path.join(process.argv[3], 'PeriodRemovalAllowlist.hpp'),
 JS
   link=(-lsqlite3)
   if [[ "$platform" == Linux ]]; then link=(-l:libsqlite3.so.0); fi
+  "${CXX:-c++}" "${flags[@]}" scripts/native-cache/appleTranscriptRevisionRead.test.cpp "${link[@]}" -o "$work/apple-transcript-revision"
+  "$work/apple-transcript-revision"
+  if [[ "$platform" == Darwin ]]; then
+    swiftc apps/mobile/ios/OrotMobile/AppleTranscriptPageProjection.swift \
+      scripts/native-cache/appleTranscriptPageProjection.test.swift -o "$work/apple-transcript-projection"
+    "$work/apple-transcript-projection"
+  fi
   for suite in Safety Failure Allocation; do
     "${CXX:-c++}" "${flags[@]}" "${includes[@]}" "scripts/native-cache/cache${suite}.test.cpp" "${link[@]}" -o "$work/$suite"
     "$work/$suite"
@@ -85,7 +92,7 @@ if [[ "$focused" == false ]]; then
       "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/$suite"
     "$work/$suite"
   done
-  printf 'Native storage host suites: 7 passed (4 system SQLite, 2 installed SQLCipher, 1 canonical retirement)\n'
+  printf 'Native storage host suites: 8 passed (5 system SQLite, 2 installed SQLCipher, 1 canonical retirement)\n'
 fi
 if [[ "$platform" == Darwin ]]; then
   # Link the application factory with the pinned driver's real JSI bridge.

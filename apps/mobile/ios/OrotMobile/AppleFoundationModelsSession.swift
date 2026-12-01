@@ -74,7 +74,8 @@ import Foundation
             }
         #endif
 
-        static func generate(_ payload: NSDictionary, requestId: String) async throws -> [String: Any] {
+        static func generate(_ payload: NSDictionary, requestId: String,
+                             admission: (@MainActor (Bool) -> Bool)? = nil) async throws -> [String: Any] {
             guard let request = payload as? [String: Any], let prompt = request["prompt"] as? String,
                   let instructions = request["instructions"] as? String
             else { throw appleFoundationModelsFailure("INVALID_REQUEST", "Prompt and instructions are required.", nil) }
@@ -100,6 +101,9 @@ import Foundation
             }
             #if !(OROT_TESTS && targetEnvironment(simulator))
                 if usesNativeTools(request) {
+                    guard admission == nil else {
+                        throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected pages cannot use tools.", nil)
+                    }
                     return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId) { generation in
                         try await AppleNativeToolSession.respond(request, generation: generation, snapshot: nil)
                     }
@@ -113,11 +117,21 @@ import Foundation
             let schema = try raw.map { try GenerationSchema(root: AppleFoundationModelsCodec.schema($0), dependencies: []) }
             let text: String
             #if OROT_TESTS && targetEnvironment(simulator)
-                text = try await AppleFoundationModelsMock.shared.respond(request)
+                if let admission {
+                    text = try await respondProtected(admission) {
+                        try await AppleFoundationModelsMock.shared.respond(request)
+                    }
+                } else {
+                    text = try await AppleFoundationModelsMock.shared.respond(request)
+                }
             #else
                 let session = try session(request, instructions: instructions)
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
-                if let schema {
+                if let admission, let schema {
+                    text = try await respondProtected(admission) {
+                        try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                    }
+                } else if let schema {
                     text = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
                 } else {
                     text = try await session.respond(to: prompt, options: options).content
@@ -127,6 +141,21 @@ import Foundation
                 return try AppleFoundationModelsCodec.normalize(text, request, requestId: requestId)
             }
             return ["text": text, "toolCalls": [], "finishReason": "complete"]
+        }
+
+        /// Prepare the session first, then consume the one-shot native permit
+        /// at the SDK invocation and validate again after its suspension.
+        @MainActor
+        private static func respondProtected(_ admission: @MainActor (Bool) -> Bool,
+                                             respond: @MainActor () async throws -> String) async throws -> String {
+            guard !Task.isCancelled, admission(true) else {
+                throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected page retired.", nil)
+            }
+            let result = try await respond()
+            guard !Task.isCancelled, admission(false) else {
+                throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected page retired.", nil)
+            }
+            return result
         }
 
         /** Structured streams may revise partial JSON; normalize only the final snapshot before returning to callers. */

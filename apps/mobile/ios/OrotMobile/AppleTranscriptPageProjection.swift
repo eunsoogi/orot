@@ -1,0 +1,60 @@
+import Foundation
+
+/// Exact closed projection of one canonical Apple transcript page. The stock
+/// structured route adds only the request and guided citation-ID wrappers.
+/// Model instructions and the schema retain their existing codec handling.
+/// This comparison makes no claim about the byte identity of those fields.
+enum AppleTranscriptPageProjection {
+    private struct Segment: Decodable {
+        struct AudioRange: Decodable {
+            let startMs: Int
+            let endMs: Int
+        }
+
+        let id: String
+        let transcriptId: String
+        let recordingSourceId: String
+        let revision: Int
+        let text: String
+        let effectiveAt: String
+        let audioRange: AudioRange
+
+        var wire: String {
+            "{\"id\":\(quote(id)),\"transcriptId\":\(quote(transcriptId)),\"revision\":\(revision),\"text\":\(quote(text)),\"effectiveAt\":\(quote(effectiveAt)),\"audioRange\":{\"startMs\":\(audioRange.startMs),\"endMs\":\(audioRange.endMs)}}"
+        }
+    }
+
+    static func matches(prompt: String, rows: [Data], source: String) -> Bool {
+        guard (1 ... 8).contains(rows.count) else { return false }
+        let decoder = JSONDecoder()
+        guard let segments = try? rows.map({ try decoder.decode(Segment.self, from: $0) }),
+              segments.allSatisfy({ $0.recordingSourceId.utf8.elementsEqual(source.utf8) })
+        else { return false }
+        let head = "user: {\"request\":\"Extract reviewable medication and follow-up plan candidates.\",\"segments\":["
+        let citations = "user: Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n"
+        let transcript = segments.map(\.wire).joined(separator: ",")
+        let ids = segments.map { quote($0.id) }.joined(separator: ",")
+        let expected = head + transcript + "]}\n" + citations + "[" + ids + "]"
+        return prompt.utf8.elementsEqual(expected.utf8)
+    }
+
+    // JSON.stringify supplies both field order and string escaping to the
+    // stock prompt. Comparing UTF-8 avoids Unicode normalization equality.
+    private static func quote(_ value: String) -> String {
+        var encoded = "\""
+        for scalar in value.unicodeScalars {
+            switch scalar.value {
+            case 0x22: encoded += "\\\""
+            case 0x5C: encoded += "\\\\"
+            case 8: encoded += "\\b"
+            case 9: encoded += "\\t"
+            case 10: encoded += "\\n"
+            case 12: encoded += "\\f"
+            case 13: encoded += "\\r"
+            case 0 ... 31: encoded += String(format: "\\u%04x", scalar.value)
+            default: encoded.unicodeScalars.append(scalar)
+            }
+        }
+        return encoded + "\""
+    }
+}

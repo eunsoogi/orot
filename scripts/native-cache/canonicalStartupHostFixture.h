@@ -4,12 +4,24 @@
 #include "jsi/jsi.h"
 #include <ReactCommon/CallInvoker.h>
 #include <cassert>
+#include <fstream>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
 static NSString *fixtureMarker = @"ready";
+static char fixtureKey = 'a';
+static bool revokeAtPublication = false;
+static const char *insertSidecarAtOpen = nullptr;
+
+// The path precheck has passed. The guarded pager must leave the late sidecar
+// alone, and normal startup can handle it after the guard is released.
+static void maybeInsertLateSidecar(const char *path) {
+    if (auto suffix = std::exchange(insertSidecarAtOpen, nullptr))
+        std::ofstream(std::string(path) + suffix, std::ios::binary).put(1);
+}
 static bool failMarkerUpdate = false;
 static int markerUpdates = 0;
 static std::string refusedProtectionPath;
@@ -27,7 +39,11 @@ extern "C" OSStatus OrotSyntheticCopyMatching(CFDictionaryRef query, CFTypeRef *
     assert(readsKey ? [service isEqualToString:@"com.orot.mobile.database-encryption-key.v1"]
                     : [account isEqualToString:@"state"] &&
                           [service isEqualToString:@"com.orot.mobile.database-initialization.v1"]);
-    NSString *value = readsKey ? [@"" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0]
+    if (!readsKey && !fixtureMarker)
+        return errSecItemNotFound;
+    NSString *value = readsKey ? [@"" stringByPaddingToLength:64
+                                                    withString:[NSString stringWithFormat:@"%c", fixtureKey]
+                                               startingAtIndex:0]
                                : fixtureMarker;
     *out = CFBridgingRetain(@{
         (__bridge id)kSecAttrAccount : account,
@@ -59,6 +75,16 @@ bool OrotTestEnsureComplete(const std::string &path) {
         return false;
     protectedFiles.insert(path);
     return true;
+}
+
+void OrotTestBeforeMarkerlessPublication() {
+    if (!std::exchange(revokeAtPublication, false))
+        return;
+    std::thread revoke([] {
+        OrotSetCanonicalStartupProtected(false);
+        OrotSetCanonicalStartupProtected(true);
+    });
+    revoke.join();
 }
 
 static void prepareSchema(facebook::jsi::Runtime &runtime) {

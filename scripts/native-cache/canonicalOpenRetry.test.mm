@@ -27,14 +27,20 @@ struct FailedOpen {
     sqlite3 *partialHandle = nullptr;
     bool physicallyClosed = false;
 } failure;
+int markerlessOpenCount = 0;
 } // namespace
 
 // The runner wraps only the installed bridge translation unit. SQLite still
 // performs both calls, including allocating the error handle for CANTOPEN.
 extern "C" int OrotObserveOpen(const char *path, sqlite3 **handle, int flags, const char *vfs) {
+    if (!fixtureMarker) {
+        ++markerlessOpenCount;
+        assert((flags & SQLITE_OPEN_CREATE) == 0);
+    }
     if ([fixtureMarker isEqualToString:@"pending"])
         assert(protectedFiles.contains(path) && "SQLite opened before pending file protection");
     const int status = sqlite3_open_v2(path, handle, flags, vfs);
+    if (status == SQLITE_OK) maybeInsertLateSidecar(path);
     if (failure.runtime) {
         assert(status == SQLITE_CANTOPEN);
         assert((flags & SQLITE_OPEN_CREATE) == 0);
@@ -152,6 +158,7 @@ void verifyFirstInstall(const std::filesystem::path &folder) {
     executor->drain(*runtime);
     OrotSetCanonicalStartupProtected(false);
 }
+#include "markerlessCanonicalStartupCases.h"
 } // namespace
 
 int main(int argc, char **argv) {
@@ -228,6 +235,9 @@ int main(int argc, char **argv) {
         assert(runtimeNotices == 1);
         executor->drain(*runtime);
         OrotSetCanonicalStartupProtected(false);
+    }
+    @autoreleasepool {
+        verifyMarkerless(std::filesystem::path(argv[1]));
     }
     @autoreleasepool {
         verifyFirstInstall(std::filesystem::path(argv[1]) / "first-install");

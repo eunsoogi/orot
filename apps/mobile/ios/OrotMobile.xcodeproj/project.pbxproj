@@ -295,6 +295,8 @@
 		A63F00000000000000000001 /* OpenAIProviderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B63F00000000000000000001 /* OpenAIProviderModule.swift */; };
 		0E83A54F7C834AD6BEEF5501 /* ProtectedPlanPageOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */; };
 		0E83A54F7C834AD6BEEF5508 /* CanonicalEncounterStore.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5518 /* CanonicalEncounterStore.mm */; };
+		0E83A54F7C834AD6BEEE5508 /* AppleTranscriptPages.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEE5518 /* AppleTranscriptPages.mm */; };
+		0E83A54F7C834AD6BEED5508 /* AppleTranscriptPageProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEED5518 /* AppleTranscriptPageProjection.swift */; };
 		0E83A54F7C834AD6BEEF5509 /* CanonicalEncounterPageIssuer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5519 /* CanonicalEncounterPageIssuer.swift */; };
 		0E83A54F7C834AD6BEEF550A /* SelectedEncounterPageWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551A /* SelectedEncounterPageWire.swift */; };
 		0E83A54F7C834AD6BEEF550C /* SelectedEncounterDeviceFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF551C /* SelectedEncounterDeviceFixture.swift */; };
@@ -825,6 +827,8 @@
 		B63F00000000000000000001 /* OpenAIProviderModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderModule.swift; path = OrotMobile/OpenAIProviderModule.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedPlanPageOwner.swift; path = OrotMobile/ProtectedPlanPageOwner.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5518 /* CanonicalEncounterStore.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = CanonicalEncounterStore.mm; path = OrotMobile/CanonicalEncounterStore.mm; sourceTree = "<group>"; };
+		0E83A54F7C834AD6BEEE5518 /* AppleTranscriptPages.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = AppleTranscriptPages.mm; path = OrotMobile/AppleTranscriptPages.mm; sourceTree = "<group>"; };
+		0E83A54F7C834AD6BEED5518 /* AppleTranscriptPageProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleTranscriptPageProjection.swift; path = OrotMobile/AppleTranscriptPageProjection.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5519 /* CanonicalEncounterPageIssuer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CanonicalEncounterPageIssuer.swift; path = OrotMobile/CanonicalEncounterPageIssuer.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF551A /* SelectedEncounterPageWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterPageWire.swift; path = OrotMobile/SelectedEncounterPageWire.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF551C /* SelectedEncounterDeviceFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterDeviceFixture.swift; path = OrotMobile/SelectedEncounterDeviceFixture.swift; sourceTree = "<group>"; };
@@ -1096,6 +1100,8 @@
 				B63F00000000000000000001 /* OpenAIProviderModule.swift */,
 				0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */,
 				0E83A54F7C834AD6BEEF5518 /* CanonicalEncounterStore.mm */,
+				0E83A54F7C834AD6BEEE5518 /* AppleTranscriptPages.mm */,
+				0E83A54F7C834AD6BEED5518 /* AppleTranscriptPageProjection.swift */,
 				0E83A54F7C834AD6BEEF5519 /* CanonicalEncounterPageIssuer.swift */,
 				0E83A54F7C834AD6BEEF551A /* SelectedEncounterPageWire.swift */,
 				0E83A54F7C834AD6BEEF551C /* SelectedEncounterDeviceFixture.swift */,
@@ -1973,6 +1979,8 @@
 				A63F00000000000000000001 /* OpenAIProviderModule.swift in Sources */,
 				0E83A54F7C834AD6BEEF5501 /* ProtectedPlanPageOwner.swift in Sources */,
 				0E83A54F7C834AD6BEEF5508 /* CanonicalEncounterStore.mm in Sources */,
+				0E83A54F7C834AD6BEEE5508 /* AppleTranscriptPages.mm in Sources */,
+				0E83A54F7C834AD6BEED5508 /* AppleTranscriptPageProjection.swift in Sources */,
 				0E83A54F7C834AD6BEEF5509 /* CanonicalEncounterPageIssuer.swift in Sources */,
 				0E83A54F7C834AD6BEEF550A /* SelectedEncounterPageWire.swift in Sources */,
 				0E83A54F7C834AD6BEEF550C /* SelectedEncounterDeviceFixture.swift in Sources */,
