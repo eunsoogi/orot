@@ -2,11 +2,15 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
+import {
+  canonicalGeneratedProject,
+  parseGeneratedProject,
+} from './ios-generated-project-graph.mjs';
 
 /** Bind the settings actually read on both hosts, including generated CocoaPods
- * inputs. Normalize only delimited literal checkout paths. Other spellings remain
- * byte-sensitive: this is not general Xcode settings semantic equivalence. */
-export function productionSigningInputDigest(root) {
+ * inputs. Pods project graphs use stable local reference IDs. Other inputs
+ * retain byte sensitivity apart from delimited literal checkout paths. */
+export function productionSigningInputDigest(root, parseProject = parseGeneratedProject) {
   root = realpathSync(root);
   const files = new Set([
     'apps/mobile/ios/Podfile.lock',
@@ -44,11 +48,16 @@ export function productionSigningInputDigest(root) {
   }
   visit('apps/mobile/ios/Pods');
   const hash = createHash('sha256');
+  const escapedRoot = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const literalPath = new RegExp('(^|[\\s"\'=(:])' + escapedRoot + '(?=$|[/\\s"\';,)])', 'g');
+  const normalizeLiteral = (value) => value.replace(literalPath, '$1$$CHECKOUT');
   for (const file of [...files].sort()) {
     const actual = inside(file);
-    const escapedRoot = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const literalPath = new RegExp('(^|[\\s"\'=(:])' + escapedRoot + '(?=$|[/\\s"\';,)])', 'g');
-    const content = readFileSync(actual, 'utf8').replace(literalPath, '$1$$CHECKOUT');
+    const input = readFileSync(actual, 'utf8');
+    const content =
+      file.startsWith('apps/mobile/ios/Pods/') && file.endsWith('/project.pbxproj')
+        ? canonicalGeneratedProject(parseProject(input), normalizeLiteral)
+        : normalizeLiteral(input);
     hash.update(JSON.stringify([file, content]));
   }
   return hash.digest('hex');

@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import {
   act,
   fireEvent,
@@ -100,7 +101,9 @@ async function fixture() {
     .mockReturnValue(
       store as unknown as ReturnType<typeof useConversationSessions>,
     );
-  jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue(f.storage);
+  jest
+    .mocked(openSavedGeneratedReportReferences)
+    .mockResolvedValue(withUnownedBookmarkCatalogFixture(f.storage));
   return { ...f, original, value, message };
 }
 

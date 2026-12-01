@@ -7,20 +7,27 @@ import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
 import { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
-import { armOverviewMetricDayBoundary } from './overviewForegroundReadPolicy';
+import {
+  useOverviewMetricDayBoundary,
+  deferOverviewRead,
+} from './overviewForegroundReadPolicy';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
 import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import {
+  readStartupOrCanonicalOverview,
+  StartupOverviewContext,
+} from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const discardedReadRetryDelays = [100, 300] as const;
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
-  const routeFocused = useIsFocused();
-  const dashboardVisible = useContext(ConversationOverviewVisibility);
-  const focused = routeFocused && dashboardVisible;
+  const focusedRoute = useIsFocused();
+  const focused = useContext(ConversationOverviewVisibility) && focusedRoute;
+  const startup = useContext(StartupOverviewContext);
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
@@ -102,13 +109,10 @@ export function useOverviewMetrics() {
       }),
     [focused, protectedDataLocked, retry],
   );
-  useEffect(
-    () => (focused ? armOverviewMetricDayBoundary(retry) : undefined),
-    [focused, attempt, retry],
-  );
+  useOverviewMetricDayBoundary(focused, attempt, retry);
   useEffect(() => {
     if (!focused || protectedDataLocked) return;
-    if (/^(inactive|background)$/.test(AppState.currentState ?? '')) {
+    if (deferOverviewRead()) {
       deferredRead.current ??= 0;
       return;
     }
@@ -124,7 +128,12 @@ export function useOverviewMetrics() {
       active &&
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
-    const heartRead = createOverviewHeartGeneration(controller.signal, current);
+    const warm = startup?.take(controller.signal, current, retry);
+    const heartRead = createOverviewHeartGeneration(
+      controller.signal,
+      current,
+      warm?.now,
+    );
     const workoutChart = bindWorkoutChartDiscard({
       current: () =>
         current() && selectionGeneration.current === selectionReadGeneration,
@@ -146,7 +155,9 @@ export function useOverviewMetrics() {
       reads.current++;
       try {
         const storage = require('../../storage/secureDatabase');
-        const result = await storage.readIsolatedOverview?.(
+        const result = await readStartupOrCanonicalOverview(
+          warm,
+          storage.readIsolatedOverview,
           heartRead.now,
           controller.signal,
           publish,
@@ -167,11 +178,7 @@ export function useOverviewMetrics() {
           } else {
             discardOrdinaryChart(workoutChart.discard());
             retryTimer = setTimeout(() => {
-              if (
-                AppState.currentState !== 'inactive' &&
-                AppState.currentState !== 'background'
-              )
-                load(discardRetries + 1);
+              if (!deferOverviewRead()) load(discardRetries + 1);
               else if (current()) deferredRead.current = discardRetries + 1;
             }, delay);
           }
@@ -215,6 +222,7 @@ export function useOverviewMetrics() {
       if (activeRead.current === controller) activeRead.current = undefined;
     };
   }, [
+    startup,
     focused,
     protectedDataLocked,
     attempt,

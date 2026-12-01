@@ -162,3 +162,34 @@ test('a setup result from a rolled-back native scheduler transaction never warms
     await f.close();
   }
 });
+
+test('a same-owner mutation at native commit retires the staged preinstalled readiness', async () => {
+  const { f, database, calendar, counts, capture } = await fixture();
+  try {
+    // Exact catalog already exists, but only the guarded lookup could warm this owner.
+    const baseline = await readDailyReportSnapshot(f.database, calendar, {});
+    let mutation: Promise<unknown> | undefined;
+    f.observeCommit(() => {
+      f.observeCommit();
+      // The real file commit happened, but the scheduler has not returned the
+      // guarded transaction's terminal to the caller yet.
+      mutation = database.execute(
+        'UPDATE health_context_generation SET mutations = mutations + 1 WHERE singleton = 1',
+      );
+    });
+    await prepareDailyReportGeneration(database);
+    expect(mutation).toBeDefined();
+    await mutation;
+    capture();
+    const snapshot = await readDailyReportSnapshot(database, calendar, {});
+    expect(snapshot.values).toEqual(baseline.values);
+    expect(counts.setup).toBe(45);
+    capture();
+    expect(await readDailyReportSnapshot(database, calendar, {})).toEqual(
+      snapshot,
+    );
+    expect(counts).toEqual({ setup: 0, probe: 1, generation: 1 });
+  } finally {
+    await f.close();
+  }
+});

@@ -7,6 +7,7 @@ import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/ev
 import type { ResolveConversationToolSource } from '../src/ragConversation/ConversationToolEventSources';
 import type { ConversationSessionOptions } from '../src/ragConversation/conversationSessionTypes';
 import { conversationToolEventFixtures } from '../src/ragConversation/testSupport/conversationToolEventFixtures';
+import { syntheticA2UIReply } from './conversationA2UIVisualFixture';
 import type { ConversationScreen } from '../src/ragConversation/ConversationScreen';
 import {
   evidenceVisualRecords,
@@ -167,6 +168,7 @@ const syntheticToolEvents: readonly ConversationToolEvent[] = [
 export const sendSyntheticConversation: ComponentProps<
   typeof ConversationScreen
 >['onSend'] = async (question, _history, signal, observer) => {
+  if (question.toLowerCase() === 'a2ui-probe') return syntheticA2UIReply();
   if (question === 'summary-probe') {
     // Synthetic result exercises the production card and navigation only, without model or database claims.
     const reference = {

@@ -1,3 +1,4 @@
+import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
@@ -24,6 +25,7 @@ export async function setupConversationAnswerMemory(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS saved_conversation_answer_refs (artifact_id TEXT PRIMARY KEY NOT NULL, saved_at TEXT NOT NULL)',
   );
+  await setupSavedBookmarkIncarnations(tx, 'conversation_answer');
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS saved_conversation_answer_removed
     AFTER DELETE ON conversation_artifacts BEGIN
       DELETE FROM saved_conversation_answer_refs WHERE artifact_id = OLD.id;

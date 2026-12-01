@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import {
@@ -15,11 +14,6 @@ export function SavedLiveVoicePreferences({
 }: {
   readonly settings?: Extract<LiveResponsesSettings, { kind: 'active' }>;
 }) {
-  const [, invalidate] = useState(0);
-  useEffect(
-    () => settings?.subscribe(() => invalidate(current => current + 1)),
-    [settings],
-  );
   if (!settings?.current() || !settings.savedPreferences) return null;
   const { language, voice } = settings.savedPreferences;
   const group = liveVoiceCatalog.find(([id]) => id === language);
