@@ -65,6 +65,7 @@ export function OverviewConversationSurface({
         floating ? (
           <OverviewFloatingProfileReply
             key={replyKey}
+            floatingMaterial
             text={reply.text}
             error={reply.type === 'error'}
             bodyViewport={bodyViewport}
