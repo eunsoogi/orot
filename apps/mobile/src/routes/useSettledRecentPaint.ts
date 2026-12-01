@@ -25,15 +25,15 @@ export function useSettledRecentPaint<T>(
   const latest = useRef<{ media?: ReceiptSlot; material?: ReceiptSlot }>({});
   const painted = useRef<Paint<T> | undefined>(undefined);
   const generation = useRef(0);
-  const routeIdentity = useMemo(
-    () => ({ eligible, ownership, tab }),
-    [eligible, ownership, tab],
+  const scope = useMemo(
+    () => ({
+      routeIdentity: { eligible, ownership, tab, paintOwner },
+      admission: createRecentPaintReadmission(),
+    }),
+    [eligible, ownership, tab, paintOwner],
   );
+  const { routeIdentity, admission } = scope;
   const [wake, setWake] = useState(0);
-  const admission = useMemo(
-    () => createRecentPaintReadmission(),
-    [routeIdentity, paintOwner],
-  );
   const signal = () => setWake(value => value + 1);
   const lastPhase = useRef(AppState.currentState);
   const [warm, setWarm] = useState<{ value: T; route: object }>();

@@ -9,9 +9,7 @@ import {
 /** A paint lease keeps only the admitted database identity. Phase loss
  * revokes the canonical read lease; it does not provide read authority here. */
 export function createRecordsRootPaintOwner(
-  isDatabaseCurrent: (
-    database: RecentMaterialReadyLease['database'],
-  ) => boolean,
+  isCanonicalOwner: (database: RecentMaterialReadyLease['database']) => boolean,
 ) {
   let current: RecentMaterialReadyLease | undefined;
   let refusedGrant: RecentMaterialReadyLease | undefined;
@@ -24,12 +22,12 @@ export function createRecordsRootPaintOwner(
       if (fresh === refusedGrant || !fresh.isCurrent()) return;
       if (current?.database === fresh.database && current.isCurrent())
         return current;
-      if (!isDatabaseCurrent(fresh.database)) return;
+      if (!isCanonicalOwner(fresh.database)) return;
       const admitted: RecentMaterialReadyLease = {
         database: fresh.database,
         isCurrent() {
           if (current !== admitted) return false;
-          if (!isDatabaseCurrent(admitted.database)) current = undefined;
+          if (!isCanonicalOwner(admitted.database)) current = undefined;
           return current === admitted;
         },
       };

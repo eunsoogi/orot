@@ -65,26 +65,28 @@ export function useRetainedRecentReadmission<T>({
       freshLease.isCurrent();
     const media = exact.media.receipt;
     const material = exact.material.receipt;
-    void admission.admit({
-      ready,
-      prove: (current, reveal) =>
-        readmitRetainedRecentPair(
-          {
-            media: { receipt: media, frontier: media.frontier },
-            material: { receipt: material, frontier: material.frontier },
-            firstPageOnly: true,
-            paint: paintOwner,
-            freshLease: { database: freshLease.database, isCurrent: current },
-            protectedReadable: () => native.protectedDataAvailable(),
-          },
-          reveal,
-        ),
-      reveal: () => {
-        setWarm({ value: exact.value, route: routeIdentity });
-        setBlocked(false);
-      },
-      reject: clear,
-    });
+    admission
+      .admit({
+        ready,
+        prove: (current, reveal) =>
+          readmitRetainedRecentPair(
+            {
+              media: { receipt: media, frontier: media.frontier },
+              material: { receipt: material, frontier: material.frontier },
+              firstPageOnly: true,
+              paint: paintOwner,
+              freshLease: { database: freshLease.database, isCurrent: current },
+              protectedReadable: () => native.protectedDataAvailable(),
+            },
+            reveal,
+          ),
+        reveal: () => {
+          setWarm({ value: exact.value, route: routeIdentity });
+          setBlocked(false);
+        },
+        reject: clear,
+      })
+      .catch(() => undefined);
   }, [
     admission,
     clear,
