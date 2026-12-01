@@ -10,7 +10,8 @@ enum OwnedSentPhotoGroupComposition {
         let current: @Sendable () -> Bool
         let nowMillis: @Sendable () -> Int64
         let openFiles: @Sendable () throws -> OwnedSentPhotoGroupWriter
-        let ownsReservation: @Sendable (Intent) -> Bool
+        /// This port verifies the ordered SQL claim. The lease owns the surrounding native proofs.
+        let ownsClaim: @Sendable (Intent) -> Bool
         /// The authentic native primary owns the transaction and repeats current
         /// and exact protected-row proof through final commit. False never unlinks.
         let adopt: @Sendable (OwnedSentPhotoGroupWriter.SealedGroup, @Sendable () -> Bool) -> Bool
@@ -39,12 +40,14 @@ enum OwnedSentPhotoGroupComposition {
         guard let prepared, nativeCurrent() else { return nil }
         return { exact, buffers, live in
             guard !Thread.isMainThread else { prepared.retire(); return }
-            let current: @Sendable () -> Bool = { live() && nativeCurrent() }
+            let current: @Sendable () -> Bool = {
+                live() && now() < deadline && nativeCurrent() && now() < deadline
+            }
             guard current() else { prepared.retire(); return }
             guard let files = try? ports.openFiles(), let sealed = try? files.stageOnWorker(
                 intent, sent: exact, orderedJPEGs: buffers.map { Data($0) }, prepared: prepared,
                 now: ports.nowMillis,
-                currentlyOwns: { current() && ports.ownsReservation($0) },
+                ownsClaim: ports.ownsClaim,
             ), current()
             else { return }
             _ = ports.adopt(sealed, current)

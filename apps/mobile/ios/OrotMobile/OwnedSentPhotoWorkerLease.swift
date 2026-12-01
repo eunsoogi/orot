@@ -34,15 +34,20 @@ final class OwnedSentPhotoWorkerLease: @unchecked Sendable {
 
     private func current(in expected: Phase) -> Bool {
         guard lock.withLock({ phase == expected }) else { return false }
-        if ticks() >= deadline || !nativeCurrent() {
+        if ticks() >= deadline || !nativeCurrent() || ticks() >= deadline {
             retire()
             return false
         }
         return lock.withLock { phase == expected }
     }
 
+    /// A successful SQL lookup cannot renew an expired or retired writer.
+    func confirmsClaim(_ exact: OwnedSentPhotoGroupWriter.Intent, read: () -> Bool) -> Bool {
+        exact == intent && current(in: .writing) && read() && current(in: .writing)
+    }
+
     func use<Result>(
-        exact: OwnedSentPhotoGroupWriter.Intent, work: (OwnedSentPhotoEnvelope.Seal, () -> Bool) throws -> Result,
+        exact: OwnedSentPhotoGroupWriter.Intent, work: (OwnedSentPhotoEnvelope.Seal) throws -> Result,
     ) throws -> Result {
         guard exact == intent, current(in: .ready), lock.withLock({
             guard phase == .ready else { return false }
@@ -52,7 +57,7 @@ final class OwnedSentPhotoWorkerLease: @unchecked Sendable {
         defer { retire() }
         let writing = { self.current(in: .writing) }
         guard writing() else { throw OwnedSentPhotoFiles.Failure.denied }
-        let output = try work(.workerFixed(records, current: writing), writing)
+        let output = try work(.workerFixed(records, current: writing))
         guard writing() else { throw OwnedSentPhotoFiles.Failure.denied }
         return output
     }
@@ -65,7 +70,10 @@ final class OwnedSentPhotoWorkerLease: @unchecked Sendable {
         nativeCurrent: @escaping @Sendable () -> Bool,
     ) -> OwnedSentPhotoWorkerLease? {
         let start = ticks()
-        guard deadline > start, deadline - start <= maximumLifetime, nativeCurrent(),
+        func current() -> Bool {
+            ticks() < deadline && nativeCurrent() && ticks() < deadline
+        }
+        guard deadline > start, deadline - start <= maximumLifetime, current(),
               intent.valid, identity.reply == intent.reply,
               OwnedSentPhotoGroupWriter.validJPEGs(jpegs, count: intent.files.count),
               identity.matchesBorrowedBytes(jpegs)
@@ -73,9 +81,9 @@ final class OwnedSentPhotoWorkerLease: @unchecked Sendable {
         let seal = OwnedSentPhotoEnvelope.Seal(authentication).scoped(to: OwnedSentPhotoGroupWriter.manifest(intent))
         var records: [OwnedSentPhotoEnvelope.WorkerTag] = []
         for (file, jpeg) in zip(intent.files, jpegs) {
-            guard ticks() < deadline, nativeCurrent(),
+            guard current(),
                   let tag = OwnedSentPhotoEnvelope.prepareWorkerTag(jpeg: jpeg, reply: intent.reply, file: file, seal: seal),
-                  ticks() < deadline, nativeCurrent()
+                  current()
             else { return nil }
             records.append(tag)
         }

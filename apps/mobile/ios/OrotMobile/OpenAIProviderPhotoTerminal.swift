@@ -154,7 +154,8 @@ final class OpenAIProviderPhotoTerminal {
             let authorityCurrent = source.authorityCurrent
             guard let prepared = custody.prepareOnce(identity, using: { exact, images, live in
                 guard authorityCurrent() else { return nil }
-                return source.prepare(exact, images) { live() && authorityCurrent() }
+                // Pass only custody liveness. The canonical worker proves its mounted owner separately.
+                return source.prepare(exact, images, live)
             }), authorityCurrent() else {
                 state.retireOriginal()
                 return true

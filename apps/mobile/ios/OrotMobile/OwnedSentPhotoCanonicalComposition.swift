@@ -76,14 +76,12 @@ enum OwnedSentPhotoCanonicalComposition {
                           stillBorrowed(), session.isReady() else { return nil }
                     return Owner.ReservedWrite(intent: intent, enrollment: session.enrollment, ports: .init(
                         current: ownerCurrent, nowMillis: connection.nowMillis, openFiles: connection.openFiles,
-                        ownsReservation: { exact in
-                            exact == intent && ownerCurrent() && connection.ownsClaimed(exact)
+                        ownsClaim: { exact in
+                            exact == intent && connection.ownsClaimed(exact)
                         },
-                        adopt: { sealed, stillBorrowed in
-                            guard sealed.intent == intent, ownerCurrent(), stillBorrowed() else { return false }
-                            return connection.mutate(.adopt, intent, connection.nowMillis()) {
-                                ownerCurrent() && stillBorrowed()
-                            }
+                        adopt: { sealed, current in
+                            guard sealed.intent == intent, current() else { return false }
+                            return connection.mutate(.adopt, intent, connection.nowMillis(), current)
                         },
                     ))
                 },

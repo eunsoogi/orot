@@ -95,13 +95,13 @@ final class OwnedSentPhotoGroupWriter {
         orderedJPEGs: [Data],
         prepared: OwnedSentPhotoWorkerLease,
         now: () -> Int64,
-        currentlyOwns: (Intent) -> Bool,
+        ownsClaim: (Intent) -> Bool,
     ) throws -> SealedGroup {
-        try prepared.use(exact: intent) { approved, live in
+        try prepared.use(exact: intent) { approved in
             try stageAuthorized(
                 intent, sent: sent, orderedJPEGs: orderedJPEGs, groupSeal: approved, now: now,
                 claimCommittedOnce: nil, currentlyOwns: { exact in
-                    live() && currentlyOwns(exact)
+                    prepared.confirmsClaim(exact) { ownsClaim(exact) }
                 },
             )
         }
