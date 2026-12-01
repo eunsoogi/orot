@@ -40,7 +40,7 @@ import XCTest
             let retention = try openPhotoPrivacy(app)
             assertSwitch(retention, value: "0")
             retention.tap()
-            let review = app.alerts["보낸 사진을 이 기기에 보관"]
+            let review = app.alerts["보낸 사진을 이 기기에 보관할까요?"]
             XCTAssertTrue(review.waitForAppearance(), app.debugDescription)
             review.buttons["취소"].tap()
             assertSwitch(retention, value: "0")
