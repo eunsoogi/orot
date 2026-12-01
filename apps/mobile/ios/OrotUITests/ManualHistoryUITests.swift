@@ -71,14 +71,14 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         try openManualHistory(app, title: "Synthetic unknown original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
-        guard replace(app, "manual-history-title-input", with: "Synthetic unknown history") else { return }
+        guard replace(app, "manual-history-title-input", with: "Synthetic unknown history", useNativeSelectAllMenu: true) else { return }
         guard replace(app, "manual-history-details-input", with: "Synthetic details without a known date.", multiline: true) else { return }
         tap(app, "manual-history-save", in: "navigation-route-scroll")
         visible(app, "기준일을 모름")
         visible(app, "직접 입력 · 미확인")
 
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
-        guard replace(app, "manual-history-title-input", with: "Synthetic corrected unknown history") else { return }
+        guard replace(app, "manual-history-title-input", with: "Synthetic corrected unknown history", useNativeSelectAllMenu: true) else { return }
         guard replace(app, "manual-history-details-input", with: "Synthetic corrected details without a known date.", multiline: true) else { return }
         guard replace(app, "manual-history-correction-note-input", with: "Kept the date unknown.") else { return }
         tap(app, "manual-history-save", in: "navigation-route-scroll")
@@ -109,7 +109,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         try openManualHistory(app, title: "Synthetic draft original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
-        guard replace(app, "manual-history-title-input", with: "Synthetic unsaved draft") else { return }
+        guard replace(app, "manual-history-title-input", with: "Synthetic unsaved draft", useNativeSelectAllMenu: true) else { return }
 
         ManualHistoryBackUITestSupport.swipeBack(app)
         let leavePrompt = app.alerts["저장하지 않은 내용이 있어요"]
@@ -215,12 +215,13 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func replace(_ app: XCUIApplication, _ identifier: String, with text: String, multiline: Bool = false) -> Bool {
+    private func replace(_ app: XCUIApplication, _ identifier: String, with text: String, multiline: Bool = false, useNativeSelectAllMenu: Bool = false) -> Bool {
         let input = multiline
             ? FormUITestConditions.multilineInput(app, identifier: identifier)
             : app.textFields.matching(identifier: identifier).firstMatch
         XCTAssertTrue(UITestConditions.exists(input), app.debugDescription)
-        return FormUITestConditions.replace(input, with: text, in: app, scrollID: "navigation-route-scroll")
+        // A shortcut can leave only the caret active; the menu lets these edits observe the selection action.
+        return FormUITestConditions.replace(input, with: text, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: useNativeSelectAllMenu)
     }
 
     @MainActor
