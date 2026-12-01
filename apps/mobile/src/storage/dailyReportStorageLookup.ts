@@ -22,6 +22,7 @@ import {
   dailyReportSourcesChanged,
   invalidateDailyReportRun,
 } from './dailyReportInvalidation';
+import { readOverviewDailyHead } from './dailyReportOverviewHead';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
@@ -57,35 +58,6 @@ async function selectActiveReport(tx: SqlExecutor, key: string) {
   };
 }
 
-/** The empty widget needs only absence of the exact head. Do not start
- * shared schema maintenance while an independent Overview read is admitted.
- * Existing heads (including tombstones) still take the complete lookup path. */
-async function noOverviewReportHead(
-  database: SqlDatabase,
-  key: string,
-  signal?: AbortSignal,
-) {
-  const epoch = acquireIndependentReadEpoch(database);
-  if (!epoch) return false;
-  try {
-    let absent = false;
-    await database.transaction(async tx => {
-      if (signal?.aborted || !epoch.current()) return;
-      const result = await tx.execute(
-        'SELECT 1 FROM daily_report_heads WHERE identity_key = ?',
-        [key],
-      );
-      absent = result.rows.length === 0;
-    });
-    return absent && !signal?.aborted && epoch.current();
-  } catch {
-    // A missing migration or failed probe cannot establish an empty result.
-    return false;
-  } finally {
-    epoch.dispose();
-  }
-}
-
 /** Native Calendar sampling does not occupy the shared database queue before
  * the exact saved report has been readmitted. The last proof still does. */
 export function dailyReportStorageLookup(
@@ -107,11 +79,20 @@ export function dailyReportStorageLookup(
     const key = parsed.data.key;
     const lease: { current: CalendarRangeSnapshot | null } = { current: null };
     try {
-      if (
-        mode === 'overview-presentation' &&
-        (await noOverviewReportHead(database, key, signal))
-      )
-        return { status: 'missing' };
+      if (mode === 'overview-presentation') {
+        const epoch = acquireIndependentReadEpoch(database);
+        if (epoch) {
+          const current = () => !signal?.aborted && epoch.current();
+          try {
+            const status = await readOverviewDailyHead(database, key, current);
+            // Mutation, cancellation, or failed settlement must win even
+            // when the read-only transaction already returned a tombstone.
+            if (status && current()) return { status };
+          } finally {
+            epoch.dispose();
+          }
+        }
+      }
       if (signal?.aborted) return { status: 'error' };
       await ensure();
       let result: DailyReportLookup = { status: 'error' };
