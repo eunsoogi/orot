@@ -134,6 +134,19 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
 }
 
 extension HealthImportUITests {
+    /// Prove the general pulse reached Records before checking whether it contributes to the workout chart.
+    @MainActor
+    func assertGeneralHeartRateDetail(_ app: XCUIApplication, bpm: Int) {
+        tap(app, "health-record-filter-heart_rate")
+        tap(app, "health-record-open-detail-heart_rate")
+        NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
+        let value = UITestConditions.element(app, "health-record-row-0-value")
+        FormUITestConditions.reveal(value, in: app, scrollID: "health-records-detail-scroll", requireHittable: false)
+        UITestConditions.value(value, equals: "\(bpm) count/min")
+        tap(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["health-records-title"])
+    }
+
     /// The accessibility summary can exist before the SVG plot paints. Check its actual labeled scale.
     @MainActor
     func assertRenderedWorkoutChartScale(_ chart: XCUIElement, in app: XCUIApplication) throws {
@@ -151,7 +164,7 @@ extension HealthImportUITests {
 
     /// Uses the system screen reader and the stock adjustable chart's real gesture.
     @MainActor
-    func assertWorkoutChartVoiceOver(_ chart: XCUIElement) throws {
+    func assertWorkoutChartVoiceOver(_ chart: XCUIElement, fixtureLaunch: Date) throws {
         guard #available(iOS 27.0, *) else {
             XCTFail("The VoiceOver speech service requires iOS 27")
             return
@@ -173,6 +186,13 @@ extension HealthImportUITests {
         }
         XCTAssertTrue(chart.label.contains(range), chart.label)
         XCTAssertFalse(chart.label.contains("측정되지 않음"), chart.label)
-        try session.assertSpeech(from: chart, expected: "150", forbiddenTerms: ["195"], phase: "workout-chart-selected-range", testCase: self)
+        // The fixture's range belongs to UTC noon two days before launch. Records bins it in the device's time zone.
+        let utcMidnight = floor(fixtureLaunch.timeIntervalSince1970 / 86400) * 86400
+        let rangeInstant = Date(timeIntervalSince1970: utcMidnight - 2 * 86400 + 43200)
+        let day = ISO8601DateFormatter()
+        day.formatOptions = [.withFullDate]
+        day.timeZone = .current
+        let expected = "\(day.string(from: rangeInstant)) · 운동 심박수 · \(range)"
+        try session.assertSpeech(from: chart, expected: expected, forbiddenTerms: ["195"], phase: "workout-chart-selected-range", testCase: self)
     }
 }

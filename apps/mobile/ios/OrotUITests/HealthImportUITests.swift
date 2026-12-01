@@ -55,12 +55,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         try assertCompletedSyncStatus(app)
         try openHealthLibrary(app)
 
-        tap(app, "health-record-filter-heart_rate")
-        tap(app, "health-record-open-detail-heart_rate")
-        NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
-        UITestConditions.value(node(app, "health-record-row-0-value"), equals: "72 count/min")
-        tap(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["health-records-title"])
+        assertGeneralHeartRateDetail(app, bpm: 72)
         tap(app, "health-record-filter-steps")
         tap(app, "health-record-open-detail-steps")
         NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
@@ -73,12 +68,16 @@ final class HealthImportUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         defer { app.terminate() }
         for mode in ["linked", "empty"] {
+            let fixtureLaunch = Date()
             launch(app, scenario: "common-observations", workoutFixture: mode)
             if mode == "linked" {
                 try saveAutoSyncSelection(app, features: ["workouts", "heartRate"])
                 try assertCompletedSyncStatus(app)
             }
             try openHealthLibrary(app)
+            if mode == "linked" {
+                assertGeneralHeartRateDetail(app, bpm: 195)
+            }
             let owners: [HealthRecordsBoundaryUITestConditions.Owner] = [
                 .init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true),
             ]
@@ -92,7 +91,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
                 }
                 XCTAssertFalse(chart.label.contains("195 BPM"), chart.label)
                 try assertRenderedWorkoutChartScale(chart, in: app)
-                try assertWorkoutChartVoiceOver(chart)
+                try assertWorkoutChartVoiceOver(chart, fixtureLaunch: fixtureLaunch)
             } else {
                 XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)
                 XCTAssertFalse(chart.exists)
@@ -231,7 +230,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func tap(_ app: XCUIApplication, _ id: String) {
+    func tap(_ app: XCUIApplication, _ id: String) {
         let target = node(app, id)
         XCTAssertTrue(target.waitForAppearance(), app.debugDescription)
         UITestConditions.scrollTo(target, in: app)
