@@ -69,6 +69,7 @@ export async function prepareLocalEncounterExtraction(input: {
         executionId: input.executionId,
         selected,
         consent: admission.consent,
+        selectionCurrent: current,
       }),
     });
   } catch {

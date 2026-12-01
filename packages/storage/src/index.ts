@@ -17,7 +17,7 @@ export {
   resolveDatabaseKey,
 } from './key';
 export type { DatabaseFileState, RandomByteSource, SecureKeyStore } from './key';
-export { openEncryptedStorage } from './open';
+export { initializeOpenedEncryptedStorage, openEncryptedStorage } from './open';
 export { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 export type { OpenEncryptedStorageOptions } from './open';
 export { findExactRecordingTime, listRecentSourcePage } from './recentSourcePage';

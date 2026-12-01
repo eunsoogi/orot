@@ -1,3 +1,4 @@
+import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
 import {
   resumeUnavailableWorkout,
   restoreOverviewWorkoutProof,
@@ -54,7 +55,6 @@ export function useOverviewProtectedParentActivity(
       const saved = offset;
       offset = undefined;
       const revision = phaseRevision;
-      // Restore only geometry, after the same owner has settled.
       saved?.restore(
         () =>
           mounted &&
@@ -71,6 +71,8 @@ export function useOverviewProtectedParentActivity(
       parked = false;
     };
     const phaseChanged = (phase: string) => {
+      if (!presentationFocused.current)
+        return retireCoveredOverviewRead(phase, activeRead.current, retry);
       if (!focused || sawLock) return;
       const receipt = heartReceipt.current;
       if (phase === 'inactive' || phase === 'background') {

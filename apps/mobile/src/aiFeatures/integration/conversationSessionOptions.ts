@@ -14,6 +14,7 @@ import { createTreatmentSourceResolver } from './resolveTreatmentSource';
 import { restoreConversationTaskCards } from './restoreConversationTaskCards';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createConversationSessionStorage } from './conversationSessionStorage';
+import { createConversationStoredPhotos } from '../../ragConversation/conversationStoredPhotos';
 import { conversationPhotoPreparationOption } from './conversationPhotoPreparation';
 /** Bind the app-owned session store to encrypted writes and source-checked restoration. */
 export function createConversationSessionOptions(
@@ -21,12 +22,14 @@ export function createConversationSessionOptions(
 ): ConversationSessionOptions {
   const openStorage = createConversationSessionStorage(input.loadLocalData);
   const photo = conversationPhotoPreparationOption(input);
+  const storedPhotos = createConversationStoredPhotos(openStorage);
   return {
     ...photo,
     ordinaryMemory: input.ordinaryMemory,
     useProtectedPromptHistory: true,
     writeDirectPhotoReply: async (...args) =>
       (await openStorage()).writeDirectPhotoReply(...args),
+    storeDirectPhoto: storedPhotos.store,
     readPreviousDisplay: conversationPreviousDisplayOption(openStorage),
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(openStorage),
     readPlainContextPage: async (...args) =>
@@ -51,6 +54,7 @@ export function createConversationSessionOptions(
       createId: createConversationDurableIdentity,
       now: () => new Date().toISOString(),
       retirePhoto: photo.photoPreparation?.retirement.retire,
+      reconcileStoredPhotos: storedPhotos.reconcile,
       captureToolSources: async (event, sessionId) =>
         captureConversationToolSources(
           event,
