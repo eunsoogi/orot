@@ -1,6 +1,8 @@
 import XCTest
 
 final class TranscriptEvidenceUITests: OrotFailFastTestCase {
+    // The standalone RecordingScreen keeps its saved rows, transcript editor and export inside the review scroller.
+    private let reviewScrollID = "recording-review-scroll"
     @MainActor private var ownedSource: String?
     override func setUp() {
         super.setUp()
@@ -48,10 +50,10 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
         let correction = "사용자가 확인한 전사 수정"
         // Exercise native keyboard editing and exact value readback through the real transcript input.
-        FormUITestConditions.replace(input, with: correction, in: app, scrollID: "recording-controls-scroll")
+        FormUITestConditions.replace(input, with: correction, in: app, scrollID: reviewScrollID)
         // Reveal beside the active editor so a keyboard-covered Save scrolls the form, not the text view.
         let save = element(app, "transcript-save-0")
-        FormUITestConditions.reveal(save, in: app, scrollID: "recording-controls-scroll", avoiding: input)
+        FormUITestConditions.reveal(save, in: app, scrollID: reviewScrollID, avoiding: input)
         save.tap()
         value(app, "transcript-evidence-correction-status", "saved")
         XCTAssertEqual(text(app, "transcript-text-0"), correction)
@@ -98,7 +100,7 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
         let target = element(app, id)
         // Use the measured scroll/keyboard viewport and app-anchored gestures shared by native form tests.
         // Visibility, hit testing and the final native tap remain required after scrolling.
-        FormUITestConditions.reveal(target, in: app, scrollID: "recording-controls-scroll", towardTop: upward)
+        FormUITestConditions.reveal(target, in: app, scrollID: reviewScrollID, towardTop: upward)
         return target
     }
 

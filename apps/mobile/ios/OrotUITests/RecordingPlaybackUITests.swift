@@ -19,7 +19,8 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
         XCTAssertTrue(row.label.contains("Synthetic transcription test recording"))
         row.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "recording-detail")))
-        XCTAssertTrue(node(app, "recording-detail").staticTexts["Synthetic transcription test recording"].exists)
+        // Read the rendered heading by identity so its accessibility role does not constrain title lookup.
+        UITestConditions.value(node(app, "recording-detail-title"), equals: "Synthetic transcription test recording")
         let play = reveal(app, "recording-playback-button")
         play.tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["녹음 재생 중…"]))
