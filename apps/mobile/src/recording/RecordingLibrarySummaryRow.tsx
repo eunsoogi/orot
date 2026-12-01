@@ -179,7 +179,6 @@ export default function RecordingLibrarySummaryRow({
   if (materialRow) {
     const deleteTile: SwipeActionIconTile = {
       label: swipeDeleteLabel,
-      caption: swipeDeleteLabel,
       symbol: 'trash',
       tone: 'destructive',
       onPress: onDelete,
