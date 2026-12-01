@@ -9,6 +9,7 @@ jest.mock('react-native-keychain', () => ({
     WHEN_UNLOCKED: 'unlocked',
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'this-device',
   },
+  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(async ({ service }: { service: string }) =>
     service.includes('initialization')
       ? { username: 'state', password: 'ready' }
@@ -39,6 +40,14 @@ jest.mock('../visitQuestionPeriods', () => {
 export function freshSecureDatabaseOpenFixture(failPostOpen = false) {
   let result!: {
     storage: typeof import('../secureDatabase');
+    health: typeof import('../workoutStepAnchorContract');
+    backup: typeof import('../../backup/backupSupport');
+    fileState: jest.MockedFunction<
+      typeof import('../../backup/nativeBackupMigration').getDatabaseFileState
+    >;
+    readKeychain: jest.MockedFunction<
+      typeof import('react-native-keychain').getGenericPassword
+    >;
     open: jest.MockedFunction<typeof import('@op-engineering/op-sqlite').open>;
     openNative: jest.MockedFunction<
       typeof import('@op-engineering/op-sqlite').openAppCanonicalDatabase
@@ -51,6 +60,16 @@ export function freshSecureDatabaseOpenFixture(failPostOpen = false) {
     result = {
       storage:
         require('../secureDatabase') as typeof import('../secureDatabase'),
+      health:
+        require('../workoutStepAnchorContract') as typeof import('../workoutStepAnchorContract'),
+      backup:
+        require('../../backup/backupSupport') as typeof import('../../backup/backupSupport'),
+      fileState: jest.mocked(
+        require('../../backup/nativeBackupMigration').getDatabaseFileState,
+      ),
+      readKeychain: jest.mocked(
+        require('react-native-keychain').getGenericPassword,
+      ),
       open: jest.mocked(driver.open),
       openNative: jest.mocked(driver.openAppCanonicalDatabase),
     };

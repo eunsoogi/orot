@@ -66,37 +66,47 @@ struct SelectedEncounterPageClaim: Equatable, Sendable {
 /// and supplies a current source/Settings fence. Opaque tokens only address
 /// one suspended operation within this session.
 @MainActor
+final class SelectedEncounterPageAttempts {
+    private var spent = Set<Data>()
+
+    func claim(_ operation: Data) -> Bool {
+        spent.insert(operation).inserted
+    }
+}
+
+@MainActor
 final class SelectedEncounterPageSession {
     typealias Issue = (SelectedEncounterPageClaim) async -> ProtectedPlanPageOwner.Permit?
 
     private final class Slot {
-        let operation: Data
         var owner: ProtectedPlanPageOwner?
         var prepared: ProtectedPlanPageOwner.Prepared?
         var completing = false
-
-        init(operation: Data) {
-            self.operation = operation
-        }
     }
 
     private let issue: Issue
     private let protection: () -> String?
     private let client: ChatGPTOAuthClient
     private var slots: [String: Slot] = [:]
-    private var operations = Set<Data>()
+    private let attempts: SelectedEncounterPageAttempts
     private var retired = false
 
-    init(issue: @escaping Issue, protection: @escaping () -> String?, client: ChatGPTOAuthClient) {
+    init(
+        issue: @escaping Issue,
+        protection: @escaping () -> String?,
+        client: ChatGPTOAuthClient,
+        attempts: SelectedEncounterPageAttempts? = nil,
+    ) {
         self.issue = issue
         self.protection = protection
         self.client = client
+        self.attempts = attempts ?? SelectedEncounterPageAttempts()
     }
 
     func prepare(_ claim: SelectedEncounterPageClaim) async -> String? {
-        guard !retired, protection() != nil, operations.insert(claim.operation).inserted else { return nil }
+        guard !retired, protection() != nil, attempts.claim(claim.operation) else { return nil }
         let token = UUID().uuidString
-        let slot = Slot(operation: claim.operation)
+        let slot = Slot()
         slots[token] = slot
         guard let permit = await issue(claim), slots[token] === slot,
               claim.matches(permit.binding)
@@ -135,7 +145,6 @@ final class SelectedEncounterPageSession {
 
     func retire(_ token: String) {
         guard let slot = slots.removeValue(forKey: token) else { return }
-        operations.remove(slot.operation)
         slot.owner?.retire()
     }
 

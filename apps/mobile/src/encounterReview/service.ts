@@ -131,7 +131,9 @@ export function createEncounterReviewService(
   const restore = createProtectedEncounterRestore(stock, (sourceId, signal) =>
     resume(sourceId, signal, undefined, observations?.current()),
   );
-  const long = stock ? createLongEncounterReview(resolveSelected, nativePlan) : undefined;
+  const long = stock
+    ? createLongEncounterReview(resolveSelected, nativePlan)
+    : undefined;
   return {
     diagnostics: observations,
     restore,

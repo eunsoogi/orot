@@ -13,6 +13,7 @@ export async function completeCanonicalLocalStorageSetup(
   database: SqlDatabase,
   repository: RecordRepository,
   current: () => boolean,
+  repositoryCurrent = current,
 ): Promise<RecordRepository> {
   if (!isRecordRepositoryForDatabase(repository, database)) {
     throw new Error('The migrated repository belongs to a different owner.');
@@ -31,5 +32,9 @@ export async function completeCanonicalLocalStorageSetup(
   assertCurrent();
   await createSymptomSummaryStorage(database).list();
   assertCurrent();
-  return bindProtectedLocalRepositories(repository, database, current);
+  return bindProtectedLocalRepositories(
+    repository,
+    database,
+    repositoryCurrent,
+  );
 }

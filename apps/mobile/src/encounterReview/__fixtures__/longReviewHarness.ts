@@ -13,6 +13,8 @@ import { EncounterReviewController } from '../controller';
 import { createEncounterReviewService } from '../service';
 import type { NativeChatGPTEncounterPageOwner } from '../chatGPTPlanPageDispatch';
 
+import { assertNativeStockPlanWire } from './nativeStockPlanWire';
+
 export const fixture = sqliteReviewFixture();
 const originalExecution = NativeModules.ConversationExecutionModule;
 afterEach(() => {
@@ -219,6 +221,7 @@ export function assertPlanPages(
     widths,
   );
   for (const [entry] of prepare.mock.calls) {
+    assertNativeStockPlanWire(entry.wire);
     expect(entry).toMatchObject({
       account: 'synthetic',
       model: choice.modelId,

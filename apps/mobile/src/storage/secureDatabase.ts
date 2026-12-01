@@ -28,7 +28,8 @@ import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup
 import {
   finishCanonicalLocalStartup,
   guardCanonicalConnection,
-  takeCanonicalLocalStartup,
+  guardPendingCanonicalStartup,
+  readCanonicalStartupPath,
 } from './canonicalLocalStartup';
 const DATABASE_NAME = 'orot-secure.db';
 const KEYCHAIN_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
@@ -106,10 +107,18 @@ export function openLocalStorage(): Promise<RecordRepository> {
         guardCanonicalConnection(connection, retire => {
           retireOpenedDatabase = retire;
         });
-      const pending = await takeCanonicalLocalStartup();
+      const { state, pending } = await readCanonicalStartupPath(() =>
+        getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
+      );
       if (pending) {
-        const owner = installConnection(pending.connection);
-        const records = await finishCanonicalLocalStartup(pending, owner);
+        const owner = guardPendingCanonicalStartup(pending, retire => {
+          retireOpenedDatabase = retire;
+        });
+        const records = await finishCanonicalLocalStartup(
+          pending,
+          owner,
+          () => database === owner,
+        );
         database = owner;
         return records;
       }
@@ -118,8 +127,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
         name: DATABASE_NAME,
         keyStore,
         randomBytes: fillSecureRandomBytes,
-        databaseFileState: () =>
-          getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),
+        databaseFileState: () => Promise.resolve(state),
         openDatabase(name, encryptionKey, allowCreate = true) {
           const connection = open({
             name,
