@@ -9,7 +9,7 @@ export type DirectPhotoReply = {
   readonly submittedAt?: string;
 };
 const photoId = /^photo-reply:[0-9a-f]{32}$/;
-const owned = `SELECT s.id FROM conversation_artifact_sessions s
+export const ownedDirectPhotoSession = `SELECT s.id FROM conversation_artifact_sessions s
  JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
  WHERE s.id = ? AND s.version = ? AND s.hidden = 0
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions m WHERE m.id = s.id)`;
@@ -98,7 +98,7 @@ export function createDirectPhotoReplyWriter(
         // Hide/Delete cannot leave a newly inserted orphan after the purge trigger ran.
         const inserted = await tx.execute(
           `INSERT INTO conversation_direct_photo_replies (id, session_id, created_at, reply_text, authored_caption, submitted_at)
-           SELECT ?, owner.id, ?, ?, ?, ? FROM (${owned}) owner
+           SELECT ?, owner.id, ?, ?, ?, ? FROM (${ownedDirectPhotoSession}) owner
            WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?)`,
           [
             id,
@@ -114,7 +114,7 @@ export function createDirectPhotoReplyWriter(
         if (inserted.rowsAffected !== 1) return;
         const remaining = await tx.execute(
           `SELECT p.id FROM conversation_direct_photo_replies p
-           JOIN (${owned}) o ON o.id = p.session_id WHERE p.id = ?`,
+           JOIN (${ownedDirectPhotoSession}) o ON o.id = p.session_id WHERE p.id = ?`,
           [sessionId, version, id],
         );
         if (!remaining.rows.length) {

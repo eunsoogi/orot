@@ -103,7 +103,12 @@ export function createConversationDirectPhotoRetention(
           ),
         });
       },
-      async commit(text: string, admitted: () => boolean, keepCaption = false) {
+      async commit(
+        text: string,
+        admitted: () => boolean,
+        keepCaption = false,
+        images?: readonly string[],
+      ) {
         const ownsReply = () => current() && ownsPending() && admitted();
         if (consumed || !ownsReply()) return false;
         consumed = true;
@@ -122,6 +127,10 @@ export function createConversationDirectPhotoRetention(
           },
           ownsReply,
         );
+        if (images && ownsReply())
+          await options
+            .storeDirectPhoto?.(lease, id, images, ownsReply)
+            .catch(() => {});
         if (!ownsReply()) return false;
         const session = live.find(sessionId)!;
         // Replace the status in place and append the answer in one store update.

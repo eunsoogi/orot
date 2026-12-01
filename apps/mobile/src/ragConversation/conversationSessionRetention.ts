@@ -16,6 +16,7 @@ export function createConversationSessionRetention(input: {
   createId: () => string;
   now: () => string;
   retirePhoto?: (sourceId: string) => Promise<void>;
+  reconcileStoredPhotos?: () => Promise<void>;
   captureToolSources?: (
     event: ConversationToolEvent,
     sessionId: string,
@@ -237,9 +238,10 @@ export function createConversationSessionRetention(input: {
         handle.id,
         handle.version,
       );
-      await Promise.allSettled(
-        sources.map(source => input.retirePhoto?.(source)),
-      );
+      await Promise.allSettled([
+        ...sources.map(source => input.retirePhoto?.(source)),
+        input.reconcileStoredPhotos?.(),
+      ]);
     },
   };
 }

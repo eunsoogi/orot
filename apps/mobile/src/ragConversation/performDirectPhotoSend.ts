@@ -199,7 +199,6 @@ export async function performDirectPhotoSend(input: {
         controller.abort();
         return;
       }
-      // Never keep transport bytes or retry an ambiguous local write.
       const saved =
         !images.some(image => result.text.includes(image)) &&
         (await retain
@@ -208,6 +207,7 @@ export async function performDirectPhotoSend(input: {
             admitted,
             grant.retainAuthoredCaption === true &&
               !images.some(image => prompt.includes(image)),
+            images,
           )
           .catch(() => false));
       if (!admitted()) {
