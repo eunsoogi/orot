@@ -85,17 +85,20 @@ it.each([320, 361, 362, 363, 430])(
       expect(style).toMatchObject({ flexBasis: 0, flexGrow: 1, minWidth: 0 });
       expect(style.width).toBeUndefined();
     }
-    const clinic = within(screen.getByTestId(`schedule-date-events-${date}`));
+    const clinicCell = within(
+      screen.getByTestId(`schedule-date-events-${date}`),
+    );
     expect(
-      StyleSheet.flatten(clinic.getByTestId(`calendar-day-${date}`).props.style)
-        .minHeight,
+      StyleSheet.flatten(
+        clinicCell.getByTestId(`calendar-day-${date}`).props.style,
+      ).minHeight,
     ).toBe(44);
     for (const id of [
       `schedule-event-bar-${date}-clinic`,
       'schedule-date-event-overflow',
     ]) {
       expect(
-        StyleSheet.flatten(clinic.getByTestId(id).props.style).minHeight,
+        StyleSheet.flatten(clinicCell.getByTestId(id).props.style).minHeight,
       ).toBe(18);
     }
   },
