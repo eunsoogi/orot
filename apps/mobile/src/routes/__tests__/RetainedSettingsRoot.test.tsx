@@ -1,8 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { AppState, Text } from 'react-native';
 import type { AppRootTab } from '../../navigation/rootTabs';
 import { createNavigationController } from '../../navigation/navigationController';
-import { AppRetainedConversationTab } from '../AppRetainedConversationTab';
+import {
+  AppRetainedConversationTab,
+  rootTabPresentationGuards,
+} from '../AppRetainedConversationTab';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { SettingsRouteRow } from '../SettingsRouteRows';
 
@@ -43,10 +46,9 @@ test('Settings retains one scroll view and retires its actions synchronously', a
   const view = await render(tabs('settings'));
   const scroll = screen.getByTestId('navigation-route-scroll');
   const action = screen.getByTestId('settings-test-action');
-  const before = action.props.onPress;
   // Root selection changes before React updates hidden/pointer props.
   intent.tab = 'records';
-  await act(async () => before());
+  await fireEvent.press(action);
   expect(opened).not.toHaveBeenCalled();
 
   await view.rerender(tabs('records'));
@@ -67,4 +69,30 @@ test('Settings retains one scroll view and retires its actions synchronously', a
   expect(screen.getByTestId('navigation-route-scroll')).toBe(scroll);
   await fireEvent.press(screen.getByTestId('settings-test-action'));
   expect(opened).toHaveBeenCalledTimes(1);
+});
+
+test('current Settings and Records navigation accepts startup phase, not cover or stale intent', () => {
+  const controller = createNavigationController<AppNavigationRoute>('root');
+  const root = controller.getSnapshot().currentRoute;
+  const selected = { current: 'settings' as AppRootTab };
+  const guards = rootTabPresentationGuards(controller, root, selected, true);
+  const initial = AppState.currentState;
+  AppState.currentState = 'unknown';
+  try {
+    expect(guards.isRootSettingsCurrent()).toBe(true);
+    expect(guards.isRootRecordsCurrent?.()).toBe(false);
+    selected.current = 'records';
+    expect(guards.isRootSettingsCurrent()).toBe(false);
+    expect(guards.isRootRecordsCurrent?.()).toBe(true);
+    AppState.currentState = 'inactive';
+    expect(guards.isRootRecordsCurrent?.()).toBe(false);
+    AppState.currentState = 'background';
+    expect(guards.isRootRecordsCurrent?.()).toBe(false);
+    AppState.currentState = 'active';
+    expect(guards.isRootRecordsCurrent?.()).toBe(true);
+    controller.push('schedule');
+    expect(guards.isRootRecordsCurrent?.()).toBe(false);
+  } finally {
+    AppState.currentState = initial;
+  }
 });

@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { NavigationRouteActions } from '../navigation/navigationRouteContracts';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 
 /** Root intent can retire actions before React commits the replacement tab. */
 export const RootTabPresentationAction = createContext<(() => boolean) | null>(
@@ -46,7 +46,9 @@ export function useRootTabActionGuard() {
     guard:
       <T,>(action: () => T) =>
       () =>
-        current?.() !== false ? action() : undefined,
+        !current || (AppState.currentState === 'active' && current())
+          ? action()
+          : undefined,
   };
 }
 

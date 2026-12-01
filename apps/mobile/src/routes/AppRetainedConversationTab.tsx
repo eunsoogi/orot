@@ -56,11 +56,17 @@ export function rootTabPresentationGuards(
   retainRecords: boolean,
 ) {
   function current(tab: 'settings' | 'records') {
-    return conversationTabAuthority(
-      controller,
-      route,
-      () => AppState.currentState === 'active' && active.current === tab,
-    ).isEntryCurrent;
+    return conversationTabAuthority(controller, route, () => {
+      const phase = AppState.currentState;
+      // A tap on the current root need not wait for the initial native phase.
+      // Protected reads and row opens retain their own positive authority.
+      return (
+        phase !== 'inactive' &&
+        phase !== 'background' &&
+        phase !== 'extension' &&
+        active.current === tab
+      );
+    }).isEntryCurrent;
   }
   return {
     isRootSettingsCurrent: current('settings'),
