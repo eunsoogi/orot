@@ -1,3 +1,7 @@
+import {
+  exactMemoryMarker,
+  isExactAgentMemoryRetired,
+} from './agentMemoryDeletionMarkers';
 import type { SqlExecutor, SqlTransaction } from '@orot/storage';
 import { projectDefaultSavedMemory } from '@orot/agent-memory';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
@@ -75,9 +79,18 @@ export async function insertAgentMemoryRecord(
     vector: Array.from(record.vector),
   });
   const saved = await transaction.execute(
-    'INSERT INTO agent_memory_records (id, record_json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record_json = excluded.record_json WHERE agent_memory_records.record_json IS NOT excluded.record_json',
-    [record.id, serialized],
+    // A cached engine closing or writing later cannot resurrect this exact ID.
+    `INSERT INTO agent_memory_records (id, record_json)
+      SELECT ?, ? WHERE NOT EXISTS (
+        SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker} AND source_id = ?
+      ) ON CONFLICT(id) DO UPDATE SET record_json = excluded.record_json WHERE agent_memory_records.record_json IS NOT excluded.record_json`,
+    [record.id, serialized, record.id],
   );
+  if (
+    saved.rowsAffected === 0 &&
+    (await isExactAgentMemoryRetired(transaction, record.id))
+  )
+    return false;
   const witness = projectRecentAgentMemoryWitness(record.id, serialized);
   if (!witness && (saved.rowsAffected ?? 0) > 0) return true;
   const version = witness?.version ?? null;
