@@ -13,6 +13,9 @@ export type ConversationToolContext = Pick<
   'onApprovalWait'
 > & {
   readonly inputOrigin?: 'composer' | 'shortcut';
+  readonly overviewVisitSelection?:
+    | import('../routes/overview/overviewVisitSelection').OverviewVisitSelection
+    | null;
   readonly possibilityReceipt?: OverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: PreparedVisitReceipt;
   readonly overviewSummaryReceipt?: import('./overviewSummaryReceipt').OverviewSummaryReceipt;
