@@ -67,6 +67,12 @@ export function useOverviewProtectedParentActivity(
       resumed = true;
       parked = false;
     };
+    const takeStartupWake = () =>
+      focused &&
+      presentationFocused.current &&
+      !sawLock &&
+      foreground() &&
+      startupProtection.takeWake(loadGeneration.current);
     const phaseChanged = (phase: string) => {
       if (!presentationFocused.current)
         return retireCoveredOverviewRead(phase, activeRead.current, retry);
@@ -95,7 +101,7 @@ export function useOverviewProtectedParentActivity(
       } else if (phase === 'active' && !resumed && foreground()) {
         const generation = loadGeneration.current;
         const revision = phaseRevision;
-        if (deferredRead.current !== undefined) {
+        if (deferredRead.current !== undefined || takeStartupWake()) {
           offset = undefined;
           recovery.clear();
           markResumed();
@@ -195,6 +201,7 @@ export function useOverviewProtectedParentActivity(
           } else if (event.kind === 'protectedData') {
             if (!event.available) {
               sawLock = true;
+              startupProtection.clear();
               offset = undefined;
               recovery.clear();
               loadGeneration.current++;
@@ -202,16 +209,9 @@ export function useOverviewProtectedParentActivity(
             } else if (sawLock) {
               sawLock = false;
               retry();
-            } else if (focused && foreground()) {
-              const pending = startupProtection.current;
-              if (
-                !pending.woke &&
-                pending.generation === loadGeneration.current
-              ) {
-                // Unlock is only a wake. The replacement rechecks protection and ownership.
-                pending.woke = true;
-                retry();
-              }
+            } else {
+              startupProtection.noteAvailable(loadGeneration.current);
+              if (takeStartupWake()) retry();
             }
             setProtectedDataLocked(!event.available);
           }

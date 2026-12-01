@@ -16,6 +16,7 @@ import type { OverviewReadContinuity } from '../../storage/overviewReadContinuit
 import { useOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
+import { createStartupOverviewProtection } from './startupOverviewProtection';
 import { deferOverviewRead } from './overviewForegroundReadPolicy';
 import { readStartupOrCanonicalOverview } from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
@@ -48,7 +49,7 @@ export function useOverviewMetrics() {
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const readRefs = useOverviewReadRefs(activeRead);
   const { loadGeneration, reads, deferredRead } = readRefs;
-  const startupProtection = useRef({ generation: -1, woke: false });
+  const startupProtection = useRef(createStartupOverviewProtection());
   const interruptedWorkout = useRef<OverviewInterruptedWorkout>(undefined);
   const retry = useCallback(() => {
     tabRead.current = null;
@@ -80,7 +81,7 @@ export function useOverviewMetrics() {
     publishWorkout,
     reportUnavailable,
     setProtectedDataLocked,
-    startupProtection,
+    startupProtection: startupProtection.current,
   });
   useOverviewHeartImports(readOwner, protectedDataLocked, retry, readRefs);
   useEffect(() => {
@@ -137,7 +138,7 @@ export function useOverviewMetrics() {
         heartRead.acceptOrdinary(false);
         return;
       }
-      startupProtection.current = { generation: -1, woke: false };
+      startupProtection.current.clear();
       accepted = true;
       publishChart(snapshot, selectionStart);
       const selected = snapshot.selection.includes('heartRate');
@@ -158,10 +159,10 @@ export function useOverviewMetrics() {
           heartRead.now,
           controller.signal,
           publish,
-          () => {
-            if (current() && !hasSnapshot.current)
-              startupProtection.current.generation = currentLoadGeneration;
-          },
+          startupProtection.current.observe(
+            currentLoadGeneration,
+            () => current() && visible.current && !hasSnapshot.current,
+          ),
           () => reborrowScope(selectionCurrent),
         );
         const done = result === 'published' || controller.signal.aborted;
