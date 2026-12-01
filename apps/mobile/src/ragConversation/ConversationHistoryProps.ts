@@ -37,6 +37,7 @@ export interface ConversationHistoryProps {
   readonly entryChoices?: ReactNode;
   readonly entryChoicesMayEnd?: boolean;
   readonly compact?: boolean;
+  readonly latestPlacement?: 'initial-only';
   readonly unsavedCount?: number;
   readonly retryingSave?: boolean;
   readonly onRetrySave?: () => void;

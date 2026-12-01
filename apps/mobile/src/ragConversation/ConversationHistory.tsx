@@ -6,10 +6,10 @@ import { conversationHistoryError } from './conversationHistoryError';
 import { useConversationJumpToLatest } from './useConversationJumpToLatest';
 import { HostedConversationJumpToLatest } from './HostedConversationJumpToLatest';
 import { useFloatingComposerInset } from './FloatingComposerSurface';
-import { followConversationLatest } from './followConversationLatest';
+import { useConversationLatestPlacement } from './useConversationLatestPlacement';
 import { useSeparatedConversationActivity } from './ConversationWorkspaceContext';
 import { projectTranscript } from './conversationBubblePaint';
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useRef, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { styles } from './ConversationScreen.styles';
 import { ConversationTranscriptMessages } from './ConversationTranscriptMessages';
@@ -54,8 +54,6 @@ export function ConversationHistory(
     resolveColdToolSource,
     renderVisitQuestions,
     replyFocus,
-    requestSessionId,
-    requestActivity,
   } = props;
   const composerInset = useFloatingComposerInset();
   const edge = useTranscriptEdgeScroll(bottomInset, compact, props);
@@ -95,8 +93,8 @@ export function ConversationHistory(
       previousDisplayOwner: props.previousDisplayOwner,
       messages,
       pendingMessage,
-      requestSessionId,
-      requestActivity,
+      requestSessionId: props.requestSessionId,
+      requestActivity: props.requestActivity,
       separatedActivity,
       ...{ sessionId, steeringInstructions },
       followsBottom,
@@ -131,9 +129,12 @@ export function ConversationHistory(
     expectedOffset,
     geometry: scrollGeometry,
   });
-  const followLatest = (contentHeight?: number) =>
-    !(reading.pending || userScrolling.current /* drag owns offset */) &&
-    followConversationLatest({
+  const { followLatest, cancelInitialPlacement } =
+    useConversationLatestPlacement({
+      initialOnly: props.latestPlacement === 'initial-only',
+      sessionId,
+      reading,
+      userScrolling,
       hasMessages: visibleMessages.length + (voiceEndCards?.length ?? 0) > 0,
       compact,
       focused: Boolean(replyFocus),
@@ -144,13 +145,7 @@ export function ConversationHistory(
       expectedOffset,
       historyView,
       scrollGeometry,
-      contentHeight,
     });
-  const wasRestoringPosition = useRef(reading.pending);
-  useEffect(() => {
-    if (wasRestoringPosition.current && reading.readyToFollow) followLatest();
-    wasRestoringPosition.current = reading.pending;
-  });
   return (
     <View style={styles.history} {...edge.hostProps}>
       <ScrollView
@@ -161,6 +156,7 @@ export function ConversationHistory(
           reading,
           viewportHeight,
           followLatest,
+          cancelInitialPlacement,
           jumpControl,
           window,
           userScrolling,
@@ -239,6 +235,7 @@ export function ConversationHistory(
         sessionId={sessionId}
         visible={jumpControl.away}
         onPress={() => {
+          cancelInitialPlacement();
           reading.cancel();
           window.cancelAnchor();
           jumpControl.jump();
