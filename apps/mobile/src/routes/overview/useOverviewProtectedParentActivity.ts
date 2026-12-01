@@ -1,3 +1,4 @@
+import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
 import {
   resumeUnavailableWorkout,
   restoreOverviewWorkoutProof,
@@ -69,7 +70,15 @@ export function useOverviewProtectedParentActivity(
       resumed = true;
       parked = false;
     };
+    const takeStartupWake = () =>
+      focused &&
+      presentationFocused.current &&
+      !sawLock &&
+      foreground() &&
+      startupProtection.takeWake(loadGeneration.current);
     const phaseChanged = (phase: string) => {
+      if (!presentationFocused.current)
+        return retireCoveredOverviewRead(phase, activeRead.current, retry);
       if (!focused || sawLock) return;
       const receipt = heartReceipt.current;
       if (phase === 'inactive' || phase === 'background') {
@@ -95,7 +104,7 @@ export function useOverviewProtectedParentActivity(
         wentToBackground = false;
         const generation = loadGeneration.current;
         const revision = phaseRevision;
-        if (deferredRead.current !== undefined) {
+        if (deferredRead.current !== undefined || takeStartupWake()) {
           offset = undefined;
           recovery.clear();
           markResumed();
@@ -199,6 +208,7 @@ export function useOverviewProtectedParentActivity(
           } else if (event.kind === 'protectedData') {
             if (!event.available) {
               sawLock = true;
+              startupProtection.clear();
               offset = undefined;
               recovery.clear();
               loadGeneration.current++;
@@ -206,13 +216,9 @@ export function useOverviewProtectedParentActivity(
             } else if (sawLock) {
               sawLock = false;
               retry();
-            } else if (
-              focused &&
-              foreground() &&
-              startupProtection.takeWake(loadGeneration.current)
-            ) {
-              // The replacement must independently recheck key and protection.
-              retry();
+            } else {
+              startupProtection.noteAvailable(loadGeneration.current);
+              if (takeStartupWake()) retry();
             }
             setProtectedDataLocked(!event.available);
           }

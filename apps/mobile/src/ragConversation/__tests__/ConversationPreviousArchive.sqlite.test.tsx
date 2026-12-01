@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -23,6 +23,13 @@ import {
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import {
+  seedPreviousConversationArchive,
+  plan,
+  selectionOf,
+  final,
+  oldQuestion,
+} from '../testSupport/seedPreviousConversationArchive';
 import { expectPreviousArchive } from '../testSupport/expectPreviousArchive';
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
@@ -31,13 +38,7 @@ import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 
 jest.mock('../conversationExecutionNative');
-const at = '2026-11-16T00:00:00.000Z';
 const first = 'Synthetic already reviewed first reply';
-const final = 'Synthetic committed final reply';
-const oldQuestion = 'Synthetic prior authored question';
-const previous = { providerId: 'synthetic-old-plan', modelId: 'previous' };
-const current = { providerId: apple.provider.id, modelId: apple.modelId };
-
 const route = Object.assign(() => true, {
   route: { isCurrent: () => true, subscribe: () => () => {} },
 });
@@ -49,6 +50,8 @@ test.each([
   'guarded delete',
   'revoke and recover',
   'absent opening',
+  'source deletion with Apple Intelligence selected',
+  'source deletion with ChatGPT Plan selected',
 ] as const)(
   'only displays the prior owner through a cold model rollover, then retires it on %s',
   async action => {
@@ -82,43 +85,19 @@ test.each([
     });
     try {
       const signal = new AbortController().signal;
-      await runMigrations(connection.database);
-      const oldStorage = createConversationArtifactStorage(connection.database);
-      const original = await oldStorage.continuousSession(
-        previous,
-        'prior',
-        at,
-        signal,
-      );
-      const request = {
-        id: 'prior-turn',
-        sessionId: original.id,
-        sessionVersion: original.version,
-        question: oldQuestion,
-        createdAt: at,
-      };
-      await oldStorage.startRequest(request);
-      if (action !== 'absent opening')
-        await oldStorage.writeReviewedOpening({
-          ...request,
-          version: original.version,
-          opening: { callId: 'approved', text: first },
-          current: () => true,
+      const usesPlan = action === 'source deletion with ChatGPT Plan selected';
+      const deletesSource = action.startsWith('source deletion');
+      const option = usesPlan ? plan : apple;
+      const current = selectionOf(option);
+      const previous = selectionOf(usesPlan ? apple : plan);
+      const { original, chosen, related, unrelated } =
+        await seedPreviousConversationArchive(connection.database, {
+          previous,
+          current,
+          opening: action === 'absent opening' ? undefined : first,
+          includeSources: deletesSource,
           signal,
         });
-      await oldStorage.append({
-        ...request,
-        ...previous,
-        status: 'complete',
-        answer: final,
-        sources: [],
-      });
-      const chosen = await oldStorage.continuousSession(
-        current,
-        'new-owner',
-        at,
-        signal,
-      );
       connection.close();
 
       connection = openSqliteTestDatabase(path);
@@ -130,9 +109,9 @@ test.each([
       const model = jest.fn(async () => ({
         status: 'ready' as const,
         selection: current,
-        provider: apple.provider,
-        modelId: apple.modelId,
-        option: apple,
+        provider: option.provider,
+        modelId: option.modelId,
+        option,
         recipient: 'Synthetic device',
         remoteProcessing: false,
       }));
@@ -202,6 +181,21 @@ test.each([
       expect(await screen.findByText('Synthetic new reply')).toBeTruthy();
       expect(openSource).not.toHaveBeenCalled();
 
+      const reopenedRepository = createRecordRepository(database);
+      if (deletesSource) {
+        // Exercise the real source cascade while the predecessor is mounted.
+        await act(async () => {
+          expect(
+            await reopenedRepository.delete('health_observation', unrelated.id),
+          ).toBe(true);
+        });
+        await expectPreviousArchive(view, {
+          first,
+          final,
+          oldQuestion,
+          hasOpening: true,
+        });
+      }
       if (action === 'guarded delete') {
         const previousFirst = screen.getByText(first);
         await act(async () => {
@@ -214,6 +208,10 @@ test.each([
         expect(screen.getByText(final)).toBeVisible();
       }
       await act(async () => {
+        if (deletesSource)
+          expect(
+            await reopenedRepository.delete('health_observation', related.id),
+          ).toBe(true);
         if (action === 'guarded delete')
           await database.execute(
             'DELETE FROM conversation_artifact_sessions WHERE id = ?',
@@ -232,6 +230,8 @@ test.each([
         expect(screen.queryByText(first)).toBeNull();
         expect(screen.queryByText(final)).toBeNull();
       });
+      if (deletesSource)
+        expect(screen.getAllByText('Synthetic new reply')).toHaveLength(1);
       if (action === 'revoke and recover') {
         await act(() => protect(true));
         expect(await screen.findByText(first)).toBeVisible();

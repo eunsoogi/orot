@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import RecordingScreen from '../RecordingScreen';
 import { completed, createService } from '../recordingScreenSupport';
@@ -101,4 +107,33 @@ test('uses side-by-side capture controls in short landscape without remounting t
   expectVerticalContentFlow();
   expect(screen.getByTestId('recording-microphone-control')).toBeEnabled();
   expect(screen.getByTestId('recording-status')).toHaveTextContent('녹음 중');
+});
+
+test('keeps the microphone outside the scrollable consent copy at accessibility XXXL', async () => {
+  await setWindow(402, 3.571, 874);
+  const { service } = createService();
+  await render(
+    <RecordingScreen
+      onBack={jest.fn()}
+      onOpenSavedRecordings={jest.fn()}
+      service={service}
+    />,
+  );
+
+  const reading = within(
+    screen.getByTestId('recording-capture-reading-scroll'),
+  );
+  const microphone = screen.getByTestId('recording-microphone-control');
+  expect(reading.getByTestId('recording-title')).toBeVisible();
+  expect(reading.getByTestId('recording-status')).toBeVisible();
+  expect(reading.queryByTestId('recording-microphone-control')).toBeNull();
+  expect(microphone).toBeDisabled();
+
+  await fireEvent.press(reading.getByTestId('recording-consent'));
+  expect(reading.getByTestId('recording-consent-status')).toHaveTextContent(
+    '동의 확인됨',
+  );
+  expect(microphone).toBeEnabled();
+  await fireEvent.press(microphone);
+  expect(service.start).toHaveBeenCalledWith(true);
 });

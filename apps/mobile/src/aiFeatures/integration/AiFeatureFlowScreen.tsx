@@ -66,6 +66,7 @@ function EditableFeatureScreen({
     services,
     onOpenSource,
     prepare,
+    reportOwnsOperation === false ? undefined : ownsConversationPresentation,
   );
   const providerSelection = (
     <AiProviderSelectorRow

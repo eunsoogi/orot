@@ -41,7 +41,11 @@ jest.mock('react-native', () => {
   return actual;
 });
 
-type Wake = (event: { kind: 'protectedData'; available: boolean }) => void;
+type Wake = (
+  event:
+    | { kind: 'protectedData'; available: boolean }
+    | { kind: 'phase' | 'foreground' },
+) => void;
 
 test.each([
   'null-key',
@@ -49,6 +53,7 @@ test.each([
   'rejected-key',
   'native-denied',
   'keychain-locked',
+  'wake-before-active',
   'replaced-owner',
   'no-event',
   'one-wake',
@@ -62,6 +67,7 @@ test.each([
     const key = jest.fn<Promise<string | null>, []>();
     const keyLocked = [
       'keychain-locked',
+      'wake-before-active',
       'replaced-owner',
       'no-event',
       'one-wake',
@@ -109,7 +115,8 @@ test.each([
     let wake: Wake | undefined;
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
-      currentPhase: () => 'active',
+      currentPhase: () =>
+        AppState.currentState === 'inactive' ? 'inactive' : 'active',
       begin: jest.fn(async () => false),
       end: jest.fn(),
       isActive: jest.fn(async () => false),
@@ -142,12 +149,31 @@ test.each([
       key.mockResolvedValue(validKey);
       stock.protectedDataAvailable.mockResolvedValue(true);
       expect(wake).toBeDefined();
+      if (fault === 'wake-before-active') {
+        AppState.currentState = 'inactive';
+        await act(async () => wake?.({ kind: 'phase' }));
+      }
       if (fault !== 'no-event')
         await act(async () =>
           wake?.({ kind: 'protectedData', available: true }),
         );
-      if (fault === 'native-denied' || fault === 'keychain-locked') {
+      if (fault === 'wake-before-active') {
+        expect(observed).toHaveBeenCalledTimes(3);
+        expect(open).not.toHaveBeenCalled();
+        AppState.currentState = 'active';
+        await act(async () => wake?.({ kind: 'foreground' }));
+      }
+      if (
+        fault === 'native-denied' ||
+        fault === 'keychain-locked' ||
+        fault === 'wake-before-active'
+      ) {
         await waitFor(() => expect(hook.result.current.state).toBe('ready'));
+        if (fault === 'wake-before-active')
+          await act(async () => {
+            wake?.({ kind: 'protectedData', available: true });
+            wake?.({ kind: 'foreground' });
+          });
         expect(observed).toHaveBeenCalledTimes(4);
         expect(open).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -176,6 +202,7 @@ test.each([
       expect(stock.rawWriter.execute).not.toHaveBeenCalled();
       expect(stock.rawWriter.transaction).not.toHaveBeenCalled();
     } finally {
+      AppState.currentState = 'active';
       await hook.unmount();
     }
   },

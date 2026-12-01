@@ -3,7 +3,7 @@ import type { ObserveOverviewProtectionRefusal } from '../../storage/overviewKey
 type PendingOwner = {
   generation: number;
   ownerCurrent: () => boolean;
-  woke: boolean;
+  wake: 'awaiting-notification' | 'ready' | 'consumed';
 };
 
 export type StartupOverviewProtection = ReturnType<
@@ -26,21 +26,30 @@ export function createStartupOverviewProtection() {
         if (
           !visible() ||
           !ownerCurrent() ||
-          (pending?.woke && pending.ownerCurrent())
+          (pending?.ownerCurrent() &&
+            (pending.generation === generation || pending.wake === 'consumed'))
         )
           return;
-        pending = { generation, ownerCurrent, woke: false };
+        pending = { generation, ownerCurrent, wake: 'awaiting-notification' };
       };
+    },
+    noteAvailable(generation: number) {
+      if (
+        pending?.generation === generation &&
+        pending.wake === 'awaiting-notification' &&
+        pending.ownerCurrent()
+      )
+        pending.wake = 'ready';
     },
     takeWake(generation: number): boolean {
       if (
         !pending ||
-        pending.woke ||
+        pending.wake !== 'ready' ||
         pending.generation !== generation ||
         !pending.ownerCurrent()
       )
         return false;
-      pending.woke = true;
+      pending.wake = 'consumed';
       return true;
     },
   };
