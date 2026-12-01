@@ -5,6 +5,11 @@ import XCTest
 final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
     @MainActor
     func testStockPanelDispatchesOnceAndRejectsStoppedOrRevokedPages() throws {
+        // A broad XCTest selection must not launch the app on an ordinary install.
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["OROT_SELECTED_ENCOUNTER_NATIVE_DIAGNOSTIC"] == "YES",
+            "This diagnostic requires an explicitly selected disposable Simulator.",
+        )
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "selected-encounter-native",
