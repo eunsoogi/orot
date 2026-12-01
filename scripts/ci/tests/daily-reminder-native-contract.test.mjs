@@ -12,17 +12,18 @@ const source = readFileSync(
   'utf8',
 );
 // This checks maintained native-oracle wiring, not execution of system delivery or UI behavior.
-test('the opt-in real-banner journey requires the canonical selected Conversation root', () => {
+test('the opt-in real-banner journey requires the selected Overview root', () => {
   assert.ok(
     iosAcceptanceDiagnosticTests.includes(
       'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
     ),
   );
-  assert.match(source, /navigationAction\(app, "navigation-tab-conversation"\)/u);
-  assert.match(source, /XCTAssertTrue\(conversation\.control\.isSelected/u);
+  assert.match(source, /navigationAction\(app, "navigation-tab-overview"\)/u);
+  assert.match(source, /XCTAssertTrue\(overview\.control\.isSelected/u);
+  assert.match(source, /XCTAssertTrue\(overview\.control\.isHittable/u);
   assert.match(source, /XCTAssertFalse\(app\.buttons\["navigation-back"\]\.exists/u);
   assert.match(source, /XCTAssertEqual\(screens\.count, 1/u);
-  assert.equal((source.match(/try assertConversationRoot\(app\)/gu) ?? []).length, 3);
+  assert.equal((source.match(/try assertOverviewRoot\(app\)/gu) ?? []).length, 3);
   assert.match(
     source,
     /XCTAssertEqual\(UITestConditions\.text\(reportDate\), displayedIdentity\)/u,

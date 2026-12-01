@@ -107,14 +107,14 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         let tappedAt = DailyReminderHistoryRetryObservation.tapBanner(notification, app: app)
         if let fixture, let beforeDelivery {
             try DailyReminderHistoryRetryObservation.assertDispatch(app, fixture: fixture, before: beforeDelivery, tappedAt: tappedAt, cold: mode == "cold", testCase: self)
-            try assertConversationRoot(app)
+            try assertOverviewRoot(app)
             return
         }
         let reportDate = UITestConditions.element(app, "daily-report-date")
         XCTAssertTrue(UITestConditions.exists(reportDate), app.debugDescription)
         let displayedIdentity = UITestConditions.text(reportDate)
         XCTAssertFalse(displayedIdentity.isEmpty, app.debugDescription)
-        try assertConversationRoot(app)
+        try assertOverviewRoot(app)
         attach(app, name: "daily-reminder-preparation")
         // A foreground return must preserve the displayed identity and canonical root.
         XCUIDevice.shared.press(.home)
@@ -127,15 +127,15 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [returned]), .completed, app.debugDescription)
         XCTAssertTrue(UITestConditions.exists(reportDate), app.debugDescription)
         XCTAssertEqual(UITestConditions.text(reportDate), displayedIdentity)
-        try assertConversationRoot(app)
+        try assertOverviewRoot(app)
         attach(app, name: "daily-reminder-conversation-return")
     }
 
-    /// Native selected state and the missing contextual Back distinguish the root from a pushed report pane.
-    private func assertConversationRoot(_ app: XCUIApplication) throws {
-        let conversation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation")
-        XCTAssertTrue(conversation.control.isSelected, app.debugDescription)
-        XCTAssertTrue(conversation.control.isHittable, app.debugDescription)
+    /// Reminder entry uses the shared Overview tab and must keep one conversation surface without a pushed pane.
+    private func assertOverviewRoot(_ app: XCUIApplication) throws {
+        let overview = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
+        XCTAssertTrue(overview.control.isSelected, app.debugDescription)
+        XCTAssertTrue(overview.control.isHittable, app.debugDescription)
         XCTAssertFalse(app.buttons["navigation-back"].exists, app.debugDescription)
         let screens = app.descendants(matching: .any).matching(identifier: "rag-conversation-screen")
         XCTAssertEqual(screens.count, 1, app.debugDescription)
