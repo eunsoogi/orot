@@ -9,7 +9,9 @@ import { prepareSavedDocumentNavigation } from './savedDocumentNavigationFixture
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { prepareMedicalDocumentPhotoAppearance } from './medicalDocumentPhotoAppearanceFixture';
 
-async function prepareSentPhotoProvider(settings: Record<string, unknown> | undefined) {
+async function prepareSentPhotoProvider(
+  settings: Record<string, unknown> | undefined,
+) {
   if (settings?.OROT_TEST_SENT_PHOTO !== 'synthetic') return;
   if (
     settings.OROT_TEST_PROFILE !== 'core' ||
@@ -17,7 +19,9 @@ async function prepareSentPhotoProvider(settings: Record<string, unknown> | unde
     settings.OROT_TEST_ASSISTANT_APPEARANCE !== 'synthetic' ||
     !NativeModules.OrotTestControl
   )
-    throw new Error('Sent photo fixture requires the verified Simulator entry.');
+    throw new Error(
+      'Sent photo fixture requires the verified Simulator entry.',
+    );
   // Seed only the isolated synthetic account. Settings must choose the model and grant consent.
   const fixture = NativeModules.OpenAIProviderModule;
   const result = await fixture?.prepareSyntheticFixture?.('completed');
@@ -39,7 +43,9 @@ function MedicalDocumentImportProbeEntry() {
     const settings = manager?.settings ?? manager?.getConstants?.().settings;
     // A failed prerequisite must not mount normal routes or pretend onboarding was committed.
     prepareSentPhotoProvider(settings)
-      .then(() => prepareMedicalDocumentPhotoAppearance(settings, appearanceStore))
+      .then(() =>
+        prepareMedicalDocumentPhotoAppearance(settings, appearanceStore),
+      )
       .then(() => prepareSavedDocumentNavigation(settings, openLocalStorage))
       .then(
         () => {
