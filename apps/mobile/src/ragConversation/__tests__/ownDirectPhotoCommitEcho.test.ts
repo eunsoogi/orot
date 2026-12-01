@@ -6,9 +6,11 @@ jest.mock('../../storage/nativeProtectedData');
 test.each(['native receipt', 'local retirement'] as const)(
   'an already committed caption waits for %s before releasing its local echo lifetime',
   async settle => {
+    const readAvailability = async () => true;
     jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
       isForeground: () => true,
-      confirmAvailable: async () => true,
+      readAvailability,
+      confirmAvailable: readAvailability,
       subscribeToLoss: () => () => {},
     });
     const signal = new AbortController();
