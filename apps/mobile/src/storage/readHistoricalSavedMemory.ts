@@ -1,3 +1,4 @@
+import { isExactAgentMemoryRetired } from './agentMemoryDeletionMarkers';
 import { reportHistoricalMemoryDenial } from '../memory/savedMemoryReadDiagnostics';
 import { projectDefaultSavedMemory } from '@orot/agent-memory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
@@ -146,6 +147,8 @@ async function readOwnerSnapshot(
     )
   ).rows;
   if (!row.length) return deny('saved_memory_historical_missing');
+  if (await isExactAgentMemoryRetired(tx, id))
+    return deny('saved_memory_historical_revoked');
   const bytes = row[0]?.record_json;
   if (typeof bytes !== 'string') return deny('saved_memory_historical_shape');
   const record = decodeAgentMemoryRecord(bytes);

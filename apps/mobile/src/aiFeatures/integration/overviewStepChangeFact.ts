@@ -7,13 +7,16 @@ type Source = NonNullable<
   Awaited<ReturnType<typeof readSelectedOverviewStepChange>>
 >;
 type Input = {
+  kind?: OverviewComparisonKind;
   read(asOf: Date, signal: AbortSignal): Promise<Source | undefined>;
   signal: AbortSignal;
   owner: { current(): boolean; protectedDataAvailable(): Promise<boolean> };
 };
 
+export type OverviewComparisonKind =
+  'overview_steps_comparison' | 'overview_body_mass_comparison';
 type StepChangeReceipt = Readonly<{
-  kind: 'overview_steps_comparison';
+  kind: OverviewComparisonKind;
   version: 1;
   asOf: string;
   revision: string;
@@ -26,7 +29,8 @@ export function decodeOverviewStepChangeReceipt(
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const v = value as Record<string, unknown>;
   if (
-    v.kind !== 'overview_steps_comparison' ||
+    (v.kind !== 'overview_steps_comparison' &&
+      v.kind !== 'overview_body_mass_comparison') ||
     v.version !== 1 ||
     Object.keys(v).length !== 4 ||
     typeof v.asOf !== 'string' ||
@@ -37,7 +41,7 @@ export function decodeOverviewStepChangeReceipt(
   const asOf = new Date(v.asOf);
   if (!Number.isFinite(asOf.getTime()) || asOf.toISOString() !== v.asOf) return;
   return Object.freeze({
-    kind: 'overview_steps_comparison',
+    kind: v.kind,
     version: 1,
     asOf: v.asOf,
     revision: v.revision,
@@ -87,7 +91,7 @@ function comparisonMembers({ source }: Source) {
 export async function prepareOverviewStepChangeFact(
   input: Input & { asOf: Date },
 ) {
-  const { owner, signal, read } = input;
+  const { owner, signal, read, kind = 'overview_steps_comparison' } = input;
   if (!Number.isFinite(input.asOf.getTime())) return;
   const asOf = input.asOf.toISOString();
   const current = (demand: AbortSignal) =>
@@ -109,6 +113,11 @@ export async function prepareOverviewStepChangeFact(
       const membership = comparisonMembers(projected);
       if (!membership) return;
       const { source, fact } = projected;
+      if (
+        fact.metric !==
+        (kind === 'overview_steps_comparison' ? 'steps' : 'body_mass')
+      )
+        return;
       const digest = await fingerprintConsentSnapshot(
         stableJson({
           asOf,
@@ -129,7 +138,7 @@ export async function prepareOverviewStepChangeFact(
       );
       if (!(await protectedCurrent(demand))) return;
       const retained = decodeOverviewStepChangeReceipt({
-        kind: 'overview_steps_comparison',
+        kind,
         version: 1,
         asOf,
         revision: 'sha256:' + digest,
@@ -161,7 +170,8 @@ export async function restoreOverviewStepChangeFact(
   input: Input & { now?: () => number },
 ) {
   const receipt = decodeOverviewStepChangeReceipt(value);
-  if (!receipt) return;
+  if (!receipt || receipt.kind !== (input.kind ?? 'overview_steps_comparison'))
+    return;
   const asOf = new Date(receipt.asOf);
   if (asOf.getTime() > (input.now ?? Date.now)()) return;
   const fresh = await prepareOverviewStepChangeFact({ ...input, asOf });

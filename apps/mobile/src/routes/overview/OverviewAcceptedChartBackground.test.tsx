@@ -8,6 +8,10 @@ import {
 } from '../../storage/secureDatabase';
 import { overviewReadContinuity } from '../../storage/overviewReadContinuity';
 import OverviewRoute from '../OverviewRoute';
+import {
+  createStartupOverviewHandoff,
+  StartupOverviewContext,
+} from './startupOverviewHandoff';
 import { saveOverviewMetricSelection } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
@@ -49,6 +53,7 @@ function metric(
 
 test.each([
   'unchanged',
+  'adopted-unchanged',
   'native-lock-aba',
   'protected-lock',
   'different-zone',
@@ -135,16 +140,36 @@ test.each([
       );
       return 'published';
     });
+    const startup =
+      outcome === 'adopted-unchanged'
+        ? createStartupOverviewHandoff()
+        : undefined;
+    startup?.prepare(async (now, controller) => {
+      let loan:
+        | import('../../storage/startupOverviewProjection').StartupOverviewLoan
+        | undefined;
+      await confirm(now, controller.signal, (snapshot, continuity) => {
+        loan = {
+          snapshot,
+          ...(continuity ? { continuity } : {}),
+          confirm: async () => true,
+          current: () => true,
+        };
+      });
+      return loan;
+    });
     const view = await render(
-      <NavigationRouteScrollView>
-        <OverviewRoute
-          appointment={null}
-          appointmentState="ready"
-          onPrepareVisit={jest.fn()}
-          onOpenSchedule={jest.fn()}
-          onEditMetricSelection={jest.fn()}
-        />
-      </NavigationRouteScrollView>,
+      <StartupOverviewContext.Provider value={startup}>
+        <NavigationRouteScrollView>
+          <OverviewRoute
+            appointment={null}
+            appointmentState="ready"
+            onPrepareVisit={jest.fn()}
+            onOpenSchedule={jest.fn()}
+            onEditMetricSelection={jest.fn()}
+          />
+        </NavigationRouteScrollView>
+      </StartupOverviewContext.Provider>,
     );
     try {
       await workoutAdmission.entered;
@@ -180,7 +205,9 @@ test.each([
         expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
         return;
       }
-      if (outcome === 'unchanged') {
+      const retained =
+        outcome === 'unchanged' || outcome === 'adopted-unchanged';
+      if (retained) {
         await waitFor(() => expect(screen.getByText('120 BPM')).toBeVisible());
         expect(screen.getByText('74 BPM')).toBeVisible();
       } else if (outcome === 'zone-changes-during-final-proof') {
@@ -201,7 +228,7 @@ test.each([
         expect(screen.queryByText('74 BPM')).toBeNull();
       }
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
-      expect(confirm).toHaveBeenCalledTimes(outcome === 'unchanged' ? 1 : 2);
+      expect(confirm).toHaveBeenCalledTimes(retained ? 1 : 2);
     } finally {
       releaseFinal();
       releaseReplacement();

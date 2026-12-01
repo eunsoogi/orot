@@ -1,3 +1,4 @@
+import { exactMemoryMarker } from '../storage/agentMemoryDeletionMarkers';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
 import {
@@ -109,6 +110,7 @@ async function readAttestedIndexProbe(
     const excluded = (
       await tx.execute(
         'SELECT EXISTS(SELECT 1 FROM agent_memory_removed_sources WHERE source_id=?)' +
+          ` OR EXISTS(SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker} AND source_id=?)` +
           (hasQuarantine
             ? ' OR EXISTS(SELECT 1 FROM memory_parent_quarantine WHERE memory_id=?)'
             : '') +
@@ -119,7 +121,7 @@ async function readAttestedIndexProbe(
           '=? AND ' +
           supersessionId +
           ' IS NOT NULL) AS excluded',
-        hasQuarantine ? [row.id, row.id, row.id] : [row.id, row.id],
+        Array(hasQuarantine ? 4 : 3).fill(row.id),
       )
     ).rows[0]?.excluded;
     if (excluded !== 0 && excluded !== 1)
@@ -201,7 +203,7 @@ export function openAttestedMemoryProbe(
           const schema = await tx.execute(
             "SELECT name,sql FROM sqlite_master WHERE name IN ('" +
               supersessionIndex +
-              "','memory_parent_quarantine','agent_memory_removed_sources')",
+              "','memory_parent_quarantine','agent_memory_removed_sources','typed_deletion_markers')",
           );
           if (
             !schema.rows.some(
@@ -212,7 +214,8 @@ export function openAttestedMemoryProbe(
             ) ||
             !schema.rows.some(
               row => row.name === 'agent_memory_removed_sources',
-            )
+            ) ||
+            !schema.rows.some(row => row.name === 'typed_deletion_markers')
           )
             throw new BoundReadWitnessUnavailable();
           phase = 'recent_records_agent_legacy';

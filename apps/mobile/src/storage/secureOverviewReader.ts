@@ -32,13 +32,11 @@ import {
   readIndependentOverviewSnapshot,
   type OverviewReadOutcome,
 } from '../routes/overview/independentOverviewSnapshot';
-
 function protectedOverviewUnavailable(): never {
   // "unavailable" is the caller's opt-in to the compatibility writer fallback.
   // Native iOS protection failures must not use that unprotected path.
   throw new Error('Protected Overview read unavailable.');
 }
-
 /** The key-capable secure opener calls this narrow chart reader only after
  * existing writer initialization. No source/agent repository is exposed. */
 async function readSecureOverviewProjection<T>(input: {
@@ -79,9 +77,8 @@ async function readSecureOverviewProjection<T>(input: {
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
       if (!input.protectedChart) return unavailable();
-      // Startup writers can outlast the chart transition. This mounted read
-      // waits for the same writer receipt until its foreground lease ends; a
-      // detached or unconfirmed writer remains a terminal refusal.
+      // Await the same writer under its foreground lease; a detached or
+      // unconfirmed writer remains a terminal refusal.
       const settlement = await awaitIndependentReadSettlementResult(
         input.owner,
         undefined,
@@ -89,8 +86,7 @@ async function readSecureOverviewProjection<T>(input: {
       );
       if (!current()) return 'discarded';
       if (settlement !== 'settled') return protectedOverviewUnavailable();
-      // Check after settlement on the same owner, before the independently keyed
-      // reader can open. Any next writer invalidates the newly borrowed epoch.
+      // Reborrow before opening the reader. The next writer invalidates this epoch.
       epoch = acquireIndependentReadEpoch(input.owner);
       if (!epoch || !(await confirm()) || !current()) return 'discarded';
     }
@@ -113,7 +109,6 @@ async function readSecureOverviewProjection<T>(input: {
     unsubscribe?.();
   }
 }
-
 /** Use the same noncreating credential, database name and iOS path as the
  * writer. The projection caller can neither change the open flags nor keep
  * the independently keyed handle. */
@@ -203,8 +198,13 @@ export function createSecureOverviewReader(
     publish: (
       value: Awaited<ReturnType<typeof readSelectedOverviewStepChange>>,
     ) => void,
+    metric?: Parameters<typeof readSelectedOverviewStepChange>[3],
   ) =>
-    run(tx => readSelectedOverviewStepChange(tx, now, signal), signal, publish);
+    run(
+      tx => readSelectedOverviewStepChange(tx, now, signal, metric),
+      signal,
+      publish,
+    );
   const readBodyMass = (
     now: Date,
     signal: AbortSignal,

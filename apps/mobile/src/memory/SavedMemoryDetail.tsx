@@ -57,12 +57,9 @@ export function SavedMemoryDetail({
     refreshReadOnly,
     readOnlyRefreshing,
     readyRead,
-  } = useSavedMemories(
-    load,
-    active && !deletionCommitted,
-    ownership,
-    selectedId,
-  );
+  } = useSavedMemories(load, active && !deletionCommitted, ownership, {
+    detailId: selectedId,
+  });
   const row = rows.find(value => value.id === selectedId);
   // Editable history and generated reports retain their own detail lifecycles.
   const isPlainMemory =
@@ -136,8 +133,9 @@ export function SavedMemoryDetail({
           }}
           onChanged={id => {
             if (!readyRead.isCurrent()) return;
+            // Changing the selected ID starts its protected read. A refresh
+            // here would queue an obsolete read ahead of the corrected detail.
             setCorrectionTarget({ original: memoryId, id });
-            refresh();
           }}
         />
       )}
@@ -146,6 +144,7 @@ export function SavedMemoryDetail({
           key={JSON.stringify([readyRead.request, row.id])}
           artifactId={row.artifactId}
           reportKind={row.reportKind}
+          onCurrentHealthSummary={readyRead.resumeCurrentHealthSummary}
           isReadCurrent={readyRead.isCurrent}
         />
       )}

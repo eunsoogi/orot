@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
+import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import {
   notifyLocalDataCleared,
@@ -91,7 +92,6 @@ test('missing selected ID never falls back to another memory', async () => {
 test('only the focused screen reloads when native list and detail coexist', async () => {
   const listLoad = jest.fn().mockResolvedValue([memory]);
   const detailLoad = jest.fn().mockResolvedValue([memory]);
-  const { SavedMemoryBrowser } = require('../SavedMemoryBrowser');
   const view = await render(
     <>
       <SavedMemoryBrowser active={false} load={listLoad} />
@@ -165,6 +165,30 @@ test('pull refresh reads the selected plain memory and discards a result after d
   expect(control().props.refreshing).toBe(false);
   expect(screen.queryByText(memory.text)).toBeNull();
   expect(screen.queryByText(updated.text)).toBeNull();
+});
+
+test('detail without a selection stays read-only while the list still schedules maintenance', async () => {
+  const load = jest.mocked(loadUnifiedLocalMemories);
+  const resume = jest.mocked(resumeStatementMemoryAfterRead);
+  load.mockReset().mockResolvedValue([memory]);
+  resume.mockClear();
+  const detail = await render(<SavedMemoryDetail />);
+  try {
+    expect(
+      await screen.findByText('이 기억은 더 이상 볼 수 없어요.'),
+    ).toBeVisible();
+    expect(screen.queryByText(memory.text)).toBeNull();
+    expect(resume).not.toHaveBeenCalled();
+  } finally {
+    await detail.unmount();
+  }
+  const list = await render(<SavedMemoryBrowser />);
+  try {
+    expect(await screen.findByText(memory.text)).toBeVisible();
+    expect(resume).toHaveBeenCalledTimes(1);
+  } finally {
+    await list.unmount();
+  }
 });
 
 test('pull replaces the selected saved text without scheduling default-loader maintenance', async () => {

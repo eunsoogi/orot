@@ -10,20 +10,27 @@ import { AppState } from 'react-native';
 import { useOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
-import { armOverviewMetricDayBoundary } from './overviewForegroundReadPolicy';
+import {
+  useOverviewMetricDayBoundary,
+  deferOverviewRead,
+} from './overviewForegroundReadPolicy';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
 import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import {
+  readStartupOrCanonicalOverview,
+  StartupOverviewContext,
+} from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const discardedReadRetryDelays = [100, 300] as const;
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
   const routeFocused = useIsFocused();
-  const dashboardVisible = useContext(ConversationOverviewVisibility);
-  const focused = routeFocused && dashboardVisible;
+  const focused = useContext(ConversationOverviewVisibility) && routeFocused;
+  const startup = useContext(StartupOverviewContext);
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
@@ -53,9 +60,7 @@ export function useOverviewMetrics() {
   const startupProtection = useRef({ generation: -1, woke: false });
   const workoutRefreshPending = useRef(false);
   const workoutFocus = useRef(false);
-  const interruptedWorkout = useRef<OverviewInterruptedWorkout | undefined>(
-    undefined,
-  );
+  const interruptedWorkout = useRef<OverviewInterruptedWorkout>(undefined);
   const deferredRead = useRef<number | undefined>(undefined);
   const retry = useCallback(() => {
     loadGeneration.current += 1;
@@ -66,13 +71,12 @@ export function useOverviewMetrics() {
     retry();
   }, [clearSnapshot, retry]);
   useEffect(() => {
-    const unsubscribeClear = subscribeLocalDataClear(invalidateSnapshot);
-    const unsubscribeSourceDeletion =
-      subscribeLocalSourceDeletion(invalidateSnapshot);
-    return () => {
-      unsubscribeClear();
-      unsubscribeSourceDeletion();
-    };
+    const subscriptions = [
+      subscribeLocalDataClear,
+      subscribeLocalSourceDeletion,
+    ];
+    const stop = subscriptions.map(subscribe => subscribe(invalidateSnapshot));
+    return () => stop.forEach(unsubscribe => unsubscribe());
   }, [invalidateSnapshot]);
   useOverviewProtectedParentActivity({
     focused,
@@ -99,13 +103,10 @@ export function useOverviewMetrics() {
     loadGeneration,
     deferredRead,
   });
-  useEffect(
-    () => (focused ? armOverviewMetricDayBoundary(retry) : undefined),
-    [focused, attempt, retry],
-  );
+  useOverviewMetricDayBoundary(focused, attempt, retry);
   useEffect(() => {
     if (!focused || protectedDataLocked) return;
-    if (/^(inactive|background)$/.test(AppState.currentState ?? '')) {
+    if (deferOverviewRead()) {
       deferredRead.current ??= 0;
       return;
     }
@@ -121,9 +122,11 @@ export function useOverviewMetrics() {
       active &&
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
+    const warm = startup?.take(controller.signal, current, retry);
     const { interruption, heartRead, workoutChart, finish } =
       createOverviewInterruptedWorkout({
         signal: controller.signal,
+        now: warm?.now,
         current,
         publish: publishWorkout,
         selectionCurrent: () =>
@@ -150,7 +153,9 @@ export function useOverviewMetrics() {
       reads.current++;
       try {
         const storage = require('../../storage/secureDatabase');
-        const result = await storage.readIsolatedOverview?.(
+        const result = await readStartupOrCanonicalOverview(
+          warm,
+          storage.readIsolatedOverview,
           heartRead.now,
           controller.signal,
           publish,
@@ -171,11 +176,7 @@ export function useOverviewMetrics() {
           } else {
             discardOrdinaryChart(workoutChart.discard());
             retryTimer = setTimeout(() => {
-              if (
-                AppState.currentState !== 'inactive' &&
-                AppState.currentState !== 'background'
-              )
-                load(discardRetries + 1);
+              if (!deferOverviewRead()) load(discardRetries + 1);
               else if (current()) deferredRead.current = discardRetries + 1;
             }, delay);
           }
@@ -220,6 +221,7 @@ export function useOverviewMetrics() {
       if (activeRead.current === controller) activeRead.current = undefined;
     };
   }, [
+    startup,
     focused,
     protectedDataLocked,
     attempt,

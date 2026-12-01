@@ -29,6 +29,7 @@ export function SavedMemoryBrowser({
     load,
     active,
     ownership,
+    'list',
   );
   const [visible, setVisible] = useState(20);
   const position = useNavigationRouteScrollPosition();

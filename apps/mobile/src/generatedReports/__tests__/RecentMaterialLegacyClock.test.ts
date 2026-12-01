@@ -1,3 +1,7 @@
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { ensureTypedDeletionMarkers } from '../../storage/typedDeletionMarkers';
+import { writeExactAgentMemoryDeletion } from '../../storage/agentMemoryDeletionMarkers';
+import { openAttestedMemoryProbe } from '../attestedRecentMemoryProjection';
 import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { buildRecentRecordEntries } from '../../routes/RecordsRecentTimeline';
@@ -101,6 +105,54 @@ test('a zone-less visit cursor keeps SQLite UTC and its exact stored identity', 
     ]);
     expect(sorted[1]?.timestamp).toBe(localLooking + 'Z');
     expect(sorted[1]?.material).toBe(last);
+  } finally {
+    f.close();
+  }
+});
+
+test('the Records index fails closed without typed retirement metadata and excludes only the marked Agent row', async () => {
+  const f = openSqliteTestDatabase(':memory:');
+  const db = guardedNativeDatabase(f.database);
+  const ids = ['synthetic-retired-memory', 'synthetic-visible-memory'];
+  const read = async () => {
+    const probe = openAttestedMemoryProbe(
+      db,
+      () => true,
+      new AbortController().signal,
+    );
+    try {
+      return (await probe.read()).entries.flatMap(
+        entry => entry.admitted?.id ?? [],
+      );
+    } finally {
+      probe.close();
+    }
+  };
+  try {
+    await runMigrations(db);
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources(source_id TEXT PRIMARY KEY NOT NULL)',
+    );
+    for (const [i, id] of ids.entries()) {
+      await db.execute(
+        'INSERT INTO agent_memory_records(id,record_json) VALUES (?,?)',
+        [id, '{}'],
+      );
+      await db.execute(
+        'UPDATE agent_memory_records SET recent_created_at_ms=?, recent_metadata_version=1 WHERE id=?',
+        [1700000000000 - i, id],
+      );
+    }
+    await db.execute('DROP TABLE IF EXISTS typed_deletion_markers');
+    await expect(read()).rejects.toThrow();
+    await ensureTypedDeletionMarkers(db);
+    expect(await read()).toEqual(ids);
+    await db.transaction(tx => writeExactAgentMemoryDeletion(tx, ids[0]!));
+    expect(await read()).toEqual([ids[1]]);
+    expect(
+      (await db.execute('SELECT id FROM agent_memory_records ORDER BY id'))
+        .rows,
+    ).toEqual(ids.map(id => ({ id })));
   } finally {
     f.close();
   }

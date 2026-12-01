@@ -16,12 +16,13 @@ export function createOverviewInterruptedWorkout(input: {
   selectionCurrent: () => boolean;
   decline: () => void;
   signal: AbortSignal;
+  now?: Date | undefined;
   current: () => boolean;
   publish: (receipt: OverviewHeartWorkoutSnapshot) => void;
   invalidate: () => void;
 }) {
   const { signal, current, selectionCurrent, publish, invalidate } = input;
-  const initial = createOverviewHeartGeneration(signal, current);
+  const initial = createOverviewHeartGeneration(signal, current, input.now);
   const calendar = overviewMetricWindow(initial.now);
   let continuity: OverviewReadContinuity | undefined;
   let interrupted = false;
