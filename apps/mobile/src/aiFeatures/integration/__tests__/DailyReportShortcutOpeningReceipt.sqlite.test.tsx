@@ -146,8 +146,8 @@ test.each(['opening', 'report'] as const)(
     };
     const readMarker = () =>
       diagnostic.mock.calls.filter(
-        ([feature, stage]) =>
-          feature === 'daily_report' &&
+        ([diagnosticFeature, stage]) =>
+          diagnosticFeature === 'daily_report' &&
           stage === 'conversation_receipt_response_started',
       );
     try {
