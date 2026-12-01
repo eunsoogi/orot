@@ -42,6 +42,10 @@ export const savedMemoryKo = {
   'savedMemory.preference': '선호',
   'savedMemory.reviewedInteraction': '검토한 대화',
   'savedMemory.taskContext': '작업 맥락',
+  'savedMemory.delete': '기억 삭제',
+  'savedMemory.confirmDelete':
+    '이 기억을 삭제할까요? 연결된 원본 기록은 삭제하지 않아요.',
+  'savedMemory.deleteFailed': '기억을 삭제하지 못했어요. 다시 시도해 주세요.',
   'savedMemory.title': '기억',
   'savedMemory.summary': '이 기기에 저장된 기억을 확인해요',
   'savedMemory.closeMemory': '기억 닫기',

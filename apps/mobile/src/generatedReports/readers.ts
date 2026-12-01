@@ -84,7 +84,8 @@ export function createGeneratedReportReader(
         isCurrentDatabase,
       ),
     }),
-    list: before => listGeneratedReports(database, before),
+    list: before =>
+      listGeneratedReports(database, before, Boolean(isCurrentDatabase)),
     async read(row, signal, onHistoricalProtectionLost) {
       if (signal.aborted) return null;
       const admission =

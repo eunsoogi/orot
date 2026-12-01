@@ -21,6 +21,7 @@ import {
   sendSyntheticConversation,
 } from './conversationVisualFixture';
 import { conversationVisitPreparationVisualProps } from './conversationVisitPreparationVisualFixture';
+import { ConversationA2UIVisualSeed } from './ConversationA2UIVisualSeed';
 
 const settingsManager = (
   NativeModules as unknown as {
@@ -65,6 +66,9 @@ function ConversationVisualProbe({ failure }: { readonly failure: boolean }) {
   );
   return (
     <ConversationSessionsProvider options={visualSessionOptions}>
+      {launchSettings.OROT_TEST_CONVERSATION_A2UI === 'YES' ? (
+        <ConversationA2UIVisualSeed />
+      ) : null}
       <NavigationRouteAdapter controller={controller} leaveState={leaveState}>
         {navigation => {
           const onBack = () => {

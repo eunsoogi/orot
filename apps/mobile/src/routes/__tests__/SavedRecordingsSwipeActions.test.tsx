@@ -129,7 +129,7 @@ test('reveals separate Share and Delete tiles outside the translated rounded car
   expect(lane.children).toEqual([first, last]);
   for (const [action, systemColor, symbol, accessibilityLabel, caption] of [
     [first, 'systemBlue', 'square.and.arrow.up', '공유', '공유'],
-    [last, 'systemRed', 'trash', '녹음 삭제', '삭제'],
+    [last, 'systemRed', 'trash', '삭제', '삭제'],
   ] as const) {
     const tile = within(action).getByTestId(`${action.props.testID}-icon`);
     expect(StyleSheet.flatten(tile.props.style)).toMatchObject({

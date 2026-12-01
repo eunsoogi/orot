@@ -1,0 +1,116 @@
+import {
+  STORAGE_TABLES,
+  type SqlDatabase,
+  type SqlExecutor,
+} from '@orot/storage';
+import { projectDefaultSavedMemory } from '@orot/agent-memory';
+import { memoryParentAvailable } from './agentMemoryParentQuarantine';
+import {
+  decodeAgentMemoryRecord,
+  referencesAnySource,
+  listSupersededTranscriptRevisionIds,
+} from './agentMemoryStorageRecords';
+import {
+  deletedSymptomIds,
+  referencesDeletedSymptom,
+} from './agentMemorySymptomQuarantine';
+import {
+  isExactAgentMemoryRetired,
+  writeExactAgentMemoryDeletion,
+} from './agentMemoryDeletionMarkers';
+import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
+
+export function isExactDeletableAgentMemory(
+  row: NonNullable<ReturnType<typeof projectDefaultSavedMemory>>,
+) {
+  const provenance = row.provenance;
+  const references = provenance.sourceReferences ?? [];
+  // Unreviewed/authored projections have their own source-deletion authority.
+  // Bare historical IDs are not enough to admit a source-backed deletion.
+  return (
+    ['human_reviewed', 'user_confirmed'].includes(provenance.reviewState) &&
+    provenance.sourceIds.every(
+      id => references.filter(ref => ref.id === id).length === 1,
+    ) &&
+    references.every(
+      ref =>
+        provenance.sourceIds.includes(ref.id) &&
+        (storedSourceKind(ref.kind) || ref.kind === 'manual_history'),
+    )
+  );
+}
+
+type Projected = NonNullable<ReturnType<typeof projectDefaultSavedMemory>>;
+type ReferencedKind = keyof typeof STORAGE_TABLES;
+function storedSourceKind(kind: string): kind is ReferencedKind {
+  return Object.hasOwn(STORAGE_TABLES, kind);
+}
+
+async function exactMemoryParentsPresent(tx: SqlExecutor, memory: Projected) {
+  for (const { id, kind } of memory.provenance.sourceReferences ?? []) {
+    const sql =
+      kind === 'manual_history'
+        ? 'SELECT 1 FROM manual_history_entries h WHERE h.id = ? AND NOT EXISTS (SELECT 1 FROM manual_history_entries n WHERE n.supersedes_id = h.id)'
+        : storedSourceKind(kind) &&
+          `SELECT 1 FROM ${STORAGE_TABLES[kind].table} WHERE id = ?`;
+    if (!sql || (await tx.execute(sql, [id])).rows.length !== 1) return false;
+  }
+  return true;
+}
+
+/** Delete only the admitted Memory snapshot. Existing dependency triggers may
+ * retire derivatives of this exact row; original source rows are never written. */
+export async function deleteExactAgentMemory(
+  database: SqlDatabase,
+  id: string,
+  serialized: string,
+  current: () => boolean,
+) {
+  let changed = false;
+  const requireCurrent = () => {
+    if (!current()) throw new Error('Saved Memory deletion owner retired.');
+  };
+  await database.transaction(async tx => {
+    requireCurrent();
+    const exact = await tx.execute(
+      'SELECT record_json FROM agent_memory_records WHERE id = ? AND record_json = ?',
+      [id, serialized],
+    );
+    if (exact.rows.length !== 1 || (await isExactAgentMemoryRetired(tx, id)))
+      return;
+    const record = decodeAgentMemoryRecord(exact.rows[0]?.record_json);
+    const projected = projectDefaultSavedMemory(record);
+    if (
+      record.id !== id ||
+      !projected ||
+      !isExactDeletableAgentMemory(projected) ||
+      !(await exactMemoryParentsPresent(tx, projected)) ||
+      !(await memoryParentAvailable(tx, record)) ||
+      referencesDeletedSymptom(record, await deletedSymptomIds(tx)) ||
+      referencesAnySource(record, await listSupersededTranscriptRevisionIds(tx))
+    )
+      return;
+    const removed = new Set(
+      (
+        await tx.execute(
+          'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
+        )
+      ).rows.flatMap(row =>
+        typeof row.source_id === 'string' ? [row.source_id] : [],
+      ),
+    );
+    if (removed.has(id) || referencesAnySource(record, removed)) return;
+    requireCurrent();
+    const deleted = await tx.execute(
+      'DELETE FROM agent_memory_records WHERE id = ? AND record_json = ?',
+      [id, serialized],
+    );
+    if (deleted.rowsAffected !== 1)
+      throw new Error('Saved Memory revision did not delete exactly once.');
+    await writeExactAgentMemoryDeletion(tx, id);
+    requireCurrent();
+    changed = true;
+  });
+  if (changed) notifyCommittedAgentMemoryVisibility(database);
+  return changed;
+}

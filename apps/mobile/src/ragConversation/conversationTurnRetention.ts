@@ -1,3 +1,4 @@
+import { savedPossibilityDisplayStamp } from './savedPossibilityDisplayStamp';
 import { materializeConversationAnswer } from './materializeConversationAnswer';
 import { captureMessageInstant } from './conversationMessageTimestamp';
 import { conversationDailyReportMemoryAdmission } from './conversationDailyReportMemoryAdmission';
@@ -9,18 +10,17 @@ import { notifyConversationInterruption } from '../replyNotifications/notifyConv
 import { completedMemorySource } from './ordinaryConversationMemoryTask';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
 import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
-import {
-  type ConversationRetentionCandidate,
-  type PrepareConversationRetention,
-} from './conversationRetention';
+import type * as Retention from './conversationRetention';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+type Candidate = Retention.ConversationRetentionCandidate;
+type Retry = ReturnType<typeof savedPossibilityDisplayStamp> | void;
 export function createConversationTurnRetention(
   input: ConversationTurnRetentionInput,
 ) {
   const opening = createConversationOpeningRetention(input);
   const delivery = createConversationDeliveryRetention();
   let pending: ConversationArtifact | undefined;
-  let preparation: PrepareConversationRetention | undefined;
+  let preparation: Retention.PrepareConversationRetention | undefined;
   let preparing = false;
   let writing = false;
   let suspended = false;
@@ -40,6 +40,7 @@ export function createConversationTurnRetention(
     try {
       await input.storage.append(value, signal, input.sessionVersion ?? 0);
       if (pending === value) pending = undefined;
+      return savedPossibilityDisplayStamp(value);
     } catch (error) {
       // Cancellation is not a retryable failed write; successful commit resolves instead.
       if (
@@ -54,7 +55,7 @@ export function createConversationTurnRetention(
       if (resumeRequested) suspended = false;
     }
   };
-  const materialize = (candidate: ConversationRetentionCandidate) => {
+  const materialize = (candidate: Candidate) => {
     const metadata = delivery.deliveryMetadata();
     const { delivery: receipt } = metadata;
     // Capture once when an accepted answer enters retention, including save retries.
@@ -187,16 +188,15 @@ export function createConversationTurnRetention(
         throw error;
       }
     },
-    async save(candidate: ConversationRetentionCandidate, signal: AbortSignal) {
+    async save(candidate: Candidate, signal: AbortSignal) {
       if (pending || preparation)
         throw new Error('A previous save is still awaiting retry.');
       if (signal.aborted)
         throw new Error('The conversation output was cancelled.');
-      const value = materialize(candidate);
-      pending = value;
-      await write(value, signal);
+      pending = materialize(candidate);
+      await write(pending, signal);
     },
-    defer(prepare: PrepareConversationRetention) {
+    defer(prepare: Retention.PrepareConversationRetention) {
       // A delayed source retry must retain the first accepted answer time.
       answerClock.value ??= new Date().toISOString();
       if (!pending && !preparation) preparation = prepare;
@@ -211,7 +211,7 @@ export function createConversationTurnRetention(
       resumeRequested = true;
       if (!writing && !preparing) suspended = false;
     },
-    async retry(signal?: AbortSignal) {
+    async retry(signal?: AbortSignal): Promise<Retry> {
       if (suspended) throw new Error('The conversation is being removed.');
       if (preparation) {
         if (preparing || writing)
@@ -240,7 +240,7 @@ export function createConversationTurnRetention(
       }
       if (!pending)
         throw new Error('No conversation output is awaiting retry.');
-      await write(pending, signal);
+      return write(pending, signal);
     },
     discardRetry() {
       pending = undefined;

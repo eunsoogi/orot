@@ -123,10 +123,14 @@ it('reopens the exact committed dated correction in the same Memory detail', asy
     jest
       .mocked(isCurrentLocalAgentMemoryDatabase)
       .mockImplementation(owner => owner === facade);
-    await seedMemoryHistory('unified');
-    const original = (await records.manualHistory.list()).find(
-      row => row.title === 'Synthetic unified original',
-    )!;
+    // Use the stock date fixture so the regression is independent of the
+    // unified-list acceptance fixture and its extra saved memories.
+    await seedMemoryHistory('known');
+    const [original] = await records.manualHistory.list();
+    expect(original).toMatchObject({
+      title: 'Synthetic known original',
+      effectiveDate: { status: 'unknown' },
+    });
     const view = await render(
       <SavedMemoryDetail
         memoryId={'manual-history:' + original.id}
