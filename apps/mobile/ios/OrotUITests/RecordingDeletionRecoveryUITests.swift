@@ -174,15 +174,18 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
         let cleanup = UITestConditions.element(app, "recording-deletion-audio-cleanup-status")
         XCTAssertTrue(progress.waitForAppearance(), app.debugDescription)
         UITestConditions.value(cleanup, equals: "waiting")
-        XCTAssertTrue(row.exists, row.debugDescription)
-        XCTAssertFalse(UITestConditions.element(app, "recording-delete-error").exists)
-        XCTAssertFalse(UITestConditions.element(app, "recording-delete-cleanup-pending").exists)
-
-        // Keep the progress state visible until its native layout timing mark can be reported.
-        UITestConditions.element(app, "recording-deletion-release-audio-cleanup").tap()
-        UITestConditions.value(cleanup, equals: "released")
+        // The fixture holds cleanup only after the protected commit. The deleted row and its
+        // progress must retire while the gate is still held.
         waitUntilNotExists(row)
         waitUntilNotExists(progress)
+        XCTAssertFalse(UITestConditions.element(app, "recording-delete-error").exists)
+        XCTAssertFalse(UITestConditions.element(app, "recording-delete-cleanup-pending").exists)
+        UITestConditions.value(cleanup, equals: "waiting")
+
+        let releaseCleanup = UITestConditions.element(app, "recording-deletion-release-audio-cleanup")
+        XCTAssertTrue(releaseCleanup.isHittable, releaseCleanup.debugDescription)
+        releaseCleanup.tap()
+        UITestConditions.value(cleanup, equals: "released")
 
         let timingReportElement = UITestConditions.element(app, "recording-deletion-timing-report")
         XCTAssertTrue(timingReportElement.waitForAppearance(), app.debugDescription)
@@ -205,6 +208,7 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
             encodedReport,
         )
         XCTAssertLessThan(progressIndex, listRefreshIndex, encodedReport)
+        XCTAssertFalse(row.exists, app.debugDescription)
     }
 
     @MainActor
@@ -217,8 +221,9 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
             NSPredicate(format: "label CONTAINS %@", "Synthetic transcription test recording"),
         ).firstMatch
         FormUITestConditions.reveal(row, in: app, scrollID: "recording-review-scroll")
-        XCTAssertTrue(row.identifier.hasPrefix("recording-details-"), row.debugDescription)
-        let sourceId = String(row.identifier.dropFirst("recording-details-".count))
+        let rowIdentifier = row.identifier
+        XCTAssertTrue(rowIdentifier.hasPrefix("recording-details-"), row.debugDescription)
+        let sourceId = String(rowIdentifier.dropFirst("recording-details-".count))
         XCTAssertNotNil(UUID(uuidString: sourceId), row.debugDescription)
 
         let delete = UITestConditions.element(app, "recording-delete-\(sourceId)")
@@ -231,7 +236,7 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
         let confirmation = app.alerts.firstMatch
         XCTAssertTrue(confirmation.waitForAppearance(), app.debugDescription)
         confirmation.buttons.element(boundBy: 1).tap()
-        return row
+        return app.buttons.matching(identifier: rowIdentifier).firstMatch
     }
 
     @MainActor

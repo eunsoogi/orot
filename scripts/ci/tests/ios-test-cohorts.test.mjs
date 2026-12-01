@@ -41,7 +41,7 @@ test('cohort tasks preserve the complete registered inventory, including every f
     ...profiles.flatMap((profile) => iosTestInventory(profile)),
     ...iosTestInventory('speech', 'preparation'),
   ]);
-  assert.equal(actual.size, 296);
+  assert.equal(actual.size, 298);
   // Both native cache cases must execute exactly once in Core integration.
   for (const identifier of [
     'OrotIntegrationTests/HermesDomainIntegrationTests/testNativePeriodStatementCachePreservesOwnerBoundaries',
@@ -110,10 +110,10 @@ test('two Release destinations partition the original work exactly once and pres
   const partitioned = names.flatMap(iosTestCohortTasks);
   const key = (task) => task.profile + '/' + task.suite;
   assert.deepEqual(partitioned.map(key).sort(), original.map(key).sort());
-  // Appointment and photo selection stay inside Calendar and expand only Release UI.
+  // Questions run on Release Core; appointment and photo selection remain on Release UI.
   assert.deepEqual(
     names.map((name) => iosTestCohortTasks(name).flatMap((task) => task.identifiers).length),
-    [208, 53],
+    [210, 53],
   );
   assert.deepEqual(iosTestCohortTasks('release-core').map(key), [
     'core/shared-persistence',

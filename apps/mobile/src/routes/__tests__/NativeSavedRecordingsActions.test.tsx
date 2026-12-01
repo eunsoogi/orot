@@ -58,7 +58,7 @@ test('native action events keep recording share ownership and deletion confirmat
     ]);
     expect(
       row.props.materialActions.map((item: { label: string }) => item.label),
-    ).toEqual(['공유', '녹음 삭제']);
+    ).toEqual(['공유', '삭제']);
     await fireEvent(row, 'materialSwipeReveal', {
       nativeEvent: { revealed: true },
     });

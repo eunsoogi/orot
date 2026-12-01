@@ -1,3 +1,4 @@
+import { installAuthoredMemoryRetirementCleanup } from './authoredMemoryRetirementSchema';
 import { setupSavedGeneratedReportReferences } from './savedGeneratedReportReferences';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
@@ -59,6 +60,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_artifacts (id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, created_at TEXT NOT NULL, result_json TEXT NOT NULL)',
   );
+  await installAuthoredMemoryRetirementCleanup(tx);
   await setupConversationRequests(tx);
   await setupOrdinaryConversationMemoryNotes(tx);
   await setupConversationTaskCards(tx);

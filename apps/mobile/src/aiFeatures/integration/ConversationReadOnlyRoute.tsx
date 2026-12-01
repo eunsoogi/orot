@@ -111,6 +111,8 @@ export function ConversationReadOnlyRoute({
               previousDisplayOwner={{ store, route: isEntryCurrent }}
               sessionId={session.id}
               compact={composerLayout.compact}
+              // Saved layout changes do not express an intent to follow a live reply.
+              latestPlacement="initial-only"
               header={createConversationScreenHeader(
                 navigationRouteKey,
                 onBack,

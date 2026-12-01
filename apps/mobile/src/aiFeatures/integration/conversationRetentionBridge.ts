@@ -1,4 +1,4 @@
-import { storePossibilityOriginal } from '../../conversationTools/possibilityOriginalReceipt';
+import { conversationPossibilityRetention } from './conversationPossibilityRetention';
 import { storeArchivedConversationRichText } from '../../ragConversation/archivedConversationRichTextLayout';
 import { storeArchivedConversationWeightedCards } from '../../ragConversation/archivedConversationWeightedCards';
 import { storePairedDetails } from '../../ragConversation/archivedPairedDetailsLayout';
@@ -155,22 +155,16 @@ export function createConversationRetentionBridge(input: {
               !input.entryContext.appointmentId &&
               !input.entryContext.dailyReport &&
               !input.entryContext.reportRequest));
-        const possibilityOriginal =
-          !outcome.completion &&
-          !input.submittedInput &&
-          input.entryContext?.intent === 'possibilities' &&
-          captured.sources.length > 0 &&
-          captured.sources.every(
-            source => source.reference.sourceKind === 'personal_record',
-          ) &&
-          citations.every(
-            reference => reference.sourceKind === 'personal_record',
-          )
-            ? storePossibilityOriginal(outcome, input.question.trim())
-            : undefined;
         return {
           question: input.question,
-          ...(possibilityOriginal ? { possibilityOriginal } : {}),
+          ...conversationPossibilityRetention(
+            outcome,
+            input.question,
+            captured.sources,
+            citations,
+            !input.submittedInput &&
+              input.entryContext?.intent === 'possibilities',
+          ),
           ...(archivedA2UILayout ? { archivedA2UILayout } : {}),
           ...(input.submittedInput
             ? { submittedInput: input.submittedInput }
@@ -224,7 +218,9 @@ export function createConversationRetentionBridge(input: {
         return {
           outcome: candidate.possibilityOriginal
             ? { ...outcome, committedPossibilityOriginal: true }
-            : outcome,
+            : candidate.possibilityOverviewOriginal
+              ? { ...outcome, committedOverviewPossibilityOriginal: true }
+              : outcome,
           retained: true,
         };
       } catch (error) {

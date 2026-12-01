@@ -20,6 +20,7 @@ import {
   SeparatedConversationActivity,
 } from './ConversationWorkspaceContext';
 import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds';
+import { useConversationVoiceOverDock } from './useConversationVoiceOverDock';
 
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
@@ -50,6 +51,7 @@ export function ConversationWorkspace(props: Props) {
     workspaceOcclusion,
     trailingLane,
   } = useConversationWorkspaceBounds(props.routeKey);
+  const dockComposer = useConversationVoiceOverDock();
   return (
     <View
       ref={ref}
@@ -108,6 +110,7 @@ export function ConversationWorkspace(props: Props) {
                     }
                   >
                     <FloatingComposerSurface
+                      docked={dockComposer}
                       composer={
                         <NavigationOcclusionContext.Provider
                           value={workspaceOcclusion}
