@@ -21,7 +21,8 @@ test.each([
   ['unsupported_capability', 'provider_configuration'],
   ['unsupported_input', 'provider_configuration'],
   ['safety_refusal', 'provider_refused'],
-  ['internal_error', 'provider_unavailable'],
+  ['internal_error', 'unavailable'],
+  ['malformed_response', 'provider_response_malformed'],
   ['provider_unavailable', 'provider_unavailable'],
 ] as const)(
   'maps provider code %s to a closed recovery category',

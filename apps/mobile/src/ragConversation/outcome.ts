@@ -106,6 +106,8 @@ export function providerFailureKind(
     case 'malformed_response':
       return 'provider_response_malformed';
     case 'internal_error':
+      // A failed operation is not evidence of an account or connection outage.
+      return 'unavailable';
     case 'provider_unavailable':
       return 'provider_unavailable';
     default:
