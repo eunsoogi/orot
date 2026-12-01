@@ -117,3 +117,112 @@
         }
     }
 #endif
+
+#if OROT_TESTS && targetEnvironment(simulator)
+    import CoreGraphics
+    import ImageIO
+
+    /// Replace the network client only in the opted-in Simulator test binary.
+    /// Requests still cross the real decoder, response parser.
+    enum OwnedSentPhotoTransportFixture {
+        static var requested: Bool {
+            let preferences = UserDefaults.standard
+            return preferences.string(forKey: "OROT_TEST_PROFILE") == "core"
+                && preferences.string(forKey: "OROT_E2E_PROBE") == "medical-document-import"
+                && preferences.string(forKey: "OROT_TEST_SENT_PHOTO") == "synthetic"
+        }
+
+        static let client: ChatGPTOAuthClient = {
+            let config = URLSessionConfiguration.ephemeral
+            config.urlCache = nil
+            config.httpCookieStorage = nil
+            config.httpShouldSetCookies = false
+            config.protocolClasses = [OwnedSentPhotoFixtureURLProtocol.self]
+            // The existing fixture provisions this dedicated account and store before App mounts.
+            return ChatGPTOAuthClient(session: URLSession(configuration: config), credentialStore:
+                KeychainChatGPTCredentialStore(service: "com.orot.provider.openai.simulator-fixture"))
+        }()
+    }
+
+    private final class OwnedSentPhotoFixtureURLProtocol: URLProtocol {
+        // Claim unknown routes too. No request from this client can fall through to the network.
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func stopLoading() {}
+
+        override func startLoading() {
+            guard let url = request.url else { return }
+            guard url.scheme == "https", url.host == "api.openai.com",
+                  request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic-access-token"
+            else { return respond(url, status: 403, body: "{}") }
+            if request.httpMethod == "GET", url.path == "/v1/models" {
+                return respond(url, status: 200, body: #"{"models":[{"slug":"gpt-6.2-sol","display_name":"Synthetic Photo","visibility":"list"}]}"#)
+            }
+            guard request.httpMethod == "POST", url.path == "/v1/responses", Self.matchesExactSend(request)
+            else { return respond(url, status: 400, body: #"{"error":{"code":"unexpected_synthetic_photo_request"}}"#) }
+            respond(url, status: 200, body: """
+            event: response.output_text.delta
+            data: {"type":"response.output_text.delta","delta":"Synthetic photo receipt"}
+
+            event: response.completed
+            data: {"type":"response.completed","response":{"status":"completed","output_text":"Synthetic photo receipt"}}
+
+
+            """, contentType: "text/event-stream")
+        }
+
+        private static func matchesExactSend(_ request: URLRequest) -> Bool {
+            guard let bytes = request.httpBody ?? bodyStream(request.httpBodyStream),
+                  let payload = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any],
+                  payload["model"] as? String == "gpt-6.2-sol",
+                  payload["store"] as? Bool == false, payload["stream"] as? Bool == true,
+                  let input = payload["input"] as? [[String: Any]], input.count == 1,
+                  input[0]["role"] as? String == "user",
+                  let parts = input[0]["content"] as? [[String: String]], parts.count == 2,
+                  parts[0]["type"] == "input_text",
+                  parts[0]["text"] == "Synthetic red photo"
+            else { return false }
+            return matchesColor(parts[1], red: true)
+        }
+
+        /// Validate the transformed JPEGs in the actual provider body.
+        private static func matchesColor(_ part: [String: String], red: Bool) -> Bool {
+            let prefix = "data:image/jpeg;base64,"
+            guard part["type"] == "input_image",
+                  let uri = part["image_url"], uri.hasPrefix(prefix),
+                  let bytes = Data(base64Encoded: String(uri.dropFirst(prefix.count))),
+                  let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                  let center = image.cropping(to: CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1)),
+                  let pixel = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                        bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+                  let channels = pixel.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+            pixel.draw(center, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return channels[red ? 0 : 2] > 160 && channels[1] < 95 && channels[red ? 2 : 0] < 95
+        }
+
+        private static func bodyStream(_ stream: InputStream?) -> Data? {
+            guard let stream else { return nil }
+            stream.open()
+            defer { stream.close() }
+            var bytes = Data()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while bytes.count <= 6 * 1024 * 1024 {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count == 0 { return bytes }
+                if count < 0 { return nil }
+                bytes.append(contentsOf: buffer.prefix(count))
+            }
+            return nil
+        }
+
+        private func respond(_ url: URL, status: Int, body: String, contentType: String = "application/json") {
+            guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                                                 headerFields: ["Content-Type": contentType]) else { return }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+#endif

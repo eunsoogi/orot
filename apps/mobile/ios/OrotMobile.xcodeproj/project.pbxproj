@@ -253,6 +253,7 @@
 		A9C7D2E48F5B4178BA2C0003 /* MedicalDocumentOriginalPhotoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C7D2E48F5B4178BA2C0002 /* MedicalDocumentOriginalPhotoTests.swift */; };
 		4B5890F6C08D4E85AB0CA6C2 /* MedicalDocumentImportJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3AB3D75A20472F9E2F315A /* MedicalDocumentImportJourneyUITests.swift */; };
 		A87EAF0329384AAAB987CA11 /* MedicalDocumentPhotoJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */; };
+		E80FAE6C76A74169ABF07B24 /* ConversationSentPhotoRestoreUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */; };
 		A87EAF0329384AAAB987CC11 /* NavigationBottomGapUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */; };
 		A87EAF0329384AAAB987CB11 /* MedicalDocumentPhotoSelectionUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */; };
 		4B5890F6C08D4E85AB0CA6C3 /* MedicalDocumentPickerRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */; };
@@ -791,6 +792,7 @@
 		A9C7D2E48F5B4178BA2C0002 /* MedicalDocumentOriginalPhotoTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentOriginalPhotoTests.swift; sourceTree = "<group>"; };
 		9C3AB3D75A20472F9E2F315A /* MedicalDocumentImportJourneyUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentImportJourneyUITests.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPhotoJourneyUITests.swift; sourceTree = "<group>"; };
+		E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSentPhotoRestoreUITests.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationBottomGapUITestConditions.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPhotoSelectionUITestConditions.swift; sourceTree = "<group>"; };
 		9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPickerRecoveryUITests.swift; sourceTree = "<group>"; };
@@ -1506,6 +1508,7 @@
 				9C3AB3D75A20472F9E2F315A /* MedicalDocumentImportJourneyUITests.swift */,
 				AFC5BB83930A9566F6A5CAB1 /* SavedDocumentNavigationUITests.swift */,
 				A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */,
+				E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */,
 				A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */,
 				A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */,
 				9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */,
@@ -2275,6 +2278,7 @@
 				4B5890F6C08D4E85AB0CA6C2 /* MedicalDocumentImportJourneyUITests.swift in Sources */,
 				4B38B93A2CC33C401A30EB38 /* SavedDocumentNavigationUITests.swift in Sources */,
 				A87EAF0329384AAAB987CA11 /* MedicalDocumentPhotoJourneyUITests.swift in Sources */,
+				E80FAE6C76A74169ABF07B24 /* ConversationSentPhotoRestoreUITests.swift in Sources */,
 				A87EAF0329384AAAB987CC11 /* NavigationBottomGapUITestConditions.swift in Sources */,
 				A87EAF0329384AAAB987CB11 /* MedicalDocumentPhotoSelectionUITestConditions.swift in Sources */,
 				4B5890F6C08D4E85AB0CA6C3 /* MedicalDocumentPickerRecoveryUITests.swift in Sources */,
