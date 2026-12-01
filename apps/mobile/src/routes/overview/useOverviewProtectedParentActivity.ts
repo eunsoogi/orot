@@ -1,8 +1,5 @@
 import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
-import {
-  resumeUnavailableWorkout,
-  restoreOverviewWorkoutProof,
-} from './restoreOverviewWorkoutProof';
+import { restoreOverviewWorkoutProof } from './restoreOverviewWorkoutProof';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
@@ -43,7 +40,6 @@ export function useOverviewProtectedParentActivity(
     let sawLock = locked.current;
     let resumed = false;
     let parked = false;
-    let wentToBackground = false;
     let phaseRevision = 0;
     let mounted = true;
     let offset: ReturnType<typeof captureOverviewForegroundOffset>;
@@ -76,15 +72,12 @@ export function useOverviewProtectedParentActivity(
       if (!focused || sawLock) return;
       const receipt = heartReceipt.current;
       if (phase === 'inactive' || phase === 'background') {
-        const canPark =
-          receipt?.revalidate ?? receipt?.recoverWorkoutOnForeground;
-        if (canPark)
+        if (receipt?.revalidate)
           offset ??= captureOverviewForegroundOffset(
             position,
             loadGeneration.current,
           );
         resumed = false;
-        if (phase === 'background') wentToBackground = true;
         recovery.pause();
         phaseRevision++;
         parked = true;
@@ -94,8 +87,6 @@ export function useOverviewProtectedParentActivity(
           activeRead.current = undefined;
         }
       } else if (phase === 'active' && !resumed && foreground()) {
-        const fromBackground = wentToBackground;
-        wentToBackground = false;
         const generation = loadGeneration.current;
         const revision = phaseRevision;
         if (deferredRead.current !== undefined) {
@@ -105,20 +96,6 @@ export function useOverviewProtectedParentActivity(
           retry();
         } else if (interruptedWorkout.current?.resume() || recovery.resume()) {
           markResumed();
-        } else if (fromBackground && receipt?.recoverWorkoutOnForeground) {
-          markResumed();
-          resumeUnavailableWorkout(
-            receipt,
-            owner =>
-              mounted &&
-              !sawLock &&
-              generation === loadGeneration.current &&
-              revision === phaseRevision &&
-              owner === heartReceipt.current &&
-              foreground(),
-            publishWorkout,
-            restoreOffset,
-          );
         } else if (parked && receipt?.revalidate) {
           markResumed();
           const stillOwned = () =>

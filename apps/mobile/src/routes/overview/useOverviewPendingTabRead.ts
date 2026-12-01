@@ -27,17 +27,20 @@ export function useOverviewPendingTabRead() {
   const focused = routeFocused && dashboardVisible;
   const visible = useRef(focused);
   visible.current = focused;
-  const pendingRead = useRef(false);
+  // A complete display can keep its owner through sibling navigation.
+  const tabRead = useRef<'pending' | (() => boolean) | null>(null);
   const startup = useContext(StartupOverviewContext);
   const pendingLoan = useRef<AbortController | undefined>(undefined);
   const reborrow = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
     // A speculative startup loan must not survive a winning explicit entry.
     // A canonical chart or workout is owned separately and may stay parked.
-    if (visible.current) return;
-    pendingLoan.current?.abort();
-    // A covered chart may finish existing work, not wait for new admission.
-    reborrow.current?.abort();
+    if (!visible.current) {
+      pendingLoan.current?.abort();
+      reborrow.current?.abort();
+    }
+    // A date/zone change that happened while covered is a real source change.
+    if (focused && typeof tabRead.current === 'function') tabRead.current();
   }, [focused]);
   const claimStartup = useCallback(
     (
@@ -90,9 +93,9 @@ export function useOverviewPendingTabRead() {
   return {
     focused,
     visible,
-    pendingRead,
+    tabRead,
     claimStartup,
-    readOwner: routeFocused && (focused || pendingRead.current),
+    readOwner: routeFocused && (focused || tabRead.current !== null),
   };
 }
 

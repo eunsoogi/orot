@@ -21,8 +21,7 @@ import { readStartupOrCanonicalOverview } from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
-  const { focused, visible, pendingRead, readOwner, claimStartup } =
-    useTabRead();
+  const { focused, visible, tabRead, readOwner, claimStartup } = useTabRead();
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
@@ -52,10 +51,10 @@ export function useOverviewMetrics() {
   const startupProtection = useRef({ generation: -1, woke: false });
   const interruptedWorkout = useRef<OverviewInterruptedWorkout>(undefined);
   const retry = useCallback(() => {
-    pendingRead.current = false;
+    tabRead.current = null;
     loadGeneration.current += 1;
     setAttempt(value => value + 1);
-  }, [loadGeneration, pendingRead]);
+  }, [loadGeneration, tabRead]);
   const invalidateSnapshot = useCallback(() => {
     clearSnapshot();
     retry();
@@ -93,10 +92,11 @@ export function useOverviewMetrics() {
     const resumeAttempt = deferredRead.current ?? 0;
     deferredRead.current = undefined;
     let active = true;
-    pendingRead.current = true;
+    tabRead.current = 'pending';
     let withheld = false;
+    let accepted = false;
     const controller = (activeRead.current = new AbortController());
-    const selectionReadGeneration = selectionGeneration.current;
+    const selectionStart = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
     setState(hasSnapshot.current ? 'refreshing' : 'loading');
     const current = () =>
@@ -104,7 +104,7 @@ export function useOverviewMetrics() {
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
     const selectionCurrent = () =>
-      current() && selectionGeneration.current === selectionReadGeneration;
+      current() && selectionGeneration.current === selectionStart;
     const { warm, reborrowScope } = claimStartup(controller, current, retry);
     const now = warm?.now ?? new Date();
     const mayPublish = overviewTabPublicationGate(
@@ -138,7 +138,8 @@ export function useOverviewMetrics() {
         return;
       }
       startupProtection.current = { generation: -1, woke: false };
-      publishChart(snapshot, selectionReadGeneration);
+      accepted = true;
+      publishChart(snapshot, selectionStart);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
       heartRead.acceptOrdinary(selected);
@@ -147,11 +148,7 @@ export function useOverviewMetrics() {
     };
     const load = async (discardRetries: number) => {
       if (!current()) return;
-      if (!visible.current) {
-        pendingRead.current = false;
-        retry();
-        return;
-      }
+      if (!visible.current) return retry();
       reads.current++;
       try {
         const storage: SecureDatabase = require('../../storage/secureDatabase');
@@ -187,8 +184,9 @@ export function useOverviewMetrics() {
         }
       } finally {
         if (active && !retries.pending()) {
-          pendingRead.current = false;
-          if (withheld || !visible.current) retry();
+          tabRead.current =
+            accepted && current() && !withheld ? mayPublish : null;
+          if (withheld || (!tabRead.current && !visible.current)) retry();
         }
         settleOverviewRead(readRefs, controller, hasSnapshot.current, retry);
       }
@@ -207,7 +205,7 @@ export function useOverviewMetrics() {
     Promise.resolve().then(() => load(resumeAttempt));
     return () => {
       active = false;
-      pendingRead.current = false;
+      tabRead.current = null;
       retries.cancel();
       if (interruptedWorkout.current === interruption)
         interruptedWorkout.current = undefined;
@@ -223,7 +221,7 @@ export function useOverviewMetrics() {
     deferredRead,
     loadGeneration,
     reads,
-    pendingRead,
+    tabRead,
     visible,
     retry,
     publishChart,
