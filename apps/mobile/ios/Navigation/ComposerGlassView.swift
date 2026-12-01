@@ -18,15 +18,18 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
             setNeedsLayout()
         }
     }
+
     private var tapered: Bool {
         taperedMaterialHeight.isFinite && taperedMaterialHeight > 0
     }
+
     @objc var rectangularMaterial = false {
         didSet {
             updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
             setNeedsLayout()
         }
     }
+
     init(maximumCornerRadius: CGFloat? = 28) {
         self.maximumCornerRadius = maximumCornerRadius
         super.init(effect: nil)
@@ -51,9 +54,11 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         layer.cornerRadius = rectangularMaterial || tapered ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
         updateBackdropMask()
     }
+
     deinit {
         NotificationCenter.default.removeObserver(self)
     }
+
     func updateMaterial(reduceTransparencyEnabled: Bool) {
         // The gallery uses a light contrast scrim; the mask fades both tint and blur.
         contentView.backgroundColor = tapered && !reduceTransparencyEnabled
@@ -77,6 +82,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         }
         updateBackdropMask()
     }
+
     private func updateBackdropMask() {
         if tapered, !bounds.isEmpty {
             let frame = CGRect(origin: .zero, size: bounds.size)
@@ -105,6 +111,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         scheduleMask.frame = frame
         mask = scheduleMask
     }
+
     @objc private func reduceTransparencyPreferenceChanged() {
         updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
     }
@@ -115,6 +122,7 @@ private final class HeaderMaterialMask: UIView {
     override class var layerClass: AnyClass {
         CAGradientLayer.self
     }
+
     func setTaper(start: CGFloat, end: CGFloat, solid: Bool) {
         guard let gradient = layer as? CAGradientLayer else { return }
         let fade = end - start
@@ -135,6 +143,7 @@ final class ComposerGlassViewManager: RCTViewManager {
     override static func requiresMainQueueSetup() -> Bool {
         true
     }
+
     override func view() -> UIView! {
         ComposerGlassSurfaceView()
     }
@@ -241,6 +250,7 @@ final class ComposerGlassActionViewManager: RCTViewManager {
     override static func requiresMainQueueSetup() -> Bool {
         true
     }
+
     override func view() -> UIView! {
         ComposerGlassActionView()
     }
