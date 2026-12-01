@@ -19,6 +19,16 @@ const GroupIntent group{
     2000,
     {"00000000-0000-4000-8000-000000000021", "00000000-0000-4000-8000-000000000020"}};
 
+const GroupIntent otherGroup{
+    "photo-reply:00000000000000000000000000000003",
+    "other-synthetic-session",
+    std::string(64, 'b'),
+    "00000000-0000-4000-8000-000000000003",
+    7,
+    4,
+    2000,
+    {"00000000-0000-4000-8000-000000000030", "00000000-0000-4000-8000-000000000031"}};
+
 bool exec(sqlite3 *db, const char *sql) {
     return sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK;
 }
@@ -67,11 +77,13 @@ void seed(Database &db) {
       CREATE TABLE conversation_invalid_parents (id TEXT PRIMARY KEY);
       CREATE TABLE conversation_deleted_artifacts (id TEXT PRIMARY KEY);
       CREATE TABLE conversation_direct_photo_replies (id TEXT PRIMARY KEY, session_id, reply_text);
-      INSERT INTO conversation_artifact_sessions VALUES ('synthetic-session', 7, 4, 0);
+      INSERT INTO conversation_artifact_sessions VALUES
+        ('synthetic-session', 7, 4, 0), ('other-synthetic-session', 7, 4, 0);
       INSERT INTO conversation_artifact_generation VALUES (1, 4);
       INSERT INTO conversation_direct_photo_replies VALUES
         ('photo-reply:00000000000000000000000000000001', 'synthetic-session', 'Generated caption'),
-        ('photo-reply:00000000000000000000000000000002', 'synthetic-session', 'Earlier caption only');
+        ('photo-reply:00000000000000000000000000000002', 'synthetic-session', 'Earlier caption only'),
+        ('photo-reply:00000000000000000000000000000003', 'other-synthetic-session', 'Other caption');
     )sql"));
     assert(db.transaction([](sqlite3 *handle) { return GroupStore(handle).installSchema(); }) ==
            TransactionResult::committed);
@@ -83,6 +95,13 @@ void test(const std::filesystem::path &file, const char *mutation, bool cleanup 
         Database first(file);
         seed(first);
         const GroupStore store(first.db);
+        // Keep another independently owned group present throughout deletion and cleanup.
+        assert(first.transaction([&](sqlite3 *) { return store.reserve(otherGroup, 1000); }) ==
+               TransactionResult::committed);
+        assert(first.transaction([&](sqlite3 *) { return store.claim(otherGroup, 1001); }) ==
+               TransactionResult::committed);
+        assert(first.transaction([&](sqlite3 *) { return store.adopt(otherGroup, 1002); }) ==
+               TransactionResult::committed);
         auto wrongSession = group;
         wrongSession.version = 6;
         assert(first.transaction([&](sqlite3 *) { return store.reserve(wrongSession, 1000); }) ==
@@ -119,7 +138,8 @@ void test(const std::filesystem::path &file, const char *mutation, bool cleanup 
     {
         Database reopened(file);
         assert(reopened.read(group.reply, group.enrollment) == group);
-        assert(!reopened.read(group.reply, std::string(64, 'b')));
+        assert(!reopened.read(group.reply, otherGroup.enrollment));
+        assert(!reopened.read(otherGroup.reply, group.enrollment));
         assert(!reopened.read("photo-reply:00000000000000000000000000000002", group.enrollment));
         if (mutation)
             assert(exec(reopened.db, mutation));
@@ -143,6 +163,8 @@ void test(const std::filesystem::path &file, const char *mutation, bool cleanup 
                 return !GroupStore(db).nextCleanup();
             }) == TransactionResult::committed);
         }
+        assert(reopened.read(otherGroup.reply, otherGroup.enrollment) == otherGroup);
+        assert(!reopened.read(otherGroup.reply, group.enrollment));
         // The photo store must not backfill or rewrite caption-only replies.
         sqlite3_stmt *caption = nullptr;
         assert(sqlite3_prepare_v2(reopened.db,
@@ -166,8 +188,10 @@ int main(int argc, char **argv) {
          "id='photo-reply:00000000000000000000000000000001'",
          true);
     test(folder / "missing-member.sqlite",
-         "DELETE FROM conversation_sent_photo_group_members WHERE position=1");
-    test(folder / "retired-session.sqlite", "UPDATE conversation_artifact_sessions SET version=8");
+         "DELETE FROM conversation_sent_photo_group_members WHERE position=1 AND "
+         "reply='photo-reply:00000000000000000000000000000001'");
+    test(folder / "retired-session.sqlite",
+         "UPDATE conversation_artifact_sessions SET version=8 WHERE id='synthetic-session'");
     test(folder / "revoked.sqlite", nullptr, true);
     std::cout << "PASS: four generated SQLCipher photo groups reopened with exact order, denial "
                  "and cleanup\n";

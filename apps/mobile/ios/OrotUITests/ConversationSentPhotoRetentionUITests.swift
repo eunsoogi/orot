@@ -2,104 +2,25 @@ import UIKit
 import XCTest
 
 #if targetEnvironment(simulator)
-    /// Requires a disposable test installation whose Photos library contains only the generated pair.
+    /// Requires a disposable test installation seeded with the generated pair.
     @MainActor
     final class ConversationSentPhotoRetentionUITests: OrotFailFastTestCase {
-        private typealias Color = SentPhotoObservation.SyntheticPhotoColor
-        private let firstCaption = "Synthetic red then blue"
-        private let secondCaption = "Synthetic blue then red"
+        typealias Color = SentPhotoObservation.SyntheticPhotoColor
+        let firstCaption = "Synthetic red then blue"
 
-        func testExplicitRetentionRestoresOwnedPhotoOrderAndHonorsRevocationAndDeletion() throws {
-            let app = XCUIApplication()
-            app.launchArguments = [
-                "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
-                "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic", "-OROT_TEST_SENT_PHOTO", "synthetic",
-                "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-            ]
-            app.launch()
-            defer { UITestConditions.terminateStandaloneApp(app) }
-            try openModelSettings(app)
-            tap(app, "settings-provider-load-models")
-            let option = app.descendants(matching: .any).matching(NSPredicate(
-                format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
-                "provider-option-", "Synthetic Photo", "GPT-6.2 Sol",
-            )).firstMatch
-            XCTAssertTrue(option.waitForAppearance(), app.debugDescription)
-            UITestConditions.scrollTo(option, in: node(app, "settings-provider-screen"))
-            option.tap()
-            tap(app, "provider-selection-confirm")
-            tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
-            // The provider route closes only after the approved model selection settles.
-            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                !app.buttons["inference-disclosure-allow"].exists && !app.buttons["provider-selection-confirm"].exists
-            }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, app.debugDescription)
-
-            // Transmission approval must leave original retention off. Only the separate
-            // Settings control and explicit disclosure may change its durable state.
-            let retention = try openPhotoPrivacy(app)
-            assertSwitch(retention, value: "0")
-            retention.tap()
-            let review = app.alerts["보낸 사진을 이 기기에 보관할까요?"]
-            XCTAssertTrue(review.waitForAppearance(), app.debugDescription)
-            review.buttons["취소"].tap()
-            assertSwitch(retention, value: "0")
-            retention.tap()
-            XCTAssertTrue(review.waitForAppearance(), app.debugDescription)
-            let allow = review.buttons["보관에 동의"]
-            XCTAssertTrue(allow.isHittable)
-            allow.tap()
-            assertSwitch(retention, value: "1")
-            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-            try openOverview(app)
-            try send(app, caption: firstCaption, inOrder: [.red, .blue])
-            openHistory(app)
-            NavigationPageActionUITestConditions.tap(app, id: "conversation-history-new", label: "새 대화")
-            try send(app, caption: secondCaption, inOrder: [.blue, .red])
-
-            // Termination releases the native route and destroys any in-memory draft or preview.
-            app.terminate()
-            app.launch()
-            try restore(app, caption: firstCaption, colors: [.red, .blue], excluding: secondCaption)
-            try restore(app, caption: secondCaption, colors: [.blue, .red], excluding: firstCaption)
-
-            openHistory(app)
-            let doomed = historyRow(app, caption: firstCaption)
-            XCTAssertTrue(doomed.waitForAppearance() && doomed.isHittable)
-            let deletedID = doomed.identifier
-            doomed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
-                .press(forDuration: 0.05, thenDragTo: doomed.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)))
-            XCTAssertTrue(node(app, "conversation-history-undo").waitForAppearance())
-            app.terminate()
-            app.launch()
-            try openOverview(app)
-            openHistory(app)
-            XCTAssertTrue(historyRow(app, caption: secondCaption).waitForAppearance())
-            XCTAssertFalse(node(app, deletedID).exists)
-            XCTAssertFalse(historyRow(app, caption: firstCaption).exists)
-            try restore(app, caption: secondCaption, colors: [.blue, .red], excluding: firstCaption)
-
-            _ = try openPhotoPrivacy(app)
-            assertSwitch(retention, value: "1")
-            retention.tap()
-            assertSwitch(retention, value: "0")
-            app.terminate()
-            app.launch()
-            try restore(app, caption: secondCaption, colors: [], excluding: firstCaption)
-        }
-
-        private func send(_ app: XCUIApplication, caption: String, inOrder colors: [Color]) throws {
+        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color]) throws {
             let input = node(app, "rag-conversation-input")
             XCTAssertTrue(input.waitForAppearance() && input.isHittable, app.debugDescription)
             tap(app, "사진 첨부")
             let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
             let grid = picker.images.matching(identifier: "PXGGridLayout-Info")
             XCTAssertTrue(grid.firstMatch.waitForAppearance())
-            XCTAssertEqual(grid.count, 2, "Use a disposable Photos library seeded with just the generated pair.")
             for color in colors {
                 let matches = grid.allElementsBoundByIndex.filter { color.matchesCenter(of: $0) }
-                XCTAssertEqual(matches.count, 1, "Exactly one admitted synthetic Photos asset is required.")
-                try XCTUnwrap(matches.first).tap()
+                try XCTUnwrap(
+                    matches.count == 1 ? matches.first : nil,
+                    "Expected one uniquely identifiable synthetic Photos asset for \(color).",
+                ).tap()
             }
             let add = picker.buttons["Add"]
             XCTAssertTrue(add.waitForAppearance() && add.isHittable, picker.debugDescription)
@@ -107,33 +28,17 @@ import XCTest
             XCTAssertTrue(node(app, "conversation-photo-tray").waitForAppearance())
             input.tap()
             input.typeText(caption)
+            XCTAssertEqual(input.value as? String, caption)
             tap(app, "rag-conversation-send")
-            XCTAssertTrue(app.staticTexts[caption].waitForAppearance())
-            XCTAssertTrue(app.staticTexts["Synthetic photo receipt"].waitForAppearance())
         }
 
-        private func restore(_ app: XCUIApplication, caption: String, colors: [Color], excluding foreign: String) throws {
-            if !node(app, "conversation-history-page").exists {
-                try openOverview(app)
-            }
-            openHistory(app)
-            let row = historyRow(app, caption: caption)
-            XCTAssertTrue(row.waitForAppearance() && row.isHittable, app.debugDescription)
-            row.tap()
-            XCTAssertTrue(app.staticTexts["Synthetic photo receipt"].waitForAppearance())
-            try SentPhotoObservation.verifyRestoredPhotos(in: app, caption: caption, colors: colors) {
-                UITestConditions.scrollTo($0, in: node(app, "rag-conversation-history"))
-            }
-            XCTAssertFalse(app.staticTexts[foreign].exists)
-        }
-
-        private func openModelSettings(_ app: XCUIApplication) throws {
+        func openModelSettings(_ app: XCUIApplication) throws {
             try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
             tap(app, "settings-open-provider")
             NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
         }
 
-        private func openPhotoPrivacy(_ app: XCUIApplication) throws -> XCUIElement {
+        func openPhotoPrivacy(_ app: XCUIApplication) throws -> XCUIElement {
             try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
             tap(app, "settings-open-privacy")
             NavigationUITestConditions.route(app, markers: ["settings-privacy-title"])
@@ -143,32 +48,18 @@ import XCTest
             return toggle
         }
 
-        private func assertSwitch(_ toggle: XCUIElement, value: String) {
+        func assertSwitch(_ toggle: XCUIElement, value: String) {
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 toggle.exists && toggle.isHittable && toggle.value as? String == value
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, toggle.debugDescription)
         }
 
-        private func openOverview(_ app: XCUIApplication) throws {
+        func openOverview(_ app: XCUIApplication) throws {
             try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title", "rag-conversation-input"])
         }
 
-        private func openHistory(_ app: XCUIApplication) {
-            if node(app, "conversation-history-page").exists {
-                return
-            }
-            tap(app, "conversation-composer-history")
-            NavigationUITestConditions.route(app, markers: ["conversation-history-page"])
-        }
-
-        private func historyRow(_ app: XCUIApplication, caption: String) -> XCUIElement {
-            app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH %@", "conversation-history-session-"))
-                .containing(.staticText, identifier: caption).firstMatch
-        }
-
-        private func tap(_ app: XCUIApplication, _ identifier: String, scroll: String? = nil) {
+        func tap(_ app: XCUIApplication, _ identifier: String, scroll: String? = nil) {
             let control = node(app, identifier)
             if let scroll {
                 FormUITestConditions.reveal(control, in: app, scroll: node(app, scroll))
@@ -177,13 +68,13 @@ import XCTest
             control.tap()
         }
 
-        private func node(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        func node(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
             UITestConditions.element(app, identifier)
         }
     }
 
     @MainActor
-    private enum SentPhotoObservation {
+    enum SentPhotoObservation {
         enum SyntheticPhotoColor: Int {
             case red = 0
             case blue = 2
@@ -202,24 +93,49 @@ import XCTest
             }
         }
 
+        /// Count rendered message rows, rather than the bubble, copy host, or AX text children.
+        /// Prior-owner projections have no current-message body identifier.
+        static func exactRows(in messages: XCUIElement, bodyID: String, text: String) -> [XCUIElement] {
+            let readingRow = NSPredicate(
+                format: "identifier BEGINSWITH %@ OR identifier IN %@",
+                "conversation-reading-row-", ["conversation-earlier-anchor", "conversation-reply-focus"],
+            )
+            let exactText = NSPredicate(format: "label == %@ OR value == %@", text, text)
+            return messages.children(matching: .any).matching(readingRow).allElementsBoundByIndex.filter { row in
+                row.descendants(matching: .any).matching(identifier: bodyID).allElementsBoundByIndex.contains { body in
+                    body.label == text || (body.value as? String) == text ||
+                        body.descendants(matching: .any).matching(exactText).firstMatch.exists
+                }
+            }
+        }
+
         /// The fixture supplies distinct center colors in pick order. Read the rendered pixels
         /// so reordered or substituted images fail even when the thumbnail count is correct.
         @MainActor
         static func verifyRestoredPhotos(
             in app: XCUIApplication,
+            messages: XCUIElement,
             caption: String,
             colors: [SyntheticPhotoColor],
             reveal: (XCUIElement) throws -> Void,
         ) throws {
-            let committedCaption = app.staticTexts.matching(identifier: caption)
-            XCTAssertTrue(committedCaption.firstMatch.waitForAppearance(), app.debugDescription)
-            XCTAssertEqual(committedCaption.count, 1, "The caption must appear once after relaunch.")
-            let thumbnails = app.buttons.matching(identifier: "conversation-sent-photo-open")
+            let captions = {
+                exactRows(in: messages, bodyID: "conversation-user-message", text: caption)
+            }
+            let committedCaption = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !captions().isEmpty
+            }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [committedCaption]), .completed, app.debugDescription)
+            XCTAssertEqual(captions().count, 1, "The caption must appear once after relaunch.")
+            let row = try XCTUnwrap(captions().first, "The current caption must own an exact transcript row.")
+            let thumbnails = row.buttons.matching(identifier: "conversation-sent-photo-open")
+            let allThumbnails = messages.buttons.matching(identifier: "conversation-sent-photo-open")
             let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 thumbnails.count == colors.count
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [loaded]), .completed, app.debugDescription)
             XCTAssertEqual(thumbnails.count, colors.count)
+            XCTAssertEqual(allThumbnails.count, colors.count, "Photos must belong only to the exact caption row.")
             for (index, color) in colors.enumerated() {
                 let thumbnail = thumbnails.element(boundBy: index)
                 try reveal(thumbnail)
