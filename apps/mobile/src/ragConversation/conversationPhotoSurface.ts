@@ -21,18 +21,7 @@ export function conversationPhotoSurface(
   };
   return {
     ...surface,
-    advanceSelection(
-      epoch: { selection: number },
-      previous: number,
-      next: number,
-    ) {
-      if (previous === next) return;
-      // The native owner retires before the session store publishes its next snapshot.
-      options.retireNativePhotoRoute?.();
-      epoch.selection++;
-    },
     clear(dispose = false) {
-      options.retireNativePhotoRoute?.();
       retireAcceptedPhotoPresentation(surface.directPhotoDrafts);
       surface.photoConsent.dispose();
       surface.photoDrafts.clear().catch(() => {});

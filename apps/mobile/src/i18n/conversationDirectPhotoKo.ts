@@ -1,16 +1,5 @@
 /** UI copy for the explicitly selected image route, distinct from OCR. */
 export const conversationDirectPhotoKo = {
-  'ragConversation.photo.localRetentionTitle': '보낸 사진을 이 기기에 보관',
-  'ragConversation.photo.localRetentionDisclosure':
-    '전송을 마친 사진은 원본 대신 전송용으로 변환한 사본만 이 기기에 보관하는 데 동의해요. 사본은 기기 백업에 포함되지 않으며, 해당 대화 메시지를 삭제하면 함께 삭제돼요.',
-  'ragConversation.photo.localRetentionAllow': '보관에 동의',
-  'ragConversation.photo.localRetentionCancel': '취소',
-  'ragConversation.photo.localRetentionRevoke': '사진 보관 동의 철회',
-  'ragConversation.photo.localRetentionRevoked': '사진 보관 동의를 철회했어요.',
-  'ragConversation.photo.localRetentionError':
-    '사진 보관 설정을 저장하지 못했어요.',
-  'ragConversation.photo.localRetentionUnavailable':
-    '기기의 잠금을 풀고 현재 대화 모델의 사진 전송 동의를 확인해 주세요.',
   'ragConversation.photo.openFullScreen': '첨부 사진 전체 화면으로 보기',
   'ragConversation.photo.closeFullScreen': '사진 닫기',
   'ragConversation.photo.imageDisclosure':
@@ -34,5 +23,5 @@ export const conversationDirectPhotoKo = {
   'ragConversation.photo.groupConsentOnly':
     '미리보기 순서대로 사진 {count}장만 보내요.',
   'ragConversation.photo.imageSettingsConsent':
-    '사진을 이미지로 보내는 경우, 선택한 사진 최대 세 장과 입력한 질문만 {recipient}의 {model}로 전송합니다. 다른 대화나 건강 기록을 자동으로 첨부하지 않습니다. 선택한 사진에 보이는 정보와 질문에 입력한 건강 정보는 전송됩니다. 사진 원본은 저장하지 않습니다. 입력한 질문과 사진에서 읽은 정보가 포함될 수 있는 답변, 사진 첨부 표시는 보호된 대화 기록에 저장하며, iOS 기기 백업에 포함될 수 있습니다. 모델 설정에서 다음 전송에 대한 동의를 철회할 수 있습니다. 저장된 질문과 답변은 대화에서 삭제할 수 있습니다.',
+    '사진을 이미지로 보내는 경우, 선택한 사진 최대 세 장과 입력한 질문만 {recipient}의 {model}로 전송합니다. 다른 대화나 건강 기록을 자동으로 첨부하지 않습니다. 선택한 사진에 보이는 정보와 질문에 입력한 건강 정보는 전송됩니다. 사진 보관함의 사진 원본은 저장하지 않습니다. 전송한 사진은 크기를 줄인 사본만 이 기기에 보관하며, 사진 사본은 iOS 기기 백업에 포함되지 않습니다. 입력한 질문과 사진에서 읽은 정보가 포함될 수 있는 답변, 사진 첨부 표시는 보호된 대화 기록에 저장하며, iOS 기기 백업에 포함될 수 있습니다. 모델 설정에서 다음 전송에 대한 동의를 철회할 수 있습니다. 저장된 질문과 답변, 사진 사본은 대화에서 삭제할 수 있습니다.',
 } as const;

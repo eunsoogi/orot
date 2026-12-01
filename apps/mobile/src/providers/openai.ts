@@ -3,13 +3,9 @@ import {
   mutateChatGPTConsentCredential,
 } from './chatGPTConsentIdentity';
 import {
-  bindNativePhotoStart,
-  bindNativePhotoTerminalEcho,
   isNativeEnvelope,
   isPacket,
   type NativeOpenAIProviderEvent,
-  type NativePhotoTerminalEndpoint,
-  type NativePhotoStartEndpoint,
 } from './openaiNativeEvent';
 import { NativeEventEmitter, NativeModules } from 'react-native';
 import {
@@ -24,6 +20,7 @@ import {
   listChatGPTPlanModels,
 } from '@orot/provider-openai';
 import type {
+  ChatGPTPlanDirectPhotoRequest,
   ChatGPTPlanModel,
   ChatGPTPlanModelDescriptor,
   ChatGPTPlanNativeBridge,
@@ -31,9 +28,10 @@ import type {
   ChatGPTPlanRequest,
   ChatGPTPlanPublicWebRequest,
 } from '@orot/provider-openai';
+
 const EVENT_NAME = 'OpenAIProviderEvent';
-interface NativeOpenAIProviderModule
-  extends NativePhotoTerminalEndpoint, NativePhotoStartEndpoint {
+
+interface NativeOpenAIProviderModule {
   addListener(eventName: string): void;
   removeListeners(count: number): void;
   listAccounts(): Promise<readonly unknown[]>;
@@ -46,6 +44,11 @@ interface NativeOpenAIProviderModule
   ): Promise<readonly ChatGPTPlanModelDescriptor[]>;
   startResponse(
     request: ChatGPTPlanRequest | ChatGPTPlanPublicWebRequest,
+    requestId: string,
+    issuedClientID: string,
+  ): void;
+  startPhotoResponse?(
+    request: ChatGPTPlanDirectPhotoRequest,
     requestId: string,
     issuedClientID: string,
   ): void;
@@ -63,6 +66,7 @@ interface NativeOpenAIProviderModule
 }
 
 export type OpenAISignOutResult = 'revoked' | 'localCredentialsCleared';
+
 const nativeModule = NativeModules.OpenAIProviderModule as
   NativeOpenAIProviderModule | undefined;
 const emitter = nativeModule
@@ -92,8 +96,7 @@ export const chatGPTPlanNativeBridge: ChatGPTPlanNativeBridge = {
           });
           return;
         }
-        // The transport envelope owns request identity, not the decoded body.
-        listener({ ...value.packet, requestId: value.requestId });
+        listener({ requestId: value.requestId, ...value.packet });
       },
     );
     return () => subscription.remove();
@@ -109,8 +112,18 @@ export const chatGPTPlanNativeBridge: ChatGPTPlanNativeBridge = {
     nativeModule.startResponse(request, requestId, issuedClientID);
   },
 
-  ...bindNativePhotoStart(nativeModule),
-  ...bindNativePhotoTerminalEcho(nativeModule),
+  ...(nativeModule?.startPhotoResponse
+    ? {
+        async startPhotoResponse(
+          requestId: string,
+          issuedClientID: string,
+          request: ChatGPTPlanDirectPhotoRequest,
+        ) {
+          nativeModule.startPhotoResponse!(request, requestId, issuedClientID);
+        },
+      }
+    : {}),
+
   ...(nativeModule?.startSteerableResponse && nativeModule.steerResponse
     ? {
         async startSteerableResponse(

@@ -8,14 +8,13 @@ import { HostedConversationJumpToLatest } from './HostedConversationJumpToLatest
 import { useFloatingComposerInset } from './FloatingComposerSurface';
 import { useConversationLatestPlacement } from './useConversationLatestPlacement';
 import { useSeparatedConversationActivity } from './ConversationWorkspaceContext';
-import { useOwnedColdPhotoTranscript } from './ownedColdPhotoDisplay';
+import { projectTranscript } from './conversationBubblePaint';
 import { useRef, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { styles } from './ConversationScreen.styles';
 import { ConversationTranscriptMessages } from './ConversationTranscriptMessages';
 import { ConversationHistoryStatus } from './ConversationHistoryStatus';
 import { useReplyScroll } from './useReplyScroll';
-import { useConversationScrollGeometry } from './useConversationScrollGeometry';
 import { useConversationHistoryPresentation } from './conversationHistoryActivity';
 import { useTranscriptEdgeScroll } from './useConversationOwnedEdgeScroll';
 export function ConversationHistory(
@@ -64,7 +63,12 @@ export function ConversationHistory(
   const userScrolling = useRef(false);
   const viewportHeight = useRef(0);
   const messageEnd = useRef<number | null>(null);
-  const { scrollGeometry, expectedOffset } = useConversationScrollGeometry();
+  const scrollGeometry = useRef<{
+    height: number;
+    contentHeight: number;
+    offset: number;
+  } | null>(null);
+  const expectedOffset = useRef<number | null>(null);
   const jumpControl = useConversationJumpToLatest({
     sessionId,
     replyFocusGeneration: replyFocus?.generation,
@@ -109,11 +113,7 @@ export function ConversationHistory(
     expectedOffset,
     geometry: scrollGeometry,
   });
-  const transcript = useOwnedColdPhotoTranscript(
-    visibleMessages,
-    separatedActivity,
-    sessionId,
-  );
+  const transcript = projectTranscript(visibleMessages, separatedActivity);
   const window = useConversationTranscriptWindow({
     hasMore: historyHasMore,
     loading: historyLoading,

@@ -55,7 +55,7 @@ export function ConversationTranscriptMessages({
   readonly onLayout: ComponentProps<typeof ReplyMessageContainer>['onLayout'];
   readonly messageProps: Omit<
     ComponentProps<typeof ConversationMessage>,
-    'message' | 'copyScope' | 'verifiedA2UI' | 'coldPhotoSessionId'
+    'message' | 'copyScope' | 'verifiedA2UI'
   > & { readonly copyingAllowed?: boolean };
 }) {
   // One shared clock refreshes every visible row as messages cross 24 hours.
@@ -141,7 +141,6 @@ export function ConversationTranscriptMessages({
         }
         beforeAnswer={bubbleRows(before)}
         {...renderMessage}
-        coldPhotoSessionId={sessionId}
         verifiedA2UI={
           message.archivedA2UIPresentation
             ? {

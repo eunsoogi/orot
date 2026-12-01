@@ -3,7 +3,7 @@ import {
   type ChatGPTPlanNativeBridge,
   type ChatGPTPlanNativeEvent,
 } from '@orot/provider-openai';
-import { useSyncExternalStore } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { runMigrations } from '@orot/storage';
 import { createOrdinaryConversationMemoryEnrollmentStore } from '../../storage/ordinaryConversationMemoryEnrollment';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
@@ -13,32 +13,46 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ConversationSteeringComposer } from '../ConversationSteeringComposer';
 import { createConversationSessions } from '../conversationSessions';
+import type { StoreDirectPhoto } from '../conversationStoredPhotos';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { directPhotoComposerFixtureSurface } from './DirectPhotoComposerFixtureSurface';
-import type { DirectPhotoComposerFixtureOptions } from './directPhotoComposerFixtureOptions';
 export const onSendText = jest.fn();
 export const onPickOCR = jest.fn();
 const date = '2026-10-05T00:00:00.000Z';
 export async function directPhotoComposerFixture({
-  databasePath = ':memory:',
-  retainAuthoredCaption = false,
   supported = true,
-  externalBridge,
   hold = false,
   granted = true,
   holdGrant = false,
   withWorkspace = false,
   beforeWrite,
+  storeDirectPhoto,
   isEntryCurrent = () => true,
   ownsDraftRoute,
   enableOrdinaryMemory = false,
   seed,
   entryChoices,
   photoAnswer = '합성 이미지 설명',
-}: DirectPhotoComposerFixtureOptions = {}) {
-  const f = openSqliteTestDatabase(databasePath);
+}: {
+  supported?: boolean;
+  hold?: boolean;
+  granted?: boolean;
+  holdGrant?: boolean;
+  withWorkspace?: boolean;
+  beforeWrite?: () => Promise<void>;
+  storeDirectPhoto?: StoreDirectPhoto;
+  isEntryCurrent?: () => boolean;
+  ownsDraftRoute?: () => boolean;
+  enableOrdinaryMemory?: boolean;
+  seed?: (
+    storage: ReturnType<typeof createConversationArtifactStorage>,
+  ) => Promise<void>;
+  entryChoices?: ReactNode;
+  photoAnswer?: string;
+} = {}) {
+  const f = openSqliteTestDatabase(':memory:');
   await runMigrations(f.database);
   const storage = createConversationArtifactStorage(f.database);
   await storage.createSession('selected', await storage.currentGeneration());
@@ -61,7 +75,8 @@ export async function directPhotoComposerFixture({
       : undefined,
   );
   const memorySave = jest.fn(saveOrdinaryConversationMemoryNote);
-  // Each store has its own local IDs; recreate the retention registry for each owner.
+  const strict = jest.fn();
+  // Each store has its own local IDs; never share a retention registry between owners.
   const createOptions = (): NonNullable<
     Parameters<typeof createConversationSessions>[0]
   > => ({
@@ -75,11 +90,12 @@ export async function directPhotoComposerFixture({
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
       async () => storage,
     ),
-    restoreSession: jest.fn(),
-    restoreSessionPage: jest.fn(),
+    restoreSession: strict,
+    restoreSessionPage: strict,
+    storeDirectPhoto,
     async writeDirectPhotoReply(...args) {
       await beforeWrite?.();
-      return storage.writeDirectPhotoReply(...args);
+      await storage.writeDirectPhotoReply(...args);
     },
     retention: createConversationSessionRetention({
       openStorage: async () => storage,
@@ -104,11 +120,9 @@ export async function directPhotoComposerFixture({
     listener?.({ requestId, type: 'text_delta', text: photoAnswer });
     listener?.({ requestId, type: 'completed', text: photoAnswer });
   };
-  const start = jest.fn<ReturnType<Start>, Parameters<Start>>(
-    async requestId => {
-      if (!hold) publishReply(requestId);
-    },
-  );
+  const start = jest.fn(async (...[requestId]: Parameters<Start>) => {
+    if (!hold) publishReply(requestId);
+  });
   const ordinary = jest.fn(async () => {});
   const cancel = jest.fn();
   const bridge: ChatGPTPlanNativeBridge = {
@@ -126,12 +140,13 @@ export async function directPhotoComposerFixture({
   const modelId = 'gpt-6.2-sol';
   const provider = createChatGPTPlanProvider({
     issuedClientID: 'synthetic-owner',
-    bridge: externalBridge ?? bridge,
+    bridge,
     model: {
       slug: modelId,
       displayName: 'Synthetic image model',
       supportsDirectPhoto: supported,
     },
+    requestIDFactory: () => 'image-request',
   });
   jest.mocked(ports.pick).mockResolvedValue(syntheticDirectJPEG);
   jest.mocked(ports.authorization).mockResolvedValue({
@@ -165,7 +180,6 @@ export async function directPhotoComposerFixture({
       });
     return granted && current
       ? {
-          retainAuthoredCaption,
           current: () => current,
           subscribe(callback) {
             invalidateGrant = callback;
@@ -207,12 +221,10 @@ export async function directPhotoComposerFixture({
       isEntryCurrent,
     });
   }
-  const renderView = () => <CurrentView />;
   return {
     store,
     createOptions,
     storage,
-    database: f.database,
     optedIn: permission?.enabled === true,
     memoryCapture,
     memorySave,
@@ -221,14 +233,13 @@ export async function directPhotoComposerFixture({
       f.close();
     },
     session,
-    view: renderView(),
-    renderView,
+    view: <CurrentView />,
+    renderView: () => <CurrentView />,
     start,
     ordinary,
     cancel,
     release: () => releaseGrant(),
-    requestId: () => start.mock.lastCall?.[0],
-    completePhoto: (id = start.mock.lastCall?.[0] ?? '') => publishReply(id),
+    completePhoto: () => publishReply('image-request'),
     retire() {
       current = false;
       invalidate?.();

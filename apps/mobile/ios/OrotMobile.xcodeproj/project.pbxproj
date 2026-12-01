@@ -141,7 +141,6 @@
 		5DE544E9C786430A8CEAE33C /* ConsentFingerprintModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2EB315EC5D5450DABCC07D7 /* ConsentFingerprintModule.swift */; };
 		62B55178E945C9013C85D72E /* SpeechAssetPreparationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914B0D6C4BAF34135398323A /* SpeechAssetPreparationTests.swift */; };
 		6446256C8E7F4183D9B8A8BD /* RootNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84693FBFA3DCFD8F3B9CA92B /* RootNavigationUITests.swift */; };
-		A6E2F5771C6E4D6B987A9BD4 /* ConversationPhotoRouteOwnershipUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E2F5771C6E4D6B987A9BD5 /* ConversationPhotoRouteOwnershipUITests.swift */; };
 		C51F1E2476A74D00882BCFE1 /* ContextualConversationKeyboardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C51F1E2476A74D00882BCFE2 /* ContextualConversationKeyboardUITests.swift */; };
 		17B4A2C9F3E04EDAB3FEA001 /* ProductionRagConversationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17B4A2C9F3E04EDAB3FEA002 /* ProductionRagConversationUITests.swift */; };
 		A27415DB31F6D1B47C931A01 /* RecordsHubUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27415DB31F6D1B47C931A02 /* RecordsHubUITests.swift */; };
@@ -155,8 +154,6 @@
 		6E086CE21AE9090BE1F11E1E /* FeatureEntryDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9203C47FAC102CD55F8FFED /* FeatureEntryDuoUITests.swift */; };
 		64739A39D7801CDD922F60E3 /* BackupPersistenceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9840C21D343A6892D0D28121 /* BackupPersistenceUITests.swift */; };
 		6DDA81C6B5654D44AFA384EF /* ConversationHistoryUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B3B1D586B849E5B681F225 /* ConversationHistoryUITestConditions.swift */; };
-		E80FAE6C76A74169ABF07B20 /* ConversationSentPhotoRetentionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80FAE6C76A74169ABF07B21 /* ConversationSentPhotoRetentionUITests.swift */; };
-		E80FAE6C76A74169ABF07B22 /* ConversationStockPhotoTranscriptUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80FAE6C76A74169ABF07B23 /* ConversationStockPhotoTranscriptUITests.swift */; };
 		71F4B91A31F8D6A5CB4E978F /* AutomaticSpeechPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE5FD532A41BF53E5123ED4 /* AutomaticSpeechPersistenceTests.swift */; };
 		72C4A8BB5C60CF299F9638F2 /* CalendarSelectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1C7510E3C109036CBC94DA /* CalendarSelectionUITests.swift */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
@@ -244,8 +241,8 @@
 		A37000000000000000000005 /* MedicalDocumentImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000005 /* MedicalDocumentImportTests.swift */; };
 		A37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift */; };
 		A37000000000000000000009 /* ConversationPhotoNormalizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */; };
-		9F74D6B0C49642EDAC852641 /* OpenAIProviderPhotoTerminalDeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F74D6B0C49642EDAC852640 /* OpenAIProviderPhotoTerminalDeliveryTests.swift */; };
 		80FB7B5097A24412B9D2FD96 /* MedicalDocumentFileOperations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BE8A107CE0469394AD138F /* MedicalDocumentFileOperations.swift */; };
+		BF1084F7054D4F58918679F8 /* ConversationStoredPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = C73CA1397C5846E9AB9B09DB /* ConversationStoredPhotoModule.swift */; };
 		4748CE943A5E4A257BB0CF7B /* MedicalDocumentThumbnailFileHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BCB6639F37CFE91D77DB800 /* MedicalDocumentThumbnailFileHold.swift */; };
 		577C44F21626FCD67D141177 /* MedicalDocumentThumbnailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5ADD6277AE9939D5E96FD4 /* MedicalDocumentThumbnailView.swift */; };
 		73D87A1949990E28AF01ABDA /* MedicalDocumentThumbnailViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = D25CEC097F0282E11478E0E4 /* MedicalDocumentThumbnailViewManager.m */; };
@@ -256,6 +253,7 @@
 		A9C7D2E48F5B4178BA2C0003 /* MedicalDocumentOriginalPhotoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C7D2E48F5B4178BA2C0002 /* MedicalDocumentOriginalPhotoTests.swift */; };
 		4B5890F6C08D4E85AB0CA6C2 /* MedicalDocumentImportJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3AB3D75A20472F9E2F315A /* MedicalDocumentImportJourneyUITests.swift */; };
 		A87EAF0329384AAAB987CA11 /* MedicalDocumentPhotoJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */; };
+		E80FAE6C76A74169ABF07B24 /* ConversationSentPhotoRestoreUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */; };
 		A87EAF0329384AAAB987CC11 /* NavigationBottomGapUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */; };
 		A87EAF0329384AAAB987CB11 /* MedicalDocumentPhotoSelectionUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */; };
 		4B5890F6C08D4E85AB0CA6C3 /* MedicalDocumentPickerRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */; };
@@ -280,36 +278,6 @@
 		A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000002 /* AppleFoundationModelsModule.m */; };
 		A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000001 /* ConversationExecutionModule.swift */; };
 		8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */; };
-		9CB6B67FAE0E4833AB2EF07C /* ConversationPhotoRouteOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB6B67FAE0E4833AB2EF07E /* ConversationPhotoRouteOwner.swift */; };
-		9CB6B67FAE0E4833AB2EF07D /* ConversationPhotoRouteMountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB6B67FAE0E4833AB2EF07F /* ConversationPhotoRouteMountView.swift */; };
-		4D7C10A0000000000000C001 /* OpenAIProviderPhotoTerminal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D7C10A0000000000000C002 /* OpenAIProviderPhotoTerminal.swift */; };
-		AC24F0BD1190173A79F2C4EF /* ConversationPhotoDeviceSeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ED045DB4A92EF91EF8B5936 /* ConversationPhotoDeviceSeal.swift */; };
-		E13F9358580F610D642AC4CC /* ConversationPhotoMountedReviewOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDBFCAE6F5D6B53030E172CD /* ConversationPhotoMountedReviewOwner.swift */; };
-		7600B9BF2D758B30CFBA7304 /* ConversationPhotoSettingsDeviceMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF6A8A00B299D316C60DE26 /* ConversationPhotoSettingsDeviceMetadata.swift */; };
-		DDFAAEBF406179E1A639520F /* ConversationPhotoSettingsEnrollmentIssuer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5149D187B1CACE68B3C1280F /* ConversationPhotoSettingsEnrollmentIssuer.swift */; };
-		B202B91AE4135F68BCB1A3E4 /* OwnedSentPhotoAcknowledgment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470A288CC259C5539BC89C01 /* OwnedSentPhotoAcknowledgment.swift */; };
-		F8927448735BBE3BDBC127DF /* OwnedSentPhotoEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 621A5AC6B29897D8824D79B6 /* OwnedSentPhotoEnvelope.swift */; };
-		131D0CCD41F586B70FA9AC4E /* OwnedSentPhotoFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */; };
-		EBC8DFD89EB5F84533B78B87 /* OwnedSentPhotoGroupComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */; };
-		E182EFAB8251910A65183514 /* OwnedSentPhotoColdRead.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B0982D74819F873F09E5096 /* OwnedSentPhotoColdRead.swift */; };
-		10A9E64D5EF04A62B0B8F8EC /* OwnedColdPhotoDisplayModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 3DEBB3E408AF482186BC6488 /* OwnedColdPhotoDisplayModule.m */; };
-		0CA3B6BFDCE74D3B9FF93110 /* OwnedColdPhotoDisplayModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBE09BF4376346A198388AFA /* OwnedColdPhotoDisplayModule.swift */; };
-		16D7E26E80134C998D39B3C8 /* CanonicalOwnedSentPhotoConnection.mm in Sources */ = {isa = PBXBuildFile; fileRef = C680DA4819C642CFAF589066 /* CanonicalOwnedSentPhotoConnection.mm */; };
-		043C9D62289949F6A717A446 /* OwnedSentPhotoGroupDatabase.mm in Sources */ = {isa = PBXBuildFile; fileRef = F4E39DE82DD54222829C0D26 /* OwnedSentPhotoGroupDatabase.mm */; };
-		44BBB6994703407797A740D0 /* OwnedSentPhotoPrimaryDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */; };
-		F751827D665A49D0929C1912 /* OwnedSentPhotoCanonicalComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */; };
-		9C0E55EEFCB14B2FB83D3DF4 /* OwnedSentPhotoBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */; };
-		842EC4E3502B4ED6B8AA3B40 /* OwnedColdPhotoStockBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B1429C9D6ED46CD88610B9B /* OwnedColdPhotoStockBridge.swift */; };
-		7FE323DE7D0E49B79398CA10 /* OwnedSentPhotoStockRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ADD749692394755A3146AA7 /* OwnedSentPhotoStockRuntime.swift */; };
-		50C9D90CBB86498491125B4D /* OwnedPhotoStockGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A4734DB7AFF49AFBBB42AE7 /* OwnedPhotoStockGate.swift */; };
-		34006291A7DE49BCB666DC74 /* OwnedPhotoSettingsAnchor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B692E856D40463690A45DB8 /* OwnedPhotoSettingsAnchor.swift */; };
-		4EF2286B6AF245F19CDBF60D /* OwnedColdPhotoDisplayGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */; };
-		DA1BAC64EC0C4DB091225DD4 /* OwnedSentPhotoCanonicalOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */; };
-		56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */; };
-		E4D8D3A3A03D8C2C3C461FAF /* OwnedSentPhotoPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */; };
-		1150C8197357FAF0D6F593BA /* OwnedSentPhotoProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */; };
-		AB438E9B127D7481CB3FC2D1 /* OwnedSentPhotoWorkerLease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487CBC808F97A20F1E18AF5B /* OwnedSentPhotoWorkerLease.swift */; };
-		08E22E6EA6429FFC7118F033 /* OwnedSentPhotoWriteReservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5746AA07356440DCE72D5A84 /* OwnedSentPhotoWriteReservation.swift */; };
 		A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000006 /* RecordsSnapshotSurface.swift */; };
 		A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000002 /* RecordsSnapshotShield.swift */; };
 		A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000003 /* ConversationContinuedProcessing.swift */; };
@@ -684,8 +652,6 @@
 		5685BC3FF0207DC9692FAE7A /* TestOperationBrokerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TestOperationBrokerTests.swift; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-OrotMobile.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OrotMobile.release.xcconfig"; path = "Target Support Files/Pods-OrotMobile/Pods-OrotMobile.release.xcconfig"; sourceTree = "<group>"; };
 		57B3B1D586B849E5B681F225 /* ConversationHistoryUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationHistoryUITestConditions.swift; sourceTree = "<group>"; };
-		E80FAE6C76A74169ABF07B21 /* ConversationSentPhotoRetentionUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSentPhotoRetentionUITests.swift; sourceTree = "<group>"; };
-		E80FAE6C76A74169ABF07B23 /* ConversationStockPhotoTranscriptUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationStockPhotoTranscriptUITests.swift; sourceTree = "<group>"; };
 		5BE5AD9322100E94F95D8B77 /* ProviderIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderIntegrationTests.swift; sourceTree = "<group>"; };
 		69AD0E21B2F7450387C628D6 /* StandardAdapterIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StandardAdapterIntegrationTests.swift; sourceTree = "<group>"; };
 		5C2079E18C7329B3C721FA69 /* AiFeatureNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AiFeatureNavigationUITests.swift; sourceTree = "<group>"; };
@@ -705,7 +671,6 @@
 		A59528AB17894BC1AB6CA085 /* RecordingExportPresentationFixture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingExportPresentationFixture.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = OrotMobile/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		84693FBFA3DCFD8F3B9CA92B /* RootNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RootNavigationUITests.swift; sourceTree = "<group>"; };
-		A6E2F5771C6E4D6B987A9BD5 /* ConversationPhotoRouteOwnershipUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationPhotoRouteOwnershipUITests.swift; sourceTree = "<group>"; };
 		C51F1E2476A74D00882BCFE2 /* ContextualConversationKeyboardUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContextualConversationKeyboardUITests.swift; sourceTree = "<group>"; };
 		17B4A2C9F3E04EDAB3FEA002 /* ProductionRagConversationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProductionRagConversationUITests.swift; sourceTree = "<group>"; };
 		A27415DB31F6D1B47C931A02 /* RecordsHubUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordsHubUITests.swift; sourceTree = "<group>"; };
@@ -815,8 +780,8 @@
 		B37000000000000000000005 /* MedicalDocumentImportTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentImportTests.swift; sourceTree = "<group>"; };
 		B37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPhotoPickerCompletionTests.swift; sourceTree = "<group>"; };
 		B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationPhotoNormalizerTests.swift; sourceTree = "<group>"; };
-		9F74D6B0C49642EDAC852640 /* OpenAIProviderPhotoTerminalDeliveryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpenAIProviderPhotoTerminalDeliveryTests.swift; sourceTree = "<group>"; };
 		16BE8A107CE0469394AD138F /* MedicalDocumentFileOperations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileOperations.swift; path = OrotMobile/MedicalDocumentFileOperations.swift; sourceTree = "<group>"; };
+		C73CA1397C5846E9AB9B09DB /* ConversationStoredPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationStoredPhotoModule.swift; path = OrotMobile/ConversationStoredPhotoModule.swift; sourceTree = "<group>"; };
 		1BCB6639F37CFE91D77DB800 /* MedicalDocumentThumbnailFileHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentThumbnailFileHold.swift; path = OrotMobile/MedicalDocumentThumbnailFileHold.swift; sourceTree = "<group>"; };
 		5A5ADD6277AE9939D5E96FD4 /* MedicalDocumentThumbnailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentThumbnailView.swift; path = OrotMobile/MedicalDocumentThumbnailView.swift; sourceTree = "<group>"; };
 		D25CEC097F0282E11478E0E4 /* MedicalDocumentThumbnailViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MedicalDocumentThumbnailViewManager.m; path = OrotMobile/MedicalDocumentThumbnailViewManager.m; sourceTree = "<group>"; };
@@ -827,6 +792,7 @@
 		A9C7D2E48F5B4178BA2C0002 /* MedicalDocumentOriginalPhotoTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentOriginalPhotoTests.swift; sourceTree = "<group>"; };
 		9C3AB3D75A20472F9E2F315A /* MedicalDocumentImportJourneyUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentImportJourneyUITests.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPhotoJourneyUITests.swift; sourceTree = "<group>"; };
+		E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSentPhotoRestoreUITests.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationBottomGapUITestConditions.swift; sourceTree = "<group>"; };
 		A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPhotoSelectionUITestConditions.swift; sourceTree = "<group>"; };
 		9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentPickerRecoveryUITests.swift; sourceTree = "<group>"; };
@@ -844,36 +810,6 @@
 		B62F00000000000000000002 /* AppleFoundationModelsModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = AppleFoundationModelsModule.m; path = OrotMobile/AppleFoundationModelsModule.m; sourceTree = "<group>"; };
 		B7F000000000000000000001 /* ConversationExecutionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationExecutionModule.swift; path = OrotMobile/ConversationExecutionModule.swift; sourceTree = "<group>"; };
 		174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationNativeSceneOwnership.swift; path = OrotMobile/ConversationNativeSceneOwnership.swift; sourceTree = "<group>"; };
-		9CB6B67FAE0E4833AB2EF07E /* ConversationPhotoRouteOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoRouteOwner.swift; path = OrotMobile/ConversationPhotoRouteOwner.swift; sourceTree = "<group>"; };
-		9CB6B67FAE0E4833AB2EF07F /* ConversationPhotoRouteMountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoRouteMountView.swift; path = OrotMobile/ConversationPhotoRouteMountView.swift; sourceTree = "<group>"; };
-		4D7C10A0000000000000C002 /* OpenAIProviderPhotoTerminal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderPhotoTerminal.swift; path = OrotMobile/OpenAIProviderPhotoTerminal.swift; sourceTree = "<group>"; };
-		0ED045DB4A92EF91EF8B5936 /* ConversationPhotoDeviceSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoDeviceSeal.swift; path = OrotMobile/ConversationPhotoDeviceSeal.swift; sourceTree = "<group>"; };
-		CDBFCAE6F5D6B53030E172CD /* ConversationPhotoMountedReviewOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoMountedReviewOwner.swift; path = OrotMobile/ConversationPhotoMountedReviewOwner.swift; sourceTree = "<group>"; };
-		FCF6A8A00B299D316C60DE26 /* ConversationPhotoSettingsDeviceMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoSettingsDeviceMetadata.swift; path = OrotMobile/ConversationPhotoSettingsDeviceMetadata.swift; sourceTree = "<group>"; };
-		5149D187B1CACE68B3C1280F /* ConversationPhotoSettingsEnrollmentIssuer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoSettingsEnrollmentIssuer.swift; path = OrotMobile/ConversationPhotoSettingsEnrollmentIssuer.swift; sourceTree = "<group>"; };
-		470A288CC259C5539BC89C01 /* OwnedSentPhotoAcknowledgment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoAcknowledgment.swift; path = OrotMobile/OwnedSentPhotoAcknowledgment.swift; sourceTree = "<group>"; };
-		621A5AC6B29897D8824D79B6 /* OwnedSentPhotoEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoEnvelope.swift; path = OrotMobile/OwnedSentPhotoEnvelope.swift; sourceTree = "<group>"; };
-		9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoFiles.swift; path = OrotMobile/OwnedSentPhotoFiles.swift; sourceTree = "<group>"; };
-		3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoGroupComposition.swift; path = OrotMobile/OwnedSentPhotoGroupComposition.swift; sourceTree = "<group>"; };
-		0B0982D74819F873F09E5096 /* OwnedSentPhotoColdRead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoColdRead.swift; path = OrotMobile/OwnedSentPhotoColdRead.swift; sourceTree = "<group>"; };
-		3DEBB3E408AF482186BC6488 /* OwnedColdPhotoDisplayModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OwnedColdPhotoDisplayModule.m; path = OrotMobile/OwnedColdPhotoDisplayModule.m; sourceTree = "<group>"; };
-		EBE09BF4376346A198388AFA /* OwnedColdPhotoDisplayModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedColdPhotoDisplayModule.swift; path = OrotMobile/OwnedColdPhotoDisplayModule.swift; sourceTree = "<group>"; };
-		C680DA4819C642CFAF589066 /* CanonicalOwnedSentPhotoConnection.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = CanonicalOwnedSentPhotoConnection.mm; path = OrotMobile/CanonicalOwnedSentPhotoConnection.mm; sourceTree = "<group>"; };
-		F4E39DE82DD54222829C0D26 /* OwnedSentPhotoGroupDatabase.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = OwnedSentPhotoGroupDatabase.mm; path = OrotMobile/OwnedSentPhotoGroupDatabase.mm; sourceTree = "<group>"; };
-		B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoPrimaryDatabase.swift; path = OrotMobile/OwnedSentPhotoPrimaryDatabase.swift; sourceTree = "<group>"; };
-		99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoCanonicalComposition.swift; path = OrotMobile/OwnedSentPhotoCanonicalComposition.swift; sourceTree = "<group>"; };
-		E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoBootstrap.swift; path = OrotMobile/OwnedSentPhotoBootstrap.swift; sourceTree = "<group>"; };
-		8B1429C9D6ED46CD88610B9B /* OwnedColdPhotoStockBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedColdPhotoStockBridge.swift; path = OrotMobile/OwnedColdPhotoStockBridge.swift; sourceTree = "<group>"; };
-		5ADD749692394755A3146AA7 /* OwnedSentPhotoStockRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoStockRuntime.swift; path = OrotMobile/OwnedSentPhotoStockRuntime.swift; sourceTree = "<group>"; };
-		5A4734DB7AFF49AFBBB42AE7 /* OwnedPhotoStockGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedPhotoStockGate.swift; path = OrotMobile/OwnedPhotoStockGate.swift; sourceTree = "<group>"; };
-		0B692E856D40463690A45DB8 /* OwnedPhotoSettingsAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedPhotoSettingsAnchor.swift; path = OrotMobile/OwnedPhotoSettingsAnchor.swift; sourceTree = "<group>"; };
-		D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedColdPhotoDisplayGate.swift; path = OrotMobile/OwnedColdPhotoDisplayGate.swift; sourceTree = "<group>"; };
-		E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoCanonicalOwner.swift; path = OrotMobile/OwnedSentPhotoCanonicalOwner.swift; sourceTree = "<group>"; };
-		79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoGroupWriter.swift; path = OrotMobile/OwnedSentPhotoGroupWriter.swift; sourceTree = "<group>"; };
-		266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoPayload.swift; path = OrotMobile/OwnedSentPhotoPayload.swift; sourceTree = "<group>"; };
-		FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoProtection.swift; path = OrotMobile/OwnedSentPhotoProtection.swift; sourceTree = "<group>"; };
-		487CBC808F97A20F1E18AF5B /* OwnedSentPhotoWorkerLease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoWorkerLease.swift; path = OrotMobile/OwnedSentPhotoWorkerLease.swift; sourceTree = "<group>"; };
-		5746AA07356440DCE72D5A84 /* OwnedSentPhotoWriteReservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OwnedSentPhotoWriteReservation.swift; path = OrotMobile/OwnedSentPhotoWriteReservation.swift; sourceTree = "<group>"; };
 		A19740000000000000000006 /* RecordsSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotSurface.swift; path = OrotMobile/RecordsSnapshotSurface.swift; sourceTree = "<group>"; };
 		A19740000000000000000002 /* RecordsSnapshotShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotShield.swift; path = OrotMobile/RecordsSnapshotShield.swift; sourceTree = "<group>"; };
 		B7F000000000000000000003 /* ConversationContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationContinuedProcessing.swift; path = OrotMobile/ConversationContinuedProcessing.swift; sourceTree = "<group>"; };
@@ -1141,36 +1077,6 @@
 				B62F00000000000000000002 /* AppleFoundationModelsModule.m */,
 				B7F000000000000000000001 /* ConversationExecutionModule.swift */,
 				174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */,
-				9CB6B67FAE0E4833AB2EF07E /* ConversationPhotoRouteOwner.swift */,
-				9CB6B67FAE0E4833AB2EF07F /* ConversationPhotoRouteMountView.swift */,
-				4D7C10A0000000000000C002 /* OpenAIProviderPhotoTerminal.swift */,
-				0ED045DB4A92EF91EF8B5936 /* ConversationPhotoDeviceSeal.swift */,
-				CDBFCAE6F5D6B53030E172CD /* ConversationPhotoMountedReviewOwner.swift */,
-				FCF6A8A00B299D316C60DE26 /* ConversationPhotoSettingsDeviceMetadata.swift */,
-				5149D187B1CACE68B3C1280F /* ConversationPhotoSettingsEnrollmentIssuer.swift */,
-				470A288CC259C5539BC89C01 /* OwnedSentPhotoAcknowledgment.swift */,
-				621A5AC6B29897D8824D79B6 /* OwnedSentPhotoEnvelope.swift */,
-				9D90F2B55AA74D7C8B1BC10E /* OwnedSentPhotoFiles.swift */,
-				3028CC813A3BE9EA2391ADE7 /* OwnedSentPhotoGroupComposition.swift */,
-				0B0982D74819F873F09E5096 /* OwnedSentPhotoColdRead.swift */,
-				3DEBB3E408AF482186BC6488 /* OwnedColdPhotoDisplayModule.m */,
-				EBE09BF4376346A198388AFA /* OwnedColdPhotoDisplayModule.swift */,
-				C680DA4819C642CFAF589066 /* CanonicalOwnedSentPhotoConnection.mm */,
-				F4E39DE82DD54222829C0D26 /* OwnedSentPhotoGroupDatabase.mm */,
-				B325A7A369DD479CA82F30B5 /* OwnedSentPhotoPrimaryDatabase.swift */,
-				99172E01E9124285B96B661B /* OwnedSentPhotoCanonicalComposition.swift */,
-				E2062E36DAED48C381A5385B /* OwnedSentPhotoBootstrap.swift */,
-				8B1429C9D6ED46CD88610B9B /* OwnedColdPhotoStockBridge.swift */,
-				5ADD749692394755A3146AA7 /* OwnedSentPhotoStockRuntime.swift */,
-				5A4734DB7AFF49AFBBB42AE7 /* OwnedPhotoStockGate.swift */,
-				0B692E856D40463690A45DB8 /* OwnedPhotoSettingsAnchor.swift */,
-				D35D937F42064EFF8B5D5FDB /* OwnedColdPhotoDisplayGate.swift */,
-				E1FABA74E55E435DBB7D9731 /* OwnedSentPhotoCanonicalOwner.swift */,
-				79D66B1F6DFCD5FC92F42F80 /* OwnedSentPhotoGroupWriter.swift */,
-				266555FB4C4CDD90EA1B531E /* OwnedSentPhotoPayload.swift */,
-				FC3041EA7ABB8E4FCE5CC18F /* OwnedSentPhotoProtection.swift */,
-				487CBC808F97A20F1E18AF5B /* OwnedSentPhotoWorkerLease.swift */,
-				5746AA07356440DCE72D5A84 /* OwnedSentPhotoWriteReservation.swift */,
 				A19740000000000000000006 /* RecordsSnapshotSurface.swift */,
 				A19740000000000000000002 /* RecordsSnapshotShield.swift */,
 				B7F000000000000000000003 /* ConversationContinuedProcessing.swift */,
@@ -1271,6 +1177,7 @@
 				B37000000000000000000003 /* MedicalDocumentImportModule.swift */,
 				B37000000000000000000004 /* MedicalDocumentImportModule.m */,
 				16BE8A107CE0469394AD138F /* MedicalDocumentFileOperations.swift */,
+				C73CA1397C5846E9AB9B09DB /* ConversationStoredPhotoModule.swift */,
 				1BCB6639F37CFE91D77DB800 /* MedicalDocumentThumbnailFileHold.swift */,
 				5A5ADD6277AE9939D5E96FD4 /* MedicalDocumentThumbnailView.swift */,
 				D25CEC097F0282E11478E0E4 /* MedicalDocumentThumbnailViewManager.m */,
@@ -1500,7 +1407,6 @@
 				B37000000000000000000005 /* MedicalDocumentImportTests.swift */,
 				B37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift */,
 				B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */,
-				9F74D6B0C49642EDAC852640 /* OpenAIProviderPhotoTerminalDeliveryTests.swift */,
 				ABCDBE2C355E44BA8EDDAA48 /* MedicalDocumentFileOperationsTests.swift */,
 				A9C7D2E48F5B4178BA2C0002 /* MedicalDocumentOriginalPhotoTests.swift */,
 			);
@@ -1587,7 +1493,6 @@
 				F94600000000000000000006 /* FeatureEntryDuoActionVerification.swift */,
 				B9203C47FAC102CD55F8FFED /* FeatureEntryDuoUITests.swift */,
 				84693FBFA3DCFD8F3B9CA92B /* RootNavigationUITests.swift */,
-				A6E2F5771C6E4D6B987A9BD5 /* ConversationPhotoRouteOwnershipUITests.swift */,
 				C51F1E2476A74D00882BCFE2 /* ContextualConversationKeyboardUITests.swift */,
 				17B4A2C9F3E04EDAB3FEA002 /* ProductionRagConversationUITests.swift */,
 				A27415DB31F6D1B47C931A02 /* RecordsHubUITests.swift */,
@@ -1603,6 +1508,7 @@
 				9C3AB3D75A20472F9E2F315A /* MedicalDocumentImportJourneyUITests.swift */,
 				AFC5BB83930A9566F6A5CAB1 /* SavedDocumentNavigationUITests.swift */,
 				A87EAF0329384AAAB987CA12 /* MedicalDocumentPhotoJourneyUITests.swift */,
+				E80FAE6C76A74169ABF07B25 /* ConversationSentPhotoRestoreUITests.swift */,
 				A87EAF0329384AAAB987CC12 /* NavigationBottomGapUITestConditions.swift */,
 				A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */,
 				9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */,
@@ -1693,8 +1599,6 @@
 				E137A8BCA000000000000004 /* LiteratureActionReveal.swift */,
 				E137A8BCA000000000000006 /* LiteratureConsentUITestConditions.swift */,
 				57B3B1D586B849E5B681F225 /* ConversationHistoryUITestConditions.swift */,
-				E80FAE6C76A74169ABF07B21 /* ConversationSentPhotoRetentionUITests.swift */,
-				E80FAE6C76A74169ABF07B23 /* ConversationStockPhotoTranscriptUITests.swift */,
 				5C2079E18C7329B3C721FA69 /* AiFeatureNavigationUITests.swift */,
 				FF4E6EEE5DED3CC062795F9A /* FormScrollGeometry.swift */,
 				A77400000000000000000006 /* FormWindowOwnership.swift */,
@@ -2052,36 +1956,6 @@
 				A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */,
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
 				8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */,
-				9CB6B67FAE0E4833AB2EF07C /* ConversationPhotoRouteOwner.swift in Sources */,
-				9CB6B67FAE0E4833AB2EF07D /* ConversationPhotoRouteMountView.swift in Sources */,
-				4D7C10A0000000000000C001 /* OpenAIProviderPhotoTerminal.swift in Sources */,
-				AC24F0BD1190173A79F2C4EF /* ConversationPhotoDeviceSeal.swift in Sources */,
-				E13F9358580F610D642AC4CC /* ConversationPhotoMountedReviewOwner.swift in Sources */,
-				7600B9BF2D758B30CFBA7304 /* ConversationPhotoSettingsDeviceMetadata.swift in Sources */,
-				DDFAAEBF406179E1A639520F /* ConversationPhotoSettingsEnrollmentIssuer.swift in Sources */,
-				B202B91AE4135F68BCB1A3E4 /* OwnedSentPhotoAcknowledgment.swift in Sources */,
-				F8927448735BBE3BDBC127DF /* OwnedSentPhotoEnvelope.swift in Sources */,
-				131D0CCD41F586B70FA9AC4E /* OwnedSentPhotoFiles.swift in Sources */,
-				EBC8DFD89EB5F84533B78B87 /* OwnedSentPhotoGroupComposition.swift in Sources */,
-				E182EFAB8251910A65183514 /* OwnedSentPhotoColdRead.swift in Sources */,
-				10A9E64D5EF04A62B0B8F8EC /* OwnedColdPhotoDisplayModule.m in Sources */,
-				0CA3B6BFDCE74D3B9FF93110 /* OwnedColdPhotoDisplayModule.swift in Sources */,
-				16D7E26E80134C998D39B3C8 /* CanonicalOwnedSentPhotoConnection.mm in Sources */,
-				043C9D62289949F6A717A446 /* OwnedSentPhotoGroupDatabase.mm in Sources */,
-				44BBB6994703407797A740D0 /* OwnedSentPhotoPrimaryDatabase.swift in Sources */,
-				F751827D665A49D0929C1912 /* OwnedSentPhotoCanonicalComposition.swift in Sources */,
-				9C0E55EEFCB14B2FB83D3DF4 /* OwnedSentPhotoBootstrap.swift in Sources */,
-				842EC4E3502B4ED6B8AA3B40 /* OwnedColdPhotoStockBridge.swift in Sources */,
-				7FE323DE7D0E49B79398CA10 /* OwnedSentPhotoStockRuntime.swift in Sources */,
-				50C9D90CBB86498491125B4D /* OwnedPhotoStockGate.swift in Sources */,
-				34006291A7DE49BCB666DC74 /* OwnedPhotoSettingsAnchor.swift in Sources */,
-				4EF2286B6AF245F19CDBF60D /* OwnedColdPhotoDisplayGate.swift in Sources */,
-				DA1BAC64EC0C4DB091225DD4 /* OwnedSentPhotoCanonicalOwner.swift in Sources */,
-				56F78C5DCB3A9F7788A1F5A3 /* OwnedSentPhotoGroupWriter.swift in Sources */,
-				E4D8D3A3A03D8C2C3C461FAF /* OwnedSentPhotoPayload.swift in Sources */,
-				1150C8197357FAF0D6F593BA /* OwnedSentPhotoProtection.swift in Sources */,
-				AB438E9B127D7481CB3FC2D1 /* OwnedSentPhotoWorkerLease.swift in Sources */,
-				08E22E6EA6429FFC7118F033 /* OwnedSentPhotoWriteReservation.swift in Sources */,
 				A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */,
 				A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */,
 				A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */,
@@ -2182,6 +2056,7 @@
 				A37000000000000000000003 /* MedicalDocumentImportModule.swift in Sources */,
 				A37000000000000000000004 /* MedicalDocumentImportModule.m in Sources */,
 				80FB7B5097A24412B9D2FD96 /* MedicalDocumentFileOperations.swift in Sources */,
+				BF1084F7054D4F58918679F8 /* ConversationStoredPhotoModule.swift in Sources */,
 				4748CE943A5E4A257BB0CF7B /* MedicalDocumentThumbnailFileHold.swift in Sources */,
 				577C44F21626FCD67D141177 /* MedicalDocumentThumbnailView.swift in Sources */,
 				73D87A1949990E28AF01ABDA /* MedicalDocumentThumbnailViewManager.m in Sources */,
@@ -2306,7 +2181,6 @@
 				F94600000000000000000005 /* FeatureEntryDuoActionVerification.swift in Sources */,
 				6E086CE21AE9090BE1F11E1E /* FeatureEntryDuoUITests.swift in Sources */,
 				6446256C8E7F4183D9B8A8BD /* RootNavigationUITests.swift in Sources */,
-				A6E2F5771C6E4D6B987A9BD4 /* ConversationPhotoRouteOwnershipUITests.swift in Sources */,
 				C51F1E2476A74D00882BCFE1 /* ContextualConversationKeyboardUITests.swift in Sources */,
 				17B4A2C9F3E04EDAB3FEA001 /* ProductionRagConversationUITests.swift in Sources */,
 				A27415DB31F6D1B47C931A01 /* RecordsHubUITests.swift in Sources */,
@@ -2404,6 +2278,7 @@
 				4B5890F6C08D4E85AB0CA6C2 /* MedicalDocumentImportJourneyUITests.swift in Sources */,
 				4B38B93A2CC33C401A30EB38 /* SavedDocumentNavigationUITests.swift in Sources */,
 				A87EAF0329384AAAB987CA11 /* MedicalDocumentPhotoJourneyUITests.swift in Sources */,
+				E80FAE6C76A74169ABF07B24 /* ConversationSentPhotoRestoreUITests.swift in Sources */,
 				A87EAF0329384AAAB987CC11 /* NavigationBottomGapUITestConditions.swift in Sources */,
 				A87EAF0329384AAAB987CB11 /* MedicalDocumentPhotoSelectionUITestConditions.swift in Sources */,
 				4B5890F6C08D4E85AB0CA6C3 /* MedicalDocumentPickerRecoveryUITests.swift in Sources */,
@@ -2412,8 +2287,6 @@
 				E137A8BCA000000000000002 /* LiteratureActionReveal.swift in Sources */,
 				E137A8BCA000000000000005 /* LiteratureConsentUITestConditions.swift in Sources */,
 				6DDA81C6B5654D44AFA384EF /* ConversationHistoryUITestConditions.swift in Sources */,
-				E80FAE6C76A74169ABF07B20 /* ConversationSentPhotoRetentionUITests.swift in Sources */,
-				E80FAE6C76A74169ABF07B22 /* ConversationStockPhotoTranscriptUITests.swift in Sources */,
 				4EBE38BC5B5FD5E49C372A3A /* AiFeatureNavigationUITests.swift in Sources */,
 				9D81887FE75E296A4E9C2AAE /* FormScrollGeometry.swift in Sources */,
 				A77400000000000000000005 /* FormWindowOwnership.swift in Sources */,
@@ -2498,7 +2371,6 @@
 				A37000000000000000000005 /* MedicalDocumentImportTests.swift in Sources */,
 				A37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift in Sources */,
 				A37000000000000000000009 /* ConversationPhotoNormalizerTests.swift in Sources */,
-				9F74D6B0C49642EDAC852641 /* OpenAIProviderPhotoTerminalDeliveryTests.swift in Sources */,
 				98501818630D4B3B9C48B305 /* MedicalDocumentFileOperationsTests.swift in Sources */,
 				A9C7D2E48F5B4178BA2C0003 /* MedicalDocumentOriginalPhotoTests.swift in Sources */,
 			);
@@ -2534,8 +2406,6 @@
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = OrotMobile/Info.plist;
-				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphoneos*]" = "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)";
-				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphonesimulator*]" = OROTSIM000.com.orot.mobile;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2570,8 +2440,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				"DEVELOPMENT_TEAM[sdk=iphonesimulator*]" = OROTSIM000;
 				INFOPLIST_FILE = OrotMobile/Info.plist;
-				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphoneos*]" = "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)";
-				"OROT_PHOTO_APPLICATION_IDENTIFIER[sdk=iphonesimulator*]" = OROTSIM000.com.orot.mobile;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

@@ -16,14 +16,13 @@ export type ConversationSessions = ReturnType<
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 
 type Retention = ReturnType<typeof createConversationSessionRetention>;
-
 export interface ConversationSessionOptions {
-  readonly retireNativePhotoRoute?: () => void;
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
   readonly writeDirectPhotoReply?: ReturnType<
     typeof import('../storage/conversationDirectPhotoReplies').createDirectPhotoReplyWriter
   >;
+  readonly storeDirectPhoto?: import('./conversationStoredPhotos').StoreDirectPhoto;
   readonly readPreviousDisplay?: import('./usePreviousConversationDisplay').ReadPreviousConversationDisplay;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
   readonly readPlainContextPage?: ReturnType<
@@ -179,6 +178,7 @@ export type ConversationSender = (
   signal?: AbortSignal,
   observer?: RagConversationObserver,
 ) => Promise<RagConversationOutcome>;
+
 /** Memory-only conversation state keeps drafts and request activity scoped to one session. */
 export interface ConversationSession {
   readonly steeringAvailable?: boolean;

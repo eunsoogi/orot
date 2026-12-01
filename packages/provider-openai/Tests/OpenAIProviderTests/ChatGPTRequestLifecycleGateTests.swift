@@ -47,33 +47,8 @@ final class ChatGPTRequestLifecycleGateTests: XCTestCase {
         XCTAssertEqual(delivered, ["completed"])
     }
 
-    func testPhotoStopRetiresReservedCompletionWithoutAffectingReusedID() throws {
-        let gate = ChatGPTRequestLifecycleGate()
-        let stopped = try acceptedTicket(gate, cancelReservedTerminal: true)
-        var delivered = [String]()
-        let lateCompletion = { gate.deliver(stopped, terminal: true) { delivered.append("stale") } }
-        XCTAssertTrue(gate.reserveTerminal(stopped))
-        XCTAssertTrue(gate.cancel(stopped))
-        let current = try acceptedTicket(gate, cancelReservedTerminal: true)
-        XCTAssertTrue(gate.reserveTerminal(current))
-        XCTAssertFalse(lateCompletion())
-        XCTAssertTrue(gate.deliver(current, terminal: true) { delivered.append("current") })
-        XCTAssertFalse(gate.cancel(current))
-        XCTAssertEqual(delivered, ["current"])
-    }
-
-    func testGenericTerminalStillWinsOverLateStop() throws {
-        let gate = ChatGPTRequestLifecycleGate()
-        let ticket = try acceptedTicket(gate)
-        XCTAssertTrue(gate.reserveTerminal(ticket))
-        XCTAssertFalse(gate.cancel(ticket))
-        var delivered = false
-        XCTAssertTrue(gate.deliver(ticket, terminal: true) { delivered = true })
-        XCTAssertTrue(delivered)
-    }
-
-    private func acceptedTicket(_ gate: ChatGPTRequestLifecycleGate, cancelReservedTerminal: Bool = false) throws -> ChatGPTRequestLifecycleGate.Ticket {
-        guard case let .accepted(ticket) = gate.register("request-1", issuedClientID: "account-1", cancelReservedTerminal: cancelReservedTerminal) else {
+    private func acceptedTicket(_ gate: ChatGPTRequestLifecycleGate) throws -> ChatGPTRequestLifecycleGate.Ticket {
+        guard case let .accepted(ticket) = gate.register("request-1", issuedClientID: "account-1") else {
             throw GateTestError.registrationFailed
         }
         return ticket

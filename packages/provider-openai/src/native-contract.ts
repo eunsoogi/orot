@@ -114,8 +114,6 @@ export type ChatGPTPlanNativeEvent =
       readonly requestId: string;
       readonly type: 'completed';
       readonly text: string;
-      /** Local native photo receipt; the owning receiver must validate it. */
-      readonly photoTerminalReceipt?: unknown;
       readonly toolCalls?: readonly ChatGPTPlanNativeToolCall[];
       readonly continuationItems?: readonly string[];
       readonly webSearch?: ChatGPTPlanWebSearchResult;
@@ -136,10 +134,7 @@ export interface ChatGPTPlanNativeBridge {
     requestId: string,
     issuedClientID: string,
     request: ChatGPTPlanDirectPhotoRequest,
-    localOriginalSelections?: readonly string[],
   ): Promise<void>;
-  /** Optional local echo only. Native must reprove and consume its own current exact ticket. */
-  acknowledgePhotoTerminal?(requestId: string, receipt: string): Promise<void>;
   /** Opt-in same-connection Responses WebSocket path; never automatic SSE replay. */
   startSteerableResponse?(
     requestId: string,

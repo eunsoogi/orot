@@ -14,7 +14,7 @@ export type ConversationPhotoImageDecision = Readonly<{
   transfer: 'image';
 }>;
 type Outcome =
-  | { status: 'answer'; text: string; acknowledge?: () => Promise<void> }
+  | { status: 'answer'; text: string }
   | {
       status:
         'unsupported' | 'invalid' | 'refused' | 'cancelled' | 'unavailable';
@@ -26,8 +26,6 @@ export function createConversationPhotoImageSend(input: {
   readonly jpegBase64?: string;
   readonly jpegBase64s?: readonly string[];
   readonly prompt: string;
-  /** Local conversation identity, not part of the outgoing provider envelope. */
-  readonly localReplyId?: string;
   readonly signal: AbortSignal;
   /** Must combine attachment generation, ownership, live credential and exact selection. */
   readonly isCurrent: () => boolean;
@@ -42,7 +40,6 @@ export function createConversationPhotoImageSend(input: {
 }): () => Promise<Outcome> {
   const {
     selected,
-    localReplyId,
     signal: ownerSignal,
     isCurrent,
     beforeNativeStart,
@@ -115,23 +112,17 @@ export function createConversationPhotoImageSend(input: {
       }
       if (!current()) return { status: 'cancelled' };
       if (!approved) return { status: 'refused' };
-      let acknowledge: (() => Promise<void>) | undefined;
       const text = await sender.send({
         text: prompt,
-        jpegBase64s: jpegBase64,
+        ...(jpegBase64.length === 1
+          ? { jpegBase64: jpegBase64[0]! }
+          : { jpegBase64s: jpegBase64 }),
         signal,
-        localReplyId,
-        onTerminalAcknowledgement: candidate => {
-          // The admission controller ends before the optional native custody write.
-          acknowledge = () => candidate(ownerSignal);
-        },
         isCurrent: current,
         beforeNativeStart,
       });
       if (!current()) return { status: 'cancelled' };
-      return text
-        ? { status: 'answer', text, ...(acknowledge ? { acknowledge } : {}) }
-        : { status: 'unavailable' };
+      return text ? { status: 'answer', text } : { status: 'unavailable' };
     } catch {
       return { status: current() ? 'unavailable' : 'cancelled' };
     } finally {

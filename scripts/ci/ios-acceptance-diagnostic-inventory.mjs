@@ -1,16 +1,14 @@
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
+  // Seed one generated photo on a fresh owned Simulator before selecting this case.
+  'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
   'OrotUITests/SelectedEncounterNativeUITests/testStockPanelDispatchesOnceAndRejectsStoppedOrRevokedPages',
-  // Uses only two generated Photos assets and an offline provider on a clean owned Simulator.
-  'OrotUITests/ConversationSentPhotoRetentionUITests/testStockTranscriptCommitsAndRestoresSentPhotosThenHonorsRevocation',
   'OrotUITests/SelectedEncounterNativeUITests/testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval',
   // Exercise Settings persistence across app relaunches on a fresh owned Simulator.
   'OrotUITests/RootNavigationUITests/testDisplayModeExplicitChoicesSurviveColdRelaunch',
   // Starts a clean Simulator app with synthetic appearance and never submits the draft.
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewComposerKeepsDraftAcrossTabsAndOpensDedicatedHistory',
-  // A signed-out mounted photo-route owner witness; never sends or stores a photo.
-  'OrotUITests/ConversationPhotoRouteOwnershipUITests/testMountedConversationOwnerRetiresOnTabChangeAndSessionReset',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
   'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',

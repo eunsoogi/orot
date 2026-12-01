@@ -49,7 +49,6 @@ export function createConversationDirectPhotoRetention(
     let authoredCaption: string | undefined;
     let submittedAt: string | undefined;
     let consumed = false;
-    let proveCommit: Awaited<ReturnType<typeof write>> | undefined;
     const ownsPending = () =>
       live
         .find(sessionId)
@@ -61,9 +60,6 @@ export function createConversationDirectPhotoRetention(
       id,
       current,
       hasPending: ownsPending,
-      async confirmCommitted(admitted: () => boolean) {
-        return (await proveCommit?.(() => current() && admitted())) === true;
-      },
       start(prompt: string, draftRevision: number | undefined) {
         if (!current() || pendingId !== undefined) return false;
         const session = live.find(sessionId)!;
@@ -112,7 +108,7 @@ export function createConversationDirectPhotoRetention(
         if (consumed || !ownsReply()) return false;
         consumed = true;
         const answerCreatedAt = new Date().toISOString();
-        proveCommit = await write(
+        await write(
           lease.id,
           lease.version,
           {
@@ -147,6 +143,16 @@ export function createConversationDirectPhotoRetention(
           ],
         });
         return true;
+      },
+      async storeCommittedPhoto(
+        images: readonly string[],
+        admitted: () => boolean,
+      ) {
+        // Reply settlement completes first. A retired lease can discard the
+        // optional file without undoing the committed text or restoring its draft.
+        const ownsStoredReply = () => current() && admitted();
+        if (ownsStoredReply())
+          await options.storeDirectPhoto?.(lease, id, images, ownsStoredReply);
       },
     };
   };

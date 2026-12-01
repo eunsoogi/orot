@@ -1,6 +1,5 @@
 import CryptoKit
 import ImageIO
-import OpenAIProvider
 import PhotosUI
 import UniformTypeIdentifiers
 import Vision
@@ -86,28 +85,10 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
         requests.isActive
     }
 
-    func present(
-        from presenter: UIViewController,
-        mode: Mode = .document,
-        localOriginal: OpenAIProviderPhotoTerminal.OriginalSource? = nil,
-        completion: @escaping (Result<[String: Any]?, Error>) -> Void,
-    ) {
+    func present(from presenter: UIViewController, mode: Mode = .document, completion: @escaping (Result<[String: Any]?, Error>) -> Void) {
         guard let id = requests.start({ [weak self] result in
             self?.activePicker = nil
             self?.activeID = nil
-            // Only an explicitly installed native retention owner can receive a
-            // handle. This callback comes from the exact normalized picker
-            // result after dismissal, never from a document or an input payload.
-            if mode == .transientJPEG, let localOriginal,
-               case let .success(value?) = result,
-               let tokenList = Self.captureLocalOriginal(value, owner: localOriginal)
-            {
-                var selected = value
-                selected["localOriginalSelections"] = tokenList
-                completion(.success(selected))
-                return
-            }
-            localOriginal?.selection.retire()
             completion(result)
         }) else {
             completion(.failure(MedicalDocumentExtractionFailure.unsupportedDocument))
@@ -132,17 +113,6 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
         }
         // UIKit reports completed interactive dismissals separately from explicit picker results.
         picker.presentationController?.delegate = self
-    }
-
-    private static func captureLocalOriginal(
-        _ value: [String: Any], owner: OpenAIProviderPhotoTerminal.OriginalSource,
-    ) -> [String]? {
-        let encoded = (value["jpegBase64"] as? String).map { [$0] } ?? (value["jpegBase64s"] as? [String])
-        guard let encoded else { return nil }
-        let normalized = encoded.compactMap { Data(base64Encoded: $0) }
-        guard normalized.count == encoded.count, owner.authorityCurrent(), let tokens = owner.selection.capture(normalized) else { return nil }
-        OpenAIProviderPhotoTerminal.retainPickSelection(owner)
-        return tokens.map { $0.uuidString.lowercased() }
     }
 
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {

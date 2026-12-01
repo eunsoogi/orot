@@ -6,15 +6,13 @@ public final class ChatGPTRequestLifecycleGate: @unchecked Sendable {
         public let id: String
         public let issuedClientID: String
         fileprivate let generation: UInt64
-        fileprivate let cancelReservedTerminal: Bool
         fileprivate var cancelled = false
         fileprivate var terminalPending = false
 
-        fileprivate init(id: String, issuedClientID: String, generation: UInt64, cancelReservedTerminal: Bool) {
+        fileprivate init(id: String, issuedClientID: String, generation: UInt64) {
             self.id = id
             self.issuedClientID = issuedClientID
             self.generation = generation
-            self.cancelReservedTerminal = cancelReservedTerminal
         }
     }
 
@@ -31,7 +29,7 @@ public final class ChatGPTRequestLifecycleGate: @unchecked Sendable {
 
     public init() {}
 
-    public func register(_ requestID: String, issuedClientID: String, cancelReservedTerminal: Bool = false) -> Registration {
+    public func register(_ requestID: String, issuedClientID: String) -> Registration {
         lock.lock()
         defer { lock.unlock() }
         guard !signOutInProgress.contains(issuedClientID) else { return .signingOut }
@@ -41,7 +39,6 @@ public final class ChatGPTRequestLifecycleGate: @unchecked Sendable {
             id: requestID,
             issuedClientID: issuedClientID,
             generation: generations[issuedClientID, default: 0],
-            cancelReservedTerminal: cancelReservedTerminal,
         )
         tickets[requestID] = ticket
         return .accepted(ticket)
@@ -105,12 +102,10 @@ public final class ChatGPTRequestLifecycleGate: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// An owned photo is stoppable until its pending main-queue delivery.
-    /// Generic text retains its established reserve-wins contract.
     public func cancel(_ ticket: Ticket) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard tickets[ticket.id] === ticket, !ticket.cancelled, !ticket.terminalPending || ticket.cancelReservedTerminal else {
+        guard tickets[ticket.id] === ticket, !ticket.cancelled, !ticket.terminalPending else {
             return false
         }
         ticket.cancelled = true

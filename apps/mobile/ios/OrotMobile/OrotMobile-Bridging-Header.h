@@ -2,4 +2,3 @@
 #import "../Navigation/SharedTrailingSwipe.h"
 #import "CanonicalDatabaseFactory.h"
 #import "CanonicalEncounterStore.h"
-#import "CanonicalOwnedSentPhotoConnection.h"

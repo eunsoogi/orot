@@ -71,14 +71,12 @@ export function conversationBubblePaint(
 export function projectTranscript(
   messages: readonly DisplayMessage[],
   separated: boolean,
-  admitsColdPhoto?: (message: DisplayMessage) => boolean,
 ) {
   return messages.filter(message => {
     if (
       hasSentPhoto(message) &&
       !message.content.trim() &&
-      !sentPhotoPreview(message) &&
-      !admitsColdPhoto?.(message)
+      !sentPhotoPreview(message)
     )
       return false;
     if (

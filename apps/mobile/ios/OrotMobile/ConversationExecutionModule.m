@@ -1,10 +1,7 @@
 #import <React/RCTBridgeModule.h>
 #import <React/RCTEventEmitter.h>
-#import <React/RCTViewManager.h>
 
 @interface RCT_EXTERN_MODULE (ConversationExecutionModule, RCTEventEmitter)
-RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(capturePhotoRouteGeneration)
-RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(retirePhotoRouteGeneration)
 RCT_EXTERN_METHOD(processIdentity : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(begin : (NSString *)requestId resolver : (RCTPromiseResolveBlock)
@@ -35,10 +32,4 @@ RCT_EXTERN_METHOD(protectedDataAvailable : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(encounterProtectedDataGeneration : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
-@end
-
-@interface RCT_EXTERN_MODULE (ConversationPhotoRouteMountViewManager, RCTViewManager)
-RCT_EXPORT_VIEW_PROPERTY(logicalGeneration, NSString)
-RCT_EXPORT_VIEW_PROPERTY(durableSession, NSDictionary)
-RCT_EXPORT_VIEW_PROPERTY(onDurableMount, RCTDirectEventBlock)
 @end

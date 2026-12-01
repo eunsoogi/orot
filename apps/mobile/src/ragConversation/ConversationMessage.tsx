@@ -14,7 +14,8 @@ import {
   conversationAssistantTextFormat,
 } from './ConversationMessageText';
 import { ConversationSentPhoto } from './ConversationSentPhoto';
-import { useOwnedColdPhotoPreview } from './ownedColdPhotoDisplay';
+import { useStoredConversationPhoto } from './useStoredConversationPhoto';
+import { sentPhotoPreview } from './conversationBubblePaint';
 import { ConversationPreviousOutputs } from './ConversationPreviousOutputs';
 import { ConversationInitialResponse } from './ConversationInitialResponse';
 import { ConversationBubbleEntrance } from './ConversationBubbleEntrance';
@@ -43,7 +44,6 @@ export function ConversationMessage({
   showToolActivity = true,
   compact = false,
   copyScope,
-  coldPhotoSessionId,
   toolSourceSessionId,
   resolveToolSource,
   resolveColdToolSource,
@@ -64,7 +64,6 @@ export function ConversationMessage({
   readonly showToolActivity?: boolean;
   readonly compact?: boolean;
   readonly copyScope?: ConversationBubbleCopyScope;
-  readonly coldPhotoSessionId?: number;
   readonly toolSourceSessionId?: string | null;
   readonly resolveColdToolSource?: import('../aiFeatures/integration/coldConversationSourceResolvers').ResolveColdConversationToolSource;
   readonly resolveToolSource?: ResolveConversationToolSource;
@@ -78,7 +77,8 @@ export function ConversationMessage({
       onLinkError,
     });
   const markdownLinkError = useConversationMarkdownLinkError(onLinkError);
-  const photo = useOwnedColdPhotoPreview(message, coldPhotoSessionId);
+  const restoredPhoto = useStoredConversationPhoto(message);
+  const photo = sentPhotoPreview(message) ?? restoredPhoto;
   const user = message.role === 'user';
   const copyMenus = conversationBubbleCopyMenus(copyScope, message);
   const visitQuestions =

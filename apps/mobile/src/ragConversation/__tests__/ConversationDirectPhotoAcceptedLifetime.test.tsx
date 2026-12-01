@@ -27,6 +27,7 @@ jest.mock('../conversationExecutionNative', () => ({
 test.each([
   'return',
   'background-complete',
+  'attachment-expired-after-reply',
   'expiry',
   'lock',
   'denied',
@@ -87,7 +88,18 @@ test.each([
         return mode !== 'denied';
       },
     });
-    const f = await directPhotoComposerFixture({ hold: true });
+    let releaseAttachment = () => {};
+    const attachment = new Promise<void>(resolve => {
+      releaseAttachment = resolve;
+    });
+    const storeDirectPhoto = jest.fn(async () => attachment);
+    const f = await directPhotoComposerFixture({
+      hold: true,
+      storeDirectPhoto:
+        mode === 'attachment-expired-after-reply'
+          ? storeDirectPhoto
+          : undefined,
+    });
     jest
       .mocked(ports.pick)
       .mockResolvedValue(
@@ -131,7 +143,7 @@ test.each([
         emit({ kind: 'phase' });
       });
       if (mode === 'denied' || mode === 'single-denied') {
-        expect(f.cancel).toHaveBeenCalledWith(f.requestId());
+        expect(f.cancel).toHaveBeenCalledWith('image-request');
       } else {
         expect(f.cancel).not.toHaveBeenCalled();
       }
@@ -146,7 +158,7 @@ test.each([
       if (mode === 'owner-dispose') {
         await act(() => f.store.dispose());
         await waitFor(() =>
-          expect(f.cancel).toHaveBeenCalledWith(f.requestId()),
+          expect(f.cancel).toHaveBeenCalledWith('image-request'),
         );
         expect(end).toHaveBeenCalledTimes(1);
         return;
@@ -157,16 +169,33 @@ test.each([
         protectedNow = null;
         await act(() => f.completePhoto());
       }
-      if (mode === 'background-complete') await act(() => f.completePhoto());
+      if (
+        mode === 'background-complete' ||
+        mode === 'attachment-expired-after-reply'
+      )
+        await act(() => f.completePhoto());
+      if (mode === 'attachment-expired-after-reply') {
+        await waitFor(() => expect(storeDirectPhoto).toHaveBeenCalledTimes(1));
+        const id = (begin.mock.calls as unknown as [string][])[0]![0];
+        await act(() => emit({ kind: 'expired', requestId: id }));
+        await act(() => releaseAttachment());
+      }
       await act(() => {
         AppState.currentState = 'active';
         emit({ kind: 'foreground' });
       });
       next = await render(f.view);
-      if (mode === 'background-complete') {
+      if (
+        mode === 'background-complete' ||
+        mode === 'attachment-expired-after-reply'
+      ) {
         expect(await screen.findByText('합성 이미지 설명')).toBeTruthy();
         expect(screen.queryByText(/전송 중/u)).toBeNull();
         expect(f.cancel).not.toHaveBeenCalled();
+        expect(screen.queryByText('사진 전송이 중단됐어요.')).toBeNull();
+        expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
+          '',
+        );
       } else if (mode === 'user-stop') {
         expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
         await fireEvent.changeText(
@@ -175,7 +204,7 @@ test.each([
         );
         await fireEvent.press(screen.getByTestId('rag-conversation-cancel'));
         await waitFor(() =>
-          expect(f.cancel).toHaveBeenCalledWith(f.requestId()),
+          expect(f.cancel).toHaveBeenCalledWith('image-request'),
         );
         expect(screen.queryByText(/전송 중/u)).toBeNull();
         expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
@@ -197,7 +226,7 @@ test.each([
           screen.queryByTestId('conversation-sent-photo-image'),
         ).toBeNull();
         if (mode !== 'terminal-unproved')
-          expect(f.cancel).toHaveBeenCalledWith(f.requestId());
+          expect(f.cancel).toHaveBeenCalledWith('image-request');
         expect(screen.queryByText('합성 이미지 설명')).toBeNull();
         expect(Boolean(screen.queryByText('사진 전송이 중단됐어요.'))).toBe(
           mode === 'expiry' || mode === 'denied' || mode === 'single-denied',
@@ -209,6 +238,7 @@ test.each([
         mode === 'denied' || mode === 'single-denied' ? 0 : 1,
       );
     } finally {
+      releaseAttachment();
       await next?.unmount();
       f.close();
       AppState.currentState = initialPhase;

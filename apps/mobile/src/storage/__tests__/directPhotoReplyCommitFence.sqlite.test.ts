@@ -51,7 +51,7 @@ test.each(['consent revoked', 'action aborted'])(
                 const result = await tx.execute(sql, params);
                 if (
                   sql.startsWith(
-                    'SELECT p.id, o.generation FROM conversation_direct_photo_replies p',
+                    'SELECT p.id FROM conversation_direct_photo_replies p',
                   )
                 )
                   await gate.wait();
@@ -79,41 +79,6 @@ test.each(['consent revoked', 'action aborted'])(
       ).toEqual([null]);
     } finally {
       gate.release();
-      connection.close();
-    }
-  },
-);
-
-test.each(['deleted', 'replaced', 'revoked'] as const)(
-  'the exact committed reply fails fresh echo readback when %s',
-  async condition => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
-      const storage = createConversationArtifactStorage(connection.database);
-      await storage.createSession('owned', await storage.currentGeneration());
-      let current = true;
-      const prove = await storage.writeDirectPhotoReply(
-        'owned',
-        0,
-        { ...reply, authoredCaption: 'Synthetic question' },
-        () => current,
-      );
-      await expect(prove(() => current)).resolves.toBe(true);
-      if (condition === 'deleted') {
-        await connection.database.execute(
-          'DELETE FROM conversation_direct_photo_replies WHERE id = ?',
-          [reply.id],
-        );
-      } else if (condition === 'replaced') {
-        // Reusing the opaque ID with a different caption cannot attest this write.
-        await connection.database.execute(
-          'UPDATE conversation_direct_photo_replies SET authored_caption = ? WHERE id = ?',
-          ['Another question', reply.id],
-        );
-      } else current = false;
-      await expect(prove(() => current)).resolves.toBe(false);
-    } finally {
       connection.close();
     }
   },

@@ -11,16 +11,16 @@ import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 import type { conversationDirectPhotoPorts } from './conversationDirectPhotoPorts';
 import type { ConversationSessions } from './conversationSessionTypes';
 import { conversationExecutionNative } from './conversationExecutionNative';
-import {
-  openAcceptedPhotoExecution,
-  recheckSinglePhotoTransfer,
-} from './openAcceptedPhotoExecution';
-import {
-  ownDirectPhotoCommitEcho,
-  type DirectPhotoComposerState,
-} from './ownDirectPhotoCommitEcho';
+import { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
 import { sendReviewedDirectPhotoGroup } from './sendReviewedDirectPhotoGroup';
-/** An admitted short lease owns one pending photo row independent of tab mounting. */
+export type DirectPhotoComposerState = {
+  images?: readonly string[];
+  picking?: true;
+  sending?: true;
+  message?: string;
+};
+/** The settings/transport contract is unchanged. A positively admitted short
+ * lease may own exactly one pending outgoing row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
   action: { controller: AbortController; owns: () => boolean };
   images: readonly string[];
@@ -82,14 +82,14 @@ export async function performDirectPhotoSend(input: {
     retain.id,
     images,
   );
-  // Record the interruptible send identity before a UIKit lease exists.
+  // A locally accepted Send can be interrupted before a UIKit lease exists.
+  // Record only its identity; the registry cannot admit or restart transport.
   const stopObservingUnleased =
     publish && owner.observeUnleased(sessionId, controller);
   const stop = () => {
     if (!retain.current() || (!transfer && !ownsPrompt())) controller.abort();
   };
   const unsubscribeOwner = store.subscribe(stop);
-  const terminal = ownDirectPhotoCommitEcho(visible, controller.signal);
   const removePending = () => retain.cancel();
   controller.signal.addEventListener('abort', removePending, { once: true });
   try {
@@ -134,7 +134,6 @@ export async function performDirectPhotoSend(input: {
       images,
       prompt,
       controller,
-      localReplyId: retain.id,
       admitted,
       backgroundCurrent: () =>
         transfer?.current() === true && lease?.current() === true,
@@ -148,17 +147,25 @@ export async function performDirectPhotoSend(input: {
             foregroundOwner: () => ownsPrompt() && requestOwner(),
             requestOwner,
             interrupt(reason) {
-              if (reason !== 'protected-data') owner.interrupt(controller);
+              if (!committed && reason !== 'protected-data')
+                owner.interrupt(controller);
               if (!controller.signal.aborted) controller.abort();
             },
           });
-        if (
-          images.length === 1 &&
-          adapter?.bridgeAvailable &&
-          !(await recheckSinglePhotoTransfer(adapter, lease))
-        ) {
-          controller.abort();
-          return false;
+        // Single-photo foreground delivery has no mandatory group protection probe.
+        // If it acquired a lease, require an exact fresh native proof before transfer.
+        if (images.length === 1 && adapter?.bridgeAvailable) {
+          const safe = lease
+            ? await lease.recheck()
+            : await adapter.protectedDataAvailable().catch(() => false);
+          if (
+            safe !== true ||
+            AppState.currentState !== 'active' ||
+            (adapter.currentPhase && adapter.currentPhase() !== 'active')
+          ) {
+            controller.abort();
+            return false;
+          }
         }
         return ownsPrompt() && requestOwner() && (!lease || lease.current());
       },
@@ -189,11 +196,8 @@ export async function performDirectPhotoSend(input: {
       return;
     }
     if (result.status === 'answer') {
-      if (transfer && !(await lease?.recheck())) {
-        controller.abort();
-        return;
-      }
-      const saved =
+      if (transfer && !(await lease?.recheck())) return controller.abort();
+      committed =
         !images.some(image => result.text.includes(image)) &&
         (await retain
           .commit(
@@ -203,22 +207,18 @@ export async function performDirectPhotoSend(input: {
               !images.some(image => prompt.includes(image)),
           )
           .catch(() => false));
-      if (!admitted()) {
-        controller.abort();
-        return;
-      }
+      if (!admitted()) return controller.abort();
       unsubscribeOwner();
-      committed = saved;
-      if (saved) {
+      if (committed) {
         presentation?.complete();
-        // Keep the composer in flight until the optional native writer settles.
-        await terminal.publish(result.acknowledge, admitted, () =>
-          retain.confirmCommitted(admitted),
-        );
-        if (admitted()) setState({});
-      } else {
-        setState({ message: t('ragConversation.photo.imageReplyNotSaved') });
+        await retain.storeCommittedPhoto(images, admitted).catch(() => {});
+        if (!admitted()) return;
       }
+      setState(
+        committed
+          ? {}
+          : { message: t('ragConversation.photo.imageReplyNotSaved') },
+      );
     } else {
       setState({
         images,
@@ -230,7 +230,6 @@ export async function performDirectPhotoSend(input: {
   } catch {
     if (owns()) setState({ images, message: unavailable });
   } finally {
-    terminal.dispose();
     unsubscribeOwner();
     controller.signal.removeEventListener('abort', removePending);
     if (!committed) removePending();

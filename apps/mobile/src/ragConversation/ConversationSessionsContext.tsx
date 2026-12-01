@@ -6,8 +6,10 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
+import { AppState } from 'react-native';
+import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
+import { reconcileStoredConversationPhotos } from './conversationStoredPhotos';
 import { createConversationSessions } from './conversationSessions';
-import { retirePhotoRouteGeneration } from './conversationPhotoRouteGeneration';
 import type { ConversationSessions } from './conversationSessions';
 import {
   subscribeLocalDataClear,
@@ -39,20 +41,31 @@ export function ConversationSessionsProvider({
   subscribeRootConversationVisibility?: SubscribeRootConversationVisibility;
 }) {
   // Standalone callers retain memory-only behavior; the app owner supplies durable options.
-  const [store] = useState(() =>
-    createConversationSessions(
-      // Only the actual app root with logical tab intent may retire its mount.
-      subscribeRootConversationVisibility
-        ? { ...options, retireNativePhotoRoute: retirePhotoRouteGeneration }
-        : options,
-    ),
-  );
+  const [store] = useState(() => createConversationSessions(options));
   useLayoutEffect(
     () =>
       subscribeRootConversationVisibility?.(store.setRootConversationVisible),
     [store, subscribeRootConversationVisibility],
   );
-  useEffect(() => subscribeLocalDataClear(store.invalidateAll), [store]);
+  useEffect(() => {
+    const reconcile = () => {
+      reconcileStoredConversationPhotos().catch(() => {});
+    };
+    reconcile();
+    const clear = subscribeLocalDataClear(() => {
+      store.invalidateAll();
+      reconcile();
+    });
+    const visibility = subscribeConversationVisibility(reconcile);
+    const foreground = AppState.addEventListener('change', phase => {
+      if (phase === 'active') reconcile();
+    });
+    return () => {
+      clear();
+      visibility();
+      foreground.remove();
+    };
+  }, [store]);
   useEffect(
     () => subscribeLocalSourceDeletion(store.refreshAfterSourceDeletion),
     [store],

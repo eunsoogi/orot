@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
-import { retirePhotoRouteGeneration } from '../ragConversation/conversationPhotoRouteGeneration';
 import type { AppRootTab } from '../navigation/rootTabs';
 
 export interface RecordsTabAuthority {
@@ -28,8 +27,6 @@ export function useAppRootTab() {
     const tab = target === 'conversation' ? 'overview' : target;
     const previous = activeTabRef.current;
     if (previous !== tab) {
-      if (previous === 'overview' || tab === 'overview')
-        retirePhotoRouteGeneration();
       // A retained Overview draft must not keep the keyboard open over the new tab's rail.
       if (previous === 'overview') Keyboard.dismiss();
       revision.current += 1;

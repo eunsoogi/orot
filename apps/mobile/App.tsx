@@ -6,7 +6,6 @@ import {
 import { GatedReminderDeliveryHost } from './src/assistantAppearance/GatedReminderDeliveryHost';
 import { RecordSourceNavigationProvider } from './src/routes/RecordSourceNavigation';
 import { useAppRootTab } from './src/routes/useAppRootTab';
-import { usePhotoRootNavigation } from './src/ragConversation/conversationPhotoRouteGeneration';
 import {
   AppRetainedConversationTab,
   conversationTabAuthority,
@@ -89,7 +88,6 @@ function App({
   const [appNavigation] = useState(() =>
     createNavigationController<AppNavigationRoute>('root'),
   );
-  usePhotoRootNavigation(appNavigation);
   const backupPreparation = useBackupPreparation();
   useEffect(() => {
     let previousState = AppState.currentState;

@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds';
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
@@ -6,15 +6,8 @@ import { OverviewConversationSurface } from '../routes/overview/OverviewConversa
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
 import ConversationRestoreIndicator from './ConversationRestoreIndicator';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
-import {
-  ConversationPhotoNativeMount,
-  type PhotoMountedSession,
-  useConversationPhotoForeground,
-} from './ConversationPhotoNativeMount';
-import { capturePhotoRouteGeneration } from './conversationPhotoRouteGeneration';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
-import { useConversationSessions } from './ConversationSessionsContext';
 
 /** Change the workspace layout without changing the owning session or its photo authority. */
 export function ConversationOverviewWorkspace({
@@ -31,21 +24,8 @@ export function ConversationOverviewWorkspace({
 }) {
   const { ref, measure, profileVisualLift } =
     useConversationWorkspaceBounds(routeKey);
-  const store = useConversationSessions();
-  const foreground = useConversationPhotoForeground();
-  const [mount, setMount] = useState<PhotoMountedSession>();
-  const durableSession = store.savedReportLease(session.id) ?? undefined;
   const ownsPresentation = () =>
     (photoPresentationAllowed?.() ?? true) && (isEntryCurrent?.() ?? true);
-  const primaryRoute = Boolean(
-    foreground && routeKey && isEntryCurrent?.() === true && ownsPresentation(),
-  );
-  const coldMount =
-    primaryRoute &&
-    mount !== undefined &&
-    mount.id === durableSession?.id &&
-    mount.version === durableSession.version &&
-    mount.generation === capturePhotoRouteGeneration();
   return (
     <View
       ref={ref}
@@ -53,15 +33,8 @@ export function ConversationOverviewWorkspace({
       style={styles.host}
       testID="conversation-workspace-host"
     >
-      {primaryRoute ? (
-        <ConversationPhotoNativeMount
-          durableSession={durableSession}
-          onDurableMount={setMount}
-        />
-      ) : null}
       <DirectPhotoPresentationScope
         sessionId={session.id}
-        nativeColdRoute={coldMount}
         ownerKey={photoOwnerKey}
         routeCurrent={ownsPresentation}
         available={

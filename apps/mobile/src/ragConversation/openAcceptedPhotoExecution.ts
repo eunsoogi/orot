@@ -1,4 +1,3 @@
-import { AppState } from 'react-native';
 import {
   beginConversationExecutionLease,
   type ConversationExecutionAdapter,
@@ -95,20 +94,4 @@ export async function openAcceptedPhotoExecution(input: {
     close();
     return;
   }
-}
-
-/** Single-photo dispatch rechecks protected foreground admission immediately
- * before transfer. An admitted lease also re-proves the exact native request. */
-export async function recheckSinglePhotoTransfer(
-  adapter: ConversationExecutionAdapter,
-  lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>,
-) {
-  const safe = lease
-    ? await lease.recheck()
-    : await adapter.protectedDataAvailable().catch(() => false);
-  return (
-    safe === true &&
-    AppState.currentState === 'active' &&
-    (!adapter.currentPhase || adapter.currentPhase() === 'active')
-  );
 }

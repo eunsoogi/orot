@@ -44,10 +44,7 @@ if (!output || process.argv.length !== 3) {
     'Usage: node scripts/ci/generate-sent-photo-fixture.mjs <existing output directory>',
   );
 }
-for (const [name, color] of [
-  ['red', [220, 32, 32]],
-  ['blue', [32, 32, 220]],
-]) {
+for (const [name, color] of [['red', [220, 32, 32]]]) {
   writeFileSync(join(output, `synthetic-sent-${name}.png`), photo(Buffer.from(color)), {
     flag: 'wx',
   });

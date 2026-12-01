@@ -30,14 +30,6 @@ public final class OpenAIProviderModule: RCTEventEmitter {
         startNativeResponse(payload, requestId: requestId, issuedClientID: issuedClientID, steerable: false, photo: true)
     }
 
-    @objc(startPhotoResponseWithOriginalSelection:requestId:issuedClientID:tokens:)
-    public func startPhotoResponseWithOriginalSelection(
-        _ payload: NSDictionary, requestId: String, issuedClientID: String, tokens: [String],
-    ) {
-        startNativeResponse(payload, requestId: requestId, issuedClientID: issuedClientID,
-                            steerable: false, photo: true, localOriginalSelections: tokens)
-    }
-
     @objc(startSteerableResponse:requestId:issuedClientID:)
     public func startSteerableResponse(_ payload: NSDictionary, requestId: String, issuedClientID: String) {
         startNativeResponse(payload, requestId: requestId, issuedClientID: issuedClientID, steerable: true)
@@ -57,19 +49,12 @@ public final class OpenAIProviderModule: RCTEventEmitter {
         }
     }
 
-    private func startNativeResponse(
-        _ payload: NSDictionary, requestId: String, issuedClientID: String, steerable: Bool,
-        photo: Bool = false, localOriginalSelections: [String]? = nil,
-    ) {
-        let photoOwner =
-            photo ? OpenAIProviderPhotoTerminal.bind(requestId, account: issuedClientID, emitter: self) : nil
-        let registration = responseRequests.register(requestId, issuedClientID: issuedClientID, photo: photo) {
+    private func startNativeResponse(_ payload: NSDictionary, requestId: String, issuedClientID: String, steerable: Bool, photo: Bool = false) {
+        let registration = responseRequests.register(requestId, issuedClientID: issuedClientID) {
             [weak self] requestID, packet in
-            guard let self else { return }
-            let event = OpenAIProviderPhotoTerminal.offer(packet, request: requestID, emitter: self, owner: photoOwner)
-            sendEvent(
+            self?.sendEvent(
                 withName: "OpenAIProviderEvent",
-                body: ["requestId": requestID, "packet": event],
+                body: ["requestId": requestID, "packet": packet],
             )
         }
         let slot: OpenAIProviderRequestRegistry.Slot
@@ -90,12 +75,6 @@ public final class OpenAIProviderModule: RCTEventEmitter {
             guard let self, responseRequests.isActive(slot) else { return }
             do {
                 let request = try ChatGPTResponsesRequestDecoder.decode(payload, allowDirectPhoto: photo)
-                if let photoOwner, let localOriginalSelections, responseRequests.isActive(slot) {
-                    OpenAIProviderPhotoTerminal.bindSelectedOriginal(
-                        localOriginalSelections, request: request, reply: requestId,
-                        account: issuedClientID, emitter: self, owner: photoOwner,
-                    )
-                }
                 var handle: ChatGPTSteerableResponse?
                 let stream: AsyncThrowingStream<ChatGPTSteerableEvent, Error>
                 if steerable {
@@ -145,18 +124,40 @@ public final class OpenAIProviderModule: RCTEventEmitter {
                     case let .textDelta(text): slot.event(["type": "text_delta", "text": text] as NSDictionary)
                     case let .toolCall(toolCall):
                         emittedToolCallIDs.insert(toolCall.id)
-                        slot.event(["type": "tool_call", "toolCall": OpenAIProviderRequestRegistry.toolPacket(toolCall)] as NSDictionary)
+                        slot.event(["type": "tool_call", "toolCall": Self.nativeToolCall(toolCall)] as NSDictionary)
                     case let .completed(response):
                         for toolCall in response.toolCalls where !emittedToolCallIDs.contains(toolCall.id) {
-                            slot.event(["type": "tool_call", "toolCall": OpenAIProviderRequestRegistry.toolPacket(toolCall)] as NSDictionary)
+                            slot.event(["type": "tool_call", "toolCall": Self.nativeToolCall(toolCall)] as NSDictionary)
                         }
-                        responseRequests.finish(slot, .completed(response))
+                        if responseRequests.finish(slot) {
+                            var payload: [String: Any] = [
+                                "type": "completed",
+                                "text": response.text,
+                                "toolCalls": response.toolCalls.map(Self.nativeToolCall),
+                                "continuationItems": response.continuationItems,
+                            ]
+                            if let usage = response.usage {
+                                payload["usage"] = usage.nativePayload
+                            }
+                            // Public-search output carries provider citations, not fetched originals.
+                            if let search = response.webSearch {
+                                payload["webSearch"] = [
+                                    "callCount": search.callCount,
+                                    "citations": search.citations.map { ["url": $0.url, "title": $0.title] },
+                                ]
+                            }
+                            slot.event(payload as NSDictionary)
+                        }
                         return
                     }
                 }
-                responseRequests.finish(slot, .failed(ChatGPTResponsesError.interrupted))
+                if responseRequests.finish(slot) {
+                    slot.event(["type": "failed", "error": OpenAIProviderErrorDetails.make(ChatGPTResponsesError.interrupted)] as NSDictionary)
+                }
             } catch {
-                responseRequests.finish(slot, .failed(error))
+                if responseRequests.finish(slot) {
+                    slot.event(["type": "failed", "error": OpenAIProviderErrorDetails.make(error)] as NSDictionary)
+                }
             }
         }
         responseRequests.attach(task, to: slot)
@@ -177,16 +178,7 @@ public final class OpenAIProviderModule: RCTEventEmitter {
 
     @objc(cancelResponse:)
     public func cancelResponse(_ requestId: String) {
-        OpenAIProviderPhotoTerminal.retireRequest(requestId, emitter: self)
         responseRequests.cancel(requestID: requestId)?.cancel()
-    }
-
-    @objc(acknowledgePhotoTerminal:receipt:resolver:rejecter:)
-    public func acknowledgePhotoTerminal(
-        _ requestId: String, receipt: String,
-        resolve: @escaping RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock,
-    ) {
-        OpenAIProviderPhotoTerminal.consume(requestId, receipt: receipt, emitter: self) { resolve($0) }
     }
 
     var activeClient: ChatGPTOAuthClient {
@@ -200,17 +192,18 @@ public final class OpenAIProviderModule: RCTEventEmitter {
     #if (DEBUG || OROT_TESTS) && targetEnvironment(simulator)
         var activeSimulatorFixtureClient: ChatGPTOAuthClient? {
             #if OROT_TESTS
-                if OwnedSentPhotoTransportFixture.requested {
-                    return OwnedSentPhotoTransportFixture.client
-                }
+                if OwnedSentPhotoTransportFixture.requested { return OwnedSentPhotoTransportFixture.client }
             #endif
             return fixtureLock.withLock { simulatorFixture?.client }
         }
     #endif
 
+    private static func nativeToolCall(_ toolCall: ChatGPTResponsesFunctionCall) -> [String: String] {
+        ["id": toolCall.id, "name": toolCall.name, "arguments": toolCall.argumentsJSON]
+    }
+
     /// Invalidate account-scoped streams synchronously before credential clearing begins.
     func beginSignOut(for issuedClientID: String) -> Bool {
-        OpenAIProviderPhotoTerminal.retireEmitter(self, account: issuedClientID)
         activeClient.invalidateResponseConnections()
         guard let activeRequests = responseRequests.beginSignOut(for: issuedClientID) else {
             return false

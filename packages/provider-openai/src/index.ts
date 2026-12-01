@@ -1,10 +1,5 @@
 export { createChatGPTPlanProvider, listChatGPTPlanModels } from './provider';
 export { captureDirectPhotoGroup } from './direct-photo-group';
-export {
-  associateDirectPhotoSelection,
-  directPhotoSelectionTokens,
-  removeDirectPhotoGroupImage,
-} from './direct-photo-selection';
 export { chatGPTPlanDirectPhoto, isBoundedInlineJPEG } from './direct-photo';
 export type { ChatGPTPlanModel, ChatGPTPlanProviderOptions } from './provider';
 export type {

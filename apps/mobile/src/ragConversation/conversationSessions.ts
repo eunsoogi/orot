@@ -39,7 +39,7 @@ export function createConversationSessions(
   const photoSurface = conversationPhotoSurface(options, activePhotoId);
   const apply = (next: S.ConversationSnapshot | null) => {
     if (!next) return;
-    photoSurface.advanceSelection(epoch, snapshot.activeId, next.activeId);
+    if (next.activeId !== snapshot.activeId) epoch.selection++;
     snapshot = next;
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();

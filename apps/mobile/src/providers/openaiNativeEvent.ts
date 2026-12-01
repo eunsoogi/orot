@@ -1,5 +1,4 @@
 import type {
-  ChatGPTPlanDirectPhotoRequest,
   ChatGPTPlanNativeToolCall,
   ChatGPTPlanNativeError,
   ChatGPTPlanWebSearchResult,
@@ -26,7 +25,6 @@ type NativeOpenAIProviderPacket =
   | {
       readonly type: 'completed';
       readonly text: string;
-      readonly photoTerminalReceipt?: unknown;
       readonly toolCalls?: readonly ChatGPTPlanNativeToolCall[];
       readonly continuationItems?: readonly string[];
       readonly webSearch?: ChatGPTPlanWebSearchResult;
@@ -105,63 +103,4 @@ function isToolCall(value: unknown): value is ChatGPTPlanNativeToolCall {
     typeof toolCall.name === 'string' &&
     typeof toolCall.arguments === 'string'
   );
-}
-
-export interface NativePhotoTerminalEndpoint {
-  acknowledgePhotoTerminal?(
-    requestId: string,
-    receipt: string,
-  ): void | Promise<void>;
-}
-
-/** Missing in legacy runtimes; this narrow local echo conveys no media authority. */
-export function bindNativePhotoTerminalEcho(
-  native: NativePhotoTerminalEndpoint | undefined,
-) {
-  const echo = native?.acknowledgePhotoTerminal?.bind(native);
-  return echo
-    ? {
-        async acknowledgePhotoTerminal(requestId: string, receipt: string) {
-          await echo(requestId, receipt);
-        },
-      }
-    : {};
-}
-
-export interface NativePhotoStartEndpoint {
-  startPhotoResponse?(
-    request: ChatGPTPlanDirectPhotoRequest,
-    requestId: string,
-    account: string,
-  ): void;
-  startPhotoResponseWithOriginalSelection?(
-    request: ChatGPTPlanDirectPhotoRequest,
-    requestId: string,
-    account: string,
-    tokens: readonly string[],
-  ): void;
-}
-
-/** Tokens are a distinct local bridge parameter and cannot enter the provider envelope. */
-export function bindNativePhotoStart(
-  native: NativePhotoStartEndpoint | undefined,
-) {
-  if (!native?.startPhotoResponse) return {};
-  return {
-    async startPhotoResponse(
-      requestId: string,
-      account: string,
-      envelope: ChatGPTPlanDirectPhotoRequest,
-      tokens?: readonly string[],
-    ) {
-      if (tokens?.length && native.startPhotoResponseWithOriginalSelection)
-        native.startPhotoResponseWithOriginalSelection(
-          envelope,
-          requestId,
-          account,
-          tokens,
-        );
-      else native.startPhotoResponse!(envelope, requestId, account);
-    },
-  };
 }

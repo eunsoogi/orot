@@ -123,7 +123,7 @@
     import ImageIO
 
     /// Replace the network client only in the opted-in Simulator test binary.
-    /// Requests still cross the real decoder, response parser and native receipt issuer.
+    /// Requests still cross the real decoder, response parser.
     enum OwnedSentPhotoTransportFixture {
         static var requested: Bool {
             let preferences = UserDefaults.standard
@@ -132,8 +132,6 @@
                 && preferences.string(forKey: "OROT_TEST_SENT_PHOTO") == "synthetic"
         }
 
-        static let credentials = KeychainChatGPTCredentialStore(service: "com.orot.provider.openai.simulator-fixture")
-
         static let client: ChatGPTOAuthClient = {
             let config = URLSessionConfiguration.ephemeral
             config.urlCache = nil
@@ -141,20 +139,15 @@
             config.httpShouldSetCookies = false
             config.protocolClasses = [OwnedSentPhotoFixtureURLProtocol.self]
             // The existing fixture provisions this dedicated account and store before App mounts.
-            return ChatGPTOAuthClient(session: URLSession(configuration: config), credentialStore: credentials)
+            return ChatGPTOAuthClient(session: URLSession(configuration: config), credentialStore:
+                KeychainChatGPTCredentialStore(service: "com.orot.provider.openai.simulator-fixture"))
         }()
     }
 
     private final class OwnedSentPhotoFixtureURLProtocol: URLProtocol {
-        /// Claim unknown routes too. No request from this client can fall through to the network.
-        override class func canInit(with _: URLRequest) -> Bool {
-            true
-        }
-
-        override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-            request
-        }
-
+        // Claim unknown routes too. No request from this client can fall through to the network.
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func stopLoading() {}
 
         override func startLoading() {
@@ -185,16 +178,14 @@
                   payload["store"] as? Bool == false, payload["stream"] as? Bool == true,
                   let input = payload["input"] as? [[String: Any]], input.count == 1,
                   input[0]["role"] as? String == "user",
-                  let parts = input[0]["content"] as? [[String: String]], parts.count == 3,
+                  let parts = input[0]["content"] as? [[String: String]], parts.count == 2,
                   parts[0]["type"] == "input_text",
-                  let caption = parts[0]["text"],
-                  ["Synthetic red then blue", "Synthetic blue then red"].contains(caption)
+                  parts[0]["text"] == "Synthetic red photo"
             else { return false }
-            let redFirst = caption == "Synthetic red then blue"
-            return matchesColor(parts[1], red: redFirst) && matchesColor(parts[2], red: !redFirst)
+            return matchesColor(parts[1], red: true)
         }
 
-        /// Validate the transformed JPEGs in the actual provider body, including their order.
+        /// Validate the transformed JPEGs in the actual provider body.
         private static func matchesColor(_ part: [String: String], red: Bool) -> Bool {
             let prefix = "data:image/jpeg;base64,"
             guard part["type"] == "input_image",
@@ -219,12 +210,8 @@
             var buffer = [UInt8](repeating: 0, count: 4096)
             while bytes.count <= 6 * 1024 * 1024 {
                 let count = stream.read(&buffer, maxLength: buffer.count)
-                if count == 0 {
-                    return bytes
-                }
-                if count < 0 {
-                    return nil
-                }
+                if count == 0 { return bytes }
+                if count < 0 { return nil }
                 bytes.append(contentsOf: buffer.prefix(count))
             }
             return nil

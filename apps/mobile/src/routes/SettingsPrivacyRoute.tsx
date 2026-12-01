@@ -15,18 +15,14 @@ import { InferenceConsentSettings } from '../agent/execution/InferenceConsentSet
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 import { SettingsCalendarSyncSection } from './SettingsCalendarSyncSection';
 import { SettingsHealthConnectionSection } from './SettingsHealthConnectionSection';
-import { SettingsPhotoRetentionSection } from './SettingsPhotoRetentionSection';
-import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 
 /** Measures privacy panels while keeping OS-owned permissions and consent scope explicit. */
 export function SettingsPrivacyRoute({
   policy = false,
   calendarSync,
-  ownership,
 }: {
   readonly policy?: boolean;
   readonly calendarSync?: CalendarAutoSyncActions;
-  readonly ownership?: NavigationRouteOwnership;
 } = {}) {
   const navigationInset = settingsPageInsets(useNavigationContentInset());
   // This page owns the scroll viewport; the panels retain their readable inset.
@@ -106,11 +102,6 @@ export function SettingsPrivacyRoute({
                   />
                 </View>
                 <SettingsHealthConnectionSection />
-                {ownership ? (
-                  <View style={styles.externalSection}>
-                    <SettingsPhotoRetentionSection ownership={ownership} />
-                  </View>
-                ) : null}
                 {calendarSync ? (
                   <SettingsCalendarSyncSection
                     sync={calendarSync}

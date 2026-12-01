@@ -73,7 +73,7 @@ test('owned sent-photo transport additionally requires the dedicated Simulator l
   // The narrow opt-in must stay within the Simulator-only client accessor.
   assert.match(
     bridge,
-    /#if \(DEBUG \|\| OROT_TESTS\) && targetEnvironment\(simulator\)\s+var activeSimulatorFixtureClient: ChatGPTOAuthClient\? \{\s+#if OROT_TESTS\s+if OwnedSentPhotoTransportFixture\.requested\s*\{\s*return OwnedSentPhotoTransportFixture\.client\s*\}\s+#endif\s+return fixtureLock\.withLock \{ simulatorFixture\?\.client \}\s+\}\s+#endif/,
+    /#if \(DEBUG \|\| OROT_TESTS\) && targetEnvironment\(simulator\)\s+var activeSimulatorFixtureClient: ChatGPTOAuthClient\? \{\s+#if OROT_TESTS\s+if OwnedSentPhotoTransportFixture\.requested \{ return OwnedSentPhotoTransportFixture\.client \}\s+#endif\s+return fixtureLock\.withLock \{ simulatorFixture\?\.client \}\s+\}\s+#endif/,
   );
   assert.match(
     fixture,
