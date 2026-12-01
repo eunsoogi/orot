@@ -112,8 +112,6 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         capture(app, "home-xxxl-glass-tabs")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try RecordingCaptureUITestConditions.open(fromRecords: app)
-        NavigationUITestConditions.route(app, markers: ["recording-controls-scroll"])
-        try NavigationUITestConditions.scrollToBottom(app, "recording-controls-scroll")
         let microphone = UITestConditions.element(app, "recording-microphone-control")
         RecordingFixtureUITestConditions.prepareRecordingAction(app, microphone: microphone)
         XCTAssertTrue(microphone.exists && microphone.isHittable)

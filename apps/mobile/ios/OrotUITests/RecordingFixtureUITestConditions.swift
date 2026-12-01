@@ -41,15 +41,17 @@ enum RecordingFixtureUITestConditions {
 
     /// Recording starts disabled until consent; reveal each control in its measured viewport before checking reachability.
     static func prepareRecordingAction(_ app: XCUIApplication, microphone: XCUIElement) {
-        let scrollID = "recording-controls-scroll"
+        // Capture has a fixed action dock. Both controls must be reachable in its
+        // actual window without relying on the standalone review list's scroller.
         XCTAssertTrue(microphone.exists)
         XCTAssertFalse(microphone.isEnabled, "Recording requires explicit consent")
         let consent = UITestConditions.element(app, "recording-consent")
-        FormUITestConditions.reveal(consent, in: app, scrollID: scrollID, keyboardMayBeVisible: false)
+        XCTAssertTrue(consent.exists && consent.isHittable)
+        XCTAssertTrue(app.frame.contains(consent.frame))
         consent.tap()
         XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-consent-status")), "동의 확인됨")
-        XCTAssertTrue(microphone.isEnabled)
-        FormUITestConditions.reveal(microphone, in: app, scrollID: scrollID, towardTop: true, keyboardMayBeVisible: false)
+        XCTAssertTrue(microphone.isEnabled && microphone.isHittable)
+        XCTAssertTrue(app.frame.contains(microphone.frame))
     }
 
     /// Prove the visible title and whole-section disclosure before editing any segment.
