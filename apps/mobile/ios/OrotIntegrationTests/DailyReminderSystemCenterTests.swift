@@ -48,4 +48,61 @@ final class DailyReminderSystemCenterTests: XCTestCase {
         XCTAssertNil(trigger.dateComponents.timeZone)
         XCTAssertNotNil(trigger.nextTriggerDate())
     }
+
+    /// Hold the application, notification center, content and civil time fixed while changing trigger repetition.
+    func testDailyCalendarTriggerRegistrationComparedWithOneShot() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["OROT_DAILY_REMINDER_TRIGGER_COMPARISON"] == "YES",
+                          "Requires a disposable, explicitly allocated app installation")
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        XCTAssertEqual(settings.authorizationStatus, .authorized, "Grant notification permission first")
+        guard settings.authorizationStatus == .authorized else { return }
+
+        let time = Calendar.current.dateComponents([.hour, .minute], from: Date().addingTimeInterval(5 * 60))
+        let preference = try XCTUnwrap(DailyReminderPreference([
+            "enabled": true, "hour": try XCTUnwrap(time.hour), "minute": try XCTUnwrap(time.minute),
+        ]))
+        let daily = preference.request()
+        let repeating = try XCTUnwrap(daily.trigger as? UNCalendarNotificationTrigger)
+        XCTAssertTrue(repeating.repeats)
+        let once = UNCalendarNotificationTrigger(dateMatching: repeating.dateComponents, repeats: false)
+        let now = Date()
+        let repeatDate = try XCTUnwrap(repeating.nextTriggerDate(), "Repeating trigger has no next date")
+        let onceDate = try XCTUnwrap(once.nextTriggerDate(), "One-shot trigger has no next date")
+        guard repeatDate > now, onceDate > now, repeatDate == onceDate else {
+            return XCTFail("Both triggers must target the same future occurrence before either add")
+        }
+
+        // Separate test-owned identifiers keep replacement and cleanup from influencing the other request.
+        let repeatID = "daily-reminder-trigger-comparison-\(UUID().uuidString)"
+        let onceID = "daily-reminder-trigger-comparison-\(UUID().uuidString)"
+        defer {
+            center.removePendingNotificationRequests(withIdentifiers: [repeatID, onceID])
+            center.removeDeliveredNotifications(withIdentifiers: [repeatID, onceID])
+        }
+        let repeatOutcome = await registerComparisonRequest(
+            UNNotificationRequest(identifier: repeatID, content: daily.content, trigger: repeating), in: center,
+        )
+        let onceOutcome = await registerComparisonRequest(
+            UNNotificationRequest(identifier: onceID, content: daily.content, trigger: once), in: center,
+        )
+        let summary = "repeating=\(repeatOutcome); one-shot=\(onceOutcome)"
+        let receipt = XCTAttachment(string: summary)
+        receipt.name = "daily-reminder-trigger-comparison"
+        receipt.lifetime = .keepAlways
+        add(receipt)
+        XCTAssertTrue(repeatOutcome == "pending" && onceOutcome == "pending", summary)
+    }
+
+    /// Keep only the system error classification and require pending readback after an accepted add.
+    private func registerComparisonRequest(_ request: UNNotificationRequest, in center: UNUserNotificationCenter) async -> String {
+        do {
+            try await center.add(request)
+            let pending = await center.pendingNotificationRequests()
+            return pending.contains { $0.identifier == request.identifier } ? "pending" : "accepted-without-pending"
+        } catch {
+            let native = error as NSError
+            return native.domain == UNErrorDomain ? "UNErrorDomain/\(native.code)" : "other-error"
+        }
+    }
 }
