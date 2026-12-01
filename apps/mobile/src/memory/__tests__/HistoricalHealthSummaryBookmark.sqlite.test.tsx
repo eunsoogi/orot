@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -86,9 +87,7 @@ test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
       protectedDataAvailable: verify,
       subscribe(next: (event: Event) => void) {
         listeners.add(next);
-        return () => {
-          listeners.delete(next);
-        };
+        return () => listeners.delete(next);
       },
     } as unknown as Native);
     const strictReadStarted = jest.fn();
@@ -119,7 +118,7 @@ test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
       }
 
       jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
-        ...f.storage,
+        ...withUnownedBookmarkCatalogFixture(f.storage),
         async readSavedHealthSummaryReference(...args) {
           strictReadStarted();
           await strictReadHold;

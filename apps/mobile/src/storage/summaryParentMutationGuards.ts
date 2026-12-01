@@ -1,3 +1,4 @@
+import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import {
   healthPeriodDeletionGuards,
@@ -22,6 +23,8 @@ const mark = (
 
 /** Remember source revisions that changed even if a later edit restores the old value. */
 export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
+  // Before any list can open on restart, attach old existing bookmark owners.
+  await setupSavedBookmarkIncarnations(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_invalid_summaries (id TEXT PRIMARY KEY NOT NULL)',
   );

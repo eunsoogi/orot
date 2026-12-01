@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { dailyReportDeviceAuthorityFixture } from '../../storage/testSupport/dailyReportDeviceAuthorityFixture';
 import { runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -36,7 +37,9 @@ test('separate Memory control defaults off and only changes through an explicit 
   const connection = openSqliteTestDatabase(':memory:');
   await runMigrations(connection.database);
   const repository = createConversationArtifactStorage(connection.database);
-  jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue(repository);
+  jest
+    .mocked(openSavedGeneratedReportReferences)
+    .mockResolvedValue(withUnownedBookmarkCatalogFixture(repository));
   try {
     const view = await render(
       <SettingsDailyReportMemorySection
@@ -92,7 +95,9 @@ test('retains a settled toggle through plain background and opens only for an ex
   await runMigrations(connection.database);
   const repository = createConversationArtifactStorage(connection.database);
   const open = jest.mocked(openSavedGeneratedReportReferences);
-  open.mockClear().mockResolvedValue(repository);
+  open
+    .mockClear()
+    .mockResolvedValue(withUnownedBookmarkCatalogFixture(repository));
   try {
     const view = await render(
       <SettingsDailyReportMemorySection

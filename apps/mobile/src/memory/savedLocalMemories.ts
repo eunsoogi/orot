@@ -29,8 +29,6 @@ export async function readSavedLocalMemoryDatabase(
     require('@orot/agent-memory') as typeof import('@orot/agent-memory');
   const { SqlCipherAgentMemoryStorage } =
     require('../storage/agentMemoryStorage') as typeof import('../storage/agentMemoryStorage');
-  const { isExactDeletableAgentMemory } =
-    require('../storage/agentMemoryExactDeletion') as typeof import('../storage/agentMemoryExactDeletion');
   return observeSavedMemoryRead(
     'saved_memory_read',
     async (): Promise<AgentSavedMemory[]> => {
@@ -43,12 +41,7 @@ export async function readSavedLocalMemoryDatabase(
       const hidden = await storage.listUnavailableMetadata();
       const hiddenIds = new Set(hidden.map(row => row.id));
       const visible = memories.filter(row => !hiddenIds.has(row.id));
-      for (const row of visible) {
-        const serialized = exact.get(row.id);
-        if (serialized && current() && isExactDeletableAgentMemory(row))
-          bindSavedAgentMemoryDeletion(row, database, serialized, current);
-      }
-      return [
+      const rows: AgentSavedMemory[] = [
         ...visible,
         ...hidden.map(row => ({
           id: row.id,
@@ -64,6 +57,13 @@ export async function readSavedLocalMemoryDatabase(
           unavailableReason: row.reason,
         })),
       ];
+      // The closure gets the exact admitted bytes, not a display ID or caption.
+      for (const row of rows) {
+        const serialized = exact.get(row.id);
+        if (serialized && current())
+          bindSavedAgentMemoryDeletion(row, database, serialized, current);
+      }
+      return rows;
     },
   );
 }

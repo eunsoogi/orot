@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import {
   fireEvent,
@@ -61,7 +62,7 @@ test.each(['contextual', 'exact-local'] as const)(
       });
       const readback = jest.fn(f.storage.readSavedHealthSummaryReference);
       jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
-        ...f.storage,
+        ...withUnownedBookmarkCatalogFixture(f.storage),
         readSavedHealthSummaryReference: readback,
       });
       const generate = jest.fn(async (request: LanguageModelRequest) => {

@@ -124,23 +124,26 @@ test.each([
     text: 'Synthetic answer',
     createdAt: 1,
   },
-])('read-only Memory variant $id opens without a delete swipe', async row => {
-  const open = jest.fn();
-  const remove = jest.fn();
-  await render(
-    <SavedMemorySwipeRow
-      row={row}
-      enabled
-      disabled={false}
-      revealed={false}
-      onReveal={jest.fn()}
-      divider={false}
-      onDelete={remove}
-      onOpen={open}
-    />,
-  );
-  expect(screen.queryByTestId(`saved-memory-swipe-${row.id}`)).toBeNull();
-  await fireEvent.press(screen.getByTestId(`saved-memory-entry-${row.id}`));
-  expect(open).toHaveBeenCalledTimes(1);
-  expect(remove).not.toHaveBeenCalled();
-});
+])(
+  'Memory variant $id offers the same swipe without deleting on open',
+  async row => {
+    const open = jest.fn();
+    const remove = jest.fn();
+    await render(
+      <SavedMemorySwipeRow
+        row={row}
+        enabled
+        disabled={false}
+        revealed={false}
+        onReveal={jest.fn()}
+        divider={false}
+        onDelete={remove}
+        onOpen={open}
+      />,
+    );
+    expect(screen.getByTestId(`saved-memory-swipe-${row.id}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`saved-memory-entry-${row.id}`));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+  },
+);
