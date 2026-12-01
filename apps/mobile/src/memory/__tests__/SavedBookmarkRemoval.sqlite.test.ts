@@ -136,7 +136,7 @@ test('a retired unlink rolls back before independent notification completion on 
   const exact = guardedNativeDatabase(
     {
       ...first.database,
-      async execute(statement, parameters) {
+      async execute(statement, parameters = []) {
         if (statement.startsWith('UPDATE synthetic_notification'))
           notifications++;
         return first.database.execute(statement, parameters);

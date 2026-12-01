@@ -1,3 +1,4 @@
+import { withUnownedBookmarkCatalogFixture } from './unownedBookmarkCatalogFixture';
 import {
   fireEvent,
   render,
@@ -32,7 +33,7 @@ export async function expectReportBookmarkMounted(
 ) {
   jest
     .mocked(openSavedGeneratedReportReferences)
-    .mockResolvedValue(conversations);
+    .mockResolvedValue(withUnownedBookmarkCatalogFixture(conversations));
   const reader = conversationSavedHistoryDisplayOption(
     async () => conversations,
   );
