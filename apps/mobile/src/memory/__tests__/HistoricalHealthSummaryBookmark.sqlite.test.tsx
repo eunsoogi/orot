@@ -2,6 +2,8 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { generatedReportCopy } from '../../generatedReports/text';
+import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../../diseaseHypotheses/summaryPartialEvidence';
+import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -23,10 +25,20 @@ jest.mock('../resumeStatementMemoryAfterRead', () => ({
 
 const artifactId = 'saved-health-summary';
 const current = () => true;
+const original =
+  'Synthetic retained passage. '.repeat(24) + 'Synthetic retained ending.';
 
 async function bookmarked() {
   const f = await setup();
-  await f.summaryStorage.append(f.saved);
+  await f.summaryStorage.append({
+    ...f.saved,
+    analysis: {
+      ...f.saved.analysis,
+      incompleteEvidence: true,
+      omittedUnsupportedContent: true,
+      hypotheses: [{ ...f.saved.analysis.hypotheses[0]!, summary: original }],
+    },
+  });
   await f.save(artifactId, {
     providerId: f.saved.providerId,
     modelId: f.saved.modelId,
@@ -132,18 +144,33 @@ test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
         await waitFor(() => expect(strictReadStarted).toHaveBeenCalledTimes(1));
         expect(resume).not.toHaveBeenCalled();
         await act(() => releaseStrictRead());
-        const original = f.saved.analysis.hypotheses[0]!.summary;
+        const historicalNotice = screen.queryByText(
+          generatedReportCopy.historicalHealthSummary,
+        );
         if (scenario === 'protected') {
           expect(
             await screen.findByText('원본 보고서를 확인할 수 없어요.'),
           ).toBeVisible();
           expect(screen.queryByText(original)).toBeNull();
         } else {
-          expect(await screen.findByText(original)).toBeVisible();
+          const body = await screen.findByText(original);
+          expect(body.props.numberOfLines).toBeUndefined();
+          const ordered = [
+            screen.getByRole('alert', { name: OMITTED_SUMMARY_CONTENT_NOTE }),
+            screen.getByRole('alert', {
+              name: INCOMPLETE_SUMMARY_EVIDENCE_NOTE,
+            }),
+            body,
+            screen.getByTestId('saved-generated-report-origin'),
+          ];
+          if (historicalNotice) ordered.unshift(historicalNotice);
+          // Host text order is the reader contract; native traversal is device evidence.
+          expect(
+            screen.getAllByText(/\S/u).filter(node => ordered.includes(node)),
+          ).toEqual(ordered);
+          for (const node of ordered) expect(node).toBeVisible();
+          expect(screen.queryByRole('button')).toBeNull();
         }
-        const historicalNotice = screen.queryByText(
-          generatedReportCopy.historicalHealthSummary,
-        );
         if (scenario === 'historical') expect(historicalNotice).toBeVisible();
         else expect(historicalNotice).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
@@ -155,6 +182,9 @@ test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
           ),
         );
         expect(screen.queryByText(original)).toBeNull();
+        expect(
+          screen.queryByTestId('saved-generated-report-detail'),
+        ).toBeNull();
         if (scenario === 'current')
           expect(resume.mock.calls[0]?.[0]()).toBe(false);
       } finally {
