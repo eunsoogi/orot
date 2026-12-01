@@ -8,41 +8,44 @@ import {
 
 /** The exact JS adapters receive a synthetic native protocol result; no model runs. */
 export function syntheticTemplateTransport(
-  route: 'apple' | 'chatgpt',
-  intent: string,
+  route: 'apple' | 'pcc' | 'chatgpt',
+  intent: string | (() => string),
   after: () => void,
   beforePlanReply?: () => Promise<void>,
 ) {
-  const verdict = {
+  const verdict = () => ({
     id: 'synthetic-function',
     name: 'propose_conversation_template',
-    arguments: { intent },
-  };
-  if (route === 'apple') {
+    arguments: { intent: typeof intent === 'function' ? intent() : intent },
+  });
+  if (route === 'apple' || route === 'pcc') {
     const generate = jest.fn(
       async (_request: LanguageModelRequest, _id: string) => {
         after();
         return {
           text: 'Never render this proposal prose.',
           finishReason: 'tool_calls' as const,
-          toolCalls: [verdict],
+          toolCalls: [verdict()],
         };
       },
     );
     const cancel = jest.fn();
-    const provider = new AppleFoundationModelsProvider({
-      getAvailability: async () => ({ status: 'available' }),
-      generate,
-      async *stream() {
-        throw new Error('Unexpected route');
+    const provider = new AppleFoundationModelsProvider(
+      {
+        getAvailability: async () => ({ status: 'available' }),
+        generate,
+        async *stream() {
+          throw new Error('Unexpected route');
+        },
+        cancel,
       },
-      cancel,
-    });
+      route === 'pcc' ? 'private-cloud-compute' : 'on-device',
+    );
     return {
       provider,
       calls: () => generate.mock.calls.length,
-      assertRequest(question: string, expectedGuidance?: string) {
-        const [wire, id] = generate.mock.calls[0]!;
+      assertRequest(question: string, expectedGuidance?: string, index = 0) {
+        const [wire, id] = generate.mock.calls[index]!;
         expect(wire.toolChoice).toBe('required');
         expect(
           wire.messages.filter(message => message.role !== 'system'),
@@ -54,7 +57,7 @@ export function syntheticTemplateTransport(
             content: expect.stringContaining(expectedGuidance),
           });
         expect(wire.tools).toHaveLength(1);
-        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(cancel).toHaveBeenCalledTimes(generate.mock.calls.length);
         expect(cancel).toHaveBeenCalledWith(id);
       },
     };
@@ -69,13 +72,12 @@ export function syntheticTemplateTransport(
       if (beforePlanReply) await beforePlanReply();
       const text = 'Never render this proposal prose.';
       receive({ requestId, type: 'text_delta', text });
+      const call = verdict();
       receive({
         requestId,
         type: 'completed',
         text,
-        toolCalls: [
-          { ...verdict, arguments: JSON.stringify(verdict.arguments) },
-        ],
+        toolCalls: [{ ...call, arguments: JSON.stringify(call.arguments) }],
       });
       after();
     },
@@ -96,8 +98,8 @@ export function syntheticTemplateTransport(
   return {
     provider,
     calls: () => start.mock.calls.length,
-    assertRequest(question: string, expectedGuidance?: string) {
-      const [, account, wire] = start.mock.calls[0]!;
+    assertRequest(question: string, expectedGuidance?: string, index = 0) {
+      const [, account, wire] = start.mock.calls[index]!;
       expect(account).toBe('synthetic');
       expect(wire.model).toBe('selected-model');
       expect(wire.toolChoice).toBe('required');

@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText } from '../layout/AppText';
 import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds';
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
@@ -20,7 +19,8 @@ export function ConversationOverviewWorkspace({
   photoPresentationAllowed,
   photoOwnerKey,
   routeKey,
-}: ComponentProps<typeof ConversationWorkspace> & {
+}: Omit<ComponentProps<typeof ConversationWorkspace>, 'isEntryCurrent'> & {
+  isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   overviewContent?: ReactNode;
 }) {
   const { ref, measure, profileVisualLift } =
@@ -56,22 +56,16 @@ export function ConversationOverviewWorkspace({
             registerLeaveState={ignoreDashboardLeaveRegistration}
           >
             <ConversationOverviewVisibility.Provider
-              value={isEntryCurrent?.() !== false}
+              // Keep the mounted dashboard listening for foreground transitions;
+              // only interaction uses the stricter foreground action callback.
+              value={
+                (isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent)?.() !== false
+              }
             >
               <ConversationRestoreIndicator
                 restoringHistory={session.restoring === true}
                 restoreFailed={session.restoreFailed === true}
               />
-              {ownsPresentation() &&
-              session.errorSurface !== 'composerPreflight' &&
-              session.error ? (
-                <AppText
-                  accessibilityRole="alert"
-                  testID="rag-conversation-error"
-                >
-                  {session.error}
-                </AppText>
-              ) : null}
               {children}
             </ConversationOverviewVisibility.Provider>
           </NavigationLeaveStateRegistrationProvider>
@@ -85,13 +79,3 @@ export function ConversationOverviewWorkspace({
 const ignoreDashboardLeaveRegistration = () => () => {};
 
 const styles = StyleSheet.create({ host: { flex: 1, minHeight: 0 } });
-
-/** Reuse the selected-provider control in the dashboard's single scroll content. */
-export function overviewWithProvider(body: ReactNode, provider: ReactNode) {
-  return !body ? undefined : (
-    <>
-      {provider}
-      {body}
-    </>
-  );
-}

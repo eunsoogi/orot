@@ -18,6 +18,7 @@ interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly selectionControl?: ReactNode;
   readonly priorityInDetails?: boolean;
   readonly compact?: boolean;
+  readonly presentation?: 'overview-widget';
   readonly readOnlyArchive?: boolean;
   readonly index: number;
   readonly count: number;
@@ -42,6 +43,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
   selectionControl,
   priorityInDetails = false,
   compact = false,
+  presentation,
   readOnlyArchive = false,
   index,
   count,
@@ -53,7 +55,8 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
   onRemove,
   onOpenSource,
 }: QuestionCardProps<TReference>) {
-  const styles = createQuestionCardStyles(theme, compact);
+  const overviewWidget = presentation === 'overview-widget';
+  const styles = createQuestionCardStyles(theme, compact, overviewWidget);
   const number = index + 1;
   const archived = !editable && readOnlyArchive;
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -77,11 +80,13 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
         testID={`visit-question-heading-${index}`}
       >
         {compact && editable ? selectionControl : null}
-        <View style={styles.numberBadge}>
-          <Text style={styles.heading} testID={`question-number-${index}`}>
-            {number}
-          </Text>
-        </View>
+        {!overviewWidget ? (
+          <View style={styles.numberBadge}>
+            <Text style={styles.heading} testID={`question-number-${index}`}>
+              {number}
+            </Text>
+          </View>
+        ) : null}
         {editable ? (
           <AutoGrowingQuestionInput
             // UIKit can retain attributed text colors across appearance changes; draft state stays in the controller.

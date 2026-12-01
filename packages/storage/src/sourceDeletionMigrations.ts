@@ -96,13 +96,15 @@ function sourceDeletionCascadeDefinitions() {
     const table = definition.table;
     const trigger = `source_records_delete_${table}_dependencies`;
     const predicate = sourceDeletionDependencyPredicate(kind, table, 'OLD.id', true);
-    const candidates =
-      kind === 'health_observation'
-        ? physicalHealthDeletionCandidates(predicate)
-        : `SELECT id FROM ${table} WHERE ${predicate}`;
+    // These record families use the same indexed provenance shape and need
+    // no additional citation predicates beyond source and transcript aliases.
+    const indexed = table === 'health_observations' || table === 'symptom_entries';
+    const candidates = indexed
+      ? physicalHealthDeletionCandidates(table, predicate)
+      : `SELECT id FROM ${table} WHERE ${predicate}`;
     // Bind both alias domains once to the physical OLD recording, not once per candidate.
     const dependencyPredicate = `${table}.id IN (
-      WITH ${kind === 'health_observation' ? 'deletion_target(id) AS (SELECT OLD.id), ' : ''}target_transcripts AS MATERIALIZED (
+      WITH ${indexed ? 'deletion_target(id) AS (SELECT OLD.id), ' : ''}target_transcripts AS MATERIALIZED (
         SELECT id, json_extract(payload_json, '$.transcriptId') AS family
         FROM transcript_segments
         WHERE json_extract(payload_json, '$.recordingSourceId') = OLD.id

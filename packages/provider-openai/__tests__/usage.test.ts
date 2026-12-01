@@ -136,7 +136,7 @@ describe('ChatGPT terminal token usage', () => {
     const { provider, bridge } = fixture(usage);
     await expect(provider.generate(baseRequest)).resolves.toMatchObject({
       ok: false,
-      error: { code: 'internal_error', retryable: false },
+      error: { code: 'malformed_response', retryable: false },
     });
     expect(bridge.started).toHaveLength(1);
   });

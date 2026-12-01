@@ -10,7 +10,10 @@ import {
   type SelectedPossibilityAdmission,
 } from './selectedPossibilityAdmission';
 
-type Stamp = Readonly<{ artifactId: string; createdAt: string }>;
+export type OverviewPossibilityOriginalStamp = Readonly<{
+  artifactId: string;
+  createdAt: string;
+}>;
 type Lease = Readonly<{ id: string; version: number }>;
 
 /** Only consider persisted typed completions from the exact attached session.
@@ -20,7 +23,9 @@ const latestOwned = `SELECT a.id, a.created_at FROM conversation_artifacts a
   JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
   WHERE a.session_id=? AND
     CASE WHEN json_valid(a.result_json)
-      THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL ELSE 0 END
+      THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
+        OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL)
+      ELSE 0 END
   ORDER BY a.created_at DESC, a.id DESC LIMIT 1`;
 
 export async function readLatestOwnedPossibility(
@@ -28,7 +33,12 @@ export async function readLatestOwnedPossibility(
   lease: Lease,
   signal: AbortSignal,
   admission: SelectedPossibilityAdmission,
-  live?: Stamp,
+  live?: OverviewPossibilityOriginalStamp,
+  observeExactOriginal?: (
+    raw: string,
+    stamp: OverviewPossibilityOriginalStamp,
+  ) => void,
+  presentation: 'strict' | 'overview' = 'strict',
 ) {
   const proof = holdSelectedPossibilityAdmission(database, signal, admission);
   if (!proof) throw new Error('Report owner is unavailable.');
@@ -41,7 +51,13 @@ export async function readLatestOwnedPossibility(
       if (!proof.current()) return;
       const row = live
         ? { id: live.artifactId, created_at: live.createdAt }
-        : (await tx.execute(latestOwned, [lease.version, lease.id])).rows[0];
+        : (
+            await tx.execute(latestOwned, [
+              lease.version,
+              lease.id,
+              presentation,
+            ])
+          ).rows[0];
       if (!row || !proof.current()) return;
       result.located = true;
       if (typeof row.id !== 'string' || typeof row.created_at !== 'string')
@@ -52,6 +68,7 @@ export async function readLatestOwnedPossibility(
         { artifactId: row.id, createdAt: row.created_at, lease },
         proof.current,
         createReadOnlyPeriodValidation(tx),
+        presentation,
       );
     });
     return result;
@@ -67,6 +84,12 @@ export async function readLatestOwnedPossibility(
     if (!first.located && !last.located) return null;
     if (!last.value || !first.value || first.value.raw !== last.value.raw)
       throw new Error('The exact stored report could not be confirmed.');
+    // Local callers may compare exact retained provenance between proofs.
+    // The display projection never includes stored source payloads.
+    observeExactOriginal?.(last.value.raw, {
+      artifactId: last.value.original.id,
+      createdAt: last.value.original.createdAt,
+    });
     keep = true;
     return projectConversationPossibility(
       last.value.original,

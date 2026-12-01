@@ -17,7 +17,8 @@ export {
   resolveDatabaseKey,
 } from './key';
 export type { DatabaseFileState, RandomByteSource, SecureKeyStore } from './key';
-export { openEncryptedStorage } from './open';
+export { initializeOpenedEncryptedStorage, openEncryptedStorage } from './open';
+export { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 export type { OpenEncryptedStorageOptions } from './open';
 export { findExactRecordingTime, listRecentSourcePage } from './recentSourcePage';
 export type { RecentSourceCursor, RecentSourceRow } from './recentSourcePage';
@@ -98,6 +99,7 @@ export type {
 export { localQueryTimestampKey, localQueryTimestampKeyExpression } from './localQueryTimestamp';
 export type { HealthMedicationPage, HealthMedicationPageRequest } from './healthMedicationPages';
 
+export { manualHistoryEvidenceLaneLimits } from './manualHistoryEvidenceLanes';
 export { insertManualHistoryEntry, readManualHistoryEntry } from './manualHistoryPersistence';
 
 export {

@@ -1,6 +1,9 @@
-import type { OverviewStepChangeLocalData } from './overviewStepChangeEvidence';
+import type { OverviewMetricLocalData } from './overviewStepChangeEvidence';
 import { createProtectedNextAppointmentSource } from './conversationNextAppointment';
-import { createProtectedOverviewStepSource } from './protectedOverviewStepSource';
+import {
+  createCurrentProtectedOverviewSources,
+  type createProtectedOverviewStepSource,
+} from './stockProtectedOverviewSources';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { createConversationLocalAccess } from './conversationLocalAccess';
 import { registerConversationReadOperation } from './conversationReadOperation';
@@ -16,7 +19,6 @@ import { createLiveHealthProofLease } from '../../healthEvidence/healthContext/l
 import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
-  readIsolatedOverview,
 } from '../../storage/secureDatabase';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -28,7 +30,7 @@ import type { createResearchArtifactStorage } from '../../storage/researchArtifa
 import type { createResearchArtifactDiscovery } from './researchArtifactDiscovery';
 export type { StaleEvidenceArtifact } from './transcriptInvalidations';
 export interface AiFeatureLocalData
-  extends LocalEvidenceData, OverviewStepChangeLocalData {
+  extends LocalEvidenceData, OverviewMetricLocalData {
   readonly restoreOverviewStepSource?: import('./overviewStepEvidence').RestoreOverviewStepSource;
   readonly readOverviewStepSource?: ReturnType<
     typeof createProtectedOverviewStepSource
@@ -128,14 +130,7 @@ async function openDefault(): Promise<AiFeatureLocalData> {
   const data: AiFeatureLocalData = {
     // Only advertise Steps when this local storage adapter can issue its
     // guarded projection; unrelated startup/restore never needs that port.
-    ...(typeof readIsolatedOverview?.readSteps === 'function'
-      ? createProtectedOverviewStepSource(
-          database,
-          isCurrentLocalAgentMemoryDatabase,
-          readIsolatedOverview.readSteps,
-          readIsolatedOverview.readStepChange,
-        )
-      : {}),
+    ...createCurrentProtectedOverviewSources(database),
     nextAppointmentSource: createProtectedNextAppointmentSource(current),
     borrowLiveHealthProof: createLiveHealthProofLease(
       database,

@@ -1,3 +1,4 @@
+import { conversationArtifactTimestampMetadata } from '../../storage/archivedConversationPresentationMetadata';
 import type { ConversationCaptureOwner } from './evidenceCaptureBatch';
 import type { ConversationArtifact } from '../../storage/conversationArtifactCodec';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -214,14 +215,13 @@ async function hydrate(
   return {
     id: saved.id,
     sessionId: saved.sessionId,
-    createdAt: saved.createdAt,
+    ...conversationArtifactTimestampMetadata(saved),
     providerId: saved.providerId,
     modelId: saved.modelId,
     ...(saved.entryIntent ? { entryIntent: saved.entryIntent } : {}),
     ...(saved.dailyReport ? { dailyReport: saved.dailyReport } : {}),
     status: saved.status,
     question: saved.question,
-    ...(saved.delivery ? { delivery: saved.delivery } : {}),
     ...(saved.submittedInput ? { submittedInput: saved.submittedInput } : {}),
     answer: saved.answer,
     ...(saved.initialResponse

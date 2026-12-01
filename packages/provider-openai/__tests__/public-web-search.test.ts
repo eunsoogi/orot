@@ -160,7 +160,18 @@ test('preserves large multibyte results with additional search calls and citatio
   expect(run.bridge.cancelled).toHaveLength(0);
 });
 
-test.each(['mismatched-text', 'oversized-text', 'function-call'])(
+test('uses the final public body and its citations instead of preview text', async () => {
+  const run = fixture(async (bridge, id) => {
+    bridge.emit({ requestId: id, type: 'text_delta', text: 'Different preview' });
+    bridge.emit({ requestId: id, type: 'completed', text, webSearch });
+  });
+  await expect(run.provider.searchPublicWeb!({ query: 'Public concept' })).resolves.toEqual({
+    ok: true,
+    value: { text, ...webSearch },
+  });
+});
+
+test.each(['empty-final', 'function-call'])(
   'rejects %s on the isolated public channel',
   async (kind) => {
     const run = fixture(async (bridge, id) => {
@@ -174,9 +185,9 @@ test.each(['mismatched-text', 'oversized-text', 'function-call'])(
         bridge.emit({
           requestId: id,
           type: 'text_delta',
-          text: kind === 'oversized-text' ? 'a'.repeat(32_769) : 'Different',
+          text: 'Different preview',
         });
-        bridge.emit({ requestId: id, type: 'completed', text, webSearch });
+        bridge.emit({ requestId: id, type: 'completed', text: '', webSearch });
       }
     });
     await expect(run.provider.searchPublicWeb!({ query: 'Public concept' })).resolves.toMatchObject(

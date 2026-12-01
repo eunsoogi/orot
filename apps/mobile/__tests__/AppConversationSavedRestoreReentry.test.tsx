@@ -156,10 +156,9 @@ test.each([
       await fireEvent.press(
         screen.getByTestId('conversation-composer-history'),
       );
-      const list = await screen.findByTestId('conversation-history-list');
-      await fireEvent(list, 'selectSession', {
-        nativeEvent: { id: store!.getSnapshot().activeId },
-      });
+      expect(
+        await screen.findByTestId('conversation-read-only-transcript'),
+      ).toBeVisible();
     };
     let app: Awaited<ReturnType<typeof render>> | undefined;
     try {

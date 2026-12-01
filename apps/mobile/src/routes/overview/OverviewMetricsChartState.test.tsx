@@ -1,9 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import { ChartPlot } from '../../ui/charts';
 import { OverviewMetrics } from './OverviewMetrics';
 import type { OverviewMetricProjection } from './metricProjection';
@@ -67,14 +62,14 @@ test.each([
       expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
         '건강 기록을 불러오지 못했어요.',
       );
-      await fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
-      expect(retry).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+      expect(retry).not.toHaveBeenCalled();
     }
   },
 );
 
 test.each([
-  ['refreshing', 'loading'],
+  ['refreshing', 'ready'],
   ['stale', 'stale'],
 ] as const)(
   'retains metric values and the chart marks them %s',
@@ -103,7 +98,7 @@ test.each([
     });
     chartPlot.mockClear();
 
-    await render(<OverviewMetrics />);
+    const view = await render(<OverviewMetrics />);
 
     expect(screen.getByText('500걸음')).toBeTruthy();
     expect(
@@ -119,16 +114,73 @@ test.each([
       chartProps?.data.series[0]?.points.map(point => point.value),
     ).toEqual([450, 500]);
     const chart = within(screen.getByTestId('overview-metric-chart-steps'));
-    expect(
-      chart.getByText(state === 'stale' ? /이전에 불러온/u : /불러오는 중/u),
-    ).toBeTruthy();
+    if (state === 'stale') {
+      expect(chart.getByText(/이전에 불러온/u)).toBeTruthy();
+    } else {
+      expect(chart.queryByText(/불러오는 중/u)).toBeNull();
+      expect(screen.getByTestId('overview-metric-chart-steps')).toHaveProp(
+        'accessibilityState',
+        { busy: false },
+      );
+      expect(
+        chart.getByTestId('overview-metric-chart-steps-plot').props
+          .accessibilityLabel,
+      ).toContain('2026-10-14');
+      expect(
+        screen.getByText('최근 14일과 오늘에 기록이 없어요.'),
+      ).toBeTruthy();
+      expect(
+        chartPlot.mock.calls.find(
+          ([props]) => props.data.metric === 'sleep',
+        )?.[0].data.coverage.status,
+      ).toBe('empty');
+
+      const next = {
+        ...metric,
+        latest: { ...metric.latest, value: 620 },
+        days: [metric.days[0]!, { ...metric.days[1]!, value: 620 }],
+      };
+      mocked.mockReturnValue({
+        selection: ['steps', 'sleep'],
+        metrics: { steps: next },
+        quantityTruncated: false,
+        state: 'ready',
+        retry,
+        save: jest.fn(),
+      });
+      chartPlot.mockClear();
+      await view.rerender(<OverviewMetrics />);
+      expect(screen.getByText('620걸음')).toBeTruthy();
+      expect(screen.queryByText('500걸음')).toBeNull();
+      expect(
+        chartPlot.mock.calls
+          .find(([props]) => props.data.metric === 'steps')?.[0]
+          .data.series[0]?.points.map(point => point.value),
+      ).toEqual([450, 620]);
+      // An actual clear takes the original loading branch and no stale label.
+      mocked.mockReturnValue({
+        selection: ['steps', 'sleep'],
+        metrics: {},
+        quantityTruncated: false,
+        state: 'loading',
+        retry,
+        save: jest.fn(),
+      });
+      await view.rerender(<OverviewMetrics />);
+      expect(screen.queryByText('620걸음')).toBeNull();
+      expect(
+        screen.getByTestId('overview-widget-skeleton-steps', {
+          includeHiddenElements: true,
+        }),
+      ).toBeTruthy();
+    }
 
     if (state === 'stale') {
       expect(screen.getByRole('alert')).toHaveTextContent(
         '기록을 새로 불러오지 못해 이전 데이터를 표시하고 있어요.',
       );
-      await fireEvent.press(screen.getByRole('button', { name: '다시 시도' }));
-      expect(retry).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+      expect(retry).not.toHaveBeenCalled();
     }
   },
 );
@@ -152,4 +204,45 @@ test('renders the shared empty state while preserving the Home no-history explan
   expect(
     chartPlot.mock.calls.map(([props]) => props.data.coverage.status),
   ).toEqual(['empty']);
+});
+
+test('ordinary refresh preserves both populated and settled empty heart rows', async () => {
+  const heartRate: OverviewMetricProjection = {
+    metric: 'heartRate',
+    unit: 'count/min',
+    source: 'Synthetic Watch App',
+    measuredAt: '2026-10-14T10:00:00Z',
+    timeZone: 'Asia/Seoul',
+    latest: { date: '2026-10-14', value: 66 },
+    days: [{ date: '2026-10-14', value: 66, partial: false }],
+    comparison: null,
+  };
+  const snapshot = {
+    selection: ['heartRate'] as const,
+    metrics: { heartRate },
+    quantityTruncated: false,
+    retry: jest.fn(),
+    save: jest.fn(),
+  };
+  mocked.mockReturnValue({ ...snapshot, state: 'ready' });
+  const view = await render(<OverviewMetrics />);
+  const tile = () => screen.getByTestId('overview-metric-tile-heartRate');
+  const mountedTile = tile();
+  expect(within(mountedTile).getByText('66 BPM')).toBeVisible();
+  const resting = () =>
+    within(tile()).getByTestId('overview-metric-restingHeartRate');
+  expect(within(resting()).getByText('기록이 없어요.')).toBeVisible();
+  mocked.mockReturnValue({ ...snapshot, state: 'refreshing' });
+  await view.rerender(<OverviewMetrics />);
+  expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
+  expect(tile()).toBe(mountedTile);
+  expect(within(resting()).getByText('기록이 없어요.')).toBeVisible();
+  expect(within(tile()).getByText('66 BPM')).toBeVisible();
+  mocked.mockReturnValue({ ...snapshot, metrics: {}, state: 'failed' });
+  await view.rerender(<OverviewMetrics />);
+  expect(screen.getByTestId('overview-metric-load-error')).toBeVisible();
+  expect(screen.queryByText('66 BPM')).toBeNull();
+  expect(
+    within(resting()).getByText('건강 기록을 불러오지 못했어요.'),
+  ).toBeVisible();
 });

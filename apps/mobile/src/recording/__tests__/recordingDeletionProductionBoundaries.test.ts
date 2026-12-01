@@ -3,6 +3,7 @@ import {
   completeSynchronousSqlWork,
 } from '../testSupport/recordingSummaryRaceHarness';
 import { open } from '@op-engineering/op-sqlite';
+import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 import { createAgentMemory } from '@orot/agent-memory';
 import { providerSuccess } from '@orot/model-runtime';
 import { createDatabase } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
@@ -49,7 +50,24 @@ jest.mock('../../transcription/index', () => ({
   appleOnDeviceSpeechTranscriptionProvider: { transcribeRecording: jest.fn() },
 }));
 
-const database = createDatabase();
+const sqlite = createDatabase();
+const transactionWithSettlement: NativeSettledTransaction = async (
+  work,
+  observe,
+) => {
+  try {
+    await sqlite.transaction(work);
+    observe('committed');
+  } catch (error) {
+    observe('unconfirmed');
+    throw error;
+  }
+};
+const database = Object.assign(sqlite, {
+  selectOwnedTransactions: jest.fn(),
+  transactionWithSettlement,
+  closeOwnedPhysical: async () => sqlite.closeAsync?.(),
+});
 beforeAll(() => {
   jest
     .mocked(open)
@@ -65,6 +83,7 @@ test('concurrent production opens reuse one limited facade after the storage sin
     openLocalAgentMemoryDatabase(),
   ]);
   expect(open).toHaveBeenCalledTimes(1);
+  expect(database.selectOwnedTransactions).toHaveBeenCalledTimes(1);
   expect(first).toBe(second);
   expect(Object.keys(first).sort()).toEqual(['execute', 'transaction']);
 });

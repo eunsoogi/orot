@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
-import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
@@ -11,10 +10,10 @@ import { overviewMetricTitle } from './OverviewMetricCard';
 import { OverviewMetricSelectionEditor } from './OverviewMetricSelectionEditor';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
-  loadOverviewMetricSelection,
-  canSaveOverviewMetricSelection,
-  saveOverviewMetricSelection,
-  type OverviewMetricChoice,
+  loadOverviewWidgetSelection,
+  canSaveOverviewWidgetSelection,
+  saveOverviewWidgetSelection,
+  type OverviewWidgetChoice,
 } from './metricSelection';
 
 declare const require: (
@@ -33,10 +32,9 @@ export function OverviewMetricSelectionRoute({
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
 }) {
   const focused = useIsFocused();
-  const [draft, setDraft] = useState<readonly OverviewMetricChoice[] | null>(
+  const [draft, setDraft] = useState<readonly OverviewWidgetChoice[] | null>(
     null,
   );
-  const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -67,7 +65,7 @@ export function OverviewMetricSelectionRoute({
     let reading = true;
     setLoadFailed(false);
     preferences()
-      .then(loadOverviewMetricSelection)
+      .then(loadOverviewWidgetSelection)
       .then(selection => {
         if (reading && (owner?.isCurrent() ?? true)) setDraft(selection);
       })
@@ -77,8 +75,8 @@ export function OverviewMetricSelectionRoute({
     return () => {
       reading = false;
     };
-  }, [attempt, focused, owner]);
-  const toggle = (metric: OverviewMetricChoice) => {
+  }, [focused, owner]);
+  const toggle = (metric: OverviewWidgetChoice) => {
     if (!current() || savingRef.current) return;
     setDraft(previous =>
       previous?.includes(metric)
@@ -86,7 +84,7 @@ export function OverviewMetricSelectionRoute({
         : [...(previous ?? []), metric],
     );
   };
-  const move = (metric: OverviewMetricChoice, to: number) => {
+  const move = (metric: OverviewWidgetChoice, to: number) => {
     if (!current() || savingRef.current) return;
     setDraft(previous => {
       if (!previous) return previous;
@@ -102,7 +100,7 @@ export function OverviewMetricSelectionRoute({
   const cancel = async () => {
     if (current() && !savingRef.current) await actions.onBack();
   };
-  const canSave = Boolean(draft && canSaveOverviewMetricSelection(draft));
+  const canSave = Boolean(draft && canSaveOverviewWidgetSelection(draft));
   const save = async () => {
     if (!current() || savingRef.current || !draft || !canSave) return;
     savingRef.current = true;
@@ -112,7 +110,7 @@ export function OverviewMetricSelectionRoute({
     try {
       const repository = await preferences();
       if (!current()) return;
-      await saveOverviewMetricSelection(repository, draft);
+      await saveOverviewWidgetSelection(repository, draft);
       saved = true;
     } catch {
       if (current()) setSaveError(true);
@@ -143,15 +141,9 @@ export function OverviewMetricSelectionRoute({
           title={overviewMetricTitle}
         />
       ) : loadFailed ? (
-        <>
-          <AppText accessibilityRole="alert">
-            {t('overview.metricSelectionLoadError')}
-          </AppText>
-          <AppButton
-            title={t('appointments.retry')}
-            onPress={() => current() && setAttempt(previous => previous + 1)}
-          />
-        </>
+        <AppText accessibilityRole="alert">
+          {t('overview.metricSelectionLoadError')}
+        </AppText>
       ) : (
         <AppText accessibilityLiveRegion="polite">
           {t('overview.metricSelectionLoading')}

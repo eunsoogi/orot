@@ -7,20 +7,24 @@ import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import {
-  formatHeartRateBpm,
-  isHeartRateDisplayUnit,
-} from '../../i18n/heartRateDisplay';
-import {
   coalesceOverviewHeartSelection,
   type OverviewMetricChoice,
 } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
-import { formatOverviewMetricValue } from './metricFormatting';
-import { OverviewEmbeddedWorkoutReading } from './OverviewWorkoutHeartRateCard';
 import { overviewMetricStyles as overview } from './overviewMetricStyles';
 
 import { useOverviewHeartFirstLayout } from './useOverviewHeartFirstLayout';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
+import {
+  projectHeartReading,
+  projectWorkoutReading,
+  resolveHeartReading,
+  title,
+  type OrdinaryHeartReading,
+  type HeartReading,
+  type Reading,
+  type HeartPanelState,
+} from './overviewHeartReading';
 
 export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
@@ -28,74 +32,30 @@ export function groupOverviewCardSelection(
   return coalesceOverviewHeartSelection(selection);
 }
 
-type HeartReading = 'heartRate' | 'restingHeartRate' | 'walkingHeartRate';
-type State = 'loading' | 'ready' | 'refreshing' | 'stale' | 'failed';
-
-function title(metric: HeartReading) {
-  switch (metric) {
-    case 'heartRate':
-      return t('overview.metricHeartRate');
-    case 'restingHeartRate':
-      return t('healthkit.commonObservations.restingHeartRate');
-    case 'walkingHeartRate':
-      return t('healthkit.commonObservations.walkingHeartRateAverage');
-  }
-}
-function unavailable(state: State) {
-  if (state === 'failed') return t('overview.metricError');
-  if (state === 'loading' || state === 'refreshing')
-    return t('healthRecords.loading');
-  return t('overview.metricEmpty');
-}
-
 function HeartReadingValue({
   metric,
-  value,
-  state,
+  reading,
   focused = false,
 }: {
   readonly metric: HeartReading;
   readonly focused?: boolean;
-  readonly value?: OverviewMetricProjection;
-  readonly state: State;
+  readonly reading: Reading;
 }) {
   const primary = metric === 'heartRate';
+  const workout = metric === 'workoutHeartRate';
   const onTextLayout = useOverviewHeartFirstLayout(
-    'ordinary',
-    primary && focused,
-    !!value && state === 'ready',
+    workout ? 'workout' : 'ordinary',
+    focused && (primary || workout),
+    reading.status === 'value',
   );
-  const range =
-    primary && value?.days.find(day => day.date === value.latest.date)?.range;
-
-  const amount = value
-    ? formatOverviewMetricValue(metric, value.latest.value, value.unit)
-    : unavailable(state);
-
-  // Keep the actual daily period and source available without adding extra visual rows.
-  const context =
-    value &&
-    [
-      title(metric),
-      amount,
-      value.latest.date,
-      t('chart.source', { source: value.source }),
-      ...(range && range.minimum !== range.maximum
-        ? [
-            t('overview.heartPanelRange', {
-              minimum: isHeartRateDisplayUnit(value.unit)
-                ? formatHeartRateBpm(range.minimum, false)
-                : formatOverviewMetricValue(metric, range.minimum, value.unit),
-              maximum: formatOverviewMetricValue(
-                metric,
-                range.maximum,
-                value.unit,
-              ),
-            }),
-          ]
-        : []),
-    ].join(', ');
-
+  const amount =
+    reading.status === 'value'
+      ? reading.amount
+      : reading.status === 'failed'
+        ? t('overview.metricError')
+        : reading.status === 'loading'
+          ? t('healthRecords.loading')
+          : t('overview.metricEmpty');
   return (
     <View
       testID={`overview-metric-${metric}`}
@@ -105,7 +65,7 @@ function HeartReadingValue({
         {!primary && (
           <Text style={overview.widgetRowTitle}>{title(metric)}</Text>
         )}
-        {!value && state === 'loading' ? (
+        {reading.status === 'loading' ? (
           <OverviewReadingSkeleton
             metric={metric}
             large={primary}
@@ -114,16 +74,26 @@ function HeartReadingValue({
         ) : (
           <Text
             onTextLayout={onTextLayout}
-            accessibilityLabel={context}
+            accessibilityRole="status"
+            accessibilityLabel={
+              reading.status === 'value' ? reading.sourceLabel : undefined
+            }
             style={
-              value
+              reading.status === 'value'
                 ? primary
                   ? overview.heartNumber
                   : overview.heartSupportingNumber
                 : overview.detail
             }
+            testID={
+              workout
+                ? 'overview-workout-heart-rate-result'
+                : primary && reading.status === 'value'
+                  ? 'overview-fixture-ordinary-heart-value'
+                  : undefined
+            }
           >
-            {primary && value ? (
+            {primary && reading.status === 'value' ? (
               <OverviewReadingValue formatted={amount} />
             ) : (
               amount
@@ -147,11 +117,22 @@ export function OverviewHeartPanel({
   workout,
 }: {
   readonly width: number | '100%';
-  readonly metrics: Partial<Record<HeartReading, OverviewMetricProjection>>;
-  readonly state: State;
+  readonly metrics: Partial<
+    Record<OrdinaryHeartReading, OverviewMetricProjection>
+  >;
+  readonly state: HeartPanelState;
   readonly workout?: WorkoutPeriodResult;
 }) {
   const focused = useIsFocused();
+  // Refreshing is emitted only for an admitted ordinary snapshot. Its missing
+  // rows are settled empty, unlike the rows of an initial or failed read.
+  const hasSettled =
+    state === 'ready' || state === 'refreshing' || state === 'stale';
+  const ordinary = (metric: OrdinaryHeartReading) =>
+    resolveHeartReading(
+      state,
+      projectHeartReading(metric, metrics[metric], hasSettled),
+    );
   return (
     <View
       style={[
@@ -172,26 +153,23 @@ export function OverviewHeartPanel({
       <HeartReadingValue
         metric="heartRate"
         focused={focused}
-        value={metrics.heartRate}
-        state={state}
+        reading={ordinary('heartRate')}
       />
       <View testID="overview-heart-subrows" style={styles.subrows}>
         <HeartPanelRule />
         <HeartReadingValue
           metric="restingHeartRate"
-          value={metrics.restingHeartRate}
-          state={state}
+          reading={ordinary('restingHeartRate')}
         />
         <HeartPanelRule />
         <HeartReadingValue
           metric="walkingHeartRate"
-          value={metrics.walkingHeartRate}
-          state={state}
+          reading={ordinary('walkingHeartRate')}
         />
         <HeartPanelRule />
-        <OverviewEmbeddedWorkoutReading
-          result={workout}
-          loading={!workout && state !== 'failed'}
+        <HeartReadingValue
+          metric="workoutHeartRate"
+          reading={resolveHeartReading(state, projectWorkoutReading(workout))}
           focused={focused}
         />
       </View>

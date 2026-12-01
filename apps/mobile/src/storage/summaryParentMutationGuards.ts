@@ -1,3 +1,4 @@
+import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import {
   healthPeriodDeletionGuards,
@@ -11,6 +12,7 @@ import { setupVisitQuestionGeneratedSourceGuards } from './visitQuestionGenerate
 import { generatedSummaryDescendants } from './generatedArtifactDescendants';
 import { setupStandaloneSummaryBodyReceipts } from './standaloneSummaryBodyReceipts';
 import { completeSummaryDeletion } from './summaryDeletionPolicy';
+import { setupSummaryCatalogRevisions } from './summaryCatalogRevisions';
 
 // Outer UPSERT conflict handling overrides OR IGNORE inside triggers; filter duplicates explicitly.
 const mark = (
@@ -21,11 +23,14 @@ const mark = (
 
 /** Remember source revisions that changed even if a later edit restores the old value. */
 export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
+  // Before any list can open on restart, attach old existing bookmark owners.
+  await setupSavedBookmarkIncarnations(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_invalid_summaries (id TEXT PRIMARY KEY NOT NULL)',
   );
   await setupVisitQuestionGeneratedSourceGuards(tx);
   await setupStandaloneSummaryBodyReceipts(tx);
+  await setupSummaryCatalogRevisions(tx);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS summary_parent_revision_changed AFTER UPDATE ON symptom_summary_runs
     WHEN OLD.id IS NOT NEW.id OR OLD.created_at IS NOT NEW.created_at OR OLD.model_name IS NOT NEW.model_name OR OLD.result_json IS NOT NEW.result_json BEGIN
     ${mark('SELECT OLD.id AS id')} END`);

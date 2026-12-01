@@ -40,14 +40,16 @@ test('the actual App passes live route and overlay visibility to reply focus', a
   await waitFor(() => expect(hook).toHaveBeenCalled());
   const visible = hook.mock.calls.at(-1)?.[1];
   expect(visible?.()).toBe(true);
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
-  expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+  expect(
+    await screen.findByTestId('conversation-read-only-transcript'),
+  ).toBeTruthy();
   expect(visible?.()).toBe(false);
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(visible?.()).toBe(true));
 });
 
-test('opens conversation immediately and returns from provider overlays without losing its draft', async () => {
+test('opens conversation immediately and returns from model Settings without losing its draft', async () => {
   // Jest's native-stack does not emit UIKit transitionEnd; XCUITest covers animated completion.
   jest
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
@@ -69,16 +71,20 @@ test('opens conversation immediately and returns from provider overlays without 
     screen.getByTestId('rag-conversation-input'),
     '계속할 대화 초안',
   );
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
     '계속할 대화 초안',
   );
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
   expect(screen.queryByTestId('rag-conversation-sessions-toggle')).toBeNull();
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await waitFor(() =>
     expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
       '계속할 대화 초안',
@@ -99,12 +105,14 @@ test('keeps recording under Records when leaving an conversation route', async (
 
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
 
   expect(screen.queryByTestId('navigation-recording')).toBeNull();
   expect(screen.queryByTestId('navigation-home')).toBeNull();
   await fireEvent.press(screen.getByTestId('navigation-back'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await fireEvent.press(screen.getByTestId('navigation-tab-records'));
   await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
   await fireEvent.press(await screen.findByTestId('saved-recordings-new'));

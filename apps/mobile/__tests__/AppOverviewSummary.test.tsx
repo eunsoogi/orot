@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
 import App from '../App';
@@ -96,7 +97,9 @@ test('keeps an ongoing calendar appointment visible and shows its end time', asy
   store.list.mockRejectedValue(new Error('read failed after clear'));
   await act(async () => notifyLocalDataCleared());
   expect(screen.queryByTestId('overview-next-appointment')).toBeNull();
-  expect(screen.getByTestId('overview-appointments-retry')).toBeTruthy();
+  const visit = within(screen.getByTestId('overview-next-visit-panel'));
+  expect(visit.getByRole('alert')).toBeVisible();
+  expect(visit.queryByRole('button', { name: '다시 시도' })).toBeNull();
 });
 
 test('recovers the appointment independently from recording load failure', async () => {
@@ -119,23 +122,65 @@ test('recovers the appointment independently from recording load failure', async
     .mockResolvedValue(store.repository);
   const loadRecordings = jest
     .fn()
-    .mockRejectedValueOnce(new Error('Recording load failed'))
-    .mockResolvedValue([savedSource]);
+    .mockRejectedValue(new Error('Recording load failed'));
 
   await render(
     <App loadAppointments={loadAppointments} loadRecordings={loadRecordings} />,
   );
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
 
-  expect(await screen.findByTestId('overview-appointments-retry')).toBeTruthy();
-  expect(screen.getByTestId('overview-next-visit-panel')).toBeTruthy();
+  const visit = within(await screen.findByTestId('overview-next-visit-panel'));
+  expect(await visit.findByRole('alert')).toBeVisible();
+  expect(visit.queryByRole('button', { name: '다시 시도' })).toBeNull();
   expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
 
-  await fireEvent.press(screen.getByTestId('overview-appointments-retry'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+  await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
 
   await waitFor(() => {
     expect(screen.getByText('새봄의원')).toBeTruthy();
   });
   expect(loadAppointments).toHaveBeenCalledTimes(2);
-  expect(loadRecordings).toHaveBeenCalledTimes(1);
+  expect(loadRecordings).toHaveBeenCalledTimes(2);
+  expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
 });
+
+test.each([false, true])(
+  'keeps a settled next-visit slot while tab return refreshes in place (has visit: %s)',
+  async hasVisit => {
+    const now = Date.now();
+    const visit: Appointment = {
+      id: 'retained',
+      effectiveAt: new Date(now + 86_400_000).toISOString(),
+      recordedAt: new Date(now).toISOString(),
+      ingestedAt: new Date(now).toISOString(),
+      provenance: { origin: 'user_reported', sourceRecordIds: [] },
+      reviewState: { status: 'unreviewed' },
+      status: 'scheduled',
+      clinicLabel: '기존 진료',
+    };
+    const store = createAppointmentStore(hasVisit ? [visit] : []);
+    const loadAppointments = async () => store.repository;
+    const loadRecordings = async () => [];
+    await render(<App {...{ loadAppointments, loadRecordings }} />);
+    const settledSlot = hasVisit
+      ? 'overview-next-appointment'
+      : 'overview-open-schedule';
+    await screen.findByTestId(settledSlot);
+    await fireEvent.press(screen.getByTestId('navigation-tab-records'));
+    let deliver!: (value: Appointment[]) => void;
+    const next = new Promise<Appointment[]>(resolve => {
+      deliver = resolve;
+    });
+    store.list.mockReturnValue(next);
+    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+    await waitFor(() => expect(store.list).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId(settledSlot)).toBeTruthy();
+    expect(screen.queryByTestId('overview-appointment-loading')).toBeNull();
+    await act(async () => deliver([{ ...visit, clinicLabel: '갱신 진료' }]));
+    expect(
+      screen.getByTestId('overview-next-appointment-clinic'),
+    ).toHaveTextContent('갱신 진료');
+    expect(screen.queryByTestId('overview-appointment-loading')).toBeNull();
+  },
+);

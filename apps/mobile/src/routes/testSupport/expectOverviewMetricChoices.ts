@@ -12,10 +12,14 @@ export function expectOverviewMetricChoices(selected: readonly string[]) {
   const orderedIds = (checked: boolean) =>
     screen
       .queryAllByRole('checkbox', { checked })
-      .map(choice => choice.props.testID);
+      .map(choice => choice.props.testID)
+      .filter(
+        id =>
+          !['possibilities', 'health-summary'].some(kind => id.endsWith(kind)),
+      );
   const ids = (metrics: readonly string[]) =>
     metrics.map(metric => 'overview-metric-selection-' + metric);
-  expect(screen.getAllByRole('checkbox')).toHaveLength(
+  expect([...orderedIds(true), ...orderedIds(false)]).toHaveLength(
     selected.length + unselected.length,
   );
   expect(orderedIds(true)).toEqual(ids(selected));

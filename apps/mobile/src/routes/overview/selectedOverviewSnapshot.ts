@@ -2,29 +2,57 @@ import {
   createRecordRepository,
   type SqlDatabase,
   type SqlExecutor,
+  type SyncCheckpoint,
 } from '@orot/storage';
 import { projectOverviewMetricSnapshot } from './metricLoader';
 import { readOverviewMetricSnapshot } from './metricReadCancellation';
 import {
   loadOverviewMetricSelectionProof,
+  loadStoredOverviewWidgetSelection,
   type OverviewMetricChoice,
+  type OverviewWidgetChoice,
+  metricSelectionKey,
+  widgetSelectionKey,
   snapshotOverviewMetricSelection,
 } from './metricSelection';
 
 export type SelectedOverviewSnapshot = {
   selection: OverviewMetricChoice[];
+  widgets?: OverviewWidgetChoice[];
   workoutChoiceWitness?: string | null;
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
 };
 
-export async function readOverviewPreferenceProof(tx: SqlExecutor) {
+function overviewPreferenceRepository(tx: SqlExecutor) {
   const preferences = createRecordRepository({
     execute: tx.execute,
     async transaction() {
       throw new Error('Overview preference snapshot is read-only.');
     },
   });
-  return loadOverviewMetricSelectionProof(preferences);
+  return preferences;
+}
+
+export function readOverviewPreferenceProof(tx: SqlExecutor) {
+  return loadOverviewMetricSelectionProof(overviewPreferenceRepository(tx));
+}
+
+/** Read the two independent preference keys in one exact snapshot dispatch.
+ * Keep both existing decoders; ordering reconciliation still follows metric validation. */
+async function snapshotOverviewPreferences(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    'SELECT checkpoint_key, value, updated_at FROM healthkit_sync_checkpoints WHERE checkpoint_key IN (?, ?)',
+    [metricSelectionKey, widgetSelectionKey],
+  );
+  return {
+    async getSyncCheckpoint(key: string): Promise<SyncCheckpoint | null> {
+      const row = rows.find(candidate => candidate.checkpoint_key === key);
+      if (!row) return null;
+      if (typeof row.value !== 'string' || typeof row.updated_at !== 'string')
+        throw new Error('A stored HealthKit sync checkpoint is invalid.');
+      return { key, value: row.value, updatedAt: row.updated_at };
+    },
+  };
 }
 
 /** Selection and chart values must describe the same guarded snapshot. */
@@ -32,9 +60,16 @@ export async function readSelectedOverviewProjection(
   tx: SqlExecutor,
   now: Date,
 ): Promise<SelectedOverviewSnapshot> {
-  const { selection, witness } = await readOverviewPreferenceProof(tx);
+  const preferences = await snapshotOverviewPreferences(tx);
+  const { selection, witness } =
+    await loadOverviewMetricSelectionProof(preferences);
+  const widgets = await loadStoredOverviewWidgetSelection(
+    preferences,
+    selection,
+  );
   return {
     selection,
+    ...(widgets ? { widgets } : {}),
     workoutChoiceWitness: witness,
     chart: await projectOverviewMetricSnapshot(
       tx,

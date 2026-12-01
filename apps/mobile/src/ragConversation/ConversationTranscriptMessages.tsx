@@ -6,7 +6,13 @@ import { ConversationActivityBubble } from './ConversationActivityBubble';
 import { ConversationTranscriptEntranceScope } from './ConversationTranscriptEntranceScope';
 import { conversationBubbleKey } from './conversationBubbleEntrances';
 import { ConversationMessageReceipt } from './ConversationMessageReceipt';
-import { type ComponentProps, type ReactNode } from 'react';
+import { ConversationAnswerTimestamp } from './ConversationAnswerTimestamp';
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react';
 import { View } from 'react-native';
 import { styles } from './ConversationScreen.styles';
 import {
@@ -52,6 +58,12 @@ export function ConversationTranscriptMessages({
     'message' | 'copyScope' | 'verifiedA2UI' | 'coldPhotoSessionId'
   > & { readonly copyingAllowed?: boolean };
 }) {
+  // One shared clock refreshes every visible row as messages cross 24 hours.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const { copyingAllowed, ...renderMessage } = messageProps;
   const target =
     pendingId === undefined
@@ -178,11 +190,17 @@ export function ConversationTranscriptMessages({
         )}
         {message.role === 'user' ? (
           <ConversationMessageReceipt
+            now={now}
             delivery={message.delivery}
             pending={message.deliveryPending}
             localChoicePending={message.localChoicePending}
           />
-        ) : null}
+        ) : (
+          <ConversationAnswerTimestamp
+            timestamp={message.answerCreatedAt}
+            now={now}
+          />
+        )}
       </ReplyMessageContainer>,
     );
   });

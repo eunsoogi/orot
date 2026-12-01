@@ -52,3 +52,36 @@ export async function writeAgentMemoryDeletionMarkers(
   }
   return changed;
 }
+
+export const exactMemoryMarker =
+  "marker_table = 'saved_agent_memory' AND kind = 'reviewed_memory'";
+
+/** Distinct from a source ID fence: another source with the same identifier is not retired. */
+export async function isExactAgentMemoryRetired(tx: SqlExecutor, id: string) {
+  return (
+    (
+      await tx.execute(
+        `SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker} AND source_id = ?`,
+        [id],
+      )
+    ).rows.length !== 0
+  );
+}
+
+export async function exactAgentMemoryDeletionRevision(tx: SqlExecutor) {
+  return (
+    await tx.execute(
+      `SELECT source_id FROM typed_deletion_markers WHERE ${exactMemoryMarker} ORDER BY source_id`,
+    )
+  ).rows.map(row => row.source_id);
+}
+
+export async function writeExactAgentMemoryDeletion(
+  tx: SqlExecutor,
+  id: string,
+) {
+  await tx.execute(
+    "INSERT INTO typed_deletion_markers (marker_table, source_id, kind) VALUES ('saved_agent_memory', ?, 'reviewed_memory')",
+    [id],
+  );
+}

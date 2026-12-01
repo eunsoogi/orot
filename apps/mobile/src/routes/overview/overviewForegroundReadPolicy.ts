@@ -1,3 +1,14 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+
+/** Unknown launch state is handled by the protected reader, not by the route. */
+export function deferOverviewRead() {
+  return (
+    AppState.currentState === 'inactive' ||
+    AppState.currentState === 'background'
+  );
+}
+
 const recheckDelays = [100, 300] as const;
 
 /** An inconclusive receipt can be followed by two bounded protected reads.
@@ -49,6 +60,18 @@ export function armOverviewMetricDayBoundary(retry: () => void) {
   return () => clearTimeout(timer);
 }
 
+/** Re-arm at each attempted read; calendar drift is not a foreground refresh. */
+export function useOverviewMetricDayBoundary(
+  focused: boolean,
+  attempt: number,
+  retry: () => void,
+) {
+  useEffect(
+    () => (focused ? armOverviewMetricDayBoundary(retry) : undefined),
+    [focused, attempt, retry],
+  );
+}
+
 /** An ordinary second app switch cancels only the active probe, not its
  * unpublished demand. The same owner must reprove on each later return. */
 export function createOverviewForegroundRecovery() {
@@ -92,4 +115,17 @@ export function createOverviewForegroundRecovery() {
       resume();
     },
   };
+}
+
+/** Hold only the display offset and generation, never any protected data. */
+export function captureOverviewForegroundOffset(
+  position:
+    | {
+        capture: (yieldToNewTouch: boolean) => (current: () => boolean) => void;
+      }
+    | null
+    | undefined,
+  generation: number,
+) {
+  if (position) return { generation, restore: position.capture(true) };
 }

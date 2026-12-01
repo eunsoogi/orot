@@ -92,7 +92,7 @@ test('full integration execution preserves profile observations and every regist
   // Nine host regressions run outside iOS; seven picker journeys still repeat across cohorts.
   // Visit preparation adds one native accessibility fixture; fade lifecycle adds six cases.
   // The ticketed voice continuation completion case is in the core schedule once.
-  assert.equal(scheduled.length, 306);
+  assert.equal(scheduled.length, 309);
   assert.equal(
     scheduled.filter(
       (identifier) =>
@@ -102,7 +102,7 @@ test('full integration execution preserves profile observations and every regist
     1,
   );
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 299);
+  assert.equal(identifiers.size, 302);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
@@ -192,11 +192,19 @@ test('removes unavailable Simulator devices before preparing iOS test products',
   const dependenciesIndex = steps.findIndex(
     (step) => step.uses === './.github/actions/ios-platform-dependencies',
   );
+  const finalCleanupIndex = steps.findIndex(
+    (step) => step.name === 'Remove unavailable Simulator devices before build',
+  );
   const buildIndex = steps.findIndex((step) => step.name === 'Build without booting a Simulator');
 
   // Keep Xcode's device scan after unavailable runtime records have been removed and warning-checked.
   assert.ok(toolchainIndex < cleanupIndex && cleanupIndex < dependenciesIndex);
-  assert.ok(dependenciesIndex < buildIndex);
+  assert.ok(dependenciesIndex < finalCleanupIndex && finalCleanupIndex === buildIndex - 1);
+  assert.equal(steps[finalCleanupIndex].shell, 'bash');
+  assert.equal(
+    steps[finalCleanupIndex].run,
+    'scripts/ci/run-command.sh ios-simulator-cleanup-before-build artifacts/ios-focus/simulator-cleanup-before-build.log -- node scripts/ci/fail-on-warning.mjs -- xcrun simctl delete unavailable',
+  );
   assert.equal(steps[cleanupIndex].shell, 'bash');
   assert.equal(
     steps[cleanupIndex].run,

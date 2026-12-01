@@ -1,3 +1,4 @@
+import { conversationTimestampMetadata } from '../../storage/archivedConversationPresentationMetadata';
 import { createHistoryFenceDiagnostics } from './conversationHistoryFenceDiagnostics';
 import type { AiFeatureLocalData } from './localData';
 import type { createConversationArtifactDiscovery } from './conversationArtifactDiscovery';
@@ -123,7 +124,7 @@ export async function restoreConversationSessionTurnsOwned(
             : undefined;
         return {
           question: turn.question,
-          ...(turn.delivery ? { delivery: turn.delivery } : {}),
+          ...conversationTimestampMetadata(turn),
           ...(turn.submittedInput
             ? { submittedInput: turn.submittedInput }
             : {}),

@@ -1,3 +1,4 @@
+import type { OverviewPossibilityReceipt } from './overviewPossibilityToolSource';
 import type { MultiAgentInvocation } from '@orot/agent-runtime';
 import type { ConversationHeartRateRequest } from '../aiFeatures/integration/conversationHeartRateRequest';
 import type { TypedHeartRateRecipient } from '../aiFeatures/integration/conversationHeartRateModelOwner';
@@ -12,7 +13,12 @@ export type ConversationToolContext = Pick<
   'onApprovalWait'
 > & {
   readonly inputOrigin?: 'composer' | 'shortcut';
+  readonly overviewVisitSelection?:
+    | import('../routes/overview/overviewVisitSelection').OverviewVisitSelection
+    | null;
+  readonly possibilityReceipt?: OverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: PreparedVisitReceipt;
+  readonly overviewSummaryReceipt?: import('./overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly protectedLocalInput?: true;
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;

@@ -11,6 +11,7 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Rendering marker for an already admitted saved Possibility artifact. */
   readonly committedPossibilityOriginal?: true;
   readonly committedPossibilityCreatedAt?: string;
+  readonly committedOverviewPossibilityCreatedAt?: string;
   readonly savedPossibilityNarrative?: true;
   /** App-owned terminal clarification and its question are for display only. */
   readonly localClarification?: true;
@@ -22,6 +23,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly directPhotoTurnId?: string;
   readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
   readonly savedCitations?: readonly import('./savedArchivedCitations').SavedArchivedCitation[];
+  /** Original accepted reply instant; omitted for legacy messages without one. */
+  readonly answerCreatedAt?: string;
   readonly restoredHistory?: true;
   readonly voiceTimelineOrder?: {
     readonly createdAt: string;

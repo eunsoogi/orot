@@ -189,7 +189,6 @@ export interface ConversationSession {
   /** Live safe-checkpoint continuation; never reconstructed as a new send after restart. */
   readonly continueWorkflow?: () => void;
   readonly id: number;
-  /** Live request activity is memory-only and is never restored as running. */
   readonly requestActivity?:
     import('./conversationActivity').ConversationActivitySnapshot | null;
   readonly title: string;
@@ -232,6 +231,7 @@ export interface ConversationSession {
   readonly historyLoading?: boolean;
   readonly historyLoadFailed?: boolean;
   readonly modelSelectionPending?: boolean;
+  readonly modelSelectionAdmissionRevision?: number;
   readonly modelSelectionKeepsDisplay?: boolean;
   readonly modelSelectionFailed?: boolean;
   readonly deletionError?: string;

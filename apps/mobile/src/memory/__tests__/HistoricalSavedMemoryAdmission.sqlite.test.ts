@@ -1,3 +1,5 @@
+import { readSavedLocalMemoryDatabase } from '../savedLocalMemories';
+import { savedAgentMemoryDeletion } from '../savedAgentMemoryDeletion';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import type { SqlDatabase } from '@orot/storage';
@@ -209,3 +211,40 @@ test.each(overlapCases)(
     }
   },
 );
+
+test('retiring exact unavailable Saved Memory suppresses historical detail without touching the archived source', async () => {
+  const f = await historicalMemoryFixture(true);
+  try {
+    const [row] = await readSavedLocalMemoryDatabase(f.guarded, () => true);
+    expect(row).toMatchObject({
+      id: f.id,
+      unavailableReason: 'unverifiable_parent',
+    });
+    expect(await readHistoricalSavedMemory(f.id)).toMatchObject({ id: f.id });
+    const deletion = savedAgentMemoryDeletion(row!);
+    expect(deletion).toBeDefined();
+    expect(await deletion?.(() => true)).toBe(true);
+    expect(await readSavedLocalMemoryDatabase(f.guarded, () => true)).toEqual(
+      [],
+    );
+    expect(await readHistoricalSavedMemory(f.id)).toBeNull();
+    expect(
+      (
+        await f.db.execute(
+          'SELECT record_json FROM agent_memory_records WHERE id=?',
+          [f.id],
+        )
+      ).rows,
+    ).toEqual([{ record_json: f.raw }]);
+    expect(
+      (
+        await f.db.execute(
+          'SELECT source_id FROM agent_memory_removed_sources WHERE source_id=?',
+          [f.id],
+        )
+      ).rows,
+    ).toEqual([]);
+  } finally {
+    f.close();
+  }
+});

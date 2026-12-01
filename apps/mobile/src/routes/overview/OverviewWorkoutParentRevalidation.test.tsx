@@ -63,9 +63,7 @@ test.each(['available', 'parent failure', 'native denial'] as const)(
         await waitFor(() => expect(release).toBeDefined());
         await waitFor(() =>
           expect(result()).toHaveTextContent(
-            outcome !== 'native denial'
-              ? '120 BPM'
-              : t('healthRecords.workoutHeartRate.periodUnavailable'),
+            outcome !== 'native denial' ? '120 BPM' : t('overview.metricError'),
           ),
         );
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);

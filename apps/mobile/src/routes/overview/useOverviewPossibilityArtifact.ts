@@ -1,7 +1,8 @@
+import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
+import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { readLatestOwnedPossibility } from '../../generatedReports/readLatestOwnedPossibility';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
@@ -45,6 +46,7 @@ export function useOverviewPossibilityArtifact({
   const session = snapshot.sessions.find(row => row.id === snapshot.activeId);
   const lease = session && store.savedReportLease(session.id);
   const sessionId = session?.id;
+  const modelAdmission = session?.modelSelectionAdmissionRevision;
   const leaseId = lease?.id;
   const leaseVersion = lease?.version;
   const unavailable = Boolean(
@@ -58,12 +60,21 @@ export function useOverviewPossibilityArtifact({
   const latest = session?.messages
     .slice()
     .reverse()
-    .find(row => row.committedPossibilityOriginal);
+    .find(
+      row =>
+        row.committedPossibilityOriginal ||
+        row.committedOverviewPossibilityCreatedAt,
+    );
   const artifactId = latest?.retainedTurnId;
-  const createdAt = latest?.committedPossibilityCreatedAt;
-  const [request, setRequest] = useState(0);
+  const createdAt =
+    latest?.committedPossibilityCreatedAt ??
+    latest?.committedOverviewPossibilityCreatedAt;
   const [display, setDisplay] = useState<Display>({ state: 'empty' });
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
+  const { denied, unlockVersion } = useColdPossibilityUnlock(
+    admitted,
+    isCurrent,
+  );
   useEffect(() => {
     if (
       !admitted ||
@@ -71,7 +82,7 @@ export function useOverviewPossibilityArtifact({
       !leaseId ||
       leaseVersion === undefined
     ) {
-      setDisplay({ state: 'empty' });
+      setDisplay({ state: active && leaseId ? 'loading' : 'empty' });
       return;
     }
     const owner = new AbortController();
@@ -94,6 +105,7 @@ export function useOverviewPossibilityArtifact({
         !row?.restoreFailed &&
         !row?.modelSelectionPending &&
         !row?.modelSelectionFailed &&
+        row?.modelSelectionAdmissionRevision === modelAdmission &&
         !row?.leaseRefreshRequired &&
         attached?.id === leaseId &&
         attached.version === leaseVersion
@@ -102,54 +114,70 @@ export function useOverviewPossibilityArtifact({
     const retire = () => {
       if (owner.signal.aborted) return;
       owner.abort();
-      setDisplay({ state: 'error' });
+      // The same report may be re-admitted on return; a normal phase change
+      // is not a failed read and never leaves the old protected pixels visible.
+      setDisplay({
+        state: AppState.currentState === 'active' ? 'error' : 'loading',
+      });
     };
     const release = store.subscribe(() => {
       if (!current()) retire();
     });
     setDisplay({ state: 'loading' });
-    // Protect the opening wait too; lock/unlock must not revive its old owner.
-    const opening = watchSavedReportNativeProtection(owner.signal, retire);
+    let initialCheck = true;
+    const opening = watchSavedReportNativeProtection(
+      owner.signal,
+      retire,
+      undefined,
+      undefined,
+      () => {
+        if (initialCheck && current()) denied.current = true;
+      },
+    );
     if (opening?.current() && current()) {
       openDatabase(owner.signal)
-        .then(database =>
-          current()
-            ? readLatestOwnedPossibility(
-                database,
-                { id: leaseId, version: leaseVersion },
-                owner.signal,
-                {
-                  isCurrentDatabase: candidate =>
-                    current() && isCurrentDatabase(candidate),
-                  retireSelection: retire,
-                },
-                artifactId && createdAt ? { artifactId, createdAt } : undefined,
-              )
-            : null,
-        )
-        .then(detail => {
-          if (!current()) return;
-          setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
+        .then(async database => {
+          if (!current() || !(await opening.confirm()) || !current()) return;
+          initialCheck = false;
+          return loadOverviewPossibilityFollowingWriters({
+            database,
+            activeLease: { id: leaseId, version: leaseVersion },
+            signal: owner.signal,
+            current,
+            isCurrentDatabase,
+            confirmProtected: opening.confirm,
+            stamp:
+              artifactId && createdAt ? { artifactId, createdAt } : undefined,
+            waiting: () => setDisplay({ state: 'loading' }),
+            retire,
+            publish: detail =>
+              setDisplay(
+                detail ? { state: 'ready', detail } : { state: 'empty' },
+              ),
+          });
         })
         .catch(() => {
           if (current()) retire();
-        })
-        .finally(opening.dispose);
+        });
     } else retire();
     return () => {
+      denied.current = false;
       release();
       owner.abort();
     };
   }, [
+    active,
     admitted,
+    denied,
+    unlockVersion,
     isCurrent,
     isCurrentDatabase,
     artifactId,
     createdAt,
     leaseId,
     leaseVersion,
+    modelAdmission,
     openDatabase,
-    request,
     sessionId,
     store,
   ]);
@@ -192,7 +220,10 @@ export function useOverviewPossibilityArtifact({
   const visible: Display = !admitted
     ? {
         state:
-          active && (session?.restoring || session?.modelSelectionPending)
+          active &&
+          (session?.restoring ||
+            session?.modelSelectionPending ||
+            (phase !== 'active' && lease))
             ? 'loading'
             : 'empty',
       }
@@ -204,6 +235,5 @@ export function useOverviewPossibilityArtifact({
     ...visible,
     canCreate,
     create,
-    retry: () => setRequest(value => value + 1),
   };
 }

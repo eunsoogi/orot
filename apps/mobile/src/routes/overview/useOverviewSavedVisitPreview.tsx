@@ -9,7 +9,6 @@ import { subscribeAppointmentChanges } from '../../appointments/appointmentChang
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedReportAccess';
 import { t } from '../../i18n';
-import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { isEligibleNextVisit } from '../nextAppointment';
@@ -139,28 +138,18 @@ export function useOverviewSavedVisitPreview({
     !samePreparedVisit(appointment, published.appointment)
   )
     return undefined;
-  if (
-    published.saved &&
-    !published.saved.questions.length &&
-    !published.saved.restorationNotice
-  )
-    return undefined;
+  // Overview suppresses restoration metadata, so a notice alone has no visible body.
+  if (published.saved && !published.saved.questions.length) return undefined;
   return (
     <View style={styles.content} testID="overview-saved-visit-questions">
       {published.saved ? (
         <VisitDayQuestionsContent
           appointment={appointment}
           saved={published.saved}
+          presentation="overview"
         />
       ) : (
-        <>
-          <AppText accessibilityRole="alert">{published.message}</AppText>
-          <AppButton
-            title={t('appointments.preparation.retry')}
-            onPress={invalidate}
-            testID="overview-saved-visit-questions-retry"
-          />
-        </>
+        <AppText accessibilityRole="alert">{published.message}</AppText>
       )}
     </View>
   );

@@ -163,7 +163,7 @@ it('opens classification with the saved AI and returns without manual entry', as
   await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(await screen.findByTestId('open-medical-appointments')).toBeTruthy();
   // Classification resolves the saved selection without introducing a manual route.
-  expect(loadSelection).toHaveBeenCalledTimes(2);
+  expect(loadSelection).toHaveBeenCalledTimes(1);
 });
 
 it('allows Back without manual entry while the saved AI lookup is pending', async () => {
@@ -192,7 +192,7 @@ it('allows Back without manual entry while the saved AI lookup is pending', asyn
   await fireEvent.press(screen.getByTestId('navigation-tab-records'));
   await fireEvent.press(screen.getByTestId('records-open-schedule'));
   await fireEvent.press(await screen.findByTestId('open-medical-appointments'));
-  await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
   expect(screen.getByTestId('navigation-back')).toBeEnabled();
   expect(screen.queryByTestId('medical-appointment-manual')).toBeNull();
   expect(

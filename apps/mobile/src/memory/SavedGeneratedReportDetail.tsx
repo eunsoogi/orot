@@ -12,7 +12,10 @@ import { t } from '../i18n';
 import { HealthSummaryCard } from '../ragConversation/HealthSummaryCard';
 import type { HealthSummaryResult } from '../ragConversation/healthSummary';
 import type { HistoricalBookmarkedHealthSummary } from '../storage/bookmarkedHistoricalHealthSummary';
-import { savedHistoricalReadAdmission } from '../generatedReports/savedReportNativeProtection';
+import {
+  savedHistoricalReadAdmission,
+  watchSavedReportNativeProtection,
+} from '../generatedReports/savedReportNativeProtection';
 import { generatedReportCopy } from '../generatedReports/text';
 import { openSavedGeneratedReportReferences } from './openSavedGeneratedReportReferences';
 
@@ -21,6 +24,7 @@ export function SavedGeneratedReportDetail({
   artifactId,
   reportKind,
   isReadCurrent,
+  onCurrentHealthSummary,
 }: {
   artifactId: string;
   reportKind?:
@@ -30,6 +34,7 @@ export function SavedGeneratedReportDetail({
     | 'conversation_disease_possibilities'
     | 'visit_questions';
   isReadCurrent: () => boolean;
+  onCurrentHealthSummary?: (isCurrent: () => boolean) => void;
 }) {
   const [result, setResult] = useState<
     | string
@@ -118,13 +123,30 @@ export function SavedGeneratedReportDetail({
           artifactId,
           isCurrent,
         );
-        return (
-          strict ??
-          storage.readBookmarkedHistoricalHealthSummary(
-            artifactId,
-            isCurrent,
-            admission.confirm,
-          )
+        if (strict) {
+          if (onCurrentHealthSummary && isCurrent()) {
+            // A warm DB can resolve the body while native data is locked.
+            // Confirm the maintenance lease independently of presentation.
+            const protection = watchSavedReportNativeProtection(
+              controller.signal,
+              () => {},
+            );
+            if (protection)
+              protection
+                .confirm()
+                .then(confirmed => {
+                  const canMaintain = () => isCurrent() && protection.current();
+                  if (confirmed && canMaintain())
+                    onCurrentHealthSummary(canMaintain);
+                })
+                .catch(() => {}); // A failed protection check admits no maintenance.
+          }
+          return strict;
+        }
+        return storage.readBookmarkedHistoricalHealthSummary(
+          artifactId,
+          isCurrent,
+          admission.confirm,
         );
       }
       const report = await storage.readSavedGeneratedReportReference(
@@ -145,7 +167,7 @@ export function SavedGeneratedReportDetail({
       controller.abort();
       admission.dispose();
     };
-  }, [artifactId, reportKind, isReadCurrent]);
+  }, [artifactId, reportKind, isReadCurrent, onCurrentHealthSummary]);
   if (!isReadCurrent()) return null;
   return (
     <View style={styles.reader} testID="saved-generated-report-detail">
@@ -184,6 +206,7 @@ export function SavedGeneratedReportDetail({
           )}
           <HealthSummaryCard
             result={result}
+            testIDPrefix="saved-health-summary"
             presentation="reader"
             showCitations={false}
             onOpenSource={() => {}}

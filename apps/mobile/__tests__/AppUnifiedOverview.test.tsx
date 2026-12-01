@@ -11,7 +11,7 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-test('opens directly in one Overview tab with a retained composer and a dedicated history route', async () => {
+test('opens directly in one Overview tab with a retained composer and a read-only conversation transcript', async () => {
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
   const dismiss = jest.spyOn(Keyboard, 'dismiss');
@@ -25,6 +25,7 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
     );
     expect(screen.getByTestId('overview-overview-sections')).toBeVisible();
     expect(screen.queryByTestId('navigation-tab-conversation')).toBeNull();
+    expect(screen.queryByTestId('ai-feature-select-provider')).toBeNull();
     for (const id of [
       'overview-artifact-daily-report-create',
       'overview-artifact-visit-questions-create',
@@ -48,8 +49,11 @@ test('opens directly in one Overview tab with a retained composer and a dedicate
     await fireEvent.press(screen.getByTestId('conversation-composer-history'));
     expect(dismiss).toHaveBeenCalledTimes(2);
     expect(
-      await screen.findByTestId('conversation-history-page'),
+      await screen.findByTestId('conversation-read-only-transcript'),
     ).toBeVisible();
+    expect(screen.queryByTestId('conversation-history-list')).toBeNull();
+    expect(screen.queryByTestId('rag-conversation-send')).toBeNull();
+    expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(
       await screen.findByTestId('overview-overview-sections'),

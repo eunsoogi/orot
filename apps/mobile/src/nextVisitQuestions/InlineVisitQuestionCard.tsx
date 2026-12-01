@@ -1,11 +1,9 @@
 import { VisitQuestionTemplate } from './VisitQuestionTemplate';
-import type { Appointment } from '@orot/domain';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
 import { QuestionCard } from './QuestionCard';
 import { ActionButton } from './NextVisitComponents';
-import { EvidenceCaveats } from './EvidenceCaveats';
 import {
   inlineReviewMove,
   inlineReviewRemove,
@@ -22,12 +20,10 @@ import type {
   NextVisitQuestionsTheme,
 } from './types';
 import { t } from '../i18n';
-import { VisitAppointmentCard } from './VisitContextCards';
 
 /** A conversation owner supplies state for one message and controls save completion. */
 export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   state,
-  appointment,
   onChange,
   onSave,
   onOpenSource,
@@ -36,9 +32,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   saveMessage,
   restorationNotice,
   restorationWarning,
+  presentation,
 }: {
   readonly state: InlineVisitReview<T>;
-  readonly appointment?: Appointment;
   readonly onChange: (state: InlineVisitReview<T>) => void;
   readonly onSave: (selection: InlineVisitSelection<T>) => Promise<void>;
   readonly onOpenSource: (reference: T) => void;
@@ -47,6 +43,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly saveMessage?: string | null;
   readonly restorationNotice?: string;
   readonly restorationWarning?: boolean;
+  readonly presentation?: 'overview-widget';
 }) {
   const pending = useRef<string | null>(null);
   const selection = inlineReviewSelection(state);
@@ -64,15 +61,13 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   };
   return (
     <VisitQuestionTemplate theme={theme}>
-      {appointment ? (
-        <VisitAppointmentCard appointment={appointment} theme={theme} />
-      ) : null}
       {state.items.map((item, index) => {
         const id = item.question.identity!.id;
         return (
           <QuestionCard
             key={id}
             compact
+            presentation={presentation}
             priorityInDetails
             selectionControl={
               <Pressable
@@ -115,7 +110,6 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           />
         );
       })}
-      <EvidenceCaveats caveats={state.caveats} theme={theme} collapsed />
       {restorationNotice ? (
         <Text
           testID="inline-visit-restoration-notice"

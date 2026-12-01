@@ -19,7 +19,9 @@ import {
   type SummarySourceNavigation,
 } from './OverviewHealthSummaryResult';
 import {
+  canReadOverviewHealthSummary,
   newestOverviewHealthSummary,
+  ownsOverviewHealthSummarySelection,
   openOverviewHealthSummaryStorage,
   readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
@@ -35,7 +37,6 @@ export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   >;
   readonly openStorage?: typeof openOverviewHealthSummaryStorage;
 };
-
 export function useOverviewHealthSummaryArtifact({
   active,
   ownership,
@@ -50,6 +51,7 @@ export function useOverviewHealthSummaryArtifact({
   const [state, setState] = useState<
     | { status: 'loading' | 'empty' | 'error' }
     | { status: 'saved'; value: ReadSummary; key: string }
+    | { status: 'source-changed'; key: string }
   >({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const [busy, setBusy] = useState(false);
@@ -78,11 +80,12 @@ export function useOverviewHealthSummaryArtifact({
     value => value.id === snapshot.activeId,
   );
   const candidate = newestOverviewHealthSummary(session);
-  const lease = store.savedReportLease(snapshot.activeId);
+  const lease = canReadOverviewHealthSummary(session)
+    ? store.savedReportLease(snapshot.activeId)
+    : undefined;
   const key = stableJson([snapshot.activeId, lease, candidate]);
   const latest = useRef({ key, lease, candidate });
   latest.current = { key, lease, candidate };
-
   useEffect(() => {
     if (!canAccess()) return;
     const asked = latest.current;
@@ -94,7 +97,7 @@ export function useOverviewHealthSummaryArtifact({
       !controller.signal.aborted &&
       canAccess() &&
       latest.current.key === asked.key &&
-      store.getSnapshot().activeId === snapshot.activeId;
+      ownsOverviewHealthSummarySelection(store, snapshot.activeId, asked.lease);
     const deny = () => {
       if (!current()) return;
       abort();
@@ -106,7 +109,7 @@ export function useOverviewHealthSummaryArtifact({
       try {
         if (!native || !(await native.confirm()) || !current()) return;
         protect.current = native;
-        if (!asked.candidate) {
+        if (!asked.lease && !asked.candidate) {
           setState({
             status: failed.current === asked.key ? 'error' : 'empty',
           });
@@ -120,11 +123,16 @@ export function useOverviewHealthSummaryArtifact({
           current,
         );
         if (!(await native.confirm()) || !current()) return;
-        setState(
-          value
-            ? { status: 'saved', value, key: asked.key }
-            : { status: 'error' },
-        );
+        if (value?.status === 'saved')
+          setState({ status: 'saved', value, key: asked.key });
+        else if (value) setState({ status: value.status, key: asked.key });
+        else
+          setState({
+            status:
+              value === null && failed.current !== asked.key
+                ? 'empty'
+                : 'error',
+          });
       } catch {
         if (current()) setState({ status: 'error' });
       }
@@ -144,7 +152,6 @@ export function useOverviewHealthSummaryArtifact({
     store,
     ver,
   ]);
-
   const renderedEpoch = epoch.current;
   const current = useCallback(
     () =>
@@ -219,6 +226,7 @@ export function useOverviewHealthSummaryArtifact({
         create={create}
         disabled={disabled}
         validated={state.value}
+        visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
       />
     );
@@ -229,7 +237,11 @@ export function useOverviewHealthSummaryArtifact({
       disabled={disabled}
       state={{
         status:
-          busy || state.status === 'saved' || session?.restoring
+          busy ||
+          state.status === 'saved' ||
+          session?.restoring ||
+          (state.status === 'source-changed' &&
+            (state.key !== key || !current()))
             ? 'loading'
             : state.status,
       }}

@@ -1,0 +1,51 @@
+import {
+  isRecordRepositoryForDatabase,
+  type RecordRepository,
+  type SqlDatabase,
+} from '@orot/storage';
+import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
+import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
+import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
+import { createSymptomSummaryStorage } from './symptomSummaryStorage';
+import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
+import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
+
+/** The keyed primary must finish app-level setup on the exact migrated facade
+ * that created its repository. This is not a native readiness grant. */
+export async function completeCanonicalLocalStorageSetup(
+  database: SqlDatabase,
+  repository: RecordRepository,
+  current: () => boolean,
+  repositoryCurrent = current,
+): Promise<RecordRepository> {
+  if (!isRecordRepositoryForDatabase(repository, database)) {
+    throw new Error('The migrated repository belongs to a different owner.');
+  }
+  const assertCurrent = () => {
+    if (!current()) throw new Error('The canonical database owner retired.');
+  };
+  assertCurrent();
+  await database.transaction(async transaction => {
+    assertCurrent();
+    await setupVisitQuestionPeriods(transaction);
+    await installAuthoredMemoryRetirement(transaction);
+    // If the scene retired while the transaction was held, do not first
+    // commit the Visit bootstrap on an owner that can no longer be adopted.
+    assertCurrent();
+  });
+  assertCurrent();
+  const summary = createSymptomSummaryStorage(database);
+  if (protectedDatabaseOwnerIdentity(database)) {
+    enrollCanonicalRetentionSchema(database, current);
+    await summary.prepareRetentionGuards();
+  } else {
+    // Keep standalone adapters on their existing Summary bootstrap contract.
+    await summary.list();
+  }
+  assertCurrent();
+  return bindProtectedLocalRepositories(
+    repository,
+    database,
+    repositoryCurrent,
+  );
+}
