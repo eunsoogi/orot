@@ -148,8 +148,7 @@ RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeReveal, RCTDirectEventBlock)
 }
 @end
 
-// React owns history text and actions; the native table emits row selection and deletion
-// identities.
+// React owns history text; the native table emits selection and deletion identities.
 @interface RCT_EXTERN_MODULE (ConversationHistoryViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rows, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(onSelectSession, RCTDirectEventBlock)
@@ -161,6 +160,7 @@ RCT_EXPORT_VIEW_PROPERTY(onContentHeightChange, RCTDirectEventBlock)
 @interface RCT_EXTERN_MODULE (ComposerGlassViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(taperedMaterialHeight, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(solidTaperBottomInset, CGFloat)
 @end
 
 // Inner section selection is independent of composer input and the app navigation rail.

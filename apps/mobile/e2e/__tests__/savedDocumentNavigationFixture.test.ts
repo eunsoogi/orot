@@ -43,3 +43,20 @@ test('refuses conflicting IDs and propagates unavailable storage', async () => {
     prepareSavedDocumentNavigation(settings, repository),
   ).rejects.toThrow('locked');
 });
+
+test('catalog rows use distinct native file-store IDs without staging originals', async () => {
+  get.mockResolvedValue(null);
+  await prepareSavedDocumentNavigation(
+    { ...settings, OROT_TEST_SAVED_DOCUMENT_NAVIGATION: 'catalog' },
+    repository,
+  );
+  const rows = put.mock.calls.map(([, record]) =>
+    SourceRecordSchema.parse(record),
+  );
+  expect(rows).toHaveLength(36);
+  expect(new Set(rows.map(row => row.id)).size).toBe(rows.length);
+  for (const row of rows) {
+    expect(row.id).toMatch(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u);
+    expect(row.contentHash).toBeUndefined();
+  }
+});
