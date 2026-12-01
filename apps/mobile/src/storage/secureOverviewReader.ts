@@ -198,8 +198,13 @@ export function createSecureOverviewReader(
     publish: (
       value: Awaited<ReturnType<typeof readSelectedOverviewStepChange>>,
     ) => void,
+    metric?: Parameters<typeof readSelectedOverviewStepChange>[3],
   ) =>
-    run(tx => readSelectedOverviewStepChange(tx, now, signal), signal, publish);
+    run(
+      tx => readSelectedOverviewStepChange(tx, now, signal, metric),
+      signal,
+      publish,
+    );
   const readBodyMass = (
     now: Date,
     signal: AbortSignal,

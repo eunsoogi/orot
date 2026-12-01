@@ -1,3 +1,4 @@
+import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   fireEvent,
   render,
@@ -200,7 +201,7 @@ test.each([
         </AppointmentReminderProvider>,
       );
       if (mode !== 'empty success')
-        expect(await screen.findByText(f.question.questionText)).toBeVisible();
+        await visitCard.saved(f.question.questionText);
       const action = screen.getByTestId(
         'overview-artifact-visit-questions-create',
       );
@@ -209,7 +210,7 @@ test.each([
       await waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
       if (mode === 'saved failure' || mode === 'saved source changed') {
         expect(
-          await screen.findByText('결과를 준비하지 못했어요.'),
+          await visitCard.card().findByText('결과를 준비하지 못했어요.'),
         ).toBeVisible();
         expect(
           screen.getByTestId('overview-saved-visit-questions'),
@@ -225,7 +226,7 @@ test.each([
             ).rows,
           ).toHaveLength(1),
         );
-        expect(await screen.findByDisplayValue(generatedText)).toBeVisible();
+        await visitCard.generated(generatedText);
         expect(
           screen.queryByTestId('overview-saved-visit-questions'),
         ).toBeNull();

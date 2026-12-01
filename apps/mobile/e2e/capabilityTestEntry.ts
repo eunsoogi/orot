@@ -106,6 +106,9 @@ export function registerCapabilityTestEntry(
     case 'provider-selection':
       require('./providerSelectionProbeEntry');
       break;
+    case 'settings-scroll-indicator':
+      require('./settingsScrollIndicatorProbeEntry');
+      break;
     case 'settings-accounts-layout':
       require('./settingsAccountsLayoutProbeEntry');
       break;

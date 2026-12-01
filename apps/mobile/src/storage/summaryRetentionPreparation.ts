@@ -1,20 +1,13 @@
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
+import {
+  canonicalRetentionPreparation,
+  readRetentionSchemaCookie,
+} from './canonicalRetentionSchema';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
+export { readRetentionSchemaCookie as readSummarySchemaCookie } from './canonicalRetentionSchema';
 
 type Preparation = Promise<number | undefined>;
 const prepared = new WeakMap<object, Preparation>();
-
-/** The schema cookie is read-only. Capture it inside the exact transaction
- * that finished installing the retention guards; never certify a later one. */
-export async function readSummarySchemaCookie(database: SqlExecutor) {
-  const row = (await database.execute('PRAGMA schema_version')).rows;
-  const value = row[0]?.schema_version;
-  return row.length === 1 &&
-    typeof value === 'number' &&
-    Number.isSafeInteger(value)
-    ? value
-    : undefined;
-}
 
 export function summaryRetentionPreparation(
   database: SqlDatabase,
@@ -23,6 +16,8 @@ export function summaryRetentionPreparation(
   const owner = protectedDatabaseOwnerIdentity(database);
   let local: Preparation | undefined;
   return async () => {
+    const canonical = canonicalRetentionPreparation(database);
+    if (canonical) return canonical;
     // Adapters without a positive protected owner retain their prior instance-local setup.
     if (!owner) {
       await (local ??= install(false).catch(error => {
@@ -37,7 +32,7 @@ export function summaryRetentionPreparation(
         const installed = await existing;
         if (prepared.get(owner) !== existing) continue;
         if (installed !== undefined) {
-          const observed = await readSummarySchemaCookie(database);
+          const observed = await readRetentionSchemaCookie(database);
           if (prepared.get(owner) !== existing) continue;
           if (observed === installed) return;
         }

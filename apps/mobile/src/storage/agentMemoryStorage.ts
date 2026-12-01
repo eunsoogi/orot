@@ -1,6 +1,5 @@
 import {
   memoryParentAvailable,
-  memoryParentQuarantineRevision,
   unavailableMemoryMetadata,
 } from './agentMemoryParentQuarantine';
 import { observeDatabaseOwner } from './databaseOwnerDiagnostics';
@@ -16,8 +15,8 @@ import {
   deletedSymptomIds,
   listAllMemoryRecords,
   referencesDeletedSymptom,
-  symptomQuarantineRevision,
 } from './agentMemorySymptomQuarantine';
+import { savedAgentMemoryRevision } from './savedAgentMemoryRevision';
 import { compactAgentMemory } from './agentMemoryCompaction';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 import type {
@@ -38,7 +37,10 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     typeof createScopedAgentMemoryCascade
   >;
 
-  constructor(private readonly database: SqlDatabase) {
+  constructor(
+    private readonly database: SqlDatabase,
+    private readonly observeAdmitted?: (id: string, serialized: string) => void,
+  ) {
     this.commitSourceCascade = createScopedAgentMemoryCascade(
       this,
       database,
@@ -78,8 +80,11 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
               [record.id],
             );
             changed = (deleted.rowsAffected ?? 0) > 0 || changed;
-          } else if (await memoryParentAvailable(transaction, record))
+          } else if (await memoryParentAvailable(transaction, record)) {
             retained.push(record);
+            if (typeof row.record_json === 'string')
+              this.observeAdmitted?.(record.id, row.record_json);
+          }
         }
       }),
     );
@@ -87,14 +92,11 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     return retained;
   }
 
-  async listRecords(): Promise<PersistedMemoryRecord[]> {
-    return this.load();
-  }
-
-  async listAllRecordsForPurge(): Promise<PersistedMemoryRecord[]> {
+  listRecords = () => this.load();
+  listAllRecordsForPurge = async () => {
     await this.ensureTable();
     return listAllMemoryRecords(this.database);
-  }
+  };
 
   async append(record: PersistedMemoryRecord): Promise<void> {
     if (this.pending) {
@@ -145,11 +147,10 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     ];
   }
 
-  listQuarantineRevision = async () =>
-    JSON.stringify([
-      await symptomQuarantineRevision(this.database),
-      await memoryParentQuarantineRevision(this.database),
-    ]);
+  listQuarantineRevision = async () => {
+    await this.ensureTable();
+    return savedAgentMemoryRevision(this.database);
+  };
   async listUnavailableMetadata() {
     await this.ensureTable();
     return unavailableMemoryMetadata(this.database);
@@ -207,9 +208,8 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     this.pending = null;
   }
 
-  async close(): Promise<void> {
-    // The database connection belongs to secureDatabase.ts and remains open for the app.
-  }
+  /** secureDatabase.ts owns the connection; adapters cannot close it. */
+  close = async () => {};
 
   private async ensureTable(): Promise<void> {
     if (!this.tableReady) {

@@ -10,7 +10,6 @@ import type {
   ManualHistoryEntry,
   ManualHistoryEvidence,
   ManualHistoryQuery,
-  ParsedManualHistoryQuery,
 } from '@orot/domain';
 import {
   decodeManualHistoryRow,
@@ -18,7 +17,12 @@ import {
   readManualHistoryEntry,
   readSuccessor,
 } from './manualHistoryPersistence';
-import type { SqlDatabase, SqlExecutor, SqlValue } from './sql';
+import {
+  manualHistoryListSql,
+  readManualHistoryEvidenceLanes,
+  type ManualHistoryEvidenceLaneReader,
+} from './manualHistoryEvidenceLanes';
+import type { SqlDatabase, SqlExecutor } from './sql';
 
 export type NewManualHistoryEntry = Omit<
   ManualHistoryCreateInput,
@@ -37,6 +41,8 @@ export interface ManualHistoryRepository {
   listEvidence(
     query?: Omit<ManualHistoryQuery, 'includeSuperseded'>,
   ): Promise<ManualHistoryEvidence[]>;
+  /** Optional for read-only adapters that only implement individual evidence reads. */
+  listEvidenceLanes?: ManualHistoryEvidenceLaneReader;
   getEvidence(id: string, transaction?: SqlExecutor): Promise<ManualHistoryEvidence | null>;
 }
 
@@ -60,60 +66,6 @@ function newManualHistoryId(): string {
   return 'manual-history-' + Date.now() + '-' + Math.random().toString(36).slice(2);
 }
 
-function listSql(
-  query: ParsedManualHistoryQuery,
-  evidenceOnly: boolean,
-): { sql: string; parameters: SqlValue[] } {
-  const conditions = ['1 = 1'];
-  const parameters: SqlValue[] = [];
-  if (evidenceOnly) {
-    conditions.push('substr(entry.id, 1, ?) <> ?');
-    parameters.push(localConversationMemoryIdPrefix.length, localConversationMemoryIdPrefix);
-  }
-  if (!query.includeSuperseded) {
-    conditions.push(
-      'NOT EXISTS (SELECT 1 FROM manual_history_entries AS successor ' +
-        'WHERE successor.supersedes_id = entry.id)',
-    );
-  }
-  if (query.kind) {
-    conditions.push('entry.entry_kind = ?');
-    parameters.push(query.kind);
-  }
-  if (query.dateStatus) {
-    conditions.push('entry.date_known = ?');
-    parameters.push(query.dateStatus === 'known' ? 1 : 0);
-  }
-  if (query.effectiveDateFrom) {
-    conditions.push('entry.effective_date >= ?');
-    parameters.push(query.effectiveDateFrom);
-  }
-  if (query.effectiveDateThrough) {
-    conditions.push('entry.effective_date <= ?');
-    parameters.push(query.effectiveDateThrough);
-  }
-  if (query.search) {
-    const escapedSearch = query.search.toLowerCase().replace(/[!%_]/g, '!$&');
-    const search = '%' + escapedSearch + '%';
-    conditions.push(
-      "(lower(json_extract(entry.payload_json, '$.title')) LIKE ? ESCAPE '!' OR " +
-        "lower(json_extract(entry.payload_json, '$.details')) LIKE ? ESCAPE '!')",
-    );
-    parameters.push(search, search);
-  }
-  if (query.limit !== undefined) parameters.push(query.limit);
-  return {
-    sql:
-      'SELECT entry.id, entry.entry_kind, entry.effective_date, entry.date_known, ' +
-      'entry.recorded_at, entry.ingested_at, entry.supersedes_id, entry.payload_json ' +
-      'FROM manual_history_entries AS entry WHERE ' +
-      conditions.join(' AND ') +
-      ' ORDER BY entry.date_known DESC, entry.effective_date DESC, entry.recorded_at DESC, entry.id ASC' +
-      (query.limit === undefined ? '' : ' LIMIT ?'),
-    parameters,
-  };
-}
-
 export function createManualHistoryRepository(
   database: SqlDatabase,
   options: ManualHistoryRepositoryOptions = {},
@@ -126,7 +78,10 @@ export function createManualHistoryRepository(
     evidenceOnly = false,
   ): Promise<ManualHistoryEntry[]> {
     const parsed = ManualHistoryQuerySchema.parse(query);
-    const { sql, parameters } = listSql(parsed, evidenceOnly);
+    const { sql, parameters } = manualHistoryListSql(
+      parsed,
+      evidenceOnly ? localConversationMemoryIdPrefix : undefined,
+    );
     const result = await database.execute(sql, parameters);
     return result.rows.map(decodeManualHistoryRow);
   }
@@ -231,6 +186,8 @@ export function createManualHistoryRepository(
       const entries = await list({ ...query, includeSuperseded: false }, true);
       return entries.map(toManualHistoryEvidence);
     },
+    listEvidenceLanes: (range, terms) =>
+      readManualHistoryEvidenceLanes(database, localConversationMemoryIdPrefix, range, terms),
     async getEvidence(id, transaction) {
       if (isLocalConversationMemoryId(id)) return null;
       let evidence: ManualHistoryEvidence | null = null;

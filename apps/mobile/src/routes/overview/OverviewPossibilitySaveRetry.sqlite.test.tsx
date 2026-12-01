@@ -1,0 +1,112 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import { webReference } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
+import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import {
+  installProtection,
+  now,
+  openFixture,
+  stockSender,
+} from './testSupport/overviewPossibilityFixture';
+
+jest.mock('../../ragConversation/conversationExecutionNative');
+
+test.each(['strict', 'display-only', 'legacy'] as const)(
+  'the mounted widget respects the exact %s receipt after a save retry without regenerating',
+  async kind => {
+    const fixture = await healthContextFixture();
+    const previous = AppState.currentState;
+    AppState.currentState = 'active';
+    installProtection();
+    const { newStore, Screen, storage } = await openFixture(fixture);
+    const append = jest
+      .spyOn(storage, 'append')
+      .mockRejectedValueOnce(new Error('Synthetic retryable write failure'));
+    const { send, generate } = stockSender(
+      fixture,
+      kind === 'legacy',
+      kind === 'display-only' ? [webReference] : [],
+    );
+    const store = newStore();
+    let unmount: (() => Promise<void>) | undefined;
+    try {
+      const id = await store.attachExisting('selected', 0, now);
+      if (id === undefined) throw new Error('Missing synthetic session');
+      ({ unmount } = await render(<Screen store={store} send={send} />));
+      const empty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
+      await screen.findByText(empty);
+      await fireEvent.press(screen.getByTestId('overview-create-possibility'));
+      await waitFor(() => {
+        const row = store
+          .getSnapshot()
+          .sessions.find(session => session.id === id);
+        expect(row?.busy).toBe(false);
+        expect(row?.unsavedCount).toBe(1);
+      });
+      expect(screen.getByText(empty)).toBeVisible();
+      expect((await storage.list('selected')).items).toEqual([]);
+      const assistant = () =>
+        store
+          .getSnapshot()
+          .sessions.find(session => session.id === id)
+          ?.messages.filter(
+            message => message.role === 'assistant' && message.toolMessageId,
+          ) ?? [];
+      const [before] = assistant();
+      if (!before) throw new Error('Missing failed-save assistant bubble');
+      expect(assistant()).toHaveLength(1);
+      expect(before.retainedTurnId).toBeUndefined();
+      expect(before.committedPossibilityCreatedAt).toBeUndefined();
+      expect(before.committedOverviewPossibilityCreatedAt).toBeUndefined();
+
+      // This is the stock save-again action, not a second inference or a DB seed.
+      await act(() => store.retrySave(id));
+      const {
+        items: [saved],
+      } = await storage.list('selected');
+      const exact = saved && (await storage.read(saved.id));
+      expect(Boolean(exact?.possibilityOriginal)).toBe(kind === 'strict');
+      expect(Boolean(exact?.possibilityOverviewOriginal)).toBe(
+        kind === 'display-only',
+      );
+      const [after] = assistant();
+      expect(assistant()).toHaveLength(1);
+      expect(after).toMatchObject({
+        id: before.id,
+        toolMessageId: before.toolMessageId,
+        content: before.content,
+        retainedTurnId: saved?.id,
+      });
+      expect(after?.committedPossibilityCreatedAt).toBe(
+        kind === 'strict' ? now : undefined,
+      );
+      expect(after?.committedOverviewPossibilityCreatedAt).toBe(
+        kind === 'display-only' ? now : undefined,
+      );
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(append).toHaveBeenCalledTimes(2);
+      if (kind === 'legacy') {
+        expect(await screen.findByText(empty)).toBeVisible();
+        expect(screen.queryByText(answer.observations)).toBeNull();
+        return;
+      }
+      expect(await screen.findByText(answer.observations)).toBeVisible();
+      expect(
+        screen.getByTestId('generated-report-source-citation-0'),
+      ).toBeVisible();
+    } finally {
+      await unmount?.();
+      append.mockRestore();
+      store.dispose();
+      AppState.currentState = previous;
+      fixture.close();
+    }
+  },
+);

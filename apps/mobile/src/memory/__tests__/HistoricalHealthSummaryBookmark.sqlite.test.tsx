@@ -1,23 +1,44 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { generatedReportCopy } from '../../generatedReports/text';
+import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../../diseaseHypotheses/summaryPartialEvidence';
+import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
+import { loadUnifiedLocalMemories } from '../unifiedSavedMemories';
+import { resumeStatementMemoryAfterRead } from '../resumeStatementMemoryAfterRead';
 
 jest.mock('../openSavedGeneratedReportReferences');
 jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock('../unifiedSavedMemories', () => ({
+  ...jest.requireActual('../unifiedSavedMemories'),
+  loadUnifiedLocalMemories: jest.fn(),
+}));
+jest.mock('../resumeStatementMemoryAfterRead', () => ({
+  resumeStatementMemoryAfterRead: jest.fn(),
+}));
 
 const artifactId = 'saved-health-summary';
 const current = () => true;
+const original =
+  'Synthetic retained passage. '.repeat(24) + 'Synthetic retained ending.';
 
 async function bookmarked() {
   const f = await setup();
-  await f.summaryStorage.append(f.saved);
+  await f.summaryStorage.append({
+    ...f.saved,
+    analysis: {
+      ...f.saved.analysis,
+      incompleteEvidence: true,
+      omittedUnsupportedContent: true,
+      hypotheses: [{ ...f.saved.analysis.hypotheses[0]!, summary: original }],
+    },
+  });
   await f.save(artifactId, {
     providerId: f.saved.providerId,
     modelId: f.saved.modelId,
@@ -43,80 +64,139 @@ async function bookmarked() {
   return { ...f, db, storage, pin, revise, read };
 }
 
-test('the mounted Memory detail reads the exact original after model replacement and attested correction, then retires it on native lock', async () => {
-  const f = await bookmarked();
-  const previous = AppState.currentState;
-  AppState.currentState = 'active';
-  type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
-  type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
-  let listener: ((event: Event) => void) | undefined;
-  const verify = jest.fn().mockResolvedValue(true);
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: verify,
-    subscribe(next: (event: Event) => void) {
-      listener = next;
-      return () => {
-        listener = undefined;
-      };
-    },
-  } as unknown as Native);
-  try {
-    const signal = new AbortController().signal;
-    await f.storage.continuousSession(
-      { providerId: 'synthetic', modelId: 'original' },
-      'initial-pointer',
-      '2026-11-01T00:00:00.000Z',
-      signal,
-    );
-    await f.storage.continuousSession(
-      { providerId: 'synthetic', modelId: 'different-model' },
-      'replacement-session',
-      '2026-11-02T00:00:00.000Z',
-      signal,
-    );
-    await f.revise();
-    expect(
-      await f.storage.readSavedHealthSummaryReference(artifactId, current),
-    ).toBeNull();
-    expect(await f.pin()).toBe(false);
-    jest
-      .mocked(openSavedGeneratedReportReferences)
-      .mockResolvedValue(f.storage);
-    const load = async () =>
-      (await f.storage.listSavedGeneratedReportReferences()).map(row => ({
-        sourceKind: 'saved_generated_report' as const,
-        id: 'generated-report:' + row.artifactId,
-        artifactId: row.artifactId,
-        reportKind: row.reportKind,
-        text: 'Synthetic report',
-        createdAt: Date.parse(row.savedAt),
-      }));
-    const memoryId = 'generated-report:' + artifactId;
-    const view = await render(
-      <SavedMemoryDetail memoryId={memoryId} load={load} />,
-    );
+test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
+  'the mounted Memory detail gates statement maintenance on %s Health Summary admission',
+  async scenario => {
+    const f = await bookmarked();
+    const previous = AppState.currentState;
+    AppState.currentState = 'active';
+    type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
+    type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
+    const listeners = new Set<(event: Event) => void>();
+    const hasCurrentReference =
+      scenario === 'current' || scenario === 'warm protected';
+    const verify = jest
+      .fn()
+      .mockResolvedValue(scenario === 'current' || scenario === 'historical');
+    const resume = jest.mocked(resumeStatementMemoryAfterRead);
+    resume.mockClear();
+    jest.mocked(conversationExecutionNative).mockReturnValue({
+      bridgeAvailable: true,
+      currentPhase: () => 'active',
+      protectedDataAvailable: verify,
+      subscribe(next: (event: Event) => void) {
+        listeners.add(next);
+        return () => {
+          listeners.delete(next);
+        };
+      },
+    } as unknown as Native);
+    const strictReadStarted = jest.fn();
+    let releaseStrictRead!: () => void;
+    const strictReadHold = new Promise<void>(resolve => {
+      releaseStrictRead = resolve;
+    });
     try {
-      const original = f.saved.analysis.hypotheses[0]!.summary;
-      expect(await screen.findByText(original)).toBeVisible();
-      expect(
-        screen.getByText(generatedReportCopy.historicalHealthSummary),
-      ).toBeVisible();
-      expect(screen.queryByRole('link')).toBeNull();
-      expect(verify).toHaveBeenCalledTimes(2);
-      await act(() =>
-        listener?.({ kind: 'protectedData', available: false } as Event),
+      const signal = new AbortController().signal;
+      await f.storage.continuousSession(
+        { providerId: 'synthetic', modelId: 'original' },
+        'initial-pointer',
+        '2026-11-01T00:00:00.000Z',
+        signal,
       );
-      expect(screen.queryByText(original)).toBeNull();
+      await f.storage.continuousSession(
+        { providerId: 'synthetic', modelId: 'different-model' },
+        'replacement-session',
+        '2026-11-02T00:00:00.000Z',
+        signal,
+      );
+      if (!hasCurrentReference) {
+        await f.revise();
+        expect(
+          await f.storage.readSavedHealthSummaryReference(artifactId, current),
+        ).toBeNull();
+        expect(await f.pin()).toBe(false);
+      }
+
+      jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
+        ...f.storage,
+        async readSavedHealthSummaryReference(...args) {
+          strictReadStarted();
+          await strictReadHold;
+          return f.storage.readSavedHealthSummaryReference(...args);
+        },
+      });
+      // Supply the SQLite listing at the default loader seam so the route uses
+      // the same maintenance admission as a regular Memory detail open.
+      jest.mocked(loadUnifiedLocalMemories).mockImplementationOnce(async () =>
+        (await f.storage.listSavedGeneratedReportReferences()).map(row => ({
+          sourceKind: 'saved_generated_report' as const,
+          id: 'generated-report:' + row.artifactId,
+          artifactId: row.artifactId,
+          reportKind: row.reportKind,
+          text: 'Synthetic report',
+          createdAt: Date.parse(row.savedAt),
+        })),
+      );
+      const memoryId = 'generated-report:' + artifactId;
+      const view = await render(<SavedMemoryDetail memoryId={memoryId} />);
+      try {
+        await waitFor(() => expect(strictReadStarted).toHaveBeenCalledTimes(1));
+        expect(resume).not.toHaveBeenCalled();
+        await act(() => releaseStrictRead());
+        const historicalNotice = screen.queryByText(
+          generatedReportCopy.historicalHealthSummary,
+        );
+        if (scenario === 'protected') {
+          expect(
+            await screen.findByText('원본 보고서를 확인할 수 없어요.'),
+          ).toBeVisible();
+          expect(screen.queryByText(original)).toBeNull();
+        } else {
+          const body = await screen.findByText(original);
+          expect(body.props.numberOfLines).toBeUndefined();
+          const ordered = [
+            screen.getByRole('alert', { name: OMITTED_SUMMARY_CONTENT_NOTE }),
+            screen.getByRole('alert', {
+              name: INCOMPLETE_SUMMARY_EVIDENCE_NOTE,
+            }),
+            body,
+            screen.getByTestId('saved-generated-report-origin'),
+          ];
+          if (historicalNotice) ordered.unshift(historicalNotice);
+          // Host text order is the reader contract; native traversal is device evidence.
+          expect(
+            screen.getAllByText(/\S/u).filter(node => ordered.includes(node)),
+          ).toEqual(ordered);
+          for (const node of ordered) expect(node).toBeVisible();
+          expect(screen.queryByRole('button')).toBeNull();
+        }
+        if (scenario === 'historical') expect(historicalNotice).toBeVisible();
+        else expect(historicalNotice).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(resume).toHaveBeenCalledTimes(scenario === 'current' ? 1 : 0);
+        expect(verify).toHaveBeenCalledTimes(scenario === 'historical' ? 2 : 1);
+        await act(() =>
+          listeners.forEach(listener =>
+            listener({ kind: 'protectedData', available: false }),
+          ),
+        );
+        expect(screen.queryByText(original)).toBeNull();
+        expect(
+          screen.queryByTestId('saved-generated-report-detail'),
+        ).toBeNull();
+        if (scenario === 'current')
+          expect(resume.mock.calls[0]?.[0]()).toBe(false);
+      } finally {
+        releaseStrictRead();
+        await view.unmount();
+      }
     } finally {
-      await view.unmount();
+      AppState.currentState = previous;
+      f.close();
     }
-  } finally {
-    AppState.currentState = previous;
-    f.close();
-  }
-});
+  },
+);
 
 test.each([
   'unattested',

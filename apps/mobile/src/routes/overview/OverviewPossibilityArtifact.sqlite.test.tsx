@@ -5,11 +5,13 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { webReference } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
+  expectOverviewRejectsNonpersonalCitation,
   installProtection,
   now,
   openFixture,
@@ -18,7 +20,7 @@ import {
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-test.each(['typed', 'identical legacy'] as const)(
+test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
   'Overview renders only the same committed %s protected original',
   async mode => {
     const f = await healthContextFixture();
@@ -30,7 +32,11 @@ test.each(['typed', 'identical legacy'] as const)(
     try {
       const { newStore, Screen, onOpenCitation, storage, database } =
         await openFixture(f);
-      const { send, generate } = stockSender(f, mode !== 'typed');
+      const { send, generate } = stockSender(
+        f,
+        mode === 'identical legacy',
+        mode === 'inherited public evidence' ? [webReference] : [],
+      );
       const store = newStore();
       dispose = store.dispose;
       const id = await store.attachExisting('selected', 0, now);
@@ -49,11 +55,37 @@ test.each(['typed', 'identical legacy'] as const)(
       } = await storage.list('selected');
       const committed = row && (await storage.read(row.id));
       expect(committed?.answer).toContain(answer.observations);
+      if (mode === 'inherited public evidence') {
+        expect(
+          committed?.sources.map(source => source.reference.sourceKind),
+        ).toEqual(
+          expect.arrayContaining(['personal_record', 'external_medical']),
+        );
+        expect(
+          committed?.citations?.map(reference => reference.sourceKind),
+        ).toEqual(['personal_record']);
+      }
       expect(Boolean(committed?.possibilityOriginal)).toBe(mode === 'typed');
+      expect(Boolean(committed?.possibilityOverviewOriginal)).toBe(
+        mode === 'inherited public evidence',
+      );
+      if (mode === 'inherited public evidence') {
+        expect(
+          await storage.readPossibilityOriginal({
+            artifactId: committed!.id,
+            createdAt: now,
+            lease: { id: 'selected', version: 0 },
+            current: () => true,
+            confirmProtected: async () => true,
+          }),
+        ).toBeNull();
+      }
+      if (mode === 'inherited public evidence')
+        expectOverviewRejectsNonpersonalCitation(committed!);
       expect(send.mock.calls[0]?.[3]?.inputOrigin).toBe('shortcut');
       expect(send.mock.calls[0]?.[4]?.intent).toBe('possibilities');
 
-      if (mode === 'typed')
+      if (mode !== 'identical legacy')
         expect(await screen.findByText(answer.observations)).toBeTruthy();
       await unmount();
       store.dispose();
@@ -66,7 +98,7 @@ test.each(['typed', 'identical legacy'] as const)(
           .sessions.find(s => s.id === cold.getSnapshot().activeId)?.messages,
       ).toEqual([]);
       ({ unmount } = await render(<Screen store={cold} send={send} />));
-      if (mode !== 'typed') {
+      if (mode === 'identical legacy') {
         await screen.findByText(
           '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
         );
@@ -110,6 +142,32 @@ test.each(['typed', 'identical legacy'] as const)(
       ({ unmount } = await render(<Screen store={cold} send={send} />));
       expect(await screen.findByText(answer.observations)).toBeVisible();
       expect(generate).toHaveBeenCalledTimes(1);
+      if (mode === 'inherited public evidence') {
+        await unmount?.();
+        unmount = undefined;
+        const foreign = newStore();
+        try {
+          await storage.createSession(
+            'unrelated',
+            await storage.currentGeneration(),
+          );
+          await foreign.attachExisting('unrelated', 0, now);
+          const mounted = await render(<Screen store={foreign} send={send} />);
+          unmount = mounted.unmount;
+          await screen.findByText(
+            '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+          );
+          expect(generate).toHaveBeenCalledTimes(1);
+        } finally {
+          await unmount?.();
+          unmount = undefined;
+          foreign.dispose();
+        }
+      }
+      if (mode === 'inherited public evidence') {
+        ({ unmount } = await render(<Screen store={cold} send={send} />));
+        await screen.findByText(answer.observations);
+      }
       await act(async () => {
         await createRecordRepository(database).delete(
           'health_observation',

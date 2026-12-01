@@ -20,6 +20,7 @@ export interface ConversationRetentionCandidate {
   readonly submittedInput?: import('./conversationSubmittedInput').ConversationSubmittedInput;
   readonly answer: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
+  readonly possibilityOverviewOriginal?: import('../conversationTools/overviewPossibilityOriginal').StoredOverviewPossibilityOriginal;
   /** Local layout only; not provider history or authority. */
   readonly archivedA2UILayout?:
     | ArchivedA2UILayout

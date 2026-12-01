@@ -13,6 +13,7 @@ import {
   upcoming,
 } from './testSupport/overviewVisitContinuityFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { visitCard } from './testSupport/overviewVisitCardAssertions';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 test('the actual Home action starts one typed request and displays the editable retained Visit without a duplicate action', async () => {
@@ -45,6 +46,7 @@ test('the actual Home action starts one typed request and displays the editable 
           .expectedSavedQuestions,
       ).toEqual([{ id: 'question-1', revision: 'saved-1' }]),
     );
+    visitCard.afterSave();
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
         appointment: expect.objectContaining({

@@ -33,6 +33,7 @@ test('integrated native inventory retains manual history, standard adapters, geo
     'testKnownDateProvenanceAndCorrectionSurviveProcessRestart',
     'testUnknownDateAndConfirmedLineageDeletionSurviveProcessRestart',
     'testUnsavedDraftRequiresConfirmationBeforeLeavingManualHistory',
+    'testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion',
   ].map((method) => 'OrotUITests/ManualHistoryUITests/' + method);
   const calendar = iosTestCohortTasks('calendar-appointments').flatMap((task) => task.identifiers);
   for (const identifier of manual)
@@ -40,10 +41,12 @@ test('integrated native inventory retains manual history, standard adapters, geo
   const full = ['release', 'debug', 'speech'].flatMap((cohort) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(full.length, 301);
-  assert.equal(new Set(full).size, 294);
+  assert.equal(full.length, 304);
+  assert.equal(new Set(full).size, 297);
   for (const identifier of [
     ...manual,
+    // The reader and the swipe journey must both survive the integrated registration.
+    'OrotUITests/RecordsReadingUITests/testCompactSavedMemoryAndSummaryRemainReadableAtLargeText',
     'OrotIntegrationTests/StandardAdapterIntegrationTests/testStandardAdaptersPreserveNativeDispatchSchemasToolsUsageAndCancellation',
     'OrotUITests/WindowGeometryUITests/testIPhoneGeometryEventsMatchUIKitAndRetainQuestionDraftAcrossSourceNavigation',
     'OrotUITests/AppointmentReminderJourneyUITests/testReminderControlsAndPreparationAcrossAppearancesAndLargeText',

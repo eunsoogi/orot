@@ -3,6 +3,16 @@ import {
   syntheticConversationAnswer,
 } from '../e2e/conversationVisualFixture';
 
+test('native A2UI probe returns a validated, completed synthetic layout', async () => {
+  const result = await sendSyntheticConversation('a2ui-probe', []);
+  expect(result).toMatchObject({
+    status: 'answer',
+    answer: '합성 첫 번째 문장\n합성 두 번째 문장',
+    citations: [],
+    a2uiPresentation: { component: 'Card' },
+  });
+});
+
 test('local completed output keeps its streamed text and explicit synthetic citation', async () => {
   const onTaskStreamEvent = jest.fn();
   const result = await sendSyntheticConversation(

@@ -33,11 +33,11 @@ sections=("-Wl,--gc-sections")
 if [[ "$(uname -s)" == Darwin ]]; then sections=("-Wl,-dead_strip"); fi
 "${CXX:-c++}" "${flags[@]}" "${includes[@]}" scripts/native-cache/cacheDriver.test.cpp "$work/bridge.o" "$work/cache.o" "${link[@]}" "${sections[@]}" -o "$work/driver"
 "$work/driver"
-# These two suites require the same encrypted pager and file locking as the
-# shipping application. Do not substitute the host platform's SQLite.
+# These suites exercise the shipping encrypted pager, file locking and FTS5.
+# The host platform's SQLite cannot cover the SQLCipher connection contract.
 codec="$package/cpp/sqlcipher"
 codec_defines=(
-  -DSQLITE_HAS_CODEC -DSQLITE_TEMP_STORE=3 -DSQLITE_THREADSAFE=2
+  -DSQLITE_HAS_CODEC -DSQLITE_ENABLE_FTS5=1 -DSQLITE_TEMP_STORE=3 -DSQLITE_THREADSAFE=2
   -DSQLITE_EXTRA_INIT=sqlcipher_extra_init
   -DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown
 )
