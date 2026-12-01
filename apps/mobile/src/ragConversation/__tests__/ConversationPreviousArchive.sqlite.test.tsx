@@ -14,6 +14,8 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import {
@@ -35,8 +37,15 @@ const at = '2026-11-16T00:00:00.000Z';
 const first = 'Synthetic already reviewed first reply';
 const final = 'Synthetic committed final reply';
 const oldQuestion = 'Synthetic prior authored question';
-const previous = { providerId: 'synthetic-old-plan', modelId: 'previous' };
-const current = { providerId: apple.provider.id, modelId: apple.modelId };
+const plan = {
+  ...apple,
+  provider: { ...apple.provider, id: 'chatgpt-plan:synthetic:previous' },
+  modelId: 'previous',
+};
+const selectionOf = (option: typeof apple) => ({
+  providerId: option.provider.id,
+  modelId: option.modelId,
+});
 
 const route = Object.assign(() => true, {
   route: { isCurrent: () => true, subscribe: () => () => {} },
@@ -49,6 +58,8 @@ test.each([
   'guarded delete',
   'revoke and recover',
   'absent opening',
+  'source deletion with Apple Intelligence selected',
+  'source deletion with ChatGPT Plan selected',
 ] as const)(
   'only displays the prior owner through a cold model rollover, then retires it on %s',
   async action => {
@@ -82,7 +93,25 @@ test.each([
     });
     try {
       const signal = new AbortController().signal;
+      const usesPlan = action === 'source deletion with ChatGPT Plan selected';
+      const deletesSource = action.startsWith('source deletion');
+      const option = usesPlan ? plan : apple;
+      const current = selectionOf(option);
+      const previous = selectionOf(usesPlan ? apple : plan);
       await runMigrations(connection.database);
+      const repository = createRecordRepository(connection.database);
+      const observedAt = '2026-10-01T01:00:00Z';
+      const related = healthObservation('related', 'heart_rate', observedAt);
+      const unrelated = healthObservation(
+        'unrelated',
+        'heart_rate',
+        observedAt,
+      );
+      const revision = fingerprint(related);
+      if (deletesSource) {
+        await repository.put('health_observation', related);
+        await repository.put('health_observation', unrelated);
+      }
       const oldStorage = createConversationArtifactStorage(connection.database);
       const original = await oldStorage.continuousSession(
         previous,
@@ -111,7 +140,25 @@ test.each([
         ...previous,
         status: 'complete',
         answer: final,
-        sources: [],
+        sources: deletesSource
+          ? [
+              {
+                reference: {
+                  sourceKind: 'personal_record',
+                  sourceId: related.id,
+                  evidenceId: related.id,
+                  sourceRevision: revision,
+                  evidenceRevision: revision,
+                  reviewState: 'unreviewed',
+                  locator: null,
+                  effectiveTime: null,
+                },
+                records: [
+                  { kind: 'health_observation', id: related.id, revision },
+                ],
+              },
+            ]
+          : [],
       });
       const chosen = await oldStorage.continuousSession(
         current,
@@ -130,9 +177,9 @@ test.each([
       const model = jest.fn(async () => ({
         status: 'ready' as const,
         selection: current,
-        provider: apple.provider,
-        modelId: apple.modelId,
-        option: apple,
+        provider: option.provider,
+        modelId: option.modelId,
+        option,
         recipient: 'Synthetic device',
         remoteProcessing: false,
       }));
@@ -202,6 +249,21 @@ test.each([
       expect(await screen.findByText('Synthetic new reply')).toBeTruthy();
       expect(openSource).not.toHaveBeenCalled();
 
+      const reopenedRepository = createRecordRepository(database);
+      if (deletesSource) {
+        // Exercise the real source cascade while the predecessor is mounted.
+        await act(async () => {
+          expect(
+            await reopenedRepository.delete('health_observation', unrelated.id),
+          ).toBe(true);
+        });
+        await expectPreviousArchive(view, {
+          first,
+          final,
+          oldQuestion,
+          hasOpening: true,
+        });
+      }
       if (action === 'guarded delete') {
         const previousFirst = screen.getByText(first);
         await act(async () => {
@@ -214,6 +276,10 @@ test.each([
         expect(screen.getByText(final)).toBeVisible();
       }
       await act(async () => {
+        if (deletesSource)
+          expect(
+            await reopenedRepository.delete('health_observation', related.id),
+          ).toBe(true);
         if (action === 'guarded delete')
           await database.execute(
             'DELETE FROM conversation_artifact_sessions WHERE id = ?',
@@ -232,6 +298,8 @@ test.each([
         expect(screen.queryByText(first)).toBeNull();
         expect(screen.queryByText(final)).toBeNull();
       });
+      if (deletesSource)
+        expect(screen.getAllByText('Synthetic new reply')).toHaveLength(1);
       if (action === 'revoke and recover') {
         await act(() => protect(true));
         expect(await screen.findByText(first)).toBeVisible();
