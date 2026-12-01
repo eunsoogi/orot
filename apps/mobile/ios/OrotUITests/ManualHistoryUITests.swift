@@ -15,9 +15,10 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     @MainActor
     func testKnownDateProvenanceAndCorrectionSurviveProcessRestart() throws {
         let app = XCUIApplication()
-        ManualHistoryUITestSupport.launch(app, largeText: true, initialDate: "2024-02-01")
+        ManualHistoryUITestSupport.launch(app, largeText: true, initialDate: "2024-02-01", seed: "unified")
         defer { app.terminate() }
-        try openManualHistory(app)
+        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic unified original", label: "기준일을 모름 · 직접 입력 · 미확인")
+        try openManualHistory(app, title: "Synthetic unified original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
 
         guard replace(app, "manual-history-title-input", with: "Synthetic history before correction") else { return }
@@ -52,7 +53,8 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         visible(app, "직접 입력 · 미확인")
 
         app.terminate()
-        ManualHistoryUITestSupport.launch(app)
+        ManualHistoryUITestSupport.launch(app, seed: "unified")
+        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic corrected history", label: "기준일: 2024-02-10 · 직접 입력 · 미확인")
         try openManualHistory(app, title: "Synthetic corrected history")
         visible(app, "Synthetic corrected history")
         visible(app, "기준일: 2024-02-10")
@@ -93,6 +95,9 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         ManualHistoryUITestSupport.launch(app, seed: "unknown")
         try ManualHistoryUITestSupport.openMemory(app)
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "saved-memory-browser")))
+        // The settled result distinguishes a removed lineage from a list that has yet to load.
+        XCTAssertTrue(UITestConditions.exists(app.staticTexts["아직 저장된 기억이 없어요."]), app.debugDescription)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved-memory-entry-")).firstMatch.exists)
         XCTAssertFalse(app.staticTexts["Synthetic unknown history"].exists)
         XCTAssertFalse(app.staticTexts["Synthetic corrected unknown history"].exists)
     }
@@ -197,7 +202,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func openManualHistory(_ app: XCUIApplication, title: String = "Synthetic known original") throws {
+    private func openManualHistory(_ app: XCUIApplication, title: String) throws {
         try ManualHistoryUITestSupport.openMemory(app)
         // Stable identity lets the existing window-owner guard select the real route surface.
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", "saved-memory-entry-", title)).firstMatch
