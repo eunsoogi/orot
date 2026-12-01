@@ -9,7 +9,7 @@ import {
   type RecentRecordEntry,
 } from './RecordsRecentTimeline';
 import { loadRecentSourceMaterial } from './recentSourceReader';
-import { openRecentRecord } from './openRecentRecord';
+import { bindRecentRecordOpen } from './openRecentRecord';
 import {
   resolveMountedRecentPaint,
   useMountedRecentRoutePaint,
@@ -222,24 +222,28 @@ export function useRecordsRecentFeed(
     presentationRevision: revision,
     isFresh,
     warmPaint: Boolean(warm),
+    warmInteractive: Boolean(warm && painted.reproveWarm),
     groups: snapshot?.groups ?? groups,
     showMore,
     retrySources,
     retryProtectedPaint: () => refresh(),
-    openRecord: (record: RecentRecordEntry) =>
-      openRecentRecord(record, props, reports, media),
+    openRecord: bindRecentRecordOpen(
+      props,
+      reports,
+      media,
+      warm && { records: warm.records, reprove: painted.reproveWarm },
+    ),
     isCurrent: reports.isRouteCurrent,
     more:
       !partial &&
       (hasKnownMore ||
         streams.some(stream => stream.more && stream.rows.length > 0)),
     // An idle cursor has not proved emptiness, even before the route takes focus.
-    isLoading:
-      legacyRecordingState === 'loading' ||
-      legacyDocumentState === 'loading' ||
-      streams.some(
-        stream => stream.state === 'loading' || stream.state === 'idle',
-      ),
+    isLoading: [
+      legacyRecordingState,
+      legacyDocumentState,
+      ...(warm ? [] : streams.map(stream => stream.state)),
+    ].some(state => state === 'loading' || state === 'idle'),
     canAdvance,
     loadErrors,
   };

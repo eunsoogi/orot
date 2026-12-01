@@ -67,6 +67,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     isLoading,
     isFresh,
     warmPaint,
+    warmInteractive,
     holdingMountedList,
     shieldRecords,
     presentationRevision,
@@ -85,7 +86,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   });
   if (suspension.hidden && !holdingMountedList) return null;
   const covered = suspension.hidden || holdingMountedList;
-  const inert = covered || warmPaint;
+  const inert = covered || (warmPaint && !warmInteractive);
   // A retained, exactly bound native list remains painted for ordinary
   // multitasking. The native shield still conceals real protected-data loss.
   const hidePaint = covered && !(holdingMountedList && shieldBound);

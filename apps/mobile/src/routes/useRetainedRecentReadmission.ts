@@ -9,6 +9,12 @@ import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
 import type { RecordsTabAuthority } from './useAppRootTab';
 
 /** React can publish the replacement lease after native foreground notification. */
+export type WarmRecentPaint<T> = Readonly<{
+  value: T;
+  route: object;
+  reprove?: () => Promise<boolean>;
+}>;
+
 export function useRetainedRecentReadmission<T>({
   admission,
   clear,
@@ -43,7 +49,7 @@ export function useRetainedRecentReadmission<T>({
   tab?: RecordsTabAuthority;
   visible: boolean;
   wake: number;
-  setWarm: (value: { value: T; route: object }) => void;
+  setWarm: (value: WarmRecentPaint<T>) => void;
   setBlocked: (value: boolean) => void;
 }) {
   const live = useRef({ visible, freshLease });
@@ -63,25 +69,34 @@ export function useRetainedRecentReadmission<T>({
       (ownership?.isCurrent() ?? true) &&
       paintOwner.isCurrent() &&
       freshLease.isCurrent();
-    const media = exact.media.receipt;
-    const material = exact.material.receipt;
+    const pair = recentPairForPaint(exact, () =>
+      native.protectedDataAvailable(),
+    );
+    const prove = (current: () => boolean, reveal: () => void) =>
+      readmitRetainedRecentPair(
+        {
+          ...pair,
+          paint: paintOwner,
+          freshLease: { database: freshLease.database, isCurrent: current },
+        },
+        reveal,
+      );
     admission
       .admit({
         ready,
-        prove: (current, reveal) =>
-          readmitRetainedRecentPair(
-            {
-              media: { receipt: media, frontier: media.frontier },
-              material: { receipt: material, frontier: material.frontier },
-              firstPageOnly: true,
-              paint: paintOwner,
-              freshLease: { database: freshLease.database, isCurrent: current },
-              protectedReadable: () => native.protectedDataAvailable(),
-            },
-            reveal,
-          ),
+        prove,
         reveal: () => {
-          setWarm({ value: exact.value, route: routeIdentity });
+          // A later press independently rechecks the same first-page source
+          // revision on its fresh lease; it never reuses an old action witness.
+          setWarm({
+            value: exact.value,
+            route: routeIdentity,
+            reprove: () =>
+              prove(
+                () => ready() && painted.current === exact,
+                () => {},
+              ),
+          });
           setBlocked(false);
         },
         reject: clear,
@@ -102,4 +117,37 @@ export function useRetainedRecentReadmission<T>({
     visible,
     wake,
   ]);
+}
+
+/** Covered, retired, or foreign route state cannot opt into interactive paint. */
+export function currentRecentWarmPaint<T>(
+  warm: WarmRecentPaint<T> | undefined,
+  route: object,
+  visible: boolean,
+  ownership?: NavigationRouteOwnership,
+) {
+  return visible &&
+    AppState.currentState === 'active' &&
+    warm?.route === route &&
+    (ownership?.isCurrent() ?? true)
+    ? warm
+    : undefined;
+}
+
+/** Use the exact already-painted pair for both legacy and retained admission. */
+export function recentPairForPaint(
+  exact: {
+    media: { receipt: SettledRecentReceipt };
+    material: { receipt: SettledRecentReceipt };
+  },
+  protectedReadable: () => Promise<boolean | null>,
+) {
+  const media = exact.media.receipt;
+  const material = exact.material.receipt;
+  return {
+    media: { receipt: media, frontier: media.frontier },
+    material: { receipt: material, frontier: material.frontier },
+    firstPageOnly: true,
+    protectedReadable,
+  };
 }

@@ -11,7 +11,12 @@ import {
   createRecentPaintReadmission,
   matchesRecentPaintRows,
 } from './recentPaintReadmission';
-import { useRetainedRecentReadmission } from './useRetainedRecentReadmission';
+import {
+  useRetainedRecentReadmission,
+  type WarmRecentPaint,
+  currentRecentWarmPaint,
+  recentPairForPaint,
+} from './useRetainedRecentReadmission';
 type ReceiptSlot = { receipt: SettledRecentReceipt; release: () => void };
 type Paint<T> = { value: T; media: ReceiptSlot; material: ReceiptSlot };
 export function useSettledRecentPaint<T>(
@@ -36,7 +41,7 @@ export function useSettledRecentPaint<T>(
   const [wake, setWake] = useState(0);
   const signal = () => setWake(value => value + 1);
   const lastPhase = useRef(AppState.currentState);
-  const [warm, setWarm] = useState<{ value: T; route: object }>();
+  const [warm, setWarm] = useState<WarmRecentPaint<T>>();
   const [blocked, setBlocked] = useState(false);
   const release = useCallback((slot?: ReceiptSlot) => {
     slot?.release();
@@ -157,14 +162,9 @@ export function useSettledRecentPaint<T>(
         native.currentPhase?.() === 'active' &&
         (ownership?.isCurrent() ?? true) &&
         (sameTab?.() ?? true);
-      const media = exact.media.receipt;
-      const material = exact.material.receipt;
-      const pair = {
-        media: { receipt: media, frontier: media.frontier },
-        material: { receipt: material, frontier: material.frontier },
-        firstPageOnly: true,
-        protectedReadable: () => native.protectedDataAvailable(),
-      };
+      const pair = recentPairForPaint(exact, () =>
+        native.protectedDataAvailable(),
+      );
       const reveal = () => {
         setWarm({ value: exact.value, route: routeIdentity });
         setBlocked(false);
@@ -208,17 +208,17 @@ export function useSettledRecentPaint<T>(
     setWarm,
     setBlocked,
   });
+  const currentWarm = currentRecentWarmPaint(
+    warm,
+    routeIdentity,
+    visible && Boolean(painted.current),
+    ownership,
+  );
   return {
-    blocked,
+    blocked: blocked || Boolean(currentWarm?.reprove),
     rejectWarm: clear,
-    warm:
-      visible &&
-      AppState.currentState === 'active' &&
-      warm?.route === routeIdentity &&
-      (ownership?.isCurrent() ?? true) &&
-      painted.current
-        ? warm.value
-        : undefined,
+    warm: currentWarm?.value,
+    reproveWarm: currentWarm?.reprove,
     publishMedia,
     publishMaterial,
     recordPaint(
