@@ -5,12 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import {
-  AppState,
-  DeviceEventEmitter,
-  NativeModules,
-  Platform,
-} from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
 import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
@@ -19,6 +14,7 @@ import { LiveEntryWithStockVisibility } from '../testSupport/LiveEntryWithStockV
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
   emitFakeLiveReadyBatch,
+  emitFakeLiveSystemCall,
   fakeLiveCommonNative,
   witness,
   assertBackgroundOwnedTool,
@@ -73,6 +69,7 @@ test.each([
   'background',
   'navigate',
   'callkit-background',
+  'route-retired',
   'lock',
   'call-ended',
 ] as const)(
@@ -124,23 +121,25 @@ test.each([
       photoDrafts: { get: () => ({ status: 'empty' }) },
     } as unknown as ConversationVoiceProps['store'];
     const onSend = jest.fn();
+    let routeOwned = true;
+    // Keep audio consent stable so the route change is the only invalidation.
+    const consentServices = {
+      resolveOwner: async () => ({
+        slot: 'voice' as const,
+        domain: 'model' as const,
+        identity: audio.identity,
+        isCurrent: () => true,
+      }),
+      readGrant: audio.repo.read,
+    };
     const view = (sessionId: number) => (
-      <SettingsConsentReadServicesContext.Provider
-        value={{
-          resolveOwner: async () => ({
-            slot: 'voice',
-            domain: 'model',
-            identity: audio.identity,
-            isCurrent: () => true,
-          }),
-          readGrant: audio.repo.read,
-        }}
-      >
+      <SettingsConsentReadServicesContext.Provider value={consentServices}>
         <LiveEntryWithStockVisibility
           sessionId={sessionId}
           selectionRevision={1}
           busy={false}
           photoPending={false}
+          isEntryCurrent={() => routeOwned}
           store={store}
           resolveSelectedAi={jest.fn()}
           onSend={onSend}
@@ -162,10 +161,10 @@ test.each([
         const emit = (challenge: string) =>
           emitFakeLiveReadyBatch(callId, registration, challenge);
         await act(() => {
-          DeviceEventEmitter.emit('VoiceRealtimeSystemCall', {
-            callId: mode === 'background' ? 'different-native-call' : callId,
-            active: true,
-          });
+          emitFakeLiveSystemCall(
+            mode === 'background' ? 'different-native-call' : callId,
+            true,
+          );
           emit('prior');
         });
         await waitFor(() =>
@@ -190,7 +189,14 @@ test.each([
           expect(onSend).not.toHaveBeenCalled();
           return;
         }
-        if (mode === 'lock' || mode === 'call-ended') {
+        if (mode === 'route-retired') {
+          await act(() => transition('background'));
+          expect(native.stopRealtimeCall).not.toHaveBeenCalled();
+          // The selected chat and native activation can outlive their owning route.
+          routeOwned = false;
+          await result.rerender(view(1));
+          expect(native.stopRealtimeCall).toHaveBeenCalledWith(callId);
+        } else if (mode === 'lock' || mode === 'call-ended') {
           await act(() => transition('background'));
           expect(
             native.retireLiveCommonConversationResult,
@@ -198,12 +204,7 @@ test.each([
           await act(() => {
             if (mode === 'lock') {
               lock();
-            } else {
-              DeviceEventEmitter.emit('VoiceRealtimeSystemCall', {
-                callId,
-                active: false,
-              });
-            }
+            } else emitFakeLiveSystemCall(callId, false);
           });
         } else if (mode === 'stop')
           await fireEvent.press(screen.getByTestId('voice-call-end'));
@@ -223,7 +224,8 @@ test.each([
           finish?.(true); // The late native result cannot reattach the old owner.
           emit('prior');
           activeChallenge = 'fresh-after-revoke';
-          if (mode === 'lock' || mode === 'call-ended') emit(activeChallenge);
+          if (['lock', 'call-ended', 'route-retired'].includes(mode))
+            emit(activeChallenge);
         });
         expect(native.claimLiveCommonConversationResult).toHaveBeenCalledTimes(
           1,
