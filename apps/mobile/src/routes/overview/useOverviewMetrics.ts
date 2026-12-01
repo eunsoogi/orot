@@ -109,7 +109,9 @@ export function useOverviewMetrics() {
       active &&
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
-    const warm = claimStartup(controller, current, retry);
+    const selectionCurrent = () =>
+      current() && selectionGeneration.current === selectionReadGeneration;
+    const { warm, reborrowScope } = claimStartup(controller, current, retry);
     const heartRead = createOverviewHeartGeneration(
       controller.signal,
       current,
@@ -125,8 +127,7 @@ export function useOverviewMetrics() {
       invalidateSnapshot,
     );
     const workoutChart = bindWorkoutChartDiscard({
-      current: () =>
-        current() && selectionGeneration.current === selectionReadGeneration,
+      current: selectionCurrent,
       publish: snapshot => {
         if (mayPublish()) publishWorkout(snapshot);
       },
@@ -165,6 +166,7 @@ export function useOverviewMetrics() {
             if (current() && !hasSnapshot.current)
               startupProtection.current.generation = currentLoadGeneration;
           },
+          () => reborrowScope(selectionCurrent),
         );
         const done = result === 'published' || controller.signal.aborted;
         if (done) return await finish();

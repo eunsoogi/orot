@@ -30,10 +30,14 @@ export function useOverviewPendingTabRead() {
   const pendingRead = useRef(false);
   const startup = useContext(StartupOverviewContext);
   const pendingLoan = useRef<AbortController | undefined>(undefined);
+  const reborrow = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
     // A speculative startup loan must not survive a winning explicit entry.
     // A canonical chart or workout is owned separately and may stay parked.
-    if (!visible.current) pendingLoan.current?.abort();
+    if (visible.current) return;
+    pendingLoan.current?.abort();
+    // A covered chart may finish existing work, not wait for new admission.
+    reborrow.current?.abort();
   }, [focused]);
   const claimStartup = useCallback(
     (
@@ -41,8 +45,22 @@ export function useOverviewPendingTabRead() {
       current: () => boolean,
       retry: () => void,
     ) => {
+      const reborrowScope = (selectionCurrent: () => boolean) => {
+        const eligible = () => visible.current && selectionCurrent();
+        if (!eligible()) return;
+        // Bind to the currently visible attempt, not an earlier tab lifetime.
+        reborrow.current?.abort();
+        const recovery = (reborrow.current = new AbortController());
+        return {
+          signal: recovery.signal,
+          current: eligible,
+          release: () => {
+            if (reborrow.current === recovery) reborrow.current = undefined;
+          },
+        };
+      };
       const loan = startup?.take(controller.signal, current, retry);
-      if (!loan) return undefined;
+      if (!loan) return { reborrowScope, warm: undefined };
       pendingLoan.current = controller;
       const release = () => {
         controller.signal.removeEventListener('abort', release);
@@ -50,17 +68,20 @@ export function useOverviewPendingTabRead() {
       };
       controller.signal.addEventListener('abort', release, { once: true });
       return {
-        ...loan,
-        async publish(publish: Parameters<typeof loan.publish>[0]) {
-          try {
-            return await loan.publish(snapshot => {
-              // The consumer may synchronously adopt and start chart/workout work.
+        reborrowScope,
+        warm: {
+          ...loan,
+          async publish(publish: Parameters<typeof loan.publish>[0]) {
+            try {
+              return await loan.publish(snapshot => {
+                // The consumer may synchronously adopt and start chart/workout work.
+                release();
+                publish(snapshot);
+              });
+            } finally {
               release();
-              publish(snapshot);
-            });
-          } finally {
-            release();
-          }
+            }
+          },
         },
       };
     },
