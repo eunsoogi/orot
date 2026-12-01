@@ -3,9 +3,11 @@
 #ifndef OP_SQLITE_USE_SQLCIPHER
 #define OP_SQLITE_USE_SQLCIPHER 1
 #endif
+// This connection runs on the bundled SQLCipher, whose 64-bit change count
+// also exists when the app's deployment target predates the system declaration.
+#include "../../node_modules/@op-engineering/op-sqlite/cpp/sqlcipher/sqlite3.h"
 #include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotCanonicalLocalOpen.hpp"
 #include "../../node_modules/@op-engineering/op-sqlite/ios/OrotLocalRuntimeHolder+OPSQLite.h"
-#include <sqlite3.h>
 
 namespace {
 struct Statement {

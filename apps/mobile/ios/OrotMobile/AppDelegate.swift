@@ -58,7 +58,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
 
     func application(
-        application: UIApplication,
+        _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil,
     ) -> Bool {
         self.launchOptions = launchOptions

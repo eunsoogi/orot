@@ -1,10 +1,15 @@
-#include "NativeCacheFixtureState.h"
-#include "CanonicalDatabaseFactory.h"
+#include <TargetConditionals.h>
 #if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+// Only this test fixture calls sqlite3_key. Use the declaration from the pinned SQLCipher header.
+#ifndef SQLITE_HAS_CODEC
+#define SQLITE_HAS_CODEC 1
+#endif
+#include "CanonicalDatabaseFactory.h"
+#include "NativeCacheFixtureState.h"
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 #include <array>
-#include "OrotPhysicalClose.hpp"
+#include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotPhysicalClose.hpp"
 
 BOOL OrotCreateSelectedEncounterFixtureFile(NSString *folder, NSString *key) {
     const auto path = std::string(folder.fileSystemRepresentation) + "/orot-secure.db";
