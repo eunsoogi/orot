@@ -39,18 +39,20 @@ enum RecordingFixtureUITestConditions {
         testCase.add(attachment)
     }
 
-    /// Recording starts disabled until consent; reveal each control in its measured viewport before checking reachability.
+    /// Bring the full consent card into view while the microphone stays fixed outside the reading scroll.
     static func prepareRecordingAction(_ app: XCUIApplication, microphone: XCUIElement) {
-        // Capture has a fixed action dock. Both controls must be reachable in its
-        // actual window without relying on the standalone review list's scroller.
         XCTAssertTrue(microphone.exists)
         XCTAssertFalse(microphone.isEnabled, "Recording requires explicit consent")
         let consent = UITestConditions.element(app, "recording-consent")
+        let reading = UITestConditions.element(app, "recording-capture-reading-scroll")
+        XCTAssertTrue(reading.exists, "Large-text capture must separate reading from its fixed actions")
+        XCTAssertNotNil(FormUITestConditions.reveal(consent, in: app, scrollID: "recording-capture-reading-scroll", keyboardMayBeVisible: false))
         XCTAssertTrue(consent.exists && consent.isHittable)
         XCTAssertTrue(app.frame.contains(consent.frame))
         consent.tap()
         XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-consent-status")), "동의 확인됨")
-        XCTAssertTrue(microphone.isEnabled && microphone.isHittable)
+        XCTAssertTrue(microphone.isEnabled, "Consent must enable recording")
+        XCTAssertTrue(microphone.isHittable, "The microphone must remain clear of the consent card")
         XCTAssertTrue(app.frame.contains(microphone.frame))
     }
 
