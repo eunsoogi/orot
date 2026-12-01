@@ -7,6 +7,7 @@ import {
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import * as nativeProtection from '../nativeProtectedData';
 import { createConversationStoredPhotos } from '../../ragConversation/conversationStoredPhotos';
 
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
@@ -192,5 +193,46 @@ test('keeps files for live Undo across hide and inventory races and cleans up af
     retention.invalidate();
     connection.close();
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('passes the exact saved reply version to the native background write boundary', async () => {
+  const subscribe = jest.fn(() => () => {});
+  const witness = jest
+    .spyOn(nativeProtection, 'createNativeProtectedDataWitness')
+    .mockReturnValue({
+      isForeground: () => false,
+      confirmAvailable: async () => true,
+      readAvailability: async () => true,
+      subscribeToLoss: subscribe,
+    });
+  const connection = openSqliteTestDatabase(':memory:');
+  try {
+    await runMigrations(connection.database);
+    const storage = createConversationArtifactStorage(connection.database);
+    await storage.createSession('owned', await storage.currentGeneration());
+    await storage.writeDirectPhotoReply(
+      'owned',
+      0,
+      { id: exact, createdAt, text: 'Completed photo reply' },
+      () => true,
+    );
+    const save = jest.fn(async () => true);
+    const read = jest.fn();
+    const photo = createConversationStoredPhotos(
+      async () => storage,
+      () => ({ save, read, discard: jest.fn(), reconcile: jest.fn() }),
+    );
+    await photo.store({ id: 'owned', version: 1 }, exact, images, () => true);
+    await photo.store({ id: 'owned', version: 0 }, legacy, images, () => true);
+    expect(save).not.toHaveBeenCalled();
+    await photo.store({ id: 'owned', version: 0 }, exact, images, () => true);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(exact, 'owned', 0, images);
+    expect(read).not.toHaveBeenCalled();
+    expect(subscribe).toHaveBeenCalledWith(expect.any(Function), false);
+  } finally {
+    witness.mockRestore();
+    connection.close();
   }
 });

@@ -50,7 +50,10 @@ struct ConversationStoredPhotoFiles {
         return true
     }
 
-    func save(reply: String, session: String, images: [String], current: () -> Bool) throws {
+    func save(
+        reply: String, session: String, images: [String], current: () -> Bool,
+        publish: (() -> Bool) -> Bool = { $0() },
+    ) throws {
         let id = try Self.identifier(reply)
         let bundle = Bundle(reply: reply, session: session, images: images)
         guard current(), Self.valid(bundle) else { throw Failure.invalid }
@@ -74,8 +77,9 @@ struct ConversationStoredPhotoFiles {
         guard current() else { throw Failure.unavailable }
         try handle.write(contentsOf: data)
         try handle.synchronize()
-        guard current(), renameatx_np(AT_FDCWD, temporary.path, AT_FDCWD, url.path, UInt32(RENAME_EXCL)) == 0
-        else { throw Failure.unavailable }
+        guard current(), publish({
+            renameatx_np(AT_FDCWD, temporary.path, AT_FDCWD, url.path, UInt32(RENAME_EXCL)) == 0
+        }) else { throw Failure.unavailable }
         guard MedicalDocumentPhotoThumbnail.hasDeviceProtection(url), current() else {
             try? files.discard(id)
             throw Failure.unavailable
@@ -121,6 +125,19 @@ struct ConversationStoredPhotoFiles {
 @objc(ConversationStoredPhotoModule)
 final class ConversationStoredPhotoModule: NSObject {
     private static let worker = DispatchQueue(label: "orot.conversation-stored-photos", qos: .utility)
+    @objc weak var moduleRegistry: RCTModuleRegistry?
+
+    private struct Reply {
+        let id: String
+        let session: String
+        let version: Int
+    }
+
+    private struct Publication {
+        let reply: Reply
+        let lease: ConversationShortLeaseWitness
+        let store: OrotCanonicalEncounterStore
+    }
 
     private final class Protection: @unchecked Sendable {
         private let lock = NSLock()
@@ -132,18 +149,22 @@ final class ConversationStoredPhotoModule: NSObject {
         func retire() {
             lock.withLock { live = false }
         }
+
+        func publishWhileCurrent(_ publish: () -> Bool) -> Bool {
+            lock.withLock { live && publish() }
+        }
     }
 
     @objc static func requiresMainQueueSetup() -> Bool {
         false
     }
 
-    @objc(save:session:images:resolver:rejecter:)
-    func save(_ reply: String, session: String, images: [String],
+    @objc(save:session:version:images:resolver:rejecter:)
+    func save(_ reply: String, session: String, version: Int, images: [String],
               resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock)
     {
-        perform(resolve) { files, current in
-            try files.save(reply: reply, session: session, images: images, current: current)
+        perform(resolve, saving: Reply(id: reply, session: session, version: version)) { files, current, publish in
+            try files.save(reply: reply, session: session, images: images, current: current, publish: publish)
             return true
         }
     }
@@ -152,12 +173,12 @@ final class ConversationStoredPhotoModule: NSObject {
     func read(_ reply: String, session: String,
               resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock)
     {
-        perform(resolve) { files, current in try files.read(reply: reply, session: session, current: current) }
+        perform(resolve) { files, current, _ in try files.read(reply: reply, session: session, current: current) }
     }
 
     @objc(discard:resolver:rejecter:)
     func discard(_ reply: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
-        perform(resolve) { files, current in
+        perform(resolve) { files, current, _ in
             guard current() else { return nil }
             try files.discard(reply)
             return true
@@ -166,7 +187,7 @@ final class ConversationStoredPhotoModule: NSObject {
 
     @objc(reconcile:resolver:rejecter:)
     func reconcile(_ replies: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
-        perform(resolve) { files, current in
+        perform(resolve) { files, current, _ in
             guard current() else { return nil }
             try files.reconcile(replies)
             return true
@@ -174,27 +195,50 @@ final class ConversationStoredPhotoModule: NSObject {
     }
 
     private func perform(
-        _ resolve: @escaping RCTPromiseResolveBlock,
-        work: @escaping (ConversationStoredPhotoFiles, () -> Bool) throws -> Any?,
+        _ resolve: @escaping RCTPromiseResolveBlock, saving: Reply? = nil,
+        work: @escaping (ConversationStoredPhotoFiles, () -> Bool, (() -> Bool) -> Bool) throws -> Any?,
     ) {
         DispatchQueue.main.async {
             let app = UIApplication.shared
-            guard app.applicationState == .active, app.isProtectedDataAvailable else { resolve(nil); return }
+            let publication = saving.flatMap(self.photoPublication)
+            guard (app.applicationState == .active || publication != nil), app.isProtectedDataAvailable
+            else { resolve(nil); return }
             let protection = Protection()
             let center = NotificationCenter.default
-            let losses = [UIApplication.willResignActiveNotification, UIApplication.protectedDataWillBecomeUnavailableNotification]
+            var losses = [UIApplication.protectedDataWillBecomeUnavailableNotification]
+            if publication == nil { losses.append(UIApplication.willResignActiveNotification) }
             let tokens = losses.map { event in
                 center.addObserver(forName: event, object: nil, queue: nil) { _ in protection.retire() }
             }
             Self.worker.async {
-                let result = try? work(.local(), protection.isCurrent)
+                let result = try? work(.local(), {
+                    protection.isCurrent() && (publication?.lease.isCurrent() ?? true)
+                }, { publish in
+                    guard let publication else { return protection.publishWhileCurrent(publish) }
+                    // Hold only the atomic rename under reply, lease and data protection fences.
+                    return publication.store.withStoredPhotoReply(
+                        reply: publication.reply.id, session: publication.reply.session, version: publication.reply.version,
+                    ) {
+                        publication.lease.publishWhileCurrent { protection.publishWhileCurrent(publish) }
+                    }
+                })
                 DispatchQueue.main.async {
                     tokens.forEach(center.removeObserver)
-                    guard protection.isCurrent(), app.applicationState == .active,
-                          app.isProtectedDataAvailable else { resolve(nil); return }
+                    guard protection.isCurrent(), app.isProtectedDataAvailable,
+                          publication?.lease.isCurrent() ?? (app.applicationState == .active)
+                    else { resolve(nil); return }
                     resolve(result)
                 }
             }
         }
+    }
+
+    @MainActor private func photoPublication(_ reply: Reply) -> Publication? {
+        guard let moduleRegistry,
+              let execution = moduleRegistry.module(forName: "ConversationExecutionModule", lazilyLoadIfNecessary: false) as? ConversationExecutionModule,
+              let lease = execution.photoReplyShortLeaseWitness(reply.id), lease.isCurrent(),
+              let store = OrotCanonicalEncounterStore(moduleRegistry: moduleRegistry)
+        else { return nil }
+        return Publication(reply: reply, lease: lease, store: store)
     }
 }

@@ -27,7 +27,7 @@ RCT_EXTERN_METHOD(commitMedicalDocumentDeletion : (NSString *)sourceID resolver 
 @end
 
 @interface RCT_EXTERN_MODULE (ConversationStoredPhotoModule, NSObject)
-RCT_EXTERN_METHOD(save : (NSString *)reply session : (NSString *)session images : (NSArray *)
+RCT_EXTERN_METHOD(save : (NSString *)reply session : (NSString *)session version : (NSInteger)version images : (NSArray *)
                       images resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(read : (NSString *)reply session : (NSString *)session resolver : (

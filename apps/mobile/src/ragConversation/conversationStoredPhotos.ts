@@ -21,6 +21,7 @@ type NativeFiles = {
   save(
     reply: string,
     session: string,
+    version: number,
     images: readonly string[],
   ): Promise<unknown>;
   read(reply: string, session: string): Promise<unknown>;
@@ -75,14 +76,12 @@ export function createConversationStoredPhotos(
         return;
       const generation = currentMedicalDocumentGeneration();
       let retired = false;
+      // The native save independently admits background only under the original short lease.
       const stop = protection.subscribeToLoss(() => {
         retired = true;
-      });
+      }, false);
       const current = () =>
-        !retired &&
-        mounted() &&
-        protection.isForeground() &&
-        canUseMedicalDocumentGeneration(generation);
+        !retired && mounted() && canUseMedicalDocumentGeneration(generation);
       try {
         const storage = await open();
         if (
@@ -91,7 +90,8 @@ export function createConversationStoredPhotos(
           !(await owned(storage, lease, reply, current))
         )
           return;
-        if ((await files.save(reply, lease.id, images)) !== true) return;
+        if ((await files.save(reply, lease.id, lease.version, images)) !== true)
+          return;
         if (
           !(await protection.confirmAvailable()) ||
           !(await owned(storage, lease, reply, current))
