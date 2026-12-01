@@ -8,12 +8,26 @@ import {
   useState,
 } from 'react';
 import type { ComponentType, ReactNode } from 'react';
+import type { SqlDatabase } from '@orot/storage';
 import { StartupRecoveryScreen } from '../appEntry/StartupRecoveryScreen';
 import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
 import { useStartupMinimumDisplay } from '../appEntry/useStartupMinimumDisplay';
 import { appearanceStore } from './appearanceStore';
 import type { AssistantAppearance } from './appearance';
 import { AppearanceEditor } from './AppearanceEditor';
+import {
+  createStartupOverviewHandoff,
+  StartupOverviewContext,
+} from '../routes/overview/startupOverviewHandoff';
+
+declare const require: {
+  (
+    source: '../storage/secureDatabase',
+  ): typeof import('../storage/secureDatabase');
+  (
+    source: '../storage/startupOverviewProjection',
+  ): typeof import('../storage/startupOverviewProjection');
+};
 
 type State =
   | { status: 'loading' | 'error' | 'unconfigured' }
@@ -48,6 +62,7 @@ export function AssistantAppearanceProvider({
   const [state, setState] = useState<State>({ status: 'loading' });
   const [editing, setEditing] = useState(false);
   const readyRef = useRef(false);
+  const startupOwner = useRef<SqlDatabase | undefined>(undefined);
   const [lastConfigured, setLastConfigured] =
     useState<AssistantAppearance | null>(null);
   const [revision, setRevision] = useState(0);
@@ -59,7 +74,9 @@ export function AssistantAppearanceProvider({
   useEffect(() => {
     let current = true;
     appearanceStore
-      .load()
+      .load(owner => {
+        if (current && revision === 0) startupOwner.current = owner;
+      })
       .then(value => {
         if (current) {
           readyRef.current = value != null;
@@ -78,7 +95,35 @@ export function AssistantAppearanceProvider({
       current = false;
     };
   }, [revision]);
+  const [startupOverview] = useState(createStartupOverviewHandoff);
   const ready = state.status === 'configured';
+  useEffect(() => () => startupOverview.dispose(), [startupOverview]);
+  useEffect(() => {
+    if (!ready || revision !== 0) return;
+    if (holdingStartup) {
+      const owner = startupOwner.current;
+      if (!owner) return;
+      startupOverview.prepare((now, controller) => {
+        // The secure store is already initialized for this exact owner. Lazy
+        // imports here keep startup recovery and first-run flows independent.
+        const storage = require('../storage/secureDatabase');
+        const {
+          prepareStartupOverviewProjection,
+        } = require('../storage/startupOverviewProjection');
+        return prepareStartupOverviewProjection(
+          storage,
+          owner,
+          now,
+          controller,
+        );
+      });
+      return;
+    }
+    // Initial visible effects can adopt the pending job before the next tick.
+    // Later tab visits or deep-link destinations receive no speculative cache.
+    const expiration = setTimeout(startupOverview.expireUnclaimed, 0);
+    return () => clearTimeout(expiration);
+  }, [ready, revision, holdingStartup, startupOverview]);
   const visibleValue =
     state.status === 'configured' ? state.value : lastConfigured;
   const canEnter = useCallback(() => readyRef.current, []);
@@ -102,7 +147,11 @@ export function AssistantAppearanceProvider({
     );
   return (
     <Context.Provider value={appearance}>
-      {visibleValue ? children : null}
+      {visibleValue ? (
+        <StartupOverviewContext.Provider value={startupOverview}>
+          {children}
+        </StartupOverviewContext.Provider>
+      ) : null}
       {!ready ? (
         <AppearanceEditor
           onSave={value => {

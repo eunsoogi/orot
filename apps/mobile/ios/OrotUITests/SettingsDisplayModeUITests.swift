@@ -15,12 +15,20 @@ extension RootNavigationUITests {
             capture(app, "display-mode-explicit-\(scheme)")
             app.terminate()
             app.launch()
+            assertRelaunchedAppearance(scheme, in: app)
+            capture(app, "display-mode-cold-start-\(scheme)")
             try openDisplayMode(app)
             assertDisplayMode(label, in: app)
             assertApplicationScheme(scheme, in: app)
             capture(app, "display-mode-relaunched-\(scheme)")
         }
         chooseDisplayMode("시스템", in: app)
+        // Read the existing device trait so this journey never needs to toggle it.
+        switch XCUIDevice.shared.appearance {
+        case .light: assertApplicationScheme("light", in: app)
+        case .dark: assertApplicationScheme("dark", in: app)
+        default: XCTFail("Expected a concrete system appearance after restoring System")
+        }
     }
 
     @MainActor
@@ -62,5 +70,24 @@ extension RootNavigationUITests {
     @MainActor
     private func assertApplicationScheme(_ expected: String, in app: XCUIApplication) {
         UITestConditions.value(app.staticTexts["application-appearance-observation"], equals: expected)
+    }
+
+    @MainActor
+    private func assertRelaunchedAppearance(_ expected: String, in app: XCUIApplication) {
+        let marker = app.staticTexts["application-appearance-refresh"]
+        let expectedOverride = expected == "dark" ? 2 : 1
+        var lastObservation: String?
+        // Sample before interacting with the new process. This receipt measures the ready window, not its first frame.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            lastObservation = (try? marker.snapshot())?.label
+            guard let label = lastObservation,
+                  let observation = AppearanceUITestConditions.decodeObservation(label)
+            else { return false }
+            return observation.status == "refreshed" && observation.command == "none" && observation.appliedCount == 0 &&
+                observation.applicationScheme == expected && observation.windowStyle == expectedOverride &&
+                observation.overrideStyle == expectedOverride && observation.originalOverrideStyle == expectedOverride
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed,
+                       "Expected \(expected) before opening Settings. Last observation: \(lastObservation ?? "unavailable")")
     }
 }

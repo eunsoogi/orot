@@ -3,6 +3,9 @@ import {
   type RecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
+import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
+import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
+import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
@@ -24,12 +27,20 @@ export async function completeCanonicalLocalStorageSetup(
   await database.transaction(async transaction => {
     assertCurrent();
     await setupVisitQuestionPeriods(transaction);
+    await installAuthoredMemoryRetirement(transaction);
     // If the scene retired while the transaction was held, do not first
     // commit the Visit bootstrap on an owner that can no longer be adopted.
     assertCurrent();
   });
   assertCurrent();
-  await createSymptomSummaryStorage(database).list();
+  const summary = createSymptomSummaryStorage(database);
+  if (protectedDatabaseOwnerIdentity(database)) {
+    enrollCanonicalRetentionSchema(database, current);
+    await summary.prepareRetentionGuards();
+  } else {
+    // Keep standalone adapters on their existing Summary bootstrap contract.
+    await summary.list();
+  }
   assertCurrent();
   return bindProtectedLocalRepositories(repository, database, current);
 }

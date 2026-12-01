@@ -3,6 +3,7 @@ import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { readConversationNextAppointment } from '../aiFeatures/integration/conversationNextAppointment';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
+import type { OverviewVisitSelection } from '../routes/overview/overviewVisitSelection';
 import { querySchema } from './evidenceSearchQuery';
 import type { ConversationToolPreparationOwner } from './conversationTypedReadContribution';
 
@@ -16,6 +17,7 @@ export function withNextAppointmentView(
   registry: LocalEvidenceReferenceRegistry,
   owner: ConversationToolPreparationOwner,
   modelCurrent: () => boolean,
+  displayed?: OverviewVisitSelection | null,
 ): EvidenceSearchTool {
   const source = data.nextAppointmentSource;
   if (base.id !== 'local-personal-records' || !source) return base;
@@ -59,6 +61,7 @@ export function withNextAppointmentView(
         !request.signal.aborted &&
         owner.operationRunId === request.operationRunId &&
         modelCurrent() &&
+        (displayed === undefined || displayed?.current() === true) &&
         source.current();
       const batch = (
         items: EvidenceBatch['items'],
@@ -90,6 +93,7 @@ export function withNextAppointmentView(
         data,
         registry,
         repository: source,
+        displayed,
         signal: request.signal,
         owner: {
           current,

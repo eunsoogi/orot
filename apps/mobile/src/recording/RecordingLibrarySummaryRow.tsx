@@ -88,6 +88,8 @@ export default function RecordingLibrarySummaryRow({
       : formatRecordingDuration(summary.durationMs);
   const review = reviewLabel(summary);
   const deleteLabel = t('recording.library.delete');
+  // Match the revealed History tile's visual and spoken action name.
+  const swipeDeleteLabel = t('ragConversation.history.deleteAction');
 
   const swipeID = `recording-library-item-${source.id}`;
   const faceID = `recording-row-content-${source.id}`;
@@ -176,8 +178,7 @@ export default function RecordingLibrarySummaryRow({
 
   if (materialRow) {
     const deleteTile: SwipeActionIconTile = {
-      label: deleteLabel,
-      caption: t('ragConversation.history.deleteAction'),
+      label: swipeDeleteLabel,
       symbol: 'trash',
       tone: 'destructive',
       onPress: onDelete,
@@ -221,15 +222,13 @@ export default function RecordingLibrarySummaryRow({
         <View style={styles.swipeActionSlot} testID={laneID}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={deleteLabel}
+            accessibilityLabel={swipeDeleteLabel}
             disabled={!enabled}
             onPress={onDelete}
             style={styles.swipeDelete}
             testID={`recording-delete-${source.id}`}
           >
-            <Text style={styles.swipeDeleteText}>
-              {t('recording.library.confirmDelete')}
-            </Text>
+            <Text style={styles.swipeDeleteText}>{swipeDeleteLabel}</Text>
           </Pressable>
         </View>
       )}
