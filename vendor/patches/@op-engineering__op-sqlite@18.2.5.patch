@@ -693,7 +693,7 @@ index 567364a..373e39b 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPSqlite.cpp b/cpp/OPSqlite.cpp
-index 7b914f7..302098e 100644
+index 7b914f7..ddf8bef 100644
 --- a/cpp/OPSqlite.cpp
 +++ b/cpp/OPSqlite.cpp
 @@ -1,4 +1,5 @@
@@ -759,7 +759,7 @@ index 7b914f7..302098e 100644
      return js_db;
    });
  
-@@ -246,3 +264,63 @@ void expoUpdatesWorkaround(const char *base_path) {
+@@ -246,3 +264,124 @@ void expoUpdatesWorkaround(const char *base_path) {
  }
  
  } // namespace opsqlite
@@ -775,6 +775,21 @@ index 7b914f7..302098e 100644
 +    db->native_open_lifetime = std::make_shared<std::atomic<bool>>(true);
 +    return {opening.runtime(), db, db->native_open_lifetime,
 +            opening.currentWitness()};
++  }
++
++  static auto pending(OrotLocalRuntimeHolder::Opening &opening,
++                      const std::shared_ptr<OPDatabase> &db,
++                      const ProtectionCheck &check) {
++    auto runtime = &opening.runtime();
++    auto close = [runtime, invoker = opening.invoker(), db = std::weak_ptr(db)] {
++      invoker->invokeAsync([runtime, db](jsi::Runtime &current) {
++        if (&current == runtime) {
++          if (auto connection = db.lock()) connection->invalidate();
++        }
++      });
++    };
++    return std::unique_ptr<CanonicalLocalPublication>(
++        new CanonicalLocalPublication(issue(opening, db), check, std::move(close)));
 +  }
 +};
 +
@@ -793,10 +808,46 @@ index 7b914f7..302098e 100644
 +  return db && facade.getNativeState<OPDatabase>(runtime) == db;
 +}
 +
-+CanonicalLocalTransfer openCanonicalLocalOnExecutor(
-+    OrotLocalRuntimeHolder::Opening &opening, std::string &key, const ProtectionCheck &protection,
-+    const InitializeCanonicalFacade &initialize) {
-+  if (!opening.consume() || !protection || !protection() || !initialize ||
++CanonicalLocalPublication::CanonicalLocalPublication(
++    CanonicalLocalOwnership ownership, ProtectionCheck check, std::function<void()> close)
++    : ownership_(std::move(ownership)), protection_(std::move(check)), close_(std::move(close)) {}
++
++CanonicalLocalPublication::~CanonicalLocalPublication() { retire(); }
++
++void CanonicalLocalPublication::retire() {
++  auto state = state_.load();
++  while (state == State::pending || state == State::verifying) {
++    if (state_.compare_exchange_weak(state, State::retired)) {
++      close_();
++      return;
++    }
++  }
++}
++
++std::optional<CanonicalLocalOwnership> CanonicalLocalPublication::finishOnExecutor(
++    jsi::Runtime &runtime, jsi::Object &facade,
++    const InitializeCanonicalFacade &verifyInitialized) {
++  auto state = State::pending;
++  if (!state_.compare_exchange_strong(state, State::verifying)) return std::nullopt;
++  auto exact = [&] {
++    return ownership_.belongsToFacadeOnExecutor(runtime, facade) && protection_();
++  };
++  try {
++    if (verifyInitialized && exact() && verifyInitialized(runtime, facade) && exact()) {
++      state = State::verifying;
++      if (state_.compare_exchange_strong(state, State::published)) return ownership_;
++    }
++  } catch (...) {
++    retire();
++    throw;
++  }
++  retire();
++  return std::nullopt;
++}
++
++PendingCanonicalLocalTransfer beginCanonicalLocalOnExecutor(
++    OrotLocalRuntimeHolder::Opening &opening, std::string &key, const ProtectionCheck &protection) {
++  if (!opening.consume() || !protection || !protection() ||
 +      opening.folder().empty() || key.size() != 64 ||
 +      !std::all_of(key.begin(), key.end(), [](unsigned char ch) {
 +        return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
@@ -808,18 +859,28 @@ index 7b914f7..302098e 100644
 +  auto facade = jsi::Object(rt);
 +  std::string name = "orot-secure.db";
 +  std::string folder = opening.folder();
-+  // Existing only. Neither JS options nor a second handle participate.
 +  auto db = publishLocalDatabase(rt, facade, folder, name, false, true, key,
 +                                 opening.invoker(), opening.alive());
 +  try {
-+    if (!initialize(rt, facade) || !opening.current() || !protection()) {
++    if (!opening.current() || !protection()) {
 +      throw std::runtime_error("Canonical database retired");
 +    }
-+    return {std::move(facade), OrotCanonicalLocalOpenAccess::issue(opening, db)};
++    auto pending = OrotCanonicalLocalOpenAccess::pending(opening, db, protection);
++    return {std::move(facade), std::move(pending)};
 +  } catch (...) {
 +    db->invalidate();
 +    throw;
 +  }
++}
++
++CanonicalLocalTransfer openCanonicalLocalOnExecutor(
++    OrotLocalRuntimeHolder::Opening &opening, std::string &key, const ProtectionCheck &protection,
++    const InitializeCanonicalFacade &initialize) {
++  auto pending = beginCanonicalLocalOnExecutor(opening, key, protection);
++  auto ownership = pending.publication->finishOnExecutor(
++      opening.runtime(), pending.facade, initialize);
++  if (!ownership) throw std::runtime_error("Canonical database retired");
++  return {std::move(pending.facade), std::move(*ownership)};
 +}
 +} // namespace opsqlite
 +#endif
@@ -1342,15 +1403,16 @@ index 0000000..9275258
 +}
 diff --git a/cpp/OrotCanonicalLocalOpen.hpp b/cpp/OrotCanonicalLocalOpen.hpp
 new file mode 100644
-index 0000000..a764cf0
+index 0000000..371e982
 --- /dev/null
 +++ b/cpp/OrotCanonicalLocalOpen.hpp
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,87 @@
 +#pragma once
 +
 +#if defined(__APPLE__) && defined(OP_SQLITE_USE_SQLCIPHER)
 +#include "OrotLocalRuntimeHolder.hpp"
 +#include <jsi/jsi.h>
++#include <optional>
 +
 +namespace opsqlite {
 +using ProtectionCheck = std::function<bool()>;
@@ -1384,6 +1446,43 @@ index 0000000..a764cf0
 +  facebook::jsi::Object facade;
 +  CanonicalLocalOwnership ownership;
 +};
++
++// Stores a non-public ownership proof while the native owner runs the stock
++// asynchronous initializer over exactly this facade. No JS-installed function
++// can create or consume this token.
++class CanonicalLocalPublication final {
++public:
++  ~CanonicalLocalPublication();
++  CanonicalLocalPublication(const CanonicalLocalPublication &) = delete;
++  CanonicalLocalPublication &operator=(const CanonicalLocalPublication &) = delete;
++
++  std::optional<CanonicalLocalOwnership> finishOnExecutor(
++      facebook::jsi::Runtime &, facebook::jsi::Object &,
++      const InitializeCanonicalFacade &verifyInitialized);
++  // Native retirement must be delivered here before releasing the owning
++  // protection/operation generation; it can race finish's final publication.
++  void retire();
++
++private:
++  friend struct OrotCanonicalLocalOpenAccess;
++  CanonicalLocalPublication(CanonicalLocalOwnership ownership,
++                            ProtectionCheck check, std::function<void()> close);
++  CanonicalLocalOwnership ownership_;
++  const ProtectionCheck protection_;
++  const std::function<void()> close_;
++  enum class State { pending, verifying, published, retired };
++  std::atomic<State> state_{State::pending};
++};
++
++struct PendingCanonicalLocalTransfer {
++  facebook::jsi::Object facade;
++  std::unique_ptr<CanonicalLocalPublication> publication;
++};
++
++// Reserve ordinary bootstrap before native open. The same facade is passed to
++// async migrations; failure retires it. Nothing discovers an existing JS DB.
++PendingCanonicalLocalTransfer beginCanonicalLocalOnExecutor(
++    OrotLocalRuntimeHolder::Opening &, std::string &, const ProtectionCheck &);
 +
 +// Private native path; not registered with JS. A trusted caller owns the
 +// unchanged protection generation and must
