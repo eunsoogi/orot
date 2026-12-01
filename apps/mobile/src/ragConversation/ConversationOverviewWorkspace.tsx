@@ -5,6 +5,8 @@ import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
 import ConversationRestoreIndicator from './ConversationRestoreIndicator';
+import { ConversationHistoryRecovery } from './ConversationHistoryRecovery';
+import type { conversationHistoryRecoveryProps } from './conversationHistoryRecoveryProps';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
@@ -17,10 +19,12 @@ export function ConversationOverviewWorkspace({
   isEntryCurrent,
   photoPresentationAllowed,
   photoOwnerKey,
+  historyRecovery,
   routeKey,
 }: Omit<ComponentProps<typeof ConversationWorkspace>, 'isEntryCurrent'> & {
   isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   overviewContent?: ReactNode;
+  historyRecovery?: ReturnType<typeof conversationHistoryRecoveryProps>;
 }) {
   const { ref, measure, profileVisualLift } =
     useConversationWorkspaceBounds(routeKey);
@@ -58,10 +62,20 @@ export function ConversationOverviewWorkspace({
                 (isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent)?.() !== false
               }
             >
-              <ConversationRestoreIndicator
-                restoringHistory={session.restoring === true}
-                restoreFailed={session.restoreFailed === true}
-              />
+              {historyRecovery ? (
+                <>
+                  <ConversationRestoreIndicator {...historyRecovery} />
+                  <ConversationHistoryRecovery
+                    restoreFailed={
+                      ownsPresentation() && historyRecovery.restoreFailed
+                    }
+                    onRetryRestore={() => {
+                      // Retained tab callbacks may outlive the visible conversation.
+                      if (ownsPresentation()) historyRecovery.onRetryRestore();
+                    }}
+                  />
+                </>
+              ) : null}
               {children}
             </ConversationOverviewVisibility.Provider>
           </NavigationLeaveStateRegistrationProvider>

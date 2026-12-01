@@ -40,7 +40,8 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         try ReminderJourneyObservation.verifyDailyWheelOptions()
         let app = XCUIApplication()
         try ReminderJourneyObservation.configureDailyDiagnostic(app)
-        app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+        let retryFixture = environment["OROT_DAILY_REMINDER_HISTORY_RETRY"] == "YES"
+        app.launchArguments = DailyReminderHistoryRetryObservation.launchArguments(forRetry: retryFixture, cold: mode == "cold")
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         try ReminderJourneyObservation.prepareAppearance(app)
@@ -104,15 +105,17 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         notification.tap()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
-        // Reminder taps open the report task inside the AI conversation; its date is visible before explicit generation.
+        if retryFixture {
+            try DailyReminderHistoryRetryObservation.assertRetryTouch(app, testCase: self)
+            return
+        }
         let reportDate = UITestConditions.element(app, "daily-report-date")
         XCTAssertTrue(UITestConditions.exists(reportDate), app.debugDescription)
         let displayedIdentity = UITestConditions.text(reportDate)
         XCTAssertFalse(displayedIdentity.isEmpty, app.debugDescription)
         try assertConversationRoot(app)
         attach(app, name: "daily-reminder-preparation")
-        // A real foreground return must preserve the same displayed identity and canonical root.
-        // This is not a duplicate notification, a historical-day receipt, or a provider-call counter.
+        // A foreground return must preserve the displayed identity and canonical root.
         XCUIDevice.shared.press(.home)
         let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
@@ -238,13 +241,6 @@ final class DailyReminderDeliveryUITests: XCTestCase {
     }
 
     private func attach(_ app: XCUIApplication, name: String) {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
-        let hierarchy = XCTAttachment(string: app.debugDescription)
-        hierarchy.name = "\(name)-accessibility"
-        hierarchy.lifetime = .keepAlways
-        add(hierarchy)
+        DailyReminderHistoryRetryObservation.capture(app, name, testCase: self)
     }
 }

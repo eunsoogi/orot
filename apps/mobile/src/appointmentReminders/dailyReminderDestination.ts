@@ -1,4 +1,7 @@
-import type { DailyReminderEntry } from './dailyReminderDelivery';
+import type {
+  DailyReminderDeliveryResult,
+  DailyReminderEntry,
+} from './dailyReminderDelivery';
 import { DailyReportContextRequestSchema } from '@orot/domain';
 import type { DailyReportContextRequest } from '@orot/domain';
 
@@ -6,6 +9,7 @@ export interface SavedDailyReminderEntry {
   readonly entry: DailyReminderEntry;
   readonly active: boolean;
 }
+type DestinationResult = DailyReminderDeliveryResult | 'declined';
 
 /** Serialize durable intent, navigation and dismissal across duplicate delivery and restart. */
 export function createDailyReminderDestination(port: {
@@ -14,12 +18,7 @@ export function createDailyReminderDestination(port: {
   open: (
     entry: DailyReminderEntry,
     prepareFresh?: (offer: () => void) => void,
-  ) =>
-    | 'opened'
-    | 'busy'
-    | 'unavailable'
-    | 'declined'
-    | Promise<'opened' | 'busy' | 'unavailable' | 'declined'>;
+  ) => DestinationResult | Promise<DestinationResult>;
   canOpen?: (entry: DailyReminderEntry) => boolean;
   /** A retained conversation card replaces route-lifetime ownership of the intent. */
   consumeOnOpened?: boolean;
@@ -76,7 +75,12 @@ export function createDailyReminderDestination(port: {
           liveTap === entry.entryKey && port.consumeOnOpened
             ? await port.open(openedEntry, prepareFresh)
             : await port.open(openedEntry);
-        if (result !== 'busy' && liveTap === entry.entryKey) liveTap = null;
+        if (
+          result !== 'busy' &&
+          result !== 'deferred' &&
+          liveTap === entry.entryKey
+        )
+          liveTap = null;
         if (result === 'opened' && port.consumeOnOpened) {
           // At most once: a restart after consumption never synthesizes an offer.
           if (await consume(entry.entryKey)) publish?.();

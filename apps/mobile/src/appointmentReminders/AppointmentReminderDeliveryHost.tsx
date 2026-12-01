@@ -8,12 +8,12 @@ import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import { useAppointmentReminderRuntime } from './AppointmentReminderContext';
 import { createAppointmentReminderDelivery } from './reminderCoordinator';
 import { createReminderVisitOpener } from './reminderVisitOpener';
-import { registerDailyReminderConsumer } from './dailyReminderDelivery';
-import { createTrackedDailyReminderDelivery } from './trackedDailyReminderDelivery';
+import * as dailyDelivery from './dailyReminderDelivery';
 import { createDailyReminderDestination } from './dailyReminderDestination';
 import { createReminderNavigationDecisions } from './reminderNavigationDecisions';
 import { dailyReminderIntentStore } from './dailyReminderIntentStore';
 import { pruneClosedReminderRoutes } from './dailyReminderRouteCleanup';
+import { observeDailyReminderHistory } from './dailyReminderHistoryRecovery';
 import {
   createDailyReminderDrain,
   executeReminderWork,
@@ -91,10 +91,12 @@ export function AppointmentReminderDeliveryHost(
       }),
     });
     runtime.dailyReportSelection.selectReminder = destination.select;
-    const unregisterDaily = registerDailyReminderConsumer(destination.accept);
+    const unregisterDaily = dailyDelivery.registerDailyReminderConsumer(
+      destination.accept,
+    );
     const reconcile = () =>
       runtime.coordinator.reconcile().catch(() => undefined);
-    const deliverDaily = createTrackedDailyReminderDelivery({
+    const deliverDaily = dailyDelivery.createDailyReminderDelivery({
       consume: consumeDailyReminderTarget,
       acknowledge: acknowledgeDailyReminderTarget,
       alreadyHandled: destination.alreadyHandled,
@@ -117,7 +119,6 @@ export function AppointmentReminderDeliveryHost(
       }),
       onUnavailable: showReminderUnavailable,
     });
-    // Inbox storage is independent; only navigation decisions share a queue.
     let appointmentQueue = Promise.resolve();
     let conversationQueue = Promise.resolve();
     let conversationRestorePending = true;
@@ -171,6 +172,7 @@ export function AppointmentReminderDeliveryHost(
       onClosed: drainConversation,
     });
     const drainDaily = () => execute(dailyDrain).catch(() => undefined);
+    const stopHistory = observeDailyReminderHistory(sessions, drainDaily);
     const drain = () => {
       const previous = appointmentQueue;
       appointmentQueue = execute(async () => {
@@ -227,6 +229,7 @@ export function AppointmentReminderDeliveryHost(
         runtime.dailyReportSelection.selectReminder = null;
       unregisterDaily();
       unsubscribe();
+      stopHistory();
       subscription.remove();
       navigation();
     };

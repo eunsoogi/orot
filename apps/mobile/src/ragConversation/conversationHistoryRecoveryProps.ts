@@ -74,10 +74,14 @@ export function conversationHistoryRecoveryProps(
     historyLoadFailed: session.historyLoadFailed,
     onLoadOlderHistory: (signal?: AbortSignal) =>
       store.loadOlderHistory(session.id, signal),
-    restoreFailed:
+    restoreFailed: Boolean(
       !session.historyRetryPending &&
       (session.restoreFailed || session.modelSelectionFailed),
+    ),
     onRetryRestore: () => {
+      // A held control must not target the previous active history after a switch.
+      if (store.getSnapshot && store.getSnapshot().activeId !== session.id)
+        return;
       if (session.modelSelectionFailed)
         store.synchronizeModel(true).catch(() => {});
       else store.retryRestore(session.id);

@@ -75,6 +75,20 @@ delivery at the chosen minute; expiry of the intended observation is not a
 pass. After preserving evidence, the owner cleans up only its allocated
 Simulator and confirms its UDID is absent according to `TEST.md`.
 
+## Retry touch with a synthetic first-page failure
+
+The same warm and cold banner journey also accepts
+`TEST_RUNNER_OROT_DAILY_REMINDER_HISTORY_RETRY=YES` on the disposable Simulator
+test product. This launches the real App with a synthetic first-page failure
+in the fixture's protected conversation store. After the system banner tap,
+the test requires the existing Conversation root, a hittable Retry button,
+and a visible progress indicator after the native touch. The fixture holds
+the protected lease proof to make that state observable until termination.
+Cold mode arms the test product for one OS launch without XCTest arguments.
+The host SQLite test covers successful recovery, duplicate delivery and
+retirement of the saved owner. Physical-device and locked-device behavior
+still require observations on their respective surfaces.
+
 ## Model and transfer observation remains separate
 
 Neither prepared XCTest exposes a complete counter for model calls or

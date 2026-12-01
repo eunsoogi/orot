@@ -1,6 +1,7 @@
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { dailyReminderPromptRendezvous } from './dailyReminderPromptRendezvous';
 import { createDailyReminderConversationOwner } from './dailyReminderConversationOwner';
+import { DailyReminderHistoryPending } from './dailyReminderHistoryRecovery';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { ConversationSessions } from '../ragConversation/conversationSessions';
 import type { NavigationController } from '../navigation/navigationController';
@@ -57,7 +58,16 @@ export function createDailyReminderConversation(input: {
     const decision = await input.confirm(before.currentRoute.key);
     if (decision !== 'approved') return decision;
     if (!current()) return 'busy' as const;
-    const owner = await resolveOwner(entry);
+    let owner: number;
+    try {
+      owner = await resolveOwner(entry);
+    } catch (error) {
+      if (!(error instanceof DailyReminderHistoryPending)) throw error;
+      // Show the canonical history and its Retry action while keeping the tap
+      // in the inbox. No report action is admitted until that history is ready.
+      if (current()) input.openRoot(before.currentRoute.key);
+      return 'deferred' as const;
+    }
     if (!current()) return 'busy' as const;
     // The delivery zone is unknown; preserve the existing observed-zone basis and warning.
     const identity = createDailyReportIdentity(

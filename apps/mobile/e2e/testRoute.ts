@@ -24,6 +24,7 @@ export const capabilityScenarios = [
   'conversation-failure-visual',
   'summary-visual',
   'daily-report-visual',
+  'daily-reminder-history-retry',
   'local-e5',
   'local-query',
   'provider-selection',
@@ -60,7 +61,12 @@ export function selectTestRoute(settings: Record<string, unknown>): TestRoute {
     throw new Error('Unsupported test scenario');
   }
   const profile = settings.OROT_TEST_PROFILE;
-  if (profile === undefined || profile === 'core') return 'core';
+  if (profile === undefined || profile === 'core') {
+    // iOS can cold-launch from a notification without XCTest's original arguments.
+    return settings.OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING === 'YES'
+      ? 'daily-reminder-history-retry'
+      : 'core';
+  }
   if (
     profile === 'speech' ||
     profile === 'openai-provider' ||

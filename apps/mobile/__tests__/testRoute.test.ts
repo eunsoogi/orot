@@ -29,6 +29,25 @@ describe('iOS test entry routing', () => {
     );
   });
 
+  it('selects the armed Daily Reminder fixture after an OS cold launch', () => {
+    const armed = { OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING: 'YES' };
+    expect(selectTestRoute(armed)).toBe('daily-reminder-history-retry');
+    expect(selectTestRoute({ ...armed, OROT_TEST_HOST: 'YES' })).toBe(
+      'test-host',
+    );
+    expect(selectTestRoute({ ...armed, OROT_TEST_PROFILE: 'speech' })).toBe(
+      'speech',
+    );
+    expect(selectTestRoute({ ...armed, OROT_TEST_SCENARIO: 'backup' })).toBe(
+      'backup',
+    );
+    expect(
+      selectTestRoute({
+        OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING: 'NO',
+      }),
+    ).toBe('core');
+  });
+
   it('selects explicit capability scenarios while the integration host remains isolated', () => {
     expect(selectTestRoute({ OROT_TEST_SCENARIO: 'daily-report-visual' })).toBe(
       'daily-report-visual',

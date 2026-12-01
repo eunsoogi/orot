@@ -37,6 +37,7 @@ export function createDailyReminderDrain(input: {
             input.onBusy();
             return;
           }
+          if (result === 'deferred') return;
           restorePending = false;
         }
       })
