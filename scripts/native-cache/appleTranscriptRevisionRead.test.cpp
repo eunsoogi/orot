@@ -24,17 +24,18 @@ int main() {
     const auto execute = [&](const char *sql) {
         assert(sqlite3_exec(database, sql, nullptr, nullptr, nullptr) == SQLITE_OK);
     };
-    execute("CREATE TABLE source_records(id TEXT PRIMARY KEY, payload_json TEXT);"
-            "CREATE TABLE transcript_segments(id TEXT PRIMARY KEY, payload_json TEXT);"
-            "INSERT INTO source_records VALUES ('selected','{\"sourceKind\":\"audio_recording\"}');"
-            "INSERT INTO source_records VALUES ('elsewhere','{\"sourceKind\":\"audio_recording\"}');"
-            "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n<8) "
-            "INSERT INTO transcript_segments SELECT 'r1-'||n,json_object("
-            "'recordingSourceId','selected','transcriptId','synthetic-'||n,"
-            "'segmentOrdinal',n,'revision',1,'text','initial-'||n) FROM seq;"
-            "INSERT INTO transcript_segments VALUES ('adjacent',json_object("
-            "'recordingSourceId','elsewhere','transcriptId','synthetic-0',"
-            "'segmentOrdinal',0,'revision',5,'text','other recording'));");
+    execute(
+        "CREATE TABLE source_records(id TEXT PRIMARY KEY, payload_json TEXT);"
+        "CREATE TABLE transcript_segments(id TEXT PRIMARY KEY, payload_json TEXT);"
+        "INSERT INTO source_records VALUES ('selected','{\"sourceKind\":\"audio_recording\"}');"
+        "INSERT INTO source_records VALUES ('elsewhere','{\"sourceKind\":\"audio_recording\"}');"
+        "WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n<8) "
+        "INSERT INTO transcript_segments SELECT 'r1-'||n,json_object("
+        "'recordingSourceId','selected','transcriptId','synthetic-'||n,"
+        "'segmentOrdinal',n,'revision',1,'text','initial-'||n) FROM seq;"
+        "INSERT INTO transcript_segments VALUES ('adjacent',json_object("
+        "'recordingSourceId','elsewhere','transcriptId','synthetic-0',"
+        "'segmentOrdinal',0,'revision',5,'text','other recording'));");
     const auto snapshot = [&] {
         std::vector<std::string> rows;
         assert(sourceRows(database, "selected", [&](std::string_view row) {
@@ -45,8 +46,9 @@ int main() {
     };
     const auto original = snapshot();
     assert(original.size() == 10);
-    execute("UPDATE transcript_segments SET payload_json=json_set(payload_json,'$.text','different') "
-            "WHERE id='adjacent'");
+    execute(
+        "UPDATE transcript_segments SET payload_json=json_set(payload_json,'$.text','different') "
+        "WHERE id='adjacent'");
     assert(snapshot() == original);
     execute("INSERT INTO transcript_segments SELECT 'r2-0',json_set(payload_json,"
             "'$.revision',2,'$.text','corrected') FROM transcript_segments WHERE id='r1-0'");
@@ -65,6 +67,9 @@ int main() {
     assert(tail.size() == 1 && tail.front().find("initial-8") != std::string::npos);
     execute("CREATE TABLE source_deletion_tombstones(source_id TEXT);"
             "INSERT INTO source_deletion_tombstones VALUES ('selected')");
-    assert(!sourceRows(database, "selected", [](std::string_view) { assert(false); return true; }));
+    assert(!sourceRows(database, "selected", [](std::string_view) {
+        assert(false);
+        return true;
+    }));
     assert(sqlite3_close(database) == SQLITE_OK);
 }

@@ -1,11 +1,11 @@
 // Runs with real SQLCipher and a simulated Keychain. Seed handles close before
 // the tested startup begins.
 static void verifyMarkerless(const std::filesystem::path &root) {
-    for (const std::string scenario : {"eligible", "old-schema", "missing-settings", "wrong-key",
-                                      "replace-key", "replace-file", "revoke", "revoke-after-offer",
-                                      "in-flight", "closed-wal", "empty", "revoke-at-publication",
-                                      "late-journal", "late-wal", "wrong-key-late-journal",
-                                      "wrong-key-late-wal", "wrong-key-closed-wal"}) {
+    for (const std::string scenario :
+         {"eligible", "old-schema", "missing-settings", "wrong-key", "replace-key", "replace-file",
+          "revoke", "revoke-after-offer", "in-flight", "closed-wal", "empty",
+          "revoke-at-publication", "late-journal", "late-wal", "wrong-key-late-journal",
+          "wrong-key-late-wal", "wrong-key-closed-wal"}) {
         const auto folder = root / scenario;
         assert(std::filesystem::create_directory(folder));
         auto runtime = facebook::jsc::makeJSCRuntime();
@@ -89,14 +89,16 @@ static void verifyMarkerless(const std::filesystem::path &root) {
             assert([originalBytes isEqualToData:[NSData dataWithContentsOfFile:@(path.c_str())]]);
             if (lateJournal || lateWal) {
                 const auto &sidecar = lateJournal ? journal : wal;
-                assert(std::filesystem::file_size(sidecar) == 1 && std::ifstream(sidecar).get() == 1);
+                assert(std::filesystem::file_size(sidecar) == 1 &&
+                       std::ifstream(sidecar).get() == 1);
             }
         } else {
             assert(runtime->global().getProperty(*runtime, "startup").isObject());
             if (scenario == "closed-wal" || scenario == "empty") {
                 // Exercise the original handle after the protected preflight.
                 // Ordinary startup owns SQLite's WAL discovery and setup.
-                evaluate(*runtime, "startup.raw.executeSync('SELECT count(*) FROM sqlite_schema');");
+                evaluate(*runtime,
+                         "startup.raw.executeSync('SELECT count(*) FROM sqlite_schema');");
             }
             if (scenario == "replace-key")
                 fixtureKey = 'b';
@@ -116,12 +118,16 @@ static void verifyMarkerless(const std::filesystem::path &root) {
                                  scenario == "revoke-at-publication";
             assert(!revokeAtPublication);
             const bool eligible = scenario == "eligible" || scenario == "in-flight";
-            assert(runtime->global().getProperty(*runtime, "finishedMarkerless").getBool() == !refused);
+            assert(runtime->global().getProperty(*runtime, "finishedMarkerless").getBool() ==
+                   !refused);
             assert(static_cast<bool>(holder->canonicalOwner()) == eligible);
             if (eligible) {
                 const auto owner = holder->canonicalOwner();
                 OrotSetCanonicalStartupProtected(false);
-                assert(!owner->withProtectedReadFence([](sqlite3 *) { assert(false); return true; }));
+                assert(!owner->withProtectedReadFence([](sqlite3 *) {
+                    assert(false);
+                    return true;
+                }));
                 OrotSetCanonicalStartupProtected(true);
                 assert(owner->withProtectedReadFence([](sqlite3 *) { return true; }));
                 assert(!owner->withProtectedReadFence([](sqlite3 *) {

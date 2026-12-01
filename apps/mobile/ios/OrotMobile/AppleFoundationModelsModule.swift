@@ -78,7 +78,7 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
                 guard let self, isActive(slot) else { return }
                 do {
                     let result = try await AppleFoundationModelsSession.generate(payload, requestId: requestId, admission: admission)
-                    if let admission, !(await MainActor.run(body: { admission(false) })) {
+                    if let admission, await !(MainActor.run(body: { admission(false) })) {
                         throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected page retired.", nil)
                     }
                     if finish(slot) {

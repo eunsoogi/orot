@@ -38,8 +38,8 @@ enum AppleTranscriptPageProjection {
         return prompt.utf8.elementsEqual(expected.utf8)
     }
 
-    // JSON.stringify supplies both field order and string escaping to the
-    // stock prompt. Comparing UTF-8 avoids Unicode normalization equality.
+    /// JSON.stringify supplies both field order and string escaping to the
+    /// stock prompt. Comparing UTF-8 avoids Unicode normalization equality.
     private static func quote(_ value: String) -> String {
         var encoded = "\""
         for scalar in value.unicodeScalars {

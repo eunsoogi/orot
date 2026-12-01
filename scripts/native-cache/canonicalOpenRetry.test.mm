@@ -21,15 +21,6 @@ extern void
 OrotInstallCanonicalDatabaseFactory(jsi::Runtime &,
                                     const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &);
 
-namespace {
-struct FailedOpen {
-    jsi::Runtime *runtime = nullptr;
-    sqlite3 *partialHandle = nullptr;
-    bool physicallyClosed = false;
-} failure;
-int markerlessOpenCount = 0;
-} // namespace
-
 // The runner wraps only the installed bridge translation unit. SQLite still
 // performs both calls, including allocating the error handle for CANTOPEN.
 extern "C" int OrotObserveOpen(const char *path, sqlite3 **handle, int flags, const char *vfs) {
@@ -40,7 +31,8 @@ extern "C" int OrotObserveOpen(const char *path, sqlite3 **handle, int flags, co
     if ([fixtureMarker isEqualToString:@"pending"])
         assert(protectedFiles.contains(path) && "SQLite opened before pending file protection");
     const int status = sqlite3_open_v2(path, handle, flags, vfs);
-    if (status == SQLITE_OK) maybeInsertLateSidecar(path);
+    if (status == SQLITE_OK)
+        maybeInsertLateSidecar(path);
     if (failure.runtime) {
         assert(status == SQLITE_CANTOPEN);
         assert((flags & SQLITE_OPEN_CREATE) == 0);
@@ -230,7 +222,10 @@ int main(int argc, char **argv) {
         assert(observation && runtimeNotices == 0);
         holder->retire();
         assert(runtimeNotices == 1 && !ready->isOpen());
-        assert(!ready->withProtectedReadFence([](sqlite3 *) { assert(false); return true; }));
+        assert(!ready->withProtectedReadFence([](sqlite3 *) {
+            assert(false);
+            return true;
+        }));
         evaluate(*runtime, "startup.raw.close();");
         assert(runtimeNotices == 1);
         executor->drain(*runtime);

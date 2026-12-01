@@ -48,8 +48,9 @@ export function beginAppleTranscriptRevision(
             subscribeRetired(callback) {
               const subscription = emitter.addListener(
                 'AppleTranscriptRetired',
-                operation => {
-                  if (typeof operation === 'string') callback(operation);
+                retiredOperation => {
+                  if (typeof retiredOperation === 'string')
+                    callback(retiredOperation);
                 },
               );
               return () => subscription.remove();

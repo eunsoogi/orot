@@ -70,7 +70,8 @@ struct Pending {
                 const bool readable = disposition == orot::startup::ProbeDisposition::guarded &&
                                       catalog != orot::startup::Catalog::unreadable;
                 eligible = eligible && readable && !orot::startup::hasSidecars(files->path);
-                return (readable || disposition == orot::startup::ProbeDisposition::authenticatedWal) &&
+                return (readable ||
+                        disposition == orot::startup::ProbeDisposition::authenticatedWal) &&
                        ended && original(database);
             });
         if (!ownership)
@@ -100,8 +101,8 @@ struct Pending {
         // protection callback. Only the final epoch check and install serialize.
         std::lock_guard lock(publicationMutex);
         return protectedNow() && holder->publishCanonicalOwner(
-            std::make_shared<const opsqlite::CanonicalLocalOwnership>(
-                ownership.requiringProtectionForUse(useProtectedData)));
+                                     std::make_shared<const opsqlite::CanonicalLocalOwnership>(
+                                         ownership.requiringProtectionForUse(useProtectedData)));
     }
 
     bool completeMarkerless(const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &holder,
@@ -117,8 +118,8 @@ struct Pending {
                        orot::startup::regularFile(files->path) == files->identity &&
                        orot::startup::isOriginalMainFile(database);
             if (!original(database) || orot::startup::hasSidecars(files->path) ||
-                !orot::verifyCommittedSetup(database) || !orot::startup::hasCurrentSettings(database) ||
-                !original(database))
+                !orot::verifyCommittedSetup(database) ||
+                !orot::startup::hasCurrentSettings(database) || !original(database))
                 return false;
             // Serialize only the epoch check and install. SQLite and Keychain
             // work stay outside the lock used by the protection callback.

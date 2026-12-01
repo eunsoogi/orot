@@ -8,7 +8,9 @@ NS_ASSUME_NONNULL_BEGIN
 void OrotSetAppleTranscriptProtected(BOOL available);
 
 @interface OrotAppleTranscriptPages : RCTEventEmitter
-+ (BOOL)validateModelReceipt:(NSDictionary *)receipt page:(NSInteger)page consume:(BOOL)consume
++ (BOOL)validateModelReceipt:(NSDictionary *)receipt
+                        page:(NSInteger)page
+                     consume:(BOOL)consume
               moduleRegistry:(id)registry
                   projection:(BOOL(NS_NOESCAPE ^)(NSArray<NSData *> *, NSString *))projection
     NS_SWIFT_NAME(validateModelReceipt(_:page:consume:moduleRegistry:projection:));

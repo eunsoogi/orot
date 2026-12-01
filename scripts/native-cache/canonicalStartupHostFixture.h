@@ -6,10 +6,20 @@
 #include <cassert>
 #include <fstream>
 #include <set>
+#include <sqlite3.h>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+namespace {
+struct FailedOpen {
+    facebook::jsi::Runtime *runtime = nullptr;
+    sqlite3 *partialHandle = nullptr;
+    bool physicallyClosed = false;
+} failure;
+int markerlessOpenCount = 0;
+} // namespace
 
 static NSString *fixtureMarker = @"ready";
 static char fixtureKey = 'a';
@@ -41,10 +51,11 @@ extern "C" OSStatus OrotSyntheticCopyMatching(CFDictionaryRef query, CFTypeRef *
                           [service isEqualToString:@"com.orot.mobile.database-initialization.v1"]);
     if (!readsKey && !fixtureMarker)
         return errSecItemNotFound;
-    NSString *value = readsKey ? [@"" stringByPaddingToLength:64
-                                                    withString:[NSString stringWithFormat:@"%c", fixtureKey]
-                                               startingAtIndex:0]
-                               : fixtureMarker;
+    NSString *value =
+        readsKey ? [@"" stringByPaddingToLength:64
+                                     withString:[NSString stringWithFormat:@"%c", fixtureKey]
+                                startingAtIndex:0]
+                 : fixtureMarker;
     *out = CFBridgingRetain(@{
         (__bridge id)kSecAttrAccount : account,
         (__bridge id)kSecAttrService : service,
@@ -106,7 +117,8 @@ static void prepareSchema(facebook::jsi::Runtime &runtime) {
 
 namespace {
 void evaluate(facebook::jsi::Runtime &runtime, const char *code) {
-    runtime.evaluateJavaScript(std::make_shared<facebook::jsi::StringBuffer>(code), "canonical-open-retry");
+    runtime.evaluateJavaScript(std::make_shared<facebook::jsi::StringBuffer>(code),
+                               "canonical-open-retry");
 }
 
 struct Executor : facebook::react::CallInvoker {

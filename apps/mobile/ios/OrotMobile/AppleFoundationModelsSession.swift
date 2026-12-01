@@ -75,7 +75,8 @@ import Foundation
         #endif
 
         static func generate(_ payload: NSDictionary, requestId: String,
-                             admission: (@MainActor (Bool) -> Bool)? = nil) async throws -> [String: Any] {
+                             admission: (@MainActor (Bool) -> Bool)? = nil) async throws -> [String: Any]
+        {
             guard let request = payload as? [String: Any], let prompt = request["prompt"] as? String,
                   let instructions = request["instructions"] as? String
             else { throw appleFoundationModelsFailure("INVALID_REQUEST", "Prompt and instructions are required.", nil) }
@@ -147,7 +148,8 @@ import Foundation
         /// at the SDK invocation and validate again after its suspension.
         @MainActor
         private static func respondProtected(_ admission: @MainActor (Bool) -> Bool,
-                                             respond: @MainActor () async throws -> String) async throws -> String {
+                                             respond: @MainActor () async throws -> String) async throws -> String
+        {
             guard !Task.isCancelled, admission(true) else {
                 throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected page retired.", nil)
             }
