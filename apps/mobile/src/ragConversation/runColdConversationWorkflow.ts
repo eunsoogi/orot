@@ -14,7 +14,7 @@ import {
   createLangGraphCheckpointStorage,
   type SqlDatabase,
 } from '@orot/storage';
-import type { JsonObject } from '@orot/model-runtime';
+import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { conversationWorkflowEvidenceCache } from '../aiFeatures/integration/conversationWorkflowEvidenceCache';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationColdResumeDescriptor } from '../storage/conversationColdResumeDescriptor';
@@ -40,6 +40,7 @@ export async function runColdConversationWorkflow<T>(input: {
   capture(batches: readonly EvidenceBatch[]): Promise<JsonObject>;
   onSteeringReady?: import('./conversationObserver').RagConversationObserver['onSteeringReady'];
   onClaim?(): void;
+  onAdmittedContext?(context: JsonValue | undefined): void;
 }) {
   const { database, descriptor: d, options } = input;
   const signal = input.invocation.signal ?? new AbortController().signal;
@@ -101,6 +102,9 @@ export async function runColdConversationWorkflow<T>(input: {
   try {
     await input.validateSelection(signal);
     if (signal.aborted) throw new Error('Cold workflow cancelled.');
+    // The normalized in-memory context is safe to tag only after this
+    // original request's exclusive claim and fresh selection validation.
+    input.onAdmittedContext?.(cache.context);
     input.onClaim?.();
     if (operationJournal.steering)
       input.onSteeringReady?.(operationJournal.steering);
