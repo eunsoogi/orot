@@ -103,12 +103,7 @@ export function createConversationDirectPhotoRetention(
           ),
         });
       },
-      async commit(
-        text: string,
-        admitted: () => boolean,
-        keepCaption = false,
-        images?: readonly string[],
-      ) {
+      async commit(text: string, admitted: () => boolean, keepCaption = false) {
         const ownsReply = () => current() && ownsPending() && admitted();
         if (consumed || !ownsReply()) return false;
         consumed = true;
@@ -127,10 +122,6 @@ export function createConversationDirectPhotoRetention(
           },
           ownsReply,
         );
-        if (images && ownsReply())
-          await options
-            .storeDirectPhoto?.(lease, id, images, ownsReply)
-            .catch(() => {});
         if (!ownsReply()) return false;
         const session = live.find(sessionId)!;
         // Replace the status in place and append the answer in one store update.
@@ -152,6 +143,16 @@ export function createConversationDirectPhotoRetention(
           ],
         });
         return true;
+      },
+      async storeCommittedPhoto(
+        images: readonly string[],
+        admitted: () => boolean,
+      ) {
+        // Reply settlement completes first. A retired lease can discard the
+        // optional file without undoing the committed text or restoring its draft.
+        const ownsStoredReply = () => current() && admitted();
+        if (ownsStoredReply())
+          await options.storeDirectPhoto?.(lease, id, images, ownsStoredReply);
       },
     };
   };
