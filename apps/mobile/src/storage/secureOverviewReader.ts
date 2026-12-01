@@ -1,3 +1,7 @@
+import {
+  isOverviewKeychainTemporarilyLocked,
+  type ObserveOverviewProtectionRefusal,
+} from './overviewKeychainReadiness';
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
 import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
@@ -39,7 +43,7 @@ export function createSecureOverviewReader(
     signal: AbortSignal,
     publish: OverviewProjectionPublication<T>,
     protectedChart = false,
-    onInitialProtectionDenied?: () => void,
+    onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
@@ -56,19 +60,27 @@ export function createSecureOverviewReader(
     const owner = currentWriter();
     if (!owner || !isSQLCipher())
       return protectedChart ? protectedOverviewUnavailable() : 'unavailable';
+    const ownerIsCurrent = () => currentWriter() === owner;
     let encryptionKey: string | null;
     try {
       encryptionKey = await readExistingKey();
-    } catch {
+    } catch (error) {
+      if (
+        protectedChart &&
+        !signal.aborted &&
+        ownerIsCurrent() &&
+        AppState.currentState === 'active' &&
+        isOverviewKeychainTemporarilyLocked(error)
+      )
+        onInitialProtectionDenied?.(ownerIsCurrent);
       return 'discarded';
     }
-    if (!encryptionKey || owner !== currentWriter() || signal.aborted)
+    if (!encryptionKey || !ownerIsCurrent() || signal.aborted)
       return 'discarded';
-    const key = encryptionKey;
     return readSecureOverviewProjection({
       owner,
-      ownerIsCurrent: () => currentWriter() === owner,
-      open: () => openProtectedOverviewReader(name, key),
+      ownerIsCurrent,
+      open: () => openProtectedOverviewReader(name, encryptionKey),
       project,
       signal,
       publish,
@@ -81,7 +93,7 @@ export function createSecureOverviewReader(
     now: Date,
     signal: AbortSignal,
     publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
-    onInitialProtectionDenied?: () => void,
+    onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
   ) =>
     run(

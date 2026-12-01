@@ -1,3 +1,4 @@
+import type { ObserveOverviewProtectionRefusal } from './overviewKeychainReadiness';
 import {
   bindOverviewReadContinuity,
   type OverviewProjectionPublication,
@@ -34,7 +35,7 @@ export async function readSecureOverviewProjection<T>(input: {
   signal: AbortSignal;
   publish: OverviewProjectionPublication<T>;
   protectedChart: boolean;
-  onInitialProtectionDenied?: (() => void) | undefined;
+  onInitialProtectionDenied?: ObserveOverviewProtectionRefusal | undefined;
   reborrow?: OpenOverviewReborrow | undefined;
 }): Promise<OverviewReadOutcome> {
   const protection = createNativeProtectedDataWitness();
@@ -93,7 +94,8 @@ export async function readSecureOverviewProjection<T>(input: {
     if (!current()) return 'discarded';
     const availability = await protection.readAvailability();
     if (!current()) return 'discarded';
-    if (availability === false) input.onInitialProtectionDenied?.();
+    if (availability === false)
+      input.onInitialProtectionDenied?.(input.ownerIsCurrent);
     if (availability !== true) return 'discarded';
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
