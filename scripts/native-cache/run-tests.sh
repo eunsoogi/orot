@@ -11,7 +11,10 @@ case "${1:-}" in
     fi
     focused=true
     ;;
-  *) printf '%s\n' 'Usage: run-tests.sh [--canonical-open-retry]' >&2; exit 2 ;;
+  *)
+    printf '%s\n' 'Usage: run-tests.sh [--canonical-open-retry]' >&2
+    exit 2
+    ;;
 esac
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
