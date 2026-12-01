@@ -1,7 +1,6 @@
 import { openAppCanonicalDatabase, type DB } from '@op-engineering/op-sqlite';
 import {
   type DatabaseFileState,
-  type SecureKeyStore,
   ExistingDatabaseFileMissingError,
   initializeOpenedEncryptedStorage,
   PartialDatabaseFileSetError,
@@ -52,27 +51,12 @@ export async function finishCanonicalLocalStartup(
   pending: PendingCanonicalLocalStartup,
   database: DB,
   repositoryCurrent: () => boolean,
-  marker: Required<
-    Pick<
-      SecureKeyStore,
-      'getDatabaseInitializationState' | 'setDatabaseInitializationState'
-    >
-  >,
 ) {
   const current = () => pending.isCurrent();
+  // The native owner commits the ready marker only after it verifies this schema and file set.
   const records = await initializeOpenedEncryptedStorage(
     database,
-    async () => {
-      // Commit the device's interrupted first-run marker after migrations, never before them.
-      if ((await marker.getDatabaseInitializationState()) !== 'pending') return;
-      if (!current())
-        throw new Error('The native canonical database owner retired.');
-      await marker.setDatabaseInitializationState('ready');
-      if ((await marker.getDatabaseInitializationState()) !== 'ready')
-        throw new Error(
-          'The database initialization state could not be verified.',
-        );
-    },
+    async () => {},
     current,
   );
   const repository = await completeCanonicalLocalStorageSetup(

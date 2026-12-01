@@ -2,11 +2,13 @@
 #import <Security/Security.h>
 
 #include "CanonicalDatabaseFactory.h"
+#include "canonicalStartupHostFixture.h"
 #include "JSCRuntime.h"
 #include "OPSqlite.hpp"
 #include "OrotCanonicalLocalOpen.hpp"
 #include <cassert>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <sqlite3.h>
 #include <utility>
@@ -18,27 +20,6 @@ namespace react = facebook::react;
 extern void
 OrotInstallCanonicalDatabaseFactory(jsi::Runtime &,
                                     const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &);
-
-static NSString *fixtureMarker = @"ready";
-
-extern "C" OSStatus OrotSyntheticCopyMatching(CFDictionaryRef query, CFTypeRef *out) {
-    NSDictionary *request = (__bridge NSDictionary *)query;
-    NSString *account = request[(__bridge id)kSecAttrAccount];
-    NSString *service = request[(__bridge id)kSecAttrService];
-    const bool readsKey = [account isEqualToString:@"database"];
-    assert(readsKey ? [service isEqualToString:@"com.orot.mobile.database-encryption-key.v1"]
-                    : [account isEqualToString:@"state"] &&
-                          [service isEqualToString:@"com.orot.mobile.database-initialization.v1"]);
-    NSString *value = readsKey ? [@"" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0]
-                               : fixtureMarker;
-    *out = CFBridgingRetain(@{
-        (__bridge id)kSecAttrAccount : account,
-        (__bridge id)kSecAttrService : service,
-        (__bridge id)kSecAttrAccessible : (__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-        (__bridge id)kSecValueData : [value dataUsingEncoding:NSUTF8StringEncoding],
-    });
-    return errSecSuccess;
-}
 
 namespace {
 void evaluate(jsi::Runtime &runtime, const char *code) {
@@ -74,6 +55,8 @@ struct FailedOpen {
 // The runner wraps only the installed bridge translation unit. SQLite still
 // performs both calls, including allocating the error handle for CANTOPEN.
 extern "C" int OrotObserveOpen(const char *path, sqlite3 **handle, int flags, const char *vfs) {
+    if ([fixtureMarker isEqualToString:@"pending"])
+        assert(protectedFiles.contains(path) && "SQLite opened before pending file protection");
     const int status = sqlite3_open_v2(path, handle, flags, vfs);
     if (failure.runtime) {
         assert(status == SQLITE_CANTOPEN);
@@ -108,21 +91,6 @@ extern "C" int OrotObserveClose(sqlite3 *handle) {
 }
 
 namespace {
-void prepareSchema(jsi::Runtime &runtime) {
-    evaluate(runtime, R"JS(
-          startup.raw._selectOwnedTransactions();
-          startup.raw.executeSync('CREATE TABLE source_records(id INTEGER)');
-          startup.raw.executeSync('CREATE TABLE transcript_segments(id INTEGER)');
-          startup.raw.executeSync('CREATE TABLE visit_question_periods(id INTEGER)');
-          startup.raw.executeSync('CREATE TABLE symptom_summary_runs(id INTEGER)');
-          startup.raw.executeSync('CREATE INDEX visit_question_period_scope ON visit_question_periods(id)');
-          startup.raw.executeSync('CREATE INDEX symptom_summary_order ON symptom_summary_runs(id)');
-          startup.raw.executeSync('CREATE INDEX transcript_segments_local_query_idx ON transcript_segments(id)');
-          startup.raw.executeSync('CREATE TRIGGER evidence_spans_require_source_insert AFTER INSERT ON source_records BEGIN SELECT 1; END');
-          startup.raw.executeSync('PRAGMA user_version = 20');
-        )JS");
-}
-
 // Begin with neither a database file nor a ready marker. A startup interrupted
 // before SQLite opens must leave the folder empty and allow the same owner to retry.
 void verifyFirstInstall(const std::filesystem::path &folder) {
@@ -148,14 +116,51 @@ void verifyFirstInstall(const std::filesystem::path &folder) {
     assert(runtime->global().getProperty(*runtime, "startup").isNull());
     assert(runtime->global().getProperty(*runtime, "failure").isString());
     OrotSetCanonicalStartupProtected(true);
-    evaluate(*runtime, "failure = null; create();");
+    // Stand in for a process exit immediately after reserving the main file.
+    std::ofstream{path};
+    const auto original = folder / "interrupted-main";
+    std::filesystem::create_hard_link(path, original);
+    const auto sidecar = path.string() + "-journal";
+    std::ofstream{sidecar};
+    refusedProtectionPath = sidecar;
+    evaluate(*runtime, R"JS(
+      const resume = () => __orotOpenReadyDatabase().then(
+        offer => startup = offer, error => failure = error);
+      failure = null;
+      resume();
+    )JS");
+    executor->drain(*runtime);
+    assert(runtime->global().getProperty(*runtime, "failure").isString());
+    assert(runtime->global().getProperty(*runtime, "startup").isNull());
+    assert(!holder->canonicalOwner() && markerUpdates == 0);
+    assert(std::filesystem::equivalent(path, original));
+    refusedProtectionPath.clear();
+    evaluate(*runtime, "failure = null; resume();");
     executor->drain(*runtime);
     assert(runtime->global().getProperty(*runtime, "failure").isNull());
     assert(runtime->global().getProperty(*runtime, "startup").isObject());
     assert(std::filesystem::is_regular_file(path) && !holder->canonicalOwner());
+    assert(protectedFiles.contains(sidecar));
     prepareSchema(*runtime);
-    fixtureMarker = @"ready";
-    evaluate(*runtime, "var published = startup.publish();");
+    failMarkerUpdate = true;
+    evaluate(*runtime, R"JS(
+      var firstPublication = startup.publish();
+      var earlyRelease = startup.releaseAfterClose();
+      startup.raw.close();
+      var released = startup.releaseAfterClose();
+    )JS");
+    assert(!runtime->global().getProperty(*runtime, "firstPublication").getBool());
+    assert(!runtime->global().getProperty(*runtime, "earlyRelease").getBool());
+    assert(runtime->global().getProperty(*runtime, "released").getBool());
+    assert(!holder->canonicalOwner() && [fixtureMarker isEqualToString:@"pending"]);
+    assert(markerUpdates == 1 && std::filesystem::equivalent(path, original));
+    failMarkerUpdate = false;
+    evaluate(*runtime, "failure = null; startup = null; resume();");
+    executor->drain(*runtime);
+    assert(runtime->global().getProperty(*runtime, "failure").isNull());
+    evaluate(*runtime,
+             "startup.raw._selectOwnedTransactions(); var published = startup.publish();");
+    assert(markerUpdates == 2 && [fixtureMarker isEqualToString:@"ready"]);
     assert(runtime->global().getProperty(*runtime, "published").getBool());
     const auto canonical = holder->canonicalOwner();
     assert(canonical && canonical->isOpen());
@@ -236,8 +241,8 @@ int main(int argc, char **argv) {
     @autoreleasepool {
         verifyFirstInstall(std::filesystem::path(argv[1]) / "first-install");
     }
-    std::cout << "PASS: fresh startup rejects lock and publishes the first database on the "
-                 "original runtime\n";
+    std::cout << "PASS: pending protection and marker write failures preserve the original file "
+                 "and retry on the same JSC owner\n";
     std::cout << "PASS: SQLCipher error handle closed before reservation release; original "
                  "database reopened and published on the same JSC owner\n";
 }

@@ -86,11 +86,12 @@ if [[ "$focused" == false ]]; then
 fi
 if [[ "$platform" == Darwin ]]; then
   # Link the application factory with the pinned driver's real JSI bridge.
-  # Only Keychain reads and observation of the two SQLite calls are replaced.
+  # Simulate Keychain and iOS file protection while observing the real SQLite calls.
   app="$root/apps/mobile/ios/OrotMobile"
   canonical_includes=(-I "$codec" "${includes[@]}" -I "$app" -I "$react/ReactCommon/jsc")
   cipher_flags=(-DOP_SQLITE_USE_SQLCIPHER -DSQLITE_HAS_CODEC)
   "${CXX:-c++}" -std=c++20 -fobjc-arc -DSecItemCopyMatching=OrotSyntheticCopyMatching \
+    -DSecItemUpdate=OrotSyntheticUpdate -DOROT_STARTUP_TEST_FILE_PROTECTION \
     "${canonical_includes[@]}" -c "$app/CanonicalDatabaseFactory.mm" -o "$work/canonical-factory.o"
   "${CXX:-c++}" -std=c++20 "${canonical_includes[@]}" "${cipher_flags[@]}" \
     -Dsqlite3_open_v2=OrotObserveOpen -Dsqlite3_close_v2=OrotObserveClose \

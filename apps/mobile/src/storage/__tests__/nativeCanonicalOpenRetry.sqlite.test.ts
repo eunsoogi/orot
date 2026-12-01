@@ -93,18 +93,12 @@ test('first install publishes the original native connection after real SQLite s
   });
   writeKeychain.mockImplementation(
     async (username, password, { service } = {}) => {
-      if (password === 'ready') {
-        const state = await sql.database.execute(
-          "SELECT name FROM sqlite_master WHERE type='table' AND name='source_records'",
-        );
-        expect(state.rows).toEqual([{ name: 'source_records' }]);
-      }
       keychain.set(service ?? '', { username, password });
       return { service: service ?? '', storage: STORAGE_TYPE.AES_GCM_NO_AUTH };
     },
   );
   const marker = 'com.orot.mobile.database-initialization.v1';
-  const publish = jest.fn(() => keychain.get(marker)?.password === 'ready');
+  const publish = jest.fn(() => keychain.get(marker)?.password === 'pending');
   openNative.mockImplementation(async mode => {
     expect(mode).toBe('first-install');
     expect(keychain.get(marker)?.password).toBe('pending');
@@ -126,6 +120,10 @@ test('first install publishes the original native connection after real SQLite s
     expect(random).toHaveBeenCalledTimes(1);
     expect(openNative).toHaveBeenCalledTimes(1);
     expect(publish).toHaveBeenCalledTimes(1);
+    expect(writeKeychain.mock.calls.map(([, value]) => value)).toEqual([
+      'pending',
+      '15'.repeat(32),
+    ]);
     expect(open).not.toHaveBeenCalled();
     expect(closeOwnedPhysical).not.toHaveBeenCalled();
   } finally {

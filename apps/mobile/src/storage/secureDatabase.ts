@@ -62,7 +62,6 @@ export function openLocalStorage(): Promise<RecordRepository> {
           pending,
           owner,
           () => database === owner,
-          keyStore,
         );
         database = owner;
         return records;

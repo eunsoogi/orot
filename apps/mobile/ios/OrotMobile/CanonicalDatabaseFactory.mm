@@ -33,9 +33,40 @@ struct StartupCredential {
     std::string bytes;
 };
 
+struct StartupBinding {
+    orot::startup::Marker marker;
+    orot::startup::KeyFingerprint key;
+
+    bool isCurrent() const {
+        if (!orot::startup::sameMarker(marker, orot::startup::readMarker()))
+            return false;
+        StartupCredential currentKey(orot::startup::readKey().value_or(std::string{}));
+        return !currentKey.bytes.empty() && orot::startup::fingerprint(currentKey.bytes) == key;
+    }
+};
+
+struct PendingFiles {
+    std::string path;
+    orot::startup::FileIdentity identity;
+};
+
 struct Pending {
     opsqlite::PendingCanonicalLocalTransfer transfer;
     opsqlite::ProtectionCheck protectedNow;
+    StartupBinding binding;
+    std::optional<PendingFiles> files;
+
+    bool verify(sqlite3 *database) const {
+        if (!protectedNow() || !binding.isCurrent() || !orot::verifyCommittedSetup(database))
+            return false;
+        if (!files)
+            return true;
+        // Check newly created SQLite sidecars too before transitioning the exact marker.
+        return orot::startup::regularFile(files->path) == files->identity &&
+               orot::startup::protectPendingFiles(files->path) == files->identity &&
+               protectedNow() && binding.isCurrent() &&
+               orot::startup::updatePendingMarker(binding.marker);
+    }
 };
 
 struct CanonicalStartupAttempt {};
@@ -83,10 +114,8 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
         runtime, "publish",
         noArgumentMethod(runtime, "publish", [pending, holder](jsi::Runtime &rt) {
             auto verified = pending->transfer.publication->finishVerifiedOnExecutor(
-                rt, pending->transfer.facade, [](sqlite3 *database) {
-                    return orot::startup::readMarker() == orot::startup::Marker::ready &&
-                           orot::verifyCommittedSetup(database);
-                });
+                rt, pending->transfer.facade,
+                [pending](sqlite3 *database) { return pending->verify(database); });
             if (!verified)
                 return jsi::Value(false);
             return jsi::Value(holder->publishCanonicalOwner(
@@ -132,7 +161,8 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                         return jsi::Value::null();
                     }
                     const auto marker = orot::startup::readMarker();
-                    if (firstInstall && marker != orot::startup::Marker::pending)
+                    if (firstInstall &&
+                        (!marker || marker->state != orot::startup::MarkerState::pending))
                         throw std::runtime_error("Canonical first-run marker unavailable");
                     auto key = marker ? orot::startup::readKey() : std::nullopt;
                     if (!key) {
@@ -146,12 +176,13 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                     auto attempt = std::make_shared<const CanonicalStartupAttempt>();
                     owner->attempt = attempt;
                     const RetireCanonicalAttempt retire{owner, attempt, holder};
+                    const StartupBinding binding{*marker, orot::startup::fingerprint(*key)};
                     auto credential = std::make_shared<StartupCredential>(std::move(*key));
                     auto protection = [epoch] { return protectionEpoch.load() == epoch; };
                     auto promise = rt.global().getPropertyAsFunction(rt, "Promise");
                     auto start = jsi::Function::createFromHostFunction(
                         rt, jsi::PropNameID::forAscii(rt, "open"), 2,
-                        [holder, credential, protection, retire,
+                        [holder, credential, protection, retire, binding,
                          firstInstall](jsi::Runtime &current, const jsi::Value &,
                                        const jsi::Value *args, size_t count) -> jsi::Value {
                             if (count != 2)
@@ -162,36 +193,37 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                             auto reject = std::make_shared<jsi::Function>(
                                 args[1].getObject(current).getFunction(current));
                             if (!holder->requestCanonicalTransfer([credential, protection, resolve,
-                                                                   reject, retire,
+                                                                   reject, retire, binding,
                                                                    firstInstall](auto &opening) {
                                     auto &rt = opening.runtime();
                                     try {
-                                        if (firstInstall) {
-                                            try {
-                                                if (!protection() ||
-                                                    orot::startup::readMarker() !=
-                                                        orot::startup::Marker::pending)
-                                                    throw std::runtime_error(
-                                                        "Canonical first-run owner retired");
-                                                StartupCredential currentKey(
-                                                    orot::startup::readKey().value_or(
-                                                        std::string{}));
-                                                if (!protection() ||
-                                                    currentKey.bytes != credential->bytes)
-                                                    throw std::runtime_error(
-                                                        "Canonical first-run key changed");
-                                                orot::startup::reserveFreshFile(opening.folder());
-                                            } catch (...) {
-                                                // No SQLite handle has been opened by this attempt.
-                                                retire();
-                                                throw;
+                                        std::optional<PendingFiles> files;
+                                        try {
+                                            if (!protection() || !binding.isCurrent())
+                                                throw std::runtime_error(
+                                                    "Canonical startup owner retired");
+                                            if (binding.marker.state ==
+                                                orot::startup::MarkerState::pending) {
+                                                auto path =
+                                                    orot::startup::databasePath(opening.folder());
+                                                if (firstInstall)
+                                                    orot::startup::reserveFreshFile(path);
+                                                const auto identity =
+                                                    orot::startup::protectPendingFiles(path);
+                                                files.emplace(
+                                                    PendingFiles{std::move(path), identity});
                                             }
+                                        } catch (...) {
+                                            // No SQLite handle has been opened by this attempt.
+                                            retire();
+                                            throw;
                                         }
                                         auto transfer = opsqlite::beginCanonicalLocalOnExecutor(
                                             opening, credential->bytes, protection, retire);
                                         credential->clear();
                                         auto pending = std::make_shared<Pending>(
-                                            Pending{std::move(transfer), protection});
+                                            Pending{std::move(transfer), protection, binding,
+                                                    std::move(files)});
                                         resolve->call(rt, offer(rt, pending, retire));
                                     } catch (...) {
                                         credential->clear();
