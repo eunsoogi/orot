@@ -11,7 +11,10 @@ import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 import type { conversationDirectPhotoPorts } from './conversationDirectPhotoPorts';
 import type { ConversationSessions } from './conversationSessionTypes';
 import { conversationExecutionNative } from './conversationExecutionNative';
-import { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+import {
+  openAcceptedPhotoExecution,
+  recheckSinglePhotoTransfer,
+} from './openAcceptedPhotoExecution';
 import {
   ownDirectPhotoCommitEcho,
   type DirectPhotoComposerState,
@@ -150,19 +153,13 @@ export async function performDirectPhotoSend(input: {
               if (!controller.signal.aborted) controller.abort();
             },
           });
-        // If it acquired a lease, require an exact fresh native proof before transfer.
-        if (images.length === 1 && adapter?.bridgeAvailable) {
-          const safe = lease
-            ? await lease.recheck()
-            : await adapter.protectedDataAvailable().catch(() => false);
-          if (
-            safe !== true ||
-            AppState.currentState !== 'active' ||
-            (adapter.currentPhase && adapter.currentPhase() !== 'active')
-          ) {
-            controller.abort();
-            return false;
-          }
+        if (
+          images.length === 1 &&
+          adapter?.bridgeAvailable &&
+          !(await recheckSinglePhotoTransfer(adapter, lease))
+        ) {
+          controller.abort();
+          return false;
         }
         return ownsPrompt() && requestOwner() && (!lease || lease.current());
       },
@@ -218,8 +215,6 @@ export async function performDirectPhotoSend(input: {
       setState(
         saved ? {} : { message: t('ragConversation.photo.imageReplyNotSaved') },
       );
-      // A deleted or replaced reply can no longer release the native echo,
-      // even though ordinary caption settlement already succeeded.
       if (saved)
         await terminal.publish(result.acknowledge, admitted, () =>
           retain.confirmCommitted(admitted),
