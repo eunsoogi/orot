@@ -48,15 +48,15 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let day = UITestConditions.element(app, "calendar-day-2035-06-02")
         expectValue(day, equals: "2035년 6월 2일, 합성 외래 방문, 합성 후속 방문, 합성 세 번째 일정, 일정 1개 더 있음")
         capture(app, "calendar-seven-column-grid")
-        recordClinicHitTest(app, in: window)
-        tap(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
-        let candidate = UITestConditions.element(app, "calendar-candidate-calendar-synthetic-clinic")
+        try tapClinicEvent(app, in: window)
+        let candidate = app.buttons["calendar-candidate-calendar-synthetic-clinic"]
         XCTAssertTrue(candidate.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(UITestConditions.element(app, "calendar-candidate-calendar-synthetic-unrelated").exists)
         XCTAssertTrue(candidate.isHittable, app.debugDescription)
         XCTAssertGreaterThanOrEqual(candidate.frame.width, 44, app.debugDescription)
         XCTAssertGreaterThanOrEqual(candidate.frame.height, 44, app.debugDescription)
-        tap(app, "calendar-candidate-calendar-synthetic-clinic")
+        // The detail action belongs to the modal. The background calendar cannot reveal it.
+        candidate.tap()
         let selectedBar = UITestConditions.element(app, "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
         XCTAssertTrue(selectedBar.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(selectedBar.isSelected, app.debugDescription)
@@ -116,22 +116,40 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func recordClinicHitTest(_ app: XCUIApplication, in window: XCUIElement) {
-        // Record the stationary row before reveal can move a visible but non-hittable button offscreen.
-        let clinic = window.buttons["schedule-event-bar-2035-06-02-calendar-synthetic-clinic"]
-        let viewport = UITestConditions.element(app, "calendar-screen")
-        let dates = (2 ... 8).map { day in
-            let date = window.buttons["calendar-day-2035-06-0\(day)"]
-            return "\(day): \(date.exists ? String(describing: date.frame) : "missing")"
+    private func tapClinicEvent(_ app: XCUIApplication, in window: XCUIElement) throws {
+        let buttons = window.buttons.matching(identifier: "schedule-event-bar-2035-06-02-calendar-synthetic-clinic")
+        XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertEqual(buttons.count, 1, app.debugDescription)
+        let clinic = buttons.firstMatch
+        let scroll = UITestConditions.element(app, "calendar-screen")
+        let weekdays = UITestConditions.element(app, "schedule-pinned-weekdays")
+        XCTAssertTrue(weekdays.exists, app.debugDescription)
+        let frame = clinic.frame
+        let weekdaysFrame = weekdays.frame
+        let viewport = FormUITestConditions.unobstructedScrollFrame(
+            scroll.frame.intersection(window.frame), target: frame, in: app, excluding: clinic.identifier,
+        )
+        let dateKeys = (27 ... 31).map { "2035-05-\($0)" } + ["2035-06-01", "2035-06-02"]
+        let dates = dateKeys.map { key in
+            let date = window.buttons["calendar-day-\(key)"]
+            return "\(key): \(date.exists ? String(describing: date.frame) : "missing")"
         }
+        let hittable = clinic.isHittable
         let attachment = XCTAttachment(string: """
-        viewport=\(viewport.frame)
-        clinic=\(clinic.exists ? String(describing: clinic.frame) : "missing"), hittable=\(clinic.isHittable)
-        June 2–8: \(dates.joined(separator: ", "))
+        viewport=\(viewport)
+        pinned weekdays=\(weekdaysFrame)
+        clinic=\(frame), hittable=\(hittable)
+        clinic week: \(dates.joined(separator: ", "))
         """)
         attachment.name = "calendar-clinic-before-reveal"
         attachment.lifetime = .keepAlways
         add(attachment)
+        // Scroll only when position can explain the missed hit. Preserve the stationary failure otherwise.
+        if !viewport.contains(frame) || frame.minY < weekdaysFrame.maxY {
+            _ = try XCTUnwrap(FormUITestConditions.reveal(clinic, in: app, scroll: scroll))
+        }
+        XCTAssertTrue(clinic.isHittable, app.debugDescription)
+        clinic.tap()
     }
 
     @MainActor
