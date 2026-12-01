@@ -1,6 +1,7 @@
 import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import { createSecureOverviewReader } from './secureOverviewReader';
+import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
 import {
   guardedNativeDatabase,
   aliasProtectedReadEpoch,
@@ -162,7 +163,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
 export const readIsolatedOverview = createSecureOverviewReader(
   openLocalStorage,
   () => database,
-  keyStore.getSecret,
+  async () => validOverviewDatabaseKey(await keyStore.getSecret()),
   DATABASE_NAME,
 );
 /** Gives the agent-memory adapter access to the existing encrypted connection without exposing close/delete. */

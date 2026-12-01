@@ -1,3 +1,4 @@
+import { createStartupOverviewProtection } from './startupOverviewProtection';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
@@ -23,7 +24,6 @@ import {
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const discardedReadRetryDelays = [100, 300] as const;
-/** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
   const focusedRoute = useIsFocused();
   const focused = useContext(ConversationOverviewVisibility) && focusedRoute;
@@ -54,7 +54,7 @@ export function useOverviewMetrics() {
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const loadGeneration = useRef(0);
   const reads = useRef(0);
-  const startupProtection = useRef({ generation: -1, woke: false });
+  const startupProtection = useRef(createStartupOverviewProtection());
   const workoutRefreshPending = useRef(false);
   const workoutFocus = useRef(false);
   const deferredRead = useRef<number | undefined>(undefined);
@@ -89,7 +89,7 @@ export function useOverviewMetrics() {
     publishWorkout,
     reportUnavailable,
     setProtectedDataLocked,
-    startupProtection,
+    startupProtection: startupProtection.current,
   });
   useEffect(
     () =>
@@ -142,7 +142,7 @@ export function useOverviewMetrics() {
     });
     const publish = (snapshot: Parameters<typeof publishChart>[0]) => {
       if (!current()) return;
-      startupProtection.current = { generation: -1, woke: false };
+      startupProtection.current.clear();
       publishChart(snapshot, selectionReadGeneration);
       const selected = snapshot.selection.includes('heartRate');
       heartRead.acceptOrdinary(selected);
@@ -161,10 +161,10 @@ export function useOverviewMetrics() {
           heartRead.now,
           controller.signal,
           publish,
-          () => {
-            if (current() && !hasSnapshot.current)
-              startupProtection.current.generation = currentLoadGeneration;
-          },
+          startupProtection.current.observe(
+            currentLoadGeneration,
+            () => current() && !hasSnapshot.current,
+          ),
         );
         if (result === 'published' || controller.signal.aborted)
           return await finish();

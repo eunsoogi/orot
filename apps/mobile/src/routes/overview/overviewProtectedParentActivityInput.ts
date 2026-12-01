@@ -1,9 +1,10 @@
+import type { StartupOverviewProtection } from './startupOverviewProtection';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 
 export type OverviewProtectedParentActivityInput = {
   focused: boolean;
   protectedDataLocked: boolean;
-  startupProtection: { current: { generation: number; woke: boolean } };
+  startupProtection: StartupOverviewProtection;
   loadGeneration: { current: number };
   activeRead: { current: AbortController | undefined };
   heartReceipt: { current: OverviewHeartWorkoutSnapshot | undefined };

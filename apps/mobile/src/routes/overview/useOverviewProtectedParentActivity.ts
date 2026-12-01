@@ -206,16 +206,13 @@ export function useOverviewProtectedParentActivity(
             } else if (sawLock) {
               sawLock = false;
               retry();
-            } else if (focused && foreground()) {
-              const pending = startupProtection.current;
-              if (
-                !pending.woke &&
-                pending.generation === loadGeneration.current
-              ) {
-                // Unlock is only a wake. The replacement rechecks protection and ownership.
-                pending.woke = true;
-                retry();
-              }
+            } else if (
+              focused &&
+              foreground() &&
+              startupProtection.takeWake(loadGeneration.current)
+            ) {
+              // The replacement must independently recheck key and protection.
+              retry();
             }
             setProtectedDataLocked(!event.available);
           }

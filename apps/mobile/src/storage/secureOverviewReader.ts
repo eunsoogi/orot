@@ -8,6 +8,10 @@ import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
 import {
+  isOverviewKeychainTemporarilyLocked,
+  type ObserveOverviewProtectionRefusal,
+} from './overviewKeychainReadiness';
+import {
   readSelectedOverviewProjection,
   readOverviewPreferenceProof,
   type SelectedOverviewSnapshot,
@@ -28,15 +32,9 @@ import {
   readIndependentOverviewSnapshot,
   type OverviewReadOutcome,
 } from '../routes/overview/independentOverviewSnapshot';
-
 function protectedOverviewUnavailable(): never {
-  // "unavailable" is the caller's opt-in to the compatibility writer fallback.
-  // Native iOS protection failures must not use that unprotected path.
   throw new Error('Protected Overview read unavailable.');
 }
-
-/** The key-capable secure opener calls this narrow chart reader only after
- * existing writer initialization. No source/agent repository is exposed. */
 async function readSecureOverviewProjection<T>(input: {
   owner: DB;
   ownerIsCurrent: () => boolean;
@@ -45,7 +43,7 @@ async function readSecureOverviewProjection<T>(input: {
   signal: AbortSignal;
   publish: (value: T) => void;
   protectedChart: boolean;
-  onInitialProtectionDenied?: (() => void) | undefined;
+  onInitialProtectionDenied?: ObserveOverviewProtectionRefusal | undefined;
 }): Promise<OverviewReadOutcome> {
   const protection = createNativeProtectedDataWitness();
   const unavailable = () =>
@@ -70,14 +68,13 @@ async function readSecureOverviewProjection<T>(input: {
     if (!current()) return 'discarded';
     const availability = await protection.readAvailability();
     if (!current()) return 'discarded';
-    if (availability === false) input.onInitialProtectionDenied?.();
+    if (availability === false)
+      input.onInitialProtectionDenied?.(input.ownerIsCurrent);
     if (availability !== true) return 'discarded';
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
       if (!input.protectedChart) return unavailable();
-      // Startup writers can outlast the chart transition. This mounted read
-      // waits for the same writer receipt until its foreground lease ends; a
-      // detached or unconfirmed writer remains a terminal refusal.
+      // Wait for the exact startup writer receipt, never an unconfirmed writer.
       const settlement = await awaitIndependentReadSettlementResult(
         input.owner,
         undefined,
@@ -85,8 +82,6 @@ async function readSecureOverviewProjection<T>(input: {
       );
       if (!current()) return 'discarded';
       if (settlement !== 'settled') return protectedOverviewUnavailable();
-      // Check after settlement on the same owner, before the independently keyed
-      // reader can open. Any next writer invalidates the newly borrowed epoch.
       epoch = acquireIndependentReadEpoch(input.owner);
       if (!epoch || !(await confirm()) || !current()) return 'discarded';
     }
@@ -108,7 +103,6 @@ async function readSecureOverviewProjection<T>(input: {
     unsubscribe?.();
   }
 }
-
 /** Use the same noncreating credential, database name and iOS path as the
  * writer. The projection caller can neither change the open flags nor keep
  * the independently keyed handle. */
@@ -123,12 +117,10 @@ export function createSecureOverviewReader(
     signal: AbortSignal,
     publish: (value: T) => void,
     protectedChart = false,
-    onInitialProtectionDenied?: () => void,
+    onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
-    // Do not spend the chart's recovery attempts before this process has an
-    // actual foreground phase. The independent native witness still gates SQL.
     if (
       protectedChart &&
       AppState.currentState !== 'active' &&
@@ -139,19 +131,27 @@ export function createSecureOverviewReader(
     const owner = currentWriter();
     if (!owner || !isSQLCipher())
       return protectedChart ? protectedOverviewUnavailable() : 'unavailable';
+    const ownerIsCurrent = () => currentWriter() === owner;
     let encryptionKey: string | null;
     try {
       encryptionKey = await readExistingKey();
-    } catch {
+    } catch (error) {
+      if (
+        protectedChart &&
+        !signal.aborted &&
+        ownerIsCurrent() &&
+        AppState.currentState === 'active' &&
+        isOverviewKeychainTemporarilyLocked(error)
+      )
+        onInitialProtectionDenied?.(ownerIsCurrent);
       return 'discarded';
     }
-    if (!encryptionKey || owner !== currentWriter() || signal.aborted)
+    if (!encryptionKey || !ownerIsCurrent() || signal.aborted)
       return 'discarded';
-    const key = encryptionKey;
     return readSecureOverviewProjection({
       owner,
-      ownerIsCurrent: () => currentWriter() === owner,
-      open: () => openProtectedOverviewReader(name, key),
+      ownerIsCurrent,
+      open: () => openProtectedOverviewReader(name, encryptionKey),
       project,
       signal,
       publish,
@@ -163,7 +163,7 @@ export function createSecureOverviewReader(
     now: Date,
     signal: AbortSignal,
     publish: (value: SelectedOverviewSnapshot) => void,
-    onInitialProtectionDenied?: () => void,
+    onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
   ) =>
     run(
       tx => readSelectedOverviewProjection(tx, now),
