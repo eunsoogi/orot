@@ -1,5 +1,6 @@
 import {
   startupCanonicalReportPresentation as presentation,
+  startupSummaryFallbackPresentation,
   useRetireReportActionOnUnmount,
 } from './startupCanonicalReportPresentation';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -16,7 +17,6 @@ import {
 } from '../../ragConversation/selectConversationChoice';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
-import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import {
   OverviewHealthSummaryResult,
   type SummaryState,
@@ -234,20 +234,13 @@ export function useOverviewHealthSummaryArtifactState({
         resolve={services.resolveArchivedCitation}
       />,
     );
-  const status =
-    busy ||
-    state.status === 'saved' ||
-    session?.restoring ||
-    (state.status === 'source-changed' && (state.key !== key || !current()))
-      ? 'loading'
-      : state.status;
-  return presentation(
-    status !== 'loading' && Boolean(lease) && current(),
-    <OverviewArtifactWidget
-      intent="health-summary"
-      onCreate={create}
-      disabled={disabled}
-      state={{ status }}
-    />,
+  return startupSummaryFallbackPresentation(
+    state,
+    Boolean(busy || session?.restoring),
+    key,
+    current,
+    Boolean(lease),
+    create,
+    disabled,
   );
 }

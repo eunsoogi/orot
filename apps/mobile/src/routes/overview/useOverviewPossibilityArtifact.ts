@@ -1,3 +1,4 @@
+import { possibilityHandoffKey } from './startupCanonicalReportPresentation';
 import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
 import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
@@ -69,12 +70,7 @@ export function useOverviewPossibilityArtifact({
     latest?.committedOverviewPossibilityCreatedAt;
   const [display, setDisplay] = useState<Display>({ state: 'loading' });
   const settledLease = useRef<string | undefined>(undefined);
-  const displayKey = JSON.stringify([
-    sessionId,
-    leaseId,
-    leaseVersion,
-    modelAdmission,
-  ]);
+  const displayKey = possibilityHandoffKey(session, lease);
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
   const { denied, unlockVersion } = useColdPossibilityUnlock(
     admitted,
