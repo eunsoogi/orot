@@ -56,7 +56,11 @@ export function usePhotoRootNavigation<Name extends string>(
   useLayoutEffect(() => {
     const active = () => {
       const { currentRoute, isTransitioning } = controller.getSnapshot();
-      return currentRoute.name === 'root' && !isTransitioning;
+      if (currentRoute.name === 'root' && !isTransitioning)
+        return currentRoute.key;
+      // History has an independent attachment and may be covered by another stack entry.
+      if (currentRoute.name === 'conversation-history') return currentRoute.key;
+      return undefined;
     };
     let current = active();
     return controller.subscribe(() => {

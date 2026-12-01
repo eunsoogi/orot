@@ -9,6 +9,7 @@ import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
 import {
   ConversationPhotoNativeMount,
   type PhotoMountedSession,
+  useConversationPhotoForeground,
 } from './ConversationPhotoNativeMount';
 import { capturePhotoRouteGeneration } from './conversationPhotoRouteGeneration';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
@@ -31,17 +32,20 @@ export function ConversationOverviewWorkspace({
   const { ref, measure, profileVisualLift } =
     useConversationWorkspaceBounds(routeKey);
   const store = useConversationSessions();
+  const foreground = useConversationPhotoForeground();
   const [mount, setMount] = useState<PhotoMountedSession>();
   const durableSession = store.savedReportLease(session.id) ?? undefined;
-  const primaryRoute = Boolean(routeKey && isEntryCurrent?.() === true);
+  const ownsPresentation = () =>
+    (photoPresentationAllowed?.() ?? true) && (isEntryCurrent?.() ?? true);
+  const primaryRoute = Boolean(
+    foreground && routeKey && isEntryCurrent?.() === true && ownsPresentation(),
+  );
   const coldMount =
     primaryRoute &&
     mount !== undefined &&
     mount.id === durableSession?.id &&
     mount.version === durableSession.version &&
     mount.generation === capturePhotoRouteGeneration();
-  const ownsPresentation = () =>
-    (photoPresentationAllowed?.() ?? true) && (isEntryCurrent?.() ?? true);
   return (
     <View
       ref={ref}

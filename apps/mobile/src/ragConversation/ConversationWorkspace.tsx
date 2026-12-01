@@ -38,6 +38,7 @@ type Props = {
   composer?: ReactNode;
   photoPresentationAllowed?: () => boolean;
   photoOwnerKey?: object;
+  nativeColdRoute?: boolean;
   routeKey?: string;
 };
 
@@ -100,6 +101,7 @@ export function ConversationWorkspace(props: Props) {
                   <DirectPhotoPresentationScope
                     sessionId={props.session.id}
                     ownerKey={props.photoOwnerKey}
+                    nativeColdRoute={props.nativeColdRoute}
                     routeCurrent={() =>
                       (props.photoPresentationAllowed?.() ?? true) &&
                       (props.isEntryCurrent?.() ?? true)

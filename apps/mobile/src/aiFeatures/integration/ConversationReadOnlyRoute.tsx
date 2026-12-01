@@ -3,6 +3,12 @@ import { useColorScheme, View } from 'react-native';
 import { QuestionCard } from '../../nextVisitQuestions/QuestionCard';
 import { VisitQuestionTemplate } from '../../nextVisitQuestions/VisitQuestionTemplate';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
+import {
+  ConversationPhotoNativeMount,
+  type PhotoMountedSession,
+  useConversationPhotoForeground,
+} from '../../ragConversation/ConversationPhotoNativeMount';
+import { capturePhotoRouteGeneration } from '../../ragConversation/conversationPhotoRouteGeneration';
 import { ConversationHistory } from '../../ragConversation/ConversationHistory';
 import { ConversationQuickChoices } from '../../ragConversation/ConversationQuickChoices';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
@@ -48,10 +54,28 @@ export function ConversationReadOnlyRoute({
   const { setContentHeight, composerLayout } = useConversationScreenLayout();
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   const [linkErrorOwner, setLinkErrorOwner] = useState<number>();
+  const foreground = useConversationPhotoForeground();
+  const [photoMount, setPhotoMount] = useState<PhotoMountedSession>();
   // The Overview root owns model selection. History observes its existing
   // attached transcript without resolving an account/catalog on navigation.
   const ownsCurrentSession = () =>
     isEntryCurrent?.() !== false && store.getSnapshot().activeId === session.id;
+  // History owns a fresh native attachment only while it is the visible saved-session route.
+  const durableSession = store.savedReportLease(session.id) ?? undefined;
+  const ownsPhotoRoute = () =>
+    Boolean(
+      navigationRouteKey &&
+      ownsCurrentSession() &&
+      isEntryCurrent?.() === true &&
+      ownsConversationPresentation?.() === true,
+    );
+  const mountPhotoRoute =
+    foreground && ownsPhotoRoute() && durableSession !== undefined;
+  const nativeColdRoute =
+    mountPhotoRoute &&
+    photoMount?.id === durableSession.id &&
+    photoMount.version === durableSession.version &&
+    photoMount.generation === capturePhotoRouteGeneration();
   const sources = {
     ...createConversationScreenSources(
       store,
@@ -83,6 +107,12 @@ export function ConversationReadOnlyRoute({
           testID="conversation-content-viewport"
           onLayout={event => setContentHeight(event.nativeEvent.layout.height)}
         >
+          {mountPhotoRoute ? (
+            <ConversationPhotoNativeMount
+              durableSession={durableSession}
+              onDurableMount={setPhotoMount}
+            />
+          ) : null}
           <ConversationWorkspace
             session={session}
             sourceActions={sources}
@@ -90,6 +120,7 @@ export function ConversationReadOnlyRoute({
             routeKey={navigationRouteKey}
             photoPresentationAllowed={ownsConversationPresentation}
             photoOwnerKey={store.directPhotoDrafts}
+            nativeColdRoute={nativeColdRoute}
           >
             <ConversationHistory
               {...recovery}

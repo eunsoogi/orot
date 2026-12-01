@@ -31,6 +31,10 @@ function subscribeForeground(change: () => void) {
   return () => subscription.remove();
 }
 
+export function useConversationPhotoForeground() {
+  return useSyncExternalStore(subscribeForeground, foreground);
+}
+
 /** Native attachment is a separate positive check. This view carries no media,
  * makes no photo library or storage calls, and issues no receipt to JavaScript. */
 export function ConversationPhotoNativeMount({
@@ -40,7 +44,7 @@ export function ConversationPhotoNativeMount({
   readonly durableSession?: DurableSession;
   readonly onDurableMount?: (session: PhotoMountedSession) => void;
 } = {}) {
-  const active = useSyncExternalStore(subscribeForeground, foreground);
+  const active = useConversationPhotoForeground();
   const logicalGeneration = active ? capturePhotoRouteGeneration() : undefined;
   return NativeMount && logicalGeneration ? (
     <NativeMount
