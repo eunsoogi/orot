@@ -1,17 +1,62 @@
 import { useEffect, useState } from 'react';
-import { AppRegistry, NativeModules, Text } from 'react-native';
+import {
+  AppRegistry,
+  NativeModules,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import App from '../App';
 import { name as appName } from '../app.json';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import { providerSelectionStore } from '../src/providers/selection/keychainSelectionStore';
 import { inheritConversationReadOperation } from '../src/aiFeatures/integration/conversationReadOperation';
 import { openAiFeatureLocalData } from '../src/aiFeatures/integration/localData';
+import { todayIdentity } from '../src/aiFeatures/integration/dailyReportTodayIdentity';
+import { defaultReminderAppointmentLoader } from '../src/appointmentReminders/appointmentReminderDefaultLoader';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 
-/** The disposable Simulator keeps production notification ingress, Keychain and
- * navigation. Fail only the owned first-page read and hold Retry's proof so
- * XCTest can observe a real touch reaching the progress state. */
-async function prepare(): Promise<AiFeatureServiceDependencies> {
+const initialCounts = {
+  historyReads: 0,
+  historyFailures: 0,
+  sends: 0,
+  matchingSends: 0,
+  visitLoads: 0,
+  visitSettled: 0,
+};
+
+/** Give the normal Overview loader an exact synthetic appointment on both launches. */
+async function prepareVisit() {
+  const repository = await defaultReminderAppointmentLoader();
+  const clinicLabel = 'Synthetic reminder visit';
+  const existing = (await repository.list()).find(
+    value =>
+      value.clinicLabel === clinicLabel &&
+      Date.parse(value.effectiveAt) > Date.now(),
+  );
+  const visit =
+    existing ??
+    (await repository.create({
+      clinicLabel,
+      effectiveAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    }));
+  return {
+    id: visit.id,
+    loadAppointments: async () => ({
+      ...repository,
+      list: async () =>
+        (await repository.list()).filter(row => row.id === visit.id),
+    }),
+  };
+}
+
+/** Preserve the real notification, selection and protected History boundaries. */
+async function prepare(
+  failHistory: boolean,
+  count: (key: keyof typeof initialCounts) => void,
+  publishRelease: (release?: () => void) => void,
+) {
   const mock = NativeModules.OrotAppleModelMock;
   if (!mock)
     throw new Error('Reminder retry requires a Simulator test product.');
@@ -19,6 +64,7 @@ async function prepare(): Promise<AiFeatureServiceDependencies> {
   const option = createAppleSelectionOption('available');
   const model = { providerId: option.provider.id, modelId: option.modelId };
   await providerSelectionStore.save(model);
+  const visit = await prepareVisit();
   const data = await openAiFeatureLocalData();
   const storage = await data.openConversationArtifactStorage?.();
   if (!storage) throw new Error('Protected fixture storage is unavailable.');
@@ -28,6 +74,11 @@ async function prepare(): Promise<AiFeatureServiceDependencies> {
     '2023-11-15T12:00:00.000Z',
     new AbortController().signal,
   );
+  let blocked = failHistory;
+  let firstPageRejected = false;
+  let proofHeld = false;
+  const owned = (id?: string, version?: number) =>
+    id === owner.id && version === owner.version;
   const scoped = {
     ...data,
     openConversationArtifactStorage: async () => ({
@@ -35,38 +86,117 @@ async function prepare(): Promise<AiFeatureServiceDependencies> {
       async readSessionPresentationMany(
         ...args: Parameters<typeof storage.readSessionPresentationMany>
       ) {
-        if (args[0] === owner.id && args[1] === owner.version)
+        if (owned(args[0], args[1]) && blocked) {
+          firstPageRejected = true;
+          count('historyFailures');
           throw new Error('Synthetic protected first-page rejection.');
-        return storage.readSessionPresentationMany(...args);
+        }
+        const page = await storage.readSessionPresentationMany(...args);
+        if (owned(args[0], args[1])) count('historyReads');
+        return page;
       },
       async validateWarmLease(
         ...args: Parameters<typeof storage.validateWarmLease>
       ) {
         const [, lease, signal] = args;
-        if (lease.id !== owner.id || lease.version !== owner.version)
-          return storage.validateWarmLease(...args);
-        if (signal.aborted) return false;
-        return new Promise<boolean>(resolve => {
-          signal.addEventListener('abort', () => resolve(false), {
-            once: true,
+        if (owned(lease.id, lease.version) && blocked && firstPageRejected) {
+          if (signal.aborted || proofHeld) return false;
+          proofHeld = true;
+          // Release only when XCTest has observed the real Retry progress.
+          // Cancellation settles this waiter without removing the fault.
+          await new Promise<void>(resolve => {
+            const finish = () => {
+              signal.removeEventListener('abort', finish);
+              proofHeld = false;
+              publishRelease();
+              resolve();
+            };
+            signal.addEventListener('abort', finish, { once: true });
+            publishRelease(() => {
+              blocked = false;
+              finish();
+            });
           });
-        });
+          if (signal.aborted) return false;
+        }
+        return storage.validateWarmLease(...args);
       },
     }),
   };
   inheritConversationReadOperation(data, scoped);
-  return { loadLocalData: async () => scoped };
+  const dependencies: AiFeatureServiceDependencies = {
+    loadLocalData: async () => scoped,
+    conversationFixture: services => ({
+      async sendRagMessage(_question, _history, signal, observer, context) {
+        count('sends');
+        if (
+          !signal?.aborted &&
+          context?.intent === 'daily-report' &&
+          context.directDailyReportRequest !== true &&
+          context.reportRequest !== undefined &&
+          context.reportRequest.key === todayIdentity()?.key &&
+          observer?.inputOrigin === 'shortcut' &&
+          owned(
+            observer.retentionSession?.id,
+            observer.retentionSession?.version,
+          )
+        )
+          count('matchingSends');
+        // End the turn at the sender boundary, before any model or generator.
+        return { status: 'no_evidence' };
+      },
+      async loadSavedVisitQuestions(appointmentId) {
+        if (appointmentId !== visit.id)
+          return services.loadSavedVisitQuestions(appointmentId);
+        count('visitLoads');
+        try {
+          return await services.loadSavedVisitQuestions(appointmentId);
+        } finally {
+          count('visitSettled');
+        }
+      },
+    }),
+  };
+  return { dependencies, loadAppointments: visit.loadAppointments };
 }
 
-function DailyReminderHistoryRetryApp() {
-  const [dependencies, setDependencies] =
-    useState<AiFeatureServiceDependencies>();
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  controls: { position: 'absolute', top: 56, right: 12 },
+  observation: { fontSize: 10 },
+  release: {
+    backgroundColor: 'white',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+});
+
+function DailyReminderHistoryFixture({
+  failHistory,
+}: {
+  failHistory: boolean;
+}) {
+  const [fixture, setFixture] = useState<Awaited<ReturnType<typeof prepare>>>();
   const [failed, setFailed] = useState(false);
+  const [counts, setCounts] = useState(initialCounts);
+  const [release, setRelease] = useState<() => void>();
   useEffect(() => {
     let active = true;
-    prepare().then(
+    prepare(
+      failHistory,
+      key => {
+        if (active)
+          setCounts(current => ({
+            ...current,
+            [key]: Math.min(current[key] + 1, 9),
+          }));
+      },
+      next => {
+        if (active) setRelease(() => next);
+      },
+    ).then(
       value => {
-        if (active) setDependencies(value);
+        if (active) setFixture(value);
       },
       () => {
         if (active) setFailed(true);
@@ -75,13 +205,45 @@ function DailyReminderHistoryRetryApp() {
     return () => {
       active = false;
     };
-  }, []);
-  if (dependencies) return <App aiFeatureServiceDependencies={dependencies} />;
+  }, [failHistory]);
+  if (!fixture)
+    return (
+      <Text testID="daily-reminder-history-fixture">
+        {failed ? 'failed' : 'preparing'}
+      </Text>
+    );
   return (
-    <Text testID="daily-reminder-history-fixture">
-      {failed ? 'failed' : 'preparing'}
-    </Text>
+    <View style={styles.root}>
+      <App
+        aiFeatureServiceDependencies={fixture.dependencies}
+        loadAppointments={fixture.loadAppointments}
+      />
+      <View pointerEvents="box-none" style={styles.controls}>
+        <Text
+          testID="daily-reminder-history-observation"
+          pointerEvents="none"
+          accessibilityLabel={JSON.stringify(counts)}
+          style={styles.observation}
+        >
+          History fixture
+        </Text>
+        {release ? (
+          <Pressable
+            accessibilityRole="button"
+            testID="daily-reminder-history-release"
+            style={styles.release}
+            onPress={release}
+          >
+            <Text>Release History</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
-AppRegistry.registerComponent(appName, () => DailyReminderHistoryRetryApp);
+export function registerDailyReminderHistoryFixture(failHistory: boolean) {
+  AppRegistry.registerComponent(appName, () => () => (
+    <DailyReminderHistoryFixture failHistory={failHistory} />
+  ));
+}

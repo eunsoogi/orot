@@ -75,19 +75,30 @@ delivery at the chosen minute; expiry of the intended observation is not a
 pass. After preserving evidence, the owner cleans up only its allocated
 Simulator and confirms its UDID is absent according to `TEST.md`.
 
-## Retry touch with a synthetic first-page failure
+## Sender and Visit Questions observations with synthetic History
 
-The same warm and cold banner journey also accepts
-`TEST_RUNNER_OROT_DAILY_REMINDER_HISTORY_RETRY=YES` on the disposable Simulator
-test product. This launches the real App with a synthetic first-page failure
-in the fixture's protected conversation store. After the system banner tap,
-the test requires the existing Conversation root, a hittable Retry button,
-and a visible progress indicator after the native touch. The fixture holds
-the protected lease proof to make that state observable until termination.
-Cold mode arms the test product for one OS launch without XCTest arguments.
-The host SQLite test covers successful recovery, duplicate delivery and
-retirement of the saved owner. Physical-device and locked-device behavior
-still require observations on their respective surfaces.
+Use the same explicit selector and one disposable installation. Run cold and
+warm separately for each of the two fixture flags, with a new result bundle
+for each combination.
+
+- `TEST_RUNNER_OROT_DAILY_REMINDER_HISTORY_READY=YES` uses the normal protected
+  History read. It requires a successful read, zero injected failures, no
+  Retry action after entry, and exactly one Daily Report sender call.
+- `TEST_RUNNER_OROT_DAILY_REMINDER_HISTORY_RETRY=YES` injects an owned first-page
+  failure. It requires a real, hittable Retry button, visible progress after
+  touching it, and zero sends while the proof is held. The test releases the
+  held proof through a fixture control, then requires a successful protected
+  read and exactly one Daily Report sender call.
+
+Both modes check that the sender receives today's reminder request for the
+original durable Conversation and that the canonical root remains selected.
+The synthetic sender returns before any model or report generator runs. Record
+the independently counted start and settlement of the real saved Visit
+Questions loader for the synthetic appointment. Those counts neither establish
+report dispatch nor reproduce the device's repeated card rendering.
+Cold mode carries the chosen fixture across one OS-owned launch without
+XCTest arguments. The host SQLite tests retain duplicate and owner-retirement
+coverage. Device behavior remains a separate observation.
 
 ## Model and transfer observation remains separate
 

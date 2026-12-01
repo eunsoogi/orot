@@ -24,6 +24,7 @@ export const capabilityScenarios = [
   'conversation-failure-visual',
   'summary-visual',
   'daily-report-visual',
+  'daily-reminder-history-ready',
   'daily-reminder-history-retry',
   'local-e5',
   'local-query',
@@ -63,6 +64,8 @@ export function selectTestRoute(settings: Record<string, unknown>): TestRoute {
   const profile = settings.OROT_TEST_PROFILE;
   if (profile === undefined || profile === 'core') {
     // iOS can cold-launch from a notification without XCTest's original arguments.
+    if (settings.OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING === 'ready')
+      return 'daily-reminder-history-ready';
     return settings.OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING === 'YES'
       ? 'daily-reminder-history-retry'
       : 'core';

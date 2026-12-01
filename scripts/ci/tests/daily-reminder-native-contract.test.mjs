@@ -22,11 +22,30 @@ test('the opt-in real-banner journey requires the canonical selected Conversatio
   assert.match(source, /XCTAssertTrue\(conversation\.control\.isSelected/u);
   assert.match(source, /XCTAssertFalse\(app\.buttons\["navigation-back"\]\.exists/u);
   assert.match(source, /XCTAssertEqual\(screens\.count, 1/u);
-  assert.equal((source.match(/try assertConversationRoot\(app\)/gu) ?? []).length, 2);
+  assert.equal((source.match(/try assertConversationRoot\(app\)/gu) ?? []).length, 3);
   assert.match(
     source,
     /XCTAssertEqual\(UITestConditions\.text\(reportDate\), displayedIdentity\)/u,
   );
+});
+
+test('History fixtures keep native Retry and owned sender observations distinct from the Visit Questions read', () => {
+  const observation = readFileSync(
+    new URL(
+      '../../../apps/mobile/ios/OrotUITests/DailyReminderHistoryRetryObservation.swift',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.match(source, /notification\.tap\(\)[\s\S]*assertDispatch\(app, fixture: fixture/u);
+  assert.match(
+    observation,
+    /try assertRetryTouch\(app, testCase: testCase\)[\s\S]*XCTAssertEqual\(held.sends, 0[\s\S]*release\.tap\(\)/u,
+  );
+  assert.match(observation, /XCTAssertEqual\(observed\.sends, 1/u);
+  assert.match(observation, /XCTAssertEqual\(observed\.matchingSends, 1/u);
+  assert.match(observation, /observed\.visitSettled > 0/u);
+  assert.match(observation, /XCTAssertGreaterThan\(observed\.visitLoads, 0/u);
 });
 
 test('the original real OS and explicit warm/cold boundaries remain in the journey', () => {

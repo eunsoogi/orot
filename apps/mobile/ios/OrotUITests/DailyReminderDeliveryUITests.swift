@@ -40,8 +40,8 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         try ReminderJourneyObservation.verifyDailyWheelOptions()
         let app = XCUIApplication()
         try ReminderJourneyObservation.configureDailyDiagnostic(app)
-        let retryFixture = environment["OROT_DAILY_REMINDER_HISTORY_RETRY"] == "YES"
-        app.launchArguments = DailyReminderHistoryRetryObservation.launchArguments(forRetry: retryFixture, cold: mode == "cold")
+        let fixture = try DailyReminderHistoryRetryObservation.mode(environment)
+        app.launchArguments = DailyReminderHistoryRetryObservation.launchArguments(fixture: fixture, cold: mode == "cold")
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         try ReminderJourneyObservation.prepareAppearance(app)
@@ -68,6 +68,9 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         XCTAssertTrue(UITestConditions.exists(status), app.debugDescription)
         try scheduleReminder(app, status: status)
         attach(app, name: "daily-reminder-scheduled")
+        if let fixture {
+            try DailyReminderHistoryRetryObservation.assertBeforeDelivery(app, fixture: fixture, testCase: self)
+        }
 
         if mode == "cold" {
             app.terminate()
@@ -105,8 +108,9 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         notification.tap()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
-        if retryFixture {
-            try DailyReminderHistoryRetryObservation.assertRetryTouch(app, testCase: self)
+        if let fixture {
+            try DailyReminderHistoryRetryObservation.assertDispatch(app, fixture: fixture, testCase: self)
+            try assertConversationRoot(app)
             return
         }
         let reportDate = UITestConditions.element(app, "daily-report-date")
