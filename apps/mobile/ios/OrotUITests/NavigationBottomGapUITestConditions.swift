@@ -13,14 +13,23 @@ enum NavigationBottomGapUITestConditions {
         let dockElement = UITestConditions.element(app, "conversation-floating-composer-overlay")
         XCTAssertTrue(dockElement.exists, "Large-text Home must expose its composer dock")
         let dock = dockElement.frame
-        let input = dockElement.descendants(matching: .any).matching(identifier: "rag-conversation-input").firstMatch
-        XCTAssertTrue(input.exists && input.isHittable)
+        // The native AX tree exposes the composer field beside the dock's frame marker.
+        // Resolve the actual text view from the app and bind it to the dock by geometry.
+        let input = FormUITestConditions.multilineInput(app, identifier: "rag-conversation-input")
+        XCTAssertTrue(input.exists, "Home must expose the composer input as a native text view")
+        XCTAssertTrue(input.isHittable, "The Home composer input must be reachable above the navigation actions")
         let inputFrame = input.frame
+        let composerField = UITestConditions.element(app, "rag-conversation-composer-field")
+        XCTAssertTrue(composerField.exists, "Home must expose the composer field around the input")
+        let composerFrame = composerField.frame
         let finalAction = UITestConditions.element(app, "overview-artifact-health-summary-create")
         XCTAssertTrue(finalAction.exists)
         let finalActionFrame = finalAction.frame
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").toolbar.frame
         let window = app.frame
+        let nativeWindow = app.windows.firstMatch
+        XCTAssertTrue(nativeWindow.exists, "Home geometry requires a native app window")
+        let nativeWindowFrame = nativeWindow.frame
         let keyboardExists = app.keyboards.firstMatch.exists
         let rail = navigation.height > navigation.width && navigation.minX >= region.maxX - 1
         let overlayElement = UITestConditions.element(app, "navigation-action-bar-overlay")
@@ -38,10 +47,10 @@ enum NavigationBottomGapUITestConditions {
         let overlay = overlayExists ? overlayElement.frame : CGRect.zero
         let safe = try NavigationUITestConditions.safeArea(app, testCase: testCase)
         try NavigationUITestConditions.panelSnapshot(app, frames: [
-            "window": window, "nativeSafeAreaRoot": safe.frame,
+            "window": window, "nativeWindow": nativeWindowFrame, "nativeSafeAreaRoot": safe.frame,
             "contentRegion": region, "scrollHost": scrollHost.frame, "scrollViewport": scroll,
             "longHomeContent": content, "finalHomeAction": finalActionFrame,
-            "composerDock": dock, "composerInput": inputFrame,
+            "composerDock": dock, "composerField": composerFrame, "composerInput": inputFrame,
             "actionOverlay": overlay, "nativeNavigation": navigation,
         ], testCase: testCase)
         XCTAssertFalse(scroll.isEmpty || content.isEmpty || region.isEmpty || dock.isEmpty || navigation.isEmpty)
@@ -55,8 +64,11 @@ enum NavigationBottomGapUITestConditions {
         XCTAssertEqual(scroll.maxY - content.maxY, 8, accuracy: 1, "Reserve one end gap before the composer dock")
         XCTAssertFalse(finalActionFrame.isEmpty)
         XCTAssertTrue(scroll.insetBy(dx: -1, dy: -1).contains(finalActionFrame), "The final Home action must fit above the dock")
-        XCTAssertFalse(inputFrame.isEmpty)
-        XCTAssertTrue(dock.insetBy(dx: -1, dy: -1).contains(inputFrame))
+        XCTAssertFalse(inputFrame.isEmpty || composerFrame.isEmpty || nativeWindowFrame.isEmpty)
+        let windowBounds = nativeWindowFrame.insetBy(dx: -1, dy: -1)
+        XCTAssertTrue(windowBounds.contains(dock) && windowBounds.contains(composerFrame), "The dock and composer field must share the native app window")
+        XCTAssertTrue(composerFrame.insetBy(dx: -1, dy: -1).contains(inputFrame), "The input must fit inside its composer field")
+        XCTAssertTrue(dock.insetBy(dx: -1, dy: -1).contains(inputFrame), "The input must fit inside the measured dock")
         let overlap = max(0, min(scroll.maxY, overlay.maxY) - max(scroll.minY, overlay.minY))
         XCTAssertEqual(overlap, 0, accuracy: 1, "The action overlay must leave the reading viewport clear")
         if rail {
