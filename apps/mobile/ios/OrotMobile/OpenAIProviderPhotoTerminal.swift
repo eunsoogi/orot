@@ -139,8 +139,8 @@ final class OpenAIProviderPhotoTerminal {
         }
     }
 
-    static func consume(_ request: String, receipt: String, emitter: AnyObject) -> Bool {
-        onMain { state in
+    static func consume(_ request: String, receipt: String, emitter: AnyObject, complete: @escaping (Bool) -> Void) {
+        let consumed: Bool? = onMain { state in
             guard let bound = state.boundOriginal, bound.request == request, bound.emitter === emitter,
                   let source = state.selectedOriginal
             else { return state.gate.consume(request: request, receipt: receipt, emitter: emitter) }
@@ -167,9 +167,14 @@ final class OpenAIProviderPhotoTerminal {
                     if shared.boundOriginal?.custody === custody {
                         shared.retireOriginal()
                     }
+                    // Receipt acceptance waits for this worker to settle. Its Bool does not attest durable adoption.
+                    complete(true)
                 }
             }
-            return true
+            return nil
+        }
+        if let consumed {
+            complete(consumed)
         }
     }
 

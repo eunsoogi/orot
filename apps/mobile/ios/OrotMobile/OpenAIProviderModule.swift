@@ -186,7 +186,7 @@ public final class OpenAIProviderModule: RCTEventEmitter {
         _ requestId: String, receipt: String,
         resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock,
     ) {
-        resolve(OpenAIProviderPhotoTerminal.consume(requestId, receipt: receipt, emitter: self))
+        OpenAIProviderPhotoTerminal.consume(requestId, receipt: receipt, emitter: self) { resolve($0) }
     }
 
     var activeClient: ChatGPTOAuthClient {

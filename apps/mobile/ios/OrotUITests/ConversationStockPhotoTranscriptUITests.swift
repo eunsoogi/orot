@@ -124,12 +124,12 @@ import XCTest
             tap(app, "conversation-composer-history")
             NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
             XCTAssertFalse(node(app, "conversation-history-list").exists)
-            let messages = stockTranscriptMessages(app)
+            let transcript = node(app, "conversation-read-only-transcript")
             let captions = {
-                SentPhotoObservation.exactRows(in: messages, bodyID: "conversation-user-message", text: self.firstCaption)
+                SentPhotoObservation.exactVisibleMessageFrames(in: app, transcript: transcript, bodyID: "conversation-user-message", text: self.firstCaption)
             }
             let receipts = {
-                SentPhotoObservation.exactRows(in: messages, bodyID: "rag-conversation-answer-body", text: "Synthetic photo receipt")
+                SentPhotoObservation.exactVisibleMessageFrames(in: app, transcript: transcript, bodyID: "rag-conversation-answer-body", text: "Synthetic photo receipt")
             }
             // A pending user row is insufficient. The assistant receipt requires the
             // inert transport to accept the caption and both JPEGs in the exact order.
@@ -141,14 +141,9 @@ import XCTest
             XCTAssertEqual(receipts().count, 1)
         }
 
-        private func stockTranscriptMessages(_ app: XCUIApplication) -> XCUIElement {
-            node(app, "conversation-read-only-transcript").descendants(matching: .any)
-                .matching(identifier: "conversation-message-container").firstMatch
-        }
-
         private func verifyStockPhotos(_ app: XCUIApplication, colors: [Color]) throws {
             try SentPhotoObservation.verifyRestoredPhotos(
-                in: app, messages: stockTranscriptMessages(app), caption: firstCaption, colors: colors,
+                in: app, transcript: node(app, "conversation-read-only-transcript"), caption: firstCaption, colors: colors,
             ) {
                 UITestConditions.scrollTo($0, in: node(app, "rag-conversation-history"))
             }

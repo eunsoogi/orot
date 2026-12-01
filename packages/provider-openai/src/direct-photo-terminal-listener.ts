@@ -38,14 +38,25 @@ export function directPhotoTerminalListener(
       // Merely completing a typed response does not authorize an echo.
       // Only the retained local owner can release this single-use callback.
       let pending = true;
-      return async () => {
+      return async (ownerSignal?: AbortSignal) => {
         if (!pending) return;
         pending = false;
-        if (!current()) return;
+        if (!current() || ownerSignal?.aborted) return;
+        // Stop still retires the exact native custody after the provider has completed.
+        const stop = () => {
+          try {
+            bridge.cancelResponse(localReplyId);
+          } catch {
+            // The admitted caption remains committed.
+          }
+        };
+        ownerSignal?.addEventListener('abort', stop, { once: true });
         try {
           await echo(localReplyId, claim.receipt);
         } catch {
           // An optional local echo cannot affect the ordinary caption.
+        } finally {
+          ownerSignal?.removeEventListener('abort', stop);
         }
       };
     },

@@ -82,8 +82,7 @@ export async function performDirectPhotoSend(input: {
     retain.id,
     images,
   );
-  // A locally accepted Send can be interrupted before a UIKit lease exists.
-  // Record only its identity; the registry cannot admit or restart transport.
+  // Record the interruptible send identity before a UIKit lease exists.
   const stopObservingUnleased =
     publish && owner.observeUnleased(sessionId, controller);
   const stop = () => {
@@ -194,7 +193,6 @@ export async function performDirectPhotoSend(input: {
         controller.abort();
         return;
       }
-      // Never keep transport bytes or retry an ambiguous local write.
       const saved =
         !images.some(image => result.text.includes(image)) &&
         (await retain
@@ -211,14 +209,16 @@ export async function performDirectPhotoSend(input: {
       }
       unsubscribeOwner();
       committed = saved;
-      if (saved) presentation?.complete();
-      setState(
-        saved ? {} : { message: t('ragConversation.photo.imageReplyNotSaved') },
-      );
-      if (saved)
+      if (saved) {
+        presentation?.complete();
+        // Keep the composer in flight until the optional native writer settles.
         await terminal.publish(result.acknowledge, admitted, () =>
           retain.confirmCommitted(admitted),
         );
+        if (admitted()) setState({});
+      } else {
+        setState({ message: t('ragConversation.photo.imageReplyNotSaved') });
+      }
     } else {
       setState({
         images,

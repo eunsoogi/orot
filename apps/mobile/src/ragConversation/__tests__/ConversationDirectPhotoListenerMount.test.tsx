@@ -200,3 +200,48 @@ test.each([
     await f.close();
   }
 });
+
+test.each(['settlement', 'stop'] as const)(
+  'a stored caption keeps its native photo writer in flight until %s',
+  async mode => {
+    let settle!: (accepted: boolean) => void;
+    native.acknowledgePhotoTerminal.mockImplementationOnce(
+      () =>
+        new Promise<boolean>(resolve => {
+          settle = resolve;
+        }),
+    );
+    const f = await mountPhotoWorkspace();
+    try {
+      const id = await sendPhoto();
+      await act(async () => complete(id));
+      await waitFor(() =>
+        expect(native.acknowledgePhotoTerminal).toHaveBeenCalledWith(
+          id,
+          receipt,
+        ),
+      );
+      expect(screen.getByTestId('rag-conversation-cancel')).toBeTruthy();
+      expect((await f.read())?.rows).toEqual([
+        expect.objectContaining({ id, answer, directPhoto: true }),
+      ]);
+      if (mode === 'stop') {
+        await fireEvent(
+          screen.getByTestId('rag-conversation-cancel'),
+          'composerPress',
+        );
+        expect(native.cancelResponse).toHaveBeenCalledWith(id);
+      }
+      await act(async () => settle(true));
+      await waitFor(() =>
+        expect(screen.queryByTestId('rag-conversation-cancel')).toBeNull(),
+      );
+      expect((await f.read())?.rows).toEqual([
+        expect.objectContaining({ id, answer, directPhoto: true }),
+      ]);
+    } finally {
+      settle?.(false);
+      await f.close();
+    }
+  },
+);

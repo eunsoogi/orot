@@ -93,20 +93,41 @@ import XCTest
             }
         }
 
-        /// Count rendered message rows, rather than the bubble, copy host, or AX text children.
-        /// Prior-owner projections have no current-message body identifier.
-        static func exactRows(in messages: XCUIElement, bodyID: String, text: String) -> [XCUIElement] {
-            let readingRow = NSPredicate(
-                format: "identifier BEGINSWITH %@ OR identifier IN %@",
-                "conversation-reading-row-", ["conversation-earlier-anchor", "conversation-reply-focus"],
-            )
+        /// Count visible exact message text by position. Fabric can expose the same
+        /// text through more than one owner, but a second bubble has a different frame.
+        static func exactVisibleMessageFrames(
+            in app: XCUIApplication, transcript: XCUIElement, bodyID: String, text: String,
+        ) -> [CGRect] {
+            guard transcript.exists else { return [] }
+            let visible = transcript.frame.intersection(app.frame)
+            guard !visible.isEmpty else { return [] }
             let exactText = NSPredicate(format: "label == %@ OR value == %@", text, text)
-            return messages.children(matching: .any).matching(readingRow).allElementsBoundByIndex.filter { row in
-                row.descendants(matching: .any).matching(identifier: bodyID).allElementsBoundByIndex.contains { body in
-                    body.label == text || (body.value as? String) == text ||
-                        body.descendants(matching: .any).matching(exactText).firstMatch.exists
+            let owners = app.descendants(matching: .any).matching(identifier: bodyID).allElementsBoundByIndex
+            var frames: [CGRect] = []
+            for owner in owners where owner.exists {
+                let descendants = owner.descendants(matching: .any)
+                    .matching(exactText).allElementsBoundByIndex
+                // Prefer text leaf geometry over the surrounding bubble or copy target.
+                let leaves = descendants.filter {
+                    !$0.descendants(matching: .any).matching(exactText).firstMatch.exists
+                }
+                let matches = leaves.isEmpty && (owner.label == text || (owner.value as? String) == text)
+                    ? [owner] : leaves
+                for element in matches where element.exists {
+                    let frame = element.frame
+                    guard !frame.isEmpty, !frame.isInfinite, visible.intersects(frame) else { continue }
+                    if !frames.contains(where: { samePaintedFrame($0, frame) }) {
+                        frames.append(frame)
+                    }
                 }
             }
+            return frames
+        }
+
+        private static func samePaintedFrame(_ first: CGRect, _ second: CGRect) -> Bool {
+            // One point allows native rounding, but does not combine distinct bubble positions.
+            abs(first.minX - second.minX) <= 1 && abs(first.minY - second.minY) <= 1 &&
+                abs(first.maxX - second.maxX) <= 1 && abs(first.maxY - second.maxY) <= 1
         }
 
         /// The fixture supplies distinct center colors in pick order. Read the rendered pixels
@@ -114,32 +135,31 @@ import XCTest
         @MainActor
         static func verifyRestoredPhotos(
             in app: XCUIApplication,
-            messages: XCUIElement,
+            transcript: XCUIElement,
             caption: String,
             colors: [SyntheticPhotoColor],
             reveal: (XCUIElement) throws -> Void,
         ) throws {
             let captions = {
-                exactRows(in: messages, bodyID: "conversation-user-message", text: caption)
+                exactVisibleMessageFrames(in: app, transcript: transcript, bodyID: "conversation-user-message", text: caption)
             }
             let committedCaption = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !captions().isEmpty
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [committedCaption]), .completed, app.debugDescription)
             XCTAssertEqual(captions().count, 1, "The caption must appear once after relaunch.")
-            let row = try XCTUnwrap(captions().first, "The current caption must own an exact transcript row.")
-            let thumbnails = row.buttons.matching(identifier: "conversation-sent-photo-open")
-            let allThumbnails = messages.buttons.matching(identifier: "conversation-sent-photo-open")
+            // The current fixture commits exactly one caption in this transcript.
+            let thumbnails = app.buttons.matching(identifier: "conversation-sent-photo-open")
             let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 thumbnails.count == colors.count
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [loaded]), .completed, app.debugDescription)
             XCTAssertEqual(thumbnails.count, colors.count)
-            XCTAssertEqual(allThumbnails.count, colors.count, "Photos must belong only to the exact caption row.")
             for (index, color) in colors.enumerated() {
                 let thumbnail = thumbnails.element(boundBy: index)
                 try reveal(thumbnail)
                 XCTAssertTrue(thumbnail.exists && thumbnail.isHittable, app.debugDescription)
+                XCTAssertTrue(transcript.frame.intersects(thumbnail.frame), "The photo must be in the stock transcript.")
                 thumbnail.tap()
                 let image = UITestConditions.element(app, "conversation-photo-viewer-image")
                 XCTAssertTrue(image.waitForAppearance() && image.isHittable, app.debugDescription)

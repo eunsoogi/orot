@@ -122,7 +122,8 @@ export function createConversationPhotoImageSend(input: {
         signal,
         localReplyId,
         onTerminalAcknowledgement: candidate => {
-          acknowledge = candidate;
+          // The admission controller ends before the optional native custody write.
+          acknowledge = () => candidate(ownerSignal);
         },
         isCurrent: current,
         beforeNativeStart,
