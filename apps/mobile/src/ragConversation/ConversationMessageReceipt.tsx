@@ -1,7 +1,10 @@
 import { StyleSheet } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
-import { conversationMessageTimestamp } from './conversationMessageTimestamp';
+import {
+  conversationMessageTimestamp,
+  conversationMessageTimestampNow,
+} from './conversationMessageTimestamp';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import {
   parseConversationMessageDelivery,
@@ -43,7 +46,10 @@ export function ConversationMessageReceipt({
   const observed = value.readAt ?? value.acceptedAt;
   const submission = conversationMessageTimestamp(value.submittedAt, now);
   // Keep the observation only when it uses the same date or time mode.
-  const clock = now ?? Date.now();
+  const clock = conversationMessageTimestampNow(
+    value.submittedAt,
+    now ?? Date.now(),
+  );
   const day = 24 * 60 * 60 * 1000;
   const sameMode =
     observed &&

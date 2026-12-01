@@ -1,4 +1,5 @@
 import { materializeConversationAnswer } from './materializeConversationAnswer';
+import { captureMessageInstant } from './conversationMessageTimestamp';
 import { conversationDailyReportMemoryAdmission } from './conversationDailyReportMemoryAdmission';
 import { observeToolRetention } from './conversationToolRetentionDiagnostic';
 import { conversationLocalClarification } from './conversationLocalClarification';
@@ -54,14 +55,16 @@ export function createConversationTurnRetention(
     }
   };
   const materialize = (candidate: ConversationRetentionCandidate) => {
+    const metadata = delivery.deliveryMetadata();
+    const { delivery: receipt } = metadata;
     // Capture once when an accepted answer enters retention, including save retries.
-    answerClock.value ??= new Date().toISOString();
+    answerClock.value ??= captureMessageInstant('answer', receipt?.submittedAt);
     return materializeConversationAnswer(
       candidate,
       input,
       answerClock.value,
       opening.openingMetadata(),
-      delivery.deliveryMetadata(),
+      metadata,
     );
   };
   return {
