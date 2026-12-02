@@ -33,8 +33,8 @@ final class ConversationSavedReportSourceUITests: OrotFailFastTestCase {
         let loadingObserved = ProcessInfo.processInfo.systemUptime
         // Loading can be visible before the synthetic read has registered its abort listener.
         let held = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "label == %@", "held protected source read"),
-            object: status,
+            predicate: NSPredicate(format: "exists == true"),
+            object: app.staticTexts["saved-report-source-held-read"],
         )
         XCTAssertEqual(UITestConditions.wait(for: [held]), .completed)
         XCTAssertTrue(heading.exists && loading.exists && close.isHittable)

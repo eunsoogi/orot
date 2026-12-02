@@ -6,6 +6,7 @@ import { HealthObservationSchema } from '@orot/domain';
 import { waitForSavedReportSourceRead } from './savedReportSourceReadGate';
 import { name as appName } from '../app.json';
 import { ConversationSourcePresentationScopes } from '../src/aiFeatures/integration/ConversationSourcePresentationScopes';
+import { DailyReportSourceSheetTestStatus } from '../src/aiFeatures/integration/DailyReportConversationSourceLinks';
 import { createConversationSessionOptions } from '../src/aiFeatures/integration/conversationSessionOptions';
 import { createDailyReportFeature } from '../src/aiFeatures/integration/dailyReportFeature';
 import { createDailyReportSourceResolver } from '../src/aiFeatures/integration/dailyReportSources';
@@ -209,11 +210,22 @@ function Probe() {
       <SafeAreaView style={styles.root}>
         <Text testID="saved-report-source-fixture-status">{status}</Text>
         {ready && (
-          <ConversationSourcePresentationScopes owner={owner} services={ready}>
-            <ConversationSessionsProvider options={ready.options}>
-              <RestoredConversation observe={setStatus} />
-            </ConversationSessionsProvider>
-          </ConversationSourcePresentationScopes>
+          <DailyReportSourceSheetTestStatus.Provider
+            value={
+              status === 'held protected source read' ? (
+                <Text testID="saved-report-source-held-read">{status}</Text>
+              ) : null
+            }
+          >
+            <ConversationSourcePresentationScopes
+              owner={owner}
+              services={ready}
+            >
+              <ConversationSessionsProvider options={ready.options}>
+                <RestoredConversation observe={setStatus} />
+              </ConversationSessionsProvider>
+            </ConversationSourcePresentationScopes>
+          </DailyReportSourceSheetTestStatus.Provider>
         )}
       </SafeAreaView>
     </SafeAreaProvider>
