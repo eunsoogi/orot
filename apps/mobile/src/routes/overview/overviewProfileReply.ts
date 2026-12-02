@@ -6,7 +6,12 @@ import { restoredConversationInterruptionCopy } from '../../ragConversation/rest
 export function overviewProfileReply(
   session: Pick<
     ConversationSession,
-    'busy' | 'pendingMessage' | 'error' | 'errorSurface' | 'messages'
+    | 'busy'
+    | 'pendingMessage'
+    | 'error'
+    | 'errorSurface'
+    | 'messages'
+    | 'dismissedOverviewPlainFinalId'
   >,
   canPaint: boolean,
 ) {
@@ -35,6 +40,23 @@ export function overviewProfileReply(
           latest.activity ??
           restoredConversationInterruptionCopy(latest.interruptionReason) ??
           getRagConversationCopy().progressInterrupted,
+      };
+    if (
+      latest?.role === 'assistant' &&
+      latest.overviewPlainFinal &&
+      !latest.incomplete &&
+      !latest.streaming &&
+      !latest.restoredHistory &&
+      !latest.savedHistoryDisplayOnly &&
+      !latest.previousDisplayOnly &&
+      !latest.historyUnavailable &&
+      latest.id !== session.dismissedOverviewPlainFinalId &&
+      latest.content.trim()
+    )
+      return {
+        type: 'final' as const,
+        messageId: latest.id,
+        text: latest.content,
       };
     return undefined;
   }
