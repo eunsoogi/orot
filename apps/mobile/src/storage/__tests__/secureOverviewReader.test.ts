@@ -46,6 +46,8 @@ test('production adapter opens the same existing owner and publishes only after 
     expect.anything(),
     expect.any(Date),
     ['sleep', 'heartRate', 'restingHeartRate', 'walkingHeartRate'],
+    undefined,
+    'overview-display',
   );
   expect(publish).toHaveBeenCalledWith(
     expect.objectContaining({

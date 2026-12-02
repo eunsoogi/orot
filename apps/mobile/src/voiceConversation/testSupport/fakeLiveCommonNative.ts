@@ -232,3 +232,8 @@ export function emitFakeLiveReadyBatch(
   });
   emitFakeLiveCommonBatch(callId, registration, challenge);
 }
+
+/** Delivers native's activation witness for one specific synthetic call. */
+export function emitFakeLiveSystemCall(callId: string, active: boolean) {
+  DeviceEventEmitter.emit('VoiceRealtimeSystemCall', { callId, active });
+}

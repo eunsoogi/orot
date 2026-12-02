@@ -134,11 +134,13 @@ export function NavigationGlassSurface({
           coordinates(geometry.viewportBounds ?? geometry.windowBounds),
         ]
       : undefined;
-  const geometryLayoutRevision = overlayFrame
-    ? JSON.stringify(
-        physicalFrames ? [overlayFrame, ...physicalFrames] : overlayFrame,
-      )
-    : undefined;
+  // A window-owned Back can recover before the new route's overlay delivers layout.
+  const geometryLayoutRevision =
+    physicalFrames && (overlayFrame || railBackTopInset !== undefined)
+      ? JSON.stringify([overlayFrame ?? null, ...physicalFrames])
+      : overlayFrame
+        ? JSON.stringify(overlayFrame)
+        : undefined;
   const isDarkAppearance = useColorScheme() === 'dark';
   const hasRootTabs = actions.some(action => action.rootTab);
   const { fontScale } = useWindowDimensions();

@@ -1,3 +1,4 @@
+import { supportsPhysicalSavedMemoryDeletion } from './savedMemoryRemovalCommand';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useEffect, useState } from 'react';
@@ -115,6 +116,11 @@ export function SavedMemoryBrowser({
                     setRevealed(undefined);
                     requestDelete(row);
                   }}
+                  onAccessibleDelete={
+                    onOpenMemory && supportsPhysicalSavedMemoryDeletion(row)
+                      ? () => requestDelete(row, true)
+                      : undefined
+                  }
                   onOpen={
                     onOpenMemory &&
                     (() => {

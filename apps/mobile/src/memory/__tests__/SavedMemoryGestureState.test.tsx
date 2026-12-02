@@ -19,6 +19,38 @@ const record: ManualHistoryScreenRecord = {
 };
 const manual = unifySavedMemories([], [record])[0]!;
 
+test.each([
+  { state: 'read-only', enabled: false, disabled: false },
+  { state: 'busy', enabled: true, disabled: true },
+])(
+  'a $state Memory row can open but does not advertise Delete',
+  async flags => {
+    const open = jest.fn();
+    const remove = jest.fn();
+    await render(
+      <SavedMemorySwipeRow
+        row={manual}
+        enabled={flags.enabled}
+        disabled={flags.disabled}
+        revealed={false}
+        onReveal={jest.fn()}
+        divider={false}
+        onDelete={remove}
+        onAccessibleDelete={remove}
+        onOpen={open}
+      />,
+    );
+    const row = screen.getByTestId(`saved-memory-entry-${manual.id}`);
+    expect(row.props.accessibilityActions).toBeUndefined();
+    await fireEvent(row, 'accessibilityAction', {
+      nativeEvent: { actionName: 'delete' },
+    });
+    await fireEvent.press(row);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+  },
+);
+
 test('manual Memory keeps its full accessible name, detail hint and row geometry', async () => {
   const long = {
     ...manual,

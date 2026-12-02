@@ -50,11 +50,32 @@ export function GeneratedReportRows({
                 );
               }}
             >
-              {insideSwipeFace => (
+              {(insideSwipeFace, requestRemove) => (
                 <MaterialLibraryRow
                   insideSwipeFace={insideSwipeFace}
                   testID={`generated-report-${row.key}`}
                   divider={index + 1 < rows.length}
+                  accessibilityActions={
+                    requestRemove
+                      ? [
+                          {
+                            name: 'remove-catalog-material',
+                            label: copy.catalogRemove,
+                          },
+                        ]
+                      : undefined
+                  }
+                  onAccessibilityAction={
+                    requestRemove
+                      ? event => {
+                          if (
+                            event.nativeEvent.actionName ===
+                            'remove-catalog-material'
+                          )
+                            requestRemove();
+                        }
+                      : undefined
+                  }
                   title={copy[row.kind]}
                   summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' · ' + copy.unavailable : ''}`}
                   onPress={() => {
