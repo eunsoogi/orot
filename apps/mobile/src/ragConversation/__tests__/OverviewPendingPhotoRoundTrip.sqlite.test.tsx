@@ -153,6 +153,9 @@ test.each([
       expect(pending).toMatchObject({ role: 'user', content: caption });
       const expectPending = () => {
         expect(screen.getAllByText(caption)).toHaveLength(1);
+        expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
+          '',
+        );
         const composer = within(
           screen.getByTestId('conversation-floating-composer-overlay'),
         );

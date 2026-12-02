@@ -62,6 +62,7 @@ import XCTest
         private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color]) {
             let overlay = node(app, "conversation-floating-composer-overlay")
             let composer = node(app, "rag-conversation-composer")
+            let draft = node(app, "rag-conversation-input")
             let body = node(app, "overview-pending-photo-body")
             let previews = overlay.buttons.matching(identifier: "conversation-sent-photo-open")
             let receipt = overlay.staticTexts.matching(identifier: "conversation-message-receipt")
@@ -70,7 +71,11 @@ import XCTest
                     in: app, transcript: app.windows.firstMatch, bodyID: "conversation-user-message", text: caption,
                 )
                 let keyboard = app.keyboards.firstMatch
-                guard composer.exists, body.exists, frames.count == 1, body.frame.intersects(frames[0]) else { return false }
+                // The accepted caption belongs to the pending message while the editor is empty.
+                guard draft.exists, let draftValue = draft.value as? String,
+                      draftValue.isEmpty || draftValue == draft.placeholderValue,
+                      composer.exists, body.exists, frames.count == 1, body.frame.intersects(frames[0])
+                else { return false }
                 let bottom = min(composer.frame.minY, keyboard.exists ? keyboard.frame.minY : app.frame.maxY)
                 let thumbnails = previews.allElementsBoundByIndex.sorted { $0.frame.midX < $1.frame.midX }
                 // The caption can scroll within the bounded body. The photos and receipt must be on screen.
@@ -86,7 +91,7 @@ import XCTest
                 }
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed,
-                           "Expected the caption, Sending receipt, and painted photo colors above the composer.")
+                           "Expected an empty editor and an outgoing caption, Sending receipt, and painted photos above it.")
         }
 
         private func waitForPendingPhotoToClear(_ app: XCUIApplication) {
