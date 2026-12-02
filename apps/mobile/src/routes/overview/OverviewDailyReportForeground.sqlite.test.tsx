@@ -139,11 +139,14 @@ test('Daily return does not reread the settled strict report but true lock withd
     });
     expect(await screen.findByTestId(body)).toBeVisible();
     expect(lookup.mock.calls.length).toBeGreaterThan(initial);
+    const lastRead = lookup.mock.calls.length;
     // Active can drop while a still-current holder is parked behind a nested route.
     await view.rerender(dashboard(false));
     expect(screen.queryByTestId(body, hidden)).toBeNull();
+    expect(lookup).toHaveBeenCalledTimes(lastRead);
     await view.rerender(dashboard(true));
     expect(await screen.findByTestId(body)).toBeVisible();
+    expect(lookup).toHaveBeenCalledTimes(lastRead);
 
     await act(async () => {
       owns = false;
