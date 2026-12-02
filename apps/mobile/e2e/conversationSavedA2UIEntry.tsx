@@ -10,19 +10,24 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { name as appName } from '../app.json';
+import { ConversationReadOnlyRoute } from '../src/aiFeatures/integration/ConversationReadOnlyRoute';
 import { createConversationSessionOptions } from '../src/aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
+import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
 import { openAiFeatureLocalData } from '../src/aiFeatures/integration/localData';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../src/navigation/navigationController';
 import type { ArchivedA2UILayout } from '../src/ragConversation/conversationA2UIArchive';
-import { ConversationHistoryScreen } from '../src/ragConversation/ConversationHistoryScreen';
 import { ConversationScreen } from '../src/ragConversation/ConversationScreen';
-import { ConversationSessionsProvider } from '../src/ragConversation/ConversationSessionsContext';
+import {
+  ConversationSessionsProvider,
+  useConversationSessions,
+} from '../src/ragConversation/ConversationSessionsContext';
 import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 
 const sessionId = 'synthetic-saved-layout-session';
 const unsupportedId = 'synthetic-unsupported-archive';
+const updatedAt = '2035-01-01T09:01:00.000Z';
 const unsupportedLayout = {
   version: 1,
   tree: [
@@ -66,7 +71,7 @@ async function prepare() {
     },
     {
       id: unsupportedId,
-      createdAt: '2035-01-01T09:01:00.000Z',
+      createdAt: updatedAt,
       question: 'Saved unsupported action',
       answer: 'Original synthetic opening.\n\nOriginal synthetic ending.',
       // Commit the legacy shape through the fixture writer and let the real
@@ -104,19 +109,53 @@ async function prepare() {
   )
     throw new Error('Unsupported archive fixture did not reach SQLite');
 
-  return createConversationSessionOptions({
-    loadLocalData: async () => data,
-    registry: new LocalEvidenceReferenceRegistry(),
-  });
+  const loadLocalData = async () => data;
+  return {
+    options: createConversationSessionOptions({
+      loadLocalData,
+      registry: new LocalEvidenceReferenceRegistry(),
+    }),
+    services: createAiFeatureServices(
+      { authorize: async () => 'renewal_required' },
+      { loadLocalData },
+    ),
+  };
 }
 
 let preparing: ReturnType<typeof prepare> | undefined;
 
+/** History presents the current attached store. Its navigation must not select
+ * another session or return to the editable composer. */
+function AttachSavedReply({
+  onState,
+}: {
+  readonly onState: (state: 'ready' | 'failed') => void;
+}) {
+  const store = useConversationSessions();
+  useEffect(() => {
+    const owner = new AbortController();
+    store
+      .attachExisting(sessionId, 0, updatedAt, true, undefined, owner.signal)
+      .then(
+        () => {
+          if (!owner.signal.aborted) onState('ready');
+        },
+        () => {
+          if (!owner.signal.aborted) onState('failed');
+        },
+      );
+    return () => owner.abort();
+  }, [onState, store]);
+  return null;
+}
+
 function Probe() {
   const [controller] = useState(() =>
-    createNavigationController<'conversation' | 'history'>('conversation'),
+    createNavigationController<'conversation' | 'conversation-history'>(
+      'conversation',
+    ),
   );
-  const [options, setOptions] = useState<Awaited<ReturnType<typeof prepare>>>();
+  const [setup, setSetup] = useState<Awaited<ReturnType<typeof prepare>>>();
   const [status, setStatus] = useState('preparing');
   const [sources, setSources] = useState(0);
   const [links, setLinks] = useState(0);
@@ -133,8 +172,7 @@ function Probe() {
     (preparing ??= prepare()).then(
       value => {
         if (!mounted) return;
-        setOptions(value);
-        setStatus('ready');
+        setSetup(value);
       },
       () => {
         if (mounted) setStatus('failed');
@@ -149,29 +187,43 @@ function Probe() {
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        {options && (
-          <ConversationSessionsProvider options={options}>
-            <NavigationRouteAdapter
-              controller={controller}
-              leaveState={leaveState}
-            >
-              {navigation =>
-                navigation.route.name === 'history' ? (
-                  <ConversationHistoryScreen onBack={navigation.onBack} />
-                ) : (
-                  <ConversationScreen
-                    navigationRouteKey={navigation.route.key}
-                    onBack={navigation.onBack}
-                    onOpenHistory={() => navigation.push('history')}
-                    onOpenSource={() => setSources(total => total + 1)}
-                    onSend={async () => {
-                      setSends(total => total + 1);
-                      return { status: 'unavailable' };
-                    }}
-                  />
-                )
-              }
-            </NavigationRouteAdapter>
+        {setup && (
+          <ConversationSessionsProvider options={setup.options}>
+            <AttachSavedReply onState={setStatus} />
+            {status === 'ready' && (
+              <NavigationRouteAdapter
+                controller={controller}
+                leaveState={leaveState}
+              >
+                {navigation =>
+                  navigation.route.name === 'conversation-history' ? (
+                    <ConversationReadOnlyRoute
+                      navigationRouteKey={navigation.route.key}
+                      isEntryCurrent={navigation.ownership?.isCurrent}
+                      ownsConversationPresentation={
+                        navigation.ownership?.isRouteActive
+                      }
+                      onBack={navigation.onBack}
+                      onOpenSource={() => setSources(total => total + 1)}
+                      services={setup.services}
+                    />
+                  ) : (
+                    <ConversationScreen
+                      navigationRouteKey={navigation.route.key}
+                      onBack={navigation.onBack}
+                      onOpenHistory={() =>
+                        navigation.push('conversation-history')
+                      }
+                      onOpenSource={() => setSources(total => total + 1)}
+                      onSend={async () => {
+                        setSends(total => total + 1);
+                        return { status: 'unavailable' };
+                      }}
+                    />
+                  )
+                }
+              </NavigationRouteAdapter>
+            )}
           </ConversationSessionsProvider>
         )}
         <View pointerEvents="none" style={styles.receipt}>

@@ -16,13 +16,12 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         let historyAction = app.buttons["conversation-composer-history"]
         XCTAssertTrue(UITestConditions.exists(historyAction) && historyAction.isHittable)
         historyAction.tap()
-        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
-        let session = UITestConditions.element(app, "conversation-history-session-2")
-        XCTAssertTrue(UITestConditions.exists(session) && session.isHittable)
-        session.tap()
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
 
-        let history = UITestConditions.element(app, "rag-conversation-history")
+        let route = UITestConditions.element(app, "conversation-read-only-transcript")
+        let history = route.descendants(matching: .any).matching(identifier: "rag-conversation-history").firstMatch
+        XCTAssertTrue(UITestConditions.exists(history))
+        XCTAssertFalse(route.descendants(matching: .any).matching(identifier: "rag-conversation-input").firstMatch.exists)
         let layouts = history.descendants(matching: .any).matching(identifier: "conversation-a2ui-column")
         let layout = layouts.element
         XCTAssertTrue(UITestConditions.exists(layout))
