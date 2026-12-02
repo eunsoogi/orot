@@ -43,3 +43,21 @@ test('propagates storage failure rather than admitting the app', async () => {
     prepareMedicalDocumentPhotoAppearance(settings, store),
   ).rejects.toThrow('write');
 });
+
+test('seeds the explicitly opted-in Duo evidence journey only', async () => {
+  const evidence = {
+    OROT_TEST_SCENARIO: 'ai-feature-visit-questions',
+    OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE: 'synthetic',
+    OROT_TEST_ASSISTANT_APPEARANCE: 'synthetic',
+  };
+  for (const key of Object.keys(evidence)) {
+    await prepareMedicalDocumentPhotoAppearance(
+      { ...evidence, [key]: undefined },
+      store,
+    );
+  }
+  expect(store.load).not.toHaveBeenCalled();
+  store.load.mockResolvedValue(null);
+  await prepareMedicalDocumentPhotoAppearance(evidence, store);
+  expect(store.save).toHaveBeenCalledWith({ avatar: 'neutral', name: null });
+});
