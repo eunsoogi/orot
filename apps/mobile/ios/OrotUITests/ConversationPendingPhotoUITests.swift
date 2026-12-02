@@ -25,7 +25,7 @@ import XCTest
                                   "Send must start from a scrolled dashboard after picking and typing.")
                 }
             }
-            assertPendingPhoto(app, caption: "Synthetic pending red", colors: [.red])
+            assertPendingPhoto(app, caption: "Synthetic pending red", colors: [.red], phase: "after Send")
             try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", colors: [.red])
             pendingPhotoCommand("inspect", result: "held-1", session: session)
             pendingPhotoCommand("release", result: "released-1", session: session)
@@ -36,7 +36,7 @@ import XCTest
             try observePendingPhotoReceipt("held-2", session: session) {
                 try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue], selectPhoto: tapPendingPickerPhoto)
             }
-            assertPendingPhoto(app, caption: longCaption, colors: [.red, .blue])
+            assertPendingPhoto(app, caption: longCaption, colors: [.red, .blue], phase: "after Send")
             try verifyPendingPhotoReturns(app, caption: longCaption, colors: [.red, .blue])
             pendingPhotoCommand("inspect", result: "held-2", session: session)
 
@@ -87,17 +87,17 @@ import XCTest
             try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
             XCTAssertFalse(app.buttons["conversation-sent-photo-open"].exists)
             try openOverview(app)
-            assertPendingPhoto(app, caption: caption, colors: colors)
+            assertPendingPhoto(app, caption: caption, colors: colors, phase: "after Records return")
 
             XCUIDevice.shared.press(.home)
             let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [suspended]), .completed)
             XCTAssertNotEqual(app.state, .notRunning, "This journey must keep the original process.")
             app.activate()
-            assertPendingPhoto(app, caption: caption, colors: colors)
+            assertPendingPhoto(app, caption: caption, colors: colors, phase: "after foreground return")
         }
 
-        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color]) {
+        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color], phase: String) {
             let overlay = node(app, "conversation-floating-composer-overlay")
             let composer = node(app, "rag-conversation-composer")
             let draft = node(app, "rag-conversation-input")
@@ -105,6 +105,16 @@ import XCTest
             let previews = overlay.buttons.matching(identifier: "conversation-sent-photo-open")
             let receipt = overlay.staticTexts.matching(identifier: "conversation-message-receipt")
             let window = app.windows.firstMatch
+            var recorded = Set<String>()
+            /// Save the first sample at each boundary even if XCTest is interrupted inside the wait.
+            func record(_ boundary: String, _ sample: @autoclosure () -> String) {
+                guard recorded.insert(boundary).inserted else { return }
+                XCTContext.runActivity(named: "Pending photo \(colors.count) \(phase): \(boundary)") { activity in
+                    let attachment = XCTAttachment(string: sample())
+                    attachment.lifetime = .keepAlways
+                    activity.add(attachment)
+                }
+            }
             let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 guard draft.exists, let draftValue = draft.value as? String,
                       draftValue.isEmpty || draftValue == draft.placeholderValue,
@@ -117,12 +127,17 @@ import XCTest
                 )
                 let keyboard = app.keyboards.firstMatch
                 let bounds = window.frame
-                let bottom = min(composer.frame.minY, keyboard.exists ? keyboard.frame.minY : bounds.maxY)
+                let composerFrame = composer.frame
+                let keyboardFrame = keyboard.exists ? keyboard.frame : nil
+                let bottom = min(composerFrame.minY, keyboardFrame?.minY ?? bounds.maxY)
                 let unobscured = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width,
                                         height: max(0, bottom - bounds.minY))
-                let viewport = captionScroll.frame.intersection(unobscured)
-                guard frames.count == 1, captionFrameIsVisible(frames[0], in: viewport, fully: colors.count == 1)
-                else { return false }
+                let scrollFrame = captionScroll.frame
+                let viewport = scrollFrame.intersection(unobscured)
+                let captionFits = frames.count == 1 && captionFrameIsVisible(frames[0], in: viewport, fully: colors.count == 1)
+                record(captionFits ? "caption geometry accepted" : "caption geometry rejected",
+                       "exact caption frames=\(frames), scroll=\(scrollFrame), viewport=\(viewport), window=\(bounds), composer=\(composerFrame), keyboard=\(String(describing: keyboardFrame))")
+                guard captionFits else { return false }
                 let thumbnails = previews.allElementsBoundByIndex.sorted { $0.frame.midX < $1.frame.midX }
                 // The pinned photos and receipt must be fully visible above the independent caption scroll.
                 let geometryMatches = thumbnails.count == colors.count && thumbnails.allSatisfy {
@@ -131,9 +146,17 @@ import XCTest
                     (receipt.firstMatch.label.contains("전송 중") || receipt.firstMatch.label.contains("Sending")) &&
                     unobscured.contains(receipt.firstMatch.frame) && receipt.firstMatch.frame.maxY <= viewport.minY
                 // A hittable placeholder cannot satisfy the synthetic red/blue image check.
-                return geometryMatches && colors.indices.allSatisfy {
+                guard geometryMatches else {
+                    record("pinned row geometry rejected",
+                           "thumbnails=\(thumbnails.map(\.frame)), receipt count=\(receipt.count), receipt frame=\(receipt.firstMatch.exists ? receipt.firstMatch.frame : .null), viewport=\(viewport), unobscured=\(unobscured)")
+                    return false
+                }
+                let painted = colors.indices.allSatisfy {
                     colors[$0].matchesCenter(of: thumbnails[$0])
                 }
+                record(painted ? "photo centers accepted" : "photo centers rejected",
+                       "thumbnails=\(thumbnails.map(\.frame)), receipt=\(receipt.firstMatch.frame), viewport=\(viewport)")
+                return painted
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed,
                            "Expected an empty editor and an outgoing caption, Sending receipt, and painted photos above it.")
