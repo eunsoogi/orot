@@ -84,3 +84,26 @@ test('Recent Records outer drag selects only the explicit Duo journey', () => {
     /Duo or their existing fixture profile/,
   );
 });
+
+test('Health Records rail and moving-indicator evidence requires explicit Duo selection', () => {
+  const selector =
+    'OrotUITests/HealthScrollIndicatorUITests/testHealthLibraryMovingIndicatorAndOverlappingRailBack';
+  assert.ok(duoAcceptanceDiagnosticTests.includes(selector));
+  assert.ok(!iosTestInventory('duo').includes(selector));
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [selector]),
+    /requires Duo|require Duo/,
+  );
+  const selected = fixture(0, 'duo', 'all', [selector]);
+  try {
+    assert.equal(selected.outcome.status, 0, selected.outcome.stderr);
+    assert.deepEqual(
+      selected.calls
+        .find((call) => call.name === 'xcodebuild')
+        .args.filter((arg) => arg.startsWith('-only-testing:')),
+      ['-only-testing:' + selector],
+    );
+  } finally {
+    rmSync(selected.directory, { recursive: true, force: true });
+  }
+});

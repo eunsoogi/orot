@@ -16,9 +16,18 @@
         }
 
         func start() throws {
-            guard UserDefaults.standard.string(forKey: "OROT_TEST_SCENARIO") == "settings-scroll-indicator",
-                  let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow),
-                  let owner = descendants(window).first(where: { $0.accessibilityIdentifier == "health-data-scroll" }),
+            let defaults = UserDefaults.standard
+            let ownerID: String
+            switch defaults.string(forKey: "OROT_TEST_SCENARIO") {
+            case "settings-scroll-indicator":
+                ownerID = "health-data-scroll"
+            case "paged-records" where defaults.string(forKey: "OROT_TEST_HEALTH_LIBRARY_SCROLL") == "YES":
+                ownerID = "health-records-scroll"
+            default:
+                throw NSError(domain: "HealthScrollCapture", code: 1)
+            }
+            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow),
+                  let owner = descendants(window).first(where: { $0.accessibilityIdentifier == ownerID }),
                   let scroll = (descendants(owner).compactMap { $0 as? UIScrollView }.first ?? owner as? UIScrollView)
             else { throw NSError(domain: "HealthScrollCapture", code: 1) }
             // Bounce is not overflow: refuse to arm unless this actual owner can scroll.
@@ -37,14 +46,21 @@
 
         @objc private func sample() {
             guard let window, let scroll, let directory, scroll.isDragging, records.count < 48 else { return }
-            let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
-            let image = renderer.image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+            let format = UIGraphicsImageRendererFormat.default()
+            format.scale = window.screen.scale
+            let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+            var rendered = false
+            let image = renderer.image { _ in rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
+            guard rendered else { return }
             let filename = String(format: "frame-%03d.png", records.count)
             guard let data = image.pngData(), (try? data.write(to: directory.appendingPathComponent(filename))) != nil else { return }
+            let viewport = scroll.convert(scroll.bounds, to: window).intersection(window.bounds)
             records.append(["file": filename, "time": Date().timeIntervalSince1970,
                             "offsetY": scroll.contentOffset.y, "contentHeight": scroll.contentSize.height,
                             "viewportHeight": scroll.bounds.height, "windowWidth": window.bounds.width,
                             "windowHeight": window.bounds.height, "scale": window.screen.scale,
+                            // These bounds share the PNG's source window; a separate AX snapshot can lag a reflow.
+                            "viewport": ["x": viewport.minX, "y": viewport.minY, "width": viewport.width, "height": viewport.height],
                             // Keep the app window and the scroll owner separate so an inherited trait can be checked.
                             "windowStyle": window.traitCollection.userInterfaceStyle.rawValue,
                             "scrollStyle": scroll.traitCollection.userInterfaceStyle.rawValue,
@@ -68,7 +84,7 @@
     }
 
     extension OrotTestControl {
-        /// This opt-in witness records only the synthetic Health Data test route.
+        /// This witness records only the allowlisted native scroll owner in an opted-in synthetic route.
         @objc(startHealthScrollCapture:rejecter:)
         func startHealthScrollCapture(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
             DispatchQueue.main.async {
