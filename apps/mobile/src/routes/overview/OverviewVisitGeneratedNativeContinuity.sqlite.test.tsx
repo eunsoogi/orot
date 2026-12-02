@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { t } from '../../i18n';
 import { AppState, View as MockView, type AppStateStatus } from 'react-native';
 import {
   Mounted,
@@ -29,11 +30,11 @@ test('generated Visit shares the retained owner and rechecks protection without 
       return { remove: () => callbacks.delete(listener) };
     });
   const f = await fixture();
-  const move = (phase: AppStateStatus) =>
+  const move = (phase: AppStateStatus, notifyNative = true) =>
     act(async () => {
       AppState.currentState = phase;
       for (const callback of callbacks) callback(phase);
-      f.phase();
+      if (notifyNative) f.phase();
     });
   const ownership = {
     isCurrent: () => true,
@@ -56,10 +57,35 @@ test('generated Visit shares the retained owner and rechecks protection without 
     expect(shield().props.pointerEvents).toBe('none');
     expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
     await move('inactive');
-    await move('active');
-    expect(shield().props.pointerEvents).toBe('auto');
-    expect(screen.getByTestId('inline-visit-select-0')).toBe(question);
+    await move('active', false);
+    expect(shield().props.pointerEvents).toBe('none');
+    const loading = t('overview.artifact.loading');
+    const all = { includeHiddenElements: true };
+    expect(screen.queryByText(loading, all)).toBeNull();
+    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
     expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
+    await act(async () => f.phase('active'));
+    expect(shield().props.pointerEvents).toBe('auto');
+    const returned = screen.getByTestId('inline-visit-select-0');
+    expect(returned).not.toBe(question);
+    expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
+    expect(screen.queryByText(loading, all)).toBeNull();
+    expect(f.prepare).toHaveBeenCalledTimes(1);
+
+    // Same owner and phase order, but actual native protection denies it.
+    await move('background');
+    await move('active', false);
+    await act(async () => f.protect(false));
+    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
+    await act(async () => f.phase('active'));
+    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
+    expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
+    await act(async () => f.protect(true));
+    const readmitted = await screen.findByTestId('inline-visit-select-0');
+    expect(readmitted).not.toBe(returned);
+    expect(f.loadAppointment.mock.calls.length).toBeGreaterThan(
+      appointmentReads,
+    );
     expect(f.prepare).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
