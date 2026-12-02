@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react-native';
 import {
   AppState,
   DeviceEventEmitter,
@@ -12,27 +13,21 @@ import { page, observedAt } from '../commonObservations/testSyncSupport';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { subscribeWorkoutImportCommitted } from '../workoutImportEvents';
-import { syncObservedWorkoutChanges } from '../workoutAnchoredObservation';
-import { healthKit, workoutChangeBridge } from '../nativeBridge';
 import {
-  openLocalStorage,
-  openLocalAgentMemoryDatabase,
-  isCurrentLocalAgentMemoryDatabase,
-} from '../../storage/secureDatabase';
+  loadWorkoutObservationStorage,
+  syncObservedWorkoutChanges,
+} from '../workoutAnchoredObservation';
+import { healthKit, workoutChangeBridge } from '../nativeBridge';
 
 jest.mock('../nativeBridge', () => ({
   healthKit: { querySampleChanges: jest.fn() },
   workoutChangeBridge: jest.fn(),
 }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../workoutAnchoredObservation', () => {
   const actual = jest.requireActual('../workoutAnchoredObservation');
   return {
     ...actual,
+    loadWorkoutObservationStorage: jest.fn(),
     syncObservedWorkoutChanges: jest.fn(actual.syncObservedWorkoutChanges),
   };
 });
@@ -73,9 +68,9 @@ test.each(['ordinary background', 'native protected-data loss'] as const)(
       removeListeners: jest.fn(),
       protectedDataAvailable: async () => true,
     };
-    const ready = latch(),
-      second = latch(),
+    const second = latch(),
       release = latch();
+    const setEnabled = jest.fn();
     const wake = jest.fn();
     const stopEvents = subscribeWorkoutImportCommitted(wake);
     let notify = () => {};
@@ -96,22 +91,31 @@ test.each(['ordinary background', 'native protected-data loss'] as const)(
         notify = listener;
         return () => {};
       },
-      setEnabled(enabled) {
-        if (enabled) ready.resolve();
-      },
+      setEnabled,
     });
-    jest.mocked(openLocalStorage).mockResolvedValue(repository);
-    jest
-      .mocked(openLocalAgentMemoryDatabase)
-      .mockResolvedValue(connection.database);
-    jest
-      .mocked(isCurrentLocalAgentMemoryDatabase)
-      .mockImplementation(db => db === connection.database);
+    jest.mocked(loadWorkoutObservationStorage).mockResolvedValue({
+      openLocalStorage: async () => repository,
+      openLocalAgentMemoryDatabase: async () => connection.database,
+      isCurrentLocalAgentMemoryDatabase: db => db === connection.database,
+    });
     const stop = observeForegroundWorkoutChanges();
     try {
-      await ready.promise;
+      await waitFor(() => expect(setEnabled).toHaveBeenCalledWith(true));
       notify();
-      await second.promise;
+      const operation = jest
+        .mocked(syncObservedWorkoutChanges)
+        .mock.results.at(-1)?.value;
+      if (!operation)
+        throw new Error('The enabled watcher did not dispatch the owned sync.');
+      // A failure before the second page is a fixture/setup failure, not a race result.
+      await Promise.race([
+        second.promise,
+        operation.then(() => {
+          throw new Error(
+            'The owned sync did not reach its second anchored page.',
+          );
+        }),
+      ]);
       const key = healthKitSampleChangesCheckpointKey('workouts', 'workouts');
       expect(await repository.list('health_observation')).toHaveLength(1);
       expect(await repository.getSyncCheckpoint(key)).toMatchObject({
@@ -127,10 +131,6 @@ test.each(['ordinary background', 'native protected-data loss'] as const)(
         for (const receive of phases) receive('background');
       }
       release.resolve();
-      const operation = jest
-        .mocked(syncObservedWorkoutChanges)
-        .mock.results.at(-1)?.value;
-      expect(operation).toBeDefined();
       await expect(operation).rejects.toThrow('second native page failed');
       expect(query).toHaveBeenCalledTimes(2);
       expect(wake).toHaveBeenCalledTimes(

@@ -4,6 +4,7 @@ import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { healthKitAutoSyncCheckpointKey } from './autoSyncCheckpoint';
 import {
   createWorkoutCommitAuthority,
+  loadWorkoutObservationStorage,
   syncObservedWorkoutChanges,
 } from './workoutAnchoredObservation';
 import { createWorkoutObservationOwner } from './workoutObservationOwner';
@@ -33,7 +34,7 @@ export function observeForegroundWorkoutChanges() {
         openLocalStorage,
         openLocalAgentMemoryDatabase,
         isCurrentLocalAgentMemoryDatabase,
-      } = await import('../storage/secureDatabase');
+      } = await loadWorkoutObservationStorage();
       const repository = await openLocalStorage();
       const database = await openLocalAgentMemoryDatabase();
       const ownsDatabase = () => isCurrentLocalAgentMemoryDatabase(database);
