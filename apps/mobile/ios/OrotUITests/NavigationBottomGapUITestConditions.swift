@@ -95,6 +95,8 @@ enum NavigationBottomGapUITestConditions {
         guard baseline.vertical else { XCTFail("Begin with the system indicator on a side"); return }
         let tab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         XCTAssertGreaterThan(tab.toolbar.frame.height, tab.toolbar.frame.width)
+        XCTAssertTrue(tab.control.isSelected)
+        XCTAssertTrue(UITestConditions.element(app, "overview-screen").exists)
         XCTAssertTrue(tab.control.isHittable)
         let readyAt = Date().timeIntervalSince1970 * 1000
         print("OROT_TOP_INDICATOR_SIDE_READY atMs=\(readyAt)")
@@ -118,6 +120,9 @@ enum NavigationBottomGapUITestConditions {
         attachment.lifetime = .keepAlways
         testCase.add(attachment)
         XCTAssertEqual(top.owner, baseline.owner, "The same UIKit window, scene and display must report both placements")
+        XCTAssertTrue(NavigationCurrentRouteObservation.hasSameMountedRoot(before: before, after: after),
+                      "The indicator must move while the same Overview mount and route stay active")
+        XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
         XCTAssertTrue(UITestConditions.element(app, "overview-screen").exists)
         // Record real reflow without assuming width and orientation stayed constant.
         XCTContext.runActivity(named: "Indicator transition: sameWidth=\(top.width == baseline.width), sameOrientation=\(top.orientation == baseline.orientation)") { _ in }
