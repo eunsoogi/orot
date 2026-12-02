@@ -11,6 +11,8 @@ import {
 } from './recentMaterialTimestamp';
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import type { GeneratedReportRow } from './types';
+import { visitCatalogProjection } from './visitCatalogProjection';
+import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
 import {
   conversationCatalogArtifactPredicate,
   conversationCatalogExclusions,
@@ -24,6 +26,10 @@ export type RecentMaterialRow =
       readonly origin: 'memory';
       readonly createdAt: string;
     };
+// The catalog-only exclusion never changes the underlying saved output.
+export const materialCatalogExclusions =
+  'generated_material_catalog_exclusions';
+
 export type CatalogCursor = Pick<GeneratedReportRow, 'createdAt' | 'key'>;
 
 /** Discover typed saved outputs, not conversation wording. SQL returns metadata only.
@@ -33,10 +39,11 @@ export type CatalogCursor = Pick<GeneratedReportRow, 'createdAt' | 'key'>;
 export async function listGeneratedReports(
   database: SqlDatabase,
   before?: CatalogCursor,
+  forRemoval = false,
 ) {
-  return (await readCatalog(database, before, false)).filter(
-    (row): row is GeneratedReportRow => row.origin !== 'memory',
-  );
+  return (
+    await readCatalog(database, before, false, undefined, 20, { forRemoval })
+  ).filter((row): row is GeneratedReportRow => row.origin !== 'memory');
 }
 
 /** Opens only current local note metadata and available generated results for the feed. */
@@ -54,8 +61,13 @@ export async function readCatalog(
   feed: boolean,
   signal?: AbortSignal,
   limit = 20,
+  options?: {
+    exact?: Pick<GeneratedReportRow, 'key' | 'createdAt'>;
+    forRemoval?: boolean;
+  },
 ): Promise<readonly RecentMaterialRow[]> {
   if (signal?.aborted) return [];
+  const exact = options?.exact;
   const tables = new Set(
     (
       await database.execute(
@@ -66,8 +78,15 @@ export async function readCatalog(
   // An already-running native read can finish, but a retired page cannot start its content query.
   if (signal?.aborted) return [];
   const queries: string[] = [];
+  const exclusions = !feed && tables.has(materialCatalogExclusions);
   if (tables.has('symptom_summary_runs')) {
     const daily = tables.has('daily_report_revisions');
+    const versioned = !feed && tables.has(summaryCatalogRevisions);
+    const removalVersion = versioned
+      ? daily
+        ? 'CASE WHEN d.run_id IS NOT NULL THEN json_array(COALESCE(v.revision,0),d.identity_key,d.revision) ELSE CAST(COALESCE(v.revision,0) AS TEXT) END'
+        : 'CAST(COALESCE(v.revision,0) AS TEXT)'
+      : 'NULL';
     const summaryGuardTables = [
       'symptom_summary_sources',
       'legacy_symptom_deleted',
@@ -113,8 +132,10 @@ export async function readCatalog(
       CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
         WHEN json_extract(r.result_json,'$.analysis.presentation')='symptom_summary' THEN 'health_summary'
         ELSE 'possibilities' END AS kind,r.created_at AS createdAt,
-      ((${invalid}) AND NOT COALESCE((${readableHistory}), 0)) OR (${quarantine}) AS unavailable
+      ((${invalid}) AND NOT COALESCE((${readableHistory}), 0)) OR (${quarantine}) AS unavailable,
+      ${removalVersion} AS removalVersion
       FROM symptom_summary_runs r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
+      ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}
       WHERE (${summaryVisibility}) AND (${currentDaily}) AND json_valid(r.result_json) AND (
         ${daily ? 'd.run_id IS NOT NULL OR' : ''}
         (json_type(r.result_json,'$.analysis.hypotheses')='array'
@@ -124,34 +145,8 @@ export async function readCatalog(
          AND json_type(r.result_json,'$.providerId')='text'
          AND (json_type(r.result_json,'$.analysis.presentation') IS NULL OR json_extract(r.result_json,'$.analysis.presentation')='symptom_summary')))`);
   }
-  const visitVisibility = !feed
-    ? ''
-    : tables.has('visit_period_policy')
-      ? "AND NOT EXISTS (SELECT 1 FROM visit_period_policy p WHERE p.question_id=visit_questions.id AND p.status='quarantined')"
-      : "AND (json_type(payload_json,'$.healthContextSources') IS NULL OR json_array_length(payload_json,'$.healthContextSources')=0 AND json_type(payload_json,'$.healthContextSources')='array')";
-  const visitClock = 'coalesce(recorded_at,effective_at,ingested_at)';
-  const visitRank = localQueryTimestampKeyExpression(
-    recentMaterialTimestampExpression(visitClock),
-  );
-  if (tables.has('visit_questions')) {
-    const visits = `
-    SELECT 'visit:'||json_extract(payload_json,'$.appointmentId') AS key,
-      json_extract(payload_json,'$.appointmentId') AS id,'visit' AS origin,'visit_questions' AS kind,
-      ${feed ? visitClock : `MAX(${visitClock})`} AS createdAt,0 AS unavailable
-      ${feed ? `,MAX(CASE WHEN julianday(${visitClock}) IS NOT NULL AND ${visitClock} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' THEN ${visitRank} END) AS visitRank` : ''}
-    FROM visit_questions
-    WHERE json_valid(payload_json) AND json_type(payload_json,'$.appointmentId')='text'
-      AND length(json_extract(payload_json,'$.appointmentId'))>0
-      ${visitVisibility}
-      GROUP BY json_extract(payload_json,'$.appointmentId')`;
-    // With one MAX, SQLite takes the bare timestamp from the same ranked visit
-    // row. Preserve its original fractional UTC instant rather than rounding to milliseconds.
-    queries.push(
-      feed
-        ? `SELECT key,id,origin,kind,createdAt,unavailable FROM (${visits})`
-        : visits,
-    );
-  }
+  if (tables.has('visit_questions'))
+    queries.push(visitCatalogProjection(tables, feed));
   if (
     [
       'conversation_artifacts',
@@ -163,7 +158,7 @@ export async function readCatalog(
   )
     queries.push(`
     SELECT 'conversation:'||a.id AS key,a.id,'conversation' AS origin,'possibilities' AS kind,
-      a.created_at AS createdAt,EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id) AS unavailable
+      a.created_at AS createdAt,EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id) AS unavailable,NULL AS removalVersion
     FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
     JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
     WHERE (${conversationCatalogArtifactPredicate})
@@ -174,7 +169,7 @@ export async function readCatalog(
     // Match the shared protected Memory reader's current manual-history identities
     // without selecting note text, projection vectors, or maintenance APIs.
     queries.push(`SELECT 'memory:'||m.id AS key,m.id,'memory' AS origin,
-      'saved_memory' AS kind,m.recorded_at AS createdAt,0 AS unavailable
+      'saved_memory' AS kind,m.recorded_at AS createdAt,0 AS unavailable,NULL AS removalVersion
       FROM manual_history_entries m
       WHERE m.entry_kind='note' AND substr(m.id,1,?)=?
       AND NOT EXISTS(SELECT 1 FROM manual_history_entries successor WHERE successor.supersedes_id=m.id)`);
@@ -193,9 +188,17 @@ export async function readCatalog(
       : before.createdAt
     : null;
   const result = await database.execute(
-    `SELECT * FROM (${queries.join(' UNION ALL ')})
+    `SELECT * FROM (${queries.join(' UNION ALL ')}) material
     WHERE julianday(createdAt) IS NOT NULL AND createdAt GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'
       ${feed ? 'AND unavailable=0' : ''}
+      ${exact ? 'AND key=? AND createdAt=?' : ''}
+      ${
+        exclusions
+          ? `AND NOT EXISTS(SELECT 1 FROM ${materialCatalogExclusions} e
+        WHERE e.row_key=material.key AND e.created_at=material.createdAt AND
+          e.kind=material.kind AND e.version=material.removalVersion)`
+          : ''
+      }
       AND (? IS NULL OR ${clock}<? OR (${clock}=? AND key COLLATE BINARY<?))
     ORDER BY ${clock} DESC,key COLLATE BINARY DESC LIMIT ${limit}`,
     [
@@ -205,6 +208,7 @@ export async function readCatalog(
             localConversationMemoryIdPrefix,
           ]
         : []),
+      ...(exact ? [exact.key, exact.createdAt] : []),
       cursor,
       cursor,
       cursor,
@@ -232,6 +236,9 @@ export async function readCatalog(
             kind: r.kind as GeneratedReportRow['kind'],
             createdAt: String(r.createdAt),
             unavailable: r.unavailable === 1,
+            ...(options?.forRemoval && typeof r.removalVersion === 'string'
+              ? { removalVersion: r.removalVersion }
+              : {}),
           },
     );
 }

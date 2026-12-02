@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { StartupInitialEntry } from '../appEntry/StartupOverviewCanonicalEntry';
+import { useContext, useEffect } from 'react';
 import { AppState } from 'react-native';
 import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from '../routes/appNavigationRoute';
@@ -12,6 +13,7 @@ export function observeReplyFromHost(
   input: ReplyDeliverySettings & {
     controller: NavigationController<AppNavigationRoute>;
     sessions: ConversationSessions;
+    startup?: React.ContextType<typeof StartupInitialEntry>;
   },
 ) {
   return observeReplyDelivery({
@@ -26,7 +28,15 @@ export function observeReplyFromHost(
     canEnter: () =>
       AppState.currentState === 'active' && input.canEnterReply?.() === true,
     execute: input.executeReplyEntry,
-    subscribeReady: input.subscribeReplyEntryReady,
+    subscribeReady(listener) {
+      const ready = input.subscribeReplyEntryReady?.(listener);
+      const retry = input.startup?.subscribeRetry(listener);
+      return () => {
+        ready?.();
+        retry?.();
+      };
+    },
+    onInitialResult: status => input.startup?.classify('reply', status),
     onReplyOpened: input.onReplyOpened,
     openConversationRoot: input.openConversationRoot,
   });
@@ -39,6 +49,7 @@ export function useReplyDeliveryFromHost(
   },
 ) {
   const sessions = useConversationSessions();
+  const startup = useContext(StartupInitialEntry);
   const {
     controller,
     retention,
@@ -54,6 +65,7 @@ export function useReplyDeliveryFromHost(
       observeReplyFromHost({
         controller,
         sessions,
+        startup,
         retention,
         loadLocalData,
         canEnterReply,
@@ -65,6 +77,7 @@ export function useReplyDeliveryFromHost(
     [
       controller,
       sessions,
+      startup,
       retention,
       loadLocalData,
       canEnterReply,

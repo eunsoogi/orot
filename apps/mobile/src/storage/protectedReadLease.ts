@@ -17,6 +17,9 @@ export type ProtectedReadEpoch = {
   detached?: boolean;
   settleListeners?: Set<() => void>;
   preDispatchRetirements?: Set<() => void>;
+  recentDisplayRetirements?: Set<() => void>;
+  recentDisplayRevision?: number;
+  recentDisplayAggregateCredits?: number;
   physicalReaders?: Set<Promise<boolean>>;
 };
 /** Take the exact enrolled physical readers after writer admission is closed. */
@@ -88,6 +91,53 @@ export function acquireWorkoutReadEpoch(owner: SqlDatabase) {
 export function hasPendingWorkoutMetadata(owner: SqlDatabase) {
   return (epochs.get(owner)?.pendingWorkoutMetadata ?? 0) > 0;
 }
+/** A presentation receipt is distinct from the ordinary query/action epoch.
+ * The credit is usable only when all native work has actually settled. */
+export function acquireSettledRecentDisplayEpoch(owner: SqlDatabase) {
+  const epoch = epochs.get(owner);
+  if (
+    !epoch ||
+    epoch.pending ||
+    epoch.dirtyTransactions ||
+    epoch.detached ||
+    epoch.unsettledFailure
+  )
+    return;
+  const version = epoch.recentDisplayRevision;
+  let active = true;
+  const current = () =>
+    active &&
+    !epoch.detached &&
+    !epoch.unsettledFailure &&
+    !epoch.dirtyTransactions &&
+    epoch.recentDisplayRevision === version;
+  return {
+    current,
+    credit: () =>
+      current() && !epoch.pending
+        ? (epoch.recentDisplayAggregateCredits ?? 0)
+        : undefined,
+    beforeDispatch(retire: () => void) {
+      if (!current()) return;
+      const watchers = (epoch.recentDisplayRetirements ??= new Set());
+      watchers.add(retire);
+      return () => {
+        watchers.delete(retire);
+      };
+    },
+    dispose() {
+      active = false;
+    },
+  };
+}
+
+export function retireSettledRecentDisplay(epoch: ProtectedReadEpoch) {
+  epoch.recentDisplayRevision = (epoch.recentDisplayRevision ?? 0) + 1;
+  const watchers = epoch.recentDisplayRetirements;
+  epoch.recentDisplayRetirements = undefined;
+  for (const retire of watchers ?? []) retire();
+}
+
 function acquireEpoch(
   owner: SqlDatabase,
   independent: boolean,

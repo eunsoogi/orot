@@ -70,6 +70,11 @@ final class ConversationNativeSceneOwnership {
         leases.contains(requestId)
     }
 
+    func shortLeaseWitness(_ requestId: String, original: Bool) -> ConversationShortLeaseWitness? {
+        dispatchPrecondition(condition: .onQueue(.main))
+        return original ? leases.originalWitness(for: requestId) : leases.witness(for: requestId)
+    }
+
     func beginShortLease(_ requestId: String, expired: @escaping () -> Void) -> Bool {
         guard !leases.contains(requestId) else { return false }
         let epoch = UUID()
@@ -84,7 +89,7 @@ final class ConversationNativeSceneOwnership {
     }
 
     func finishShortLease(_ requestId: String) {
-        if let task = leases.retire(requestId) {
+        if let task = leases.retire(requestId, endingRequest: true) {
             UIApplication.shared.endBackgroundTask(task)
         }
     }
@@ -95,23 +100,62 @@ struct ConversationShortLeaseBook<Resource> {
     private struct Entry {
         let epoch: UUID
         let resource: Resource
+        let witness: ConversationShortLeaseWitness
     }
 
     private var entries: [String: Entry] = [:]
+    private var originals: [String: ConversationShortLeaseWitness] = [:]
 
     func contains(_ requestId: String) -> Bool {
         entries[requestId] != nil
     }
 
-    mutating func register(_ resource: Resource, requestId: String, epoch: UUID) {
-        precondition(entries[requestId] == nil)
-        entries[requestId] = Entry(epoch: epoch, resource: resource)
+    func witness(for requestId: String) -> ConversationShortLeaseWitness? {
+        entries[requestId]?.witness
     }
 
-    mutating func retire(_ requestId: String, matching epoch: UUID? = nil) -> Resource? {
+    func originalWitness(for requestId: String) -> ConversationShortLeaseWitness? {
+        originals[requestId]
+    }
+
+    mutating func register(_ resource: Resource, requestId: String, epoch: UUID) {
+        precondition(entries[requestId] == nil)
+        let witness = ConversationShortLeaseWitness()
+        entries[requestId] = Entry(epoch: epoch, resource: resource, witness: witness)
+        if originals[requestId] == nil {
+            originals[requestId] = witness
+        }
+    }
+
+    mutating func retire(_ requestId: String, matching epoch: UUID? = nil, endingRequest: Bool = false) -> Resource? {
+        if endingRequest {
+            originals.removeValue(forKey: requestId)
+        }
         guard let entry = entries[requestId], epoch == nil || entry.epoch == epoch else { return nil }
+        entry.witness.retire()
         entries.removeValue(forKey: requestId)
         return entry.resource
+    }
+}
+
+/// Captured on the lease owner's queue and checked from native workers.
+/// Revocation is permanent, even if UIKit grants the same request another lease.
+final class ConversationShortLeaseWitness: @unchecked Sendable {
+    private let lock = NSLock()
+    private var live = true
+
+    fileprivate init() {}
+
+    func isCurrent() -> Bool {
+        lock.withLock { live }
+    }
+
+    func publishWhileCurrent(_ publish: () -> Bool) -> Bool {
+        lock.withLock { live && publish() }
+    }
+
+    fileprivate func retire() {
+        lock.withLock { live = false }
     }
 }
 
@@ -143,6 +187,10 @@ func observeConversationBackgroundFixtureFailure(_ module: ConversationExecution
 
 #if OROT_TESTS && targetEnvironment(simulator)
     extension ConversationExecutionModule {
+        func ownsShortLease(_ requestId: String) -> Bool {
+            shortLeaseWitness(requestId) != nil
+        }
+
         /// Signal the test host only after the saved answer and an actual background lease coexist.
         @objc(signalBackgroundCommit:token:resolver:rejecter:)
         func signalBackgroundCommit(_ requestId: String, token: String, resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
@@ -161,6 +209,16 @@ func observeConversationBackgroundFixtureFailure(_ module: ConversationExecution
 private let conversationProcessInstance = UUID().uuidString
 
 extension ConversationExecutionModule {
+    /// Retention borrows only the original grant. A rearmed grant cannot adopt its bytes.
+    @MainActor
+    func photoReplyShortLeaseWitness(_ replyID: String) -> ConversationShortLeaseWitness? {
+        let suffix = replyID.utf8.dropFirst(12)
+        guard replyID.hasPrefix("photo-reply:"), suffix.count == 32,
+              suffix.allSatisfy({ (48 ... 57).contains($0) || (97 ... 102).contains($0) })
+        else { return nil }
+        return shortLeaseWitness(replyID, original: true)
+    }
+
     @objc(protectedDataAvailable:rejecter:)
     func protectedDataAvailable(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
         resolve(UIApplication.shared.isProtectedDataAvailable)

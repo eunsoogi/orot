@@ -7,13 +7,16 @@ import {
   type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native';
-import type { SwipeActionIconTile } from './SwipeActionIconTiles';
+import {
+  swipeActionCaption,
+  type SwipeActionIconTile,
+} from './SwipeActionIconTiles';
 
 interface NativeProps extends ViewProps {
-  readonly materialActions: readonly Pick<
+  readonly materialActions: readonly (Pick<
     SwipeActionIconTile,
-    'caption' | 'label' | 'symbol' | 'tone' | 'testID'
-  >[];
+    'label' | 'symbol' | 'tone' | 'testID'
+  > & { readonly caption: string })[];
   readonly materialDisabled: boolean;
   readonly materialRevealed: boolean;
   readonly onMaterialSwipeAction: (
@@ -68,16 +71,13 @@ export function NativeMaterialSwipe({
     <View {...pressCancellation.panHandlers}>
       <NativeSurface
         testID={testID}
-        // UIKit exposes one title for display and VoiceOver, so retain the full action label.
-        materialActions={actions.map(
-          ({ caption, label, symbol, tone, testID: actionID }) => ({
-            caption,
-            label,
-            symbol,
-            tone,
-            testID: actionID,
-          }),
-        )}
+        materialActions={actions.map(action => ({
+          caption: swipeActionCaption(action),
+          label: action.label,
+          symbol: action.symbol,
+          tone: action.tone,
+          testID: action.testID,
+        }))}
         materialDisabled={disabled}
         materialRevealed={revealed}
         onMaterialSwipeReveal={event => {

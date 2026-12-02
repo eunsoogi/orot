@@ -73,10 +73,19 @@ async function seedInterruptedMigration(): Promise<BackupProbeResult> {
 }
 
 async function verifyRecoveryAndBackupEligibility(): Promise<BackupProbeResult> {
-  // The restarted process retries migration, then opens the same encrypted database with its saved key.
-  await runStorageProbe('restart');
-  await runAgentMemoryProbe('tombstone-restart');
+  // Keep the synthetic unsupported key class across restart and verify that
+  // migration still rejects it before the probe restores an accepted class.
   const original = await readDatabaseKey();
+  let migrationRejected = false;
+  try {
+    await migrateDatabaseKeyForBackup();
+  } catch {
+    migrationRejected = true;
+  }
+  const afterFailure = await readDatabaseKey();
+  if (!migrationRejected || afterFailure.password !== original.password) {
+    throw new Error('The restarted migration changed an unsupported key.');
+  }
   const restored = await setGenericPassword(
     databaseKeyAccount,
     original.password,
@@ -100,6 +109,11 @@ async function verifyRecoveryAndBackupEligibility(): Promise<BackupProbeResult> 
       'The existing SQLCipher key did not retain its bytes and eligibility.',
     );
   }
+
+  // Reopen and prove the original encrypted records only after restoring
+  // the same key bytes to the class required by the native factory.
+  await runStorageProbe('restart');
+  await runAgentMemoryProbe('tombstone-restart');
 
   const audio = syntheticFixture.cases[0]?.audio;
   if (!audio)

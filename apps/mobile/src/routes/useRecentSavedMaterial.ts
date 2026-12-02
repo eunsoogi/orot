@@ -14,8 +14,13 @@ import {
   openRecentSavedRow,
   type RecentRowSelection,
 } from './openRecentSavedRow';
-import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
 import type { RecentPageRefresh } from './recentPageRefresh';
+import {
+  coverRecentStream,
+  type RecentWarmPaintPort,
+  useRecentOwnedInvalidation,
+  useRecentTabCover,
+} from './recentStreamCover';
 import {
   requestRecentSavedMaterialPage,
   type LoadRecentPage,
@@ -37,11 +42,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     current: () => boolean,
     invalidate: () => void,
   ) => () => void,
-  warm?: Readonly<{
-    blocked: boolean;
-    awaitWriterSettlement?: boolean;
-    publish(receipt?: SettledRecentReceipt): void;
-  }>,
+  warm?: RecentWarmPaintPort,
 ) {
   const route = useRef({ active, ownership });
   route.current = { active, ownership };
@@ -106,10 +107,15 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
   }, [abort, forgetWitnesses]);
   const warmPublish = warm?.publish;
   const awaitWriterSettlement = warm?.awaitWriterSettlement;
+  const settledOwner = warm?.settledOwner;
   const invalidate = useCallback(() => {
     warmPublish?.();
     reset();
   }, [reset, warmPublish]);
+  const cover = useCallback(
+    () => coverRecentStream(settledOwner, reset, invalidate),
+    [invalidate, reset, settledOwner],
+  );
   const refuse = useCallback(() => {
     invalidate();
     setState('refused');
@@ -121,40 +127,30 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     abort,
     keepPages,
     warmPublish ? reset : undefined,
+    settledOwner ? cover : undefined,
   );
   const previousScopedLoader = useRef(subscribeOwnedChanges ? load : undefined);
   useLayoutEffect(() => {
     const next = subscribeOwnedChanges ? load : undefined;
     if (next === previousScopedLoader.current) return;
     previousScopedLoader.current = next;
-    invalidate();
-  }, [load, subscribeOwnedChanges, invalidate]);
-  useLayoutEffect(() => {
-    if (!active || !enabled || !subscribeOwnedChanges) return;
-    const current = captureCurrent();
-    const revision = visibilityRevision.current;
-    return subscribeOwnedChanges(
-      () => revision === visibilityRevision.current && current() && canAccess(),
-      invalidate,
-    );
-  }, [
-    active,
-    enabled,
+    cover();
+  }, [load, subscribeOwnedChanges, cover]);
+  useRecentOwnedInvalidation({
+    active: active && enabled,
     captureCurrent,
     canAccess,
     invalidate,
     pageEpoch,
     subscribeOwnedChanges,
-  ]);
+    visibilityRevision,
+  });
   // Commits can finish after the user changes tabs or before the route focuses again.
   useEffect(
     () => (enabled ? subscribeChanges(invalidate) : undefined),
     [enabled, invalidate, subscribeChanges],
   );
-  useLayoutEffect(
-    () => tabAuthority?.subscribe(invalidate),
-    [invalidate, tabAuthority],
-  );
+  useRecentTabCover(tabAuthority, cover);
   useEffect(() => {
     if (!enabled) return;
     const protection = conversationExecutionNative();
@@ -171,6 +167,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       requestRecentSavedMaterialPage(
         {
           publishSettled: warmPublish,
+          settledOwner,
           captureCurrent,
           canAccess,
           requireBridge,
@@ -196,6 +193,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       load,
       refuse,
       requireBridge,
+      settledOwner,
       awaitWriterSettlement,
       warmPublish,
     ],

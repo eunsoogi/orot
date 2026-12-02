@@ -15,6 +15,12 @@ export type ReadSummary = Extract<
   { status: 'saved' }
 >;
 
+/** View state distinguishes a settled saved result from an authorized stale notice. */
+export type SummaryState =
+  | { status: 'loading' | 'empty' | 'error' }
+  | { status: 'saved'; value: ReadSummary; key: string }
+  | { status: 'source-changed'; key: string };
+
 export type SummarySourceNavigation = {
   readonly onOpenSource: (
     reference: EvidenceReference,
@@ -26,8 +32,10 @@ export type SummarySourceNavigation = {
 type Props = SummarySourceNavigation & {
   readonly validated: ReadSummary;
   readonly current: () => boolean;
+  readonly canAct?: () => boolean;
   readonly create: () => void;
   readonly disabled: boolean;
+  readonly actionBusy?: boolean;
   readonly visibleOwner?: {
     readonly store: object;
     readonly mountedSession: number;
@@ -37,14 +45,16 @@ type Props = SummarySourceNavigation & {
 function Card({
   validated,
   current,
+  canAct = current,
   create,
   disabled,
+  actionBusy,
   onOpenSource,
   onLinkError,
   visibleOwner,
 }: Props) {
-  const latest = useRef(current);
-  latest.current = current;
+  const latest = useRef({ read: current, canAct });
+  latest.current = { read: current, canAct };
   const store = visibleOwner?.store;
   const mountedSession = visibleOwner?.mountedSession;
   useLayoutEffect(() => {
@@ -53,7 +63,7 @@ function Card({
       !store ||
       mountedSession === undefined ||
       !target.summary ||
-      !latest.current()
+      !latest.current.read()
     )
       return;
     return attachOverviewSummary(store, {
@@ -63,16 +73,16 @@ function Card({
       summaryId: target.summary.id,
       revision: target.summary.revision,
       window: result.reference.window,
-      current: () => latest.current(),
+      current: () => latest.current.canAct(),
     });
   }, [mountedSession, store, validated]);
   const open = useArchivedCitationOpen(
     validated.target,
     (reference, owner) => {
-      if (current()) onOpenSource(reference, owner);
+      if (latest.current.canAct()) onOpenSource(reference, owner);
     },
     () => {
-      if (current()) onLinkError();
+      if (latest.current.canAct()) onLinkError();
     },
   );
   return (
@@ -80,6 +90,7 @@ function Card({
       intent="health-summary"
       onCreate={create}
       disabled={disabled}
+      actionBusy={actionBusy}
       state={{
         status: 'settled',
         artifact: {
@@ -87,8 +98,9 @@ function Card({
             result: validated.result,
             onOpenSource,
             onLinkError,
+            controlsDisabled: actionBusy,
             openArchivedCitation: citation => {
-              if (current()) open(citation);
+              if (latest.current.canAct()) open(citation);
             },
           },
         },
@@ -100,14 +112,14 @@ function Card({
 export function OverviewHealthSummaryResult(
   props: Props & { readonly resolve?: ResolveArchivedCitation },
 ) {
-  const { current, resolve } = props;
+  const { current, canAct = current, resolve } = props;
   const guarded = useCallback<ResolveArchivedCitation>(
     async (target, ordinal, signal) => {
-      if (!current() || signal.aborted) return;
+      if (!canAct() || signal.aborted) return;
       const selected = await resolve?.(target, ordinal, signal);
-      return current() && !signal.aborted ? selected : undefined;
+      return canAct() && !signal.aborted ? selected : undefined;
     },
-    [current, resolve],
+    [canAct, resolve],
   );
   return (
     <ResolveArchivedCitationContext.Provider value={guarded}>

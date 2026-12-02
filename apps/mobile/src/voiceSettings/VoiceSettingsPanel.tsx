@@ -23,7 +23,10 @@ import { LiveVoicePreferencesPanel } from './LiveVoicePreferencesPanel';
 import type { LiveVoicePreferencesDraft } from './LiveVoicePreferencesPanel';
 import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import { selectOpenAiVoicePair } from './reviewOpenAiVoicePair';
-import { usePreviouslyReviewedVoicePair } from './usePreviouslyReviewedVoicePair';
+import {
+  useCurrentVoicePairPreview,
+  usePreviouslyReviewedVoicePair,
+} from './usePreviouslyReviewedVoicePair';
 import { VoicePairPreferences } from './VoicePairPreferences';
 import type { LiveResponsesSettings } from './liveResponsesSettings';
 import { useOpenAiVoicePairSave } from './useOpenAiVoicePairSave';
@@ -61,26 +64,19 @@ export function VoiceSettingsPanel({
       (hasLiveVoiceRuntime() && hasLiveResponsesRuntime())) &&
     knownPair;
   const apiSelectable = catalog.fresh && eligible && catalog.connected;
-  // A legacy installation may have an exact authorized pair but no catalog
-  // cache yet. Show just that proven pair, never use it as fresh availability.
-  const allowSavedPreview =
-    !catalog.fresh && !catalog.ids.length && !catalog.toolIds.length;
-  const preview =
-    allowSavedPreview &&
-    catalog.connected &&
-    !selection.pairAwaitingActivation &&
-    savedMode === 'openai-api' &&
-    mode === savedMode &&
-    savedModel === liveModel &&
-    tool?.revision === revision &&
-    tool.restored
-      ? tool.model
-      : undefined;
+  const saved = useCurrentVoicePairPreview(
+    mode === savedMode && tool?.revision === revision
+      ? tool?.restored
+      : undefined,
+  );
+  // A partial cache can omit either saved model. Add the proven pair to the
+  // read-only view while fresh selection and Save still use the catalog alone.
+  const preview = catalog.fresh ? undefined : saved?.nativeGrant.backendModel;
   usePreviouslyReviewedVoicePair({
     revision,
     eligible:
       active &&
-      (knownPair || allowSavedPreview) &&
+      (knownPair || !catalog.fresh) &&
       catalog.connected &&
       !selection.pairAwaitingActivation &&
       savedMode === 'openai-api' &&
@@ -89,8 +85,7 @@ export function VoiceSettingsPanel({
       model === savedModel &&
       voice === voiceSettingsStore,
     hasDraft: speechRevision === revision || tool?.revision === revision,
-    allowed: catalog.toolIds,
-    allowSavedPreview,
+    freshToolModels: catalog.fresh ? catalog.toolIds : null,
     restore: (owner, restored) => {
       setSpeechRevision(owner);
       setTool({
@@ -183,11 +178,7 @@ export function VoiceSettingsPanel({
         revision === null ? null : (
           <VoicePairPreferences
             revision={revision}
-            saved={
-              mode === savedMode && tool?.revision === revision
-                ? tool.restored
-                : undefined
-            }
+            saved={saved}
             editable={
               apiSelectable &&
               !!(livePreferences || voice === voiceSettingsStore)
@@ -201,7 +192,11 @@ export function VoiceSettingsPanel({
       }
       tools={
         <OpenAiVoiceToolOptions
-          models={preview ? [preview] : catalog.toolIds}
+          models={
+            preview && !catalog.toolIds.includes(preview)
+              ? [...catalog.toolIds, preview]
+              : catalog.toolIds
+          }
           selected={tool?.revision === revision ? tool.model : undefined}
           disabled={
             busy || failedLoad || pairedSave.busy || !catalog.fresh || !eligible

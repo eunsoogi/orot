@@ -4,12 +4,20 @@ import { watchEncounterNativeAdmission } from '../encounterReview/nativeAdmissio
 import { t } from '../i18n';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { isHistoryMemory, type SavedMemory } from './unifiedSavedMemories';
+import {
+  removeSavedMemory,
+  savedMemoryRemovalTarget,
+} from './savedMemoryRemovalCommand';
+import type { SavedMemory } from './unifiedSavedMemories';
 import type { useSavedMemories } from './useSavedMemories';
 
 type Read = NonNullable<ReturnType<typeof useSavedMemories>['readyRead']>;
 type Protection = NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
-type Target = { read: Read; started?: true; protection?: Protection };
+type Target = {
+  read: Read;
+  started?: true;
+  protection?: Protection;
+};
 
 /** One confirmation per current list read, including while the native alert is open. */
 export function useSavedMemorySwipeActions({
@@ -81,13 +89,13 @@ export function useSavedMemorySwipeActions({
     target.started = true;
     const protection = target.protection;
     try {
-      if (!protection || !(await protection.confirm())) return;
+      if (!protection) return;
       await work(protection);
     } catch {
       if (current(target) && !protection?.signal.aborted)
         setFailure({
           read: target.read,
-          message: t('manualHistory.error.delete'),
+          message: t('savedMemory.deleteFailed'),
         });
     } finally {
       release(target);
@@ -95,15 +103,15 @@ export function useSavedMemorySwipeActions({
   }
 
   function requestDelete(row: SavedMemory) {
-    if (!isHistoryMemory(row)) return;
+    const removal = savedMemoryRemovalTarget(row);
     const target = claim(row);
     if (!target) return;
     const cancel = () => {
       if (!target.started) release(target);
     };
     Alert.alert(
-      t('manualHistory.detail.delete'),
-      t('manualHistory.detail.confirmDelete'),
+      t('savedMemory.delete'),
+      t('savedMemory.confirmDelete'),
       [
         {
           text: t('manualHistory.detail.cancelDelete'),
@@ -111,18 +119,27 @@ export function useSavedMemorySwipeActions({
           onPress: cancel,
         },
         {
-          text: t('manualHistory.detail.confirmDeleteAction'),
+          text: t('ragConversation.history.deleteAction'),
           style: 'destructive',
           onPress: () =>
             perform(target, async protection => {
-              const { openLocalCurrentHistoryDeletion } =
-                require('../manualHistory/localRepository') as typeof import('../manualHistory/localRepository');
-              const repository = await openLocalCurrentHistoryDeletion();
-              if (!(await protection.confirm())) return;
               const canDelete = () =>
                 current(target) && !protection.signal.aborted;
-              if (!(await repository.deleteCurrent(row.record.id, canDelete)))
-                throw new Error('Selected history is no longer current.');
+              const result = await removeSavedMemory(removal, {
+                current: canDelete,
+                confirm: protection.confirm,
+              });
+              if (result === 'retired') return;
+              if (result === 'unavailable') {
+                if (canDelete())
+                  setFailure({
+                    read: target.read,
+                    message: t('savedMemory.deleteUnavailable'),
+                  });
+                return;
+              }
+              if (result !== 'removed')
+                throw new Error('Selected Memory is no longer current.');
               if (canDelete()) await refresh();
             }),
         },

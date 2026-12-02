@@ -1,0 +1,76 @@
+#pragma once
+#import <Foundation/Foundation.h>
+#import <Security/Security.h>
+#include "jsi/jsi.h"
+#include <cassert>
+#include <set>
+#include <string>
+
+static NSString *fixtureMarker = @"ready";
+static bool failMarkerUpdate = false;
+static int markerUpdates = 0;
+static std::string refusedProtectionPath;
+static std::set<std::string> protectedFiles;
+
+static NSData *markerReference() {
+    return [@"canonical-host-original-item" dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+extern "C" OSStatus OrotSyntheticCopyMatching(CFDictionaryRef query, CFTypeRef *out) {
+    NSDictionary *request = (__bridge NSDictionary *)query;
+    NSString *account = request[(__bridge id)kSecAttrAccount];
+    NSString *service = request[(__bridge id)kSecAttrService];
+    const bool readsKey = [account isEqualToString:@"database"];
+    assert(readsKey ? [service isEqualToString:@"com.orot.mobile.database-encryption-key.v1"]
+                    : [account isEqualToString:@"state"] &&
+                          [service isEqualToString:@"com.orot.mobile.database-initialization.v1"]);
+    NSString *value = readsKey ? [@"" stringByPaddingToLength:64 withString:@"a" startingAtIndex:0]
+                               : fixtureMarker;
+    *out = CFBridgingRetain(@{
+        (__bridge id)kSecAttrAccount : account,
+        (__bridge id)kSecAttrService : service,
+        (__bridge id)kSecAttrAccessible : (__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        (__bridge id)kSecValueData : [value dataUsingEncoding:NSUTF8StringEncoding],
+        (__bridge id)kSecValuePersistentRef : markerReference(),
+    });
+    return errSecSuccess;
+}
+
+extern "C" OSStatus OrotSyntheticUpdate(CFDictionaryRef query, CFDictionaryRef update) {
+    NSDictionary *match = (__bridge NSDictionary *)query;
+    NSDictionary *values = (__bridge NSDictionary *)update;
+    assert(match.count == 1 &&
+           [match[(__bridge id)kSecValuePersistentRef] isEqual:markerReference()]);
+    assert(values.count == 1 && [fixtureMarker isEqualToString:@"pending"]);
+    id value = values[(__bridge id)kSecValueData];
+    assert([value isEqual:[@"ready" dataUsingEncoding:NSUTF8StringEncoding]]);
+    markerUpdates++;
+    if (failMarkerUpdate)
+        return errSecInteractionNotAllowed;
+    fixtureMarker = @"ready";
+    return errSecSuccess;
+}
+
+bool OrotTestEnsureComplete(const std::string &path) {
+    if (path == refusedProtectionPath)
+        return false;
+    protectedFiles.insert(path);
+    return true;
+}
+
+static void prepareSchema(facebook::jsi::Runtime &runtime) {
+    constexpr auto code = R"JS(
+          startup.raw._selectOwnedTransactions();
+          startup.raw.executeSync('CREATE TABLE source_records(id INTEGER)');
+          startup.raw.executeSync('CREATE TABLE transcript_segments(id INTEGER)');
+          startup.raw.executeSync('CREATE TABLE visit_question_periods(id INTEGER)');
+          startup.raw.executeSync('CREATE TABLE symptom_summary_runs(id INTEGER)');
+          startup.raw.executeSync('CREATE INDEX visit_question_period_scope ON visit_question_periods(id)');
+          startup.raw.executeSync('CREATE INDEX symptom_summary_order ON symptom_summary_runs(id)');
+          startup.raw.executeSync('CREATE INDEX transcript_segments_local_query_idx ON transcript_segments(id)');
+          startup.raw.executeSync('CREATE TRIGGER evidence_spans_require_source_insert AFTER INSERT ON source_records BEGIN SELECT 1; END');
+          startup.raw.executeSync('PRAGMA user_version = 20');
+        )JS";
+    runtime.evaluateJavaScript(std::make_shared<facebook::jsi::StringBuffer>(code),
+                               "canonical-schema");
+}

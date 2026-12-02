@@ -20,6 +20,7 @@ import type { SqlDatabase } from '@orot/storage';
 import {
   afterPhysicalReadersClose,
   attachProtectedReadEpoch,
+  retireSettledRecentDisplay,
   type ProtectedReadEpoch,
 } from './protectedReadLease';
 export {
@@ -65,6 +66,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     trace?: GuardedMutationBoundary,
     metadataOnly = false,
     owner?: GuardedTransactionScope,
+    possibleAggregateReceipt = false,
   ): R => {
     // Direct execute shares the native connection with tx.execute. Either can
     // make an admitted callback dirty, and op-sqlite commits after it returns.
@@ -86,6 +88,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       notifySettlement();
     };
     try {
+      if (!possibleAggregateReceipt) retireSettledRecentDisplay(epoch);
       const result = dispatchGuardedMutation(
         epoch.preDispatchRetirements,
         call,

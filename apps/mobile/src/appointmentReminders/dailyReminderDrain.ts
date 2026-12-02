@@ -13,6 +13,7 @@ export function createDailyReminderDrain(input: {
   deliver: () => Promise<void | boolean>;
   onBusy: () => void;
   onClosed: () => void;
+  onInitialResult?: (result: 'settled' | 'unavailable') => void;
 }) {
   let queue = Promise.resolve();
   let restorePending = true;
@@ -23,11 +24,15 @@ export function createDailyReminderDrain(input: {
         try {
           closed = await input.cleanup();
         } catch {
+          input.onInitialResult?.('unavailable');
           return;
         }
         if (closed) input.onClosed();
         // A new user tap takes priority over restoring a previously active destination.
-        if ((await input.deliver()) === false) return;
+        if ((await input.deliver()) === false) {
+          input.onInitialResult?.('unavailable');
+          return;
+        }
         if (
           restorePending &&
           (!input.shouldRestore || (await input.shouldRestore()))
@@ -35,13 +40,18 @@ export function createDailyReminderDrain(input: {
           const result = await input.restore();
           if (result === 'busy') {
             input.onBusy();
+            input.onInitialResult?.('unavailable');
             return;
           }
-          if (result === 'deferred') return;
+          if (result === 'deferred') {
+            input.onInitialResult?.('unavailable');
+            return;
+          }
           restorePending = false;
         }
+        input.onInitialResult?.('settled');
       })
-      .catch(() => undefined);
+      .catch(() => input.onInitialResult?.('unavailable'));
     return queue;
   };
 }

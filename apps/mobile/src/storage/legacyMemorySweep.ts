@@ -89,6 +89,7 @@ export async function runLegacyMemorySweep(
   if (!lease.current() || !(await lease.confirm()) || !lease.current())
     throw new Error('Protected Memory maintenance is no longer available.');
   let result: LegacyMemorySweepResult | undefined;
+  let emptyReady = false;
   await database.transaction(async tx => {
     const current = () => {
       if (!lease.current())
@@ -229,8 +230,14 @@ export async function runLegacyMemorySweep(
     if (!(await lease.confirm()))
       throw new Error('Protected Memory maintenance is no longer available.');
     current();
-    tx.commit();
+    // No candidate rows means no mutation was attempted. An empty ready
+    // observation can use normal settled completion without dispatching a
+    // writer-classified commit that would retire unrelated chart readers.
+    emptyReady = rows.length === 0 && result.status === 'ready';
+    if (!emptyReady) tx.commit();
   });
   if (!result) throw new Error('Protected Memory maintenance did not settle.');
+  if (emptyReady && !lease.current())
+    throw new Error('Protected Memory maintenance owner changed.');
   return result;
 }
