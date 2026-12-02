@@ -86,7 +86,8 @@ export function useOverviewDailyReportArtifact(
   useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
-  const todayKey = active ? todayIdentity()?.key : undefined;
+  // Visibility is not a change to the day or its saved report identity.
+  const todayKey = todayIdentity()?.key;
   // Only a new settled report identity can wake this read; streamed prose is
   // not a report and must not repeat SQL/source validation.
   const selected = session?.messages

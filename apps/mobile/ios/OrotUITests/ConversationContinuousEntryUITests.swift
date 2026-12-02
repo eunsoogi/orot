@@ -8,7 +8,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
     func testContinuousEntryRestoresChoiceBoundaryAfterRestart() throws {
         let app = XCUIApplication()
         let launchArguments = ["-OROT_TEST_SCENARIO", "conversation-retention", "-OROT_TEST_CONTINUOUS_RETENTION", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        let observeTimestamps = ProcessInfo.processInfo.environment["OROT_TEST_RETENTION_BASELINE"] != "YES"
+        let measureColdUsability = ProcessInfo.processInfo.environment["OROT_TEST_COLD_RESTORE_USABILITY"] == "YES"
+        let observeTimestamps = !measureColdUsability && ProcessInfo.processInfo.environment["OROT_TEST_RETENTION_BASELINE"] != "YES"
         app.launchArguments = launchArguments + (observeTimestamps ? ["-OROT_TEST_RETENTION_CLOCK", "send"] : [])
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
@@ -21,10 +22,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         }
         app.terminate()
         app.launchArguments = launchArguments + (observeTimestamps ? ["-OROT_TEST_RETENTION_CLOCK", "restore"] : [])
-        app.launch()
-        // Match the semantic answer container, not its equally labelled nested text span.
-        let restored = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "rag-conversation-answer-body", "Synthetic committed response")).firstMatch
-        XCTAssertTrue(UITestConditions.exists(restored), "The current entry must restore without manual session selection")
+        let restored = try ConversationHistoryUITestConditions.launchRestoredAnswer(app, measureColdUsability: measureColdUsability, testCase: self)
+        guard !measureColdUsability else { return }
         // At the assistant's exact 24-hour boundary, each bubble must retain its own original local date.
         if observeTimestamps {
             try assertTimestamps(in: app, user: "Jan 2, 2035", assistant: "Jan 3, 2035", phase: "restored")

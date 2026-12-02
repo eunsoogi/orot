@@ -103,6 +103,7 @@ export function createConversationSessionRequests(
       explicitQuestion?: string,
       hasPhoto = false,
       onOwner?: (cancel: () => boolean) => void,
+      visitRetryOf?: number,
     ) {
       const session = find(id);
       const start = prepareConversationRequest(
@@ -117,20 +118,16 @@ export function createConversationSessionRequests(
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
       const controller = new AbortController();
+      const { signal } = controller;
       const snapshot = createActivity(id, responseId, userMessageId);
       snapshots.set(id, snapshot);
       controllers.set(id, controller);
       pendingTurns.set(id, request);
-      const memory = ordinaryMemory.begin(
-        id,
-        question,
-        controller.signal,
-        memoryMode,
-      );
+      const memory = ordinaryMemory.begin(id, question, signal, memoryMode);
       onOwner?.(bindRequestCancel(controllers, id, controller, cancel));
       update(id, { ...change, requestActivity: snapshot.getSnapshot() });
       const current = () =>
-        controllers.get(id) === controller && !controller.signal.aborted;
+        controllers.get(id) === controller && !signal.aborted;
       let memoryShown = false;
       let activity: turnActivity.ConversationTurnActivity | undefined;
       let retained: Awaited<ReturnType<typeof beginTurn>>;
@@ -196,11 +193,9 @@ export function createConversationSessionRequests(
           return;
         lifetime.outcome(controller, outcome);
         if (outcome.status === 'failure' || outcome.status === 'unavailable') {
-          fail(
-            outcome.status === 'failure' ? outcome : 'unavailable',
-            undefined,
-            retained?.toolMessageId,
-          );
+          const failure =
+            outcome.status === 'failure' ? outcome : 'unavailable';
+          fail(failure, undefined, retained?.toolMessageId);
           return;
         }
         if (outcome.status === 'answer')
@@ -226,7 +221,11 @@ export function createConversationSessionRequests(
           memory.show();
         }
       } catch {
-        if (current()) fail('unavailable', copy.unavailable);
+        const interrupted =
+          retention && !retained && session.messages.at(-1)?.id === visitRetryOf
+            ? session.messages
+            : undefined;
+        if (current()) fail('unavailable', undefined, undefined, interrupted);
       } finally {
         if (!memoryShown) memory?.discard();
         await finishConversationLiveRequest(ownership, {

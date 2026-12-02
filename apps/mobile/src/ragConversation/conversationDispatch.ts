@@ -49,6 +49,11 @@ export function conversationDispatch(input: {
 }) {
   const execution = input.options?.execution;
   const preparing = new Map<number, AbortController>();
+  const clearPreparation = (id: number, controller: AbortController) => {
+    if (preparing.get(id) !== controller) return;
+    preparing.delete(id);
+    input.update(id, { preparingSend: false, preparingQuickChoice: undefined });
+  };
   const cancelPreparation = (id: number) => {
     const controller = preparing.get(id);
     if (!controller) return;
@@ -66,6 +71,7 @@ export function conversationDispatch(input: {
     prompt?: string,
     registerOwner?: (cancel: () => boolean) => void,
     quickChoice = false,
+    visitRetryOf?: number,
   ) => {
     const session = input.find(id);
     if (
@@ -84,6 +90,7 @@ export function conversationDispatch(input: {
         prompt,
         prompt === undefined && input.photoDrafts.get(id).status !== 'empty',
         registerOwner,
+        visitRetryOf,
       );
       return;
     }
@@ -193,14 +200,9 @@ export function conversationDispatch(input: {
         prompt,
         hasPhoto(),
         registerOwner,
+        visitRetryOf,
       );
-      if (preparing.get(id) === controller) {
-        preparing.delete(id);
-        input.update(id, {
-          preparingSend: false,
-          preparingQuickChoice: undefined,
-        });
-      }
+      clearPreparation(id, controller);
       await sending;
     } catch (error) {
       if (dispatched) throw error;
@@ -218,13 +220,7 @@ export function conversationDispatch(input: {
       closeReservation();
       controller.signal.removeEventListener('abort', closeReservation);
       controller.signal.removeEventListener('abort', release);
-      if (preparing.get(id) === controller) {
-        preparing.delete(id);
-        input.update(id, {
-          preparingSend: false,
-          preparingQuickChoice: undefined,
-        });
-      }
+      clearPreparation(id, controller);
     }
   };
   return {
@@ -233,8 +229,12 @@ export function conversationDispatch(input: {
       for (const id of preparing.keys()) cancelPreparation(id);
     },
     send: (id: number, sender: ConversationSender) => send(id, sender),
-    sendPrompt: (id: number, prompt: string, sender: ConversationSender) =>
-      send(id, sender, prompt),
+    sendPrompt: (
+      id: number,
+      prompt: string,
+      sender: ConversationSender,
+      visitRetryOf?: number,
+    ) => send(id, sender, prompt, undefined, false, visitRetryOf),
     sendQuickPrompt: (id: number, prompt: string, sender: ConversationSender) =>
       send(id, sender, prompt, undefined, true),
     sendOwnedPrompt: (id: number, prompt: string, sender: ConversationSender) =>
