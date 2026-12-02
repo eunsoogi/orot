@@ -104,25 +104,32 @@ import XCTest
             let body = node(app, "overview-pending-photo-body")
             let previews = overlay.buttons.matching(identifier: "conversation-sent-photo-open")
             let receipt = overlay.staticTexts.matching(identifier: "conversation-message-receipt")
+            let window = app.windows.firstMatch
             let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                let frames = SentPhotoObservation.exactVisibleMessageFrames(
-                    in: app, transcript: app.windows.firstMatch, bodyID: "conversation-user-message", text: caption,
-                )
-                let keyboard = app.keyboards.firstMatch
-                // The accepted caption belongs to the pending message while the editor is empty.
                 guard draft.exists, let draftValue = draft.value as? String,
                       draftValue.isEmpty || draftValue == draft.placeholderValue,
-                      composer.exists, body.exists, frames.count == 1, body.frame.intersects(frames[0])
+                      composer.exists, body.exists, window.exists
                 else { return false }
-                let bottom = min(composer.frame.minY, keyboard.exists ? keyboard.frame.minY : app.frame.maxY)
+                let captionScroll = body.elementType == .scrollView ? body : body.scrollViews.firstMatch
+                guard captionScroll.exists else { return false }
+                let frames = SentPhotoObservation.exactVisibleMessageFrames(
+                    in: app, transcript: window, bodyID: "conversation-user-message", text: caption,
+                )
+                let keyboard = app.keyboards.firstMatch
+                let bounds = window.frame
+                let bottom = min(composer.frame.minY, keyboard.exists ? keyboard.frame.minY : bounds.maxY)
+                let unobscured = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width,
+                                        height: max(0, bottom - bounds.minY))
+                let viewport = captionScroll.frame.intersection(unobscured)
+                guard frames.count == 1, captionFrameIsVisible(frames[0], in: viewport, fully: colors.count == 1)
+                else { return false }
                 let thumbnails = previews.allElementsBoundByIndex.sorted { $0.frame.midX < $1.frame.midX }
-                // The caption can scroll within the bounded body. The photos and receipt must be on screen.
-                let geometryMatches = frames[0].minY < bottom &&
-                    thumbnails.count == colors.count && thumbnails.allSatisfy {
-                        $0.isHittable && app.frame.contains($0.frame) && $0.frame.maxY <= bottom
-                    } && receipt.count == 1 &&
+                // The pinned photos and receipt must be fully visible above the independent caption scroll.
+                let geometryMatches = thumbnails.count == colors.count && thumbnails.allSatisfy {
+                    $0.isHittable && unobscured.contains($0.frame) && $0.frame.maxY <= viewport.minY
+                } && receipt.count == 1 &&
                     (receipt.firstMatch.label.contains("전송 중") || receipt.firstMatch.label.contains("Sending")) &&
-                    app.frame.contains(receipt.firstMatch.frame) && receipt.firstMatch.frame.maxY <= bottom
+                    unobscured.contains(receipt.firstMatch.frame) && receipt.firstMatch.frame.maxY <= viewport.minY
                 // A hittable placeholder cannot satisfy the synthetic red/blue image check.
                 return geometryMatches && colors.indices.allSatisfy {
                     colors[$0].matchesCenter(of: thumbnails[$0])
@@ -158,6 +165,12 @@ import XCTest
                 XCTAssertEqual(UITestConditions.wait(for: [arrived]), .completed, "Fixture did not report \(result)")
             }
         }
+    }
+
+    /// The short caption must fit. The deliberately long caption may extend below its scroll viewport.
+    private func captionFrameIsVisible(_ caption: CGRect, in viewport: CGRect, fully: Bool) -> Bool {
+        guard !caption.isEmpty, !viewport.isEmpty else { return false }
+        return fully ? viewport.contains(caption) : !viewport.intersection(caption).isEmpty
     }
 
     private final class PendingPhotoReceipt: @unchecked Sendable {
