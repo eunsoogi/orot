@@ -1920,7 +1920,7 @@ new file mode 100644
 index 0000000..0133933
 --- /dev/null
 +++ b/cpp/OrotWorkerTransaction.hpp
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,162 @@
 +#pragma once
 +
 +#include "OrotAsyncTransactionSlot.hpp"
@@ -2037,6 +2037,10 @@ index 0000000..0133933
 +      return false;
 +    if (pragmaIs(name, "table_info") || pragmaIs(name, "index_info"))
 +      return argument && *argument;
++    // The checkpoint schema proof reads foreign keys on the same transaction.
++    // This read needs a named table in the explicitly selected main schema.
++    if (pragmaIs(name, "foreign_key_list"))
++      return pragmaIs(database, "main") && argument && *argument;
 +    // A constrained ALTER delegates validation to an internal quick_check
 +    // PRAGMA. It reads integrity state whether parameterized or not.
 +    if (pragmaIs(name, "quick_check"))
