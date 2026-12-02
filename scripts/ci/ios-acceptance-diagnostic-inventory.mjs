@@ -9,6 +9,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
+  // The held Visit request must lose its actual short lease on an owned Core Simulator.
+  'OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
   'OrotUITests/SelectedEncounterNativeUITests/testStockPanelDispatchesOnceAndRejectsStoppedOrRevokedPages',
   'OrotUITests/SelectedEncounterNativeUITests/testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval',
@@ -57,6 +59,8 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/EvidenceSourceDuoUITests/testOlderCitationFollowsTheReaderAcrossSourceReturns',
   // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
+  // The expanded Live transcript diagnostic uses large text and a synthetic call.
+  'OrotUITests/LiveVoiceExpandedTranscriptUITests/testExpandedLiveStackWithLargeTextAndLongTranscript',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitShowsEmptyAfterScheduleRetry',
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',

@@ -185,10 +185,12 @@
 		CFBEEE703335489C92AFCE11 /* ConversationSavedReportSourceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFBEEE703335489C92AFCE12 /* ConversationSavedReportSourceUITests.swift */; };
 		A71D65500000000000000003 /* RecordsReadingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71D65500000000000000004 /* RecordsReadingUITests.swift */; };
 		B293CE9B83AE4900898394E2 /* ConversationVisitPreparationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA841376EAD419392DD9172 /* ConversationVisitPreparationUITests.swift */; };
+		EB7D5D4F83A2A7933752C1B1 /* ConversationVisitRetryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73AC6D85F2C610B0E457780F /* ConversationVisitRetryUITests.swift */; };
 		A989C53E0100000000000011 /* AssistantReplyEntryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A989C53E0100000000000012 /* AssistantReplyEntryUITests.swift */; };
 		A989C53E0100000000000021 /* ReplyFocusGeometryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A989C53E0100000000000022 /* ReplyFocusGeometryUITests.swift */; };
 		A989C53E0100000000000001 /* AssistantAppearanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A989C53E0100000000000002 /* AssistantAppearanceUITests.swift */; };
 		A741BB000000000000000001 /* VoiceConversationCallUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B741BB000000000000000001 /* VoiceConversationCallUITests.swift */; };
+		A741BB000000000000000003 /* LiveVoiceExpandedTranscriptUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B741BB000000000000000003 /* LiveVoiceExpandedTranscriptUITests.swift */; };
 		A741BB000000000000000002 /* LiveVoiceGeometryTestReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B741BB000000000000000002 /* LiveVoiceGeometryTestReceipt.swift */; };
 		A652EBA3110F4C94A4E35001 /* ConversationToolEventsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A652EBA3110F4C94A4E35002 /* ConversationToolEventsUITests.swift */; };
 		A652EBA3110F4C94A4E35003 /* ConversationA2UIAccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A652EBA3110F4C94A4E35004 /* ConversationA2UIAccessibilityUITests.swift */; };
@@ -370,6 +372,7 @@
 		A93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift */; };
 		EB6A98B486C24C3DAAFCCB01 /* SettingsDisplayModeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */; };
 		A8D884E4B042451A9822514A /* RootSettingsNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */; };
+		92CF84E4B042451A9822514A /* SettingsVoiceCatalogUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */; };
 		DF18ABCD019B40AA9C138D21 /* SettingsPortraitNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF18ABCD019B40AA9C138D22 /* SettingsPortraitNavigationUITests.swift */; };
 		856e3b193f8769f1bc09bda3 /* ProviderSelectionDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = a23c13bada0fd75e87404dfe /* ProviderSelectionDuoUITests.swift */; };
 		BCAE2214CE9B75820591561B /* SettingsBackupDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7105E581D5A4BCA2DF07F257 /* SettingsBackupDuoUITests.swift */; };
@@ -723,6 +726,7 @@
 		A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportUITests.swift; sourceTree = "<group>"; };
 		EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsDisplayModeUITests.swift; sourceTree = "<group>"; };
 		A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RootSettingsNavigationUITests.swift; sourceTree = "<group>"; };
+		91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsVoiceCatalogUITests.swift; sourceTree = "<group>"; };
 		DF18ABCD019B40AA9C138D22 /* SettingsPortraitNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsPortraitNavigationUITests.swift; sourceTree = "<group>"; };
 		a23c13bada0fd75e87404dfe /* ProviderSelectionDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderSelectionDuoUITests.swift; sourceTree = "<group>"; };
 		7105E581D5A4BCA2DF07F257 /* SettingsBackupDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsBackupDuoUITests.swift; sourceTree = "<group>"; };
@@ -985,10 +989,12 @@
 		CFBEEE703335489C92AFCE12 /* ConversationSavedReportSourceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSavedReportSourceUITests.swift; sourceTree = "<group>"; };
 		A71D65500000000000000004 /* RecordsReadingUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordsReadingUITests.swift; sourceTree = "<group>"; };
 		2BA841376EAD419392DD9172 /* ConversationVisitPreparationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationVisitPreparationUITests.swift; sourceTree = "<group>"; };
+		73AC6D85F2C610B0E457780F /* ConversationVisitRetryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationVisitRetryUITests.swift; sourceTree = "<group>"; };
 		A989C53E0100000000000012 /* AssistantReplyEntryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AssistantReplyEntryUITests.swift; sourceTree = "<group>"; };
 		A989C53E0100000000000022 /* ReplyFocusGeometryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReplyFocusGeometryUITests.swift; sourceTree = "<group>"; };
 		A989C53E0100000000000002 /* AssistantAppearanceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AssistantAppearanceUITests.swift; sourceTree = "<group>"; };
 		B741BB000000000000000001 /* VoiceConversationCallUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceConversationCallUITests.swift; sourceTree = "<group>"; };
+		B741BB000000000000000003 /* LiveVoiceExpandedTranscriptUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveVoiceExpandedTranscriptUITests.swift; sourceTree = "<group>"; };
 		B741BB000000000000000002 /* LiveVoiceGeometryTestReceipt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveVoiceGeometryTestReceipt.swift; sourceTree = "<group>"; };
 		A652EBA3110F4C94A4E35002 /* ConversationToolEventsUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationToolEventsUITests.swift; sourceTree = "<group>"; };
 		A652EBA3110F4C94A4E35004 /* ConversationA2UIAccessibilityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationA2UIAccessibilityUITests.swift; sourceTree = "<group>"; };
@@ -1548,6 +1554,7 @@
 				A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */,
 				9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */,
 				A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */,
+				91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */,
 				AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */,
 				EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */,
 				DF18ABCD019B40AA9C138D22 /* SettingsPortraitNavigationUITests.swift */,
@@ -1602,10 +1609,12 @@
 				CFBEEE703335489C92AFCE12 /* ConversationSavedReportSourceUITests.swift */,
 				A71D65500000000000000004 /* RecordsReadingUITests.swift */,
 				2BA841376EAD419392DD9172 /* ConversationVisitPreparationUITests.swift */,
+				73AC6D85F2C610B0E457780F /* ConversationVisitRetryUITests.swift */,
 				A989C53E0100000000000012 /* AssistantReplyEntryUITests.swift */,
 				A989C53E0100000000000022 /* ReplyFocusGeometryUITests.swift */,
 				A989C53E0100000000000002 /* AssistantAppearanceUITests.swift */,
 				B741BB000000000000000001 /* VoiceConversationCallUITests.swift */,
+				B741BB000000000000000003 /* LiveVoiceExpandedTranscriptUITests.swift */,
 				B741BB000000000000000002 /* LiveVoiceGeometryTestReceipt.swift */,
 				A652EBA3110F4C94A4E35002 /* ConversationToolEventsUITests.swift */,
 				A652EBA3110F4C94A4E35004 /* ConversationA2UIAccessibilityUITests.swift */,
@@ -2235,6 +2244,7 @@
 				44AE7DEE1C024118B5650CFF /* RecordingCaptureUITestConditions.swift in Sources */,
 				B27800000000000000000001 /* RecordingDuoUITests.swift in Sources */,
 				A8D884E4B042451A9822514A /* RootSettingsNavigationUITests.swift in Sources */,
+				92CF84E4B042451A9822514A /* SettingsVoiceCatalogUITests.swift in Sources */,
 				AABB00000000000000000003 /* HealthScrollIndicatorUITests.swift in Sources */,
 				EB6A98B486C24C3DAAFCCB01 /* SettingsDisplayModeUITests.swift in Sources */,
 				DF18ABCD019B40AA9C138D21 /* SettingsPortraitNavigationUITests.swift in Sources */,
@@ -2289,10 +2299,12 @@
 				CFBEEE703335489C92AFCE11 /* ConversationSavedReportSourceUITests.swift in Sources */,
 				A71D65500000000000000003 /* RecordsReadingUITests.swift in Sources */,
 				B293CE9B83AE4900898394E2 /* ConversationVisitPreparationUITests.swift in Sources */,
+				EB7D5D4F83A2A7933752C1B1 /* ConversationVisitRetryUITests.swift in Sources */,
 				A989C53E0100000000000011 /* AssistantReplyEntryUITests.swift in Sources */,
 				A989C53E0100000000000021 /* ReplyFocusGeometryUITests.swift in Sources */,
 				A989C53E0100000000000001 /* AssistantAppearanceUITests.swift in Sources */,
 				A741BB000000000000000001 /* VoiceConversationCallUITests.swift in Sources */,
+				A741BB000000000000000003 /* LiveVoiceExpandedTranscriptUITests.swift in Sources */,
 				A741BB000000000000000002 /* LiveVoiceGeometryTestReceipt.swift in Sources */,
 				A652EBA3110F4C94A4E35001 /* ConversationToolEventsUITests.swift in Sources */,
 				A652EBA3110F4C94A4E35003 /* ConversationA2UIAccessibilityUITests.swift in Sources */,

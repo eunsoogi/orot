@@ -85,7 +85,11 @@ export function registerCapabilityTestEntry(
       require('./conversationRetentionProbeEntry');
       break;
     case 'conversation-background-retention':
-      require('./conversationBackgroundRetentionProbeEntry');
+      if (settings.OROT_TEST_VISIT_RETRY_LIFECYCLE === 'YES')
+        require('./conversationVisitRetryLifecycleProbeEntry').registerVisitRetryLifecycleProbe(
+          settings.OROT_TEST_VISIT_RETRY_RELEASE === '1',
+        );
+      else require('./conversationBackgroundRetentionProbeEntry');
       break;
     case 'conversation-lease-release':
       require('./conversationLeaseReleaseProbeEntry');
@@ -130,7 +134,13 @@ export function registerCapabilityTestEntry(
     case 'settings-provider-layout':
       if (settings.OROT_SETTINGS_CONSENT === 'synthetic')
         require('./settingsConsentNativeProbeEntry');
-      else require('./settingsProviderLayoutProbeEntry');
+      else
+        require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe();
+      break;
+    case 'settings-voice-catalog':
+      require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
+        true,
+      );
       break;
     case 'visit-questions':
       require('./visitQuestionsProbeEntry');
