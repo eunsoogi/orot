@@ -96,7 +96,9 @@ export function createArchivedCitationService(
         ))
       )
         return unavailable;
-      const readDocument = async (): Promise<EvidenceSourceReadResult> => {
+      const readDocument = async (): Promise<
+        EvidenceSourceReadResult | undefined
+      > => {
         // A specifically selected historical summary may open the same period in
         // the source viewer even when the period's current totals have changed.
         // This does not turn the original citation into a current model alias.
@@ -126,11 +128,11 @@ export function createArchivedCitationService(
           'omit',
         );
         const alias = result.mapping.get(stableJson(entry.source.reference));
-        if (!alias || result.sourceChanged || signal.aborted)
-          return unavailable;
+        if (!alias || result.sourceChanged || signal.aborted) return;
         return registry.readSource(alias, signal);
       };
       const document = await readDocument();
+      if (!document) return unavailable;
       if (protection && !(await protection.confirm())) return unavailable;
       const current = await selected(target, key.ordinal, signal);
       return current &&

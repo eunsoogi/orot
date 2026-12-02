@@ -222,10 +222,12 @@ test.each([
         await act(async () => protect(false));
         expect(screen.queryByTestId('health-summary-card')).toBeNull();
         await act(async () => protect(true));
-        expect(await summary.findByTestId('health-summary-card')).toBeVisible();
-        const regenerate = await summary.findByTestId(
-          'overview-artifact-health-summary-create',
-        );
+        expect(await screen.findByTestId('health-summary-card')).toBeVisible();
+        const actionId = 'overview-artifact-health-summary-create';
+        // Lock retires the prior card and its callbacks. Query the newly
+        // mounted action only after it has exact current send admission.
+        await waitFor(() => expect(screen.getByTestId(actionId)).toBeEnabled());
+        const regenerate = screen.getByTestId(actionId);
         expect(f.synthesize).toHaveBeenCalledTimes(1);
         await fireEvent.press(regenerate);
         await waitFor(() => expect(f.synthesize).toHaveBeenCalledTimes(2));
