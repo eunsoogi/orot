@@ -112,6 +112,9 @@ test('shows saved audio review details, plays the recording and segment, and hid
 
   await fireEvent.press(screen.getByTestId('recording-details-recording-ui-1'));
   expect(await screen.findByTestId('recording-playback-controls')).toBeTruthy();
+  expect(screen.getByTestId('recording-detail-title')).toHaveTextContent(
+    /^상담 녹음$/u,
+  );
   expect(screen.getByTestId('recording-detail-duration')).toHaveTextContent(
     '06:12',
   );

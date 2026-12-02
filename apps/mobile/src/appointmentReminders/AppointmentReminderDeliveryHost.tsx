@@ -1,16 +1,14 @@
-import { claimDailyReminderPrompt } from './dailyReminderPromptReceipt';
-import { useEffect } from 'react';
+import { createReminderHostDeliveries } from './createReminderHostDeliveries';
+import { StartupInitialEntry } from '../appEntry/StartupOverviewCanonicalEntry';
+import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
+import { createStartupReminderEvidence } from './startupReminderEvidence';
+import { useContext, useEffect, useRef } from 'react';
 import { useConversationSessions } from '../ragConversation/ConversationSessionsContext';
-import { createDailyReminderConversation } from './dailyReminderConversation';
 import { AppState } from 'react-native';
 import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import { useAppointmentReminderRuntime } from './AppointmentReminderContext';
-import { createAppointmentReminderDelivery } from './reminderCoordinator';
-import { createReminderVisitOpener } from './reminderVisitOpener';
 import { registerDailyReminderConsumer } from './dailyReminderDelivery';
-import { createTrackedDailyReminderDelivery } from './trackedDailyReminderDelivery';
-import { createDailyReminderDestination } from './dailyReminderDestination';
 import { createReminderNavigationDecisions } from './reminderNavigationDecisions';
 import { dailyReminderIntentStore } from './dailyReminderIntentStore';
 import { pruneClosedReminderRoutes } from './dailyReminderRouteCleanup';
@@ -23,16 +21,7 @@ import { dailyReportConversationIntentStore } from '../aiFeatures/integration/da
 import { createReminderRouteCleanups } from './reminderRouteCleanups';
 import type { ReplyDeliverySettings } from '../replyNotifications/replyDeliverySettings';
 import { useReplyDeliveryFromHost } from '../replyNotifications/observeReplyFromHost';
-import {
-  showDailyReminderUnavailable,
-  showReminderUnavailable,
-} from './reminderUnavailable';
-import {
-  consumeAppointmentReminderTarget,
-  consumeDailyReminderTarget,
-  acknowledgeDailyReminderTarget,
-  subscribeAppointmentReminderOpened,
-} from './nativeReminderBridge';
+import { subscribeAppointmentReminderOpened } from './nativeReminderBridge';
 
 /** One inbox drain lives outside retained navigation scenes. */
 export function AppointmentReminderDeliveryHost(
@@ -59,10 +48,23 @@ export function AppointmentReminderDeliveryHost(
   const runtime = useAppointmentReminderRuntime();
   const sessions = useConversationSessions();
   useReplyDeliveryFromHost(props);
+  const initial = useContext(StartupInitialEntry);
+  const runtimeActive = useAppRuntimeActive();
+  const runtimeActiveRef = useRef(runtimeActive);
+  runtimeActiveRef.current = runtimeActive;
+  const reconcile = useRef<() => void>(() => {});
+
   useEffect(() => {
     if (!runtime) return;
     let active = true;
     const lifetime = new AbortController();
+    const pass = createStartupReminderEvidence(
+      status => initial?.classify('reminders', status),
+      () =>
+        active &&
+        AppState.currentState === 'active' &&
+        promptAllowed?.() !== false,
+    );
     let retryWhenNavigationAvailable = false;
     const retryNavigation = () => {
       retryWhenNavigationAvailable = true;
@@ -72,52 +74,29 @@ export function AppointmentReminderDeliveryHost(
       runtime,
       retryNavigation,
     );
-    const destination = createDailyReminderDestination({
-      ...dailyReminderIntentStore,
-      consumeOnOpened: true,
-      onConsumed: () => drainConversation(),
-      open: createDailyReminderConversation({
-        controller,
-        sessions,
-        confirm: navigationDecisions.daily,
-        openRoot: openConversationRoot,
-        canEnter: props.canEnterReply,
-        isCurrent: () => active,
-        retention: props.retention,
-        signal: lifetime.signal,
-        claimPrompt: claimDailyReminderPrompt,
-        promptAllowed,
-        capturePromptRoot,
-      }),
-    });
-    runtime.dailyReportSelection.selectReminder = destination.select;
-    const unregisterDaily = registerDailyReminderConsumer(destination.accept);
-    const reconcile = () =>
-      runtime.coordinator.reconcile().catch(() => undefined);
-    const deliverDaily = createTrackedDailyReminderDelivery({
-      consume: consumeDailyReminderTarget,
-      acknowledge: acknowledgeDailyReminderTarget,
-      alreadyHandled: destination.alreadyHandled,
-      onBusy: retryNavigation,
-      // The destination confirms after durable storage, immediately before pushing the route.
-      confirm: async () => 'approved',
-      unavailable: showDailyReminderUnavailable,
-      onOpened: onExplicitReminderOpened,
-    });
-    const deliver = createAppointmentReminderDelivery({
-      consumeTarget: consumeAppointmentReminderTarget,
-      loadAppointments: runtime.list,
-      confirmNavigation: navigationDecisions.appointment,
-      openVisitPreparation: createReminderVisitOpener({
+    const { destination, deliverDaily, deliver } = createReminderHostDeliveries(
+      {
         controller,
         runtime,
-        routeIsCurrent: navigationDecisions.appointmentRouteIsCurrent,
-        onBusy: retryNavigation,
-        onOpened: onExplicitReminderOpened,
-      }),
-      onUnavailable: showReminderUnavailable,
-    });
-    // Inbox storage is independent; only navigation decisions share a queue.
+        navigationDecisions,
+        sessions,
+        active: () => active,
+        signal: lifetime.signal,
+        canEnterReply: props.canEnterReply,
+        retention: props.retention,
+        openConversationRoot,
+        promptAllowed,
+        capturePromptRoot,
+        onExplicitReminderOpened,
+        retryNavigation,
+        drainConversation: () => drainConversation(),
+      },
+    );
+    runtime.dailyReportSelection.selectReminder = destination.select;
+    const unregisterDaily = registerDailyReminderConsumer(destination.accept);
+    reconcile.current = () => {
+      runtime.coordinator.reconcile().catch(() => undefined);
+    };
     let appointmentQueue = Promise.resolve();
     let conversationQueue = Promise.resolve();
     let conversationRestorePending = true;
@@ -136,21 +115,26 @@ export function AppointmentReminderDeliveryHost(
             try {
               await dailyReportConversationIntentStore.retryDismissals();
             } catch {
-              return;
+              return pass.record('restore', 'unavailable');
             }
-            if (!conversationRestorePending) return;
-            if (canRestoreEntry && !(await canRestoreEntry())) {
-              return;
-            }
-            // A pending reminder owns the daily entry until its durable handoff finishes.
-            if ((await dailyReminderIntentStore.read())?.active) return;
+            if (!conversationRestorePending)
+              return pass.record('restore', 'settled');
+            if (canRestoreEntry && !(await canRestoreEntry()))
+              return pass.record('restore', 'settled');
+            if ((await dailyReminderIntentStore.read())?.active)
+              return pass.record('restore', 'settled');
             const result = await restoreDailyReportConversation({
               controller,
               runtime,
               confirm: navigationDecisions.conversation,
             });
+            if (controller.getSnapshot().currentRoute.name !== 'root')
+              initial?.explicit();
+            pass.record(
+              'restore',
+              result === 'done' ? 'settled' : 'unavailable',
+            );
             if (result === 'busy') {
-              // A daily route blocks restoration until its durable dismissal succeeds.
               if (!runtime.dailyReportTargets.size)
                 retryWhenNavigationAvailable = true;
             } else {
@@ -159,8 +143,7 @@ export function AppointmentReminderDeliveryHost(
             }
           }),
         )
-        // A storage read or write failure is retried on a later lifecycle event.
-        .catch(() => undefined);
+        .catch(() => pass.record('restore', 'unavailable'));
     };
     const dailyDrain = createDailyReminderDrain({
       cleanup: cleanups.daily,
@@ -169,13 +152,20 @@ export function AppointmentReminderDeliveryHost(
       deliver: deliverDaily,
       onBusy: retryNavigation,
       onClosed: drainConversation,
+      onInitialResult: result => pass.record('daily', result),
     });
     const drainDaily = () => execute(dailyDrain).catch(() => undefined);
     const drain = () => {
       const previous = appointmentQueue;
       appointmentQueue = execute(async () => {
         await previous;
-        await deliver();
+        const result = await deliver();
+        pass.record(
+          'appointment',
+          result === 'deferred' || result === 'error'
+            ? 'unavailable'
+            : 'settled',
+        );
       }).catch(() => undefined);
       drainConversation();
       drainDaily();
@@ -193,7 +183,7 @@ export function AppointmentReminderDeliveryHost(
           conversationRestorePending = true;
           conversationRestoreDeferred = false;
         }
-        reconcile().catch(() => undefined);
+        if (runtimeActiveRef.current) reconcile.current();
         drain();
       }
     });
@@ -218,10 +208,15 @@ export function AppointmentReminderDeliveryHost(
         drain();
       } else if (dailyRouteClosed && routesChanged) drainDaily();
     });
-    reconcile().catch(() => undefined);
+    if (runtimeActiveRef.current && !initial) reconcile.current();
+    const retry = initial?.subscribeRetry(() => {
+      pass.reset();
+      drain();
+    });
     drain();
     return () => {
       active = false;
+      retry?.();
       lifetime.abort();
       if (runtime.dailyReportSelection.selectReminder === destination.select)
         runtime.dailyReportSelection.selectReminder = null;
@@ -231,6 +226,7 @@ export function AppointmentReminderDeliveryHost(
       navigation();
     };
   }, [
+    initial,
     controller,
     runtime,
     executeReminderEntry,
@@ -243,5 +239,8 @@ export function AppointmentReminderDeliveryHost(
     props.canEnterReply,
     props.retention,
   ]);
+  useEffect(() => {
+    if (runtimeActive && initial) reconcile.current();
+  }, [initial, runtimeActive]);
   return null;
 }

@@ -6,6 +6,8 @@ import type { NavigationLeaveGuardOptions } from './navigationLeaveGuard';
 
 export interface NavigationRouteOwnership {
   readonly isCurrent: () => boolean;
+  // The visible route can still own its presentation while a leave decision is pending.
+  readonly isRouteActive?: () => boolean;
   readonly subscribe: (listener: () => void) => () => void;
 }
 

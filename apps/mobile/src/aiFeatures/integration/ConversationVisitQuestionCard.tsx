@@ -26,6 +26,7 @@ export function ConversationVisitQuestionCard({
   onOpenSource,
   theme,
   onRegenerate,
+  regenerating,
   presentation,
   canInteract,
 }: {
@@ -40,6 +41,7 @@ export function ConversationVisitQuestionCard({
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly theme: NextVisitQuestionsTheme;
   readonly onRegenerate: () => void;
+  readonly regenerating?: boolean;
   readonly presentation?: 'overview-widget';
   readonly canInteract?: () => boolean;
 }) {
@@ -77,6 +79,7 @@ export function ConversationVisitQuestionCard({
         theme={theme}
         presentation={presentation}
         isSaving={saving}
+        controlsDisabled={regenerating}
         saveMessage={notice}
         restorationNotice={
           [
@@ -98,12 +101,12 @@ export function ConversationVisitQuestionCard({
           visit.restorationWarning !== false
         }
         onChange={review => {
-          if (canInteract?.() === false) return;
+          if (regenerating || canInteract?.() === false) return;
           store.updateVisitQuestionReview(sessionId, message.id, review);
           setNotice(null);
         }}
         onOpenSource={reference => {
-          if (canInteract?.() === false) return;
+          if (regenerating || canInteract?.() === false) return;
           const resolved = services.resolveSource(reference);
           onOpenSource(
             resolved
@@ -114,7 +117,7 @@ export function ConversationVisitQuestionCard({
           );
         }}
         onSave={async () => {
-          if (canInteract?.() === false) return;
+          if (regenerating || canInteract?.() === false) return;
           setSaving(true);
           setNotice(null);
           try {
@@ -160,6 +163,7 @@ export function ConversationVisitQuestionCard({
       <AppButton
         title={t('visitQuestions.conversation.actions.regenerate')}
         disabled={saving}
+        busy={regenerating}
         variant="text"
         size="compact"
         onPress={() => {

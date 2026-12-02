@@ -15,11 +15,10 @@ export type ReadSummary = Extract<
   { status: 'saved' }
 >;
 
-/** View state distinguishes a settled saved result from an authorized stale notice. */
+/** The body of a settled committed result does not inherit source freshness. */
 export type SummaryState =
   | { status: 'loading' | 'empty' | 'error' }
-  | { status: 'saved'; value: ReadSummary; key: string }
-  | { status: 'source-changed'; key: string };
+  | { status: 'saved'; value: ReadSummary; key: string };
 
 export type SummarySourceNavigation = {
   readonly onOpenSource: (
@@ -35,6 +34,7 @@ type Props = SummarySourceNavigation & {
   readonly canAct?: () => boolean;
   readonly create: () => void;
   readonly disabled: boolean;
+  readonly actionBusy?: boolean;
   readonly visibleOwner?: {
     readonly store: object;
     readonly mountedSession: number;
@@ -47,6 +47,7 @@ function Card({
   canAct = current,
   create,
   disabled,
+  actionBusy,
   onOpenSource,
   onLinkError,
   visibleOwner,
@@ -61,6 +62,8 @@ function Card({
       !store ||
       mountedSession === undefined ||
       !target.summary ||
+      (result.analysis.savedSummary?.status === 'saved' &&
+        result.analysis.savedSummary.sourceChanged === true) ||
       !latest.current.read()
     )
       return;
@@ -88,6 +91,7 @@ function Card({
       intent="health-summary"
       onCreate={create}
       disabled={disabled}
+      actionBusy={actionBusy}
       state={{
         status: 'settled',
         artifact: {
@@ -95,6 +99,7 @@ function Card({
             result: validated.result,
             onOpenSource,
             onLinkError,
+            controlsDisabled: actionBusy,
             openArchivedCitation: citation => {
               if (latest.current.canAct()) open(citation);
             },

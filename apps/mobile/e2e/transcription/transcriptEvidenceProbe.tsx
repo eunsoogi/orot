@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import RecordingScreen from '../../src/recording/RecordingScreen';
+import { recordingExportService } from '../../src/recording/recordingExportService';
 import { probeSourceIdentifier } from './transcriptProbeSettings';
 import {
   cleanupSyntheticTranscriptRecording,
@@ -17,6 +18,7 @@ export function TranscriptEvidenceProbe() {
   const [playback, setPlayback] = useState('');
   const [correctionStatus, setCorrectionStatus] = useState('idle');
   const [error, setError] = useState('');
+  const [sharedText, setSharedText] = useState('');
   const service = useMemo(
     () =>
       createTranscriptEvidenceProbeService(
@@ -27,6 +29,13 @@ export function TranscriptEvidenceProbe() {
   );
 
   useEffect(() => {
+    const originalShare = recordingExportService.shareTranscript;
+    // Observe the synthetic payload without replacing the real native share operation.
+    const observedShare: typeof originalShare = async text => {
+      setSharedText(text);
+      return originalShare(text);
+    };
+    recordingExportService.shareTranscript = observedShare;
     let active = true;
     async function prepare() {
       try {
@@ -52,6 +61,8 @@ export function TranscriptEvidenceProbe() {
     prepare();
     return () => {
       active = false;
+      if (recordingExportService.shareTranscript === observedShare)
+        recordingExportService.shareTranscript = originalShare;
     };
   }, [cleanupId]);
 
@@ -90,6 +101,13 @@ export function TranscriptEvidenceProbe() {
             accessibilityLabel={error}
           >
             error
+          </Text>
+          <Text
+            style={styles.marker}
+            testID="transcript-evidence-shared-text"
+            accessibilityLabel={sharedText}
+          >
+            shared text
           </Text>
         </View>
       </SafeAreaView>

@@ -1,8 +1,6 @@
+import { verifyLatePatchAfterReplacement } from '../testSupport/verifyLateA2UIPatch';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import {
-  createChatGPTPlanProvider,
-  type ChatGPTPlanNativeEvent,
-} from '@orot/provider-openai';
+import { chatGPTFixture } from '../testSupport/a2uiStreamProviderFixture';
 import { conversationReceiptProvider } from '../../aiFeatures/integration/conversationReceiptProvider';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import { conversationHistoryActivity } from '../conversationHistoryActivity';
@@ -27,37 +25,6 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 const requestId = 'synthetic-native-stream';
 
-function chatGPTFixture() {
-  let subscribe: ((event: ChatGPTPlanNativeEvent) => void) | undefined;
-  const startResponse = jest.fn(async () => {
-    if (startResponse.mock.calls.length !== 1)
-      throw new Error('unexpected second request');
-  });
-  const cancelResponse = jest.fn();
-  const provider = createChatGPTPlanProvider({
-    model: { slug: 'synthetic', displayName: 'Synthetic' },
-    issuedClientID: 'fixture',
-    requestIDFactory: () => requestId,
-    bridge: {
-      subscribe(listener) {
-        subscribe = listener;
-        return () => {
-          subscribe = undefined;
-        };
-      },
-      listModels: async () => [],
-      startResponse,
-      cancelResponse,
-    },
-  });
-  return {
-    provider,
-    startResponse,
-    cancelResponse,
-    emit: (event: ChatGPTPlanNativeEvent) => subscribe?.(event),
-  };
-}
-
 const linearSkeleton = 'conversation-a2ui-skeleton';
 const rowSkeleton = 'conversation-a2ui-skeleton-row';
 const bySkeleton = (testId: string) =>
@@ -67,6 +34,7 @@ test.each([
   ['complete', 1, linearSkeleton, rowSkeleton, false],
   ['Stop', 1, linearSkeleton, rowSkeleton, false],
   ['leave and return', 1, linearSkeleton, null, false],
+  ['patch while replaced', 1, linearSkeleton, null, false],
   ['complete', 1.6, linearSkeleton, linearSkeleton, false],
   ['complete', 1, rowSkeleton, linearSkeleton, true],
   ['Stop', 1, rowSkeleton, linearSkeleton, true],
@@ -185,6 +153,21 @@ test.each([
         .getSnapshot()
         .sessions.find(item => item.id === 1)?.pendingMessage?.id;
       expect(responseId).toEqual(expect.any(Number));
+      if (ending === 'patch while replaced') {
+        await verifyLatePatchAfterReplacement({
+          sessions,
+          view,
+          transcript,
+          firstLayout,
+          bySkeleton,
+          emitPatch: () =>
+            native.emit({ requestId, type: 'text_delta', text: secondPart }),
+          layoutEvents,
+          run,
+          cancelResponse: native.cancelResponse,
+        });
+        return;
+      }
       if (ending === 'leave and return') {
         sessions.create();
         await view.rerender(transcript());
