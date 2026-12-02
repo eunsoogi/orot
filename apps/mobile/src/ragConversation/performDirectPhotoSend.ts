@@ -152,8 +152,7 @@ export async function performDirectPhotoSend(input: {
               if (!controller.signal.aborted) controller.abort();
             },
           });
-        // Single-photo foreground delivery has no mandatory group protection probe.
-        // If it acquired a lease, require an exact fresh native proof before transfer.
+        // If a single photo acquired a lease, require fresh native protection proof.
         if (images.length === 1 && adapter?.bridgeAvailable) {
           const safe = lease
             ? await lease.recheck()
@@ -188,11 +187,9 @@ export async function performDirectPhotoSend(input: {
             publish?.({ retireRequestId: retain.id });
           } else lease.close();
         }
-        if (!admitted() || !retain.activate()) {
-          controller.abort();
-          return false;
-        }
-        return admitted();
+        if (admitted() && retain.activate()) return admitted();
+        controller.abort();
+        return false;
       },
     });
     if (!admitted()) {

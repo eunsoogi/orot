@@ -82,7 +82,10 @@ test('accepted photo profile activity settles into one dismissible reply without
       screen.getByTestId('rag-conversation-input'),
       'Synthetic photo with caption',
     );
-    await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
+    await fireEvent(
+      screen.getByTestId('rag-conversation-send'),
+      'composerPress',
+    );
     await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('assistant-current-activity')).toBeVisible();
     expect(f.session().busy).toBe(false);
