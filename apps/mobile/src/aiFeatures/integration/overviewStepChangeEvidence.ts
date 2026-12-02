@@ -57,10 +57,18 @@ export function validOverviewStepChangeSource(
   const { reference, records } = source;
   return (
     validOverviewComparisonReference(reference) &&
-    records.length >= 2 &&
+    records.length >=
+      (overviewSleepComparison(source.reference.locator) ? 1 : 2) &&
     records.length <= 4096 &&
     records.every(record => record.kind === 'health_observation') &&
     new Set(records.map(record => record.id)).size === records.length
+  );
+}
+
+function overviewSleepComparison(locator: unknown) {
+  return (
+    decodeOverviewStepChangeReceipt(locator)?.kind ===
+    'overview_sleep_comparison'
   );
 }
 
@@ -98,6 +106,7 @@ function comparisonUnit(receipt: Receipt) {
     overview_steps_comparison: 'count',
     overview_body_mass_comparison: 'kg',
     overview_workout_duration_comparison: 'min',
+    overview_sleep_comparison: 'min',
   }[receipt.kind];
 }
 

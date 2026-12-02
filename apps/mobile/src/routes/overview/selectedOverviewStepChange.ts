@@ -4,11 +4,8 @@ import {
   type OverviewComparisonMetric,
 } from './selectedOverviewStepEvidence';
 
-export const overviewComparisonFactMetrics = {
-  steps: 'steps',
-  bodyMass: 'body_mass',
-  workouts: 'workout_duration',
-} as const;
+import { readSelectedOverviewSleepComparison } from './selectedOverviewSleepComparison';
+import { overviewComparisonFactMetrics } from './overviewComparisonMetrics';
 
 /** Reuse the configured widget's chosen sensor, provenance and two complete
  * seven-day windows. The private source is a reproof input, not tool content. */
@@ -16,14 +13,12 @@ export async function readSelectedOverviewStepChange(
   tx: SqlExecutor,
   now: Date,
   signal: AbortSignal,
-  metric: OverviewComparisonMetric = 'steps',
+  metric: OverviewComparisonMetric | 'sleep' = 'steps',
 ) {
-  const source = await readSelectedOverviewComparisonEvidence(
-    tx,
-    now,
-    signal,
-    metric,
-  );
+  const source =
+    metric === 'sleep'
+      ? await readSelectedOverviewSleepComparison(tx, now, signal)
+      : await readSelectedOverviewComparisonEvidence(tx, now, signal, metric);
   const change = source?.metric.comparison;
   if (!source || !change || signal.aborted) return;
   const round =
@@ -46,7 +41,10 @@ export async function readSelectedOverviewStepChange(
     )
   )
     return;
-  if (metric === 'workouts' && (change.previous < 0 || change.recent < 0))
+  if (
+    (metric === 'workouts' || metric === 'sleep') &&
+    (change.previous < 0 || change.recent < 0)
+  )
     return;
   const window = (
     dates: readonly string[],
@@ -61,7 +59,10 @@ export async function readSelectedOverviewStepChange(
   });
   const fact = Object.freeze({
     metric: overviewComparisonFactMetrics[metric],
-    statistic: 'selected_sensor_recorded_day_mean' as const,
+    statistic:
+      metric === 'sleep'
+        ? ('compatible_sleep_sources_recorded_day_mean' as const)
+        : ('selected_sensor_recorded_day_mean' as const),
     previous: window(change.previousDates, change.previousCoverage, previous),
     recent: window(change.recentDates, change.recentCoverage, recent),
     direction:
@@ -73,7 +74,7 @@ export async function readSelectedOverviewStepChange(
     magnitude,
     ...(metric === 'steps'
       ? {}
-      : { unit: metric === 'workouts' ? 'min' : 'kg' }),
+      : { unit: metric === 'bodyMass' ? 'kg' : 'min' }),
   });
   return { fact, source };
 }
