@@ -106,6 +106,11 @@ test('full integration execution preserves profile observations and every regist
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
+  // The synthetic display journey belongs to Debug and adds one observation.
+  const voiceCatalog =
+    'OrotUITests/SettingsVoiceCatalogUITests/testCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh';
+  assert.equal(frequencies.get(voiceCatalog), 1);
+  assert.ok(iosTestCohortTasks('debug').some((task) => task.identifiers.includes(voiceCatalog)));
   // The synthetic disclosure journey belongs to conversation fixtures and remains singular in the full schedule.
   assert.equal(
     frequencies.get(
