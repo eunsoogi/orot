@@ -25,6 +25,7 @@ import {
   syntheticEncounterModel,
 } from '../agent/encounter/syntheticFixture';
 import { createEncounterReviewService } from './service';
+import { prepareStoredReflowCandidates } from './nativeFixture';
 import {
   createNativeReviewDiagnostics,
   readNativeReviewReport,
@@ -74,6 +75,7 @@ function ProbeRoute() {
         recordingExportService.shareTranscript = original;
     };
   }, [observeExport]);
+  const reflow = configured.OROT_TEST_REVIEW_REFLOW === 'YES';
   const synthetic = useMemo(
     () => syntheticEncounterModel(sourceId, mode !== 'restore'),
     [sourceId, mode],
@@ -106,7 +108,7 @@ function ProbeRoute() {
     [synthetic, mode, sourceId],
   );
   useEffect(() => {
-    let active = true;
+    const setup = new AbortController();
     (async () => {
       if (!/^test-persistence-[a-f0-9-]{36}:ui-review$/i.test(sourceId))
         throw new Error('Owned UI fixture required.');
@@ -124,19 +126,24 @@ function ProbeRoute() {
       }
       if (source?.sourceKind !== 'audio_recording')
         throw new Error('Recording fixture missing.');
-      if (observeExport && mode === 'seed')
+      if (mode === 'seed' && (observeExport || reflow))
         await repository.put('source_record', {
           ...source,
           title: '합성 저장 녹음 제목',
         });
-      if (active) setReady(true);
+      if (mode === 'seed' && reflow)
+        await prepareStoredReflowCandidates(
+          service,
+          sourceId,
+          synthetic.model.consent,
+          setup.signal,
+        );
+      if (!setup.signal.aborted) setReady(true);
     })().catch(() => {
-      if (active) setFailure(true);
+      if (!setup.signal.aborted) setFailure(true);
     });
-    return () => {
-      active = false;
-    };
-  }, [sourceId, mode, observeExport]);
+    return () => setup.abort();
+  }, [sourceId, mode, observeExport, reflow, service, synthetic]);
   async function readback() {
     const sequence = ++readbackSequence.current;
     setReport(
