@@ -132,6 +132,7 @@
 		33125F96DD23032175139352 /* RecordingExportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F894914E4F39E9162E577E /* RecordingExportUITests.swift */; };
 		332AA54B93E428EC915A3358 /* SafeAreaNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9FACEC716BCC3F92395DE35 /* SafeAreaNavigationUITests.swift */; };
 		3A75AFBE5AEA25C67C0B75F1 /* HealthImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */; };
+		97D84E5C6AFD47909CF74B1E /* HealthImportWorkoutUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */; };
 		3C2DFD796C9A4F21AC3A1BC9 /* ConversationHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 096C35CA6C954504BBDBCD04 /* ConversationHistoryView.swift */; };
 		403636589BB5F1697E88C9F7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DD0E61F7D56E61215372EFE /* Foundation.framework */; };
 		4D43610E1739E517D500E672 /* StorageMigrationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75895AA92B389B7625D33D96 /* StorageMigrationUITests.swift */; };
@@ -720,6 +721,7 @@
 		DA117E000000000000000002 /* DailyReportEntryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportEntryUITests.swift; sourceTree = "<group>"; };
 		DA117E000000000000000004 /* DailyReportLoadingUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportLoadingUITests.swift; sourceTree = "<group>"; };
 		A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportUITests.swift; sourceTree = "<group>"; };
+		E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportWorkoutUITestSupport.swift; sourceTree = "<group>"; };
 		EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsDisplayModeUITests.swift; sourceTree = "<group>"; };
 		A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RootSettingsNavigationUITests.swift; sourceTree = "<group>"; };
 		DF18ABCD019B40AA9C138D22 /* SettingsPortraitNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsPortraitNavigationUITests.swift; sourceTree = "<group>"; };
@@ -1579,6 +1581,7 @@
 				740703467F7A488F909E33F198B5E669 /* ScheduleCalendarAdaptiveLayoutUITestConditions.swift */,
 				FC32B0D5D9C44392BAD164E491F78A1F /* ScheduleCalendarUITests.swift */,
 				A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */,
+				E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */,
 				B7C259AAC16CCD6C7552AA96 /* UnifiedImportUITests.swift */,
 				703671F9B1FDE75159699BF7 /* AppointmentConsentUITests.swift */,
 				828EFA035C434AB29FEA60DF /* DisclosureLayoutUITestObservations.swift */,
@@ -2266,6 +2269,7 @@
 				BCE683BFF6DE47F6B69A41AADB62634C /* ScheduleCalendarAdaptiveLayoutUITestConditions.swift in Sources */,
 				C588B7000ADF488292FE20DEF531275E /* ScheduleCalendarUITests.swift in Sources */,
 				3A75AFBE5AEA25C67C0B75F1 /* HealthImportUITests.swift in Sources */,
+				97D84E5C6AFD47909CF74B1E /* HealthImportWorkoutUITestSupport.swift in Sources */,
 				2617EEBD123782A50D4560DE /* UnifiedImportUITests.swift in Sources */,
 				9F3DBEE914E1BB9ECE8C8B62 /* AppointmentConsentUITests.swift in Sources */,
 				C5E2D6BA892C46F386A24093 /* DisclosureLayoutUITestObservations.swift in Sources */,
