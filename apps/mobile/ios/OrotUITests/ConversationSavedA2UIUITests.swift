@@ -22,13 +22,18 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         let history = route.descendants(matching: .any).matching(identifier: "rag-conversation-history").firstMatch
         XCTAssertTrue(UITestConditions.exists(history))
         XCTAssertFalse(route.descendants(matching: .any).matching(identifier: "rag-conversation-input").firstMatch.exists)
-        let layouts = history.descendants(matching: .any).matching(identifier: "conversation-a2ui-column")
+        let columnID = "conversation-a2ui-column"
+        let layouts = history.descendants(matching: .any).matching(identifier: columnID)
         let layout = layouts.element
         XCTAssertTrue(UITestConditions.exists(layout))
         XCTAssertEqual(layouts.count, 1)
-        let first = layout.staticTexts["Synthetic first paragraph."]
-        let second = layout.staticTexts["Synthetic second paragraph."]
-        XCTAssertTrue(UITestConditions.exists(first) && UITestConditions.exists(second))
+        // Fabric can project the paragraph labels beside the structural marker.
+        // Scope their native text leaves to the reply body that owns that marker.
+        let body = history.descendants(matching: .any).matching(identifier: "conversation-message-body")
+            .containing(.any, identifier: columnID).firstMatch
+        XCTAssertTrue(UITestConditions.exists(body))
+        let first = try paragraphLeaf("Synthetic first paragraph.", in: body)
+        let second = try paragraphLeaf("Synthetic second paragraph.", in: body)
         // Screen coordinates are comparable only after revealing the whole column in one viewport.
         let columnFrame = try XCTUnwrap(FormUITestConditions.reveal(layout, in: app, scroll: history, towardTop: true, requireHittable: false))
         let firstFrame = first.frame
@@ -36,8 +41,8 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         XCTAssertFalse(firstFrame.isEmpty || secondFrame.isEmpty)
         XCTAssertTrue(columnFrame.contains(firstFrame) && columnFrame.contains(secondFrame))
         XCTAssertLessThan(firstFrame.minY, secondFrame.minY)
-        XCTAssertEqual(layout.buttons.count, 0)
-        XCTAssertEqual(layout.links.count, 0)
+        XCTAssertEqual(body.buttons.count, 0)
+        XCTAssertEqual(body.links.count, 0)
 
         let fallbackText = "Original synthetic opening.\n\nOriginal synthetic ending."
         let fallback = history.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Original synthetic opening.")).element
@@ -54,5 +59,16 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         evidence.name = "saved-a2ui-read-only-invocations"
         evidence.lifetime = .keepAlways
         add(evidence)
+    }
+
+    /// Measure the accessible text leaf instead of its duplicate Fabric paragraph container.
+    private func paragraphLeaf(_ label: String, in body: XCUIElement) throws -> XCUIElement {
+        let predicate = NSPredicate(format: "label == %@", label)
+        let projections = body.staticTexts.matching(predicate)
+        let leaves = projections.firstMatch.staticTexts.matching(predicate)
+        XCTAssertEqual(projections.count, 2)
+        XCTAssertEqual(leaves.count, 1)
+        let leaf = leaves.firstMatch
+        return try XCTUnwrap(UITestConditions.exists(leaf) ? leaf : nil, "Missing native paragraph leaf: \(label)")
     }
 }
