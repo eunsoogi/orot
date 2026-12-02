@@ -43,8 +43,9 @@ export async function mergeHealthObservationMonthSteps(
   const prior = hasCovering
     ? 'health_observations r INDEXED BY health_context_heart_covering'
     : 'health_observations r';
+  // Use a SELECT entry point for executors that classify row-producing statements.
   const found = await db.execute(
-    `WITH days(date, lower_key, upper_key) AS (
+    `SELECT * FROM (WITH days(date, lower_key, upper_key) AS (
        SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]'),
          json_extract(value,'$[2]') FROM json_each(?)
      ), recent AS MATERIALIZED (
@@ -63,7 +64,7 @@ export async function mergeHealthObservationMonthSteps(
        AND (start_key >= lower_key OR end_key > lower_key)
      UNION ALL
      SELECT date, lower_key, upper_key, NULL, NULL, NULL, NULL, NULL
-     FROM days JOIN earlier ON earlier.latest > lower_key`,
+     FROM days JOIN earlier ON earlier.latest > lower_key)`,
     [
       JSON.stringify(days.map((day) => [day.effectiveAt, day.lower, day.upper])),
       lower,
