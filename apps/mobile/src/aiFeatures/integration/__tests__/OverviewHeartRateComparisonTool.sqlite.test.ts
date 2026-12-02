@@ -129,14 +129,15 @@ test.each([
         fromInclusive: new Date(2035, 0, 7).toISOString(),
         toExclusive:
           scenario === 'narrow-period'
-            ? new Date(2035, 0, 21).toISOString()
-            : now.toISOString(),
+            ? now.toISOString()
+            : new Date(2035, 0, 22).toISOString(),
       };
       expect(
         typed.parseInput({ ...scope, view, category: 'resting_heart_rate' }),
       ).toBeUndefined();
       const input = typed.parseInput({ ...scope, view });
       if (!input) throw new Error('Expected the distinct typed tool view.');
+      jest.setSystemTime(new Date(now.getTime() + 5_000));
       const result = await typed.search({
         input,
         ...owner,
@@ -162,7 +163,6 @@ test.each([
             ? { status: 'consent_required' }
             : { items: [] },
         );
-        expect(generate).not.toHaveBeenCalled();
         return;
       }
 

@@ -10,7 +10,8 @@ import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
 
 /** Keep the approval's clock and native generation through the final send.
  * The two complete calendar weeks exclude today, but today's partial
- * samples can affect Overview's sensor ranking, so consent covers that input. */
+ * samples can affect Overview's sensor ranking. Require the enclosing civil
+ * day so an approved proposal stays valid as the clock advances within it. */
 export async function admitOverviewHeartRateComparison(
   scope: ConversationHeartRateRequest,
   read: AiFeatureLocalData['readOverviewStepChangeSource'],
@@ -19,11 +20,14 @@ export async function admitOverviewHeartRateComparison(
   if (scope.category !== 'ordinary_average' || !read || !current()) return;
   const asOf = new Date();
   const chart = overviewMetricWindow(asOf);
+  const nextDay = new Date(asOf);
+  nextDay.setHours(0, 0, 0, 0);
+  nextDay.setDate(nextDay.getDate() + 1);
   if (
     localQueryTimestampKey(scope.fromInclusive) >
       localQueryTimestampKey(chart.fromInclusive) ||
     localQueryTimestampKey(scope.toExclusive) <
-      localQueryTimestampKey(chart.toExclusive)
+      localQueryTimestampKey(nextDay.toISOString())
   )
     return;
   const native = bindLocalEncounterProtection(conversationExecutionNative());

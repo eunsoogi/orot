@@ -24,7 +24,9 @@ export async function readSelectedOverviewSleepComparison(
 ) {
   if (signal.aborted) return;
   const { selection, witness } = await readOverviewPreferenceProof(tx);
-  if (!selection.includes('sleep') || !witness || signal.aborted) return;
+  // The default card has no preference row. Its null witness is still part
+  // of the exact receipt and changes when a preference row is written.
+  if (!selection.includes('sleep') || signal.aborted) return;
   const period = await readOverviewChartHealthContext(
     tx,
     overviewMetricWindow(now),

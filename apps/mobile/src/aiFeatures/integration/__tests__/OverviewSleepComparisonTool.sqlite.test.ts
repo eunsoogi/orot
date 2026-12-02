@@ -1,8 +1,9 @@
 import { NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
-import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
+import { readSelectedOverviewProjection } from '../../../routes/overview/selectedOverviewSnapshot';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
 import { captureConversationSources } from '../captureConversationSources';
@@ -33,6 +34,7 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(database);
+    await database.transaction(ensureHealthContextGeneration);
     const records = createRecordRepository(database);
     const at = (day: number, hour: number) =>
       new Date(2035, 0, day, hour).toISOString();
@@ -70,7 +72,6 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
       'awake',
     );
     await put('partial-current-day', at(21, 0), at(21, 10));
-    await saveOverviewMetricSelection(records, ['sleep', 'steps']);
 
     const data = {
       ...localData([]).data,
@@ -117,6 +118,7 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
       return result;
     };
     expect(tool.parseInput(input)).toEqual(input);
+    const display = () => readSelectedOverviewProjection(database, now);
 
     // A second recognized sensor in only one week suppresses both surfaces.
     await put(
@@ -125,17 +127,17 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
       at(16, 5),
       'other-sleep-watch',
     );
-    expect(
-      (await loadOverviewMetrics(database, now)).metrics.sleep?.comparison,
-    ).toBeNull();
+    expect((await display()).chart.metrics.sleep?.comparison).toBeNull();
     await expect(search()).resolves.toMatchObject({
       items: [],
       coverage: [{ gaps: ['overview_sleep_comparison_unavailable'] }],
     });
     await records.delete('health_observation', 'different-source-recent');
 
-    const { metrics } = await loadOverviewMetrics(database, now);
-    expect(metrics.sleep?.comparison).toMatchObject({
+    const initial = await display();
+    expect(initial.selection).toContain('sleep');
+    expect(initial.workoutChoiceWitness).toBeNull();
+    expect(initial.chart.metrics.sleep?.comparison).toMatchObject({
       previous: 120,
       recent: 240,
       previousCoverage: 1,
@@ -168,9 +170,9 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     expect(JSON.stringify(result)).not.toMatch(
       /local-sleep-watch|recent-asleep|asleepCore/,
     );
-    const guarded = () =>
+    const guarded = (items = result.items) =>
       revalidateWithLocalDeletionGuard(
-        result.items,
+        items,
         signal,
         registry.revalidateEvidence.bind(registry),
         registry.resolve.bind(registry),
@@ -203,10 +205,7 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     // Removing a contained interval leaves the chart union intact while
     // retiring the evidence that originally included it.
     await records.delete('health_observation', 'recent-contained');
-    expect(
-      (await loadOverviewMetrics(database, now)).metrics.sleep?.comparison
-        ?.recent,
-    ).toBe(240);
+    expect((await display()).chart.metrics.sleep?.comparison?.recent).toBe(240);
     await expect(guarded()).resolves.toBe(false);
     await expect(
       data.restoreOverviewStepChangeSource?.(
@@ -214,6 +213,15 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
         signal,
       ),
     ).resolves.toBeUndefined();
+    // Writing an explicit selection retires a default-selection receipt even
+    // when the same Sleep card still displays identical values.
+    const replacement = await search();
+    expect(replacement.items).toHaveLength(1);
+    await expect(guarded(replacement.items)).resolves.toBe(true);
+    await saveOverviewMetricSelection(records, ['sleep', 'steps']);
+    expect((await display()).chart.metrics.sleep?.comparison?.recent).toBe(240);
+    await expect(guarded(replacement.items)).resolves.toBe(false);
+    await expect(search()).resolves.toMatchObject({ items: [{ content }] });
   } finally {
     close();
     NativeModules.ConversationExecutionModule = previousExecution;
