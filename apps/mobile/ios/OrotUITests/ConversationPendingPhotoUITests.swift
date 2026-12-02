@@ -51,10 +51,14 @@ import XCTest
         /// longer in-viewport gesture and stop setup if the actual action cannot be reached.
         private func tapLargeTextSetupButton(_ app: XCUIApplication, _ identifier: String, _ scrollID: String) throws {
             let button = app.buttons[identifier]
-            let scroll = node(app, scrollID).scrollViews.firstMatch
+            let page = node(app, scrollID)
+            let scroll = page.scrollViews.firstMatch
             _ = try XCTUnwrap(scroll.exists ? scroll : nil, "Expected the native scroll viewport for \(scrollID)")
-            _ = try XCTUnwrap(FormUITestConditions.reveal(button, in: app, scroll: scroll, maximumScrollFraction: 0.7),
-                              "Expected \(identifier) inside the visible setup viewport")
+            // The native child supplies geometry. Its tagged wrapper and the button identify their shared AX window.
+            let visible = FormUITestConditions.reveal(button, in: app, scroll: scroll, maximumScrollFraction: 0.7, windowResolver: {
+                FormWindowOwnership.resolve(app, scroll: page, target: button)
+            })
+            _ = try XCTUnwrap(visible, "Expected \(identifier) inside the visible setup viewport")
             _ = try XCTUnwrap(button.exists && button.isHittable && button.isEnabled ? button : nil,
                               "Expected a hittable, enabled \(identifier)")
             button.tap()
