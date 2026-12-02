@@ -169,6 +169,23 @@ struct FormScrollGeometry {
         return (x - viewport.minX) / viewport.width
     }
 
+    /// Keep a form drag outside the editor even when reflow leaves no visible side gutter.
+    func gestureOutsideEditor(_ editor: CGRect, target: CGRect?, towardTop: Bool, maximumScrollFraction: CGFloat) -> (start: CGVector, end: CGVector)? {
+        guard Self.valid(editor) else { return nil }
+        if !viewport.intersects(editor) {
+            return gesture(target: target, towardTop: towardTop, horizontalPosition: 0.5, maximumScrollFraction: maximumScrollFraction)
+        }
+        if let position = horizontalPosition(outside: editor) {
+            return gesture(target: target, towardTop: towardTop, horizontalPosition: position, maximumScrollFraction: maximumScrollFraction, verticalBounds: editor)
+        }
+        let bands = [
+            CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: editor.minY - viewport.minY),
+            CGRect(x: viewport.minX, y: editor.maxY, width: viewport.width, height: viewport.maxY - editor.maxY),
+        ]
+        guard let band = bands.filter({ Self.valid($0) && $0.height >= 44 }).max(by: { $0.height < $1.height }) else { return nil }
+        return gesture(target: target, towardTop: towardTop, horizontalPosition: 0.5, maximumScrollFraction: maximumScrollFraction, verticalBounds: band)
+    }
+
     func gesture(target: CGRect?, towardTop: Bool, horizontalPosition: CGFloat, maximumScrollFraction: CGFloat = 0.45, verticalBounds: CGRect? = nil) -> (start: CGVector, end: CGVector)? {
         guard horizontalPosition.isFinite, (0 ... 1).contains(horizontalPosition),
               maximumScrollFraction.isFinite, maximumScrollFraction > 0, maximumScrollFraction <= 0.7 else { return nil }
@@ -191,7 +208,16 @@ struct FormScrollGeometry {
         let overflow = measuredTarget.map { above ? viewport.minY - $0.minY : $0.maxY - viewport.maxY } ?? travelLimit
         // Virtualized lists can opt into longer travel while an offscreen row is being located.
         // The 70% ceiling keeps both endpoints inside the viewport from the existing 25%/75% origins.
-        let distance = min(max(overflow + 8, 30), travelLimit)
+        var requestedDistance = max(overflow + 8, 30)
+        if let measuredTarget, overflow > 0, viewport.intersects(measuredTarget) {
+            let clearance = viewport.height - measuredTarget.height
+            // Center a nearly fitting target instead of overshooting its opposite edge. In the
+            // tight transcript viewport, a 30-point UIKit drag moved the content only 20 points.
+            if clearance >= 0, overflow + clearance / 2 + 10 < requestedDistance {
+                requestedDistance = overflow + clearance / 2 + 10
+            }
+        }
+        let distance = min(requestedDistance, travelLimit)
         let x = viewport.minX + viewport.width * horizontalPosition - application.minX
         let y = gestureViewport.minY + gestureViewport.height * (above ? 0.25 : 0.75) - application.minY
         let endY = y + (above ? distance : -distance)

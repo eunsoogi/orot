@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { StartupInitialEntry } from './StartupOverviewCanonicalEntry';
+import { useContext, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from '../routes/appNavigationRoute';
@@ -25,6 +26,7 @@ export function RootURLDeliveryHost({
   onApplied?: () => void;
   onSettled?: () => void;
 }) {
+  const initial = useContext(StartupInitialEntry);
   const current = useRef({ ready, canEnter, selectTab, onApplied, onSettled });
   current.current = { ready, canEnter, selectTab, onApplied, onSettled };
   const wake = useRef<() => void>(() => {});
@@ -62,12 +64,20 @@ export function RootURLDeliveryHost({
       running = true;
       deliver()
         .then(result => {
+          if (mounted && current.current.canEnter()) {
+            if (result === 'empty' || result === 'cancelled')
+              initial?.classify('url', 'settled');
+            if (result === 'deferred') initial?.classify('url', 'unavailable');
+          }
           if (result === 'opened' || result === 'cancelled') {
             current.current.onSettled?.();
             pendingWake = true;
           }
         })
-        .catch(() => undefined)
+        .catch(() => {
+          if (mounted && current.current.canEnter())
+            initial?.classify('url', 'unavailable');
+        })
         .finally(() => {
           running = false;
           if (pendingWake) {
@@ -95,6 +105,7 @@ export function RootURLDeliveryHost({
       transitioning = snapshot.isTransitioning;
       if (changed || (settled && !ownGuard)) drain();
     });
+    const retry = initial?.subscribeRetry(drain);
     const availability = controller.subscribeEntryAvailability(drain);
     drain();
     return () => {
@@ -104,8 +115,9 @@ export function RootURLDeliveryHost({
       lifecycle.remove();
       navigation();
       availability();
+      retry?.();
     };
-  }, [arbiter, controller]);
+  }, [arbiter, controller, initial]);
   useEffect(() => {
     if (ready) wake.current();
   }, [ready]);

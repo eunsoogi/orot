@@ -3,7 +3,12 @@ import { createRecordRepository } from '@orot/storage';
 import { NavigationContext } from '@react-navigation/native';
 import { useContext, useLayoutEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import {
+  bindRecordsWorkoutMonthVisibility,
+  createRecordsWorkoutMonthProof,
+  recordsWorkoutDataVersion,
+  type RecordsWorkoutMonthReceipt,
+} from './recordsWorkoutMonthReturn';
 import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import {
   subscribeLocalDataClear,
@@ -14,7 +19,10 @@ import {
   awaitIndependentReadSettlement,
   hasPendingWorkoutMetadata,
 } from '../storage/protectedReadEpoch';
-import { subscribeWorkoutImportCommitted } from './workoutImportEvents';
+import {
+  subscribeOverviewHeartRateImportCommitted,
+  subscribeWorkoutImportCommitted,
+} from './workoutImportEvents';
 import * as workoutTrace from './workoutReadDiagnostics';
 import { createWorkoutProtectionProbe } from './workoutProtectionProbe';
 import { loadWorkoutPeriodCohort } from './workoutPeriodCohort';
@@ -39,13 +47,7 @@ export function useRecordsWorkoutMonthHeartRate({
     let mounted = true;
     let active: AbortController | undefined;
     let epoch: ReturnType<typeof acquireWorkoutReadEpoch>;
-    let accepted:
-      | {
-          state: WorkoutPeriodResult;
-          sourceCurrent: () => boolean;
-          confirm: () => Promise<boolean>;
-        }
-      | undefined;
+    let accepted: RecordsWorkoutMonthReceipt | undefined;
     const visible = () =>
       AppState.currentState === 'active' && navigation?.isFocused() !== false;
     function retire() {
@@ -124,14 +126,12 @@ export function useRecordsWorkoutMonthHeartRate({
             return trace.report('epoch', 'failed');
           epoch = acquireWorkoutReadEpoch(database);
         }
-        const sourceCurrent = () =>
-          owns() &&
-          !abort.signal.aborted &&
-          Intl.DateTimeFormat().resolvedOptions().timeZone === timeZone &&
-          storage.isCurrentLocalAgentMemoryDatabase(database) &&
-          epoch?.current() === true;
-        const admitted = () => current() && sourceCurrent();
+        const ownerCurrent = () =>
+          current() && storage.isCurrentLocalAgentMemoryDatabase(database);
+        const admitted = () => ownerCurrent() && epoch?.current() === true;
         if (!admitted()) return trace.report('epoch', 'cancelled');
+        const version = await recordsWorkoutDataVersion(database);
+        if (version === undefined || !admitted()) return;
         const cohort = await trace.observe(
           'cohort',
           () =>
@@ -159,13 +159,32 @@ export function useRecordsWorkoutMonthHeartRate({
         while (admitted() && hasPendingWorkoutMetadata(database)) {
           if (!(await awaitWriter())) return;
         }
-        if (admitted() && (await protection.confirm()) && admitted()) {
+        if (
+          admitted() &&
+          (await protection.confirm()) &&
+          admitted() &&
+          (await recordsWorkoutDataVersion(database)) === version &&
+          admitted()
+        ) {
           next = value;
           if (value.status === 'available' || value.status === 'emptyVisible')
             accepted = {
               state: value,
-              sourceCurrent,
               confirm: protection.confirm,
+              revalidate: createRecordsWorkoutMonthProof({
+                database,
+                period,
+                cohort,
+                version,
+                current: ownerCurrent,
+                epochCurrent: () => epoch?.current() === true,
+                awaitWriter,
+                confirm: protection.confirm,
+                adopt(freshEpoch) {
+                  epoch?.dispose();
+                  epoch = freshEpoch;
+                },
+              }),
             };
         }
       } catch {
@@ -184,65 +203,34 @@ export function useRecordsWorkoutMonthHeartRate({
         }
       }
     }
-    function watchRestoration() {
-      try {
-        return conversationExecutionNative()?.subscribe(event => {
-          if (event.kind === 'protectedData' && event.available)
-            read('protectedRestored');
-        });
-      } catch {
-        // Only the per-request watcher may authorize a read.
-        return undefined;
-      }
-    }
-    const protectionRestored = watchRestoration();
-    const visibility = AppState.addEventListener('change', phase => {
-      if (phase === 'active') refocus('appForegroundUnowned');
-      // Keep the admitted chart mounted; pending reads and access loss still retire.
-      else if (!accepted || (phase !== 'inactive' && phase !== 'background'))
-        retire();
-    });
-    async function refocus(cause: workoutTrace.WorkoutReadCause) {
-      if (!visible()) return;
-      const snapshot = accepted;
-      if (!snapshot) {
-        read(cause);
-        return;
-      }
-      if (snapshot.sourceCurrent() && !(await snapshot.confirm())) return;
-      if (accepted !== snapshot || !visible()) return;
-      if (!snapshot.sourceCurrent()) {
-        retire();
-        read('sourceOwnerInvalid');
-        return;
-      }
-      setState(snapshot.state);
-    }
-    const focus = navigation?.addListener('focus', () =>
-      refocus('navigationFocus'),
-    );
-    const blur = navigation?.addListener('blur', () => {
-      if (accepted) setState({ status: 'idle' });
-      else retire();
+    const stopVisibility = bindRecordsWorkoutMonthVisibility({
+      navigation,
+      snapshot: () => accepted,
+      visible,
+      retire,
+      hide: () => setState({ status: 'idle' }),
+      publish: setState,
+      read,
     });
     const clear = subscribeLocalDataClear(retire);
     const remove = subscribeLocalSourceDeletion(retire);
-    const importCommitted = subscribeWorkoutImportCommitted(() => {
+    const sourceCommitted = () => {
       retire();
       read('sourceCommit');
-    });
+    };
+    const importCommitted = subscribeWorkoutImportCommitted(sourceCommitted);
+    const heartCommitted =
+      subscribeOverviewHeartRateImportCommitted(sourceCommitted);
     trace.report('route', 'completed');
     read('initial');
     return () => {
       mounted = false;
       retire();
-      visibility.remove();
-      protectionRestored?.();
-      focus?.();
-      blur?.();
+      stopVisibility();
       clear();
       remove();
       importCommitted();
+      heartCommitted();
     };
   }, [fromInclusive, toInclusive, navigation]);
   return state;

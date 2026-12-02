@@ -14,6 +14,7 @@ import { calendarEventsEqual } from './calendarSnapshot';
 import { formatCalendarDate, type CalendarGridDay } from './calendarMonth';
 import type { CalendarMonthDisplayEvent } from './calendarMonthEvents';
 import { formatCalendarEventRange, formatCalendarEventStart } from './dateTime';
+import { schedulePresentationStyles as scheduleStyles } from './schedulePresentationStyles';
 import type { CalendarEvent } from './types';
 import { useScheduleMonthGesture } from './useScheduleMonthGesture';
 
@@ -106,7 +107,9 @@ export function ScheduleMonthGrid({
       <View
         {...(!week ? responders : undefined)}
         style={[
-          week || !largeText ? calendarStyles.calendarGrid : undefined,
+          week
+            ? scheduleStyles.weekRow
+            : !largeText && calendarStyles.calendarGrid,
           week && { height: weekHeight },
         ]}
         onLayout={event => setGridWidth(event.nativeEvent.layout.width)}
@@ -127,7 +130,8 @@ export function ScheduleMonthGrid({
               key={date}
               style={[
                 styles.cell,
-                week ? styles.weekCell : cellSpacing,
+                week ? scheduleStyles.weekCell : styles.monthCell,
+                !week && cellSpacing,
                 !week && largeText && styles.accessibleCell,
               ]}
               testID={`schedule-date-events-${date}`}
@@ -161,7 +165,7 @@ export function ScheduleMonthGrid({
                     accessibilityState={{ selected }}
                     onPress={() => setSheet({ date, eventKey: item.rowKey })}
                     style={[
-                      styles.bar,
+                      scheduleStyles.eventBar,
                       eventTarget,
                       selected
                         ? styles.selected
@@ -224,22 +228,14 @@ export function ScheduleMonthGrid({
 
 const styles = StyleSheet.create({
   cell: {
-    width: '14.2857142857%',
     paddingHorizontal: 1,
     minWidth: 0,
     gap: 2,
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  weekCell: { height: '100%', overflow: 'hidden' },
+  monthCell: { width: '14.2857142857%' },
   accessibleCell: { width: '100%', paddingHorizontal: 8, paddingBottom: 10 },
-  bar: {
-    minWidth: 0,
-    justifyContent: 'center',
-    borderRadius: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-  },
   ordinary: { backgroundColor: appColors.primarySoft },
   saved: { backgroundColor: appColors.greenSoft },
   selected: { backgroundColor: appColors.primaryAction },

@@ -58,7 +58,7 @@ export function RecordingPlaybackSeekSlider({
 
   if (Platform.OS === 'ios') {
     return (
-      <View {...adjustable} testID="recording-playback-progress">
+      <View {...adjustable} testID="recording-playback-seek">
         {/* Native owns the thumb until touch ends. React gets no per-frame
             changes, and the separate adjustable element avoids double actions. */}
         <Slider
@@ -74,7 +74,7 @@ export function RecordingPlaybackSeekSlider({
   }
   return (
     <Slider
-      testID="recording-playback-progress"
+      testID="recording-playback-seek"
       {...adjustable}
       {...range}
       onSlidingStart={() => {

@@ -1,3 +1,4 @@
+import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
 import { useEffect, useRef } from 'react';
 import type {
   ConversationSession,
@@ -16,6 +17,7 @@ export function useContinuousConversationEntry(
   current: boolean,
   ownsPresentation = current,
 ) {
+  const runtimeActive = useAppRuntimeActive();
   const selection = useRef({ revision, changed: false });
   const synchronized = useRef<
     { store: ConversationSessions; revision?: number } | undefined
@@ -24,7 +26,7 @@ export function useContinuousConversationEntry(
     if (selection.current.revision !== revision)
       selection.current = { revision, changed: true };
     if (!ownsPresentation) synchronized.current = undefined;
-    if (!current) return;
+    if (!runtimeActive || !current) return;
     const snapshot = store.getSnapshot();
     const active = snapshot.sessions.find(
       item => item.id === snapshot.activeId,
@@ -45,10 +47,10 @@ export function useContinuousConversationEntry(
       : 'restart-interrupted-initial-page';
     selection.current.changed = false;
     store.synchronizeModel(true, routeReturn).catch(() => {});
-  }, [store, revision, current, ownsPresentation]);
+  }, [store, revision, current, ownsPresentation, runtimeActive]);
   useConversationEntryIntent(
     store,
-    current ? context : undefined,
+    runtimeActive && current ? context : undefined,
     session.id,
     Boolean(
       session.restoring ||

@@ -1,3 +1,4 @@
+import { overviewMetricWindow } from './overviewMetricWindow';
 import { readOverviewSleepEpisode } from './readOverviewSleepEpisode';
 import { t } from '../../i18n';
 import {
@@ -20,17 +21,7 @@ import {
   type OverviewMetricProjection,
 } from './metricProjection';
 
-/** The calendar window includes fourteen completed days and today's partial day, including DST changes. */
-export function overviewMetricWindow(now: Date) {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - 14);
-  return {
-    fromInclusive: start.toISOString(),
-    toExclusive: now.toISOString(),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  };
-}
+export { overviewMetricWindow } from './overviewMetricWindow';
 
 /** Local-only snapshot: aggregate and source metadata share one transaction and never initiate a sync. */
 export async function loadOverviewMetrics(

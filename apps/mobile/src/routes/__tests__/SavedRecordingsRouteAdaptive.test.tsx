@@ -11,6 +11,7 @@ import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { RecordingSelectionProvider } from '../../recording/RecordingSelectionContext';
+import { notifyRecordingTitleCommitted } from '../../recording/recordingTitleCommit';
 import {
   confirmNativeDeletion,
   mockNativeDeletionAlert,
@@ -134,7 +135,11 @@ test('keeps a single usable-width recording list as native route geometry change
 
   expect(screen.getByTestId('recording-review-back')).toBeTruthy();
   const updatedTitle = 'Exact saved AI title (synthetic)';
-  service.replaceSavedTitle(updatedTitle);
+  await act(async () => {
+    service.replaceSavedTitle(updatedTitle);
+    notifyRecordingTitleCommitted(source.id);
+  });
+  expect(service.listSummaries).toHaveBeenCalledTimes(1);
   const reviewRouteKey = controller.getSnapshot().currentRoute.key;
   // RecordingReviewRoute measures the shared usable lane for both recording and review panels.
   expect(
