@@ -61,7 +61,16 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         XCTAssertEqual(fallbackBodies.count, 1)
         let fallback = fallbackBodies.element
         XCTAssertEqual(fallback.label.split(whereSeparator: \.isWhitespace), fallbackText.split(whereSeparator: \.isWhitespace))
-        XCTAssertNotNil(FormUITestConditions.reveal(fallback, in: app, scroll: history, requireHittable: false))
+        // Answer bodies share an identifier. Recheck the exact fallback inside
+        // the verified History window instead of resolving its generic ID again.
+        let fallbackFrame = FormUITestConditions.reveal(fallback, in: app, scroll: history, requireHittable: false, windowResolver: {
+            guard owner.exists,
+                  owner.descendants(matching: .any).matching(identifier: routeID).count == 1,
+                  fallbackBodies.count == 1
+            else { return nil }
+            return owner
+        })
+        XCTAssertNotNil(fallbackFrame)
         XCTAssertEqual(fallback.buttons.count, 0)
         XCTAssertEqual(history.links.count, 0)
         XCTAssertFalse(history.buttons["https://example.invalid"].exists)
