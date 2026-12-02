@@ -15,7 +15,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
             "-OROT_TEST_SCENARIO", "ai-feature-visit-questions",
             "-OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE", "synthetic",
             "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
-            "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
+            "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_DUO_RAIL_MOUNT_OBSERVATION", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
@@ -128,10 +128,12 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         try require("The saved answer and citation remain reachable after tab return") {
             answer.exists && answer.isHittable && citation.exists && citation.isHittable
         }
-        // History dismisses the Overview keyboard before its stock contextual Back takes over.
+        // Pair the first post-keyboard rail owner with the terminal AX and native samples.
         try require("History dismisses the Overview keyboard") { !keyboard.exists }
+        _ = NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "history-back-after-keyboard")
         guard app.buttons["navigation-back"].waitForExistence(timeout: 8) else {
             // Preserve the rendered rail alongside the accessibility failure evidence.
+            _ = NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "history-back-native-geometry")
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "history-back-rendered"
             screenshot.lifetime = .keepAlways
@@ -140,7 +142,6 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
             hierarchy.name = "history-back-accessibility"
             hierarchy.lifetime = .keepAlways
             add(hierarchy)
-            _ = NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "history-back-native-geometry")
             throw RouteError.historyBackUnavailable
         }
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
