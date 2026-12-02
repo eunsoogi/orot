@@ -12,6 +12,7 @@ import type { NativeRealtimeVoice } from '../src/voiceConversation/nativeRealtim
 import { createRealtimeVoiceSession } from '../src/voiceConversation/realtimeVoiceSession';
 import { SavedVoiceCallIdentity } from '../src/voiceConversation/VoiceCallIdentity';
 import { VoiceConversationScreen } from '../src/voiceConversation/VoiceConversationScreen';
+import type { FixedVoiceCallLayoutReader } from '../src/voiceConversation/useFixedVoiceCallFrame';
 import { voiceStatus } from '../src/voiceConversation/voiceStatus';
 import { initialVoiceState } from '../src/voiceConversation/voiceTurn';
 
@@ -67,6 +68,7 @@ export function LiveVoiceGeometryEntry({
   const [receipt, setReceipt] = useState('{}');
   const step = useRef(0);
   const transcriptObservation = useRef(0);
+  const layoutReader = useRef<FixedVoiceCallLayoutReader>(null);
   const session = useRef<ReturnType<typeof createRealtimeVoiceSession> | null>(
     null,
   );
@@ -126,7 +128,15 @@ export function LiveVoiceGeometryEntry({
     try {
       const geometry: unknown =
         await NativeModules.OrotTestControl.navigationSnapshot();
-      setReceipt(JSON.stringify({ phase: state.phase, observation, geometry }));
+      setReceipt(
+        JSON.stringify({
+          phase: state.phase,
+          observation,
+          geometry,
+          reactLayout:
+            observation === undefined ? undefined : layoutReader.current?.(),
+        }),
+      );
     } catch {
       setReceipt(
         JSON.stringify({
@@ -171,6 +181,7 @@ export function LiveVoiceGeometryEntry({
     <VoiceConversationScreen
       visible={visible}
       fixedLiveLayout
+      fixedLayoutReader={longTranscript ? layoutReader : undefined}
       // Fabric defaults to portrait on phones if the modal has no orientation mask.
       supportedOrientations={['landscape-left', 'landscape-right']}
       manualFinish={false}

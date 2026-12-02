@@ -1,6 +1,6 @@
 import { voiceConversationScreenStyles as styles } from './voiceConversationScreenStyles';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { Fragment, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Pressable, View } from 'react-native';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { AppText } from '../layout/AppText';
@@ -12,6 +12,7 @@ import { VoiceActivityIndicator } from './VoiceActivityIndicator';
 import {
   fixedVoiceCallStyles,
   useFixedVoiceCallFrame,
+  type FixedVoiceCallLayoutReader,
 } from './useFixedVoiceCallFrame';
 import {
   VoiceTranscriptViewport,
@@ -36,6 +37,7 @@ export function VoiceConversationScreen({
   manualInterrupt = false,
   manualFinish = true,
   fixedLiveLayout = false,
+  fixedLayoutReader,
   supportedOrientations,
 }: {
   visible: boolean;
@@ -55,6 +57,7 @@ export function VoiceConversationScreen({
   onInterrupt?: () => void;
   manualFinish?: boolean;
   fixedLiveLayout?: boolean;
+  fixedLayoutReader?: Ref<FixedVoiceCallLayoutReader>;
   supportedOrientations?: ComponentProps<
     typeof NavigationModal
   >['supportedOrientations'];
@@ -62,7 +65,11 @@ export function VoiceConversationScreen({
   const muted = phase === 'stopped' || phase === 'ended';
   const showSecondaryActions =
     !fixedLiveLayout || manualFinish || manualInterrupt;
-  const layout = useFixedVoiceCallFrame(fixedLiveLayout, showSecondaryActions);
+  const layout = useFixedVoiceCallFrame(
+    fixedLiveLayout,
+    showSecondaryActions,
+    fixedLayoutReader,
+  );
   const { compact } = layout;
   const Focus = fixedLiveLayout ? View : Fragment;
   const action = (

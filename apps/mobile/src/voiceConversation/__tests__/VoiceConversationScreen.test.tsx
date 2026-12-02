@@ -196,13 +196,25 @@ test.each([
       const scroll = screen.getByTestId('voice-transcript-scroll');
       const initialGap = height < 680 || fontScale >= 1.5 ? 8 : 24;
       const measure = (value: number) =>
-        fireEvent(viewport, 'layout', {
+        fireEvent(scroll, 'layout', {
           nativeEvent: { layout: { x: 0, y: 0, width, height: value } },
         });
 
       expect(viewport).toHaveStyle({ height: preferred, flexShrink: 1 });
       expect(shell).toHaveStyle({ gap: initialGap });
-      await measure(measured);
+      if (width === 951 && height === 669) {
+        // Fabric may deliver the clipped child and first safe-area layout in the same batch.
+        await act(() => {
+          scroll.props.onLayout({
+            nativeEvent: { layout: { width: 600, height: measured } },
+          });
+          shell.props.onLayout({
+            nativeEvent: { layout: { width: 867, height: 633 } },
+          });
+        });
+      } else {
+        await measure(measured);
+      }
       expect(shell).toHaveStyle({ gap });
       if (initialGap === 8) {
         expect(viewport.parent).toHaveStyle({ gap });

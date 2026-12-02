@@ -75,19 +75,27 @@ test('the registered Live probe reads the transcript opt-in from native constant
     // Two samples from the actual registered fixture must not reuse a stale native result.
     const name = screen.getByTestId('voice-call-assistant-name');
     const receipt = screen.getByTestId('live-voice-geometry-receipt');
+    await fireEvent(screen.getByTestId('voice-call-screen'), 'layout', {
+      nativeEvent: { layout: { width: 867, height: 633 } },
+    });
+    await fireEvent(screen.getByTestId('voice-transcript-scroll'), 'layout', {
+      nativeEvent: { layout: { width: 600, height: 254 } },
+    });
     for (const [observation, y] of [
       [1, 42],
       [2, 0],
     ]) {
       await fireEvent(name, 'touchEnd');
-      expect(receipt).toHaveProp(
-        'accessibilityLabel',
-        JSON.stringify({
-          phase: 'listening',
-          observation,
-          geometry: { transcript: { contentOffset: { y } } },
-        }),
-      );
+      expect(JSON.parse(receipt.props.accessibilityLabel)).toMatchObject({
+        phase: 'listening',
+        observation,
+        geometry: { transcript: { contentOffset: { y } } },
+        reactLayout: {
+          shell: { width: 867, height: 633 },
+          viewport: { width: 600, height: 254 },
+          compact: true,
+        },
+      });
     }
     expect(navigationSnapshot).toHaveBeenCalledTimes(2);
   } finally {

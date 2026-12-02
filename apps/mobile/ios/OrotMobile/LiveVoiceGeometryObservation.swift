@@ -23,7 +23,7 @@
             }
             // Capture the scroll geometry even when unrelated connection decoration is unavailable.
             if UserDefaults.standard.bool(forKey: "OROT_LIVE_LONG_TRANSCRIPT") {
-                return ["status": "available", "transcript": transcriptGeometry(in: views)]
+                return ["status": "available", "transcript": transcriptGeometry(in: views, shell: surface)]
             }
             let identities = matching("voice-call-identity", in: views)
             guard identities.count == 1, let identity = identities.first else {
@@ -69,7 +69,7 @@
         }
 
         /// Geometry only. The opt-in fixture contains synthetic rows and exports no transcript text.
-        @MainActor private static func transcriptGeometry(in views: [UIView]) -> [String: Any] {
+        @MainActor private static func transcriptGeometry(in views: [UIView], shell: UIView) -> [String: Any] {
             let viewports = matching("voice-transcript-viewport", in: views)
             let hosts = matching("voice-transcript-scroll", in: views)
             guard viewports.count == 1, let viewport = viewports.first,
@@ -94,6 +94,8 @@
             }
             return [
                 "status": "available",
+                "shell": screenFrame(shell),
+                "viewportParent": viewport.superview.map(screenFrame) as Any? ?? NSNull(),
                 "viewport": screenFrame(viewport),
                 "scrollFrame": screenFrame(scroll),
                 "contentOffset": ["x": scroll.contentOffset.x, "y": scroll.contentOffset.y],

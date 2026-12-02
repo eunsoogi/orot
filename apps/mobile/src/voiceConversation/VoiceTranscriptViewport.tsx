@@ -34,7 +34,11 @@ export function VoiceTranscriptViewport({
 }: {
   readonly lines: readonly VoiceTranscriptLine[];
   readonly fitFixedFrame?: boolean;
-  readonly onViewportLayout?: (measured: number, preferred: number) => void;
+  readonly onViewportLayout?: (frame: {
+    width: number;
+    height: number;
+    preferredHeight: number;
+  }) => void;
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const following = useRef(true);
@@ -64,11 +68,6 @@ export function VoiceTranscriptViewport({
   return (
     <View
       testID="voice-transcript-viewport"
-      onLayout={
-        onViewportLayout &&
-        (event =>
-          onViewportLayout(event.nativeEvent.layout.height, preferredHeight))
-      }
       style={[
         styles.viewport,
         fitFixedFrame && styles.fixedFrame,
@@ -122,7 +121,12 @@ export function VoiceTranscriptViewport({
           dragging.current = false;
         }}
         scrollEventThrottle={16}
-        onLayout={follow}
+        onLayout={event => {
+          // Use the scrollable viewport itself, which can differ from its clipping wrapper.
+          const { width, height } = event.nativeEvent.layout;
+          onViewportLayout?.({ width, height, preferredHeight });
+          follow();
+        }}
         onContentSizeChange={follow}
       >
         {lines.map((line, index) => {
