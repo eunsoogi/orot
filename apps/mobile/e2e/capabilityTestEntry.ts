@@ -124,8 +124,15 @@ export function registerCapabilityTestEntry(
       else
         require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
           settings.OROT_TEST_REACT_NAVIGATION_RAIL === 'YES' ||
-            settings.OROT_TEST_REACT_NAVIGATION_RAIL === true,
+            settings.OROT_TEST_REACT_NAVIGATION_RAIL === true
+            ? 'react-rail'
+            : 'standard',
         );
+      break;
+    case 'settings-voice-catalog':
+      require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
+        'voice-catalog',
+      );
       break;
     case 'visit-questions':
       require('./visitQuestionsProbeEntry');

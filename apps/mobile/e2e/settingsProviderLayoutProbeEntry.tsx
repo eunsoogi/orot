@@ -21,6 +21,31 @@ import type {
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import { name as appName } from '../app.json';
+import {
+  ModelSettingsServicesContext,
+  useModelSettingsServices,
+  type ModelSettingsServices,
+} from '../src/agent/execution/ModelSettingsServices';
+
+const cachedVoice: ModelSettingsServices['voice'] = {
+  load: async () => ({
+    mode: 'local',
+    model: 'apple-system-speech',
+    hasApiKey: true,
+  }),
+  accountStatus: async () => ({ connected: true, revision: 1 }),
+  accountRevisionMatches: revision => revision === 1,
+  loadDisplayModelCatalog: async revision =>
+    revision === 1 ? ['gpt-live-1.1', 'gpt-6-sol'] : [],
+  subscribe: () => () => undefined,
+  discoverModels: async () => {
+    // Exercise the real Refresh error UI without credentials or a provider call.
+    throw new Error('network');
+  },
+  save: async () => {
+    throw new Error('The catalog fixture does not support saving.');
+  },
+};
 
 const fixtureAccount = {
   issuedClientID: 'synthetic-settings-layout-account',
@@ -156,8 +181,24 @@ function renderRoute(
   );
 }
 
-export function registerSettingsProviderLayoutProbe(reactRail: boolean) {
-  AppRegistry.registerComponent(appName, () => () => (
-    <SettingsProviderLayoutProbe reactRail={reactRail} />
-  ));
+function SettingsVoiceCatalogProbe() {
+  const services = useModelSettingsServices();
+  return (
+    <ModelSettingsServicesContext.Provider
+      value={{ ...services, voice: cachedVoice }}
+    >
+      <SettingsProviderLayoutProbe reactRail={false} />
+    </ModelSettingsServicesContext.Provider>
+  );
+}
+
+/** Keep the synthetic Voice catalog independent from the contextual React rail. */
+export function registerSettingsProviderLayoutProbe(
+  mode: 'standard' | 'react-rail' | 'voice-catalog',
+) {
+  AppRegistry.registerComponent(appName, () =>
+    mode === 'voice-catalog'
+      ? SettingsVoiceCatalogProbe
+      : () => <SettingsProviderLayoutProbe reactRail={mode === 'react-rail'} />,
+  );
 }
