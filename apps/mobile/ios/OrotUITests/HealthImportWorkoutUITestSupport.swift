@@ -9,7 +9,8 @@ extension HealthImportUITests {
         NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
         let value = UITestConditions.element(app, "health-record-row-0-value")
         FormUITestConditions.reveal(value, in: app, scrollID: "health-records-detail-scroll", requireHittable: false)
-        UITestConditions.value(value, equals: "\(bpm) count/min")
+        // Records displays normalized heart rate in BPM, regardless of the HealthKit source unit.
+        UITestConditions.value(value, equals: "\(bpm) BPM")
         tap(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
     }
