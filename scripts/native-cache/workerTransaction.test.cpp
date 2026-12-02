@@ -200,10 +200,16 @@ int main() {
         assert(sqlite3_finalize(stmt) == SQLITE_OK);
     };
     checkVersion(20);
+    // An existing attachment must stay outside the checkpoint proof even when
+    // no ATTACH statement occurs inside the leased transaction.
+    execute(writer, "ATTACH ':memory:' AS auxiliary");
+    execute(writer, "CREATE TABLE auxiliary.parent (id INTEGER PRIMARY KEY)");
+    execute(writer, "CREATE TABLE auxiliary.records (parent INTEGER REFERENCES parent(id))");
     for (const char *forbidden :
          {"PRAGMA schema_version=40", "PRAGMA temp_store=MEMORY", "PRAGMA writable_schema=ON",
           "PRAGMA journal_mode=WAL", "PRAGMA rekey='synthetic-not-used'",
-          "PRAGMA temp.data_version=1", "PRAGMA temp.schema_version",
+          "PRAGMA temp.data_version=1", "PRAGMA temp.schema_version", "PRAGMA foreign_keys=OFF",
+          "PRAGMA auxiliary.foreign_key_list(records)",
           "PRAGMA temp.foreign_key_list(records)", "PRAGMA foreign_key_list(records)",
           "PRAGMA main.foreign_key_list", "SAVEPOINT forbidden", "ATTACH ':memory:' AS forbidden",
           "DETACH temp"}) {
