@@ -105,7 +105,8 @@ test('Overview charts skip the AI workout-overlap enrichment while only Workout 
       await loadOverviewMetrics(tracing(chartQueries), later),
     ];
     const withoutWorkouts = (entry: (typeof charts)[number]) => {
-      const { workouts: _, ...metrics } = entry.metrics;
+      const metrics = { ...entry.metrics };
+      delete metrics.workouts;
       return { ...entry, metrics };
     };
     expect(charts.map(withoutWorkouts)).toEqual(baselines.map(withoutWorkouts));

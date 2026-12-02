@@ -127,22 +127,22 @@ export function selectLatestSleepEpisode(
  * The established latest complete source keeps precedence for every interval it
  * measured. A different sensor cannot overwrite it or extend the night.
  */
-export function fillLatestSleepEpisodeGaps(
+export function fillLatestSleepEpisodeGaps<T extends SourcedSleepInterval>(
   episode: OverviewSleepEpisode,
   primary: string,
-  input: readonly SourcedSleepInterval[],
+  input: readonly T[],
+  observeFill?: (contributors: readonly T[]) => void,
 ): OverviewSleepEpisode {
   if (!episode.intervals.length) return episode;
-  const candidates = input.flatMap(({ source, stage, start, end }) =>
-    source &&
-    source !== primary &&
-    Number.isFinite(start) &&
-    Number.isFinite(end) &&
-    start >= episode.from &&
-    end <= episode.to &&
-    end > start
-      ? [{ stage, start, end }]
-      : [],
+  const candidates = input.filter(
+    ({ source, start, end }) =>
+      source &&
+      source !== primary &&
+      Number.isFinite(start) &&
+      Number.isFinite(end) &&
+      start >= episode.from &&
+      end <= episode.to &&
+      end > start,
   );
   const overlaps = (a: SleepInterval, b: SleepInterval) =>
     a.start < b.end && a.end > b.start;
@@ -154,6 +154,7 @@ export function fillLatestSleepEpisodeGaps(
       ),
   );
   if (!eligible.length) return episode;
+  observeFill?.(eligible);
   const fill = order.flatMap(stage =>
     union(eligible.filter(item => item.stage === stage)).map(point => ({
       ...point,
