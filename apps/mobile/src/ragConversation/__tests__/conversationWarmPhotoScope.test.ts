@@ -68,7 +68,15 @@ test.each([false, true])(
     if (stopped) expect(send).not.toHaveBeenCalled();
     else {
       expect(bind).toHaveBeenCalledWith(sender, undefined);
-      expect(send).toHaveBeenCalledWith(1, sender, undefined, true, undefined);
+      // The strict photo handoff carries no interrupted Visit turn identity.
+      expect(send).toHaveBeenCalledWith(
+        1,
+        sender,
+        undefined,
+        true,
+        undefined,
+        undefined,
+      );
     }
   },
 );
