@@ -150,7 +150,9 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         try waitForSettledRoute("The synthetic source request has completed") {
             !self.node(app, "rag-conversation-cancel").exists && (input.value as? String)?.lowercased() != "source"
         }
-        if !keyboard.exists { input.tap() }
+        if !keyboard.exists {
+            input.tap()
+        }
         input.typeText("draft")
         try waitForSettledRoute("Draft and History are reachable before dismissal") {
             (input.value as? String)?.lowercased() == "draft" &&
