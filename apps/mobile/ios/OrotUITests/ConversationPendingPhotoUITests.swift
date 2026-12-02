@@ -23,8 +23,8 @@ import XCTest
                                   "Send must start from a scrolled dashboard after picking and typing.")
                 }
             }
-            assertPendingPhoto(app, caption: "Synthetic pending red", count: 1)
-            try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", count: 1)
+            assertPendingPhoto(app, caption: "Synthetic pending red", colors: [.red])
+            try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", colors: [.red])
             pendingPhotoCommand("inspect", result: "held-1", session: session)
             pendingPhotoCommand("release", result: "released-1", session: session)
             waitForPendingPhotoToClear(app)
@@ -34,8 +34,8 @@ import XCTest
             try observePendingPhotoReceipt("held-2", session: session) {
                 try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue])
             }
-            assertPendingPhoto(app, caption: longCaption, count: 2)
-            try verifyPendingPhotoReturns(app, caption: longCaption, count: 2)
+            assertPendingPhoto(app, caption: longCaption, colors: [.red, .blue])
+            try verifyPendingPhotoReturns(app, caption: longCaption, colors: [.red, .blue])
             pendingPhotoCommand("inspect", result: "held-2", session: session)
 
             pendingPhotoCommand("protection-loss", result: "stopped-2", session: session)
@@ -45,23 +45,24 @@ import XCTest
             XCTAssertFalse(app.staticTexts["Synthetic photo receipt"].exists)
         }
 
-        private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, count: Int) throws {
+        private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, colors: [Color]) throws {
             try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
             XCTAssertFalse(app.buttons["conversation-sent-photo-open"].exists)
             try openOverview(app)
-            assertPendingPhoto(app, caption: caption, count: count)
+            assertPendingPhoto(app, caption: caption, colors: colors)
 
             XCUIDevice.shared.press(.home)
             let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [suspended]), .completed)
             XCTAssertNotEqual(app.state, .notRunning, "This journey must keep the original process.")
             app.activate()
-            assertPendingPhoto(app, caption: caption, count: count)
+            assertPendingPhoto(app, caption: caption, colors: colors)
         }
 
-        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, count: Int) {
+        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color]) {
             let overlay = node(app, "conversation-floating-composer-overlay")
             let composer = node(app, "rag-conversation-composer")
+            let body = node(app, "overview-pending-photo-body")
             let previews = overlay.buttons.matching(identifier: "conversation-sent-photo-open")
             let receipt = overlay.staticTexts.matching(identifier: "conversation-message-receipt")
             let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -69,17 +70,23 @@ import XCTest
                     in: app, transcript: app.windows.firstMatch, bodyID: "conversation-user-message", text: caption,
                 )
                 let keyboard = app.keyboards.firstMatch
-                guard composer.exists else { return false }
+                guard composer.exists, body.exists, frames.count == 1, body.frame.intersects(frames[0]) else { return false }
                 let bottom = min(composer.frame.minY, keyboard.exists ? keyboard.frame.minY : app.frame.maxY)
+                let thumbnails = previews.allElementsBoundByIndex.sorted { $0.frame.midX < $1.frame.midX }
                 // The caption can scroll within the bounded body. The photos and receipt must be on screen.
-                return frames.count == 1 && frames[0].minY < bottom &&
-                    previews.count == count && previews.allElementsBoundByIndex.allSatisfy {
+                let geometryMatches = frames[0].minY < bottom &&
+                    thumbnails.count == colors.count && thumbnails.allSatisfy {
                         $0.isHittable && app.frame.contains($0.frame) && $0.frame.maxY <= bottom
                     } && receipt.count == 1 &&
                     (receipt.firstMatch.label.contains("전송 중") || receipt.firstMatch.label.contains("Sending")) &&
                     app.frame.contains(receipt.firstMatch.frame) && receipt.firstMatch.frame.maxY <= bottom
+                // A hittable placeholder cannot satisfy the synthetic red/blue image check.
+                return geometryMatches && colors.indices.allSatisfy {
+                    colors[$0].matchesCenter(of: thumbnails[$0])
+                }
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed,
+                           "Expected the caption, Sending receipt, and painted photo colors above the composer.")
         }
 
         private func waitForPendingPhotoToClear(_ app: XCUIApplication) {
