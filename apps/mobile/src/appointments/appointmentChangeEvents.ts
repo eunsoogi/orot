@@ -6,7 +6,9 @@ const observed = new WeakSet<AppointmentRepository>();
 /** Presentation invalidation only; the event neither authorizes a read nor modifies reminders. */
 export function subscribeAppointmentChanges(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** Wrap both stock and injected app repositories, once, so edits from
