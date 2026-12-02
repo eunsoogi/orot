@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { NativeModules } from 'react-native';
 import { createConversationHeartRateTool } from '../../aiFeatures/integration/conversationHeartRateTool';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -33,7 +32,7 @@ test.each([
     const originalFingerprint = NativeModules.OrotConsentFingerprint;
     NativeModules.OrotConsentFingerprint = {
       sha256: async (value: string) =>
-        createHash('sha256').update(value).digest('hex'),
+        require('node:crypto').createHash('sha256').update(value).digest('hex'),
     };
     try {
       await runMigrations(database);
