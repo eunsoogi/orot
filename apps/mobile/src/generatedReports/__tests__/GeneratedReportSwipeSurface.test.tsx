@@ -83,8 +83,6 @@ const x = (item: GeneratedReportRow) =>
   )?.transform?.[0]?.translateX;
 
 beforeEach(() => {
-  // Exercise the retained continuous fallback rather than mocking UIKit.
-  jest.replaceProperty(Platform, 'OS', 'android');
   jest.useFakeTimers();
 });
 afterEach(() => {
@@ -92,13 +90,20 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test.each([false, true])(
-  'the owned records list clips only the uncovered physical right edge (RTL: %s)',
-  async rtl => {
+test.each([
+  ['ios', false],
+  ['ios', true],
+  ['android', false],
+  ['android', true],
+] as const)(
+  'the report list uses a circular action and reveals only the right edge (%s, RTL: %s)',
+  async (platform, rtl) => {
+    jest.replaceProperty(Platform, 'OS', platform);
     jest.replaceProperty(I18nManager, 'isRTL', rtl);
     const anchor = rtl ? { start: 0 } : { end: 0 };
     AppState.currentState = 'active';
-    const prepare = jest.fn(async () => jest.fn(async () => true));
+    const commit = jest.fn(async () => true);
+    const prepare = jest.fn(async () => commit);
     const read = jest.fn(async () => null);
     const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const open = async () => ({
@@ -106,7 +111,8 @@ test.each([false, true])(
       read,
       prepareCatalogRemoval: prepare,
     });
-    const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+    const current = jest.fn(() => true);
+    const ownership = { isCurrent: current, subscribe: () => () => {} };
     const openDetail = jest.fn();
     await render(
       <GeneratedReportBrowser
@@ -176,7 +182,9 @@ test.each([false, true])(
     expect(clip(first)?.width).toBe(64);
     expect(visibleAction()).toHaveLength(1);
     const action = visibleAction()[0]!;
-    expect(action.children[0]).toHaveStyle({ borderRadius: 24, width: 48 });
+    expect(
+      screen.getByTestId(`generated-report-remove-${first.key}-icon`),
+    ).toHaveStyle({ borderRadius: 24, width: 48, height: 48 });
     expect(action.children[1]).toHaveTextContent('삭제');
     expect(action.children[1]).toHaveStyle({
       color: appColors.secondary,
@@ -196,6 +204,15 @@ test.each([false, true])(
     await fireEvent.press(visibleAction()[0]!);
     expect(dialog).toHaveBeenCalledTimes(1);
     expect(dialog.mock.calls[0]?.[1]).toContain('원래 대화와 답변은 남아요');
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(commit).not.toHaveBeenCalled();
+    current.mockReturnValue(false);
+    await act(async () => {
+      dialog.mock.calls[0]?.[2]
+        ?.find(button => button.style === 'destructive')
+        ?.onPress?.();
+    });
+    expect(commit).not.toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled();
   },
 );

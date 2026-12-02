@@ -24,6 +24,7 @@ export function GeneratedReportCatalogRemoval({
   if (!remove || !canRemoveCatalogRow(row)) return children(false);
   return (
     <MaterialLibrarySwipeRow
+      actionPresentation="fixed-circle"
       disabled={false}
       divider={divider}
       revealed={revealed}
