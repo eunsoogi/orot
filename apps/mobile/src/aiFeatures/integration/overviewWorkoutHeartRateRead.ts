@@ -1,3 +1,6 @@
+import type { HealthObservation } from '@orot/domain';
+import { importedWorkoutUUID } from '../../healthkit/workoutHeartRate';
+import { fingerprint, stableJson } from './evidenceUtils';
 import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { readLocalConversationWorkoutPeriod } from '../../healthkit/ownedWorkoutPeriodRead';
 import type {
@@ -46,8 +49,23 @@ export async function readApprovedOverviewWorkoutHeartRate(
     const selection = await loadOverviewMetricSelectionProof(owner.repository);
     if (!selection.selection.includes('heartRate') || !current()) return;
     let cohort: readonly PeriodWorkout[] | undefined;
+    const observations = new Map<string, HealthObservation>();
+    const repository = {
+      listHealthObservationPage: async (
+        ...args: Parameters<
+          ReadOwner['repository']['listHealthObservationPage']
+        >
+      ) => {
+        const page = await owner.repository.listHealthObservationPage(...args);
+        for (const row of page.records) {
+          const uuid = importedWorkoutUUID(row);
+          if (uuid) observations.set(uuid.toLowerCase(), row);
+        }
+        return page;
+      },
+    };
     const { result } = await readLocalConversationWorkoutPeriod(period, {
-      repository: owner.repository,
+      repository,
       signal: owner.signal,
       current,
       confirm: owner.confirm,
@@ -55,7 +73,15 @@ export async function readApprovedOverviewWorkoutHeartRate(
         cohort = members;
       },
     });
-    if (result?.status !== 'available' || !cohort || !current()) return;
+    if (result?.status !== 'available' || !cohort?.length || !current()) return;
+    const records = [...cohort]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map(member => observations.get(member.id));
+    if (records.some(record => !record)) return;
+    const dependencies = records.map(record => ({
+      kind: 'health_observation' as const,
+      record: record!,
+    }));
     const latest = await loadOverviewMetricSelectionProof(owner.repository);
     if (
       latest.witness !== selection.witness ||
@@ -74,6 +100,10 @@ export async function readApprovedOverviewWorkoutHeartRate(
         [...cohort].sort((a, b) => a.id.localeCompare(b.id)),
       ),
       selectionWitness: selection.witness,
+      dependencies,
+      dependencyRevision: stableJson(
+        dependencies.map(row => fingerprint(row.record)),
+      ),
     };
   } catch {
     // Storage and protection failures cannot authorize an aggregate.
@@ -100,6 +130,14 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
   let retired = false;
   return {
     fact: initial.fact,
+    dependencies: initial.dependencies,
+    revisionInput: stableJson([
+      initial.fact,
+      initial.membershipRevision,
+      initial.selectionWitness,
+      initial.cohort,
+      initial.dependencyRevision,
+    ]),
     async revalidate(demand: AbortSignal) {
       if (retired || demand.aborted || owner.signal.aborted) return false;
       const attempt = new AbortController();
@@ -119,6 +157,7 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
           fresh.selectionWitness !== initial.selectionWitness ||
           fresh.membershipRevision !== initial.membershipRevision ||
           fresh.cohort !== initial.cohort ||
+          fresh.dependencyRevision !== initial.dependencyRevision ||
           fresh.fact.meanBpm !== initial.fact.meanBpm;
         return !retired;
       } finally {
