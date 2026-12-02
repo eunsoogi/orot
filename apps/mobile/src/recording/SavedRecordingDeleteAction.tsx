@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Alert } from 'react-native';
 import { AppText } from '../layout/AppText';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { t } from '../i18n';
@@ -29,6 +30,11 @@ type Approval = {
   retired: boolean;
 };
 
+type Completion = Readonly<{
+  approval: Approval;
+  audioCleanupPending: boolean;
+}>;
+
 /** Reuse the existing confirmation and service; no stored audio is deleted by
  * presentation code. Each native alert authorizes exactly its captured target. */
 export function SavedRecordingDeleteAction(props: Props) {
@@ -41,7 +47,7 @@ export function SavedRecordingDeleteAction(props: Props) {
   const [target, setTarget] = useState<Approval>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [committed, setCommitted] = useState<Approval>();
+  const [committed, setCommitted] = useState<Completion>();
 
   useLayoutEffect(() => {
     latest.current = props;
@@ -59,7 +65,8 @@ export function SavedRecordingDeleteAction(props: Props) {
   const owner = props.routeOwner;
   const sourceId = props.source.id;
   const completedCurrent =
-    committed?.source.id === sourceId && committed.owner === owner;
+    committed?.approval.source.id === sourceId &&
+    committed.approval.owner === owner;
 
   useLayoutEffect(() => {
     const retireChanged = () => {
@@ -95,10 +102,19 @@ export function SavedRecordingDeleteAction(props: Props) {
   useEffect(() => {
     // Let the parent's busy/leave-state registration commit before requesting
     // Back. A retired operation must never close a replacement destination.
-    if (!committed || awaitingBack.current !== committed) return;
+    if (!committed || awaitingBack.current !== committed.approval) return;
     awaitingBack.current = undefined;
-    if (!owned(committed)) return;
-    committed.retired = true;
+    if (!owned(committed.approval)) return;
+    committed.approval.retired = true;
+    if (committed.audioCleanupPending) {
+      // Detail can return to Recent Records, not just the library. Surface the
+      // deferred cleanup here; the next authorized library read reconciles it.
+      try {
+        Alert.alert(t('recording.library.cleanupPending'));
+      } catch {
+        // A failed notice must not retain a route for a source already deleted.
+      }
+    }
     try {
       Promise.resolve(latest.current.onDeleted?.()).catch(() => undefined);
     } catch {
@@ -148,10 +164,11 @@ export function SavedRecordingDeleteAction(props: Props) {
     setBusy(true);
     latest.current.onBusyChange?.(true);
     try {
-      await recordingLibraryService.deleteRecording(entry.source.id);
+      const { audioCleanupPending } =
+        await recordingLibraryService.deleteRecording(entry.source.id);
       if (mounted.current) {
         awaitingBack.current = entry;
-        setCommitted(entry);
+        setCommitted({ approval: entry, audioCleanupPending });
       }
     } catch {
       if (owned(entry)) setError(true);

@@ -52,55 +52,69 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('native Delete approves exactly once and Back follows committed service and released busy state', async () => {
-  const owner = route();
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  const order: string[] = [];
-  let finish!: () => void;
-  remove.mockImplementation(async id => {
-    order.push('delete:' + id);
-    await new Promise<void>(resolve => {
-      finish = resolve;
+test.each([false, true])(
+  'native Delete approves once and reports only deferred cleanup before Back (%s)',
+  async audioCleanupPending => {
+    const owner = route();
+    const alert = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation(() => undefined);
+    const order: string[] = [];
+    let finish!: () => void;
+    remove.mockImplementation(async id => {
+      order.push('delete:' + id);
+      await new Promise<void>(resolve => {
+        finish = resolve;
+      });
+      order.push('source committed');
+      return { audioCleanupPending };
     });
-    order.push('source committed');
-    return { audioCleanupPending: true };
-  });
-  const onDeleted = jest.fn(() => {
-    order.push('back');
-  });
-  await render(
-    <SavedRecordingDeleteDockFixture
-      active
-      routeOwner={owner}
-      source={source('first')}
-      onDeleted={onDeleted}
-      onBusyChange={busy => order.push(busy ? 'busy' : 'ready')}
-    />,
-  );
-  await tapRecordingTrash();
-  const destructive = alert.mock.calls[0]?.[2]?.find(
-    item => item.style === 'destructive',
-  )?.onPress;
-  expect(destructive).toBeDefined();
-  await act(() => {
-    destructive?.();
-    destructive?.();
-  });
-  expect(remove).toHaveBeenCalledTimes(1);
-  expect(remove).toHaveBeenCalledWith('first');
-  expect(screen.getByTestId('recording-delete-progress')).toBeVisible();
-  expect(onDeleted).not.toHaveBeenCalled();
-  await act(async () => {
-    finish();
-  });
-  expect(order).toEqual([
-    'busy',
-    'delete:first',
-    'source committed',
-    'ready',
-    'back',
-  ]);
-});
+    const onDeleted = jest.fn(() => {
+      order.push('back');
+    });
+    await render(
+      <SavedRecordingDeleteDockFixture
+        active
+        routeOwner={owner}
+        source={source('first')}
+        onDeleted={onDeleted}
+        onBusyChange={busy => order.push(busy ? 'busy' : 'ready')}
+      />,
+    );
+    await tapRecordingTrash();
+    const destructive = alert.mock.calls[0]?.[2]?.find(
+      item => item.style === 'destructive',
+    )?.onPress;
+    expect(destructive).toBeDefined();
+    await act(() => {
+      destructive?.();
+      destructive?.();
+    });
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith('first');
+    expect(screen.getByTestId('recording-delete-progress')).toBeVisible();
+    expect(onDeleted).not.toHaveBeenCalled();
+    await act(async () => {
+      finish();
+    });
+    expect(alert).toHaveBeenCalledTimes(audioCleanupPending ? 2 : 1);
+    if (audioCleanupPending) {
+      expect(alert).toHaveBeenLastCalledWith(
+        '기록은 삭제됐고 오디오 파일 정리를 다시 시도할게요.',
+      );
+      expect(alert.mock.invocationCallOrder[1]).toBeLessThan(
+        onDeleted.mock.invocationCallOrder[0]!,
+      );
+    }
+    expect(order).toEqual([
+      'busy',
+      'delete:first',
+      'source committed',
+      'ready',
+      'back',
+    ]);
+  },
+);
 
 test('Cancel and a route-retired native alert cannot approve a later target', async () => {
   const first = route(),
