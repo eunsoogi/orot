@@ -7,7 +7,7 @@ type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
 /** AppState and native scene events reach JS independently. Wait for the
  * matching foreground signal before sampling the retained route's witness. */
 export function confirmRetainedNativeForeground(
-  native: Native | undefined,
+  native: Native | null | undefined,
   signal: AbortSignal | undefined,
   confirm: () => Promise<boolean>,
 ): Promise<boolean> {
