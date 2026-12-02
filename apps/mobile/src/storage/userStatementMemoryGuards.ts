@@ -61,6 +61,7 @@ export async function assertUserStatementMemoryCurrent(
     | {
         reviewState?: string;
         sourceReferences?: { kind: string; id: string }[];
+        sourceDates?: { sourceId: string; date: string }[];
       }
     | undefined;
   if (provenance?.reviewState !== 'user_stated') return;
@@ -102,6 +103,20 @@ export async function assertUserStatementMemoryCurrent(
     )
       throw new UserStatementSourceUnavailableError(
         'Original user statement was removed or corrected.',
+      );
+    // Recall reads the structured source date separately from the verbatim text.
+    // Both projections have one date: the history recording time or the turn time.
+    const sourceDate = expected.provenance?.sourceDates?.[0];
+    const proposedDates = provenance.sourceDates;
+    if (
+      !sourceDate ||
+      !Array.isArray(proposedDates) ||
+      proposedDates.length !== 1 ||
+      proposedDates[0]?.sourceId !== sourceDate.sourceId ||
+      proposedDates[0]?.date !== sourceDate.date
+    )
+      throw new UserStatementSourceUnavailableError(
+        'User statement source date does not match the original.',
       );
   }
 }
