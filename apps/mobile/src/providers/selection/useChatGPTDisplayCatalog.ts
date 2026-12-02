@@ -127,7 +127,10 @@ export function useChatGPTDisplayCatalog(accountID: string | undefined) {
     const start = () => {
       refresh().catch(() => undefined);
     };
-    const unsubscribe = chatGPTCredentialMutation.subscribe(start);
+    const unsubscribe = chatGPTCredentialMutation.subscribe(() => {
+      scope.revision++;
+      start();
+    });
     start();
     return () => {
       scope.mounted = false;
@@ -141,16 +144,16 @@ export function useChatGPTDisplayCatalog(accountID: string | undefined) {
     if (!accountID || accountID !== issuedClientID) return;
     const scope = owner.current;
     const revision = scope.revision;
-    const witness = await readChatGPTConsentCredential();
-    if (!witness?.isCurrent()) return;
-    return async (catalog: readonly ChatGPTPlanModelDescriptor[]) => {
-      const current = () =>
-        scope.mounted &&
-        scope.revision === revision &&
-        scope.accountID === issuedClientID &&
-        witness.isCurrent();
+    const witness = await readChatGPTConsentCredential().catch(() => null);
+    // Even a legacy account without a durable epoch must retire a pending result on credential change.
+    const current = () =>
+      scope.mounted &&
+      scope.revision === revision &&
+      scope.accountID === issuedClientID &&
+      (witness?.isCurrent() ?? true);
+    const remember = async (catalog: readonly ChatGPTPlanModelDescriptor[]) => {
       const models = parseModels(catalog);
-      if (!models || !current()) return;
+      if (!witness || !models || !current()) return;
       setSnapshot({ accountID: issuedClientID, models, current });
       // An older in-flight Keychain write cannot overwrite a newer credential's catalog.
       const write = (cacheWrites.get(issuedClientID) ?? Promise.resolve())
@@ -176,6 +179,7 @@ export function useChatGPTDisplayCatalog(accountID: string | undefined) {
       cacheWrites.set(issuedClientID, write);
       await write;
     };
+    return { current, remember };
   }
 
   const shown =
