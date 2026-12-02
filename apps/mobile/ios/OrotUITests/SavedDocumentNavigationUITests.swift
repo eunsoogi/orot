@@ -38,6 +38,14 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
 
     /// Exercise real catalog hit targets with disposable records at the largest system text size.
     func testImportedCatalogOpensEachSelectedSourceAtLargestText() throws {
+        var documentResults = ["not-run", "not-run"]
+        // Record both outcomes even if a thrown reveal or Back check ends the journey early.
+        defer {
+            let receipt = XCTAttachment(string: "document-0=\(documentResults[0])\ndocument-1=\(documentResults[1])")
+            receipt.name = "imported-catalog-large-text-document-results"
+            receipt.lifetime = .keepAlways
+            add(receipt)
+        }
         let app = XCUIApplication()
         let textSize = "UICTContentSizeCategoryAccessibilityXXXL"
         app.launchArguments = [
@@ -74,20 +82,28 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         // The tile's accessible name can outlive clipped text. Retain the real
         // catalog image for visual wrap review and verify exact source titles after taps.
         for index in [1, 0] {
-            let expected = "Synthetic navigation document \(index)"
-            let tile = app.buttons["medical-document-source-\(index)"]
-            _ = try XCTUnwrap(FormUITestConditions.reveal(tile, in: app, scroll: scroll))
-            XCTAssertTrue(tile.isHittable && tile.isEnabled)
-            XCTAssertTrue(tile.label.hasPrefix(expected + ","))
-            XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(tile.frame))
-            captureCatalog(app, "imported-catalog-large-text-source-\(index)")
-            tile.tap()
+            let document = "synthetic-catalog-document-\(index)"
+            documentResults[index] = "failed"
+            let failureCount = testRun?.totalFailureCount
+            try XCTContext.runActivity(named: document) { _ in
+                let expected = "Synthetic navigation document \(index)"
+                let tile = app.buttons["medical-document-source-\(index)"]
+                _ = try XCTUnwrap(FormUITestConditions.reveal(tile, in: app, scroll: scroll), "\(document) reveal-tile")
+                XCTAssertTrue(tile.isHittable && tile.isEnabled, "\(document) tile-hit-target")
+                XCTAssertTrue(tile.label.hasPrefix(expected + ","), "\(document) tile-title")
+                XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(tile.frame), "\(document) tile-viewport")
+                captureCatalog(app, "imported-catalog-large-text-source-\(index)")
+                tile.tap()
 
-            let title = UITestConditions.element(app, "medical-document-source-title")
-            XCTAssertTrue(title.waitForAppearance(), app.debugDescription)
-            XCTAssertEqual(UITestConditions.text(title), expected)
-            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-            XCTAssertTrue(scroll.waitForAppearance(), app.debugDescription)
+                let title = UITestConditions.element(app, "medical-document-source-title")
+                XCTAssertTrue(title.waitForAppearance(), "\(document) open-detail: \(app.debugDescription)")
+                XCTAssertEqual(UITestConditions.text(title), expected, "\(document) detail-title")
+                try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+                XCTAssertTrue(scroll.waitForAppearance(), "\(document) return-to-catalog: \(app.debugDescription)")
+            }
+            if let failureCount, testRun?.totalFailureCount == failureCount {
+                documentResults[index] = "passed"
+            }
         }
     }
 
