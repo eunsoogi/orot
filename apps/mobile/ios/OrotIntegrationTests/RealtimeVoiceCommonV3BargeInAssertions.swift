@@ -41,8 +41,18 @@ import XCTest
                                                          epoch: XCTUnwrap(call.liveSocketEpoch))
             XCTAssertNotNil(transport.acknowledge(owner))
 
+            /// Exercise the same receive pump for provider frames and unmute acknowledgements.
+            @MainActor
+            func deliver(_ events: [[String: Any]]) async {
+                for event in events {
+                    task.push(event)
+                    await task.drainMain()
+                    XCTAssertTrue(task.canReceive, "The same socket must re-arm after each frame")
+                }
+            }
+
             let original = commonV3DelegationEvents("first", offset: 5)
-            original.forEach(call.receive)
+            await deliver(original)
             XCTAssertEqual(requested.count, 1)
             let old = try XCTUnwrap(requested.first)
             try call.pause("unowned-call")
@@ -53,7 +63,8 @@ import XCTest
             XCTAssertEqual(call.id, id)
             XCTAssertEqual(task.frames, ["session.start", "session.input_audio.mute"])
 
-            original.forEach(call.receive)
+            await deliver(original)
+            await deliver(commonV3DelegationEvents("muted", offset: 6))
             XCTAssertEqual(requested, [old])
             try task.receiveMicReceipt()
             await task.drainMain()
@@ -68,8 +79,8 @@ import XCTest
             XCTAssertEqual(task.frames.last, "session.input_audio.unmute")
             try task.receiveMicReceipt()
             await task.drainMain()
-            call.receive(["type": "session.input_audio.unmuted", "client_event_id": "foreign"])
-            commonV3DelegationEvents("early", offset: 6).forEach(call.receive)
+            await deliver([["type": "session.input_audio.unmuted", "client_event_id": "foreign"]])
+            await deliver(commonV3DelegationEvents("early", offset: 7))
             XCTAssertFalse(call.ready)
             XCTAssertEqual(requested, [old])
 
@@ -77,9 +88,9 @@ import XCTest
             await fulfillment(of: [resumed], timeout: 1)
             XCTAssertTrue(call.ownsManagedV3(owner))
             XCTAssertFalse(call.ownsManagedV3(.init(callID: id, sessionID: "replacement", epoch: owner.epoch)))
-            original.forEach(call.receive)
+            await deliver(original)
             transport.settleBridge(callId: id, challenge: old, exact: output) { XCTAssertFalse($0) }
-            commonV3DelegationEvents("next", offset: 10).forEach(call.receive)
+            await deliver(commonV3DelegationEvents("next", offset: 10))
             XCTAssertEqual(requested.count, 2)
             let next = try XCTUnwrap(requested.last)
             XCTAssertNotEqual(next, old)
