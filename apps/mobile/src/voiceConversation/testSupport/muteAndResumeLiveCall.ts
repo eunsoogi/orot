@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { DeviceEventEmitter } from 'react-native';
 import type { fakeLiveCommonNative } from './fakeLiveCommonNative';
+import { t } from '../../i18n';
 
 /** Mirror native retiring one tool challenge without issuing a call-end event. */
 export function cancelFakeLiveChallenge(callId: string, challengeId: string) {
@@ -22,9 +23,23 @@ export async function muteAndResumeLiveCall(
   expect(bridge.pauseRealtimeCall).toHaveBeenCalledWith(callId);
   expect(readSignal()?.aborted).toBe(true);
   const resume = await screen.findByTestId('voice-call-resume');
-  // Native retirement during mute must leave the existing call resumable.
-  await act(() => cancelFakeLiveChallenge(callId, 'current'));
+  // A stale listening event cannot unmute the mounted call or revive its tool.
+  await act(() => {
+    cancelFakeLiveChallenge(callId, 'current');
+    DeviceEventEmitter.emit('VoiceRealtimeState', {
+      callId,
+      phase: 'listening',
+    });
+  });
+  expect(screen.getByText(t('ragConversation.voice.muted'))).toBeVisible();
   expect(resume).toBeVisible();
   await fireEvent.press(resume);
   expect(bridge.resumeRealtimeCall).toHaveBeenCalledWith(callId);
+  // The resume command alone is not a listening receipt from native audio.
+  expect(
+    screen.getByText(t('ragConversation.voice.authorizing')),
+  ).toBeVisible();
+  expect(
+    screen.queryByText(t('ragConversation.voice.listeningAutomatically')),
+  ).toBeNull();
 }

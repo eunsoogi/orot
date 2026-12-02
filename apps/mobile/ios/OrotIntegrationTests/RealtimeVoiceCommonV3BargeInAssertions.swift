@@ -8,10 +8,16 @@ import XCTest
         func assertCommonV3MuteCancelsUnsentReadAndOnlyResumedTurnReachesWire() async throws {
             let task = CommonV3HeldSocketTask()
             let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { task }))
-            let call = RealtimeVoiceCall(audio: Audio(), socket: socket,
-                                         ownership: AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in }),
-                                         permission: { $0(true) }, foreground: { true }, emit: { _, _ in })
             let id = "fixture-call"
+            let audio = Audio()
+            var phase: String?
+            let call = RealtimeVoiceCall(audio: audio, socket: socket,
+                                         ownership: AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in }),
+                                         permission: { $0(true) }, foreground: { true }, emit: { event, payload in
+                                             if event == "VoiceRealtimeState", payload["callId"] as? String == id {
+                                                 phase = payload["phase"] as? String
+                                             }
+                                         })
             let pins = LiveCommonV3SourcePins()
             let selected = LiveConversationToolsSettingsWitness(backendModel: "gpt-6-luna", credentialEpoch: "fixture",
                                                                 generation: "generation", grantID: "generation-model", voiceGeneration: "voice")
@@ -57,7 +63,11 @@ import XCTest
             let old = try XCTUnwrap(requested.first)
             try call.pause("unowned-call")
             XCTAssertTrue(call.ready)
+            XCTAssertEqual(phase, "listening")
+            let previousStarts = audio.starts, previousStops = audio.stops
             try call.pause(id)
+            XCTAssertEqual(phase, "stopped")
+            XCTAssertEqual(audio.stops, previousStops + 1)
             XCTAssertEqual(cancelled, [old])
             XCTAssertFalse(pins.claim(id, old, output))
             XCTAssertEqual(call.id, id)
@@ -82,10 +92,16 @@ import XCTest
             await deliver([["type": "session.input_audio.unmuted", "client_event_id": "foreign"]])
             await deliver(commonV3DelegationEvents("early", offset: 7))
             XCTAssertFalse(call.ready)
+            XCTAssertEqual(phase, "stopped")
+            XCTAssertEqual(audio.starts, previousStarts)
             XCTAssertEqual(requested, [old])
 
             try task.push(["type": "session.input_audio.unmuted", "client_event_id": XCTUnwrap(call.liveUnmuteID)])
             await fulfillment(of: [resumed], timeout: 1)
+            // Only the matched receipt restarts audio and publishes listening for this call.
+            XCTAssertTrue(call.ready)
+            XCTAssertEqual(phase, "listening")
+            XCTAssertEqual(audio.starts, previousStarts + 1)
             XCTAssertTrue(call.ownsManagedV3(owner))
             XCTAssertFalse(call.ownsManagedV3(.init(callID: id, sessionID: "replacement", epoch: owner.epoch)))
             await deliver(original)
