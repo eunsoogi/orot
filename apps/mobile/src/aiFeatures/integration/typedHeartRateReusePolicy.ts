@@ -1,3 +1,4 @@
+import { overviewWorkoutHeartRateReceipt } from './overviewWorkoutHeartRateEvidence';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -10,7 +11,11 @@ export function hasTypedHeartRateSource(
 ) {
   return references.some(reference => {
     const locator = (registry?.resolve(reference) ?? reference).locator;
-    if (overviewHeartRateLocator(locator)) return true;
+    if (
+      overviewHeartRateLocator(locator) ||
+      overviewWorkoutHeartRateReceipt(locator)
+    )
+      return true;
     return Boolean(
       locator &&
       typeof locator === 'object' &&
@@ -28,6 +33,7 @@ type SourceGuard = {
   acquire(): { current(): boolean; dispose(): void } | undefined;
   reprove(signal: AbortSignal): Promise<boolean>;
   confirmDispatch?(): Promise<boolean>;
+  confirmRevalidation?(): Promise<boolean>;
 };
 
 type DispatchGrant = {
@@ -75,7 +81,14 @@ export function createTypedHeartRateDispatch() {
         )
       )
         return false;
-      return (await grant.recheck()) && !signal.aborted && grant.current();
+      return (
+        (await grant.recheck()) &&
+        !signal.aborted &&
+        grant.current() &&
+        (await grant.source.confirmRevalidation?.()) !== false &&
+        !signal.aborted &&
+        grant.current()
+      );
     },
   };
 }
