@@ -20,11 +20,11 @@ const imported = (
   provenance: {
     origin: 'imported' as const,
     sourceRecordIds: [id],
-    source: { system: 'healthkit', sourceIdentifier: source },
+    source: { system: 'healthkit', sourceIdentifier: source, productType: source },
   },
 });
 
-test('dense recent page does not hide prior measured days or merge incompatible sources and units', async () => {
+test('dense recent page does not hide prior measured days and combines compatible pulse without merging units', async () => {
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(database);
@@ -81,25 +81,26 @@ test('dense recent page does not hide prior measured days or merge incompatible 
     expect(captured.join('\n')).toMatch(
       /SEARCH health_observations USING INDEX health_observations_library_workouts_idx/,
     );
-    expect(rows).toHaveLength(7);
-    expect(rows.find((r) => r.mean === 73)?.source).not.toBe(
-      rows.find((r) => r.mean === 75)?.source,
-    );
-    expect(rows.find((r) => r.mean === 78)).toMatchObject({
+    expect(rows).toHaveLength(5);
+    const unknownOriginals = rows.find((r) => r.mean === 74);
+    expect(unknownOriginals).toMatchObject({ min: 73, max: 75, sampleCount: 2, sum: 148 });
+    // Exact measurements still count, but chart provenance does not export anonymous IDs.
+    expect(unknownOriginals?.contributingSources).toBeUndefined();
+    expect(unknownOriginals?.source).toContain('Same display name');
+    expect(JSON.stringify(rows)).not.toContain('unknown-sensor-');
+    const compatible = rows.find((r) => r.sum === 247);
+    expect(compatible).toMatchObject({
       min: 70,
-      max: 86,
-      sampleCount: 2,
-      sum: 156,
+      max: 91,
+      sampleCount: 3,
     });
+    expect(compatible?.contributingSources).toHaveLength(2);
     expect(rows.find((r) => r.sampleCount === 802)).toMatchObject({ min: 60, max: 65, sum: 48926 });
     expect(rows.find((r) => r.mean === 50)).toMatchObject({
       effectiveAt: '2026-10-22T15:15:00.123Z',
       min: 50,
       max: 50,
     });
-    expect(rows.find((r) => r.mean === 91)?.source).not.toBe(
-      rows.find((r) => r.mean === 78)?.source,
-    );
     expect(rows.find((r) => r.mean === 100)?.unit).toBe('bpm');
     expect(rows.every((r) => r.max < 999)).toBe(true);
     expect(await readHealthObservationMonthQuantity(database, 'body_mass', window)).toEqual([]);

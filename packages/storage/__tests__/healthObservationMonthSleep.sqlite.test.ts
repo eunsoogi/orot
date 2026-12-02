@@ -18,12 +18,12 @@ const sample = (
   provenance: {
     origin: 'imported' as const,
     sourceRecordIds: [id],
-    source: { system: 'healthkit', sourceIdentifier: source },
+    source: { system: 'healthkit', sourceIdentifier: source, productType: source },
   },
 });
 const window = { fromInclusive: '2026-10-22T22:00:00Z', toInclusive: '2026-11-22T23:30:00Z' };
 
-test('monthly sleep clips both boundaries and unions overlapping awake-excluded segments by source and day', async () => {
+test('monthly sleep clips both boundaries and unions overlapping awake-excluded segments across sources per day', async () => {
   const db = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(db.database);
@@ -43,11 +43,10 @@ test('monthly sleep clips both boundaries and unions overlapping awake-excluded 
     const measured = await readHealthObservationMonthSleep(db.database, window);
     expect(measured.map((row) => [row.effectiveAt, row.minutes])).toEqual([
       ['2026-10-22T22:00:00.000Z', 120],
-      ['2026-10-23T00:00:00.000Z', 120],
-      ['2026-10-23T00:00:00.000Z', 210],
+      ['2026-10-23T00:00:00.000Z', 270],
       ['2026-11-22T00:00:00.000Z', 30],
     ]);
-    expect(measured[1]?.source).not.toBe(measured[2]?.source);
+    expect(measured[1]?.contributingSources).toHaveLength(2);
   } finally {
     db.close();
   }
