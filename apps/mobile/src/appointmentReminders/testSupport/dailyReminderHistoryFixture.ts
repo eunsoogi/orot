@@ -1,4 +1,5 @@
 import { NativeModules } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   getGenericPassword,
   setGenericPassword,
@@ -9,6 +10,64 @@ import { continuousSessionOption } from '../../aiFeatures/integration/continuous
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { setup } from '../../ragConversation/testSupport/continuousSessionFixture';
+import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+
+/** Hold the same local proof that the selected recovery path invokes. */
+export function holdDailyReminderHistoryProof(
+  storage: Awaited<ReturnType<typeof setup>>['storage'],
+  leaseRefresh: boolean,
+) {
+  const validate = storage.validateWarmLease;
+  const activeVersion = storage.activeSessionVersion;
+  let release!: () => void;
+  const proof = leaseRefresh
+    ? jest.spyOn(storage, 'activeSessionVersion').mockImplementationOnce(
+        id =>
+          new Promise(resolve => {
+            release = () => resolve(activeVersion(id));
+          }),
+      )
+    : jest.spyOn(storage, 'validateWarmLease').mockImplementationOnce(
+        (...args) =>
+          new Promise(resolve => {
+            release = () => resolve(validate(...args));
+          }),
+      );
+  return { proof, releaseProof: () => release() };
+}
+
+/** Exercise the actual Retry control or the recovery API for the original owner. */
+export async function startDailyReminderHistoryRecovery(input: {
+  store: ConversationSessions;
+  owner: number;
+  original: { id: string; version: number };
+  retryLabel: string;
+  leaseRefresh: boolean;
+}) {
+  const { store, owner, original, retryLabel, leaseRefresh } = input;
+  const retry = await screen.findByRole('button', { name: retryLabel });
+  if (!leaseRefresh) {
+    await fireEvent.press(retry);
+    const retryFlight = store.retryRestore(owner);
+    expect(store.retryRestore(owner)).toBe(retryFlight);
+    expect(screen.getByTestId('conversation-history-restoring')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: retryLabel })).toBeNull();
+    return { retryFlight };
+  }
+  let retryFlight!: Promise<void>;
+  await act(() => {
+    retryFlight = store.refreshLease(
+      owner,
+      original,
+      () => store.getSnapshot().activeId === owner,
+      new AbortController().signal,
+    );
+  });
+  expect(
+    store.getSnapshot().sessions.find(row => row.id === owner),
+  ).toMatchObject({ restoring: true, leaseRefreshRequired: true });
+  return { retryFlight };
+}
 
 /** Seed a protected Conversation whose first page fails only after entry has held it. */
 export async function createDailyReminderHistoryFixture() {

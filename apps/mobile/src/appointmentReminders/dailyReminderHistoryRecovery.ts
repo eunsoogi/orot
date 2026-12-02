@@ -34,7 +34,8 @@ export function observeDailyReminderHistory(
       previous &&
       next &&
       previous.id === next.id &&
-      reminderHistoryPending(previous) &&
+      // A protected refresh publishes History before it clears the lease fence.
+      (reminderHistoryPending(previous) || previous.leaseRefreshRequired) &&
       !reminderHistoryPending(next) &&
       !next.quarantined &&
       !next.leaseRefreshRequired;

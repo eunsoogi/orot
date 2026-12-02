@@ -25,7 +25,9 @@ import {
 import { dailyReminderIntentStore } from '../dailyReminderIntentStore';
 import {
   createDailyReminderHistoryFixture,
+  holdDailyReminderHistoryProof,
   installDailyReminderBridge,
+  startDailyReminderHistoryRecovery,
 } from '../testSupport/dailyReminderHistoryFixture';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
 
@@ -46,7 +48,7 @@ jest.mock('../../replyNotifications/nativeReplyNotifications', () => ({
   nativeReplyNotifications: () => ({ consumeTarget: async () => null }),
 }));
 
-test.each(['cold', 'warm', 'retired'])(
+test.each(['cold', 'warm', 'retired', 'lease refresh'])(
   'a Daily Report tap preserves its original owner through %s history recovery',
   async mode => {
     const {
@@ -133,23 +135,17 @@ test.each(['cold', 'warm', 'retired'])(
       await fireEvent.press(
         screen.getByTestId('conversation-composer-history'),
       );
-      const retry = await screen.findByRole('button', { name: retryLabel });
-
-      const validate = fixture.storage.validateWarmLease;
-      let releaseProof!: () => void;
-      const proof = jest
-        .spyOn(fixture.storage, 'validateWarmLease')
-        .mockImplementationOnce(
-          (...args) =>
-            new Promise(resolve => {
-              releaseProof = () => resolve(validate(...args));
-            }),
-        );
-      await fireEvent.press(retry);
-      expect(screen.getByTestId('conversation-history-restoring')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: retryLabel })).toBeNull();
-      const retryFlight = store.retryRestore(owner);
-      expect(store.retryRestore(owner)).toBe(retryFlight);
+      const { proof, releaseProof } = holdDailyReminderHistoryProof(
+        fixture.storage,
+        mode === 'lease refresh',
+      );
+      const { retryFlight } = await startDailyReminderHistoryRecovery({
+        store,
+        owner,
+        original,
+        retryLabel,
+        leaseRefresh: mode === 'lease refresh',
+      });
       await waitFor(() => expect(proof).toHaveBeenCalledTimes(1));
       expect(acknowledge).not.toHaveBeenCalled();
       await act(async () => {
