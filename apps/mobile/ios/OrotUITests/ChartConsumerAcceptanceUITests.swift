@@ -84,12 +84,20 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         XCTAssertFalse(UITestConditions.element(app, "overview-open-schedule").exists)
         XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists)
 
-        try NavigationUITestConditions.openTab(app, "schedule", markers: ["schedule-retry"])
+        // Schedule is pushed from Records, so exercise its actual entry and back stack.
+        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        let schedule = UITestConditions.element(app, "records-open-schedule")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(schedule, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(schedule.exists && schedule.isEnabled && schedule.isHittable, app.debugDescription)
+        schedule.tap()
+        NavigationUITestConditions.route(app, markers: ["schedule-retry"])
         let retry = UITestConditions.element(app, "schedule-retry")
         XCTAssertTrue(retry.exists && retry.isEnabled && retry.isHittable, app.debugDescription)
         retry.tap()
         NavigationUITestConditions.route(app, markers: ["calendar-title"])
         XCTAssertFalse(retry.exists)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["records-title"])
 
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title", "overview-open-schedule"])
         let emptyAction = UITestConditions.element(app, "overview-open-schedule")
