@@ -1,17 +1,30 @@
+const permissionPreparation = {
+  selector:
+    'OrotUITests/DailyReminderDeliveryUITests/testPrepareNotificationPermissionWithoutScheduling',
+  flag: 'TEST_RUNNER_OROT_NOTIFICATION_PERMISSION_PREPARATION',
+};
 const cases = [
   {
     selector:
       'OrotIntegrationTests/DailyReminderSystemCenterTests/testNotificationTriggerClassRegistrationComparison',
     flag: 'TEST_RUNNER_OROT_NOTIFICATION_TRIGGER_CLASS_COMPARISON',
   },
-  {
-    selector:
-      'OrotUITests/DailyReminderDeliveryUITests/testPrepareNotificationPermissionWithoutScheduling',
-    flag: 'TEST_RUNNER_OROT_NOTIFICATION_PERMISSION_PREPARATION',
-  },
+  permissionPreparation,
 ];
 
 export const notificationTriggerClassDiagnosticTests = cases.map(({ selector }) => selector);
+
+/** Read only the two fixed native messages from the explicitly selected permission probe. */
+export function notificationPermissionProbeLogPredicate(profile, identifiers, input) {
+  if (
+    (profile === 'core' || profile === 'duo') &&
+    identifiers.length === 1 &&
+    identifiers[0] === permissionPreparation.selector &&
+    input[permissionPreparation.flag] === 'YES'
+  )
+    return 'process == "Orot" AND subsystem == "com.orot.mobile" AND category == "notification-permission-preparation" AND (eventMessage == "native-status-entered" OR eventMessage == "system-settings-returned")';
+  return null;
+}
 
 /** Permission preparation and trigger comparison each own one explicit invocation. */
 export function verifyTriggerClassDiagnostic(profile, identifiers, input) {

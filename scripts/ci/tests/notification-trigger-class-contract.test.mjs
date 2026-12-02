@@ -8,6 +8,7 @@ import {
 import { iosTestInventory } from '../ios-test-inventory.mjs';
 import { resolveIosTestProfileSelection } from '../ios-test-profile-selection.mjs';
 import { environmentForRunner } from '../ios-test-reminder-diagnostic.mjs';
+import { notificationPermissionProbeLogPredicate } from '../ios-test-trigger-class-diagnostic.mjs';
 
 test('trigger comparison is opt-in, records each outcome and cleans each owned request', () => {
   const source = readFileSync(
@@ -40,6 +41,39 @@ test('trigger comparison is opt-in, records each outcome and cleans each owned r
   assert.ok(section.indexOf('removeDeliveredNotifications') < section.indexOf('XCTAttachment'));
   assert.doesNotMatch(section, /localizedDescription|userInfo|String\(describing: error\)/u);
   assert.doesNotMatch(section, /DailyReminderNotifications\(defaults:|XCTAssertTrue\(.*pending/u);
+});
+
+test('only the exact permission probe captures the two content-free native boundaries', () => {
+  const selector =
+    'OrotUITests/DailyReminderDeliveryUITests/testPrepareNotificationPermissionWithoutScheduling';
+  const flag = { TEST_RUNNER_OROT_NOTIFICATION_PERMISSION_PREPARATION: 'YES' };
+  const predicate = notificationPermissionProbeLogPredicate('core', [selector], flag);
+  assert.match(predicate, /category == "notification-permission-preparation"/u);
+  assert.deepEqual(
+    [...predicate.matchAll(/eventMessage == "([^"]+)"/gu)].map((match) => match[1]),
+    ['native-status-entered', 'system-settings-returned'],
+  );
+  assert.equal(notificationPermissionProbeLogPredicate('duo', [selector], flag), predicate);
+  assert.equal(notificationPermissionProbeLogPredicate('speech', [selector], flag), null);
+  assert.equal(notificationPermissionProbeLogPredicate('core', [selector], {}), null);
+  assert.equal(notificationPermissionProbeLogPredicate('core', [selector, 'other'], flag), null);
+
+  const nativeRoot = 'apps/mobile/ios/OrotMobile/';
+  const bridge = readFileSync(nativeRoot + 'AppointmentReminderModule.swift', 'utf8');
+  const probe = readFileSync(nativeRoot + 'AppointmentReminderTestObservation.swift', 'utf8');
+  const center = readFileSync(nativeRoot + 'AppointmentReminderNotifications.swift', 'utf8');
+  assert.match(
+    bridge,
+    /func authorizationStatus\([\s\S]*?await resolve\(readAppointmentReminderAuthorizationForBridge\(\)\)/u,
+  );
+  assert.match(
+    probe,
+    /func readAppointmentReminderAuthorizationForBridge\(\)[\s\S]*?#if OROT_TESTS && targetEnvironment\(simulator\)[\s\S]*?"notification-permission-preparation"[\s\S]*?"synthetic"[\s\S]*?logger\.notice\("native-status-entered"\)[\s\S]*?authorizationStatus \{\s*logger\.notice\("system-settings-returned"\)/u,
+  );
+  assert.match(
+    center,
+    /let settings = await center\.notificationSettings\(\)\s*onSettingsReturned\?\(\)\s*let status = switch settings\.authorizationStatus/u,
+  );
 });
 
 test('the runner rejects an invalid comparison opt-in or selection', () => {

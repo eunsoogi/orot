@@ -82,3 +82,24 @@
     }
 
 #endif
+
+#if OROT_TESTS && targetEnvironment(simulator)
+    import OSLog
+#endif
+
+/// Record only the permission fixture's two native boundaries, with no status or request data.
+func readAppointmentReminderAuthorizationForBridge() async -> String {
+    #if OROT_TESTS && targetEnvironment(simulator)
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: "OROT_TEST_SCENARIO") == "notification-permission-preparation",
+           defaults.string(forKey: "OROT_NOTIFICATION_PERMISSION_PREP") == "synthetic"
+        {
+            let logger = Logger(subsystem: "com.orot.mobile", category: "notification-permission-preparation")
+            logger.notice("native-status-entered")
+            return await AppointmentReminderNotifications.shared.authorizationStatus {
+                logger.notice("system-settings-returned")
+            }
+        }
+    #endif
+    return await AppointmentReminderNotifications.shared.authorizationStatus()
+}

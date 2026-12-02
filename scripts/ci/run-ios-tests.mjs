@@ -1,4 +1,5 @@
 import { environmentForRunner } from './ios-test-reminder-diagnostic.mjs';
+import { notificationPermissionProbeLogPredicate } from './ios-test-trigger-class-diagnostic.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -207,7 +208,8 @@ try {
   await stopLifecycleDiagnostics({ testExitCode: status });
   await stopDiagnostics();
   await stopAuthDiagnostics();
-  if (status !== 0) {
+  const permissionProbe = notificationPermissionProbeLogPredicate(profile, tests, process.env);
+  if (status !== 0 || permissionProbe) {
     const diagnostic = spawnSync(
       'xcrun',
       [
@@ -219,9 +221,10 @@ try {
         '--style',
         'compact',
         '--last',
-        '5m',
+        permissionProbe ? `${Math.ceil((Date.now() - started) / 1000) + 15}s` : '5m',
         '--predicate',
-        'process == "Orot" AND (subsystem == "com.facebook.react.log" OR eventMessage CONTAINS "OROT_SPEECH")',
+        permissionProbe ??
+          'process == "Orot" AND (subsystem == "com.facebook.react.log" OR eventMessage CONTAINS "OROT_SPEECH")',
       ],
       { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 },
     );
