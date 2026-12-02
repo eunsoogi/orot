@@ -16,6 +16,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewReadOnlyHistoryKeepsAShortReplyVisible',
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewHistoryCancelsPendingProtectedReportReadOnBack',
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewHistoryKeepsUserScrollThroughHydrationAndReopen',
+  // The saved-report sheet fixture holds protected evidence for an explicit dismissal check.
+  'OrotUITests/ConversationSavedReportSourceUITests/testSavedReportSourceSheetPresentsBeforeReadingAndDismissesWhileLoading',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
   'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',

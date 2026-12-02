@@ -8,7 +8,6 @@ import {
   useRetainedNativeUnlock,
 } from '../../navigation/confirmRetainedNativeForeground';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import { hasAppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
@@ -75,16 +74,15 @@ export function useOverviewDailyReportArtifact(
       async () => (await admitted?.confirm()) === true,
     );
   }, []);
-  const { accessVersion, canAccess, canAct, canPresent } =
-    useRetainedRouteDataAccess(
-      active,
-      ownership,
-      invalidate,
-      abort,
-      () => settled.current,
-      confirmForeground,
-      actionsCurrent,
-    );
+  const { accessVersion, canAccess, canAct } = useRetainedRouteDataAccess(
+    active,
+    ownership,
+    invalidate,
+    abort,
+    () => settled.current,
+    confirmForeground,
+    actionsCurrent,
+  );
   useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
@@ -213,10 +211,8 @@ export function useOverviewDailyReportArtifact(
     },
     [],
   );
-  const ready = canAccess();
-  const covered =
-    active && hasAppointmentPreparationSnapshotSurface && canPresent();
-  if (!active || (!ready && !covered)) return undefined;
+  // Keep the owned cached result, but never paint it without foreground proof.
+  if (!canAccess()) return undefined;
   const allowedBody =
     allowed.current &&
     read.status === 'saved' &&
@@ -242,7 +238,6 @@ export function useOverviewDailyReportArtifact(
         })
       }
       canAct={canAct}
-      protectedSnapshot={settled.current || allowedBody}
       invalidate={invalidate}
     />
   );

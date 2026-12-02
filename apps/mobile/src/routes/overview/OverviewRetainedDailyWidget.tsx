@@ -5,12 +5,6 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
 
-import { View } from 'react-native';
-import {
-  AppointmentPreparationSnapshotSurface,
-  hasAppointmentPreparationSnapshotSurface,
-} from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
-
 export function OverviewRetainedDailyWidget({
   read,
   busy,
@@ -19,7 +13,6 @@ export function OverviewRetainedDailyWidget({
   dailyReportSources,
   onOpenSource,
   canAct,
-  protectedSnapshot,
   invalidate,
 }: {
   read: OverviewDailyReportState;
@@ -29,10 +22,9 @@ export function OverviewRetainedDailyWidget({
   dailyReportSources: AiFeatureServices['dailyReportSources'];
   onOpenSource?: (source: EvidenceReference) => void;
   canAct: () => boolean;
-  protectedSnapshot: boolean;
   invalidate: () => void;
 }) {
-  const widget = (
+  return (
     <OverviewArtifactWidget
       intent="daily-report"
       onCreate={onCreate}
@@ -68,29 +60,5 @@ export function OverviewRetainedDailyWidget({
           : { status: read.status }
       }
     />
-  );
-  // A localized native cover cannot reveal its old surface without an exact
-  // generation acknowledgment. Retire it with its admitted snapshot instead;
-  // a new positive read mounts a new surface, never unveils the old one.
-  if (!hasAppointmentPreparationSnapshotSurface || !protectedSnapshot)
-    return widget;
-  // Settled paint has no action or accessibility authority under the cover.
-  const interactive = canAct();
-  return (
-    <AppointmentPreparationSnapshotSurface
-      testID="overview-daily-snapshot-surface"
-      pointerEvents={interactive ? 'auto' : 'none'}
-      retireOnWindowRebind
-      parkOnSameWindowDetach
-      onLocalized={invalidate}
-      onDetached={invalidate}
-    >
-      <View
-        accessibilityElementsHidden={!interactive}
-        importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
-      >
-        {widget}
-      </View>
-    </AppointmentPreparationSnapshotSurface>
   );
 }
