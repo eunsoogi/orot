@@ -41,7 +41,22 @@ test('records one same-contact reversal whose release would fail the previous ne
     emit(observe, 'release', -4, 6);
   }
   expect(report).toHaveBeenCalledTimes(1);
-  expect(report).toHaveBeenCalledWith({ pull: 60, releaseX: -4, releaseY: 6 });
+  expect(report).toHaveBeenCalledWith({
+    pull: 60,
+    heldReturn: 40,
+    releaseX: -4,
+    releaseY: 6,
+  });
+});
+
+test('requires the reversal threshold while the contact is still down', () => {
+  const report = jest.fn();
+  const observe = observeMaterialSwipeReversal(report);
+  emit(observe, 'grant', 0);
+  emit(observe, 'move', -60);
+  emit(observe, 'move', -25);
+  emit(observe, 'release', -4, 6);
+  expect(report).not.toHaveBeenCalled();
 });
 
 test.each([
