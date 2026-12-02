@@ -121,7 +121,9 @@ test('large-text pending photos share the measured lane with the Sending receipt
   const previousPhase = AppState.currentState;
   const previousWindow = Dimensions.get('window');
   AppState.currentState = 'active';
-  Dimensions.set({ window: { ...previousWindow, fontScale: 3.12 } });
+  Dimensions.set({
+    window: { ...previousWindow, width: 402, height: 874, fontScale: 3.12 },
+  });
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => 'active',
@@ -143,6 +145,15 @@ test('large-text pending photos share the measured lane with the Sending receipt
     await measure('conversation-floating-composer-surface', 416);
     await measure('conversation-floating-composer-overlay', 174);
     await measure('assistant-floating-profile-frame', 129);
+    const placeholderMeasurement = () =>
+      screen.getByTestId('rag-conversation-placeholder-measurement', {
+        includeHiddenElements: true,
+      });
+    const input = () => screen.getByTestId('rag-conversation-input');
+    await fireEvent(placeholderMeasurement(), 'layout', {
+      nativeEvent: { layout: { width: 198, height: 174 } },
+    });
+    expect(input()).toHaveStyle({ height: 174 });
     await fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
     await fireEvent.changeText(
       screen.getByTestId('rag-conversation-input'),
@@ -153,6 +164,10 @@ test('large-text pending photos share the measured lane with the Sending receipt
       'composerPress',
     );
     await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
+    // At first Send the empty editor cannot retain the old wrapped hint's height.
+    expect(input().props.placeholder).toBe('메시지');
+    expect(input().props.accessibilityLabel).toBe('기록에 관해 물어보세요');
+    expect(input()).toHaveStyle({ height: 91 });
     // The pending receipt remains visible inside the gap between profile and dock.
     const companion = screen.getByTestId('conversation-composer-companion');
     expect(companion).toHaveStyle({ bottom: '100%', maxHeight: 113 });
@@ -182,6 +197,12 @@ test('large-text pending photos share the measured lane with the Sending receipt
     expect(
       within(body).queryByTestId('conversation-message-receipt'),
     ).toBeNull();
+    await measure('conversation-floating-composer-overlay', 101);
+    expect(companion).toHaveStyle({ maxHeight: 168 });
+    await fireEvent.changeText(input(), '다음 질문');
+    expect(input().props.value).toBe('다음 질문');
+    expect(input()).not.toHaveStyle({ height: 91 });
+    expect(within(body).getByText('Synthetic outgoing caption')).toBeVisible();
   } finally {
     await ui.unmount();
     f.close();

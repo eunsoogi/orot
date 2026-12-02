@@ -25,6 +25,7 @@ import {
 } from '../../ragConversation/FloatingComposerSurface';
 import {
   isOverviewKeyboardAtContentBottom,
+  OverviewComposerCompactPlaceholder,
   OverviewComposerKeyboardGap,
   OverviewComposerOmitsFooter,
   overviewKeyboardVisualGap,
@@ -89,12 +90,10 @@ export function OverviewConversationSurface({
   const docked = fontScale >= 2;
   const directPhotoActivity =
     mayShowReply && hasOverviewDirectPhotoActivity(session);
+  const compactPendingComposer =
+    docked && Boolean(composerCompanion) && directPhotoActivity;
   // Keep spoken activity without wrapping a second visible status into the photo lane.
-  const showProfileStatusText = !(
-    docked &&
-    composerCompanion &&
-    directPhotoActivity
-  );
+  const showProfileStatusText = !compactPendingComposer;
   const reply = overviewProfileReply(session, mayShowReply);
   const appearance = useAssistantAppearance();
   const bodyViewport =
@@ -163,7 +162,11 @@ export function OverviewConversationSurface({
               value={keyboardAtContentBottom ? overviewKeyboardVisualGap : 0}
             >
               <NavigationOcclusionContext.Provider value={composerOcclusion}>
-                {composer}
+                <OverviewComposerCompactPlaceholder.Provider
+                  value={compactPendingComposer}
+                >
+                  {composer}
+                </OverviewComposerCompactPlaceholder.Provider>
               </NavigationOcclusionContext.Provider>
             </OverviewComposerKeyboardGap.Provider>
           </OverviewComposerOmitsFooter.Provider>

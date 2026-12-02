@@ -21,6 +21,7 @@ export const ragConversationKo = {
   ...conversationToolKo,
   'ragConversation.title': '기록과 대화',
   'ragConversation.placeholder': '기록에 관해 물어보세요',
+  'ragConversation.pendingPhotoPlaceholder': '메시지',
   'ragConversation.send': '질문하기',
   ...conversationAttachmentKo,
   ...conversationDirectPhotoKo,
