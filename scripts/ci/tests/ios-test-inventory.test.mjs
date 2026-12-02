@@ -18,7 +18,10 @@ function assertTestMethodDeclared(identifier) {
   assert.ok(sourcePath, `Missing test source for ${identifier}`);
   if (sourcePath.endsWith('.swift')) {
     const source = readFileSync(sourcePath, 'utf8');
-    const methods = swiftTestMethodsInDeclaration(source, suite, 'class');
+    const methods = [
+      ...swiftTestMethodsInDeclaration(source, suite, 'class'),
+      ...swiftTestMethodsInDeclaration(source, suite, 'extension'),
+    ];
     for (const [extensionFile, extensionSuite] of swiftSuiteExtensions) {
       if (extensionFile.startsWith(`${target}/`) && extensionSuite === suite)
         methods.push(
