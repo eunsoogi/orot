@@ -209,10 +209,9 @@ int main() {
          {"PRAGMA schema_version=40", "PRAGMA temp_store=MEMORY", "PRAGMA writable_schema=ON",
           "PRAGMA journal_mode=WAL", "PRAGMA rekey='synthetic-not-used'",
           "PRAGMA temp.data_version=1", "PRAGMA temp.schema_version", "PRAGMA foreign_keys=OFF",
-          "PRAGMA auxiliary.foreign_key_list(records)",
-          "PRAGMA temp.foreign_key_list(records)", "PRAGMA foreign_key_list(records)",
-          "PRAGMA main.foreign_key_list", "SAVEPOINT forbidden", "ATTACH ':memory:' AS forbidden",
-          "DETACH temp"}) {
+          "PRAGMA auxiliary.foreign_key_list(records)", "PRAGMA temp.foreign_key_list(records)",
+          "PRAGMA foreign_key_list(records)", "PRAGMA main.foreign_key_list", "SAVEPOINT forbidden",
+          "ATTACH ':memory:' AS forbidden", "DETACH temp"}) {
         const auto veto = gate.reserveBegin();
         assert(gate.beginOnWorker(veto));
         const auto sql = gate.submit(veto);
