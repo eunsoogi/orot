@@ -55,7 +55,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({
     ready: true,
-    value: { name: 'Synthetic Assistant', avatar: 'sparkles' },
+    value: { name: 'Synthetic Assistant', avatar: 'neutral' },
     edit: jest.fn(),
   }),
 }));
