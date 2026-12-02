@@ -1,3 +1,4 @@
+import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import type { RecordRepository } from '@orot/storage';
 import type { HealthKitNativeModule } from './types';
 import type { HealthKitAutoSyncResult } from './autoSync';
@@ -86,10 +87,12 @@ export async function configureHealthKitAutoSync(
   }
 
   let authorization;
+  reportHealthImportDiagnostic('authorization_started');
   try {
     // Every explicit nonempty save repeats the selected request, even when the saved selection is unchanged.
     authorization = await options.healthKit.requestReadAuthorizations(selected);
   } catch (error) {
+    reportHealthImportDiagnostic('authorization_failed');
     await saveRetryableStatus(options);
     return {
       status: 'retryable',
@@ -99,6 +102,7 @@ export async function configureHealthKitAutoSync(
   }
 
   if (authorization.availability !== 'available') {
+    reportHealthImportDiagnostic('authorization_failed');
     await saveRetryableStatus(options);
     return {
       status: 'retryable',
@@ -112,6 +116,8 @@ export async function configureHealthKitAutoSync(
       },
     };
   }
+
+  reportHealthImportDiagnostic('authorization_completed');
 
   // Reviewing workout or medication access may reveal existing samples the old
   // anchor didn't see. Explicit review can reread those pages; launch stays incremental.

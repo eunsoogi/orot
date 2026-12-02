@@ -18,6 +18,17 @@
             mode == "linked" || mode == "empty"
         }
 
+        /// Emit only fixed synthetic bridge paths, never samples, errors, or account data.
+        static func reportAuthorizationPath(_ fixture: Bool) {
+            guard enabled else { return }
+            NSLog("OROT_HEALTH_FIXTURE_NATIVE authorization=%@", fixture ? "fixture" : "other")
+        }
+
+        static func reportQueryPath(_ feature: String, fixture: Bool) {
+            guard enabled, ["workouts", "heartRate"].contains(feature) else { return }
+            NSLog("OROT_HEALTH_FIXTURE_NATIVE query=%@ path=%@", feature, fixture ? "fixture" : "other")
+        }
+
         private static let source = "com.orot.healthkit.synthetic.workouts"
         private static let workouts: [Workout] = {
             let today = floor(Date().timeIntervalSince1970 / 86400) * 86400

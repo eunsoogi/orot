@@ -204,3 +204,18 @@ extension HealthImportUITests {
         add(attachment)
     }
 }
+
+/// Keep content-free fixture diagnostics separate from the chart assertions.
+extension HealthImportUITests {
+    @MainActor
+    func recordHealthImportSaveOutcome(_ app: XCUIApplication, completed: Bool, message: String) {
+        let success = completed && message == "자동 동기화 설정을 저장했어요."
+        print("OROT_HEALTH_FIXTURE_STAGE save-outcome \(completed ? (success ? "complete" : "non-success") : "interrupted")")
+        if !success {
+            let diagnostic = app.descendants(matching: .any)["health-import-diagnostic"]
+            if diagnostic.exists {
+                print("OROT_HEALTH_FIXTURE_DIAGNOSTIC \(diagnostic.label)")
+            }
+        }
+    }
+}

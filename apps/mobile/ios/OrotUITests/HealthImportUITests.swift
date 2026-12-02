@@ -145,7 +145,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
             return !message.isEmpty
         }, object: nil)
         let result = UITestConditions.wait(for: [completed])
-        print("OROT_HEALTH_FIXTURE_STAGE save-outcome \(result == .completed ? (message == "자동 동기화 설정을 저장했어요." ? "complete" : "non-success") : "interrupted")")
+        recordHealthImportSaveOutcome(app, completed: result == .completed, message: message)
         XCTAssertEqual(result == .completed ? message : nil, "자동 동기화 설정을 저장했어요.")
     }
 
