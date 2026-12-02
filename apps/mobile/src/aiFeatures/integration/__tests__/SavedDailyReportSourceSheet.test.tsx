@@ -1,5 +1,12 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, Platform } from 'react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { AppState, Platform, Text } from 'react-native';
+import type { ReactNode } from 'react';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { createNavigationController } from '../../../navigation/navigationController';
@@ -7,6 +14,7 @@ import { conversationExecutionNative } from '../../../ragConversation/conversati
 import type { ConversationExecutionEvent } from '../../../ragConversation/conversationExecutionLease';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 import { ConversationSavedReportMessage } from '../ConversationSavedReportMessage';
+import { DailyReportSourceSheetTestStatus } from '../DailyReportConversationSourceLinks';
 import { DailyReportSourceResolverContext } from '../DailyReportSourceLinks';
 import { DailyReportSourceSheetScopeProvider } from '../DailyReportSourceSheetScope';
 import type { AiFeatureServices } from '../featureServices';
@@ -23,7 +31,7 @@ type SourceResult = Awaited<
   ReturnType<NonNullable<AiFeatureServices['dailyReportSources']>>
 >;
 
-async function mount() {
+async function mount(testStatus: ReactNode = null) {
   AppState.currentState = 'active';
   Platform.OS = 'ios';
   const listeners = new Set<(event: ConversationExecutionEvent) => void>();
@@ -87,11 +95,13 @@ async function mount() {
   const viewFor = (item = target) => (
     <DailyReportSourceResolverContext.Provider value={resolve}>
       <DailyReportSourceSheetScopeProvider owner={owner}>
-        <ConversationSavedReportMessage
-          target={item}
-          services={services}
-          onOpenSource={opened}
-        />
+        <DailyReportSourceSheetTestStatus.Provider value={testStatus}>
+          <ConversationSavedReportMessage
+            target={item}
+            services={services}
+            onOpenSource={opened}
+          />
+        </DailyReportSourceSheetTestStatus.Provider>
       </DailyReportSourceSheetScopeProvider>
     </DailyReportSourceResolverContext.Provider>
   );
@@ -204,4 +214,18 @@ test('a selected member cannot hand off after lock before native dismissal', asy
   await act(() => dismiss());
   expect(f.resolve).toHaveBeenCalledTimes(2);
   expect(f.opened).not.toHaveBeenCalled();
+});
+
+test('an opt-in read status is a descendant of the active source sheet', async () => {
+  jest.useFakeTimers();
+  const marker = 'saved-report-source-held-read';
+  const f = await mount(<Text testID={marker}>Held source read</Text>);
+  expect(screen.queryByTestId(marker)).toBeNull();
+  await f.tap();
+  expect(within(screen.getByTestId(sheetID)).getByTestId(marker)).toBeVisible();
+  await fireEvent.press(
+    screen.getByTestId('conversation-personal-source-close'),
+  );
+  expect(screen.queryByTestId(marker)).toBeNull();
+  await f.settle();
 });
