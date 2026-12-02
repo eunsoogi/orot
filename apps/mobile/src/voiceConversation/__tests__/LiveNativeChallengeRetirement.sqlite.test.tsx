@@ -30,6 +30,10 @@ import {
 } from '../testSupport/fakeLiveCommonNative';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
+import {
+  cancelFakeLiveChallenge,
+  muteAndResumeLiveCall,
+} from '../testSupport/muteAndResumeLiveCall';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -57,7 +61,7 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
   }),
 }));
 
-test.each(['stock-read', 'prepare-settlement'] as const)(
+test.each(['stock-read', 'prepare-settlement', 'mute-during-read'] as const)(
   'native retirement frees only the superseded local turn: %s',
   async held => {
     const storage = await fixture();
@@ -82,7 +86,7 @@ test.each(['stock-read', 'prepare-settlement'] as const)(
     if (!stock) throw new Error('Missing the actual stock reader.');
     let signal: AbortSignal | undefined;
     let stockFinished: Promise<unknown> | undefined;
-    if (held === 'stock-read')
+    if (held !== 'prepare-settlement')
       storage.read.mockImplementationOnce(async (...args) => {
         signal = args[2];
         const finished = gate.then(() => stock(...args));
@@ -168,14 +172,11 @@ test.each(['stock-read', 'prepare-settlement'] as const)(
         screen.getByText(t('ragConversation.voice.processing')),
       ).toBeVisible();
       const cancel = (challengeId: string) =>
-        DeviceEventEmitter.emit('VoiceRealtimeCommonToolCancelled', {
-          callId,
-          challengeId,
-        });
-      await act(() => {
-        cancel('foreign');
-      });
+        cancelFakeLiveChallenge(callId, challengeId);
+      await act(() => cancel('foreign'));
       expect(signal?.aborted).toBe(false);
+      if (held === 'mute-during-read')
+        await muteAndResumeLiveCall(bridge, callId, () => signal);
       await act(() => {
         challenge = 'retired';
         cancel('current');
