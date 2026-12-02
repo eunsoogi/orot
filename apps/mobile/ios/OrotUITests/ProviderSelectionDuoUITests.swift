@@ -9,7 +9,7 @@ extension RootNavigationUITests {
             app.terminate()
             XCUIDevice.shared.orientation = .portrait
         }
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = .portrait
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "settings-provider-layout",
             "-OROT_TEST_REACT_NAVIGATION_RAIL", "YES",
@@ -21,14 +21,26 @@ extension RootNavigationUITests {
         tap(app, "settings-open-provider")
         NavigationUITestConditions.route(app, markers: ["settings-provider-screen"])
 
+        // Request rotation after the provider window mounts. The app AX envelope
+        // can still describe the primary display rather than the provider window.
+        let portrait = try NavigationGeometryUITestConditions.snapshot(app).window
+        XCTAssertGreaterThan(portrait.height, portrait.width)
+        _ = NavigationUITestConditions.observationSnapshot(
+            app, testCase: self, attachmentName: "settings-provider-before-rotation",
+        )
+        let rotatedAt = Date().timeIntervalSince1970 * 1000
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = try NavigationGeometryUITestConditions.snapshot(
+            app, after: rotatedAt, width: portrait.width, differs: true,
+        ).window
+        _ = NavigationUITestConditions.observationSnapshot(
+            app, testCase: self, attachmentName: "settings-provider-rotated-window",
+        )
+        XCTAssertGreaterThan(landscape.width, landscape.height)
         let rail = UITestConditions.element(app, "react-navigation-right-rail")
-        let landscapeRail = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            app.frame.width > app.frame.height && rail.exists && rail.frame.height > rail.frame.width
-        }, object: nil)
-        let expanded = UITestConditions.wait(for: [landscapeRail])
+        XCTAssertTrue(rail.waitForAppearance(), app.debugDescription)
         capture(app, "settings-provider-react-rail")
-        XCTAssertEqual(expanded, .completed, app.debugDescription)
-        guard expanded == .completed else { return }
+        XCTAssertGreaterThan(rail.frame.height, rail.frame.width)
 
         let option = UITestConditions.element(app, "provider-option-0")
         XCTAssertTrue(option.waitForAppearance(), app.debugDescription)
@@ -44,6 +56,11 @@ extension RootNavigationUITests {
         XCTAssertEqual(app.buttons.matching(identifier: "provider-selection-confirm").count, 1)
 
         let safe = try NavigationUITestConditions.safeArea(app, testCase: self)
+        let owner = try FormWindowOwnership.resolveStage(
+            app, observed: nil, required: ["settings-provider-screen", "react-navigation-right-rail"],
+        ).frame
+        XCTAssertEqual(owner.width, landscape.width, accuracy: 0.5)
+        XCTAssertEqual(owner.height, landscape.height, accuracy: 0.5)
         let backFrame = back.frame, saveFrame = save.frame, railFrame = rail.frame
         for control in [back, save] {
             XCTAssertTrue(control.isEnabled && control.isHittable, app.debugDescription)
@@ -51,10 +68,11 @@ extension RootNavigationUITests {
             XCTAssertGreaterThanOrEqual(control.frame.height, 44)
             XCTAssertTrue(railFrame.insetBy(dx: -1, dy: -1).contains(control.frame), app.debugDescription)
         }
-        // The full window's safe top plus the shared 4-point rail gap anchors Back.
-        XCTAssertEqual(backFrame.minY, safe.frame.minY + safe.top + 4, accuracy: 1)
-        XCTAssertEqual(railFrame.maxX, app.frame.maxX, accuracy: 1)
-        XCTAssertGreaterThan(backFrame.minX, app.frame.midX)
+        // Map the native safe top into the owning AX window before measuring the rail gap.
+        let safeTop = owner.minY + (safe.frame.minY - landscape.minY) + safe.top
+        XCTAssertEqual(backFrame.minY, safeTop + 4, accuracy: 1)
+        XCTAssertEqual(railFrame.maxX, owner.maxX, accuracy: 1)
+        XCTAssertGreaterThan(backFrame.minX, owner.midX)
         XCTAssertEqual(backFrame.maxX, saveFrame.maxX, accuracy: 1)
         XCTAssertLessThanOrEqual(backFrame.maxY, saveFrame.minY)
         capture(app, "settings-provider-react-back-and-save")
