@@ -9,6 +9,7 @@ import {
 import { appColors } from '../../layout/appColors';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import type { GeneratedReportRow } from '../types';
+import { dragReportSwipe } from '../testSupport/dragReportSwipe';
 
 const row = (id: string): GeneratedReportRow => ({
   id,
@@ -20,53 +21,6 @@ const row = (id: string): GeneratedReportRow => ({
 });
 const first = row('first');
 const second = row('second');
-
-function touch(previousPageX: number, currentPageX: number, time: number) {
-  return {
-    nativeEvent: { touches: [{}] },
-    touchHistory: {
-      numberActiveTouches: 1,
-      indexOfSingleActiveTouch: 0,
-      mostRecentTimeStamp: time,
-      touchBank: [
-        {
-          touchActive: true,
-          startPageX: 150,
-          startPageY: 50,
-          previousPageX,
-          currentPageX,
-          previousPageY: 50,
-          currentPageY: 50,
-          previousTimeStamp: time - 1,
-          currentTimeStamp: time,
-        },
-      ],
-    },
-  };
-}
-
-async function drag(item: GeneratedReportRow, reverse = false) {
-  const viewport = screen.getByTestId(`generated-report-swipe-${item.key}`);
-  const start = touch(150, 150, 1);
-  const early = touch(150, 132, 2);
-  const move = touch(132, 102, 3);
-  const end = touch(102, 85, 4);
-  await act(() => {
-    viewport.props.onStartShouldSetResponderCapture(start);
-    expect(viewport.props.onMoveShouldSetResponderCapture(early)).toBe(true);
-    viewport.props.onResponderGrant(early);
-    viewport.props.onResponderMove(move);
-    viewport.props.onResponderMove(end);
-    if (reverse) viewport.props.onResponderMove(touch(85, 85.25, 5));
-  });
-  return async (cancel = false) => {
-    await act(() =>
-      cancel
-        ? viewport.props.onResponderTerminate(end)
-        : viewport.props.onResponderRelease(end),
-    );
-  };
-}
 
 const visibleAction = () =>
   screen.queryAllByRole('button', { name: '이 목록에서 삭제' });
@@ -160,7 +114,7 @@ test.each([
     expect(x(second)).toBe(0);
     expect(visibleAction()).toHaveLength(0);
 
-    const cancelFirst = await drag(first, true);
+    const cancelFirst = await dragReportSwipe(first.key, true);
     expect(clip(first)?.width).toBe(46.75);
     expect(x(first)).toBe(-46.75);
     expect(face).toHaveStyle({ borderRadius: 20 });
@@ -171,7 +125,7 @@ test.each([
     expect(clip(first)?.width).toBe(0);
     expect(x(first)).toBe(0);
 
-    const releaseFirst = await drag(first);
+    const releaseFirst = await dragReportSwipe(first.key);
     expect(x(first)).toBe(-47);
     expect(x(second)).toBe(0);
     expect(visibleAction()).toHaveLength(0);
@@ -191,7 +145,7 @@ test.each([
       fontSize: 11,
     });
 
-    const releaseSecond = await drag(second);
+    const releaseSecond = await dragReportSwipe(second.key);
     expect(x(second)).toBe(-47);
     await releaseSecond();
     await act(() => jest.advanceTimersByTime(1000));
