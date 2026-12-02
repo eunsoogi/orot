@@ -1,4 +1,7 @@
-import type { DailyReportSourceCoverage } from '@orot/domain';
+import {
+  createDailyReportIdentity,
+  type DailyReportSourceCoverage,
+} from '@orot/domain';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
@@ -7,19 +10,23 @@ import {
   reportRequest,
   reportService,
 } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
-import {
-  dailyArtifactFixture,
-  identity,
-} from '../../routes/overview/overviewDailyArtifactTestFixture';
+import { dailyArtifactFixture } from '../../routes/overview/overviewDailyArtifactTestFixture';
 import { createConversationToolBundle } from '../conversationToolBundle';
 
 test('the current report tool returns the visible saved report within the existing artifact scope', async () => {
-  const f = await dailyArtifactFixture();
+  const identity = createDailyReportIdentity('2035-01-01', 'Asia/Seoul');
+  const f = await dailyArtifactFixture(':memory:', identity);
   const currentDay = jest
     .spyOn(today, 'todayIdentity')
     .mockReturnValue(identity);
   try {
-    await reportService(f.database, f.model)(reportRequest());
+    await reportService(
+      f.database,
+      f.model,
+    )({
+      ...reportRequest(),
+      timeZone: identity.timeZone,
+    });
     const initial = await f.reportStorage.lookup(identity);
     if (initial.status !== 'saved' || !initial.report.observations[0])
       throw new Error(
@@ -61,7 +68,7 @@ test('the current report tool returns the visible saved report within the existi
             supportedContext: [
               { ...linked, text: visibleClaim, focus: 'takeaway' },
             ],
-            followUpQuestions: ['Synthetic follow-up question'],
+            followUpQuestions: ['Synthetic follow-up question '.repeat(30)],
           },
         },
         lineage: initial.lineage,
@@ -118,7 +125,6 @@ test('the current report tool returns the visible saved report within the existi
     );
     expect(JSON.parse(content)).toMatchObject({
       reportDate: identity.localDate,
-      timeZone: identity.timeZone,
       sections: expected.sections.map(({ title, content: summary }) => ({
         title,
         summary,
@@ -126,10 +132,30 @@ test('the current report tool returns the visible saved report within the existi
         contrarySources: [],
       })),
     });
-    expect(content).not.toContain(hiddenObservation);
-    expect(content).not.toContain(reportObservation.id);
-    expect(content).not.toContain('source_query_failed');
-    expect(content).not.toContain(expected.introduction);
+    const bounded = await tool.search({
+      ...request,
+      maxPayloadBytes: 2048,
+      allowedScope: { sourceKinds: ['generated_artifact'] },
+    });
+    if ('status' in bounded) throw new Error('Expected metadata fallback.');
+    expect(bounded.items).toHaveLength(1);
+    const compact = bounded.items[0]!.content;
+    expect(JSON.parse(compact)).toMatchObject({
+      reportDate: identity.localDate,
+      excerptTruncated: true,
+    });
+    expect(JSON.parse(compact)).not.toHaveProperty('sections');
+    for (const payload of [content, compact]) {
+      expect(JSON.parse(payload)).not.toHaveProperty('timeZone');
+      expect(JSON.parse(payload)).not.toHaveProperty('identity');
+      expect(payload).not.toContain(identity.timeZone);
+      expect(payload).not.toContain(identity.key);
+      expect(payload).not.toContain(saved.runId);
+      expect(payload).not.toContain(hiddenObservation);
+      expect(payload).not.toContain(reportObservation.id);
+      expect(payload).not.toContain('source_query_failed');
+      expect(payload).not.toContain(expected.introduction);
+    }
   } finally {
     currentDay.mockRestore();
     f.close();

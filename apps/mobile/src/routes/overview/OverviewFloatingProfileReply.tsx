@@ -1,6 +1,7 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText } from '../../layout/AppText';
+import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 
@@ -11,17 +12,32 @@ export function OverviewFloatingProfileReply({
   bodyViewport,
   onContentHeight,
   scrollable = false,
+  onDismiss,
 }: {
   text: string;
   error?: boolean;
   bodyViewport?: number;
   onContentHeight?: (height: number) => void;
   scrollable?: boolean;
+  onDismiss?: () => void;
 }) {
+  const Body = onDismiss ? Pressable : View;
   const body = (
-    <View testID="conversation-message-body" style={styles.body}>
+    <Body
+      testID="conversation-message-body"
+      style={styles.body}
+      {...(onDismiss
+        ? {
+            onPress: onDismiss,
+            accessibilityRole: 'button' as const,
+            accessibilityLabel: text,
+            accessibilityHint: t('ragConversation.dismissFloatingReply'),
+          }
+        : {})}
+    >
       <AppText
-        accessibilityLabel={text}
+        accessible={onDismiss ? false : undefined}
+        accessibilityLabel={onDismiss ? undefined : text}
         accessibilityRole={error ? 'alert' : undefined}
         style={[
           conversationStyles.messageText,
@@ -31,7 +47,7 @@ export function OverviewFloatingProfileReply({
       >
         {text}
       </AppText>
-    </View>
+    </Body>
   );
   return (
     <View style={styles.reply} testID="overview-assistant-reply-bubble">
@@ -61,7 +77,7 @@ export function OverviewFloatingProfileReply({
           testID="overview-profile-reply-scroll"
           style={[styles.boundedScroll, { maxHeight: bodyViewport }]}
           scrollEnabled={scrollable}
-          pointerEvents={scrollable ? 'auto' : 'none'}
+          pointerEvents={scrollable || onDismiss ? 'auto' : 'none'}
           accessibilityElementsHidden={false}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={(_width, height) => onContentHeight?.(height)}
