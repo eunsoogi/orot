@@ -8,7 +8,8 @@ extension RealtimeVoiceCall {
         let eligible = graceful && (ready || paused) && liveIsCurrent() ? liveSessionID : nil
         let finalSession: String? = eligible.flatMap { session in
             guard managedResponsesTransport else { return session }
-            return observedClose != nil && foreground() && socket.prepareManagedCaptionClose(sessionID: session) ? session : nil
+            // Keeping the socket open for mute controls grants no caption delivery while paused.
+            return !paused && observedClose != nil && foreground() && socket.prepareManagedCaptionClose(sessionID: session) ? session : nil
         }
         let captionOwner = liveSocketEpoch.flatMap { epoch in
             finalSession.map { LiveObservedCaptionBuffer.Owner(call: identifier, session: $0, epoch: epoch) }
