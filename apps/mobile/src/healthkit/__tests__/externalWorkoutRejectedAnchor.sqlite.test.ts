@@ -163,3 +163,67 @@ test('automatic workout sync replays a rejected native anchor once per attempt a
     connection.close();
   }
 });
+
+test('automatic recovery does not start a historical query after the workout opt-in is withdrawn', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  const database = guardedNativeDatabase(connection.database);
+  const repository = createRecordRepository(database);
+  const now = () => observedAt;
+  const cursorKey = healthKitSampleChangesCheckpointKey('workouts', 'workouts');
+  const cursor = 'previously-returned-anchor';
+  const querySampleChanges = jest
+    .fn<
+      ReturnType<HealthKitNativeModule['querySampleChanges']>,
+      Parameters<HealthKitNativeModule['querySampleChanges']>
+    >()
+    .mockResolvedValueOnce(page({ cursor }))
+    .mockImplementationOnce(async () => {
+      // The first native query was admitted. Withdrawing the local opt-in
+      // during that query must retire the proposed historical replay.
+      await saveHealthKitAutoSyncSelection(repository, [], now);
+      throw { code: 'INVALID_CURSOR' };
+    })
+    .mockResolvedValueOnce(
+      page({
+        addedSamples: [healthKitSample('workouts')],
+        cursor: 'new-anchor',
+      }),
+    );
+  const requestReadAuthorization = jest.fn();
+  const healthKit = createHealthKitClient(
+    {
+      getAvailability: jest.fn(),
+      queryMedicationDefinitions: jest.fn(),
+      querySampleChanges,
+      querySamples: jest.fn(),
+      requestReadAuthorization,
+      requestReadAuthorizations: jest.fn(),
+    },
+    'ios',
+  );
+  const refresh = () =>
+    runPreviouslyRequestedHealthKit(
+      { repository, now, healthKit },
+      'automatic',
+    );
+  try {
+    await runMigrations(database);
+    await saveHealthKitAutoSyncSelection(repository, ['workouts'], now);
+    await expect(refresh()).resolves.toMatchObject({ status: 'complete' });
+
+    const interrupted = await refresh();
+    expect(
+      querySampleChanges.mock.calls.map(([query]) => query.cursor),
+    ).toEqual([null, cursor]);
+    expect(interrupted).toMatchObject({ status: 'retryable' });
+    expect(await repository.getSyncCheckpoint(cursorKey)).toMatchObject({
+      value: cursor,
+    });
+    expect(await repository.list('health_observation')).toEqual([]);
+    await expect(refresh()).resolves.toMatchObject({ status: 'skipped' });
+    expect(querySampleChanges).toHaveBeenCalledTimes(2);
+    expect(requestReadAuthorization).not.toHaveBeenCalled();
+  } finally {
+    connection.close();
+  }
+});

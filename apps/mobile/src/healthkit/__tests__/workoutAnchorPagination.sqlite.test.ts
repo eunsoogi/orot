@@ -1,6 +1,7 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { saveHealthKitAutoSyncSelection } from '../autoSyncCheckpoint';
 import { createHealthKitClient } from '../client';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
@@ -71,6 +72,11 @@ test.each([
 
     try {
       await runMigrations(database);
+      await saveHealthKitAutoSyncSelection(
+        repository,
+        ['workouts'],
+        () => observedAt,
+      );
       querySampleChanges.mockResolvedValueOnce(
         page({ addedSamples: [apple], cursor: old }),
       );

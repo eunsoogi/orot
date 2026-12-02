@@ -10,6 +10,7 @@ import {
 } from './mapper';
 import {
   measureCommonObservationOperation,
+  permitsWorkoutAnchorRecovery,
   withCommittedWorkoutNotification,
   commonSyncResult as result,
   type CommonObservationSyncResult,
@@ -116,6 +117,7 @@ async function syncCommonObservationChangesExclusive(
         !(error instanceof NativeWorkoutAnchorRejectedError)
       )
         throw error;
+      if (!(await permitsWorkoutAnchorRecovery(options))) throw error;
       // Restart once under the same owner checks and keep the stored anchor until replay completes.
       replay = true;
       cursor = null;

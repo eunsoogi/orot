@@ -1,4 +1,5 @@
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
+import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import type { RecordRepository } from '@orot/storage';
 import type {
@@ -92,6 +93,18 @@ export type SyncCommonObservationChangesOptions =
           >;
         }
     );
+
+/** Starting a fresh historical query after a rejected anchor requires the
+ * durable workout opt-in to still authorize a previously requested sync. */
+export async function permitsWorkoutAnchorRecovery(
+  options: SyncCommonObservationChangesOptions,
+): Promise<boolean> {
+  if (!options.permissionPreviouslyRequested) return true;
+  const optIn = await options.repository.getSyncCheckpoint(
+    healthKitAutoSyncCheckpointKey('workouts'),
+  );
+  return optIn?.value === 'requested';
+}
 
 export function commonSyncResult(
   status: CommonObservationSyncStatus,
