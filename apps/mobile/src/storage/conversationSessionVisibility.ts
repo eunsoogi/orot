@@ -1,7 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { listConversationSessionPage } from './conversationSessionPages';
-import { hasConversationPhotoUndo } from './conversationPhotoUndoProtection';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
 /** Hide immediately from discovery while keeping one recoverable undo until finalization. */
@@ -107,26 +106,6 @@ export function createConversationSessionVisibility(
       notifyConversationVisibilityChanged();
       return expectedVersion + 1;
     },
-    /** Reap only abandoned exact versions; a process-owned Undo keeps its rows and files. */
-    async finalizeHiddenSessions() {
-      await ensure();
-      await database.transaction(async tx => {
-        const sessions = await tx.execute(
-          'SELECT s.id, s.version FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.hidden = 1',
-        );
-        for (const row of sessions.rows) {
-          if (
-            typeof row.id !== 'string' ||
-            typeof row.version !== 'number' ||
-            !Number.isSafeInteger(row.version) ||
-            row.version < 1
-          )
-            continue; // Malformed identity stays hidden; it cannot deny valid History.
-          if (!hasConversationPhotoUndo(row.id, row.version))
-            await finalizeHiddenConversation(tx, row.id, row.version, true);
-        }
-      });
-    },
     async finalizeHiddenSession(id: string, version: number) {
       await ensure();
       let sources: string[] = [];
@@ -154,17 +133,12 @@ async function finalizeHiddenConversation(
   tx: SqlExecutor,
   id: string,
   version: number,
-  skipLiveUndo = false,
 ) {
   const found = await tx.execute(
     'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ?',
     [id, version],
   );
-  if (
-    !found.rows.length ||
-    (skipLiveUndo && hasConversationPhotoUndo(id, version))
-  )
-    return [];
+  if (!found.rows.length) return [];
   const sources = await tx.execute(
     `SELECT DISTINCT x.source_id FROM conversation_request_sources x
      JOIN conversation_requests r ON r.id = x.request_id
@@ -175,14 +149,10 @@ async function finalizeHiddenConversation(
          WHERE linked.source_id = x.source_id AND other.session_id <> r.session_id)`,
     [id],
   );
-  if (skipLiveUndo && hasConversationPhotoUndo(id, version)) return [];
   const ids: string[] = [];
   for (const row of sources.rows) {
-    if (!isConversationPhotoSourceId(row.source_id)) {
-      // On cold recovery quarantine this candidate, not every neighboring session.
-      if (skipLiveUndo) return [];
+    if (!isConversationPhotoSourceId(row.source_id))
       throw new Error('Invalid photo source.');
-    }
     ids.push(row.source_id);
   }
   for (const sourceId of ids) {

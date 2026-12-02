@@ -76,7 +76,10 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
     expect(
       await photo.read({ id: 'owned', version: 0 }, exact, () => true),
     ).toBeUndefined();
-    expect(await storage.listStoredPhotoReplies()).toEqual([]);
+    // Inventory retains still-owned bytes without authorizing a hidden read.
+    expect((await storage.listStoredPhotoReplies()).sort()).toEqual(
+      [exact, legacy].sort(),
+    );
     await storage.finalizeHiddenSession('owned', hidden!);
     await photo.reconcile();
     expect(native.reconcile).toHaveBeenCalledWith([]);
@@ -89,7 +92,7 @@ test('reopens only the ordered bundle of the exact current committed reply', asy
   }
 });
 
-test('keeps files for live Undo across hide and inventory races and cleans up after restart', async () => {
+test('keeps hidden files through restart and only reaps them after exact finalization', async () => {
   const root = mkdtempSync(join(tmpdir(), 'orot-photo-undo-'));
   const path = join(root, 'records.sqlite');
   let connection = openSqliteTestDatabase(path);
@@ -184,11 +187,16 @@ test('keeps files for live Undo across hide and inventory races and cleans up af
     connection = openSqliteTestDatabase(path);
     storage = createConversationArtifactStorage(connection.database);
     await photo.reconcile();
-    expect([...files.keys()]).toEqual([active]);
-    // File cleanup does not finalize or change the durable session.
+    expect([...files.keys()]).toEqual([legacy, active]);
+    expect(await storage.ownsStoredPhotoReply('other', 0, legacy)).toBe(false);
     expect(await storage.undoHiddenSession('other', lostHandle!.version!)).toBe(
       2,
     );
+    expect(await storage.ownsStoredPhotoReply('other', 2, legacy)).toBe(true);
+    const final = await storage.hideSession('other', 2);
+    await storage.finalizeHiddenSession('other', final!);
+    await photo.reconcile();
+    expect([...files.keys()]).toEqual([active]);
   } finally {
     retention.invalidate();
     connection.close();

@@ -71,7 +71,7 @@ test('a hidden session cannot return after a clear or finalization', async () =>
     const generation = await storage.currentGeneration();
     await storage.createSession('session', generation);
     const undo = await storage.hideSession('session');
-    await storage.finalizeHiddenSessions();
+    await storage.finalizeHiddenSession('session', undo!);
     await expect(storage.undoHiddenSession('session', undo!)).rejects.toThrow();
     await expect(
       storage.createSession('session', generation),
@@ -164,10 +164,15 @@ test('cold History preserves valid access, exact Undo and shared copies without 
     fixture.data.openConversationArtifactStorage = async () => reopened;
     const open = createConversationSessionStorage(async () => fixture.data);
     expect(await open()).toBe(reopened);
-    await expect(
-      reopened.undoHiddenSession('crash-hidden', 1),
-    ).rejects.toThrow();
+    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([]);
+    expect(await reopened.undoHiddenSession('crash-hidden', 1)).toBe(2);
     expect(await reopened.undoHiddenSession('still-reversible', 1)).toBe(2);
+    const final = await reopened.hideSession('crash-hidden', 2);
+    expect(await reopened.finalizeHiddenSession('crash-hidden', 1)).toEqual([]);
+    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([]);
+    expect(
+      await reopened.finalizeHiddenSession('crash-hidden', final!),
+    ).toEqual([owned]);
     expect(await reopened.activeSessionVersion('neighbor')).toBe(0);
     expect(await reopened.retainedRequestSourceIds()).toEqual([
       shared,

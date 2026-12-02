@@ -18,7 +18,6 @@ export function createConversationSessionStorage(
     let recovered = recovery.get(storage);
     if (!recovered) {
       recovered = (async () => {
-        await storage.finalizeHiddenSessions();
         await storage.recoverInterruptedToolEvents();
         await storage.interruptRecoveredRequests();
       })().catch(error => {
