@@ -60,7 +60,9 @@ export function VoiceConversationScreen({
   >['supportedOrientations'];
 }) {
   const muted = phase === 'stopped' || phase === 'ended';
-  const layout = useFixedVoiceCallFrame(fixedLiveLayout);
+  const showSecondaryActions =
+    !fixedLiveLayout || manualFinish || manualInterrupt;
+  const layout = useFixedVoiceCallFrame(fixedLiveLayout, showSecondaryActions);
   const { compact } = layout;
   const Focus = fixedLiveLayout ? View : Fragment;
   const action = (
@@ -112,7 +114,11 @@ export function VoiceConversationScreen({
           : t('realtimeDisplay.realtimeTitle')}
       </AppText>
       <View
-        style={[styles.center, compact && fixedVoiceCallStyles.compactCenter]}
+        style={[
+          styles.center,
+          compact && fixedVoiceCallStyles.compactCenter,
+          layout.groupSpacing,
+        ]}
       >
         <Focus {...layout.focusProps}>
           <View style={styles.identity}>
@@ -141,9 +147,12 @@ export function VoiceConversationScreen({
         <VoiceTranscriptViewport
           lines={transcript ?? []}
           fitFixedFrame={fixedLiveLayout}
+          onViewportLayout={
+            fixedLiveLayout ? layout.onTranscriptLayout : undefined
+          }
         />
       </View>
-      {(!fixedLiveLayout || manualFinish || manualInterrupt) && (
+      {showSecondaryActions && (
         <View style={styles.actions}>
           {manualFinish &&
             phase === 'listening' &&

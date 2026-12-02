@@ -18,6 +18,8 @@ import {
   type CaptionRun,
 } from './voiceCaptionFade';
 
+const edgePadding = 16;
+
 export interface VoiceTranscriptLine {
   readonly id: string;
   readonly role: 'user' | 'assistant';
@@ -28,9 +30,11 @@ export interface VoiceTranscriptLine {
 export function VoiceTranscriptViewport({
   lines,
   fitFixedFrame = false,
+  onViewportLayout,
 }: {
   readonly lines: readonly VoiceTranscriptLine[];
   readonly fitFixedFrame?: boolean;
+  readonly onViewportLayout?: (measured: number, preferred: number) => void;
 }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const following = useRef(true);
@@ -47,6 +51,7 @@ export function VoiceTranscriptViewport({
     appColorPalettes[useColorScheme() === 'dark' ? 'dark' : 'light'].text;
   const captionRuns = useVoiceCaptionFade(lines);
   const lineHeight = 24 * Math.min(fontScale, 2);
+  const preferredHeight = 5 * lineHeight + 2 * edgePadding;
   if (!lines.length) {
     following.current = true;
     dragging.current = false;
@@ -59,10 +64,15 @@ export function VoiceTranscriptViewport({
   return (
     <View
       testID="voice-transcript-viewport"
+      onLayout={
+        onViewportLayout &&
+        (event =>
+          onViewportLayout(event.nativeEvent.layout.height, preferredHeight))
+      }
       style={[
         styles.viewport,
         fitFixedFrame && styles.fixedFrame,
-        { height: 5 * lineHeight + 32 },
+        { height: preferredHeight },
       ]}
     >
       <ScrollView
@@ -200,10 +210,10 @@ const styles = StyleSheet.create({
   },
   // The viewport yields to the hero and reachable call controls in a short fixed shell.
   fixedFrame: { flexShrink: 1, minHeight: 0 },
-  content: { paddingVertical: 16 },
+  content: { paddingVertical: edgePadding },
   line: { fontSize: 18, lineHeight: 24, textAlign: 'center' },
   speaker: { fontWeight: '700' },
-  fade: { position: 'absolute', left: 0, right: 0, height: 16 },
+  fade: { position: 'absolute', left: 0, right: 0, height: edgePadding },
   fadeTop: { top: 0 },
   fadeBottom: { bottom: 0 },
 });

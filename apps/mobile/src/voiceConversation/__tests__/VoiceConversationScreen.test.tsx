@@ -2,7 +2,8 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { VoiceConversationScreen } from '../VoiceConversationScreen';
 import { RealtimeVoiceSurface } from '../RealtimeVoiceSurface';
 import { t } from '../../i18n';
@@ -132,3 +133,99 @@ test('older local bridges retain an explicit interruption fallback', async () =>
   await fireEvent.press(screen.getByTestId('voice-call-interrupt'));
   expect(actions.onInterrupt).toHaveBeenCalledTimes(1);
 });
+
+/** Use reported viewport heights to exercise the real screen's layout budget at different text scales. */
+test.each([
+  {
+    width: 951,
+    height: 669,
+    fontScale: 2,
+    measured: 254,
+    preferred: 272,
+    gap: 2,
+  },
+  {
+    width: 760,
+    height: 520,
+    fontScale: 1,
+    measured: 146,
+    preferred: 152,
+    gap: 6,
+  },
+  {
+    width: 466,
+    height: 678,
+    fontScale: 1.5,
+    measured: 173,
+    preferred: 212,
+    gap: 0,
+  },
+  {
+    width: 951,
+    height: 760,
+    fontScale: 1,
+    measured: 152,
+    preferred: 152,
+    gap: 24,
+  },
+])(
+  'the fixed Live viewport uses spare chrome spacing at $width × $height with font scale $fontScale',
+  async ({ width, height, fontScale, measured, preferred, gap }) => {
+    const window = Dimensions.get('window');
+    const screenSize = Dimensions.get('screen');
+    const dimensions = { width, height, fontScale, scale: 3 };
+    await act(() => Dimensions.set({ window: dimensions, screen: dimensions }));
+    try {
+      const actions = callbacks();
+      await render(
+        <VoiceConversationScreen
+          visible
+          fixedLiveLayout
+          manualFinish={false}
+          pipeline={null}
+          phase="listening"
+          status="Synthetic listening"
+          transcript={[
+            { id: 'long', role: 'user', text: 'Synthetic transcript' },
+          ]}
+          {...actions}
+        />,
+      );
+      const shell = screen.getByTestId('voice-call-screen');
+      const viewport = screen.getByTestId('voice-transcript-viewport');
+      const scroll = screen.getByTestId('voice-transcript-scroll');
+      const initialGap = height < 680 || fontScale >= 1.5 ? 8 : 24;
+      const measure = (value: number) =>
+        fireEvent(viewport, 'layout', {
+          nativeEvent: { layout: { x: 0, y: 0, width, height: value } },
+        });
+
+      expect(viewport).toHaveStyle({ height: preferred, flexShrink: 1 });
+      expect(shell).toHaveStyle({ gap: initialGap });
+      await measure(measured);
+      expect(shell).toHaveStyle({ gap });
+      if (initialGap === 8) {
+        expect(viewport.parent).toHaveStyle({ gap });
+        // Replay the height after the three decorative boundaries yield space.
+        await measure(Math.min(preferred, measured + 3 * (initialGap - gap)));
+        expect(shell).toHaveStyle({ gap });
+      }
+      expect(screen.getByTestId('voice-transcript-scroll')).toBe(scroll);
+      expect(
+        StyleSheet.flatten(scroll.props.contentContainerStyle),
+      ).toMatchObject({
+        paddingVertical: 16,
+      });
+      await fireEvent.press(screen.getByTestId('voice-call-end'));
+      expect(actions.onEnd).toHaveBeenCalledTimes(1);
+
+      // A wider, taller layout is measured independently and restores its preferred spacing.
+      const tall = { ...dimensions, width: 1000, height: 950, fontScale: 1 };
+      await act(() => Dimensions.set({ window: tall, screen: tall }));
+      expect(shell).toHaveStyle({ gap: 24 });
+      expect(viewport).toHaveStyle({ height: 152 });
+    } finally {
+      await act(() => Dimensions.set({ window, screen: screenSize }));
+    }
+  },
+);
