@@ -31,6 +31,9 @@ test.each([
   'superseded',
   'locked-delete',
   'foreground ABA',
+  'accessibility',
+  'accessibility already locked',
+  'accessibility cancel',
 ] as const)(
   'native Memory callback retains protected confirmation: %s',
   async action => {
@@ -58,13 +61,14 @@ test.each([
         NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
       >[0]
     >();
+    let protectedDataAvailable = true;
     jest.mocked(conversationExecutionNative).mockReturnValue({
       currentPhase: () => 'active',
       bridgeAvailable: true,
       end() {},
       begin: async () => false,
       isActive: async () => false,
-      protectedDataAvailable: async () => true,
+      protectedDataAvailable: async () => protectedDataAvailable,
       subscribe(listener) {
         listeners.add(listener);
         return () => {
@@ -88,7 +92,13 @@ test.each([
       });
       const load = async () => unifySavedMemories([], await repository.list());
       const route = { isCurrent: () => true, subscribe: () => () => {} };
-      await render(<SavedMemoryBrowser load={load} ownership={route} />);
+      await render(
+        <SavedMemoryBrowser
+          load={load}
+          ownership={route}
+          onOpenMemory={jest.fn()}
+        />,
+      );
       const id = 'manual-history:' + original.id;
       await screen.findByTestId('saved-memory-entry-' + id);
       expect(screen.getByTestId('saved-memory-swipe-' + id)).toBeVisible();
@@ -102,17 +112,50 @@ test.each([
       await fireEvent(viewport, 'materialSwipeReveal', {
         nativeEvent: { revealed: true },
       });
-      expect(alert).not.toHaveBeenCalled();
-      await fireEvent(viewport, 'materialSwipeAction', {
-        nativeEvent: { index: 0, actionID: 'saved-memory-delete-' + id },
+      await fireEvent(viewport, 'materialSwipeReveal', {
+        nativeEvent: { revealed: false },
       });
+      expect(alert).not.toHaveBeenCalled();
+      if (action.startsWith('accessibility')) {
+        // A custom action on the row reaches confirmation with the lane closed.
+        const row = screen.getByTestId('saved-memory-entry-' + id);
+        expect(row.props.accessibilityActions).toEqual([
+          { name: 'delete', label: '기억 삭제' },
+        ]);
+        await fireEvent(row, 'accessibilityAction', {
+          nativeEvent: { actionName: 'unrelated' },
+        });
+        expect(alert).not.toHaveBeenCalled();
+        protectedDataAvailable = action !== 'accessibility already locked';
+        await fireEvent(row, 'accessibilityAction', {
+          nativeEvent: { actionName: 'delete' },
+        });
+        if (!protectedDataAvailable) {
+          expect(alert).not.toHaveBeenCalled();
+          expect(await repository.list()).toEqual([original]);
+          return;
+        }
+        expect(
+          screen.getByTestId('saved-memory-entry-' + id).props
+            .accessibilityActions,
+        ).toBeUndefined();
+      } else {
+        await fireEvent(viewport, 'materialSwipeAction', {
+          nativeEvent: { index: 0, actionID: 'saved-memory-delete-' + id },
+        });
+      }
+      expect(alert).toHaveBeenCalledTimes(1);
       expect(await repository.list()).toEqual([original]);
       const buttons = alert.mock.calls.at(-1)?.[2];
-      if (action === 'cancel') {
+      if (action === 'cancel' || action === 'accessibility cancel') {
         await act(() =>
           buttons?.find(button => button.style === 'cancel')?.onPress?.(),
         );
         expect(await repository.list()).toEqual([original]);
+        expect(
+          screen.getByTestId('saved-memory-entry-' + id).props
+            .accessibilityActions,
+        ).toEqual([{ name: 'delete', label: '기억 삭제' }]);
         return;
       }
       if (action === 'locked-delete' || action === 'foreground ABA') {

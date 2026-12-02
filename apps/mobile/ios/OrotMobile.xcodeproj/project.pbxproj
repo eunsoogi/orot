@@ -121,6 +121,8 @@
 		283304E73431063EB5C4206B /* TestSpeechObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0CC908B80A06121230581D /* TestSpeechObservation.swift */; };
 		2D158C819B404E85932B08B6 /* ConsentFingerprintModule.m in Sources */ = {isa = PBXBuildFile; fileRef = F097A6B0483243F38A41E365 /* ConsentFingerprintModule.m */; };
 		2D2444A0FF364D46BDF72F7C /* ComposerGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5314A0EDC2A24E8488D3D89E /* ComposerGlassView.swift */; };
+		48AF1B9230264BEAB4F2F7C3 /* OverviewReplyGlassViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 48AF1B9230264BEAB4F2F7C4 /* OverviewReplyGlassViewManager.m */; };
+		48AF1B9230264BEAB4F2F7C1 /* OverviewReplyGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48AF1B9230264BEAB4F2F7C2 /* OverviewReplyGlassView.swift */; };
 		E7811A6A30B569C5C45EAE30 /* HeaderMaterialMask.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */; };
 		56847FE45DFF487EA81E828F /* SectionSelectionGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DACFEF327B9459981679430 /* SectionSelectionGlassView.swift */; };
 		2E36EE573FDE4C56822B9AC1 /* AuthConsentWaitRegression.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4C008D18154122AA378350 /* AuthConsentWaitRegression.swift */; };
@@ -652,6 +654,8 @@
 		4D1FCB337FC3473EA50FC8C2 /* ProviderAuthUITestDiagnostics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderAuthUITestDiagnostics.swift; sourceTree = "<group>"; };
 		4DD0E61F7D56E61215372EFE /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		5314A0EDC2A24E8488D3D89E /* ComposerGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerGlassView.swift; sourceTree = "<group>"; };
+		48AF1B9230264BEAB4F2F7C4 /* OverviewReplyGlassViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OverviewReplyGlassViewManager.m; sourceTree = "<group>"; };
+		48AF1B9230264BEAB4F2F7C2 /* OverviewReplyGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewReplyGlassView.swift; sourceTree = "<group>"; };
 		C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderMaterialMask.swift; sourceTree = "<group>"; };
 		2DACFEF327B9459981679430 /* SectionSelectionGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionSelectionGlassView.swift; sourceTree = "<group>"; };
 		56193BCDFC252774044F643A /* RecordingPlaybackUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingPlaybackUITests.swift; sourceTree = "<group>"; };
@@ -1458,6 +1462,8 @@
 				B19500000000000000000001 /* NavigationGlassButton.swift */,
 				B19500000000000000000003 /* NavigationContextualActionContent.swift */,
 				5314A0EDC2A24E8488D3D89E /* ComposerGlassView.swift */,
+				48AF1B9230264BEAB4F2F7C4 /* OverviewReplyGlassViewManager.m */,
+				48AF1B9230264BEAB4F2F7C2 /* OverviewReplyGlassView.swift */,
 				C0303447797D28CAEC7AE5BC /* HeaderMaterialMask.swift */,
 				2DACFEF327B9459981679430 /* SectionSelectionGlassView.swift */,
 				572A3A3D79AD451BAD30D047 /* GlassIconButton.swift */,
@@ -1969,6 +1975,8 @@
 				A19500000000000000000001 /* NavigationGlassButton.swift in Sources */,
 				A19500000000000000000003 /* NavigationContextualActionContent.swift in Sources */,
 				2D2444A0FF364D46BDF72F7C /* ComposerGlassView.swift in Sources */,
+				48AF1B9230264BEAB4F2F7C3 /* OverviewReplyGlassViewManager.m in Sources */,
+				48AF1B9230264BEAB4F2F7C1 /* OverviewReplyGlassView.swift in Sources */,
 				E7811A6A30B569C5C45EAE30 /* HeaderMaterialMask.swift in Sources */,
 				56847FE45DFF487EA81E828F /* SectionSelectionGlassView.swift in Sources */,
 				EBAE3A6E40FC4104951D98F5 /* GlassIconButton.swift in Sources */,

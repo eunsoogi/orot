@@ -106,6 +106,47 @@ final class RecordsSnapshotShieldTests: XCTestCase {
     }
 
     @MainActor
+    func testOnlySameUncoveredWindowCanResumeParkedAppointmentOwner() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive })
+        let delegate = try XCTUnwrap(scene.delegate as? SceneDelegate)
+        let host = try XCTUnwrap(delegate.window)
+        let neighbor = UIWindow(windowScene: scene)
+        for change in ["same", "lock", "replacement", "covered"] {
+            let view = AppointmentPreparationSnapshotSurface()
+            view.retireOnWindowRebind = true
+            view.parkOnSameWindowDetach = true
+            var events: [String] = []
+            view.onRecordsCoverage = {
+                if let kind = $0?["kind"] as? String {
+                    events.append(kind)
+                }
+            }
+            host.addSubview(view)
+            defer { view.removeFromSuperview() }
+            XCTAssertFalse(view.isHidden)
+            let shield = delegate.appointmentSnapshotShields.shield(for: view)
+            if change == "covered" {
+                shield.conceal(in: host, scene: scene)
+            }
+            view.removeFromSuperview()
+            XCTAssertTrue(view.isHidden)
+            if change == "same" || change == "lock" {
+                shield.sceneSuspended(in: host, scene: scene)
+                if change == "lock" {
+                    shield.protectionWillLock(in: host, scene: scene)
+                    shield.protectionDidUnlock(in: host, scene: scene)
+                }
+                shield.sceneResumed(in: host, scene: scene)
+            }
+            (change == "replacement" ? neighbor : host).addSubview(view)
+            XCTAssertEqual(view.isHidden, change != "same", change)
+            XCTAssertEqual(events.contains("detached"), change != "same", change)
+            XCTAssertEqual(shield.diagnosticCoverState, .absent)
+        }
+    }
+
+    @MainActor
     private func assertRetainedNativeOwnerDoesNotRearm(in scene: UIWindowScene) throws {
         let delegate = try XCTUnwrap(scene.delegate as? SceneDelegate)
         let host = try XCTUnwrap(delegate.window)
