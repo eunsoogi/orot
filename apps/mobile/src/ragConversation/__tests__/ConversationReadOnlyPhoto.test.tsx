@@ -166,16 +166,21 @@ test.each(['confirmed', 'missing', 'lost-ack'] as const)(
             screen.queryByTestId('conversation-sent-photo-image'),
           ).toBeNull();
         } else {
-          const image = await screen.findByTestId('conversation-sent-photo-image');
+          const image = await screen.findByTestId(
+            'conversation-sent-photo-image',
+          );
           expect(image.props.source).toEqual({
             uri: 'data:image/jpeg;base64,' + syntheticDirectJPEG,
           });
         }
       };
       await expectResult();
-      const authored = f.session().currentDisplayMessages?.find(
-        message => message.directPhotoTurnId === replyId && message.role === 'user',
-      );
+      const authored = f
+        .session()
+        .currentDisplayMessages?.find(
+          message =>
+            message.directPhotoTurnId === replyId && message.role === 'user',
+        );
       expect(authored?.directPhotoStorageSettled).toBe(
         outcome === 'confirmed' ? true : undefined,
       );
