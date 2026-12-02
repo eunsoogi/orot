@@ -13,6 +13,7 @@ import {
 } from './overviewBodyMassFact';
 import {
   decodeOverviewStepChangeReceipt,
+  overviewComparisonMetrics,
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
   type OverviewComparisonKind,
@@ -180,7 +181,7 @@ export function createProtectedOverviewStepSource(
                   asOf,
                   demand,
                   publish,
-                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                  overviewComparisonMetrics[kind],
                 ),
             );
             return (
@@ -207,7 +208,7 @@ export function createProtectedOverviewStepSource(
                   asOf,
                   demand,
                   publish,
-                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                  overviewComparisonMetrics[kind],
                 ),
             );
             return (

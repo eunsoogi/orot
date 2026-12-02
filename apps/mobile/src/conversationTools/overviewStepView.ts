@@ -1,3 +1,4 @@
+import { isOverviewComparisonKind } from '../aiFeatures/integration/overviewStepChangeFact';
 import {
   overviewWorkoutDurationContent,
   registerOverviewWorkoutDurationEvidence,
@@ -24,6 +25,7 @@ import type { ConversationToolPreparationOwner } from './conversationTypedReadCo
 const view = 'overview_steps';
 const comparisonView = 'overview_steps_comparison';
 const bodyComparisonView = 'overview_body_mass_comparison';
+const durationComparisonView = 'overview_workout_duration_comparison';
 const bodyView = 'overview_body_mass';
 const sleepView = 'overview_sleep_episode';
 const durationView = 'overview_workout_duration';
@@ -66,10 +68,7 @@ export function withOverviewStepView(
       Array.isArray(value) ||
       !('view' in value) ||
       (value.view !== view &&
-        !(
-          comparison &&
-          (value.view === comparisonView || value.view === bodyComparisonView)
-        ) &&
+        !(comparison && isOverviewComparisonKind(value.view)) &&
         !(bodyMass && value.view === bodyView) &&
         !(sleep && value.view === sleepView) &&
         !(duration && value.view === durationView))
@@ -88,7 +87,7 @@ export function withOverviewStepView(
       base.description +
       ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
       (comparison
-        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes: two complete weeks of recorded-day averages, not arbitrary periods or the latest reading.'
+        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, and view=overview_workout_duration_comparison for selected Workouts Recent Changes. Each compares recorded-day averages across two complete weeks.'
         : '') +
       (sleep
         ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
@@ -105,7 +104,9 @@ export function withOverviewStepView(
           enum: [
             ...baseView.enum,
             view,
-            ...(comparison ? [comparisonView, bodyComparisonView] : []),
+            ...(comparison
+              ? [comparisonView, bodyComparisonView, durationComparisonView]
+              : []),
             ...(bodyMass ? [bodyView] : []),
             ...(sleep ? [sleepView] : []),
             ...(duration ? [durationView] : []),
@@ -115,8 +116,8 @@ export function withOverviewStepView(
     },
     parseInput,
     async search(request) {
-      const comparingBody = request.input.view === bodyComparisonView;
-      const comparing = comparingBody || request.input.view === comparisonView;
+      const selectedView = request.input.view;
+      const comparing = isOverviewComparisonKind(selectedView);
       const readingBodyMass = request.input.view === bodyView;
       const readingSleep = request.input.view === sleepView;
       const readingDuration = request.input.view === durationView;
@@ -143,9 +144,7 @@ export function withOverviewStepView(
               ? []
               : [
                   comparing
-                    ? comparingBody
-                      ? 'overview_body_mass_comparison_unavailable'
-                      : 'overview_steps_comparison_unavailable'
+                    ? selectedView + '_unavailable'
                     : readingBodyMass
                       ? 'overview_body_mass_unavailable'
                       : readingSleep
@@ -204,7 +203,7 @@ export function withOverviewStepView(
         const result = await comparison?.(
           request.signal,
           current,
-          comparingBody ? bodyComparisonView : comparisonView,
+          selectedView,
         );
         return result &&
           current() &&

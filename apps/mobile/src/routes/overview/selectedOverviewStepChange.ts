@@ -4,7 +4,13 @@ import {
   type OverviewComparisonMetric,
 } from './selectedOverviewStepEvidence';
 
-/** Reuse the exact Steps widget's chosen sensor, provenance and two complete
+export const overviewComparisonFactMetrics = {
+  steps: 'steps',
+  bodyMass: 'body_mass',
+  workouts: 'workout_duration',
+} as const;
+
+/** Reuse the configured widget's chosen sensor, provenance and two complete
  * seven-day windows. The private source is a reproof input, not tool content. */
 export async function readSelectedOverviewStepChange(
   tx: SqlExecutor,
@@ -21,7 +27,7 @@ export async function readSelectedOverviewStepChange(
   const change = source?.metric.comparison;
   if (!source || !change || signal.aborted) return;
   const round =
-    metric === 'steps'
+    metric !== 'bodyMass'
       ? Math.round
       : (value: number) =>
           Number(
@@ -36,9 +42,11 @@ export async function readSelectedOverviewStepChange(
   const magnitude = round(Math.abs(change.recent - change.previous));
   if (
     ![previous, recent, magnitude].every(
-      metric === 'steps' ? Number.isSafeInteger : Number.isFinite,
+      metric === 'bodyMass' ? Number.isFinite : Number.isSafeInteger,
     )
   )
+    return;
+  if (metric === 'workouts' && (change.previous < 0 || change.recent < 0))
     return;
   const window = (
     dates: readonly string[],
@@ -52,7 +60,7 @@ export async function readSelectedOverviewStepChange(
     mean,
   });
   const fact = Object.freeze({
-    metric: metric === 'steps' ? ('steps' as const) : ('body_mass' as const),
+    metric: overviewComparisonFactMetrics[metric],
     statistic: 'selected_sensor_recorded_day_mean' as const,
     previous: window(change.previousDates, change.previousCoverage, previous),
     recent: window(change.recentDates, change.recentCoverage, recent),
@@ -63,7 +71,9 @@ export async function readSelectedOverviewStepChange(
           ? ('up' as const)
           : ('down' as const),
     magnitude,
-    ...(metric === 'bodyMass' ? { unit: 'kg' as const } : {}),
+    ...(metric === 'steps'
+      ? {}
+      : { unit: metric === 'workouts' ? 'min' : 'kg' }),
   });
   return { fact, source };
 }

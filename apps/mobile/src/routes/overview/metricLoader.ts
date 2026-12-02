@@ -46,10 +46,12 @@ export async function projectOverviewMetricSnapshot(
   tx: SqlExecutor,
   now: Date,
   selection: readonly OverviewMetric[] = [],
+  chartReport?: Awaited<ReturnType<typeof readOverviewChartHealthContext>>,
 ) {
   const window = overviewMetricWindow(now);
   const results: Partial<Record<OverviewMetric, OverviewMetricProjection>> = {};
-  const report = await readOverviewChartHealthContext(tx, window);
+  const report =
+    chartReport ?? (await readOverviewChartHealthContext(tx, window));
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );

@@ -1,6 +1,9 @@
 import { localQueryTimestampKey } from '@orot/storage';
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
-import type { readSelectedOverviewStepChange } from '../../routes/overview/selectedOverviewStepChange';
+import {
+  overviewComparisonFactMetrics,
+  type readSelectedOverviewStepChange,
+} from '../../routes/overview/selectedOverviewStepChange';
 import { fingerprint, stableJson } from './evidenceUtils';
 
 type Source = NonNullable<
@@ -13,8 +16,20 @@ type Input = {
   owner: { current(): boolean; protectedDataAvailable(): Promise<boolean> };
 };
 
-export type OverviewComparisonKind =
-  'overview_steps_comparison' | 'overview_body_mass_comparison';
+export const overviewComparisonMetrics = {
+  overview_steps_comparison: 'steps',
+  overview_body_mass_comparison: 'bodyMass',
+  overview_workout_duration_comparison: 'workouts',
+} as const;
+export type OverviewComparisonKind = keyof typeof overviewComparisonMetrics;
+
+export function isOverviewComparisonKind(
+  value: unknown,
+): value is OverviewComparisonKind {
+  return (
+    typeof value === 'string' && Object.hasOwn(overviewComparisonMetrics, value)
+  );
+}
 type StepChangeReceipt = Readonly<{
   kind: OverviewComparisonKind;
   version: 1;
@@ -29,8 +44,7 @@ export function decodeOverviewStepChangeReceipt(
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const v = value as Record<string, unknown>;
   if (
-    (v.kind !== 'overview_steps_comparison' &&
-      v.kind !== 'overview_body_mass_comparison') ||
+    !isOverviewComparisonKind(v.kind) ||
     v.version !== 1 ||
     Object.keys(v).length !== 4 ||
     typeof v.asOf !== 'string' ||
@@ -115,7 +129,7 @@ export async function prepareOverviewStepChangeFact(
       const { source, fact } = projected;
       if (
         fact.metric !==
-        (kind === 'overview_steps_comparison' ? 'steps' : 'body_mass')
+        overviewComparisonFactMetrics[overviewComparisonMetrics[kind]]
       )
         return;
       const digest = await fingerprintConsentSnapshot(

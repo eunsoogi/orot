@@ -5,6 +5,11 @@ import { compoundEvidenceReferences } from './compoundEvidenceReferences';
 import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import { decodeOverviewHeartRateReceipt } from './overviewHeartRateFact';
 
+import {
+  overviewStepChangeLocator,
+  validOverviewComparisonReference,
+} from './overviewStepChangeEvidence';
+
 type EvidenceRevalidator = (
   references: readonly EvidenceReference[],
   signal: AbortSignal,
@@ -68,6 +73,20 @@ export function revalidateWithLocalDeletionGuard(
         : reference,
   );
   if (identities.some(reference => !reference)) return Promise.resolve(false);
+  const overviewComparisons = (identities as EvidenceReference[]).filter(
+    reference =>
+      reference.sourceKind === 'personal_record' &&
+      overviewStepChangeLocator(reference.locator),
+  );
+  // Comparison IDs describe the complete window. The registry rechecks current
+  // contributor IDs and revisions instead of looking for a synthetic SQL row.
+  if (
+    overviewComparisons.some(
+      reference =>
+        !resolveIdentity || !validOverviewComparisonReference(reference),
+    )
+  )
+    return Promise.resolve(false);
   const overviewHeartRates = (identities as EvidenceReference[]).filter(
     reference =>
       reference.sourceKind === 'personal_record' &&
@@ -120,6 +139,7 @@ export function revalidateWithLocalDeletionGuard(
     return (
       !photos.includes(reference) &&
       !overviewHeartRates.includes(reference) &&
+      !overviewComparisons.includes(reference) &&
       !(
         reference.sourceKind === 'personal_record' &&
         locator &&
@@ -133,7 +153,8 @@ export function revalidateWithLocalDeletionGuard(
     reference =>
       !ordinary.includes(reference) &&
       !photos.includes(reference) &&
-      !overviewHeartRates.includes(reference),
+      !overviewHeartRates.includes(reference) &&
+      !overviewComparisons.includes(reference),
   );
   // Only registry-resolved, validated period locators use generation and aggregate-revision guards.
   // Unknown locators remain fail-closed; a synthetic ID is never passed off as a stored source row.

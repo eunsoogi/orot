@@ -14,6 +14,12 @@ import type {
 } from '../../healthEvidence/healthContext/types';
 
 const limit = 4096;
+const concepts = {
+  steps: "'step_count'",
+  heartRate: "'heart_rate'",
+  bodyMass: "'body_mass', 'weight'",
+  workouts: "'workout_duration'",
+};
 
 /** Exact selected series only. The enclosing read owns the same snapshot
  * for ranking and this constituent membership; mismatch refuses retention. */
@@ -28,11 +34,16 @@ export async function readOverviewStepDependents(
   if (signal.aborted || expected < 1 || expected > limit || days.length === 0)
     return;
   const at = localQueryTimestampKeyExpression('r.effective_at');
+  // Workout quantities follow the chart's broader kind predicate.
+  const observationKind =
+    metric === 'workouts'
+      ? "NOT IN ('diagnosis', 'allergy', 'procedure')"
+      : "= 'measurement'";
   const { rows } = await tx.execute(
     `SELECT r.id, r.payload_json FROM health_observations r
       WHERE ${at} >= ? AND ${at} < ?
-        AND lower(json_extract(r.payload_json, '$.concept')) IN (${metric === 'steps' ? "'step_count'" : metric === 'heartRate' ? "'heart_rate'" : "'body_mass', 'weight'"})
-        AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
+        AND lower(json_extract(r.payload_json, '$.concept')) IN (${concepts[metric]})
+        AND json_extract(r.payload_json, '$.observationKind') ${observationKind}
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
         AND json_type(r.payload_json, '$.value.amount') IN ('integer','real')
         AND json_extract(r.payload_json, '$.value.unit') = ?
@@ -43,11 +54,7 @@ export async function readOverviewStepDependents(
     [
       localQueryTimestampKey(days[0]!.fromInclusive),
       localQueryTimestampKey(days.at(-1)!.toExclusive),
-      metric === 'steps'
-        ? 'count'
-        : metric === 'heartRate'
-          ? 'count/min'
-          : 'kg',
+      selected.unit,
       selected.source,
       expected + 1,
     ],

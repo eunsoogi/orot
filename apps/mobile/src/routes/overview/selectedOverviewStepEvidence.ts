@@ -5,14 +5,17 @@ import {
   readOverviewChartHealthContext,
 } from '../../healthEvidence/healthContext/healthContextReport';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
-import { overviewMetricWindow } from './metricLoader';
+import {
+  overviewMetricWindow,
+  projectOverviewMetricSnapshot,
+} from './metricLoader';
 import {
   projectOverviewMetric,
   selectOverviewQuantitySeries,
 } from './metricProjection';
 import { readOverviewPreferenceProof } from './selectedOverviewSnapshot';
 
-export type OverviewComparisonMetric = 'steps' | 'bodyMass';
+export type OverviewComparisonMetric = 'steps' | 'bodyMass' | 'workouts';
 
 /** Local-only source equivalence. Run inside the current native guarded
  * snapshot, never on a cached widget or a provider-supplied period. */
@@ -26,8 +29,13 @@ export async function readSelectedOverviewComparisonEvidence(
   const { selection, witness } = await readOverviewPreferenceProof(tx);
   if (!selection.includes(metricName) || !witness || signal.aborted) return;
   const steps = metricName === 'steps';
-  const concept = steps ? 'step_count' : 'body_mass';
-  const unit = steps ? 'count' : 'kg';
+  const workouts = metricName === 'workouts';
+  const concept = steps
+    ? 'step_count'
+    : workouts
+      ? 'workout_duration'
+      : 'body_mass';
+  const unit = steps ? 'count' : workouts ? 'min' : 'kg';
   const window = overviewMetricWindow(now);
   const chartReport = await readOverviewChartHealthContext(tx, window);
   if (signal.aborted) return;
@@ -40,7 +48,7 @@ export async function readSelectedOverviewComparisonEvidence(
   if (!chartSeries) return;
   const capped = 'quantity_sensor_series_limit_reached';
   if (chartReport.limitations.includes(capped)) return;
-  // Body Mass already has the canonical chart series in this protected
+  // Body Mass and Workouts already have the canonical chart series in this protected
   // transaction. Do not run a broad measurements report or its heart/workout enrichment.
   const period = steps
     ? await readHealthContextReport(tx, window, ['activity'], signal)
@@ -57,8 +65,12 @@ export async function readSelectedOverviewComparisonEvidence(
   // Keep the existing independent Steps match and the exact same local sensor.
   if (chosen.length !== 1 || stableJson(chosen[0]) !== stableJson(chartSeries))
     return;
-  const metric = projectOverviewMetric(chartReport, metricName, '');
-  if (!metric || (!steps && !metric.comparison)) return;
+  // Workouts also require the display's source identity and unit compatibility.
+  const metric = workouts
+    ? (await projectOverviewMetricSnapshot(tx, now, [], chartReport)).metrics
+        .workouts
+    : projectOverviewMetric(chartReport, metricName, '');
+  if (signal.aborted || !metric || (!steps && !metric.comparison)) return;
   const days = steps
     ? period.days
     : period.days.filter(day => !day.partial).slice(-14);
