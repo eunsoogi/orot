@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useMemo,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -17,6 +16,7 @@ import {
 } from './useOverviewVisitQuestionsArtifact';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
+import { useRetainedRouteOwner } from '../../navigation/useRetainedRouteOwner';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { useOverviewSavedVisitPreview } from './useOverviewSavedVisitPreview';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
@@ -55,6 +55,7 @@ function OwnedVisit({
     appointment,
     loadSaved,
     active: owner.active,
+    actionsCurrent: owner.actionsCurrent,
     ownership: owner.ownership,
   });
   const visit = useOverviewVisitQuestionsArtifact(
@@ -87,36 +88,21 @@ export function OverviewOwnedArtifacts({
   readonly prepare: OverviewVisitQuestionsOwner['prepare'];
 }) {
   const store = useConversationSessions();
-  const actionsCurrent = useCallback(
-    () => ownership?.isCurrent() === true && isCurrent?.() === true,
-    [ownership, isCurrent],
+  const { dataCurrent, ...reportOwner } = useRetainedRouteOwner(
+    ownership,
+    isCurrent,
+    retainedPresentation,
   );
-  // The sibling tab covers this mounted root without changing its report owner.
-  // Read receipts stay protected and subscribed; only the selected tab can act.
-  const reportCurrent = useCallback(
-    () =>
-      actionsCurrent() || (!!ownership && retainedPresentation?.() === true),
-    [actionsCurrent, ownership, retainedPresentation],
-  );
-  const reportOwnership = useMemo(
-    () =>
-      ownership && { isCurrent: reportCurrent, subscribe: ownership.subscribe },
-    [ownership, reportCurrent],
-  );
+  const { actionsCurrent } = reportOwner;
   const openReportSource = useCallback<SummarySourceNavigation['onOpenSource']>(
     (...args) => {
       if (actionsCurrent()) onOpenSource(...args);
     },
     [actionsCurrent, onOpenSource],
   );
-  const reportOwner = {
-    active: reportCurrent(),
-    ownership: reportOwnership,
-    actionsCurrent,
-  };
   const health = useOverviewOwnedHealthWidgets({
     ...reportOwner,
-    isCurrent: reportCurrent,
+    isCurrent: dataCurrent,
     store,
     services,
     onOpenSource: openReportSource,
@@ -131,8 +117,7 @@ export function OverviewOwnedArtifacts({
     <OverviewOwnedTemplates.Provider value={{ daily, ...health }}>
       <OverviewVisitOwner.Provider
         value={{
-          active: actionsCurrent(),
-          ownership,
+          ...reportOwner,
           store,
           services,
           onOpenSource,

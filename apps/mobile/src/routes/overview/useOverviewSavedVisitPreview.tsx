@@ -7,7 +7,12 @@ import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePrepar
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedReportAccess';
+import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
+import {
+  AppointmentPreparationSnapshotSurface,
+  hasAppointmentPreparationSnapshotSurface,
+} from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import { useStableVisitAppointment } from './useOverviewVisitAction';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
@@ -27,43 +32,53 @@ type Published = {
 export function useOverviewSavedVisitPreview({
   appointment,
   active,
+  actionsCurrent,
   ownership,
   loadSaved,
 }: {
   readonly appointment: Appointment | null;
   readonly active: boolean;
+  readonly actionsCurrent?: () => boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly loadSaved?: AiFeatureServices['loadSavedVisitQuestions'];
 }) {
   const runtime = useAppointmentReminderRuntime();
-  const displayed = useRef(appointment);
-  displayed.current = appointment;
+  const displayed = useStableVisitAppointment(appointment);
+  appointment = displayed.current;
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
   const [published, setPublished] = useState<Published>();
   const epoch = useRef<AbortController | undefined>(undefined);
+  const settled = useRef(false);
+  const witness =
+    useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const retire = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
+    settled.current = false;
+    witness.current = undefined;
   }, []);
   const invalidate = useCallback(() => {
     retire();
     setPublished(undefined);
     refresh();
   }, [retire]);
-  const { canAccess, accessVersion } = useGeneratedReportAccess(
-    active,
-    ownership,
-    invalidate,
-    retire,
-  );
-  useOverviewVisitUnlock(active, canAccess, invalidate);
+  const { canAccess, canAct, canPresent, accessVersion } =
+    useRetainedRouteDataAccess(
+      active,
+      ownership,
+      invalidate,
+      retire,
+      () => settled.current,
+      async () => (await witness.current?.confirm()) === true,
+      actionsCurrent,
+    );
+  useOverviewVisitUnlock(active, canAccess, invalidate, settled);
   useEffect(() => {
-    if (!active) return;
     const unsubscribe = subscribeAppointmentChanges(invalidate);
     return () => {
       unsubscribe();
     };
-  }, [active, invalidate]);
+  }, [invalidate]);
   useEffect(() => {
     if (!canAccess() || !appointment || !runtime || !loadSaved) return;
     const controller = new AbortController();
@@ -75,14 +90,17 @@ export function useOverviewSavedVisitPreview({
       displayed.current &&
       samePreparedVisit(displayed.current, appointment);
     const loseProtection = () => {
-      if (!current()) return;
+      if (epoch.current !== controller || controller.signal.aborted) return;
       retire();
       setPublished(undefined);
     };
     const native = watchSavedReportNativeProtection(
       controller.signal,
       loseProtection,
+      undefined,
+      () => settled.current,
     );
+    witness.current = native;
     const exact = async () => {
       const selected = (await runtime.list()).find(
         row => row.id === appointment.id,
@@ -109,8 +127,10 @@ export function useOverviewSavedVisitPreview({
         if (saved.appointmentId !== appointment.id || !(await exact()))
           return unavailable();
         if (saved.status !== 'ready') return unavailable(saved.message);
-        if ((await native.confirm()) && current())
+        if ((await native.confirm()) && current()) {
+          settled.current = true;
           setPublished({ appointment, controller, saved });
+        }
       } catch {
         await unavailable(t('overview.artifact.error'));
       }
@@ -134,13 +154,16 @@ export function useOverviewSavedVisitPreview({
     !appointment ||
     !published ||
     epoch.current !== published.controller ||
-    !canAccess() ||
+    !(
+      canAccess() ||
+      (hasAppointmentPreparationSnapshotSurface && canPresent())
+    ) ||
     !samePreparedVisit(appointment, published.appointment)
   )
     return undefined;
   // Overview suppresses restoration metadata, so a notice alone has no visible body.
   if (published.saved && !published.saved.questions.length) return undefined;
-  return (
+  const preview = (
     <View style={styles.content} testID="overview-saved-visit-questions">
       {published.saved ? (
         <VisitDayQuestionsContent
@@ -152,6 +175,25 @@ export function useOverviewSavedVisitPreview({
         <AppText accessibilityRole="alert">{published.message}</AppText>
       )}
     </View>
+  );
+  // A native cover can keep settled pixels mounted while authorization is rechecked.
+  // The retained snapshot never carries tap or accessibility permission.
+  return hasAppointmentPreparationSnapshotSurface ? (
+    <AppointmentPreparationSnapshotSurface
+      pointerEvents={canAct() ? 'auto' : 'none'}
+      retireOnWindowRebind
+      onLocalized={invalidate}
+      onDetached={invalidate}
+    >
+      <View
+        accessibilityElementsHidden={!canAct()}
+        importantForAccessibility={canAct() ? 'auto' : 'no-hide-descendants'}
+      >
+        {preview}
+      </View>
+    </AppointmentPreparationSnapshotSurface>
+  ) : (
+    preview
   );
 }
 const styles = StyleSheet.create({ content: { gap: 12 } });

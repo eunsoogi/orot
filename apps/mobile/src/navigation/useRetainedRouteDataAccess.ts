@@ -1,24 +1,31 @@
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { AppState } from 'react-native';
-import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import type { NavigationRouteOwnership } from './navigationRouteContracts';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 
-/** Separate viewing a settled exact local result from permission to start work.
+/** Separate viewing settled route data from permission to start work.
  * An ordinary lapse in visibility retires action callbacks, not admitted data.
  * Foreground return still needs a fresh native protection check, not a reload. */
-export function useRetainedReportAccess(
+export function useRetainedRouteDataAccess(
   active: boolean,
   ownership: NavigationRouteOwnership | undefined,
   invalidate: () => void,
   retire: () => void,
   settled: () => boolean,
   confirmForeground: () => Promise<boolean>,
+  isSelected: () => boolean = () => active,
 ) {
-  const live = useRef({ active, ownership, settled, confirmForeground });
-  live.current = { active, ownership, settled, confirmForeground };
+  const live = useRef({
+    active,
+    ownership,
+    settled,
+    confirmForeground,
+    isSelected,
+  });
+  live.current = { active, ownership, settled, confirmForeground, isSelected };
   const [accessVersion, refresh] = useReducer((value: number) => value + 1, 0);
   const [, paint] = useReducer((value: number) => value + 1, 0);
   const actionVersion = useRef(0);
@@ -40,16 +47,19 @@ export function useRetainedReportAccess(
   useLayoutEffect(() => {
     let closed = false;
     let visible = false;
+    let actionVisible = false;
     let foreground = AppState.currentState === 'active';
     let probe = 0;
     admittedOwner.current = ownership;
     admittedForeground.current = foreground;
     const sync = () => {
       const next = canAccess();
+      const nextAction = next && live.current.isSelected();
+      if (actionVisible && !nextAction) retireActions();
+      actionVisible = nextAction;
       if (next === visible) return;
       visible = next;
       if (!next) {
-        retireActions();
         if (!live.current.settled()) invalidate();
       } else if (!live.current.settled()) refresh();
       paint();
@@ -112,12 +122,13 @@ export function useRetainedReportAccess(
       state.remove();
     };
   }, [canAccess, invalidate, ownership, retire, retireActions]);
-  useLayoutEffect(() => scopedSync.current?.(), [active]);
+  useLayoutEffect(() => scopedSync.current?.());
   // This is used only under an exact native shield. It grants no protected
   // read or action while the current scene rechecks native protection.
   const canPresent = () =>
     live.current.ownership === admittedOwner.current &&
     live.current.ownership?.isCurrent() === true &&
     live.current.settled();
-  return { accessVersion, actionVersion, canAccess, canPresent };
+  const canAct = () => canAccess() && live.current.isSelected();
+  return { accessVersion, actionVersion, canAccess, canPresent, canAct };
 }
