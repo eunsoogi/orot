@@ -19,7 +19,8 @@ export interface ModelSettingsServices {
     | 'accountRevisionMatches'
     | 'discoverModels'
     | 'subscribe'
-  >;
+  > &
+    Partial<Pick<typeof voiceSettingsStore, 'loadDisplayModelCatalog'>>;
   readonly voicePair?: {
     readonly runtimeAvailable: boolean;
     readonly commonTools?: true;
