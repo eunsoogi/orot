@@ -1,9 +1,17 @@
 import XCTest
 
-/// Verify the static Live status stack with actual VoiceOver output on an explicitly selected Duo.
+/// Compare the same Live status and controls with actual VoiceOver speech on explicit viewports.
 @MainActor
 final class LiveVoiceStatusSpeechUITests: OrotFailFastTestCase {
     func testVoiceOverReadsExpandedLiveStatusAndControlsInOrder() throws {
+        try verifyReadingOrder(expanded: true)
+    }
+
+    func testVoiceOverReadsCompactLiveStatusAndControlsInOrder() throws {
+        try verifyReadingOrder(expanded: false)
+    }
+
+    private func verifyReadingOrder(expanded: Bool) throws {
         guard #available(iOS 27.0, *) else {
             XCTFail("The VoiceOver speech service requires iOS 27")
             return
@@ -34,7 +42,13 @@ final class LiveVoiceStatusSpeechUITests: OrotFailFastTestCase {
         let window = try FormWindowOwnership.resolveStage(app, observed: nil, required: [nameID, statusID, muteID, endID])
         let frame = window.frame
         XCTAssertGreaterThan(frame.width, frame.height)
-        XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 650, "The test requires an expanded landscape window")
+        // The same fixture must receive a measured compact or expanded window from UIKit.
+        let shortSide = min(frame.width, frame.height)
+        if expanded {
+            XCTAssertGreaterThanOrEqual(shortSide, 650, "The test requires an expanded landscape window")
+        } else {
+            XCTAssertLessThan(shortSide, 650, "The control requires a compact landscape window")
+        }
 
         let status = window.staticTexts.matching(identifier: statusID).element
         let mute = window.buttons.matching(identifier: muteID).element
