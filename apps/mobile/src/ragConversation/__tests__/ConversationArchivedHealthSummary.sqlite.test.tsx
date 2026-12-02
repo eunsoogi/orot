@@ -8,8 +8,22 @@ import { window } from '../../aiFeatures/integration/testSupport/healthContextPe
 import { ConversationMessage } from '../ConversationMessage';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 
+import { conversationExecutionNative } from '../conversationExecutionNative';
+
+jest.mock('../conversationExecutionNative');
+
 test('the archived summary uses the saved canonical card from one owned presentation lookup', async () => {
   const f = await setup();
+  let protectedData = true;
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: async () => protectedData,
+    subscribe: () => () => {},
+    begin: jest.fn(),
+    end: jest.fn(),
+    isActive: jest.fn(),
+  });
   try {
     await f.summaryStorage.append(f.saved);
     const info = { summaryId: f.saved.id, window };
@@ -146,6 +160,40 @@ test('the archived summary uses the saved canonical card from one owned presenta
         },
       },
     });
+    const reread = savedHistoryTranscript(
+      [
+        {
+          row: stale.rows.find(row => row.id === 'rich-health-summary')!,
+          questionId: -1,
+          answerId: -2,
+        },
+      ],
+      [],
+    )[1]!;
+    await ui.rerender(
+      <ResolveArchivedCitationContext.Provider value={resolve}>
+        <ConversationMessage
+          message={reread}
+          onOpenSource={onOpenSource}
+          onLinkError={onLinkError}
+        />
+      </ResolveArchivedCitationContext.Provider>,
+    );
+    expect(ui.getByText(f.saved.analysis.hypotheses[0]!.summary)).toBeVisible();
+    expect(await service.read(owner, reference, signal)).toMatchObject({
+      status: 'available',
+      document: { sourceKind: 'health_context_period' },
+    });
+    protectedData = false;
+    const readsBeforeLock = reloadPeriod.mock.calls.length;
+    expect(await service.read(owner, reference, signal)).toEqual({
+      status: 'unavailable',
+    });
+    expect(reloadPeriod).toHaveBeenCalledTimes(readsBeforeLock);
+    protectedData = true;
+    reloadPeriod.mockRejectedValueOnce(
+      new Error('Protected source unavailable'),
+    );
     expect(await service.read(owner, reference, signal)).toEqual({
       status: 'unavailable',
     });

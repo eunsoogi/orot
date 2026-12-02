@@ -131,7 +131,6 @@ export function useOverviewHealthSummaryArtifactState({
         if (!(await native.confirm()) || !current()) return;
         if (value?.status === 'saved')
           setState({ status: 'saved', value, key: asked.key });
-        else if (value) setState({ status: value.status, key: asked.key });
         else
           setState({
             status:
@@ -238,7 +237,6 @@ export function useOverviewHealthSummaryArtifactState({
   return startupSummaryFallbackPresentation(
     state,
     Boolean(session?.restoring),
-    key,
     current,
     Boolean(lease),
     create,

@@ -2,12 +2,37 @@ import type {
   RecordingPlaybackRange,
   RecordingPlaybackService,
 } from '../../src/recording/recordingTypes';
+import { createRecordingPlaybackOwner } from '../../src/recording/recordingPlaybackOwner';
+
+/** Synthetic play uses its own native entry, so its seek and stop must share that play's owner. */
+export function observedSyntheticPlaybackService(
+  native: RecordingPlaybackService,
+  playRange: RecordingPlaybackService['playRange'],
+  readDuration: RecordingPlaybackService['readDuration'],
+  publish: (observation: PlaybackObservation) => void,
+): RecordingPlaybackService {
+  return observedPlaybackService(
+    {
+      ...native,
+      ...createRecordingPlaybackOwner({ ...native, playRange }),
+      readDuration,
+    },
+    publish,
+  );
+}
 
 export interface PlaybackObservation {
   readonly generation: number;
   readonly phase: 'ready' | 'requested' | 'completed' | 'stopped' | 'failed';
   readonly nativePlaying: boolean;
   readonly maximumPositionMs: number;
+  readonly positionMs?: number;
+  readonly recordingId?: string;
+  readonly seek?: {
+    readonly recordingId: string;
+    readonly positionMs: number;
+    readonly accepted: boolean;
+  };
   readonly range?: RecordingPlaybackRange;
   readonly error?: string;
 }
@@ -41,6 +66,8 @@ export function observedPlaybackService(
         ) {
           update({
             nativePlaying: true,
+            positionMs: state.positionMs,
+            recordingId: state.recordingId ?? undefined,
             maximumPositionMs: Math.max(
               observation.maximumPositionMs,
               state.positionMs,
@@ -50,7 +77,21 @@ export function observedPlaybackService(
         listener(state);
       });
     },
-    async playRange(recordingId, startMs, endMs) {
+    async seekPlayback(recordingId, seekID, positionMs, owner) {
+      if (!native.seekPlayback) return false;
+      const generation = observation.generation;
+      const accepted = await native.seekPlayback(
+        recordingId,
+        seekID,
+        positionMs,
+        owner,
+      );
+      // A late native receipt must not supply seek evidence for a new play of the same recording.
+      if (generation === observation.generation)
+        update({ seek: { recordingId, positionMs, accepted } });
+      return accepted;
+    },
+    async playRange(recordingId, startMs, endMs, owner) {
       activeRecordingId = recordingId;
       observation = {
         generation: observation.generation + 1,
@@ -61,7 +102,13 @@ export function observedPlaybackService(
       publish(observation);
       const generation = observation.generation;
       try {
-        const range = await native.playRange(recordingId, startMs, endMs);
+        // Forward the same route owner as seek and stop so instrumentation remains transparent.
+        const range = await native.playRange(
+          recordingId,
+          startMs,
+          endMs,
+          owner,
+        );
         if (generation !== observation.generation)
           throw new Error('Playback observation was superseded');
         if (

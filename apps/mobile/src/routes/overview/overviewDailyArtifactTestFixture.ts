@@ -96,6 +96,7 @@ export async function dailyArtifactFixture(path = ':memory:') {
     data,
     registry,
     generate,
+    model,
     repository,
     database,
     retention,
