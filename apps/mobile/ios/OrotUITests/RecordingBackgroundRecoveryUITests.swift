@@ -213,6 +213,4 @@ private extension RecordingFixtureUITestConditions {
         _ = try XCTUnwrap(FormUITestConditions.reveal(text, in: app, scrollID: "navigation-route-scroll"))
         UITestConditions.value(text, equals: expected)
     }
-
-    /// The encounter fixture starts with an actual native tool modal.
 }

@@ -159,11 +159,15 @@ enum NavigationSurfaceGeometry {
 extension NavigationWindowRailHost {
     /// A full-height window lane can exceed its RNSScreen by one display pixel after UIKit rounds the screen frame.
     static func admittedTarget(_ target: CGRect, in bounds: CGRect, screenScale: CGFloat?) -> CGRect? {
-        if bounds.contains(target) { return target }
+        if bounds.contains(target) {
+            return target
+        }
         guard let screenScale, screenScale.isFinite, screenScale > 0,
               target.minX >= bounds.minX, target.maxX <= bounds.maxX, target.minY == bounds.minY,
               target.maxY > bounds.maxY, target.maxY <= bounds.maxY + 1 / screenScale
-        else { return nil }
+        else {
+            return nil
+        }
         let clipped = target.intersection(bounds)
         return clipped.isEmpty ? nil : clipped
     }
