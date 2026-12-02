@@ -101,3 +101,58 @@ test('an empty restored review preserves its checkpoint but cannot submit a deci
   expect(service.decide).not.toHaveBeenCalled();
   expect(service.start).not.toHaveBeenCalled();
 });
+
+test('a queued retirement cannot clear a new presentation of the same review thread', async () => {
+  const previous = new AbortController();
+  const successor = new AbortController();
+  const previousListeners = jest.spyOn(previous.signal, 'addEventListener');
+  const previousRemoval = jest.spyOn(previous.signal, 'removeEventListener');
+  const decide = jest.fn();
+  const controller = new EncounterReviewController(
+    'recording-a',
+    {
+      restore: jest
+        .fn()
+        .mockResolvedValueOnce({
+          status: 'pending',
+          pending,
+          retireSignal: previous.signal,
+        })
+        .mockResolvedValueOnce({
+          status: 'pending',
+          pending,
+          retireSignal: successor.signal,
+        }),
+      start: jest.fn(),
+      decide,
+    },
+    jest.fn(),
+  );
+
+  try {
+    await controller.restore();
+    const oldSnapshot = controller.state.pending;
+    const queued = previousListeners.mock.calls[0]?.[1];
+    if (typeof queued !== 'function')
+      throw new Error('Missing queued retirement callback');
+
+    await controller.restore();
+    const newSnapshot = controller.state.pending;
+    expect(newSnapshot).not.toBe(oldSnapshot);
+    expect(newSnapshot?.threadId).toBe(oldSnapshot?.threadId);
+    expect(previousRemoval).toHaveBeenCalledWith('abort', queued);
+
+    // Deliver a callback already captured before listener removal.
+    queued.call(previous.signal, new Event('abort'));
+    expect(controller.state.pending).toBe(newSnapshot);
+    controller.toggle('candidate-0', newSnapshot);
+    expect(controller.state.selected).not.toContain('candidate-0');
+
+    successor.abort();
+    expect(controller.state.status).toBe('unavailable');
+    expect(controller.state.candidates).toEqual([]);
+    expect(decide).not.toHaveBeenCalled();
+  } finally {
+    controller.dispose();
+  }
+});
