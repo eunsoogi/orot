@@ -1,10 +1,8 @@
+import { conversationHeartRateToolInput } from './conversationHeartRateToolInput';
 import type { TypedHeartRateDispatch } from './typedHeartRateReusePolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
-import {
-  supportedTypedHeartRatePeriod,
-  typedHeartRateMaxDays,
-} from '../../healthEvidence/typedHeartRateWindow';
+import { supportedTypedHeartRatePeriod } from '../../healthEvidence/typedHeartRateWindow';
 import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import type {
   ConversationToolContext,
@@ -12,12 +10,14 @@ import type {
 } from '../../conversationTools/conversationToolContext';
 import {
   admitConversationHeartRateRequest,
-  conversationHeartRateCategories,
   parseConversationHeartRateRequest,
 } from './conversationHeartRateRequest';
 import { registerHealthContextEvidence } from './healthContextEvidence';
 import type { createTypedHeartRateModelOwner } from './conversationHeartRateModelOwner';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { registerOverviewHeartRateEvidence } from './overviewHeartRateEvidence';
+import { localQueryTimestampKey } from '@orot/storage';
+import type { AiFeatureLocalData } from './localData';
 
 /** Model input proposes a metric and period. Only the current composer can grant the protected read. */
 export function createConversationHeartRateTool(input: {
@@ -35,6 +35,7 @@ export function createConversationHeartRateTool(input: {
     'onApprovalWait' | 'expectedConversationModel' | 'confirmTypedHeartRate'
   >;
   readonly dispatch: TypedHeartRateDispatch;
+  readonly readOverviewHeartRate?: AiFeatureLocalData['readOverviewHeartRateSource'];
   readonly model: NonNullable<
     ReturnType<typeof createTypedHeartRateModelOwner>
   >;
@@ -45,34 +46,7 @@ export function createConversationHeartRateTool(input: {
     id: 'local-typed-heart-rate',
     sourceKind: 'personal_record',
     execution: 'local_read_only',
-    description: `Look up one specific heart-rate category for an explicit user request, for at most ${typedHeartRateMaxDays} days. For inclusive local calendar dates use the start of the first date and the start of the day after the final date, with the correct offsets. Use a smaller period if the source cannot fit; never report a truncated mean. Ordinary average is a mean of eligible ordinary observations. Resting and walking average are distinct HealthKit estimates and not substitutes. Workout-associated heart rate is not supported by this tool. Never use for generic searches or infer an alternative category. The app confirms the exact proposed scope before reading.`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        category: {
-          type: 'string',
-          enum: conversationHeartRateCategories.filter(
-            category => category !== 'workout_heart_rate',
-          ),
-        },
-        fromInclusive: {
-          type: 'string',
-          description: 'Inclusive ISO instant, with offset.',
-        },
-        toExclusive: {
-          type: 'string',
-          description: 'Exclusive ISO instant, with offset.',
-        },
-      },
-      required: ['category', 'fromInclusive', 'toExclusive'],
-      additionalProperties: false,
-    },
-    parseInput(value) {
-      const parsed = parseConversationHeartRateRequest(value);
-      return parsed && parsed.category !== 'workout_heart_rate'
-        ? { ...parsed }
-        : undefined;
-    },
+    ...conversationHeartRateToolInput,
     async search(request) {
       const batch = (
         items: EvidenceBatch['items'],
@@ -119,15 +93,21 @@ export function createConversationHeartRateTool(input: {
           return false;
         }
       };
-      const proposed = parseConversationHeartRateRequest(request.input);
+      const { view, ...scopeInput } = request.input;
+      const proposed = parseConversationHeartRateRequest(scopeInput);
+      if (view !== undefined && view !== 'overview_heart_rate')
+        return empty('typed_heart_rate_scope_not_admitted');
       if (
         !proposed ||
         !current() ||
         request.resultLimit < 1 ||
-        !admitConversationHeartRateRequest(request, {
-          ...owner,
-          scope: proposed,
-        })
+        !admitConversationHeartRateRequest(
+          { ...request, input: scopeInput },
+          {
+            ...owner,
+            scope: proposed,
+          },
+        )
       )
         return empty('typed_heart_rate_scope_not_admitted');
       if (proposed.category === 'workout_heart_rate')
@@ -175,31 +155,62 @@ export function createConversationHeartRateTool(input: {
       }
       if (!(await confirmedCurrent()))
         return empty('typed_heart_rate_scope_not_admitted');
-      const report = await input.read(
-        scope.window,
-        [scope.topic],
-        request.signal,
-      );
-      if (report.limitations.includes('typed_heart_rate_scope_too_large'))
-        return empty(
-          'typed_heart_rate_scope_too_large_request_narrower_period',
+      const overview = view === 'overview_heart_rate';
+      const gap = overview
+        ? 'overview_heart_rate_unavailable'
+        : 'typed_heart_rate_proof_unavailable';
+      let register: (
+        registry: LocalEvidenceReferenceRegistry,
+      ) => EvidenceBatch['items'][number];
+      if (overview) {
+        if (
+          proposed.category !== 'ordinary_average' ||
+          !input.readOverviewHeartRate
+        )
+          return empty(gap);
+        const prepared = await input.readOverviewHeartRate(
+          request.signal,
+          current,
         );
-      if (
-        !report.typedHeartRate ||
-        report.typedHeartRate.category !== category ||
-        !(await confirmedCurrent())
-      )
-        return empty('typed_heart_rate_proof_unavailable');
+        if (
+          !prepared ||
+          localQueryTimestampKey(prepared.interval.fromInclusive) <
+            localQueryTimestampKey(proposed.fromInclusive) ||
+          localQueryTimestampKey(prepared.interval.toExclusive) >
+            localQueryTimestampKey(proposed.toExclusive)
+        )
+          return empty(gap);
+        register = registry =>
+          registerOverviewHeartRateEvidence(registry, prepared);
+      } else {
+        const report = await input.read(
+          scope.window,
+          [scope.topic],
+          request.signal,
+        );
+        if (report.limitations.includes('typed_heart_rate_scope_too_large'))
+          return empty(
+            'typed_heart_rate_scope_too_large_request_narrower_period',
+          );
+        if (
+          report.typedHeartRate?.category !== category ||
+          !(await confirmedCurrent())
+        )
+          return empty(gap);
+        register = registry =>
+          registerHealthContextEvidence({
+            read: input.read,
+            scope,
+            report,
+            registry,
+          });
+      }
       const staged = new LocalEvidenceReferenceRegistry();
-      const candidate = { read: input.read, scope, report };
-      const proof = registerHealthContextEvidence({
-        ...candidate,
-        registry: staged,
-      });
+      const proof = register(staged);
       // Protect the tool's local result as well as the later provider dispatch.
       // The final recipient/protection checks can suspend after SQL reproof.
       const witness = input.acquireSourceEpoch();
-      if (!witness) return empty('typed_heart_rate_proof_unavailable');
+      if (!witness) return empty(gap);
       try {
         if (
           !(await staged.revalidateEvidence([proof], request.signal)) ||
@@ -209,12 +220,9 @@ export function createConversationHeartRateTool(input: {
           !witness.current() ||
           input.dispatch.active()
         )
-          return empty('typed_heart_rate_proof_unavailable');
+          return empty(gap);
         // Denied or stale proofs never enter the shared citation registry.
-        const evidence = registerHealthContextEvidence({
-          ...candidate,
-          registry: input.registry,
-        });
+        const evidence = register(input.registry);
         input.dispatch.bind(evidence, current, confirmedCurrent, {
           acquire: input.acquireSourceEpoch,
           reprove: signal =>

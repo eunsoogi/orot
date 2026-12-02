@@ -22,7 +22,7 @@ export async function readOverviewStepDependents(
   days: readonly HealthContextDay[],
   selected: HealthQuantitySeries,
   signal: AbortSignal,
-  metric: OverviewComparisonMetric,
+  metric: OverviewComparisonMetric | 'heartRate',
 ) {
   const expected = selected.days.reduce((n, day) => n + day.samples, 0);
   if (signal.aborted || expected < 1 || expected > limit || days.length === 0)
@@ -31,19 +31,23 @@ export async function readOverviewStepDependents(
   const { rows } = await tx.execute(
     `SELECT r.id, r.payload_json FROM health_observations r
       WHERE ${at} >= ? AND ${at} < ?
-        AND lower(json_extract(r.payload_json, '$.concept')) IN (${metric === 'steps' ? "'step_count'" : "'body_mass', 'weight'"})
+        AND lower(json_extract(r.payload_json, '$.concept')) IN (${metric === 'steps' ? "'step_count'" : metric === 'heartRate' ? "'heart_rate'" : "'body_mass', 'weight'"})
         AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
         AND json_type(r.payload_json, '$.value.amount') IN ('integer','real')
         AND json_extract(r.payload_json, '$.value.unit') = ?
-        ${metric === 'bodyMass' ? defaultQuantityObservationEvidence() : ''}
+        ${metric !== 'steps' ? defaultQuantityObservationEvidence() : ''}
         AND (${quantitySensorSourceSql}) = ?
         AND ${currentEvidenceCondition('health_observation')}
       ORDER BY r.id ASC LIMIT ?`,
     [
       localQueryTimestampKey(days[0]!.fromInclusive),
       localQueryTimestampKey(days.at(-1)!.toExclusive),
-      metric === 'steps' ? 'count' : 'kg',
+      metric === 'steps'
+        ? 'count'
+        : metric === 'heartRate'
+          ? 'count/min'
+          : 'kg',
       selected.source,
       expected + 1,
     ],

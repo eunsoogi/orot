@@ -1,6 +1,7 @@
 import { stableEvidenceReference } from './stableEvidenceReference';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { overviewHeartRateLocator } from './overviewHeartRateEvidence';
 
 /** A previous grant can restore its local source UI, not grant a new outbound context. */
 export function hasTypedHeartRateSource(
@@ -9,6 +10,7 @@ export function hasTypedHeartRateSource(
 ) {
   return references.some(reference => {
     const locator = (registry?.resolve(reference) ?? reference).locator;
+    if (overviewHeartRateLocator(locator)) return true;
     return Boolean(
       locator &&
       typeof locator === 'object' &&

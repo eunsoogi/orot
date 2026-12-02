@@ -17,5 +17,6 @@ export function createCurrentProtectedOverviewSources(database: SqlDatabase) {
     readIsolatedOverview.readBodyMass,
     readIsolatedOverview.readSleepEpisode,
     readIsolatedOverview.readWorkoutDuration,
+    readIsolatedOverview.readHeartRate,
   );
 }

@@ -18,6 +18,10 @@ export type RestoreOverviewStepChangeSource = (
 ) => Promise<Prepared | undefined>;
 
 export interface OverviewMetricLocalData {
+  readonly readOverviewHeartRateSource?: ReturnType<
+    typeof createProtectedOverviewStepSource
+  >['readOverviewHeartRateSource'];
+  readonly restoreOverviewHeartRateSource?: import('./overviewHeartRateEvidence').RestoreOverviewHeartRateSource;
   readonly readOverviewWorkoutDurationSource?: ReturnType<
     typeof createProtectedOverviewStepSource
   >['readOverviewWorkoutDurationSource'];
