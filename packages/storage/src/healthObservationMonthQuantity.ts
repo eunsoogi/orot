@@ -21,6 +21,7 @@ export interface HealthObservationQuantityBucket {
   readonly max: number;
   readonly mean: number;
   readonly sum: number;
+  readonly partial?: true;
 }
 
 export const maxHealthObservationMonthBuckets = 1024;
