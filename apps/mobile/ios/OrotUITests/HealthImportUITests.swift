@@ -131,11 +131,14 @@ final class HealthImportUITests: OrotFailFastTestCase {
             tap(app, "health-data-feature-\(feature)")
         }
         tap(app, "health-data-save")
-        let saved = node(app, "health-data-status")
+        let status = node(app, "health-data-status")
+        // After selection loads, the status stays empty until the save reports its outcome.
+        var message = ""
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            saved.exists && UITestConditions.text(saved).contains("자동 동기화 설정을 저장했어요.")
+            message = status.exists ? UITestConditions.text(status) : ""
+            return !message.isEmpty
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [completed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [completed]) == .completed ? message : nil, "자동 동기화 설정을 저장했어요.")
     }
 
     @MainActor
