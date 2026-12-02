@@ -1,7 +1,6 @@
 import type { ArtifactMetadata } from '../../healthEvidence/artifactDiscovery';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type { DailyReportIdentity } from '@orot/domain';
 import { retainedResearchMetadata } from './retainedResearchSearch';
 
 /** Interactive requests retain complete interpretations; legacy previews may remain compact. */
@@ -11,13 +10,9 @@ export function artifactExcerpt(
   sourceStatus: 'current' | 'changed' | 'unknown',
   sources: readonly EvidenceReference[] = [],
   complete = false,
-  reportDay?: Pick<DailyReportIdentity, 'localDate' | 'timeZone'>,
+  reportDate?: string,
 ) {
-  // A day-scoped view can preserve the displayed date even in a metadata-only excerpt.
-  const date = reportDay && {
-    reportDate: reportDay.localDate,
-    timeZone: reportDay.timeZone,
-  };
+  // Keep the displayed date in either tier; the protected lookup owns the full identity.
   const truncated =
     !complete &&
     analysis.hypotheses.some(
@@ -50,7 +45,7 @@ export function artifactExcerpt(
   return {
     full: JSON.stringify({
       kind: metadata.type,
-      ...date,
+      reportDate,
       createdAt: metadata.createdAt,
       provider: metadata.providerId,
       model: metadata.modelId,
@@ -63,7 +58,7 @@ export function artifactExcerpt(
     }),
     compact: JSON.stringify({
       kind: metadata.type,
-      ...date,
+      reportDate,
       createdAt: metadata.createdAt.slice(0, 50),
       provider: metadata.providerId?.slice(0, 64),
       model: metadata.modelId?.slice(0, 64),
