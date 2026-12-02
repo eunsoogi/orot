@@ -34,7 +34,6 @@ const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...parts: string[]): string };
 
 jest.mock('../../ragConversation/conversationExecutionNative');
-
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
@@ -200,11 +199,12 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         sourceId: before.runId,
         locator: { type: 'daily_report', view: 'overview_daily_report' },
       });
-      expect(item.content).toContain(before.report.observations[0]!.text);
+      expect(screen.getByText(/심박수: 72 회/)).toBeOnTheScreen();
       expect(item.content).not.toContain(reportObservation.id);
-      expect(JSON.parse(item.content).sections[0].supportingSources).toEqual(
-        [],
-      );
+      expect(JSON.parse(item.content).sections[0]).toMatchObject({
+        summary: expect.stringContaining('심박수: 72 회/분'),
+        supportingSources: [],
+      });
       expect(f.generate).toHaveBeenCalledTimes(modelCalls);
       const captured = await captureConversationSources(
         items,
