@@ -19,6 +19,11 @@ final class LiveVoiceStatusSpeechUITests: OrotFailFastTestCase {
         let voiceOver = VoiceOverTestSession()
         voiceOver.registerRestoration(in: self)
         try voiceOver.prepareForStandardInteraction()
+        if !expanded {
+            // SpringBoard owns this Korean label. A missing system utterance must stop the app journey.
+            guard try verifySystemSpeech() else { return }
+            try voiceOver.prepareForStandardInteraction()
+        }
         let app = XCUIApplication()
         let previousOrientation = XCUIDevice.shared.orientation
         XCUIDevice.shared.orientation = .landscapeRight
@@ -63,5 +68,29 @@ final class LiveVoiceStatusSpeechUITests: OrotFailFastTestCase {
         try assertVoiceOverSpeechOutput(service.moveForward(), expected: status.label, phase: "live-status", testCase: self)
         try assertVoiceOverSpeechOutput(service.moveForward(), expected: mute.label, phase: "live-mute", testCase: self)
         try assertVoiceOverSpeechOutput(service.moveForward(), expected: end.label, phase: "live-end", testCase: self)
+    }
+
+    @available(iOS 27.0, *)
+    private func verifySystemSpeech() throws -> Bool {
+        try XCTContext.runActivity(named: "Read the Korean Settings icon on the Home Screen") { _ in
+            XCUIDevice.shared.press(.home)
+            let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let icon = home.icons["설정"]
+            let service = XCUIDevice.shared.voiceOverService
+            try service.enable()
+            guard service.isEnabled, icon.waitForAppearance(), icon.isHittable, icon.label == "설정" else {
+                XCTFail("The Korean Settings icon must be available on the VoiceOver-enabled Home Screen")
+                return false
+            }
+            // A single touch explores the icon. Settings must stay closed while the system supplies its speech.
+            icon.tap()
+            guard XCUIApplication(bundleIdentifier: "com.apple.Preferences").state != .runningForeground else {
+                XCTFail("Touching the Settings icon activated the app instead of exploring the Home Screen")
+                return false
+            }
+            let output = try service.currentSpeech()
+            assertVoiceOverSpeechOutput(output, expected: "설정", phase: "system-settings", testCase: self)
+            return output.utterance.contains("설정")
+        }
     }
 }
