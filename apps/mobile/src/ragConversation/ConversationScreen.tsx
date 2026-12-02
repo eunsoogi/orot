@@ -126,6 +126,9 @@ export function ConversationScreen({
         onLayout={event => setContentHeight(event.nativeEvent.layout.height)}
       >
         <Workspace
+          {...(overviewContent
+            ? { dismissOverviewPlainFinal: store.dismissOverviewPlainFinal }
+            : {})}
           localDraftOwner={localDraftOwner}
           session={session}
           sourceActions={sourceActions}
