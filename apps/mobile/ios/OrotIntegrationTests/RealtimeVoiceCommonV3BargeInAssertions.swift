@@ -1,8 +1,103 @@
+import Foundation
 @testable import Orot
 import XCTest
 
 #if OROT_TESTS && targetEnvironment(simulator)
     extension RealtimeVoiceLifecycleTests {
+        @MainActor
+        func assertCommonV3MuteCancelsUnsentReadAndOnlyResumedTurnReachesWire() async throws {
+            let task = CommonV3HeldSocketTask()
+            let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { task }))
+            let call = RealtimeVoiceCall(audio: Audio(), socket: socket,
+                                         ownership: AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in }),
+                                         permission: { $0(true) }, foreground: { true }, emit: { _, _ in })
+            let id = "fixture-call"
+            let pins = LiveCommonV3SourcePins()
+            let selected = LiveConversationToolsSettingsWitness(backendModel: "gpt-6-luna", credentialEpoch: "fixture",
+                                                                generation: "generation", grantID: "generation-model", voiceGeneration: "voice")
+            let transport = try XCTUnwrap(LiveCanonicalContextV3Transport(
+                call: id, requested: LiveCanonicalContextV3Transport.registration(selected), witness: { selected },
+                startupCurrent: { $0 == id }, owns: { [weak call] in call?.ownsManagedV3($0) == true },
+                ownsRequest: { [weak call] in call?.managedResponses?.ownsCompleted($0) == true }, sourceTicketCurrent: pins.matches,
+            ))
+            let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
+            var requested: [String] = [], cancelled: [String] = []
+            let admission = transport.bridge(pins: pins) { event, body in
+                if event == "VoiceRealtimeCommonToolBatch", let challenge = (body["calls"] as? [[String: String]])?.first?["challengeId"] {
+                    requested.append(challenge)
+                } else if event == "VoiceRealtimeCommonToolCancelled", let challenge = body["challengeId"] as? String {
+                    cancelled.append(challenge)
+                }
+            }
+            defer { try? call.stop(id) }
+            call.open(id, model: "gpt-live-1.1", key: "synthetic", language: "auto", managedAdmission: admission) { _ in }
+            await task.drainMain()
+            XCTAssertEqual(task.frames, ["session.start"])
+            try task.receiveMicReceipt()
+            await task.drainMain()
+            task.push(started())
+            await task.drainMain()
+            let owner = try LiveResponsesAdmission.Owner(callID: id, sessionID: XCTUnwrap(call.liveSessionID),
+                                                         epoch: XCTUnwrap(call.liveSocketEpoch))
+            XCTAssertNotNil(transport.acknowledge(owner))
+
+            let original = commonV3DelegationEvents("first", offset: 5)
+            original.forEach(call.receive)
+            XCTAssertEqual(requested.count, 1)
+            let old = try XCTUnwrap(requested.first)
+            try call.pause("unowned-call")
+            XCTAssertTrue(call.ready)
+            try call.pause(id)
+            XCTAssertEqual(cancelled, [old])
+            XCTAssertFalse(pins.claim(id, old, output))
+            XCTAssertEqual(call.id, id)
+            XCTAssertEqual(task.frames, ["session.start", "session.input_audio.mute"])
+
+            original.forEach(call.receive)
+            XCTAssertEqual(requested, [old])
+            try task.receiveMicReceipt()
+            await task.drainMain()
+            let resumed = expectation(description: "same call resumes after the exact unmute acknowledgement")
+            call.resume(id) { result in
+                if case .failure = result {
+                    XCTFail("Could not resume the same call")
+                }
+                resumed.fulfill()
+            }
+            await task.drainMain()
+            XCTAssertEqual(task.frames.last, "session.input_audio.unmute")
+            try task.receiveMicReceipt()
+            await task.drainMain()
+            call.receive(["type": "session.input_audio.unmuted", "client_event_id": "foreign"])
+            commonV3DelegationEvents("early", offset: 6).forEach(call.receive)
+            XCTAssertFalse(call.ready)
+            XCTAssertEqual(requested, [old])
+
+            try task.push(["type": "session.input_audio.unmuted", "client_event_id": XCTUnwrap(call.liveUnmuteID)])
+            await fulfillment(of: [resumed], timeout: 1)
+            XCTAssertTrue(call.ownsManagedV3(owner))
+            XCTAssertFalse(call.ownsManagedV3(.init(callID: id, sessionID: "replacement", epoch: owner.epoch)))
+            original.forEach(call.receive)
+            transport.settleBridge(callId: id, challenge: old, exact: output) { XCTAssertFalse($0) }
+            commonV3DelegationEvents("next", offset: 10).forEach(call.receive)
+            XCTAssertEqual(requested.count, 2)
+            let next = try XCTUnwrap(requested.last)
+            XCTAssertNotEqual(next, old)
+            XCTAssertTrue(pins.claim(id, next, output))
+            let settled = expectation(description: "only the new result and continuation receive exact wire receipts")
+            transport.settleBridge(callId: id, challenge: next, exact: output) { XCTAssertTrue($0); settled.fulfill() }
+            await task.drainMain()
+            try task.receiveMicReceipt()
+            await task.drainMain()
+            try task.receiveMicReceipt()
+            await fulfillment(of: [settled], timeout: 1)
+            XCTAssertEqual(task.frames, ["session.start", "session.input_audio.mute", "session.input_audio.unmute",
+                                         "function-next", "response.create"])
+            try call.stop(id)
+            XCTAssertFalse(call.ownsManagedV3(owner))
+            XCTAssertFalse(pins.claim(id, next, output))
+        }
+
         @MainActor
         func assertCommonV3BargeInSupersedesUnsentStockReadWithoutClosingCall() async throws {
             let f = try CommonV3RepeatFixture()
@@ -32,5 +127,22 @@ import XCTest
             await fulfillment(of: [settled], timeout: 1)
             XCTAssertTrue(f.task.canReceive)
         }
+    }
+
+    /// Produce exact native delegation and response envelopes for the networkless V3 fixtures.
+    func commonV3DelegationEvents(_ label: String, offset: Int, function: String? = nil) -> [[String: Any]] {
+        let delegation = "delegation-" + label, response = "response-" + label
+        let item: [String: Any] = ["type": "function_call", "call_id": function ?? "function-" + label,
+                                   "name": "local-health-context", "arguments": "{}"]
+        func wrap(_ id: String, _ event: [String: Any]) -> [String: Any] {
+            ["type": "response.event", "event_id": label + id, "delegation_id": delegation, "event": event]
+        }
+        return [
+            ["type": "session.delegation.created", "event_id": label + "-delegation", "offset_ms": offset,
+             "delegation": ["type": "delegation", "id": delegation, "target": "responses", "response_id": response]],
+            wrap("-created", ["type": "response.created", "response": ["id": response]]),
+            wrap("-done", ["type": "response.output_item.done", "item": item]),
+            wrap("-completed", ["type": "response.completed", "response": ["id": response, "status": "completed"]]),
+        ]
     }
 #endif

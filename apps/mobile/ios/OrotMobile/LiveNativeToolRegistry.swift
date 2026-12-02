@@ -29,6 +29,31 @@ struct LiveNativeToolRegistry {
         return eligible.contains(name)
     }
 
+    /// Retain the same receipt for replays of the exact scoped tool item.
+    func receipt(for envelope: [String: Any], owner: LiveResponsesAdmission.Owner,
+                 delegation: (id: String, response: String)?) -> ManagedToolEventReceipt
+    {
+        let event = envelope["event"] as? [String: Any]
+        let item = event?["item"] as? [String: Any]
+        let kind = item?["type"] as? String
+        guard envelope["type"] as? String == "response.event",
+              let id = envelope["delegation_id"] as? String, id == delegation?.id,
+              event?["type"] as? String == "response.output_item.done",
+              kind != "message", kind != "reasoning", let item, let delegation
+        else { return .other }
+        return .identity(request(item, owner: owner, delegationID: id, responseID: delegation.response))
+    }
+
+    func request(_ item: [String: Any], owner: LiveResponsesAdmission.Owner,
+                 delegationID: String, responseID: String) -> LiveResponsesAdmission.Request?
+    {
+        guard item["type"] as? String == "function_call", let name = item["name"] as? String,
+              allows(name), let functionID = item["call_id"] as? String,
+              RealtimeVoiceToolLease.validID(functionID), let arguments = item["arguments"] as? String
+        else { return nil }
+        return .canonicalHealth(owner, delegationID, responseID, functionID, arguments)
+    }
+
     /// Bind the advertised JSON to exactly the same typed allowlist used by
     /// the parser. The existing managed serializer still owns grant and schema.
     func configuration(for admission: LiveResponsesAdmission) -> [String: Any]? {

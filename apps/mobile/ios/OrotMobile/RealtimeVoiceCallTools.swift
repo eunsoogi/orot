@@ -14,6 +14,8 @@ final class LiveResponsesToolBridge {
     private var pending: [Request] = []
     private var received: [String: ManagedToolEventReceipt] = [:]
     private var skippedResponses = Set<String>()
+    private var mutedDelegationID: String?
+    var isSuspendedForMute = false
     private var created = false, spent = false
     private var progress = 0
     private var cycle: UUID?
@@ -27,7 +29,7 @@ final class LiveResponsesToolBridge {
     }
 
     func ownsCompleted(_ request: Request) -> Bool {
-        !retired && spent && owner == request.owner && delegation?.id == request.delegationID &&
+        !retired && !isSuspendedForMute && spent && owner == request.owner && delegation?.id == request.delegationID &&
             delegation?.response == request.responseID && pending.contains(request)
     }
 
@@ -42,14 +44,31 @@ final class LiveResponsesToolBridge {
         discard()
     }
 
+    /// Keep the admitted V3 session only for a clean round or an exactly unsent challenge.
+    func suspendForMute() -> Bool {
+        guard !isSuspendedForMute else { return true }
+        guard !retired, let serial = admission.serialV3, admission.backendAllowed() else { return false }
+        if let delegation {
+            guard serial.allowsFreshSpeech(emptyTerminal) ||
+                pending.first.map({ admission.supersedeUnsentRound?($0) == true }) == true else { return false }
+            mutedDelegationID = delegation.id
+            self.delegation = nil; incomingContinuation = nil; cancel = nil
+            resetRound()
+            emptyTerminal = true
+        }
+        isSuspendedForMute = true
+        return true
+    }
+
     func receive(_ envelope: [String: Any], owner: Owner, current: @escaping () -> Bool,
                  send: @escaping ([[String: Any]], @escaping () -> Bool, LiveNativeResultDispatchAuthority.Ticket?) -> Void)
     {
+        guard !isSuspendedForMute else { return }
         guard !retired, current(), admission.backendAllowed() else { retire(); return }
         guard self.owner == nil || self.owner == owner else { retire(); return }
         self.owner = owner
         if envelope["type"] as? String == "response.event", let old = envelope["delegation_id"] as? String,
-           admission.serialV3?.stale(old) == true
+           old == mutedDelegationID || admission.serialV3?.stale(old) == true
         {
             return
         }
@@ -57,18 +76,7 @@ final class LiveResponsesToolBridge {
             return
         }
         guard let id = envelope["event_id"] as? String, RealtimeVoiceToolLease.validID(id) else { return }
-        let event = envelope["event"] as? [String: Any]
-        let repeatedItem = event?["item"] as? [String: Any]
-        let itemKind = repeatedItem?["type"] as? String
-        let scopedToolItem = envelope["type"] as? String == "response.event"
-            && (envelope["delegation_id"] as? String).map { $0 == delegation?.id } == true
-            && event?["type"] as? String == "response.output_item.done"
-            && itemKind != "message" && itemKind != "reasoning"
-        let observed: ManagedToolEventReceipt = if scopedToolItem, let item = repeatedItem, let delegation {
-            .identity(toolRequest(item, owner: owner, delegationID: delegation.id, responseID: delegation.response))
-        } else {
-            .other
-        }
+        let observed = registry.receipt(for: envelope, owner: owner, delegation: delegation.map { ($0.id, $0.response) })
         if let prior = received[id] {
             guard prior.matches(observed) else { retire(); return }
             return
@@ -147,7 +155,7 @@ final class LiveResponsesToolBridge {
             if item["type"] as? String == "message" || item["type"] as? String == "reasoning" {
                 return
             }
-            guard let request = toolRequest(item, owner: owner, delegationID: delegation.id, responseID: delegation.response)
+            guard let request = registry.request(item, owner: owner, delegationID: delegation.id, responseID: delegation.response)
             else { retire(); return }
             let functionID = request.functionID
             if let previous = pending.first(where: { $0.functionID == functionID }) {
@@ -193,14 +201,6 @@ final class LiveResponsesToolBridge {
         pending.removeAll()
         issuedContinuation = nil; cycle = UUID()
         created = false; spent = false; approvalSettled = false; emptyTerminal = false; progress = 0
-    }
-
-    private func toolRequest(_ item: [String: Any], owner: Owner, delegationID: String, responseID: String) -> Request? {
-        guard item["type"] as? String == "function_call", let name = item["name"] as? String,
-              registry.allows(name), let functionID = item["call_id"] as? String,
-              RealtimeVoiceToolLease.validID(functionID), let arguments = item["arguments"] as? String
-        else { return nil }
-        return Request.canonicalHealth(owner, delegationID, responseID, functionID, arguments)
     }
 
     private func runBatch(_ results: [(Request, String)], current: @escaping () -> Bool,
