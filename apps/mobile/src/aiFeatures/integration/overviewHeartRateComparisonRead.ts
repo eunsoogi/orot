@@ -1,6 +1,6 @@
+import { Platform } from 'react-native';
 import { localQueryTimestampKey } from '@orot/storage';
-import { bindLocalEncounterProtection } from '../../encounterReview/localEncounterProtection';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { overviewMetricWindow } from '../../routes/overview/overviewMetricWindow';
 import type { ConversationHeartRateRequest } from './conversationHeartRateRequest';
 import type { AiFeatureLocalData } from './localData';
@@ -30,12 +30,13 @@ export async function admitOverviewHeartRateComparison(
       localQueryTimestampKey(nextDay.toISOString())
   )
     return;
-  const native = bindLocalEncounterProtection(conversationExecutionNative());
-  if (!native) return;
+  if (Platform.OS !== 'ios') return;
+  const confirmProtection = bindLocalProtectedDataGeneration();
+  if (!confirmProtection) return;
   const live = () =>
     current() && overviewMetricWindow(asOf).timeZone === chart.timeZone;
   const confirm = async () =>
-    live() && (await native.protectedDataAvailable()) === true && live();
+    live() && (await confirmProtection()) === true && live();
   if (!(await confirm())) return;
   return {
     confirm,
