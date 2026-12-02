@@ -215,6 +215,11 @@ extension DailyReminderDeliveryUITests {
         defer { UITestConditions.terminateStandaloneApp(app) }
         let status = UITestConditions.element(app, "notification-permission-status")
         XCTAssertTrue(UITestConditions.exists(status), app.debugDescription)
+        // Wait for the real asynchronous authorization query, not merely the status view.
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            ["notDetermined", "authorized", "denied", "unavailable", "error"].contains(UITestConditions.text(status))
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [loaded]), .completed, app.debugDescription)
         XCTAssertEqual(UITestConditions.text(status), "notDetermined")
         let request = app.buttons["notification-permission-request"]
         XCTAssertTrue(request.exists && request.isEnabled && request.isHittable, app.debugDescription)

@@ -98,6 +98,10 @@ test('permission preparation is isolated and never schedules an OS request', () 
   );
   assert.match(
     ui,
+    /testPrepareNotificationPermissionWithoutScheduling[\s\S]*\["notDetermined", "authorized", "denied", "unavailable", "error"\]\.contains\(UITestConditions\.text\(status\)\)[\s\S]*XCTAssertEqual\(UITestConditions\.text\(status\), "notDetermined"\)/u,
+  );
+  assert.match(
+    ui,
     /testPrepareNotificationPermissionWithoutScheduling[\s\S]*notDetermined[\s\S]*springboard\.alerts[\s\S]*allow\.tap\(\)[\s\S]*authorized/u,
   );
 });
