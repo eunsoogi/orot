@@ -58,6 +58,20 @@ export function conversationHistoryScrollEvents({
   | 'onScroll'
   | 'onScrollToTop'
 > {
+  const finishReadingGesture: NonNullable<
+    ScrollViewProps['onScrollEndDrag']
+  > = event => {
+    // A source dismissal can queue a scroll event for older geometry.
+    // Save the final native gesture sample while it still owns the reader position.
+    if (
+      userScrolling.current &&
+      event?.nativeEvent &&
+      canApplyConversationScrollGeometry()
+    )
+      jumpControl.onScroll(event, true);
+    userScrolling.current = false;
+    reading.save();
+  };
   return {
     onLayout: ({ nativeEvent }) => {
       if (!canApplyConversationScrollGeometry()) return;
@@ -81,17 +95,11 @@ export function conversationHistoryScrollEvents({
       userScrolling.current = true;
       expectedOffset.current = null;
     },
-    onScrollEndDrag: () => {
-      userScrolling.current = false;
-      reading.save();
-    },
+    onScrollEndDrag: finishReadingGesture,
     onMomentumScrollBegin: () => {
       userScrolling.current = true;
     },
-    onMomentumScrollEnd: () => {
-      userScrolling.current = false;
-      reading.save();
-    },
+    onMomentumScrollEnd: finishReadingGesture,
     onScroll: event => {
       if (!canApplyConversationScrollGeometry()) return;
       jumpControl.onScroll(event);

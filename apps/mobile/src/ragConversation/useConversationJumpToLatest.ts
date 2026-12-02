@@ -100,9 +100,10 @@ export function useConversationJumpToLatest(input: {
     expectedOffset.current = y;
     historyView.current?.scrollTo({ y, animated: false });
   }, [reduceMotion, followsBottom, expectedOffset, historyView]);
-  const onScroll = ({
-    nativeEvent,
-  }: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const onScroll = (
+    { nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>,
+    readerSettled = false,
+  ) => {
     const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
     const previous = scrollGeometry.current;
     const changed =
@@ -148,7 +149,12 @@ export function useConversationJumpToLatest(input: {
       refresh(scrollGeometry.current);
       return;
     }
-    if (previous && Math.abs(contentOffset.y - previous.offset) < 1) return;
+    if (
+      !readerSettled &&
+      previous &&
+      Math.abs(contentOffset.y - previous.offset) < 1
+    )
+      return;
     // Geometry changes and our own offset corrections do not imply reader intent.
     if (changed && !userScrolling.current) {
       expectedOffset.current = null;
