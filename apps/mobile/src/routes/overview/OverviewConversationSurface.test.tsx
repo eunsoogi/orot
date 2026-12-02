@@ -1,62 +1,11 @@
+import './OverviewConversationSurface.testHarness';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import {
-  Dimensions,
-  Platform,
-  UIManager,
-  View as MockView,
-} from 'react-native';
+import { Platform, UIManager, View as MockView } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 import { appColors } from '../../layout/appColors';
 import { OverviewConversationSurface } from './OverviewConversationSurface';
-jest.mock('../../assistantAppearance/FloatingAssistantSurface', () => ({
-  FloatingAssistantSurface: ({
-    children,
-    reply,
-    onReplyViewport,
-  }: {
-    children: React.ReactNode;
-    reply?: React.ReactNode;
-    onReplyViewport?: (height: number) => void;
-  }) => (
-    <MockView
-      testID="profile-frame"
-      onLayout={event => onReplyViewport?.(event.nativeEvent.layout.height)}
-    >
-      {children}
-      {reply}
-    </MockView>
-  ),
-}));
-jest.mock('../../assistantAppearance/FloatingIdentityInset', () => ({
-  useFloatingIdentityInset: () => 66,
-}));
-jest.mock('../../ragConversation/FloatingComposerSurface', () => ({
-  useFloatingComposerInset: () => 104,
-  FloatingComposerSurface: ({
-    children,
-    composer,
-  }: {
-    children: React.ReactNode;
-    composer: React.ReactNode;
-  }) => (
-    <MockView>
-      {children}
-      {composer}
-    </MockView>
-  ),
-}));
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: React.ReactNode }) => (
-    <MockView testID="overview-scroll">{children}</MockView>
-  ),
-}));
 
-jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
-  useAssistantAppearance: () => ({ ready: true }),
-}));
-
-const originalWindow = Dimensions.get('window');
 const originalPlatform = Platform.OS;
 const hasManager = jest.fn(() => true);
 const registryKey = 'hasViewManagerConfig';
@@ -65,7 +14,6 @@ const originalRegistry = Object.getOwnPropertyDescriptor(
   registryKey,
 );
 beforeEach(() => {
-  Dimensions.set({ window: { ...originalWindow, fontScale: 1 } });
   Platform.OS = 'ios';
   Object.defineProperty(UIManager, registryKey, {
     configurable: true,
@@ -73,7 +21,6 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  Dimensions.set({ window: originalWindow });
   Platform.OS = originalPlatform;
   if (originalRegistry)
     Object.defineProperty(UIManager, registryKey, originalRegistry);
