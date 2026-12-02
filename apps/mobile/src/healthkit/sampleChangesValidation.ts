@@ -13,6 +13,15 @@ import {
 
 const MAX_CURSOR_LENGTH = 1_000_000;
 
+/** Only the native workout query can reject an already-validated opaque anchor. */
+export class NativeWorkoutAnchorRejectedError extends Error {
+  readonly code = 'INVALID_CURSOR';
+
+  constructor() {
+    super('Health record cursor is invalid.');
+  }
+}
+
 export function validateSampleChangesQuery(
   query: HealthKitSampleChangesQuery,
 ): void {

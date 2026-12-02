@@ -4,7 +4,7 @@ import { verifyIosSimulatorOwnerContract } from './ios-test-cohorts.mjs';
 const bundleIdentifier = 'com.orot.mobile';
 
 /** Query the exact bundle directly; state changes and cleanup receipts retain fresh live ownership checks. */
-function hasInstalledApp(simctl) {
+export function hasInstalledApp(simctl) {
   try {
     const container = simctl('get_app_container', bundleIdentifier, 'app').trim();
     if (!container) throw new Error('Owned app container query returned no path');

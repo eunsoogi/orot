@@ -82,7 +82,9 @@ export function OverviewMetrics({
       ? undefined
       : data.state === 'failed' || data.state === 'stale'
         ? 'unavailable'
-        : data.quantityTruncated || Object.keys(data.metrics).length > 0
+        : data.quantityTruncated ||
+            data.stepsStatus === 'pending' ||
+            Object.keys(data.metrics).length > 0
           ? 'ready'
           : 'verified-empty',
   );
@@ -104,20 +106,29 @@ export function OverviewMetrics({
     metric: Exclude<OverviewMetricChoice, 'workoutHeartRate'>,
     width: number | '100%',
   ) => {
+    const steps = metric === 'steps' ? data.stepsStatus : undefined;
+    const metricStatus =
+      steps === 'pending'
+        ? 'loading'
+        : steps === 'unavailable'
+          ? 'error'
+          : placeholderStatus;
     return data.metrics[metric] ? (
       <OverviewMetricCard
         metric={data.metrics[metric]!}
         width={width}
         chartStatus={chartStatus}
+        partialStepSource={steps === 'partial-source'}
       />
     ) : (
       <OverviewMetricChartPlaceholder
         metric={metric}
-        status={placeholderStatus}
-        initialPending={data.state === 'loading'}
+        status={metricStatus}
+        initialPending={metricStatus === 'loading'}
         width={width}
         emptyMessage={
-          data.state === 'ready' || data.state === 'refreshing'
+          metricStatus === 'empty' &&
+          (data.state === 'ready' || data.state === 'refreshing')
             ? metric !== 'sleep' && data.quantityTruncated
               ? t('overview.metricTruncated')
               : t('overview.metricWindowEmpty')

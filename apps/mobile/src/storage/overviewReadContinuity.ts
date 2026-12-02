@@ -69,9 +69,14 @@ export function bindOverviewReadContinuity<T>(
   acquire?.().then(proof => {
     continuity = proof;
   });
+  // Hand the same publication its late receipt instead of losing a sample
+  // just because the first frame settled sooner. Pending never grants reuse.
+  const reprove = acquire
+    ? async () => (await continuity?.()) === true
+    : undefined;
   return {
     confirm,
     publish: (value: T) =>
-      continuity ? input.publish(value, continuity) : input.publish(value),
+      reprove ? input.publish(value, reprove) : input.publish(value),
   };
 }

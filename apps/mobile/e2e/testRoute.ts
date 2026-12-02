@@ -20,6 +20,7 @@ export const capabilityScenarios = [
   'conversation-visual',
   'conversation-saved-a2ui',
   'conversation-retention',
+  'conversation-saved-report-sheet',
   'conversation-background-retention',
   'conversation-lease-release',
   'conversation-failure-visual',

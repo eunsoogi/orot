@@ -16,12 +16,21 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         let historyAction = app.buttons["conversation-composer-history"]
         XCTAssertTrue(UITestConditions.exists(historyAction) && historyAction.isHittable)
         historyAction.tap()
-        NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
+        let routeID = "conversation-read-only-transcript"
+        let historyID = "rag-conversation-history"
+        NavigationUITestConditions.route(app, markers: [routeID])
 
-        let route = UITestConditions.element(app, "conversation-read-only-transcript")
-        let history = route.descendants(matching: .any).matching(identifier: "rag-conversation-history").firstMatch
-        XCTAssertTrue(UITestConditions.exists(history))
+        let route = UITestConditions.element(app, routeID)
+        // Resolve both native markers in the same window. The route's React view
+        // and its scroll view do not have to be parent and child in the AX tree.
+        let owner = try FormWindowOwnership.resolveStage(app, observed: nil, required: [routeID, historyID])
+        let history = owner.descendants(matching: .any).matching(identifier: historyID).element
+        let routeFrame = route.frame
+        let historyFrame = history.frame
+        XCTAssertTrue(FormScrollGeometry.valid(historyFrame) && routeFrame.insetBy(dx: -1, dy: -1).contains(historyFrame))
+        let inputs = app.descendants(matching: .any).matching(identifier: "rag-conversation-input")
         XCTAssertFalse(route.descendants(matching: .any).matching(identifier: "rag-conversation-input").firstMatch.exists)
+        XCTAssertFalse(inputs.allElementsBoundByIndex.contains(where: \.isHittable))
         let columnID = "conversation-a2ui-column"
         let layouts = history.descendants(matching: .any).matching(identifier: columnID)
         let layout = layouts.element

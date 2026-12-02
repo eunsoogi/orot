@@ -47,6 +47,11 @@ describe('iOS test entry routing', () => {
     ).toBe('conversation-retention');
     expect(
       selectTestRoute({
+        OROT_TEST_SCENARIO: 'conversation-saved-report-sheet',
+      }),
+    ).toBe('conversation-saved-report-sheet');
+    expect(
+      selectTestRoute({
         OROT_TEST_SCENARIO: 'conversation-background-retention',
       }),
     ).toBe('conversation-background-retention');
