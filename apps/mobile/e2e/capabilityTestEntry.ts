@@ -85,7 +85,11 @@ export function registerCapabilityTestEntry(
       require('./conversationRetentionProbeEntry');
       break;
     case 'conversation-background-retention':
-      require('./conversationBackgroundRetentionProbeEntry');
+      if (settings.OROT_TEST_VISIT_RETRY_LIFECYCLE === 'YES')
+        require('./conversationVisitRetryLifecycleProbeEntry').registerVisitRetryLifecycleProbe(
+          settings.OROT_TEST_VISIT_RETRY_RELEASE === '1',
+        );
+      else require('./conversationBackgroundRetentionProbeEntry');
       break;
     case 'conversation-lease-release':
       require('./conversationLeaseReleaseProbeEntry');
