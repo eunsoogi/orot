@@ -6,6 +6,7 @@ import { continuousConversationPolicy } from './continuousConversationPolicy';
 import { conversationRecoveryActions } from './conversationRecoveryActions';
 import { createConversationSessionRequests } from './conversationSessionRequests';
 import { conversationDispatch } from './conversationDispatch';
+import { conversationLiveDisplayActions } from './conversationLiveDisplayActions';
 import type * as S from './conversationSessionTypes';
 import { conversationRestorationForOptions } from './conversationSessionRestoreState';
 import { createConversationSessionAttachment } from './conversationSessionAttachment';
@@ -35,8 +36,8 @@ export function createConversationSessions(
   const listeners = createConversationListeners();
   let disposed = false;
   const epoch = { lifecycle: 0, selection: 0 };
-  const activePhotoId = () => !disposed && snapshot.activeId;
-  const photoSurface = conversationPhotoSurface(options, activePhotoId);
+  const activeSessionId = () => !disposed && snapshot.activeId;
+  const photoSurface = conversationPhotoSurface(options, activeSessionId);
   const apply = (next: S.ConversationSnapshot | null) => {
     if (!next) return;
     if (next.activeId !== snapshot.activeId) epoch.selection++;
@@ -160,9 +161,7 @@ export function createConversationSessions(
     loadOlderHistory: restoration.loadOlder,
     subscribe: listeners.subscribe,
     getSnapshot: () => snapshot,
-    ownsActiveSession: (id: number) => !disposed && snapshot.activeId === id,
-    setDraft: (id: number, draft: string) =>
-      update(id, conversationSessionErrorState.editDraft(find(id), draft)),
+    ...conversationLiveDisplayActions(activeSessionId, find, update),
     setEntryPrompt: (id: number, entryPrompt?: string) =>
       update(id, { entryPrompt }),
     prepareEntry: taskState.prepareEntry,

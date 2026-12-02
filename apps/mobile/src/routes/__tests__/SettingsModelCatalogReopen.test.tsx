@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { providerFailure } from '@orot/model-runtime';
+import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { settingsCatalogFixture } from '../testSupport/settingsCatalogFixture';
@@ -163,6 +163,38 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
   expect(calendarModelStore.save).not.toHaveBeenCalled();
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
   await reopened.unmount();
+});
+
+test('does not mount or cache a Conversation catalog returned for the retired credential', async () => {
+  const { files, listModels, route, replaceCredential, selectionStore } =
+    settingsCatalogFixture();
+  let release!: (value: unknown) => void;
+  // The account ID stays the same, while the credential that authorized the fetch changes.
+  listModels.mockImplementationOnce(
+    () => new Promise(resolve => (release = resolve)),
+  );
+  await render(route());
+  const refresh = () => screen.getByTestId('settings-provider-load-models');
+  await waitFor(() => expect(refresh()).toBeEnabled());
+  const pending = fireEvent.press(refresh());
+  await waitFor(() => expect(listModels).toHaveBeenCalledTimes(1));
+  await act(async () => replaceCredential());
+  await act(async () =>
+    release(
+      providerSuccess([
+        {
+          slug: 'retired-model',
+          displayName: 'Synthetic retired catalog result',
+        },
+      ]),
+    ),
+  );
+  await pending;
+  expect(screen.queryByText('Synthetic retired catalog result')).toBeNull();
+  expect(files.size).toBe(0);
+  await fireEvent.press(refresh());
+  expect(await screen.findByText('Synthetic saved model')).toBeVisible();
+  expect(selectionStore.save).not.toHaveBeenCalled();
 });
 
 test('starts without cached choices and does not restore an unsaved voice draft', async () => {

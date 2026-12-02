@@ -10,6 +10,13 @@ import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
 import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
+import { useNavigationContentFrame } from '../../navigation/navigationContentFrame';
+import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
+import { residualDockedKeyboardHeight } from '../../navigation/navigationGeometry';
+import {
+  NavigationOcclusionContext,
+  useNavigationOcclusion,
+} from '../../navigation/useNavigationContentInset';
 import {
   FloatingComposerSurface,
   useFloatingComposerInset,
@@ -25,14 +32,38 @@ export function OverviewConversationSurface({
   children,
   profileVisualLift,
   mayShowReply = false,
+  onDismissFinal,
 }: {
   readonly session: ConversationSession;
   readonly composer: ReactNode;
   readonly children: ReactNode;
   readonly profileVisualLift?: number;
   readonly mayShowReply?: boolean;
+  readonly onDismissFinal?: (messageId: number) => void;
 }) {
   const { fontScale } = useWindowDimensions();
+  const routeFrame = useNavigationContentFrame();
+  const geometry = useNavigationGeometry();
+  // The stock Overview composer needs the native guide when its JS host hasn't resized.
+  const keyboardClearance = composer
+    ? residualDockedKeyboardHeight(
+        routeFrame?.availableContentFrame,
+        geometry?.dockedKeyboardFrame,
+      )
+    : 0;
+  const occlusion = useNavigationOcclusion();
+  const homeEdge = occlusion.contentBottomSafeInset;
+  // The side-rail composer must not also reserve the old home edge once the
+  // local dock fallback has already moved it above that physical region.
+  const composerOcclusion =
+    keyboardClearance > 0 &&
+    occlusion.placement === 'right' &&
+    homeEdge !== undefined
+      ? {
+          ...occlusion,
+          contentBottomSafeInset: Math.max(0, homeEdge - keyboardClearance),
+        }
+      : occlusion;
   const [dockHeight, setDockHeight] = useState<number | null>(null);
   const [replyViewport, setReplyViewport] = useState<number | null>(null);
   const [measured, setMeasured] = useState<{
@@ -50,7 +81,16 @@ export function OverviewConversationSurface({
   // A shorter lane cannot host a usable scrolling control. Keep the full
   // message in the existing reading scroll until the viewport reopens.
   const inReadingFlow = bodyViewport !== undefined && bodyViewport < 44;
-  const replyKey = reply ? reply.type + ':' + reply.text : '';
+  const replyKey =
+    reply?.type === 'final'
+      ? `final:${session.id}:${reply.messageId}`
+      : reply
+        ? reply.type + ':' + reply.text
+        : '';
+  const dismiss =
+    reply?.type === 'final' && onDismissFinal
+      ? () => onDismissFinal(reply.messageId)
+      : undefined;
   const overflowing =
     bodyViewport !== undefined &&
     measured?.replyKey === replyKey &&
@@ -61,6 +101,7 @@ export function OverviewConversationSurface({
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
+      bottomViewportClearance={keyboardClearance}
       reply={
         floating ? (
           <OverviewFloatingProfileReply
@@ -69,6 +110,7 @@ export function OverviewConversationSurface({
             error={reply.type === 'error'}
             bodyViewport={bodyViewport}
             scrollable={overflowing}
+            onDismiss={dismiss}
             onContentHeight={height =>
               setMeasured(current =>
                 current?.replyKey === replyKey && current.height === height
@@ -81,14 +123,16 @@ export function OverviewConversationSurface({
       }
       replyBottomClearance={dockHeight}
       onReplyViewport={setReplyViewport}
-      interactiveReply={overflowing}
+      interactiveReply={overflowing || Boolean(dismiss)}
     >
       <FloatingComposerSurface
         docked={docked}
         onDockLayout={setDockHeight}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
-            {composer}
+            <NavigationOcclusionContext.Provider value={composerOcclusion}>
+              {composer}
+            </NavigationOcclusionContext.Provider>
           </OverviewComposerOmitsFooter.Provider>
         }
       >
@@ -104,6 +148,7 @@ export function OverviewConversationSurface({
             <OverviewFloatingProfileReply
               text={reply.text}
               error={reply.type === 'error'}
+              onDismiss={dismiss}
             />
           ) : null}
           {children}
