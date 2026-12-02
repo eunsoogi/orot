@@ -25,13 +25,19 @@ test('the Live geometry fixture replaces preparing with listening and keeps call
     .fn()
     .mockResolvedValue({ status: 'available' });
   NativeModules.OrotTestControl = { navigationSnapshot };
-  await render(<LiveVoiceGeometryEntry />);
+  const view = await render(<LiveVoiceGeometryEntry />);
 
   const preparing = t('ragConversation.voice.authorizing');
   const listening = t('ragConversation.voice.listeningAutomatically');
   const capsule = 'rag-conversation-activity-bubble';
   const waveform = 'voice-activity-waveform';
   const decoration = { includeHiddenElements: true };
+  const modals = view.container.queryAll(
+    node => node.props.presentationStyle === 'fullScreen',
+  );
+  expect(modals.map(modal => modal.props.supportedOrientations)).toEqual([
+    ['landscape-left', 'landscape-right'],
+  ]);
   const name = await screen.findByTestId('voice-call-assistant-name');
   expect(name).toHaveTextContent('Synthetic Live assistant');
   expect(name).toHaveProp('accessibilityRole', 'header');

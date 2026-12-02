@@ -3,6 +3,7 @@ import XCTest
 /// Decode the phase-specific UIKit observation used by the Live geometry tests.
 enum LiveVoiceGeometryError: Error {
     case missingReceipt(String)
+    case unavailable(phase: String, status: String, matchCount: Int?)
 }
 
 struct LiveVoiceGeometry: Decodable {
@@ -25,6 +26,7 @@ struct LiveVoiceGeometry: Decodable {
     }
 
     let status: String
+    let matchCount: Int?
     let window: Target?
     let surface: Target?
     let avatar: Target?

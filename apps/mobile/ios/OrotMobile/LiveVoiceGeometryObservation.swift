@@ -7,12 +7,24 @@
             let windows = UIApplication.shared.connectedScenes
                 .compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
                 .filter { $0.isKeyWindow && !$0.isHidden && $0.alpha > 0.01 }
-            guard windows.count == 1, let window = windows.first,
-                  let windowViews = descendants(of: window),
-                  let surface = unique("voice-call-screen", in: windowViews),
-                  let views = descendants(of: surface),
-                  let identity = unique("voice-call-identity", in: views)
-            else { return ["status": "unavailable"] }
+            // Preserve the first failed lookup so a mounted AX element is not mistaken for a native view receipt.
+            guard windows.count == 1, let window = windows.first else {
+                return ["status": "key-window-unavailable", "matchCount": windows.count]
+            }
+            guard let windowViews = descendants(of: window) else {
+                return ["status": "window-traversal-limit"]
+            }
+            let surfaces = matching("voice-call-screen", in: windowViews)
+            guard surfaces.count == 1, let surface = surfaces.first else {
+                return ["status": "surface-unavailable", "matchCount": surfaces.count]
+            }
+            guard let views = descendants(of: surface) else {
+                return ["status": "surface-traversal-limit"]
+            }
+            let identities = matching("voice-call-identity", in: views)
+            guard identities.count == 1, let identity = identities.first else {
+                return ["status": "identity-unavailable", "matchCount": identities.count]
+            }
 
             // The painted avatar disc is the square child of the saved identity.
             // Its name is independently queried through XCTest accessibility.
@@ -63,9 +75,8 @@
             return pending.isEmpty ? views : nil
         }
 
-        private static func unique(_ identifier: String, in views: [UIView]) -> UIView? {
-            let matches = views.filter { $0.accessibilityIdentifier == identifier }
-            return matches.count == 1 ? matches.first : nil
+        private static func matching(_ identifier: String, in views: [UIView]) -> [UIView] {
+            views.filter { $0.accessibilityIdentifier == identifier }
         }
     }
 #endif

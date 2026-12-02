@@ -102,7 +102,9 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         let receipt = try JSONDecoder().decode(LiveVoiceGeometry.Receipt.self, from: payload)
         let geometry = try XCTUnwrap(receipt.geometry, "No native geometry for \(phase)")
         XCTAssertEqual(receipt.phase, phase)
-        XCTAssertEqual(geometry.status, "available")
+        guard geometry.status == "available" else {
+            throw LiveVoiceGeometryError.unavailable(phase: phase, status: geometry.status, matchCount: geometry.matchCount)
+        }
         return try (geometry, XCTUnwrap(geometry.window).visibleFrame())
     }
 
