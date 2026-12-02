@@ -369,6 +369,7 @@
 		A93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift */; };
 		EB6A98B486C24C3DAAFCCB01 /* SettingsDisplayModeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */; };
 		A8D884E4B042451A9822514A /* RootSettingsNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */; };
+		92CF84E4B042451A9822514A /* SettingsVoiceCatalogUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */; };
 		DF18ABCD019B40AA9C138D21 /* SettingsPortraitNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF18ABCD019B40AA9C138D22 /* SettingsPortraitNavigationUITests.swift */; };
 		856e3b193f8769f1bc09bda3 /* ProviderSelectionDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = a23c13bada0fd75e87404dfe /* ProviderSelectionDuoUITests.swift */; };
 		BCAE2214CE9B75820591561B /* SettingsBackupDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7105E581D5A4BCA2DF07F257 /* SettingsBackupDuoUITests.swift */; };
@@ -721,6 +722,7 @@
 		A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportUITests.swift; sourceTree = "<group>"; };
 		EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsDisplayModeUITests.swift; sourceTree = "<group>"; };
 		A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RootSettingsNavigationUITests.swift; sourceTree = "<group>"; };
+		91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsVoiceCatalogUITests.swift; sourceTree = "<group>"; };
 		DF18ABCD019B40AA9C138D22 /* SettingsPortraitNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsPortraitNavigationUITests.swift; sourceTree = "<group>"; };
 		a23c13bada0fd75e87404dfe /* ProviderSelectionDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProviderSelectionDuoUITests.swift; sourceTree = "<group>"; };
 		7105E581D5A4BCA2DF07F257 /* SettingsBackupDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsBackupDuoUITests.swift; sourceTree = "<group>"; };
@@ -1546,6 +1548,7 @@
 				A87EAF0329384AAAB987CB12 /* MedicalDocumentPhotoSelectionUITestConditions.swift */,
 				9C3AB3D75A20472F9E2F315B /* MedicalDocumentPickerRecoveryUITests.swift */,
 				A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */,
+				91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */,
 				AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */,
 				EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */,
 				DF18ABCD019B40AA9C138D22 /* SettingsPortraitNavigationUITests.swift */,
@@ -2232,6 +2235,7 @@
 				44AE7DEE1C024118B5650CFF /* RecordingCaptureUITestConditions.swift in Sources */,
 				B27800000000000000000001 /* RecordingDuoUITests.swift in Sources */,
 				A8D884E4B042451A9822514A /* RootSettingsNavigationUITests.swift in Sources */,
+				92CF84E4B042451A9822514A /* SettingsVoiceCatalogUITests.swift in Sources */,
 				AABB00000000000000000003 /* HealthScrollIndicatorUITests.swift in Sources */,
 				EB6A98B486C24C3DAAFCCB01 /* SettingsDisplayModeUITests.swift in Sources */,
 				DF18ABCD019B40AA9C138D21 /* SettingsPortraitNavigationUITests.swift in Sources */,

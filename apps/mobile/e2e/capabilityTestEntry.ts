@@ -121,7 +121,13 @@ export function registerCapabilityTestEntry(
     case 'settings-provider-layout':
       if (settings.OROT_SETTINGS_CONSENT === 'synthetic')
         require('./settingsConsentNativeProbeEntry');
-      else require('./settingsProviderLayoutProbeEntry');
+      else
+        require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe();
+      break;
+    case 'settings-voice-catalog':
+      require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
+        true,
+      );
       break;
     case 'visit-questions':
       require('./visitQuestionsProbeEntry');
