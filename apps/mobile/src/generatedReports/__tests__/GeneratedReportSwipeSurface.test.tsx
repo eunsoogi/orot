@@ -178,7 +178,7 @@ test('closed row exposes Delete as an accessibility action without changing its 
   const prepare = jest.fn(async () => commit);
   const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const openDetail = jest.fn();
-  await render(
+  const browser = (
     <GeneratedReportBrowser
       destination
       ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
@@ -188,9 +188,11 @@ test('closed row exposes Delete as an accessibility action without changing its 
         read: async () => null,
         prepareCatalogRemoval: prepare,
       })}
-    />,
+    />
   );
-  const closedRow = await screen.findByTestId(`generated-report-${first.key}`);
+  const original = await render(browser);
+  const rowID = `generated-report-${first.key}`;
+  const closedRow = await screen.findByTestId(rowID);
   expect(closedRow.props.accessibilityActions).toEqual([
     { name: 'remove-catalog-material', label: '이 목록에서 삭제' },
   ]);
@@ -203,9 +205,18 @@ test('closed row exposes Delete as an accessibility action without changing its 
     nativeEvent: { actionName: 'ignored' },
   });
   expect(prepare).not.toHaveBeenCalled();
-  await fireEvent(closedRow, 'accessibilityAction', {
+  await fireEvent.press(closedRow);
+  expect(openDetail).toHaveBeenCalledWith(first);
+  const deleteAction = {
     nativeEvent: { actionName: 'remove-catalog-material' },
-  });
+  };
+  await fireEvent(closedRow, 'accessibilityAction', deleteAction);
+  expect(prepare).not.toHaveBeenCalled();
+  expect(dialog).not.toHaveBeenCalled();
+  await original.unmount();
+  await render(browser);
+  const returnedRow = await screen.findByTestId(rowID);
+  await fireEvent(returnedRow, 'accessibilityAction', deleteAction);
   expect(prepare).toHaveBeenCalledTimes(1);
   expect(dialog).toHaveBeenCalledTimes(1);
   expect(commit).not.toHaveBeenCalled();
@@ -215,18 +226,19 @@ test('closed row exposes Delete as an accessibility action without changing its 
       ?.onPress?.();
   });
   expect(commit).not.toHaveBeenCalled();
-  expect(openDetail).not.toHaveBeenCalled();
-  await fireEvent.press(closedRow);
-  expect(openDetail).toHaveBeenCalledWith(first);
-  await fireEvent(closedRow, 'accessibilityAction', {
-    nativeEvent: { actionName: 'remove-catalog-material' },
-  });
+  await fireEvent(returnedRow, 'accessibilityAction', deleteAction);
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(dialog).toHaveBeenCalledTimes(2);
   await act(async () => {
-    dialog.mock.calls
-      .at(-1)?.[2]
+    dialog.mock.calls[0]?.[2]
+      ?.find(button => button.style === 'destructive')
+      ?.onPress?.();
+    expect(commit).not.toHaveBeenCalled();
+    dialog.mock.calls[1]?.[2]
       ?.find(button => button.style === 'destructive')
       ?.onPress?.();
   });
   expect(commit).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId(`generated-report-${first.key}`)).toBeNull();
+  expect(openDetail).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId(rowID)).toBeNull();
 });
