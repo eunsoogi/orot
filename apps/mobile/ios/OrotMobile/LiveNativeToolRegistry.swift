@@ -29,19 +29,39 @@ struct LiveNativeToolRegistry {
         return eligible.contains(name)
     }
 
-    /// Retain the same receipt for replays of the exact scoped tool item.
+    typealias ReceiptScope = (id: String, response: String)
+
+    struct InterruptedRounds {
+        var mutedDelegationID: String?
+        var retiredBySpeech: ReceiptScope?
+    }
+
+    /// A known tool-event ID can be compared after speech retires its round.
+    /// An unseen event cannot borrow that round's scope or gain execution authority.
     func receipt(for envelope: [String: Any], owner: LiveResponsesAdmission.Owner,
-                 delegation: (id: String, response: String)?) -> ManagedToolEventReceipt
+                 delegation: ReceiptScope?, retiredSpeech: ReceiptScope?,
+                 prior: ManagedToolEventReceipt?) -> ManagedToolEventReceipt
     {
+        let retired: ReceiptScope? = if delegation == nil, case .tool? = prior {
+            retiredSpeech
+        } else {
+            nil
+        }
+        let scope = delegation ?? retired
         let event = envelope["event"] as? [String: Any]
         let item = event?["item"] as? [String: Any]
         let kind = item?["type"] as? String
         guard envelope["type"] as? String == "response.event",
-              let id = envelope["delegation_id"] as? String, id == delegation?.id,
+              let scope, envelope["delegation_id"] as? String == scope.id,
               event?["type"] as? String == "response.output_item.done",
-              kind != "message", kind != "reasoning", let item, let delegation
+              kind != "message", kind != "reasoning", let item
         else { return .other }
-        return .identity(request(item, owner: owner, delegationID: id, responseID: delegation.response))
+        // If an event names a response explicitly, it must agree with the retired identity.
+        if let retired {
+            let reported = [envelope["response_id"], event?["response_id"]].compactMap(\.self)
+            guard reported.allSatisfy({ $0 as? String == retired.response }) else { return .malformed }
+        }
+        return .identity(request(item, owner: owner, delegationID: scope.id, responseID: scope.response))
     }
 
     func request(_ item: [String: Any], owner: LiveResponsesAdmission.Owner,

@@ -119,32 +119,60 @@ import XCTest
 
         @MainActor
         func assertCommonV3BargeInSupersedesUnsentStockReadWithoutClosingCall() async throws {
-            let f = try CommonV3RepeatFixture()
-            defer { f.close() }
-            let firstRequested = expectation(description: "first finished native delegation")
-            f.onRequest = { firstRequested.fulfill() }
-            f.delegate("first", offset: 5)
-            await fulfillment(of: [firstRequested], timeout: 1)
-            let first = try XCTUnwrap(f.challenge)
-            f.submit(["type": "session.input_transcript.delta", "event_id": "speech", "start_ms": 10])
-            XCTAssertFalse(f.pins.claim(f.owner.callID, first, f.output))
-            XCTAssertTrue(f.task.frames.isEmpty)
-            let secondRequested = expectation(description: "second finished native delegation")
-            f.onRequest = { secondRequested.fulfill() }
-            f.delegate("second", offset: 10)
-            await fulfillment(of: [secondRequested], timeout: 1)
-            let second = try XCTUnwrap(f.challenge)
-            XCTAssertNotEqual(first, second)
-            let settled = expectation(description: "successor exact wire receipt")
-            f.settle(second) { XCTAssertTrue($0); settled.fulfill() }
-            await f.task.drainMain()
-            XCTAssertEqual(f.task.frames, ["function-second"])
-            f.task.completions.removeFirst()(nil)
-            await f.task.drainMain()
-            XCTAssertEqual(f.task.frames, ["function-second", "response.create"])
-            f.task.completions.removeFirst()(nil)
-            await fulfillment(of: [settled], timeout: 1)
-            XCTAssertTrue(f.task.canReceive)
+            for mode in ["control", "exact", "changed", "malformed", "foreign-response", "foreign-delegation", "unknown"] {
+                let f = try CommonV3RepeatFixture()
+                defer { f.close() }
+                let firstRequested = expectation(description: "first finished native delegation, \(mode)")
+                f.onRequest = { firstRequested.fulfill() }
+                let initial = commonV3DelegationEvents("first", offset: 5)
+                initial.forEach(f.submit)
+                await fulfillment(of: [firstRequested], timeout: 1)
+                let first = try XCTUnwrap(f.challenge)
+                f.submit(["type": "session.input_transcript.delta", "event_id": "speech", "start_ms": 10])
+                XCTAssertFalse(f.pins.claim(f.owner.callID, first, f.output))
+                XCTAssertTrue(f.task.frames.isEmpty)
+
+                var replay = initial[2]
+                var event = try XCTUnwrap(replay["event"] as? [String: Any])
+                var item = try XCTUnwrap(event["item"] as? [String: Any])
+                switch mode {
+                case "changed": item["arguments"] = #"{"topics":["sleep"]}"#
+                case "malformed": item.removeValue(forKey: "arguments")
+                case "foreign-response": replay["response_id"] = "foreign-response"
+                case "foreign-delegation": replay["delegation_id"] = "foreign-delegation"
+                case "unknown": replay["event_id"] = "unseen-old-item"
+                default: break
+                }
+                event["item"] = item
+                replay["event"] = event
+                if mode != "control" {
+                    f.submit(replay)
+                }
+
+                if ["changed", "malformed", "foreign-response", "foreign-delegation"].contains(mode) {
+                    f.onRequest = { XCTFail("Conflicting response frame must retire the bridge: \(mode)") }
+                    f.delegate("second", offset: 10)
+                    XCTAssertEqual(f.challenge, first)
+                    XCTAssertTrue(f.task.frames.isEmpty)
+                    continue
+                }
+                let secondRequested = expectation(description: "second native delegation, \(mode)")
+                f.onRequest = { secondRequested.fulfill() }
+                f.delegate("second", offset: 10)
+                await fulfillment(of: [secondRequested], timeout: 1)
+                let second = try XCTUnwrap(f.challenge)
+                XCTAssertNotEqual(first, second)
+                let settled = expectation(description: "successor exact wire receipt, \(mode)")
+                f.settle(second) { XCTAssertTrue($0); settled.fulfill() }
+                await f.task.drainMain()
+                XCTAssertEqual(f.task.frames, ["function-second"])
+                f.task.completions.removeFirst()(nil)
+                await f.task.drainMain()
+                XCTAssertEqual(f.task.frames, ["function-second", "response.create"])
+                f.task.completions.removeFirst()(nil)
+                await fulfillment(of: [settled], timeout: 1)
+                XCTAssertTrue(f.task.canReceive)
+            }
         }
     }
 

@@ -14,7 +14,7 @@ final class LiveResponsesToolBridge {
     private var pending: [Request] = []
     private var received: [String: ManagedToolEventReceipt] = [:]
     private var skippedResponses = Set<String>()
-    private var mutedDelegationID: String?
+    private var interruptedRounds = LiveNativeToolRegistry.InterruptedRounds()
     var isSuspendedForMute = false
     private var created = false, spent = false
     private var progress = 0
@@ -51,7 +51,7 @@ final class LiveResponsesToolBridge {
         if let delegation {
             guard serial.allowsFreshSpeech(emptyTerminal) ||
                 pending.first.map({ admission.supersedeUnsentRound?($0) == true }) == true else { return false }
-            mutedDelegationID = delegation.id
+            interruptedRounds.mutedDelegationID = delegation.id
             self.delegation = nil; incomingContinuation = nil; cancel = nil
             resetRound()
             emptyTerminal = true
@@ -68,7 +68,7 @@ final class LiveResponsesToolBridge {
         guard self.owner == nil || self.owner == owner else { retire(); return }
         self.owner = owner
         if envelope["type"] as? String == "response.event", let old = envelope["delegation_id"] as? String,
-           old == mutedDelegationID || admission.serialV3?.stale(old) == true
+           old == interruptedRounds.mutedDelegationID || admission.serialV3?.stale(old) == true
         {
             return
         }
@@ -76,7 +76,7 @@ final class LiveResponsesToolBridge {
             return
         }
         guard let id = envelope["event_id"] as? String, RealtimeVoiceToolLease.validID(id) else { return }
-        let observed = registry.receipt(for: envelope, owner: owner, delegation: delegation.map { ($0.id, $0.response) })
+        let observed = registry.receipt(for: envelope, owner: owner, delegation: delegation.map { ($0.id, $0.response) }, retiredSpeech: interruptedRounds.retiredBySpeech, prior: received[id])
         if let prior = received[id] {
             guard prior.matches(observed) else { retire(); return }
             return
@@ -115,6 +115,7 @@ final class LiveResponsesToolBridge {
            admission.serialV3?.allowsFreshSpeech(emptyTerminal) != true
         {
             if let request = pending.first, admission.supersedeUnsentRound?(request) == true {
+                interruptedRounds.retiredBySpeech = (delegation.id, delegation.response)
                 self.delegation = nil; incomingContinuation = nil; cancel = nil; resetRound(); emptyTerminal = true
             } else {
                 retire()
@@ -157,15 +158,14 @@ final class LiveResponsesToolBridge {
             }
             guard let request = registry.request(item, owner: owner, delegationID: delegation.id, responseID: delegation.response)
             else { retire(); return }
-            let functionID = request.functionID
-            if let previous = pending.first(where: { $0.functionID == functionID }) {
+            if let previous = pending.first(where: { $0.functionID == request.functionID }) {
                 if previous != request {
                     retire()
                 }
                 return
             }
             guard pending.isEmpty || (admission.batchProof != nil && sendBatch != nil && pending.count < 8),
-                  admission.serialV3?.rememberFunction(functionID) != false else { retire(); return }
+                  admission.serialV3?.rememberFunction(request.functionID) != false else { retire(); return }
             pending.append(request)
             return
         }
