@@ -14,7 +14,10 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
 
-        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        // This standalone fixture exposes History in the composer, outside the page-action dock.
+        let history = app.buttons["conversation-composer-history"]
+        XCTAssertTrue(UITestConditions.exists(history) && history.isEnabled && history.isHittable)
+        history.tap()
         NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
         let session = UITestConditions.element(app, "conversation-history-session-2")
         XCTAssertTrue(UITestConditions.exists(session) && session.isHittable)
