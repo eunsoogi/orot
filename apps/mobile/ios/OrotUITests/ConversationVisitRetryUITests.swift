@@ -37,15 +37,23 @@ final class ConversationVisitRetryUITests: OrotFailFastTestCase {
         let backgrounded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [backgrounded]), .completed)
-        XCTAssertNotEqual(app.state, .notRunning)
+        guard UITestConditions.wait(for: [backgrounded]) == .completed, app.state != .notRunning else {
+            XCTFail("The original Visit Questions app process did not reach background")
+            return
+        }
         // Wait for the existing native terminal notification, not a timer that pretends to expire the lease.
         let terminal = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             observation.received || app.state == .notRunning
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [terminal], timeout: 90), .completed)
-        XCTAssertTrue(observation.received)
-        XCTAssertTrue(app.state == .runningBackground || app.state == .runningBackgroundSuspended)
+        guard XCTWaiter.wait(for: [terminal], timeout: 90) == .completed, observation.received else {
+            // Retry cannot appear until the original request has lost its native lease.
+            XCTFail("The original Visit Questions lease did not report a terminal event in background")
+            return
+        }
+        guard app.state == .runningBackground || app.state == .runningBackgroundSuspended else {
+            XCTFail("The original Visit Questions app process did not remain in background")
+            return
+        }
         app.activate()
 
         let retry = app.buttons["다시 요청"]
