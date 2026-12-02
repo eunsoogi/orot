@@ -5,10 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import {
-  AppState,
-  Text,
-} from 'react-native';
+import { AppState, Text } from 'react-native';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { ConversationScreen } from '../ConversationScreen';

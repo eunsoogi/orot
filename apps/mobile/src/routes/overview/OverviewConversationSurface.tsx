@@ -115,6 +115,7 @@ export function OverviewConversationSurface({
             key={replyKey}
             text={reply.text}
             error={reply.type === 'error'}
+            floatingMaterial
             bodyViewport={bodyViewport}
             scrollable={overflowing}
             onDismiss={dismiss}
