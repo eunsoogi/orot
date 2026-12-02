@@ -53,12 +53,17 @@ jest.mock('../../replyNotifications/nativeReplyNotifications', () => ({
   nativeReplyNotifications: () => ({ consumeTarget: async () => null }),
 }));
 
-test.each(['same', 'different', 'retry'] as const)(
-  'dispatches only to the same protected owner across reminder consumption (%s owner)',
-  async ownerChange => {
+test.each([
+  ['ready', 'same'],
+  ['ready', 'different'],
+  ['retry', 'same'],
+  ['retry', 'different'],
+] as const)(
+  'dispatches only to the same protected owner across reminder consumption (%s History, %s owner)',
+  async (historyState, ownerChange) => {
     const { fixture, original, history, options, generate, failFirstRead } =
       await createDailyReminderHistoryFixture();
-    if (ownerChange !== 'retry')
+    if (historyState === 'ready')
       history
         .mockReset()
         .mockImplementation(
@@ -141,7 +146,7 @@ test.each(['same', 'different', 'retry'] as const)(
       DeviceEventEmitter.emit('appointmentReminderOpened');
     };
     try {
-      if (ownerChange === 'retry') {
+      if (historyState === 'retry') {
         await waitFor(() => expect(history).toHaveBeenCalledTimes(1));
         await act(async () => emitTap());
         await waitFor(async () =>
@@ -170,7 +175,7 @@ test.each(['same', 'different', 'retry'] as const)(
       });
       const owner = store.getSnapshot().activeId;
       const lease = { id: original.id, version: original.version };
-      if (ownerChange !== 'retry') await act(async () => emitTap());
+      if (historyState === 'ready') await act(async () => emitTap());
       await waitFor(async () =>
         expect(await dailyReminderIntentStore.read()).toMatchObject({
           active: false,
