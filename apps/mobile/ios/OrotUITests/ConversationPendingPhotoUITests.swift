@@ -192,8 +192,13 @@ import XCTest
 
     /// The short caption must fit. The deliberately long caption may extend below its scroll viewport.
     private func captionFrameIsVisible(_ caption: CGRect, in viewport: CGRect, fully: Bool) -> Bool {
-        guard !caption.isEmpty, !viewport.isEmpty else { return false }
-        return fully ? viewport.contains(caption) : !viewport.intersection(caption).isEmpty
+        guard FormScrollGeometry.valid(caption), FormScrollGeometry.valid(viewport) else { return false }
+        guard fully else { return !viewport.intersection(caption).isEmpty }
+        // Match the one-point allowance used by the Overview reading-edge check.
+        // Here the AX overhang is on the bottom only, so keep the other three edges exact.
+        var textViewport = viewport
+        textViewport.size.height += 1
+        return textViewport.contains(caption)
     }
 
     private final class PendingPhotoReceipt: @unchecked Sendable {
