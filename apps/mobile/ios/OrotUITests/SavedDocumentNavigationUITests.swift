@@ -36,6 +36,80 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         XCTAssertTrue(source.waitForAppearance() && source.isHittable, app.debugDescription)
     }
 
+    /// A drag outside readable content must move the real overflowing list without taking its Back action.
+    func testRecentRecordsOuterStripScrollsWithoutStealingBack() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
+            "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic", "-OROT_TEST_SAVED_DOCUMENT_NAVIGATION", "catalog",
+            "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
+        ]
+        defer { app.terminate() }
+        app.launch()
+        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance())
+        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        let showAll = UITestConditions.element(app, "records-recent-view-all")
+        FormUITestConditions.reveal(showAll, in: app, scrollID: "navigation-route-scroll")
+        XCTAssertTrue(showAll.exists && showAll.isHittable)
+        showAll.tap()
+        let first = app.buttons["medical-document-source-0"]
+        XCTAssertTrue(first.waitForAppearance() && first.isHittable)
+        XCTAssertTrue(first.label.contains("Synthetic catalog 0.jpg"))
+        XCTAssertFalse(showAll.exists, "The standalone list replaces the preview action")
+
+        let scroll = UITestConditions.element(app, "navigation-route-scroll")
+        let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
+        let window = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: scroll, target: back.control))
+        let content = UITestConditions.element(app, "navigation-content-region")
+        let readable = content.frame
+        let rail = back.toolbar.frame
+        let viewport = scroll.frame.intersection(window.frame)
+        let stripEnd = min(rail.minX, viewport.maxX)
+        XCTAssertTrue(content.exists && !readable.isEmpty && !viewport.isEmpty)
+        XCTAssertGreaterThan(rail.height, rail.width)
+        XCTAssertGreaterThan(stripEnd, readable.maxX, "The scroll owner must reach beyond readable content before the rail")
+        let x = (readable.maxX + stripEnd) / 2
+        let report = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "recent-records-outer-drag-native"))
+        let geometry = try XCTUnwrap(report["windowGeometry"] as? [String: Any])
+        let bounds = try XCTUnwrap(geometry["windowBounds"] as? [String: Double])
+        XCTAssertEqual(try CGFloat(XCTUnwrap(bounds["width"])), window.frame.width, accuracy: 0.5)
+        XCTAssertEqual(try CGFloat(XCTUnwrap(bounds["height"])), window.frame.height, accuracy: 0.5)
+        let regions = try XCTUnwrap(geometry["reservedRegions"] as? [[String: Any]])
+        let localX = x - window.frame.minX
+        let reservedBottoms: [CGFloat] = regions.compactMap { region in
+            guard region["isActive"] as? Bool == true,
+                  let frame = region["frame"] as? [String: Double], let left = frame["x"], let width = frame["width"],
+                  let top = frame["y"], let height = frame["height"], localX >= left, localX < left + width
+            else { return nil }
+            return window.frame.minY + CGFloat(top + height)
+        }
+        let top = max(viewport.minY, reservedBottoms.max() ?? viewport.minY)
+        let bottom = viewport.maxY
+        XCTAssertGreaterThan(bottom, top)
+        let from = CGPoint(x: x, y: (top + bottom) / 2)
+        let to = CGPoint(x: x, y: (top + from.y) / 2)
+
+        let rows = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "medical-document-source-")).allElementsBoundByIndex
+        XCTAssertTrue(rows.contains { $0.exists && $0.frame.maxY > viewport.maxY }, "The fixture must show actual vertical overflow")
+        let anchor = try XCTUnwrap(rows.last { $0.exists && $0.isHittable && viewport.contains($0.frame) })
+        let before = anchor.frame
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        func point(_ value: CGPoint) -> XCUICoordinate {
+            origin.withOffset(CGVector(dx: value.x - window.frame.minX, dy: value.y - window.frame.minY))
+        }
+        // A slow drag keeps the same row available for the before/after position comparison.
+        point(from).press(forDuration: 0.1, thenDragTo: point(to), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(anchor.exists && !anchor.frame.isEmpty)
+        XCTAssertEqual(scroll.frame.intersection(window.frame), viewport)
+        XCTAssertLessThan(anchor.frame.minY, before.minY, "The same row must move upward after the outside drag")
+        try NavigationUITestConditions.panelSnapshot(app, frames: [
+            "viewport": viewport, "readable": readable, "rail": rail, "before": before, "after": anchor.frame,
+            "drag": CGRect(x: x, y: to.y, width: 0, height: from.y - to.y),
+        ], testCase: self)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        XCTAssertTrue(showAll.waitForAppearance() && showAll.isHittable)
+    }
+
     /// Exercise the actual catalog with a persisted photo and synthetic file tiles.
     func testImportedCatalogKeepsItsScrollPositionAfterDetailBack() throws {
         let app = XCUIApplication()
