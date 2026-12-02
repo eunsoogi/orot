@@ -23,7 +23,7 @@ async function setup() {
   const fixture = openOpSqliteFileQueue();
   await fixture.database.execute('PRAGMA journal_mode=WAL');
   const repo = await seed(fixture.database);
-  // Train a more frequent older source and an overlapping newer chosen source.
+  // Two sources contribute to the same latest local day.
   // A future sample is inside the calendar date but outside the current cutoff.
   const observations = [
     ['watch-1', '2026-01-13T12:00:00Z', 'Watch', 40],
@@ -79,15 +79,15 @@ test('matches the selected card aggregate and formatting without disclosing sibl
     expect(actual).toBe('published');
     const { fact, chart } = received.mock.calls[0]![0];
     expect(chart).toMatchObject({
-      source: 'Trainer',
-      latest: { date: '2026-01-15', value: 59.6 },
+      source: 'Trainer, Watch',
+      latest: { date: '2026-01-15', value: 108.6 },
     });
     expect(fact).toEqual({
       metric: 'workout_duration',
-      statistic: 'selected_sensor_daily_sum',
+      statistic: 'all_sources_daily_sum',
       date: '2026-01-15',
       unit: 'min',
-      value: 60,
+      value: 109,
     });
     await render(<OverviewMetricCard metric={chart} width="100%" />);
     expect(
@@ -144,7 +144,7 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
         project,
         publish,
       );
-      expect(observedFact?.fact.value).toBe(60);
+      expect(observedFact?.fact.value).toBe(109);
       expect(result).toBe('discarded');
       expect(close).toHaveBeenCalledTimes(1);
       expect(publish).not.toHaveBeenCalled();
@@ -155,7 +155,7 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
   },
 );
 
-test('a retained day proof includes every selected-sensor contributor, not just matching result bytes', async () => {
+test('a retained day proof includes every cross-source contributor, not just matching result bytes', async () => {
   const { fixture, repo } = await setup();
   const signal = new AbortController().signal;
   const read = async () => {
@@ -177,8 +177,8 @@ test('a retained day proof includes every selected-sensor contributor, not just 
     await saveOverviewMetricSelection(repo, ['workouts', 'sleep']);
     const original = await read();
     const exact = original?.dependencies.map(item => item.record.id);
-    expect(exact).toEqual(['trainer-2', 'trainer-1']);
-    expect(original?.fact.value).toBe(60);
+    expect(exact).toEqual(['trainer-2', 'trainer-1', 'watch-3']);
+    expect(original?.fact.value).toBe(109);
 
     // Replace one contributor with an equal-valued row at the same instant.
     // The visible widget fact is unchanged, but the original cohort is not.
@@ -197,6 +197,7 @@ test('a retained day proof includes every selected-sensor contributor, not just 
     expect(after?.dependencies.map(item => item.record.id)).toEqual([
       'trainer-2',
       'trainer-replacement',
+      'watch-3',
     ]);
     await saveOverviewMetricSelection(repo, ['workouts', 'heartRate']);
     const changedSelection = await read();
