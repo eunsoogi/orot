@@ -98,7 +98,7 @@ test.each([
         };
       },
     });
-    const f = await directPhotoComposerFixture({ hold: true });
+    const f = await directPhotoComposerFixture({ hold: true, holdGrant: true });
     jest.mocked(useConversationSessions).mockReturnValue(f.store);
     const previews =
       count === 1 ? [syntheticDirectJPEG] : [syntheticDirectJPEG, '/9j/C//Z'];
@@ -146,7 +146,7 @@ test.each([
         screen.getByTestId('rag-conversation-send'),
         'composerPress',
       );
-      await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(ports.grant).toHaveBeenCalled());
       const pending = f
         .session()
         .currentDisplayMessages?.find(row => row.deliveryPending);
@@ -180,8 +180,12 @@ test.each([
             .session()
             .currentDisplayMessages?.filter(row => row.deliveryPending),
         ).toEqual([pending]);
-        expect(f.start).toHaveBeenCalledTimes(1);
       };
+      // Holding the grant isolates accepted draft paint from provider startup.
+      expect(f.start).not.toHaveBeenCalled();
+      expectPending();
+      await act(async () => f.release());
+      await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
       expectPending();
       expect(within(reading).queryByText(caption)).toBeNull();
       expect(jump).not.toHaveBeenCalled();
@@ -203,6 +207,7 @@ test.each([
       await layoutComposer();
       expectPending();
       expect(f.cancel).not.toHaveBeenCalled();
+      expect(f.start).toHaveBeenCalledTimes(1);
 
       if (terminal === 'reply') {
         await act(() => f.completePhoto());
