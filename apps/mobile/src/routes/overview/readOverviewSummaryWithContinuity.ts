@@ -16,7 +16,8 @@ export async function readWithOverviewSummaryContinuity(
     const value = await readOverviewHealthSummary(
       async () => {
         const storage = await open();
-        if (current()) pending = await storage.holdContinuity?.(continuityInput);
+        if (current())
+          pending = await storage.holdContinuity?.(continuityInput);
         return storage;
       },
       lease,
