@@ -1,5 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds';
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
@@ -97,6 +102,7 @@ function OverviewPendingPhoto({
   'session' | 'sourceActions'
 >) {
   const photos = useDirectPhotoPresentation();
+  const { fontScale } = useWindowDimensions();
   if (!photos.length) return null;
   const pending = session.currentDisplayMessages?.find(
     message =>
@@ -107,11 +113,21 @@ function OverviewPendingPhoto({
   if (!pending) return null;
   const [message] = presentDirectPhotos([pending], photos, session.id);
   if (!message || !sentPhotoPreview(message)) return null;
+  // In the accessibility-size dock, a full-width timestamp row can leave less than
+  // one thumbnail's height. Keep the status beside the photo and caption viewport.
+  const inlineReceipt = fontScale >= 2;
   return (
-    <View style={styles.pendingPhoto} key={message.id}>
-      {/* The group and caption may scroll, but the existing Sending receipt stays in view. */}
+    <View
+      style={[styles.pendingPhoto, inlineReceipt && styles.inlinePendingPhoto]}
+      key={message.id}
+      testID="overview-pending-photo-lane"
+    >
+      {/* The caption may scroll while the receipt remains independently visible. */}
       <ScrollView
-        style={styles.pendingPhotoBody}
+        style={[
+          styles.pendingPhotoBody,
+          inlineReceipt && styles.inlinePendingPhotoBody,
+        ]}
         keyboardShouldPersistTaps="handled"
         testID="overview-pending-photo-body"
       >
@@ -119,7 +135,11 @@ function OverviewPendingPhoto({
           <ConversationMessage message={message} {...sourceActions} />
         </CompactConversationPhotoPreview.Provider>
       </ScrollView>
-      <ConversationMessageReceipt delivery={message.delivery} pending />
+      <ConversationMessageReceipt
+        delivery={message.delivery}
+        pending
+        inlinePending={inlineReceipt}
+      />
     </View>
   );
 }
@@ -129,6 +149,8 @@ const ignoreDashboardLeaveRegistration = () => () => {};
 
 const styles = StyleSheet.create({
   host: { flex: 1, minHeight: 0 },
-  pendingPhoto: { flexShrink: 1 },
+  pendingPhoto: { flexShrink: 1, minHeight: 0 },
+  inlinePendingPhoto: { flexDirection: 'row', gap: 8 },
   pendingPhotoBody: { flexGrow: 0, flexShrink: 1, maxHeight: 200 },
+  inlinePendingPhotoBody: { flexGrow: 1, minWidth: 0, minHeight: 0 },
 });

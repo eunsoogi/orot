@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { AppState, Dimensions, Text } from 'react-native';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
@@ -116,7 +117,7 @@ test('accepted photo profile activity settles into one dismissible reply without
   }
 });
 
-test('large-text pending photos use the measured gap below the assistant profile', async () => {
+test('large-text pending photos share the measured lane with the Sending receipt', async () => {
   const previousPhase = AppState.currentState;
   const previousWindow = Dimensions.get('window');
   AppState.currentState = 'active';
@@ -132,7 +133,7 @@ test('large-text pending photos use the measured gap below the assistant profile
   });
   const f = await directPhotoComposerFixture({ hold: true });
   jest.mocked(useConversationSessions).mockReturnValue(f.store);
-  jest.mocked(ports.pick).mockResolvedValue(syntheticDirectJPEG);
+  jest.mocked(ports.pick).mockResolvedValue([syntheticDirectJPEG, '/9j/C//Z']);
   const ui = await render(<Tab overview />);
   const measure = (id: string, height: number) =>
     fireEvent(screen.getByTestId(id), 'layout', {
@@ -168,6 +169,19 @@ test('large-text pending photos use the measured gap below the assistant profile
 
     await measure('assistant-floating-profile-frame', 147);
     expect(companion).toHaveStyle({ maxHeight: 95 });
+    // The native failure consumed the thumbnail's height with a second full-width receipt row.
+    const lane = screen.getByTestId('overview-pending-photo-lane');
+    expect(lane).toHaveStyle({ flexDirection: 'row' });
+    const body = within(lane).getByTestId('overview-pending-photo-body');
+    expect(
+      within(body).getAllByTestId('conversation-sent-photo-image'),
+    ).toHaveLength(2);
+    const receipt = within(lane).getByText('전송 중');
+    expect(receipt.props.accessibilityLabel).toContain('전송 중');
+    expect(receipt.props.accessibilityLabel).toMatch(/\d/u);
+    expect(
+      within(body).queryByTestId('conversation-message-receipt'),
+    ).toBeNull();
   } finally {
     await ui.unmount();
     f.close();
