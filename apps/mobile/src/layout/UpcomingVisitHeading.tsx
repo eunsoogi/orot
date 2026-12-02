@@ -56,10 +56,9 @@ export function UpcomingVisitDetails({
         style={[styles.titleRow, stackTitle && styles.stackedTitleRow]}
         testID={testIDs.titleRow}
       >
-        {/* Give long clinic names the full card width and up to 200% scaling
-            without letting the headline crowd out the visit details. */}
+        {/* At accessibility sizes, use the full card width so long clinic
+            names can wrap at the system text size. */}
         <Text
-          maxFontSizeMultiplier={stackTitle ? 2 : undefined}
           style={[styles.title, stackTitle && styles.stackedTitle]}
           testID={testIDs.title}
         >

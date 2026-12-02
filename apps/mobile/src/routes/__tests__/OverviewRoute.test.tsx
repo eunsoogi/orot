@@ -187,9 +187,9 @@ test.each([
       expect(StyleSheet.flatten(clinic.props.style).width).toBe(
         stackingTitle ? '100%' : undefined,
       );
-      expect(clinic.props.maxFontSizeMultiplier).toBe(
-        stackingTitle ? 2 : undefined,
-      );
+      expect(clinic.props.maxFontSizeMultiplier).toBeUndefined();
+      expect(clinic.props.allowFontScaling).not.toBe(false);
+      expect(StyleSheet.flatten(clinic.props.style).fontSize).toBe(28);
       expect(time.props.maxFontSizeMultiplier).toBeUndefined();
       expect(time).toHaveTextContent(appointmentTimeLabel(appointment));
       expect(time.props.numberOfLines).toBeUndefined();

@@ -26,7 +26,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             app.frame.width < 600 && app.frame.width < app.frame.height
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [compact]), .completed)
-        let compactTitleHeight = try verifyLongNextVisit(app, towardTop: false)
+        let compactTitleHeight = try verifyLongNextVisit(app)
         let chartDate = UITestConditions.element(app, "overview-metric-chart-sleep-selected-point")
         _ = try XCTUnwrap(FormUITestConditions.reveal(chartDate, in: app, scrollID: "navigation-route-scroll"))
         XCTAssertNotNil(chartDate.label.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression), chartDate.label)
@@ -36,7 +36,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             app.frame.width >= 600 && app.frame.width > app.frame.height
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [expanded]), .completed)
-        let expandedTitleHeight = try verifyLongNextVisit(app, towardTop: true)
+        let expandedTitleHeight = try verifyLongNextVisit(app)
         XCTAssertGreaterThanOrEqual(compactTitleHeight + 1, expandedTitleHeight)
         let action = UITestConditions.element(app, "overview-prepare-visit")
         _ = try XCTUnwrap(FormUITestConditions.reveal(action, in: app, scrollID: "navigation-route-scroll"))
@@ -46,10 +46,11 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func verifyLongNextVisit(_ app: XCUIApplication, towardTop: Bool) throws -> CGFloat {
+    private func verifyLongNextVisit(_ app: XCUIApplication) throws -> CGFloat {
         let title = UITestConditions.element(app, "overview-next-appointment-clinic")
-        _ = try XCTUnwrap(FormUITestConditions.reveal(title, in: app, scrollID: "navigation-route-scroll",
-                                                      towardTop: towardTop, requireHittable: false))
+        // A large title can span the viewport; require both ends in the actual reading lane.
+        let scroll = UITestConditions.element(app, "navigation-route-scroll")
+        XCTAssertTrue(FormUITestConditions.readingEdgesReachable(title, app: app, page: scroll, scroll: scroll))
         XCTAssertEqual(title.label, "합성 대학병원 심장내과 장기 추적 진료와 검사 결과 상담을 위한 통합 외래 진료센터")
         let card = UITestConditions.element(app, "overview-next-appointment")
         XCTAssertTrue(card.exists)
