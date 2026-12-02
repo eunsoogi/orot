@@ -15,6 +15,7 @@ export function SavedMemorySwipeRow({
   onReveal,
   divider,
   onDelete,
+  onAccessibleDelete,
   onOpen,
 }: {
   row: SavedMemory;
@@ -24,10 +25,12 @@ export function SavedMemorySwipeRow({
   onReveal: (open: boolean) => void;
   divider: boolean;
   onDelete: () => void;
+  onAccessibleDelete?: () => void;
   onOpen?: () => void;
 }) {
   const history = isHistoryMemory(row);
   const swipable = enabled;
+  const canDelete = swipable && !disabled && !!onAccessibleDelete;
   const entry = (
     <MaterialLibraryRow
       testID={`saved-memory-entry-${row.id}`}
@@ -45,6 +48,20 @@ export function SavedMemorySwipeRow({
             })
       }
       accessibilityHint={t('savedMemory.openDetail')}
+      // VoiceOver can request the same protected confirmation from the row.
+      accessibilityActions={
+        canDelete
+          ? [{ name: 'delete', label: t('savedMemory.delete') }]
+          : undefined
+      }
+      onAccessibilityAction={
+        canDelete
+          ? event => {
+              if (event.nativeEvent.actionName === 'delete')
+                onAccessibleDelete();
+            }
+          : undefined
+      }
       onPress={onOpen}
     />
   );

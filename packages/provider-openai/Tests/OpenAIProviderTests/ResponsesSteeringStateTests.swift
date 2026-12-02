@@ -73,8 +73,10 @@ final class ResponsesSteeringStateTests: XCTestCase {
     }
 
     func testSteeredCacheUsageRequiresBothReportedCounts() throws {
-        let pairs: [(Int?, Int?)] = [(2, 3), (0, 0), (nil, 3), (2, nil)]
-        for pair in pairs {
+        let cases: [(hasOriginalUsage: Bool, original: Int?, successor: Int?)] = [
+            (true, 2, 3), (true, 0, 0), (true, nil, 3), (true, 2, nil), (false, nil, 3), (false, nil, 0),
+        ]
+        for sample in cases {
             var state = ResponsesSteeringState()
             _ = try state.consume(created("original"))
             _ = try state.prepareSteer(submissionID: "local", text: "Update")
@@ -86,16 +88,18 @@ final class ResponsesSteeringStateTests: XCTestCase {
                 }
                 return value
             }
-            _ = try state.consume(event(["type": "response.incomplete", "response": [
-                "id": "original", "incomplete_details": ["reason": "steered"], "usage": usage(pair.0),
-            ]]))
+            var original: [String: Any] = ["id": "original", "incomplete_details": ["reason": "steered"]]
+            if sample.hasOriginalUsage {
+                original["usage"] = usage(sample.original)
+            }
+            _ = try state.consume(event(["type": "response.incomplete", "response": original]))
             _ = try state.consume(created("successor", previous: "original"))
             let events = try state.consume(event(["type": "response.completed", "response": [
-                "id": "successor", "status": "completed", "output": [], "usage": usage(pair.1),
+                "id": "successor", "status": "completed", "output": [], "usage": usage(sample.successor),
             ]]))
             guard case let .response(.completed(result)) = events.last else { return XCTFail("Expected completion") }
-            XCTAssertEqual(result.usage?.inputTokens, 10)
-            XCTAssertEqual(result.usage?.cachedInputTokens, pair.0.flatMap { first in pair.1.map { first + $0 } })
+            XCTAssertEqual(result.usage?.inputTokens, sample.hasOriginalUsage ? 10 : 5)
+            XCTAssertEqual(result.usage?.cachedInputTokens, sample.original.flatMap { first in sample.successor.map { first + $0 } })
         }
     }
 

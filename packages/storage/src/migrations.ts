@@ -20,6 +20,7 @@ import { createDailyReportTables } from './dailyReportMigration';
 import { createRecapBindingTables } from './recapBinding';
 import { createRecentSourcePageIndex } from './recentSourcePage';
 import { readUserVersion } from './schemaVersion';
+import { observeMigrationUpgradeTransaction } from './migrationUpgradeTransaction';
 
 export const CURRENT_SCHEMA_VERSION = 20;
 
@@ -191,17 +192,24 @@ async function migrateLegacyRows(transaction: SqlExecutor): Promise<void> {
   }
 }
 
-export async function runMigrations(database: SqlDatabase): Promise<void> {
+export async function runMigrations(
+  database: SqlDatabase,
+  observeUpgrade?: (running: boolean) => void,
+): Promise<void> {
   const currentVersion = await readUserVersion(database);
   if (currentVersion > CURRENT_SCHEMA_VERSION) {
     throw new Error('The database schema is newer than this application supports.');
   }
   if (currentVersion === CURRENT_SCHEMA_VERSION) return ensureSourceDeletionCascades(database);
-  await database.transaction(async (transaction) => {
+  const migrate = async (transaction: SqlExecutor, startUpgrade: () => void) => {
+    // Report after the actual transaction starts. A brand-new version-zero
+    // store has no legacy table and must not publish migration activity.
+    if (currentVersion > 0) startUpgrade();
     // Version nine already has the other integrity and index structures.
     if (currentVersion < 9) {
       if (currentVersion === 0) {
         const hasLegacy = await hasLegacyTable(transaction);
+        if (hasLegacy) startUpgrade();
         await createInitialTables(transaction);
         if (hasLegacy) {
           await migrateLegacyRows(transaction);
@@ -237,5 +245,6 @@ export async function runMigrations(database: SqlDatabase): Promise<void> {
     if (currentVersion < 20) await createCalendarClassificationCacheTable(transaction);
     if (currentVersion >= 14) await replaceSourceDeletionCascades(transaction);
     await transaction.execute('PRAGMA user_version = 20');
-  });
+  };
+  await observeMigrationUpgradeTransaction(database, observeUpgrade, migrate);
 }

@@ -33,6 +33,9 @@ describe('iOS test entry routing', () => {
     expect(selectTestRoute({ OROT_TEST_SCENARIO: 'daily-report-visual' })).toBe(
       'daily-report-visual',
     );
+    expect(
+      selectTestRoute({ OROT_TEST_SCENARIO: 'conversation-saved-a2ui' }),
+    ).toBe('conversation-saved-a2ui');
     expect(selectTestRoute({ OROT_TEST_SCENARIO: 'summary-visual' })).toBe(
       'summary-visual',
     );
@@ -42,6 +45,11 @@ describe('iOS test entry routing', () => {
     expect(
       selectTestRoute({ OROT_TEST_SCENARIO: 'conversation-retention' }),
     ).toBe('conversation-retention');
+    expect(
+      selectTestRoute({
+        OROT_TEST_SCENARIO: 'conversation-saved-report-sheet',
+      }),
+    ).toBe('conversation-saved-report-sheet');
     expect(
       selectTestRoute({
         OROT_TEST_SCENARIO: 'conversation-background-retention',
