@@ -92,7 +92,16 @@ test('full integration execution preserves profile observations and every regist
   // Nine host regressions run outside iOS; seven picker journeys still repeat across cohorts.
   // Visit preparation adds one native accessibility fixture; fade lifecycle adds six cases.
   // The ticketed voice continuation completion case is in the core schedule once.
-  assert.equal(scheduled.length, 308);
+  // The native workout chart adds one Debug case to the full schedule.
+  assert.equal(scheduled.length, 309);
+  assert.equal(
+    scheduled.filter(
+      (identifier) =>
+        identifier ===
+        'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
+    ).length,
+    1,
+  );
   assert.equal(
     scheduled.filter(
       (identifier) =>
@@ -102,10 +111,15 @@ test('full integration execution preserves profile observations and every regist
     1,
   );
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 301);
+  assert.equal(identifiers.size, 302);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
+  // The synthetic display journey belongs to Debug and adds one observation.
+  const voiceCatalog =
+    'OrotUITests/SettingsVoiceCatalogUITests/testCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh';
+  assert.equal(frequencies.get(voiceCatalog), 1);
+  assert.ok(iosTestCohortTasks('debug').some((task) => task.identifiers.includes(voiceCatalog)));
   // The synthetic disclosure journey belongs to conversation fixtures and remains singular in the full schedule.
   assert.equal(
     frequencies.get(
