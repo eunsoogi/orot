@@ -165,10 +165,12 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
       lease.version,
       [turnId],
     );
-    const summaryId = row?.healthSummary?.reference.summaryId;
-    if (!summaryId) throw new Error('Expected the admitted saved Summary.');
-    expect(row?.sessionId).toBe(lease.id);
-    expect(row?.healthSummary?.analysis.savedSummary?.status).toBe('saved');
+    if (row?.status !== 'complete' || !row.healthSummary)
+      throw new Error('Expected the admitted saved Summary.');
+    const summaryId = row.healthSummary.reference.summaryId;
+    expect(row.id).toBe(turnId);
+    expect(row.sessionId).toBe(lease.id);
+    expect(row.healthSummary.analysis.savedSummary?.status).toBe('saved');
     await pause();
     await act(async () => {
       await database.execute('DELETE FROM symptom_summary_runs WHERE id = ?', [
