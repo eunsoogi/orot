@@ -179,7 +179,9 @@ test.each(
       await submit(ordinary);
       // A matched response fragment mounts at zero opacity before its fade.
       await waitFor(() => {
-        expect(screen.getByText(ordinaryAnswer, { exact: false })).toBeVisible();
+        expect(
+          screen.getByText(ordinaryAnswer, { exact: false }),
+        ).toBeVisible();
       });
       expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
       await submit(followup);
