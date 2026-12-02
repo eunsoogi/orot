@@ -5,6 +5,9 @@ export const photoDocumentJourney =
   'OrotUITests/MedicalDocumentPhotoJourneyUITests/testSelectedPhotoSavesAndSurvivesRelaunch';
 export const photoCatalogJourney =
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack';
+export const photoCatalogRotationJourney =
+  'OrotUITests/SavedDocumentNavigationUITests/testGalleryPhotoThumbnailRecoversAfterRotation';
+const catalogJourneys = [photoCatalogJourney, photoCatalogRotationJourney];
 
 /** Admit the catalog only as an isolated Core case; fixture sessions still seed their own asset. */
 export function prepareSelectedMedicalDocumentPhoto(
@@ -13,10 +16,11 @@ export function prepareSelectedMedicalDocumentPhoto(
   tests,
   { standaloneFixture, duoPhotoValidation },
 ) {
-  if (tests.includes(photoCatalogJourney)) {
+  const catalog = tests.find((test) => catalogJourneys.includes(test));
+  if (catalog) {
     if (profile !== 'core' || tests.length !== 1)
       throw new Error('The populated document catalog requires its own Core run');
-    prepareMedicalDocumentPhoto(profile, owner, photoCatalogJourney);
+    prepareMedicalDocumentPhoto(profile, owner, catalog);
   } else if (profile === 'duo' && duoPhotoValidation) {
     prepareMedicalDocumentPhoto(profile, owner, tests[0]);
   } else if (standaloneFixture && tests.includes(photoDocumentJourney)) {
@@ -34,7 +38,7 @@ export function prepareMedicalDocumentPhoto(
 ) {
   if (
     identifier !== photoDocumentJourney &&
-    !(profile === 'core' && identifier === photoCatalogJourney)
+    !(profile === 'core' && catalogJourneys.includes(identifier))
   )
     return;
   if (verify(owner, profile).state !== 'Booted') {

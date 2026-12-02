@@ -4,6 +4,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { fixture } from './fixtures/ios-test-runner.mjs';
 import {
   photoCatalogJourney,
+  photoCatalogRotationJourney,
   photoDocumentJourney,
   prepareMedicalDocumentPhoto,
 } from '../medical-document-photo-fixture.mjs';
@@ -64,22 +65,25 @@ test('photo journey is admitted to both real fixture profiles', () => {
   assert.ok(iosTestInventory('health-import').includes(photoDocumentJourney));
 });
 
-test('isolated Core catalog seeds the synthetic asset before running the selected case', () => {
-  const run = fixture(0, 'core', 'all', [photoCatalogJourney]);
-  try {
-    assert.equal(run.outcome.status, 0, run.outcome.stderr);
-    const seeds = run.calls.filter(
-      (call) => call.name === 'xcrun' && call.args[0] === 'simctl' && call.args[1] === 'addmedia',
-    );
-    const execution = run.calls.findIndex((call) => call.name === 'xcodebuild');
-    assert.equal(seeds.length, 1);
-    assert.ok(run.calls.indexOf(seeds[0]) < execution);
-    assert.equal(seeds[0].args[2], 'fixture-udid');
-    assert.ok(run.calls[execution].args.includes(`-only-testing:${photoCatalogJourney}`));
-  } finally {
-    rmSync(run.directory, { recursive: true, force: true });
-  }
-});
+// Each catalog journey must use a fresh, owned destination and its own synthetic asset seed.
+for (const journey of [photoCatalogJourney, photoCatalogRotationJourney]) {
+  test(`isolated Core catalog seeds Photos before ${journey.split('/').at(-1)}`, () => {
+    const run = fixture(0, 'core', 'all', [journey]);
+    try {
+      assert.equal(run.outcome.status, 0, run.outcome.stderr);
+      const seeds = run.calls.filter(
+        (call) => call.name === 'xcrun' && call.args[0] === 'simctl' && call.args[1] === 'addmedia',
+      );
+      const execution = run.calls.findIndex((call) => call.name === 'xcodebuild');
+      assert.equal(seeds.length, 1);
+      assert.ok(run.calls.indexOf(seeds[0]) < execution);
+      assert.equal(seeds[0].args[2], 'fixture-udid');
+      assert.ok(run.calls[execution].args.includes(`-only-testing:${journey}`));
+    } finally {
+      rmSync(run.directory, { recursive: true, force: true });
+    }
+  });
+}
 
 test('fixture runner seeds its owned Photos library before the selected photo journey', () => {
   const run = fixture(0, 'fixtures', 'all', [photoDocumentJourney]);
