@@ -105,3 +105,28 @@ extension ConversationExecutionModule {
         resolve(sample as Any? ?? NSNull())
     }
 }
+
+/// Native readiness notifications are wakes or retirements, never affirmative proof.
+func observeOverviewNativeScene(
+    _ center: NotificationCenter,
+    publish: @escaping (String) -> Void,
+) -> [NSObjectProtocol] {
+    let app = center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+        publish("overview-scene")
+    }
+    let scene = center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
+        publish("overview-scene")
+    }
+    let replaced = center.addObserver(forName: ConversationNativeSceneOwnership.windowReplaced, object: nil, queue: .main) { _ in
+        publish("overview-scene-retired")
+    }
+    let detached = center.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { notification in
+        guard let disconnectedScene = notification.object as? UIWindowScene,
+              let delegate = UIApplication.shared.delegate as? AppDelegate
+        else { return }
+        if delegate.window?.windowScene == nil || delegate.window?.windowScene === disconnectedScene {
+            publish("overview-scene-retired")
+        }
+    }
+    return [app, scene, replaced, detached]
+}

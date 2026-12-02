@@ -2,10 +2,7 @@ import type { OverviewNativeSceneIdentity } from '../../navigation/overviewNativ
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Appointment } from '@orot/domain';
-import {
-  exactOverviewAppointment,
-  isIneligibleOverviewVisit,
-} from './overviewVisitAdmission';
+import { exactOverviewAppointment } from './overviewVisitAdmission';
 import {
   OverviewVisitQuestionsEditor,
   canShieldRetainedVisit,
@@ -46,7 +43,7 @@ export function useOverviewVisitQuestionsArtifact(
   savedPreview?: ReactElement,
 ) {
   const owner = useStableVisitAppointment(appointment);
-  appointment = owner.current;
+  appointment = owner.current ?? null;
   const epoch = useRef<AbortController | undefined>(undefined);
   const settledRead = useRef(false);
   const nativeAnchor = useRef<OverviewNativeSceneIdentity | undefined>(
@@ -93,7 +90,7 @@ export function useOverviewVisitQuestionsArtifact(
           epoch.current === held &&
           ownsGeneratedVisitReproof(
             store,
-            owner.current,
+            owner.current ?? null,
             admittedAppointment,
             admittedSession.current,
             admittedReceipt,

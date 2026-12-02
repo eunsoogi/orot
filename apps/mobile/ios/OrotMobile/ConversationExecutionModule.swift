@@ -31,25 +31,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
     override func startObserving() {
         listening = true
         let center = NotificationCenter.default
-        // Separate genuine UIKit scene wakes from the existing RN foreground event.
-        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.publish(["kind": "overview-scene"])
-        })
-        observers.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.publish(["kind": "overview-scene"])
-        })
-        observers.append(center.addObserver(forName: ConversationNativeSceneOwnership.windowReplaced, object: nil, queue: .main) { [weak self] _ in
-            self?.publish(["kind": "overview-scene-retired"])
-        })
-        observers.append(center.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { [weak self] notification in
-            guard let disconnectedScene = notification.object as? UIWindowScene,
-                  let delegate = UIApplication.shared.delegate as? AppDelegate
-            else { return }
-            if delegate.window?.windowScene == nil || delegate.window?.windowScene === disconnectedScene {
-                self?.publish(["kind": "overview-scene-retired"])
-            }
-        })
-        // Use the same native emitter as the deferred receipt to preserve phase ordering.
+        observers += observeOverviewNativeScene(center) { [weak self] kind in self?.publish(["kind": kind]) }
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, !requests.isEmpty else { return }
             pauseWarnings.removeAll()

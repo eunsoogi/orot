@@ -81,7 +81,9 @@ test.each(['saved', 'generated'] as const)(
     );
     const readGeneratedAppointment = jest
       .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')
-      .mockImplementation(generated.loadAppointment);
+      .mockImplementation(async (_now, id) =>
+        id === appointment.id ? appointment : null,
+      );
     const actual = AppAi.useAppAiServices;
     const services = {
       ...createAiFeatureServices(consent, {}),
