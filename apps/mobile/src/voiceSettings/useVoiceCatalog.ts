@@ -118,7 +118,14 @@ export function useVoiceCatalog() {
     setBusy(true);
     setFresh(false);
     setMessage(t('modelSettings.loadingModels'));
-    const timeout = setTimeout(() => abort.abort(), 15000);
+    const timeout = setTimeout(() => {
+      if (request !== generation.current) return;
+      // Expire this refresh even if the account service ignores cancellation.
+      generation.current += 1;
+      abort.abort();
+      setBusy(false);
+      setMessage(errors.network);
+    }, 15000);
     try {
       const result = await (voiceSettingsStore === productionVoiceStore &&
       typeof productionVoiceStore.refreshDisplayModels === 'function'
