@@ -52,10 +52,12 @@ export function flushConversationReadingPosition(
       while (current() && state.write) {
         const position = state.write;
         state.write = undefined;
-        await storage.write(id, version, position, current);
+        try {
+          await storage.write(id, version, position, current);
+        } catch {
+          // A rejected coordinate must not strand a newer position under this lease.
+        }
       }
-    } catch {
-      /* A failed position save never changes transcript retention or consent. */
     } finally {
       state.writing = false;
     }

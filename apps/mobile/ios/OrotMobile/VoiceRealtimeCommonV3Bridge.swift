@@ -37,9 +37,7 @@ extension VoiceRealtimeModule {
 
     @MainActor
     private func ownsCommonV3(_ owner: LiveResponsesAdmission.Owner) -> Bool {
-        active == owner.callID && call.id == owner.callID && call.liveSessionID == owner.sessionID &&
-            call.liveSocketEpoch == owner.epoch && call.ready && !call.paused && call.token != nil &&
-            call.managedExecutionAllowed() && call.liveIsCurrent()
+        active == owner.callID && call.ownsManagedV3(owner)
     }
 
     /// The existing open completes only after the exact Live session.started and audio admission.
@@ -99,6 +97,19 @@ extension VoiceRealtimeModule {
             guard self.active == call, let transport = self.commonV3 else { resolve(false); return }
             transport.settleBridge(callId: call, challenge: challengeId, exact: output) { resolve($0) }
         }
+    }
+}
+
+extension RealtimeVoiceCall {
+    func ownsManagedV3(_ owner: LiveResponsesAdmission.Owner) -> Bool {
+        guard id == owner.callID, liveSessionID == owner.sessionID,
+              liveSocketEpoch == owner.epoch, liveIsCurrent() else { return false }
+        // A suspended owner needs the existing socket for mute and unmute controls.
+        // Tool execution and result handoff still require active audio and the exact challenge.
+        if managedResponses?.isSuspendedForMute == true {
+            return foreground()
+        }
+        return ready && !paused && token != nil && managedExecutionAllowed()
     }
 }
 

@@ -7,6 +7,7 @@ import XCTest
         @MainActor
         func testCommonV3TwoOwnedTurnsWaitForExactSameSocketWriteReceipts() async throws {
             try await assertCommonV3BargeInSupersedesUnsentStockReadWithoutClosingCall()
+            try await assertCommonV3MuteCancelsUnsentReadAndOnlyResumedTurnReachesWire()
             for mode in ["serial", "replacement-before-receipt", "function-replay"] {
                 let f = try CommonV3RepeatFixture()
                 defer { f.close() }
@@ -181,17 +182,7 @@ import XCTest
         }
 
         func delegate(_ label: String, offset: Int, function: String? = nil) {
-            let delegation = "delegation-" + label, response = "response-" + label
-            let item: [String: Any] = ["type": "function_call", "call_id": function ?? "function-" + label,
-                                       "name": "local-health-context", "arguments": "{}"]
-            func receive(_ id: String, _ event: [String: Any]) {
-                submit(["type": "response.event", "event_id": label + id, "delegation_id": delegation, "event": event])
-            }
-            submit(["type": "session.delegation.created", "event_id": label + "-delegation", "offset_ms": offset,
-                    "delegation": ["type": "delegation", "id": delegation, "target": "responses", "response_id": response]])
-            receive("-created", ["type": "response.created", "response": ["id": response]])
-            receive("-done", ["type": "response.output_item.done", "item": item])
-            receive("-completed", ["type": "response.completed", "response": ["id": response, "status": "completed"]])
+            commonV3DelegationEvents(label, offset: offset, function: function).forEach(submit)
         }
 
         func continueFirst(_ command: String, _ mode: String) async {

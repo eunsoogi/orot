@@ -1,10 +1,11 @@
 import React
+import SwiftUI
 import UIKit
 
 /// A single passive backdrop keeps the original React reply and scroll hit targets separate.
-/// The tail and body share one effect and one mask, with no overlapping glass layers.
-final class OverviewReplyGlassView: UIVisualEffectView {
-    private let silhouette = OverviewReplySilhouette()
+/// The tail and body are the glass shape itself, not an outer mask on a rectangular effect.
+final class OverviewReplyGlassView: UIView {
+    private var glassView: UIView?
     private let opaquePaint = CAShapeLayer()
     @objc var fallbackFillColor: UIColor = .secondarySystemBackground {
         didSet { updateOpaquePaint() }
@@ -15,11 +16,11 @@ final class OverviewReplyGlassView: UIVisualEffectView {
     }
 
     init() {
-        super.init(effect: nil)
+        super.init(frame: .zero)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         accessibilityElementsHidden = true
-        contentView.layer.addSublayer(opaquePaint)
+        layer.addSublayer(opaquePaint)
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) {
                 (view: OverviewReplyGlassView, _) in view.updateOpaquePaint()
@@ -41,35 +42,39 @@ final class OverviewReplyGlassView: UIVisualEffectView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let frame = CGRect(origin: .zero, size: bounds.size)
-        guard !frame.isEmpty, silhouette.frame != frame || mask == nil else { return }
-        // UIKit copies this direct effect-view mask. Reinstall it after a size change.
+        glassView?.frame = frame
+        guard opaquePaint.frame != frame || opaquePaint.path == nil else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        silhouette.frame = frame
-        silhouette.updatePath()
-        mask = silhouette
         opaquePaint.frame = frame
-        opaquePaint.path = silhouette.path
+        opaquePaint.path = OverviewReplySilhouette.path(in: frame).cgPath
         CATransaction.commit()
     }
 
     @objc private func updateMaterial() {
         if #available(iOS 26.0, *), !UIAccessibility.isReduceTransparencyEnabled {
-            let glass = UIGlassEffect(style: .regular)
-            glass.isInteractive = false
-            // The direct silhouette mask is the only rounding and includes the tail.
-            cornerConfiguration = .uniformCorners(radius: .fixed(0))
+            if glassView == nil {
+                let hosted = UIHostingConfiguration {
+                    Color.clear
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .glassEffect(.regular, in: OverviewReplySilhouette())
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .margins(.all, 0)
+                .makeContentView()
+                hosted.backgroundColor = .clear
+                hosted.isUserInteractionEnabled = false
+                hosted.accessibilityElementsHidden = true
+                addSubview(hosted)
+                glassView = hosted
+            }
             opaquePaint.isHidden = true
-            effect = glass
         } else {
-            effect = nil
+            glassView?.removeFromSuperview()
+            glassView = nil
             opaquePaint.isHidden = false
             updateOpaquePaint()
-        }
-        // A material change can rebuild the internal effect views at the same size.
-        if mask != nil {
-            mask = nil
-            mask = silhouette
         }
         setNeedsLayout()
     }
@@ -87,24 +92,19 @@ final class OverviewReplyGlassView: UIVisualEffectView {
         // Use the same app palette as the React-only fallback; CGColor needs fresh trait resolution.
         opaquePaint.fillColor = fallbackFillColor.resolvedColor(with: traitCollection).cgColor
         opaquePaint.strokeColor = fallbackBorderColor.resolvedColor(with: traitCollection).cgColor
-        // The shared silhouette clips the outer half, leaving the same 1pt rim as React.
-        opaquePaint.lineWidth = 2
+        opaquePaint.lineWidth = 1
         opaquePaint.lineJoin = .round
     }
 }
 
-private final class OverviewReplySilhouette: UIView {
-    var path: CGPath? {
-        (layer as? CAShapeLayer)?.path
+private struct OverviewReplySilhouette: Shape {
+    func path(in rect: CGRect) -> Path {
+        Self.path(in: rect)
     }
 
-    override class var layerClass: AnyClass {
-        CAShapeLayer.self
-    }
-
-    func updatePath() {
-        let width = bounds.width
-        let height = bounds.height
+    static func path(in rect: CGRect) -> Path {
+        let width = rect.width
+        let height = rect.height
         let top = min(8, height)
         let halfTail = min(7, width / 2)
         let radius = min(22, (height - top) / 2, width / 2 - halfTail)
@@ -123,9 +123,7 @@ private final class OverviewReplySilhouette: UIView {
         path.addLine(to: CGPoint(x: 0, y: top + radius))
         path.addQuadCurve(to: CGPoint(x: radius, y: top), controlPoint: CGPoint(x: 0, y: top))
         path.close()
-        let shape = layer as? CAShapeLayer
-        shape?.fillColor = UIColor.black.cgColor
-        shape?.path = path.cgPath
+        return Path(path.cgPath).offsetBy(dx: rect.minX, dy: rect.minY)
     }
 }
 

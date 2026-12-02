@@ -22,7 +22,7 @@ export function createRealtimeVoiceSession(input: {
     preferences?: Preferences;
   }>;
   isCurrent: () => boolean;
-  changed: (state: VoiceState) => void;
+  changed: (state: VoiceState, paused?: boolean) => void;
   transcript: (event: RealtimeTranscript) => void;
 }) {
   let toolsEnabled = false;
@@ -35,7 +35,7 @@ export function createRealtimeVoiceSession(input: {
   let cleanup: Promise<void> | null = null;
   const publish = (phase: VoiceState['phase'], error?: VoiceState['error']) => {
     state = { phase, identity: state.identity, ...(error ? { error } : {}) };
-    input.changed(state);
+    input.changed(state, paused);
   };
   const stop = (error?: VoiceState['error'], graceful = false) => {
     if (!call || cleanup) return;
@@ -44,6 +44,7 @@ export function createRealtimeVoiceSession(input: {
     ++epoch;
     const id = call;
     const requestGraceful = graceful && input.liveAudioOnly && valid();
+    paused = false;
     publish('cleaning');
     cleanup = input.native
       .stop(id, ...(requestGraceful ? ([true] as const) : []))
@@ -128,7 +129,6 @@ export function createRealtimeVoiceSession(input: {
     const id = `${input.liveAudioOnly ? 'live' : 'realtime'}-${Date.now()}-${++nextCall}`;
     call = id;
     toolsEnabled = enableTools && Boolean(toolRequests);
-    paused = false;
     const current = ++epoch;
     state = {
       phase: 'authorizing',
@@ -138,7 +138,7 @@ export function createRealtimeVoiceSession(input: {
         turnId: id,
       },
     };
-    input.changed(state);
+    input.changed(state, paused);
     (async () => {
       try {
         const credential = await input.credentials(id);

@@ -104,6 +104,7 @@ export function restartConversationMessage(
         attempt.context,
         attempt.responseId,
       ),
+      attempt.responseId,
     );
   }
   return store.sendPrompt(id, question, entryIntentSender(store, id, send));
