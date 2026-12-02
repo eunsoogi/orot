@@ -97,7 +97,7 @@ test.each(['native-lock', 'committed-writer-change'] as const)(
       resolve = accept;
     });
     const read = jest
-      .fn(async () =>
+      .fn(async (): Promise<string> =>
         outcome === 'native-lock' ? nextGeneration : currentGeneration,
       )
       .mockImplementationOnce(() => held);

@@ -7,6 +7,7 @@ import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import OverviewRoute from '../OverviewRoute';
 import type { OverviewMetricProjection } from './metricProjection';
+import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 
@@ -87,8 +88,8 @@ test.each([
         (mode === 'protection-denied' && chartReads > 1)
       )
         return 'discarded';
-      const snapshot = {
-        selection: ['sleep', 'heartRate'] as const,
+      const snapshot: SelectedOverviewSnapshot = {
+        selection: ['sleep', 'heartRate'],
         chart: {
           metrics: {
             heartRate: metric('heartRate', 74),
