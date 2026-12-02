@@ -27,6 +27,7 @@ jest.mock('../ConversationSavedRecaps', () => ({
 
 test.each([
   'admitted',
+  'admitted-return-before-proposal',
   'no-grant',
   'lost-native',
   'selection',
@@ -39,6 +40,7 @@ test.each([
     const oldPhase = AppState.currentState;
     AppState.currentState = 'active';
     const f = await setup();
+    const returnsBeforeProposal = mode === 'admitted-return-before-proposal';
     type Adapter = ConversationExecutionAdapter;
     const listeners = new Set<(value: ConversationExecutionEvent) => void>();
     let phase: ReturnType<NonNullable<Adapter['currentPhase']>> = 'active';
@@ -184,6 +186,22 @@ test.each([
         phase = 'background';
         AppState.currentState = 'background';
         emit({ kind: 'phase' });
+      });
+      if (returnsBeforeProposal) {
+        // The proposal is still held when the native bridge repeats its return
+        // notifications. Reactivation must keep the original turn pending.
+        expect(ordinary).not.toHaveBeenCalled();
+        expect(await f.storage.listCompletionIdentities()).toEqual([]);
+        await act(() => {
+          phase = 'active';
+          AppState.currentState = 'active';
+          emit({ kind: 'phase' });
+          emit({ kind: 'foreground' });
+          emit({ kind: 'foreground' });
+        });
+        expect(ordinary).not.toHaveBeenCalled();
+      }
+      await act(() => {
         release({
           text: '',
           finishReason: 'tool_calls',
@@ -198,21 +216,24 @@ test.each([
           ],
         });
       });
-      if (mode === 'admitted') {
+      if (mode === 'admitted' || returnsBeforeProposal) {
         await waitFor(async () => {
           expect(await f.storage.listCompletionIdentities()).toHaveLength(1);
         });
-        expect(ordinary).toHaveBeenCalledTimes(1);
-        expect(nativeCurrent).toHaveBeenCalled();
-        await act(() => {
-          phase = 'active';
-          AppState.currentState = 'active';
-          emit({ kind: 'foreground' });
-        });
+        if (!returnsBeforeProposal) {
+          expect(nativeCurrent).toHaveBeenCalled();
+          await act(() => {
+            phase = 'active';
+            AppState.currentState = 'active';
+            emit({ kind: 'foreground' });
+          });
+        }
         await view.rerender({ ...tree });
         // This host does not run the native text-height measurement. The
         // mounted transcript must own the exact persisted reply on return.
         expect(await screen.findByText(response)).toBeOnTheScreen();
+        expect(ordinary).toHaveBeenCalledTimes(1);
+        expect(await f.storage.listCompletionIdentities()).toHaveLength(1);
       } else {
         await waitFor(() => expect(execution.end).toHaveBeenCalledTimes(1));
         expect(ordinary).not.toHaveBeenCalled();
