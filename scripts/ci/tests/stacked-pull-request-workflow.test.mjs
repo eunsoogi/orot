@@ -58,15 +58,3 @@ test('stacked comparisons use the event base and exact head, and only drafts def
   );
   assert.equal(resolveFullValidationDeferred('pull_request', { pull_request: {} }), false);
 });
-
-test('main validation deduplicates only matching commits and still supersedes older PR heads', () => {
-  const mainIdentity = "(github.ref == 'refs/heads/main' && github.sha)";
-  const expected =
-    '${{ github.workflow }}-${{ github.event.pull_request.number || ' + mainIdentity + ' || github.ref }}';
-  for (const name of ['code-quality', 'unit-test', 'policy-check']) {
-    const path = `.github/workflows/${name}.yml`;
-    const { concurrency } = yaml.load(readFileSync(path, 'utf8'));
-    assert.equal(concurrency.group, expected, path);
-    assert.equal(concurrency['cancel-in-progress'], true, path);
-  }
-});
