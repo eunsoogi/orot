@@ -1,11 +1,31 @@
 import './OverviewConversationSurface.testHarness';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { View as MockView } from 'react-native';
+import { Platform, UIManager, View as MockView } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 import { appColors } from '../../layout/appColors';
-
 import { OverviewConversationSurface } from './OverviewConversationSurface';
+
+const originalPlatform = Platform.OS;
+const hasManager = jest.fn(() => true);
+const registryKey = 'hasViewManagerConfig';
+const originalRegistry = Object.getOwnPropertyDescriptor(
+  UIManager,
+  registryKey,
+);
+beforeEach(() => {
+  Platform.OS = 'ios';
+  Object.defineProperty(UIManager, registryKey, {
+    configurable: true,
+    value: hasManager,
+  });
+});
+afterEach(() => {
+  Platform.OS = originalPlatform;
+  if (originalRegistry)
+    Object.defineProperty(UIManager, registryKey, originalRegistry);
+  else Reflect.deleteProperty(UIManager, registryKey);
+});
 
 test('the dashboard owns the scroll between profile and persistent composer', async () => {
   const session: ConversationSession = {
@@ -19,6 +39,15 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     messages: [],
   };
   const composer = <MockView testID="overview-composer" />;
+  const updatedReport = (nextSession: ConversationSession) => (
+    <OverviewConversationSurface
+      session={nextSession}
+      composer={composer}
+      mayShowReply
+    >
+      <MockView testID="updated-report" />
+    </OverviewConversationSurface>
+  );
   const { rerender } = await render(
     <OverviewConversationSurface session={session} composer={composer}>
       <MockView testID="daily-report" />
@@ -41,13 +70,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   };
   const pending = { id: 2, activity: '', content: '', initialResponse };
   await rerender(
-    <OverviewConversationSurface
-      session={{ ...session, pendingMessage: pending, busy: true }}
-      composer={composer}
-      mayShowReply
-    >
-      <MockView testID="updated-report" />
-    </OverviewConversationSurface>,
+    updatedReport({ ...session, pendingMessage: pending, busy: true }),
   );
   expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
   expect(screen.getByTestId('overview-assistant-reply')).toHaveTextContent(
@@ -67,10 +90,34 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   expect(bubble).toContainElement(reply);
   expect(bubble).toHaveStyle({
     borderRadius: conversationStyles.assistantBody.borderRadius,
-    backgroundColor: appColors.primarySoft,
-    borderColor: appColors.primaryText,
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
     borderWidth: 1,
   });
+  expect(hasManager).toHaveBeenCalledWith('OverviewReplyGlassView');
+  const glassOptions = { includeHiddenElements: true };
+  const glass = screen.getByTestId(
+    'overview-assistant-reply-glass',
+    glassOptions,
+  );
+  expect(
+    screen.getByTestId('overview-assistant-reply-bubble'),
+  ).toContainElement(glass);
+  expect(
+    screen.getAllByTestId('overview-assistant-reply-glass', glassOptions),
+  ).toHaveLength(1);
+  expect(glass).toHaveStyle({
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    right: 0,
+  });
+  expect(glass.props.fallbackFillColor).toEqual(appColors.surface);
+  expect(glass.props.fallbackBorderColor).toEqual(appColors.border);
+  expect(glass.props.pointerEvents).toBe('none');
+  expect(glass.props.accessible).toBe(false);
+  expect(glass.props.accessibilityElementsHidden).toBe(true);
   expect(reply).toHaveStyle(conversationStyles.messageText);
   expect(reply.props.numberOfLines).toBeUndefined();
   expect(tail).toHaveStyle({
@@ -79,19 +126,14 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     height: 8,
   });
   expect(tail.props.accessibilityElementsHidden).toBe(true);
+  expect(tail.children).toEqual([]);
   expect(scroll).toContainElement(screen.getByTestId('updated-report'));
 
   const error = 'Synthetic scoped error with a longer message '
     .repeat(5)
     .trim();
   await rerender(
-    <OverviewConversationSurface
-      session={{ ...session, pendingMessage: pending, busy: true, error }}
-      composer={composer}
-      mayShowReply
-    >
-      <MockView testID="updated-report" />
-    </OverviewConversationSurface>,
+    updatedReport({ ...session, pendingMessage: pending, busy: true, error }),
   );
   const alert = screen.getByRole('alert');
   expect(alert).toHaveTextContent(error);
@@ -110,6 +152,9 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   expect(overflow).toHaveStyle({ maxHeight: 100 });
   expect(overflow.props.scrollEnabled).toBe(false);
   expect(overflow.props.pointerEvents).toBe('none');
+  expect(overflow).not.toContainElement(
+    screen.getByTestId('overview-assistant-reply-glass', glassOptions),
+  );
   await fireEvent(overflow, 'contentSizeChange', 200, 210);
   expect(overflow.props.scrollEnabled).toBe(true);
   expect(overflow.props.pointerEvents).toBe('auto');
@@ -119,6 +164,13 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   });
   expect(screen.queryByTestId('overview-profile-reply-scroll')).toBeNull();
   expect(scroll).toContainElement(screen.getByRole('alert'));
+  expect(
+    screen.queryByTestId('overview-assistant-reply-glass', glassOptions),
+  ).toBeNull();
+  expect(screen.getByTestId('conversation-message-body')).toHaveStyle({
+    backgroundColor: appColors.primarySoft,
+    borderColor: appColors.primaryText,
+  });
   expect(screen.getByRole('alert')).toHaveTextContent(error);
   expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
 
@@ -129,15 +181,7 @@ test('the dashboard owns the scroll between profile and persistent composer', as
     initialResponse,
   };
   for (const message of [final, { ...final, restoredHistory: true as const }]) {
-    await rerender(
-      <OverviewConversationSurface
-        session={{ ...session, messages: [message] }}
-        composer={composer}
-        mayShowReply
-      >
-        <MockView testID="updated-report" />
-      </OverviewConversationSurface>,
-    );
+    await rerender(updatedReport({ ...session, messages: [message] }));
     expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByTestId('overview-composer')).toBe(mountedComposer);
