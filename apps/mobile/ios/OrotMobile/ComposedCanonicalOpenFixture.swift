@@ -160,7 +160,7 @@
                 }
                 // Pass the audio-only or exact captured registration directly
                 // to the same bridge entry used by ordinary Live startup.
-                open(id, key: key, options: options)
+                open(id, key: key, options: options as NSDictionary)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
                     self?.complete(false)
                 }
