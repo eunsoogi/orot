@@ -38,7 +38,7 @@ export function selectDisplayStepPackets<T extends DisplayStepPacket>(
     let low = 0;
     let high = byStart.length;
     while (low < high) {
-      const middle = (low + high) >>> 1;
+      const middle = Math.floor((low + high) / 2);
       if (byStart[middle]!.from < item.from) low = middle + 1;
       else high = middle;
     }
