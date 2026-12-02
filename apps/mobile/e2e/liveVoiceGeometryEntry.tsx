@@ -12,6 +12,7 @@ import type { NativeRealtimeVoice } from '../src/voiceConversation/nativeRealtim
 import { createRealtimeVoiceSession } from '../src/voiceConversation/realtimeVoiceSession';
 import { SavedVoiceCallIdentity } from '../src/voiceConversation/VoiceCallIdentity';
 import { VoiceConversationScreen } from '../src/voiceConversation/VoiceConversationScreen';
+import type { FixedVoiceCallLayoutReader } from '../src/voiceConversation/useFixedVoiceCallFrame';
 import { voiceStatus } from '../src/voiceConversation/voiceStatus';
 import { initialVoiceState } from '../src/voiceConversation/voiceTurn';
 
@@ -53,8 +54,10 @@ function syntheticConnection(
 /** Mount the production Live modal with an isolated session and saved-identity presentation. */
 export function LiveVoiceGeometryEntry({
   openGate = immediateOpen,
+  longTranscript = false,
 }: {
   openGate?: () => Promise<void>;
+  longTranscript?: boolean;
 }) {
   const [openReady, setOpenReady] = useState(false);
   const [connection] = useState(() =>
@@ -64,6 +67,8 @@ export function LiveVoiceGeometryEntry({
   const [visible, setVisible] = useState(true);
   const [receipt, setReceipt] = useState('{}');
   const step = useRef(0);
+  const transcriptObservation = useRef(0);
+  const layoutReader = useRef<FixedVoiceCallLayoutReader>(null);
   const session = useRef<ReturnType<typeof createRealtimeVoiceSession> | null>(
     null,
   );
@@ -94,7 +99,19 @@ export function LiveVoiceGeometryEntry({
     };
   }, [connection]);
 
+  // The transcript diagnostic enters listening through the open synthetic session.
+  useEffect(() => {
+    if (longTranscript && openReady) connection.listen();
+  }, [connection, longTranscript, openReady]);
+
   async function touchIdentity() {
+    // The transcript case takes fresh UIKit readings without advancing connection state.
+    if (longTranscript) {
+      if (state.phase !== 'listening') return;
+      transcriptObservation.current += 1;
+      await captureGeometry(transcriptObservation.current);
+      return;
+    }
     // Attach the test action inside the modal without adding a row or changing its center axis.
     if (step.current === 1 && state.phase === 'authorizing' && openReady) {
       connection.listen();
@@ -104,12 +121,30 @@ export function LiveVoiceGeometryEntry({
     const expected = step.current === 0 ? 'authorizing' : 'listening';
     if (state.phase !== expected || step.current === 3) return;
     step.current += 1;
+    await captureGeometry();
+  }
+
+  async function captureGeometry(observation?: number) {
     try {
       const geometry: unknown =
         await NativeModules.OrotTestControl.navigationSnapshot();
-      setReceipt(JSON.stringify({ phase: state.phase, geometry }));
+      setReceipt(
+        JSON.stringify({
+          phase: state.phase,
+          observation,
+          geometry,
+          reactLayout:
+            observation === undefined ? undefined : layoutReader.current?.(),
+        }),
+      );
     } catch {
-      setReceipt(JSON.stringify({ phase: state.phase, error: 'unavailable' }));
+      setReceipt(
+        JSON.stringify({
+          phase: state.phase,
+          observation,
+          error: 'unavailable',
+        }),
+      );
     }
   }
 
@@ -146,12 +181,16 @@ export function LiveVoiceGeometryEntry({
     <VoiceConversationScreen
       visible={visible}
       fixedLiveLayout
+      fixedLayoutReader={longTranscript ? layoutReader : undefined}
       // Fabric defaults to portrait on phones if the modal has no orientation mask.
       supportedOrientations={['landscape-left', 'landscape-right']}
       manualFinish={false}
       pipeline={null}
       phase={state.phase}
       status={voiceStatus(false, false, false, state, { manualFinish: false })}
+      transcript={
+        longTranscript && state.phase === 'listening' ? syntheticTranscript : []
+      }
       audioOwnerId={state.identity?.turnId}
       identity={renderIdentity}
       onEnd={() => {
@@ -169,7 +208,26 @@ const styles = StyleSheet.create({
   receipt: { position: 'absolute', width: 1, height: 1, fontSize: 1 },
 });
 
+// Long endpoint text exercises natural wrapping before and after independently scrolling the transcript.
+const longTranscriptSuffix =
+  'The complete passage should remain visible when this transcript row wraps onto several lines at accessibility text sizes.';
+const syntheticTranscript = Array.from({ length: 12 }, (_, index) => ({
+  id: `synthetic-${index}`,
+  role: 'user' as const,
+  text: `Synthetic transcript line ${index + 1} with readable content${index === 0 || index === 11 ? `. ${longTranscriptSuffix}` : ''}`,
+}));
+
 // The fixture can hold opening to prove that listening cannot overtake it.
 async function immediateOpen() {}
 
-AppRegistry.registerComponent(appName, () => LiveVoiceGeometryEntry);
+// Match the probe router's legacy and TurboModule launch settings paths.
+AppRegistry.registerComponent(appName, () => () => (
+  <LiveVoiceGeometryEntry
+    longTranscript={
+      (
+        NativeModules.SettingsManager?.settings ??
+        NativeModules.SettingsManager?.getConstants?.()?.settings
+      )?.OROT_LIVE_LONG_TRANSCRIPT === 'YES'
+    }
+  />
+));
