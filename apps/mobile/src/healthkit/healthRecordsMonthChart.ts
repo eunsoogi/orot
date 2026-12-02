@@ -103,7 +103,10 @@ export function buildHealthRecordsMonthChart(
           ? localDay(row.effectiveAt)
           : row.effectiveAt,
       value: 'minutes' in row ? row.minutes : total ? row.sum : row.mean,
-      source: recordSource(row.source),
+      source: row.source === 'combined-step-packets'
+        ? t('overview.metricChartSource')
+        : recordSource(row.source),
+      ...('partial' in row && row.partial ? { partial: true } : {}),
       ...('min' in row && !total
         ? {
             range: {
@@ -120,9 +123,11 @@ export function buildHealthRecordsMonthChart(
     ? 'error'
     : !projection
       ? 'loading'
-      : groups.size
-        ? 'ready'
-        : 'empty';
+      : projection.kind === 'quantity' && projection.incomplete
+        ? 'partial'
+        : groups.size
+          ? 'ready'
+          : 'empty';
   return {
     kind,
     data: {

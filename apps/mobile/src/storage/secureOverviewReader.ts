@@ -2,6 +2,8 @@ import {
   isOverviewKeychainTemporarilyLocked,
   type ObserveOverviewProtectionRefusal,
 } from './overviewKeychainReadiness';
+import { projectOverviewDisplaySteps } from '../routes/overview/overviewDisplaySteps';
+import type { OverviewStepReadPlan } from '../routes/overview/overviewStepReadPlan';
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
 import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
@@ -125,6 +127,19 @@ export function createSecureOverviewReader(
       signal,
       publish,
     );
+  const readDisplaySteps = (
+    plan: OverviewStepReadPlan,
+    signal: AbortSignal,
+    publish: OverviewProjectionPublication<
+      Awaited<ReturnType<typeof projectOverviewDisplaySteps>>
+    >,
+  ) =>
+    run(
+      tx => projectOverviewDisplaySteps(tx, plan),
+      signal,
+      publish,
+      true,
+    );
   const readStepChange = (
     now: Date,
     signal: AbortSignal,
@@ -192,6 +207,7 @@ export function createSecureOverviewReader(
     readBodyMass,
     readWorkoutChoice,
     readSteps,
+    readDisplaySteps,
     readStepChange,
   });
 }

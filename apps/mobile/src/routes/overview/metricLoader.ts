@@ -1,3 +1,4 @@
+import { makeOverviewStepReadPlan } from './overviewStepReadPlan';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import { overviewMetricWindow } from './overviewMetricWindow';
 import { readOverviewSleepEpisode } from './readOverviewSleepEpisode';
@@ -48,11 +49,13 @@ export async function projectOverviewMetricSnapshot(
   now: Date,
   selection: readonly OverviewMetric[] = [],
   chartReport?: Awaited<ReturnType<typeof readOverviewChartHealthContext>>,
+  presentation?: 'overview-display',
 ) {
   const window = overviewMetricWindow(now);
   const results: Partial<Record<OverviewMetric, OverviewMetricProjection>> = {};
   const report =
     chartReport ?? (await readOverviewChartHealthContext(tx, window));
+  const deferredSteps = presentation ? makeOverviewStepReadPlan(report) : undefined;
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -225,5 +228,5 @@ export async function projectOverviewMetricSnapshot(
           : projection;
     }
   }
-  return { metrics: results, quantityTruncated };
+  return { metrics: results, quantityTruncated, ...(deferredSteps ? { deferredSteps } : {}) };
 }
