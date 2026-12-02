@@ -33,6 +33,9 @@ describe('iOS test entry routing', () => {
     expect(selectTestRoute({ OROT_TEST_SCENARIO: 'daily-report-visual' })).toBe(
       'daily-report-visual',
     );
+    expect(
+      selectTestRoute({ OROT_TEST_SCENARIO: 'conversation-saved-a2ui' }),
+    ).toBe('conversation-saved-a2ui');
     expect(selectTestRoute({ OROT_TEST_SCENARIO: 'summary-visual' })).toBe(
       'summary-visual',
     );

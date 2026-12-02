@@ -23,6 +23,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewReadOnlyHistoryKeepsAShortReplyVisible',
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewHistoryCancelsPendingProtectedReportReadOnBack',
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewHistoryKeepsUserScrollThroughHydrationAndReopen',
+  // Reopen only disposable SQLite archive data in the actual History route.
+  'OrotUITests/ConversationSavedA2UIUITests/testSavedPreviewIsReadOnlyAndLegacyActionFallsBackToFullText',
   // The saved-report sheet fixture holds protected evidence for an explicit dismissal check.
   'OrotUITests/ConversationSavedReportSourceUITests/testSavedReportSourceSheetPresentsBeforeReadingAndDismissesWhileLoading',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
@@ -30,6 +32,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
   // Synthetic UI and pure queue policy: no microphone or provider calls.
   'OrotUITests/VoiceConversationCallUITests/testSyntheticFullScreenCallMuteResumeAndEndWithLargeText',
+  // The status-bar gesture needs the compact phone's horizontal system bar.
+  'OrotUITests/EvidenceSourceDuoUITests/testStatusBarScrollToTopKeepsTheOlderCitationAcrossSourceReturns',
   // Select a compact native viewport explicitly for the synthetic Live connection transition.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInCompactWindow',
   // Temporarily enable VoiceOver on the explicitly selected Core simulator.
@@ -50,6 +54,8 @@ export const iosAcceptanceDiagnosticTests = [
 
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
 export const duoAcceptanceDiagnosticTests = [
+  // Back and the next native drag must keep the same older Conversation citation anchored.
+  'OrotUITests/EvidenceSourceDuoUITests/testOlderCitationFollowsTheReaderAcrossSourceReturns',
   // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',
