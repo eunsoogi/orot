@@ -1,5 +1,5 @@
 import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
@@ -17,6 +17,11 @@ import { conversationExecutionNative } from '../../../ragConversation/conversati
 import { openSavedGeneratedReportReferences } from '../../../memory/openSavedGeneratedReportReferences';
 import { t } from '../../../i18n';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
+import {
+  expectTypedVisitSaved,
+  installTypedVisitReviewedSave,
+  saveTypedVisitReview,
+} from '../testSupport/typedVisitReviewedSave';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -81,6 +86,7 @@ test.each(
         'appointment',
         appointment.id,
       ))!;
+      installTypedVisitReviewedSave(repository, selectedRecord);
       const data = localData([]).data;
       const dependencies = {
         ragRunner,
@@ -177,9 +183,12 @@ test.each(
         1,
       );
       await submit(ordinary);
-      expect(
-        await screen.findByText(ordinaryAnswer, { exact: false }),
-      ).toBeVisible();
+      // A matched response fragment mounts at zero opacity before its fade.
+      await waitFor(() => {
+        expect(
+          screen.getByText(ordinaryAnswer, { exact: false }),
+        ).toBeVisible();
+      });
       expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
       await submit(followup);
       expect(await screen.findByDisplayValue(followupQuestion)).toBeVisible();
@@ -190,8 +199,24 @@ test.each(
         3,
       );
       expect(transport.proposals).toEqual([...proposals, ordinary, followup]);
+      expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
+      await expectTypedVisitSaved(feature.database(), appointment.id);
+      const savedQuestion = method === 'typed' ? followupQuestion : undefined;
       const attempts = transport.calls();
+      if (savedQuestion) {
+        await saveTypedVisitReview(savedQuestion);
+        await expectTypedVisitSaved(
+          feature.database(),
+          appointment.id,
+          savedQuestion,
+        );
+      }
       await feature.reopen();
+      await expectTypedVisitSaved(
+        feature.database(),
+        appointment.id,
+        savedQuestion,
+      );
       expect(await screen.findAllByTestId('inline-visit-review')).toHaveLength(
         2,
       );
@@ -206,7 +231,9 @@ test.each(
       expect(
         defaultVisitQuestionRouteOperations.generate,
       ).toHaveBeenCalledTimes(2);
-      expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
+      expect(defaultVisitQuestionRouteOperations.save).toHaveBeenCalledTimes(
+        savedQuestion ? 1 : 0,
+      );
       expect(transport.calls()).toBe(attempts);
     } finally {
       await feature.close();

@@ -13,6 +13,11 @@ export function toolEventRecovery(
     if (!recovery) {
       recovery = database
         .transaction(async tx => {
+          // Only a real interrupted event should retire a startup read.
+          const active = await tx.execute(
+            "SELECT 1 FROM conversation_tool_events WHERE json_extract(event_json, '$.status') = 'started' LIMIT 1",
+          );
+          if (active.rows.length === 0) return;
           await tx.execute(
             "UPDATE conversation_tool_events SET event_json = json_set(event_json, '$.status', 'interrupted') WHERE json_extract(event_json, '$.status') = 'started'",
           );

@@ -29,6 +29,8 @@ export const DailyReportOutputSchema = z.strictObject({
   observations: z.array(DailyReportClaimSchema),
   supportedContext: z.array(DailyReportClaimSchema),
   coverage: z.array(DailyReportSourceCoverageSchema),
+  // Distinguish a new intentionally empty lead from legacy flat content.
+  focusedPresentation: z.literal(true).optional(),
   followUpQuestions: z.array(NonEmptyTextSchema),
 });
 

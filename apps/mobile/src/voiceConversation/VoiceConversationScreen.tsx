@@ -1,6 +1,7 @@
+import { voiceConversationScreenStyles as styles } from './voiceConversationScreenStyles';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { Fragment, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Fragment, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { Pressable, View } from 'react-native';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { AppText } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -11,6 +12,7 @@ import { VoiceActivityIndicator } from './VoiceActivityIndicator';
 import {
   fixedVoiceCallStyles,
   useFixedVoiceCallFrame,
+  type FixedVoiceCallLayoutReader,
 } from './useFixedVoiceCallFrame';
 import {
   VoiceTranscriptViewport,
@@ -35,6 +37,8 @@ export function VoiceConversationScreen({
   manualInterrupt = false,
   manualFinish = true,
   fixedLiveLayout = false,
+  fixedLayoutReader,
+  supportedOrientations,
 }: {
   visible: boolean;
   phase: VoicePhase;
@@ -53,9 +57,19 @@ export function VoiceConversationScreen({
   onInterrupt?: () => void;
   manualFinish?: boolean;
   fixedLiveLayout?: boolean;
+  fixedLayoutReader?: Ref<FixedVoiceCallLayoutReader>;
+  supportedOrientations?: ComponentProps<
+    typeof NavigationModal
+  >['supportedOrientations'];
 }) {
   const muted = phase === 'stopped' || phase === 'ended';
-  const layout = useFixedVoiceCallFrame(fixedLiveLayout);
+  const showSecondaryActions =
+    !fixedLiveLayout || manualFinish || manualInterrupt;
+  const layout = useFixedVoiceCallFrame(
+    fixedLiveLayout,
+    showSecondaryActions,
+    fixedLayoutReader,
+  );
   const { compact } = layout;
   const Focus = fixedLiveLayout ? View : Fragment;
   const action = (
@@ -107,7 +121,11 @@ export function VoiceConversationScreen({
           : t('realtimeDisplay.realtimeTitle')}
       </AppText>
       <View
-        style={[styles.center, compact && fixedVoiceCallStyles.compactCenter]}
+        style={[
+          styles.center,
+          compact && fixedVoiceCallStyles.compactCenter,
+          layout.groupSpacing,
+        ]}
       >
         <Focus {...layout.focusProps}>
           <View style={styles.identity}>
@@ -119,6 +137,8 @@ export function VoiceConversationScreen({
             callId={audioOwnerId}
           />
           <AppText
+            // Geometry checks select the text host by ID because Fabric can repeat its label on a child.
+            testID="voice-call-status"
             accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={fixedLiveLayout ? 2 : undefined}
             style={styles.status}
@@ -134,9 +154,12 @@ export function VoiceConversationScreen({
         <VoiceTranscriptViewport
           lines={transcript ?? []}
           fitFixedFrame={fixedLiveLayout}
+          onViewportLayout={
+            fixedLiveLayout ? layout.onTranscriptLayout : undefined
+          }
         />
       </View>
-      {(!fixedLiveLayout || manualFinish || manualInterrupt) && (
+      {showSecondaryActions && (
         <View style={styles.actions}>
           {manualFinish &&
             phase === 'listening' &&
@@ -189,6 +212,7 @@ export function VoiceConversationScreen({
     <NavigationModal
       visible={visible}
       presentationStyle="fullScreen"
+      supportedOrientations={supportedOrientations}
       onRequestClose={onEnd}
       onDismiss={onDismiss}
     >
@@ -199,6 +223,8 @@ export function VoiceConversationScreen({
       >
         {fixedLiveLayout ? (
           <View
+            // Fabric can keep the ID while mounting children beside this view. The UIKit probe needs its subtree.
+            collapsable={false}
             testID="voice-call-screen"
             style={layout.contentStyle}
             onLayout={layout.onLayout}
@@ -212,38 +238,3 @@ export function VoiceConversationScreen({
     </NavigationModal>
   );
 }
-const styles = StyleSheet.create({
-  content: { flexGrow: 1, padding: 24, gap: 24 },
-  identity: { alignSelf: 'center', maxWidth: '100%' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 },
-  status: { color: appColors.text, textAlign: 'center' },
-  note: { fontSize: 14, color: appColors.secondary, textAlign: 'center' },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 20,
-  },
-  button: {
-    minHeight: 76,
-    minWidth: 92,
-    maxWidth: 160,
-    gap: 8,
-    borderRadius: 38,
-    padding: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: appColors.surface,
-  },
-  callAction: { minWidth: 100, maxWidth: 160, alignItems: 'center', gap: 10 },
-  controlDisc: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: appColors.surface,
-  },
-  label: { color: appColors.text, textAlign: 'center' },
-  end: { backgroundColor: appColors.dangerAction },
-});

@@ -1,4 +1,9 @@
-import { type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
+import {
+  useStartupOverviewGroupReceipt,
+  useStartupOverviewSelectionReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
+import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
 import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
@@ -37,18 +42,51 @@ export function OverviewMetrics({
 }) {
   const data = useOverviewMetrics();
 
-  const cards = groupOverviewCardSelection(data.selection);
+  const cards = useMemo(
+    () => groupOverviewCardSelection(data.selection),
+    [data.selection],
+  );
   const reports = {
     possibilities: diseasePossibilityWidget,
     'health-summary': healthSummaryWidget,
   };
   // Reports already have an independent protected owner. A terminal chart
   // failure must not remove the legacy report actions.
-  const widgets = (
-    data.widgets ??
-    (data.state === 'loading' ? cards : appendDefaultOverviewArtifacts(cards))
-  ).filter(
+  const configured = useMemo(
+    () =>
+      data.widgets ??
+      (data.state === 'loading'
+        ? cards
+        : appendDefaultOverviewArtifacts(cards)),
+    [data.widgets, data.state, cards],
+  );
+  const widgets = configured.filter(
     choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
+  );
+  const selection = useMemo<StartupOverviewFrame['selection']>(() => {
+    if (data.state === 'loading') return { state: 'pending' };
+    const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
+    // The shared heart tile renders the workout subrow when selected.
+    if (configured.includes('heartRate')) expects.add('workoutHeart');
+    if (configured.includes('health-summary')) expects.add('healthSummary');
+    if (configured.includes('possibilities')) expects.add('possibility');
+    return {
+      state: data.state === 'failed' ? 'unavailable' : 'resolved',
+      expects,
+    };
+  }, [data.state, configured]);
+  useStartupOverviewSelectionReceipt(selection);
+  useStartupOverviewGroupReceipt(
+    'ordinary',
+    data.state === 'loading'
+      ? undefined
+      : data.state === 'failed' || data.state === 'stale'
+        ? 'unavailable'
+        : data.quantityTruncated ||
+            data.stepsStatus === 'pending' ||
+            Object.keys(data.metrics).length > 0
+          ? 'ready'
+          : 'verified-empty',
   );
   const placeholderStatus: Extract<
     ChartStatus,
@@ -68,20 +106,29 @@ export function OverviewMetrics({
     metric: Exclude<OverviewMetricChoice, 'workoutHeartRate'>,
     width: number | '100%',
   ) => {
+    const steps = metric === 'steps' ? data.stepsStatus : undefined;
+    const metricStatus =
+      steps === 'pending'
+        ? 'loading'
+        : steps === 'unavailable'
+          ? 'error'
+          : placeholderStatus;
     return data.metrics[metric] ? (
       <OverviewMetricCard
         metric={data.metrics[metric]!}
         width={width}
         chartStatus={chartStatus}
+        partialStepSource={steps === 'partial-source'}
       />
     ) : (
       <OverviewMetricChartPlaceholder
         metric={metric}
-        status={placeholderStatus}
-        initialPending={data.state === 'loading'}
+        status={metricStatus}
+        initialPending={metricStatus === 'loading'}
         width={width}
         emptyMessage={
-          data.state === 'ready' || data.state === 'refreshing'
+          metricStatus === 'empty' &&
+          (data.state === 'ready' || data.state === 'refreshing')
             ? metric !== 'sleep' && data.quantityTruncated
               ? t('overview.metricTruncated')
               : t('overview.metricWindowEmpty')
@@ -94,14 +141,30 @@ export function OverviewMetrics({
     data.state === 'ready' ||
     data.state === 'refreshing' ||
     data.state === 'stale';
+  // While physical foreground proof is unresolved, retain geometry but
+  // do not expose the previous chart data or its accessibility actions.
+  const cover = (content: ReactElement, width?: number | '100%') => (
+    <View
+      importantForAccessibility={
+        data.chartCovered ? 'no-hide-descendants' : 'auto'
+      }
+      accessibilityElementsHidden={data.chartCovered}
+      pointerEvents={data.chartCovered ? 'none' : 'auto'}
+      style={[{ width }, data.chartCovered && styles.coveredChart]}
+    >
+      {content}
+    </View>
+  );
   return (
     <View style={styles.sections} testID="overview-health-sections">
-      <OverviewCompactChanges
-        selected={cards}
-        metrics={data.metrics}
-        available={canShowComparisons}
-        initialPending={data.state === 'loading'}
-      />
+      {cover(
+        <OverviewCompactChanges
+          selected={cards}
+          metrics={data.metrics}
+          available={canShowComparisons}
+          initialPending={data.state === 'loading'}
+        />,
+      )}
       {dailyReportTemplate}
       <View style={styles.section} testID="overview-health-overview-section">
         {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
@@ -143,14 +206,17 @@ export function OverviewMetrics({
                 {reports[metric]}
               </OverviewReportGridCard>
             ) : metric === 'heartRate' ? (
-              <OverviewHeartPanel
-                width={width}
-                metrics={data.metrics}
-                state={data.state}
-                workout={data.heart?.workout}
-              />
+              cover(
+                <OverviewHeartPanel
+                  width={width}
+                  metrics={data.metrics}
+                  state={data.state}
+                  workout={data.heart?.workout}
+                />,
+                width,
+              )
             ) : isOverviewSnapshotMetric(metric) ? (
-              metricCard(metric, width)
+              cover(metricCard(metric, width), width)
             ) : null
           }
         />

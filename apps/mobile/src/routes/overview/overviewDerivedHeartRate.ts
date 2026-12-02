@@ -20,14 +20,19 @@ const concepts = {
 
 /** Load only a selected Apple-derived metric from the owning chart snapshot.
  * The exact importer predicate rejects generic BPM, unverified provenance and
- * spoofed category labels. Never mix two sensors or absence with zero.
+ * spoofed category labels. A display receipt captures every exact contributing
+ * record in the same pooled chart scope, never a substituted sensor.
  */
 export async function projectOverviewDerivedHeartRate(
   tx: SqlExecutor,
   report: OverviewChartHealthContext,
   metric: keyof typeof concepts,
+  captureContributors?: (value: unknown) => void,
+  presentation?: 'overview-display',
 ) {
   const concept = concepts[metric];
+  const combined = presentation === 'overview-display';
+  const intervalGroup = combined ? 'date' : 'date, sensor';
   const at = localQueryTimestampKeyExpression('r.effective_at');
   const end = localQueryTimestampKeyExpression(
     "json_extract(r.payload_json, '$.endedAt')",
@@ -65,9 +70,9 @@ export async function projectOverviewDerivedHeartRate(
       ), neighbors AS (
         SELECT *,
           max(COALESCE(end_key, at_key)) OVER (
-            PARTITION BY date, sensor ORDER BY at_key, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+            PARTITION BY ${intervalGroup} ORDER BY at_key, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
           ) AS prev_end,
-          lead(at_key) OVER (PARTITION BY date, sensor ORDER BY at_key, id) AS next_start
+          lead(at_key) OVER (PARTITION BY ${intervalGroup} ORDER BY at_key, id) AS next_start
         FROM measures
       ), disjoint AS (
         SELECT *, (prev_end IS NULL OR prev_end < at_key)
@@ -78,7 +83,7 @@ export async function projectOverviewDerivedHeartRate(
       ), ranked AS (
         SELECT *, row_number() OVER (PARTITION BY date ORDER BY at_key DESC, id) AS newest,
           row_number() OVER (PARTITION BY date ORDER BY at_key, id) AS oldest
-        FROM disjoint JOIN winner USING (sensor)
+        FROM disjoint ${combined ? '' : 'JOIN winner USING (sensor)'}
       )
       SELECT date,
         sum(CASE WHEN safe_interval THEN weight ELSE 1 END) AS samples,
@@ -90,10 +95,14 @@ export async function projectOverviewDerivedHeartRate(
         max(CASE WHEN newest = 1 THEN bpm END) AS latest,
         max(CASE WHEN newest = 1 THEN at END) AS last_at,
         max(CASE WHEN oldest = 1 THEN at END) AS first_at, min(name) AS name
+        ${combined ? ', json_group_array(DISTINCT name) AS names' : ''}
+        ${captureContributors ? ', CASE WHEN count(*) <= 4096 THEN json_group_array(id ORDER BY id) END AS contributor_ids' : ''}
       FROM ranked GROUP BY date ORDER BY date)`,
     [healthContextCalendarParameter(report.days)],
   );
   if (result.rows.length === 0) return null;
+  // Only the protected lookup needs the exact winning latest-day membership.
+  captureContributors?.(result.rows.at(-1)?.contributor_ids);
   const days: HealthQuantityDay[] = [];
   const sources = new Set<string>();
   for (const row of result.rows) {
@@ -120,7 +129,14 @@ export async function projectOverviewDerivedHeartRate(
       firstAt,
       lastAt,
     });
-    if (typeof row.name === 'string' && row.name.trim()) sources.add(row.name);
+    if (combined && typeof row.names === 'string') {
+      const names: unknown = JSON.parse(row.names);
+      if (!Array.isArray(names)) throw new Error('Invalid chart sources.');
+      for (const name of names)
+        if (typeof name === 'string' && name.trim()) sources.add(name);
+    } else if (typeof row.name === 'string' && row.name.trim()) {
+      sources.add(row.name);
+    }
   }
   const source = [...sources].sort().join(', ') || t('overview.sourceUnknown');
   const projected = projectOverviewMetric(

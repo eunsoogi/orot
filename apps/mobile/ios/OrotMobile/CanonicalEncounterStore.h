@@ -12,6 +12,12 @@ NS_ASSUME_NONNULL_BEGIN
             offset:(NSInteger)offset
            inspect:(BOOL(NS_NOESCAPE ^)(NSDictionary<NSString *, id> *))inspect
     NS_SWIFT_NAME(withPage(source:offset:inspect:));
+// Publish an already prepared attachment only for the exact live committed reply.
+- (BOOL)withStoredPhotoReply:(NSString *)reply
+                     session:(NSString *)session
+                     version:(NSInteger)version
+                     publish:(BOOL(NS_NOESCAPE ^)(void))publish
+    NS_SWIFT_NAME(withStoredPhotoReply(reply:session:version:publish:));
 @end
 
 NS_ASSUME_NONNULL_END

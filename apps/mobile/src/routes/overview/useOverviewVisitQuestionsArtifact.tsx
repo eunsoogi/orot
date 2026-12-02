@@ -14,7 +14,8 @@ import {
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { useRetainedReportAccess } from '../../generatedReports/useRetainedReportAccess';
+import { reproveWatchedReport } from '../../navigation/confirmRetainedNativeForeground';
+import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { useOverviewVisitUnlock } from './useOverviewVisitUnlock';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
@@ -29,6 +30,7 @@ export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner'
 export function useOverviewVisitQuestionsArtifact(
   {
     active,
+    actionsCurrent,
     ownership,
     appointment,
     store,
@@ -47,9 +49,7 @@ export function useOverviewVisitQuestionsArtifact(
   const nativeWitness =
     useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const [revision, reload] = useReducer((value: number) => value + 1, 0);
-  const [admittedAppointment, setAdmittedAppointment] = useState<
-    Appointment | undefined
-  >();
+  const [admittedAppointment, setAdmittedAppointment] = useState<Appointment>();
   const [read, setRead] = useState<
     'loading' | 'empty' | 'error' | 'ineligible'
   >('loading');
@@ -68,23 +68,18 @@ export function useOverviewVisitQuestionsArtifact(
     setRead('loading');
     reload();
   }, [retire]);
-  const { canAccess, canPresent, accessVersion, actionVersion } =
-    useRetainedReportAccess(
-      active,
-      ownership,
-      invalidate,
-      retire,
-      () => settledRead.current,
-      async () =>
-        !epoch.current || (await nativeWitness.current?.confirm()) === true,
-    );
-  useEffect(() => {
-    const stop = subscribeAppointmentChanges(invalidate);
-    return () => {
-      stop();
-    };
-  }, [invalidate]);
-  useOverviewVisitUnlock(active, canAccess, invalidate);
+  const access = useRetainedRouteDataAccess(
+    active,
+    ownership,
+    invalidate,
+    retire,
+    () => settledRead.current,
+    () => reproveWatchedReport(epoch.current, nativeWitness.current, true),
+    actionsCurrent,
+  );
+  const { canAccess, canPresent, accessVersion, actionVersion } = access;
+  useEffect(() => subscribeAppointmentChanges(invalidate), [invalidate]);
+  useOverviewVisitUnlock(active, canAccess, invalidate, settledRead);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const message = latestOverviewVisitMessage(session?.messages, appointment);
@@ -180,13 +175,16 @@ export function useOverviewVisitQuestionsArtifact(
   );
   const canCreate = Boolean(
     available &&
+    access.canAct() &&
     prepare &&
     session &&
     canSelectConversationChoice(store, session),
   );
   const [controller, action] = [epoch.current, actionVersion.current] as const;
   const canAct = (expected: Appointment) =>
-    actionVersion.current === action && current(controller, expected);
+    actionVersion.current === action &&
+    access.canAct() &&
+    current(controller, expected);
   const { pending, start } = useOverviewVisitAction({
     appointment,
     prepare,
@@ -200,21 +198,19 @@ export function useOverviewVisitQuestionsArtifact(
     failed: () => setRead('error'),
   });
   const retained =
+    active &&
     canShieldRetainedVisit &&
     canPresent() &&
     appointment === admittedAppointment &&
     admittedSession.current === snapshot.activeId;
   const settled =
-    (available || retained) &&
-    receipt &&
-    admittedReceipt === receipt &&
-    session &&
-    message;
+    (available || retained) && receipt && admittedReceipt === receipt;
   const editor =
-    !pending && settled && session && appointment ? (
+    settled && session && message && appointment ? (
       <OverviewVisitQuestionsEditor
         message={message}
-        enabled={available}
+        enabled={available && access.canAct()}
+        showBody={available}
         onCovered={() => {
           if (epoch.current === controller) invalidate();
         }}
@@ -231,18 +227,21 @@ export function useOverviewVisitQuestionsArtifact(
         onOpenSource={onOpenSource}
         theme={theme}
         onRegenerate={start}
+        regenerating={pending}
       />
     ) : undefined;
-  // Keep the preexisting native shield mounted across ordinary transitions.
-  if (!editor && !canAccess()) return undefined;
-  const content = editor ?? (!pending ? savedPreview : undefined);
-  const status = pending ? 'loading' : read;
+  if (!editor && !savedPreview && !canAccess()) return undefined;
   return (
     <visitWidget.OverviewArtifactWidget
       intent="visit-questions"
-      disabled={!canCreate || pending}
+      disabled={!canCreate}
+      actionBusy={pending}
       onCreate={start}
-      state={visitWidget.visitState(status, content, Boolean(editor))}
+      state={visitWidget.visitState(
+        read,
+        editor ?? savedPreview,
+        Boolean(editor),
+      )}
     />
   );
 }

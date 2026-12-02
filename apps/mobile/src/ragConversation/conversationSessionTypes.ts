@@ -1,4 +1,5 @@
 import type { ConversationEntryContext } from '../aiFeatures/integration/conversationIntent';
+import type { ConversationPendingMessage } from './conversationPendingMessage';
 import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationMessage } from './task';
 import type {
@@ -16,13 +17,13 @@ export type ConversationSessions = ReturnType<
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 
 type Retention = ReturnType<typeof createConversationSessionRetention>;
-
 export interface ConversationSessionOptions {
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
   readonly writeDirectPhotoReply?: ReturnType<
     typeof import('../storage/conversationDirectPhotoReplies').createDirectPhotoReplyWriter
   >;
+  readonly storeDirectPhoto?: import('./conversationStoredPhotos').StoreDirectPhoto;
   readonly readPreviousDisplay?: import('./usePreviousConversationDisplay').ReadPreviousConversationDisplay;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
   readonly readPlainContextPage?: ReturnType<
@@ -196,24 +197,13 @@ export interface ConversationSession {
   readonly draft: string;
   readonly draftEditRevision?: number;
   readonly messages: readonly DisplayMessage[];
+  /** Dismissal affects only the live Overview overlay, never transcript storage. */
+  readonly dismissedOverviewPlainFinalId?: number;
   /** Current display-only turns are never read by inference, tools or Memory. */
   readonly currentDisplayMessages?: readonly DisplayMessage[];
-  readonly pendingMessage: {
-    readonly sourceOwner?: import('../aiFeatures/integration/coldConversationSourceResolvers').ColdConversationSourceOwner;
-    initialResponse?: DisplayMessage['initialResponse'];
-    readonly previousOutputs?: readonly string[];
-    readonly layoutSkeleton?: {
-      readonly current: () => boolean;
-      readonly layout: NonNullable<DisplayMessage['layoutSkeleton']>;
-    };
-    id: number;
-    content: string;
-    activity: string;
-    withholdHealthBody?: boolean;
-    deletedHealthIds?: ReadonlySet<string>;
-    toolMessageId?: string;
-    toolEvents?: readonly import('@orot/agent-runtime').ConversationToolEvent[];
-  } | null;
+  /** Current live photo request after native transport admission, never restored. */
+  readonly directPhotoActivityId?: number;
+  readonly pendingMessage: ConversationPendingMessage | null;
   readonly busy: boolean;
   readonly preparingSend?: boolean;
   /** Display only until the exact choice becomes an owned outgoing request. */

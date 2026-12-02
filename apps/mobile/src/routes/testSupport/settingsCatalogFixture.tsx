@@ -33,6 +33,10 @@ export function settingsCatalogFixture() {
   let revision = 1;
   const accountListeners = new Set<() => void>();
   const chatListeners = new Set<() => void>();
+  jest.mocked(chatGPTCredentialMutation.capture).mockImplementation(() => {
+    const exact = epoch;
+    return () => epoch === exact;
+  });
   jest.mocked(voiceSettingsStore.subscribe).mockImplementation(listener => {
     accountListeners.add(listener);
     return () => {

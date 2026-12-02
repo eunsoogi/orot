@@ -46,6 +46,8 @@ test('production adapter opens the same existing owner and publishes only after 
     expect.anything(),
     expect.any(Date),
     ['sleep', 'heartRate', 'restingHeartRate', 'walkingHeartRate'],
+    undefined,
+    'overview-display',
   );
   expect(publish).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -173,3 +175,73 @@ test('legacy reader close does not authorize a protected projection', async () =
     'settlement_failed',
   );
 });
+
+test.each(['visible', 'covered'] as const)(
+  'a held chart with same-owner writer retirement reborrows only while %s',
+  async visibility => {
+    const f = fixture();
+    const route = new AbortController();
+    const publish = jest.fn(() => f.events.push('publish'));
+    const latch = () => {
+      let release!: () => void;
+      const pending = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      return { release, pending };
+    };
+    const sqlGate = latch();
+    const reading = latch();
+    const writer = latch();
+    const dispatched = latch();
+    let first = true;
+    const execute = f.readerExecute.getMockImplementation()!;
+    f.readerExecute.mockImplementation(async (sql, bindings) => {
+      const rows = await execute(sql, bindings);
+      if (first && sql.includes('health_context_generation')) {
+        first = false;
+        reading.release();
+        await sqlGate.pending;
+      }
+      return rows;
+    });
+    f.rawWriter.execute.mockImplementationOnce(async () => {
+      dispatched.release();
+      await writer.pending;
+      f.events.push('writer-settled');
+      return { rows: [] };
+    });
+    const result = f.read(
+      new Date(),
+      new AbortController().signal,
+      publish,
+      undefined,
+      () => ({ signal: route.signal, current: () => !route.signal.aborted }),
+    );
+    let mutating: ReturnType<typeof f.writer.execute> | undefined;
+    try {
+      await reading.pending;
+      mutating = f.writer.execute('DELETE FROM health_observations');
+      sqlGate.release();
+      await dispatched.pending;
+      expect(f.close).toHaveBeenCalledTimes(1);
+      expect(publish).not.toHaveBeenCalled();
+      if (visibility === 'covered') {
+        route.abort();
+        await expect(result).resolves.toBe('discarded');
+        expect(f.close).toHaveBeenCalledTimes(1);
+      } else {
+        writer.release();
+        await mutating;
+        await expect(result).resolves.toBe('published');
+        expect(f.events.join(',')).toBe(
+          'begin,close,writer-settled,begin,settled,close,publish',
+        );
+        expect(publish).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      sqlGate.release();
+      writer.release();
+      await mutating;
+    }
+  },
+);

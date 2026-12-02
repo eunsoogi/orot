@@ -61,8 +61,9 @@ type ReportInputs = [
 export function readOverviewChartHealthContext(
   executor: SqlExecutor,
   window: HealthContextWindow,
+  presentation?: 'overview-display',
 ): Promise<OverviewChartHealthContext> {
-  return readHealthContext('overviewCharts', executor, window, [
+  return readHealthContext(presentation ?? 'overviewCharts', executor, window, [
     'measurements',
     'activity',
     'sleep',
@@ -77,7 +78,7 @@ export function readHealthContextReport(
 }
 
 async function readHealthContext(
-  purpose: 'full' | 'overviewCharts',
+  purpose: 'full' | 'overviewCharts' | 'overview-display',
   ...[
     executor,
     window,
@@ -139,8 +140,9 @@ async function readHealthContext(
               window.dataAvailableThrough,
               indexed,
               preparedCalendar?.timestampKeys,
+              purpose === 'full' ? undefined : purpose,
             );
-            if (purpose === 'overviewCharts') return result;
+            if (purpose !== 'full') return result;
             return {
               ...result,
               series: await addHeartRateActivityContext(

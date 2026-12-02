@@ -6,8 +6,12 @@ import { setRecapForegroundConsent } from './productionRecapCompletion';
 import { subscribeRecapRetry } from './recapUpdates';
 
 /** Resume unfinished linked transcripts only while a consent surface can be shown. */
-export function useRecapRecovery(consent: ExecutionConsentPort) {
+export function useRecapRecovery(
+  consent: ExecutionConsentPort,
+  enabled = true,
+) {
   useEffect(() => {
+    if (!enabled) return;
     const controllers = new Set<AbortController>();
     let disposed = false;
     const start = async (appointmentId?: string) => {
@@ -61,5 +65,5 @@ export function useRecapRecovery(consent: ExecutionConsentPort) {
       subscription.remove();
       unsubscribeRetry();
     };
-  }, [consent]);
+  }, [consent, enabled]);
 }

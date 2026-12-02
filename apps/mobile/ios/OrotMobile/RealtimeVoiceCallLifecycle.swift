@@ -129,7 +129,10 @@ extension RealtimeVoiceCall {
         // A pending call has no confirmed session to mute, so close rather than send an out-of-order control.
         guard liveIsCurrent() else { try stop(identifier); return }
         guard !paused || opening != nil else { return }
-        retireManagedResponses()
+        managedBackgroundOwner = nil
+        if managedResponses?.suspendForMute() != true {
+            retireManagedResponses()
+        }
         guard liveIsCurrent() else { return }
         paused = true; liveUnmuteID = nil; ready = false; audioStarting = false
         captureEpoch = UUID(); lifecycleEpoch = UUID()
@@ -137,7 +140,7 @@ extension RealtimeVoiceCall {
         let callback = opening; opening = nil
         callback?(.failure(Failure.stopped))
         socket.discardInput()
-        interrupt()
+        cancelLivePlayback()
         audio.stop(); endSystemCall()
         socket.send(["type": "session.input_audio.mute"])
         if let token {
@@ -150,7 +153,13 @@ extension RealtimeVoiceCall {
         guard id == identifier, paused, opening == nil, token == nil, foreground(), liveIsCurrent() else {
             completion(.failure(Failure.unavailable)); return
         }
-        opening = completion
+        let bridge = managedResponses, socketEpoch = liveSocketEpoch
+        opening = { [weak self, weak bridge] result in
+            if case .success = result, let self, id == identifier, liveSocketEpoch == socketEpoch, managedResponses === bridge {
+                bridge?.isSuspendedForMute = false
+            }
+            completion(result)
+        }
         let epoch = UUID(); lifecycleEpoch = epoch
         permission { [weak self] allowed in
             DispatchQueue.main.async {
@@ -179,6 +188,10 @@ extension RealtimeVoiceCall {
             return
         }
         retireManagedResponses()
+        cancelLivePlayback()
+    }
+
+    private func cancelLivePlayback() {
         outputRenderStartedAt = nil
         _ = audio.cancel()
         if ready, !paused {

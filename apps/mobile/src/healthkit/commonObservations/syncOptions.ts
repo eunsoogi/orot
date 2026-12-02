@@ -1,4 +1,7 @@
-import type { RecordRepository } from '@orot/storage';
+import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
+import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
+import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
+import type { RecordRepository, SqlExecutor } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
   HealthKitNativeModule,
@@ -52,6 +55,8 @@ interface SyncCommonObservationChangesSharedOptions {
   /** Optional owned observer lifetime, restrictive only. */
   readonly operationCurrent?: () => boolean;
   readonly confirmOperationCurrent?: () => Promise<boolean>;
+  /** Canonical data authority for a committed wake, independent of a transient scene lease. */
+  readonly committedWorkoutOwnerCurrent?: () => boolean;
   /** Observes phases without replacing the repository object used for its lock. */
   readonly instrumentation?: CommonObservationInstrumentation;
   readonly now: () => string;
@@ -89,6 +94,24 @@ export type SyncCommonObservationChangesOptions =
         }
     );
 
+/** Use the page transaction when checking whether a queued recovery write is still authorized. */
+export async function requireWorkoutAnchorRecovery(
+  reader: Pick<RecordRepository, 'getSyncCheckpoint'> | SqlExecutor | undefined,
+  rejection: Error,
+): Promise<void> {
+  const key = healthKitAutoSyncCheckpointKey('workouts');
+  const value =
+    reader && 'getSyncCheckpoint' in reader
+      ? (await reader.getSyncCheckpoint(key))?.value
+      : (
+          await reader?.execute(
+            'SELECT value FROM healthkit_sync_checkpoints WHERE checkpoint_key = ?',
+            [key],
+          )
+        )?.rows[0]?.value;
+  if (value !== 'requested') throw rejection;
+}
+
 export function commonSyncResult(
   status: CommonObservationSyncStatus,
   upserted: number,
@@ -104,4 +127,41 @@ export function commonSyncResult(
     skipped,
     cursorAdvanced,
   };
+}
+
+// An observer disappearing is not permission to address another database.
+function canNotifyCommittedWorkout(
+  options: SyncCommonObservationChangesOptions,
+): boolean {
+  try {
+    const current =
+      options.committedWorkoutOwnerCurrent ?? options.operationCurrent;
+    return current ? current() === true : true;
+  } catch {
+    // Do not hide the original importer error or manufacture a wake.
+    return false;
+  }
+}
+
+/** A committed page survives ordinary cancellation, not a later local clear. */
+export async function withCommittedWorkoutNotification(
+  options: SyncCommonObservationChangesOptions,
+  run: (mark?: () => void) => Promise<CommonObservationSyncResult>,
+): Promise<CommonObservationSyncResult> {
+  if (options.feature !== 'workouts') return run();
+  let cleared = false;
+  let committed = false;
+  const unsubscribe = subscribeLocalDataClear(() => {
+    cleared = true;
+  });
+  try {
+    return await run(() => {
+      committed = true;
+    });
+  } finally {
+    unsubscribe();
+    // Only the latest live data owner may publish the already committed mutation.
+    if (committed && !cleared && canNotifyCommittedWorkout(options))
+      notifyWorkoutImportCommitted();
+  }
 }

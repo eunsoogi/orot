@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { OverviewMetrics } from './OverviewMetrics';
@@ -19,8 +20,14 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
+const panel = (active: boolean) => (
+  <ConversationOverviewVisibility.Provider value={active}>
+    <OverviewMetrics />
+  </ConversationOverviewVisibility.Provider>
+);
+
 test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
-  'a dispatched refusal during an exact writer retirement only reproofs the same scope after background [%s]',
+  'keeps a terminal workout refusal across unchanged foreground return [%s]',
   async scenario => {
     const lane = await setup();
     const initialPhase = AppState.currentState;
@@ -49,7 +56,7 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
       });
       return 'published';
     });
-    const view = await render(<OverviewMetrics />);
+    const view = await render(panel(true));
     try {
       await entered;
       if (scenario === 'deleted') {
@@ -78,13 +85,17 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
         app.move('active');
         lane.transition('active');
       });
+      expect(screen.queryByText('120 BPM')).toBeNull();
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      expect(ordinary).toHaveBeenCalledTimes(1);
       if (scenario === 'same') {
-        expect(await screen.findByText('120 BPM')).toBeVisible();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
-        expect(ordinary).toHaveBeenCalledTimes(1);
-      } else {
-        expect(screen.queryByText('120 BPM')).toBeNull();
+        await view.rerender(panel(false));
+        await view.rerender(panel(true));
+        expect(
+          screen.getByTestId('overview-workout-heart-rate-result'),
+        ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        expect(ordinary).toHaveBeenCalledTimes(1);
       }
     } finally {
       await view.unmount();
@@ -94,3 +105,68 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
     }
   },
 );
+
+test('unchanged settled ordinary and workout series do not reload on app or sibling tab return', async () => {
+  const lane = await setup();
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const app = captureOverviewAppState();
+  const ordinary = jest.mocked(readIsolatedOverview).mockClear();
+  ordinary.mockImplementation(async (_date, _signal, publish) => {
+    publish({
+      selection: ['heartRate'],
+      chart: {
+        metrics: {
+          heartRate: {
+            metric: 'heartRate',
+            unit: 'count/min',
+            timeZone: 'UTC',
+            source: 'Synthetic',
+            measuredAt: null,
+            days: [],
+            latest: { date: '2035-01-14', value: 74 },
+            comparison: {
+              previous: 71,
+              recent: 74,
+              previousCoverage: 1,
+              recentCoverage: 1,
+              previousDates: ['2035-01-07'],
+              recentDates: ['2035-01-14'],
+            },
+          },
+        },
+        quantityTruncated: false,
+      },
+    });
+    return 'published';
+  });
+  const view = await render(panel(true));
+  try {
+    expect(await screen.findByText('120 BPM')).toBeVisible();
+    expect(screen.getByText('74 BPM')).toBeVisible();
+    await act(async () => {
+      app.move('background');
+      lane.transition('background');
+    });
+    await act(async () => {
+      app.move('active');
+      lane.transition('active');
+    });
+    expect(screen.getByText('120 BPM')).toBeVisible();
+    expect(screen.getByText('74 BPM')).toBeVisible();
+    expect(ordinary).toHaveBeenCalledTimes(1);
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+
+    await view.rerender(panel(false));
+    await view.rerender(panel(true));
+    expect(screen.getByText('120 BPM')).toBeVisible();
+    expect(screen.getByText('74 BPM')).toBeVisible();
+    expect(ordinary).toHaveBeenCalledTimes(1);
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+  } finally {
+    await view.unmount();
+    app.restore();
+    AppState.currentState = previous;
+    await lane.close();
+  }
+});

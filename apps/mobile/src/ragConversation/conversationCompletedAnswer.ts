@@ -172,6 +172,18 @@ export function conversationCompletedAnswer(input: {
                       input.retainedRequest?.requestCreatedAt,
                   }
                 : {}),
+              ...(!outcome.completion &&
+              !input.dailyReport &&
+              !outcome.dailyReport &&
+              !outcome.visitQuestions &&
+              !outcome.healthSummary &&
+              !outcome.retryHealthSummary &&
+              !outcome.committedPossibilityOriginal &&
+              !outcome.committedOverviewPossibilityOriginal &&
+              !outcome.a2uiPresentation &&
+              !session.pendingMessage?.withholdHealthBody
+                ? { overviewPlainFinal: true as const }
+                : {}),
               citations: outcome.citations,
               ...(!input.retentionUnavailable &&
               !outcome.completion &&

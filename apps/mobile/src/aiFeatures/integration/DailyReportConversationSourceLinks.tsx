@@ -1,4 +1,10 @@
-import { useState, type ComponentProps } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
@@ -15,6 +21,9 @@ import {
 import { useDailyReportConversationSourcePanel } from './useDailyReportConversationSourcePanel';
 
 type Props = Omit<ComponentProps<typeof DailyReportSourceLinks>, 'transcript'>;
+
+// The synthetic fixture publishes readiness inside the native modal's accessibility scope.
+export const DailyReportSourceSheetTestStatus = createContext<ReactNode>(null);
 
 function VerifiedSourceGroups({
   panel,
@@ -60,6 +69,7 @@ export function DailyReportConversationSourceLinks({
     dismissed,
     disabled,
   } = useDailyReportConversationSourcePanel(input);
+  const testStatus = useContext(DailyReportSourceSheetTestStatus);
   return (
     <>
       <DailyReportCitationStrip
@@ -88,6 +98,7 @@ export function DailyReportConversationSourceLinks({
           onDismiss={() => dismissed(panel.slot)}
           testID="conversation-daily-report-source-sheet"
         >
+          {testStatus}
           {panel.state === 'available' ? (
             <VerifiedSourceGroups
               panel={panel}

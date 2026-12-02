@@ -78,6 +78,7 @@ export const coreTests = [
   // Verify the appointment wrapper, page scroll, and section ownership on UIKit.
   'OrotIntegrationTests/AppointmentPageScrollOwnershipTests/testWrapperOwnerAndSectionsRejectNestedOrDetachedScrolls',
   'OrotIntegrationTests/RecordsSnapshotShieldTests/testExactWindowCoverSurvivesUntilCurrentPresentation',
+  'OrotIntegrationTests/RecordsSnapshotShieldTests/testOnlySameUncoveredWindowCanResumeParkedAppointmentOwner',
   // The test-only scene observer must reject duplicate and unrelated geometry phases.
   'OrotIntegrationTests/RotationGeometryGuardTests/testDuplicateRequestsAndForeignPhasesAreRejected',
   'OrotIntegrationTests/SVGFoundationIntegrationTests/testTextPropsAndGradientStorageSurviveNativeReuse',
@@ -147,6 +148,7 @@ export const coreTests = [
   'OrotIntegrationTests/NavigationFocusObservationTests/testFocusIdentityNeverReadsOrExportsFocusedContent',
   'OrotIntegrationTests/NavigationSelectionGlassTests/testMaterialDropletSettlesAndReplacesInterruptedTransitions',
   'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testNativeRailFramesUseWindowSideSpaceAndClearExpandedIndicators',
+  'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testFullHeightRailClipsOnePixelWithoutAdmittingContractedRoot',
   'OrotIntegrationTests/NavigationViewportFrameIntegrationTests/testGeometryPayloadSeparatesActualWindowFromContractedSensor',
   'OrotIntegrationTests/NavigationViewportFrameIntegrationTests/testBottomActionMetricsGrowWithAccessibilityText',
   'OrotIntegrationTests/NavigationViewportFrameIntegrationTests/testConstrainedAccessibilityActionKeepsFullLabelAndIncreasesHeight',

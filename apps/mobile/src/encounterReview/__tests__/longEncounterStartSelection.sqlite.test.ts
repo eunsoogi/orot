@@ -69,10 +69,15 @@ test('a stock nine-segment start cannot adopt a later selection after the first 
   }
 });
 
-test.each([false, true])(
-  'stock Plan cannot send with no native issuer, even with the V1 bridge installed (%s)',
-  async bridgeInstalled => {
+// Transport discovery and issuer readiness differ, but neither permits submission here.
+test.each([
+  { bridgeInstalled: false, expectedStatus: 'transcript-too-long' },
+  { bridgeInstalled: true, expectedStatus: 'unavailable' },
+])(
+  'stock Plan reports $expectedStatus without an issuer (bridge installed: $bridgeInstalled)',
+  async ({ bridgeInstalled, expectedStatus }) => {
     const f = await harness(9, 'plan');
+    const authorize = jest.fn(async () => 'authorized' as const);
     const restoreBridge = bridgeInstalled
       ? installSelectedPlanPageBridge(f.prepare, false)
       : undefined;
@@ -82,8 +87,9 @@ test.each([false, true])(
       jest.fn(),
     );
     try {
-      await controller.start(consent);
-      expect(controller.state.status).toBe('transcript-too-long');
+      await controller.start({ authorize });
+      expect(controller.state.status).toBe(expectedStatus);
+      expect(authorize).not.toHaveBeenCalled();
       expect(f.calls()).toBe(0);
       expect(f.prepare).not.toHaveBeenCalled();
       expect(f.ordinaryGenerate).not.toHaveBeenCalled();
