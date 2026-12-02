@@ -155,12 +155,6 @@ test('retires the previous credential catalog and its unapplied draft while the 
 test('isolates injected display catalogs by owner even when their account revisions match', async () => {
   const previous = catalogOwner('gpt-6-luna');
   const next = catalogOwner('gpt-6-sol');
-  let publishNext!: (ids: string[]) => void;
-  next.loadDisplayModelCatalog.mockReturnValueOnce(
-    new Promise(resolve => {
-      publishNext = resolve;
-    }),
-  );
   const view = await render(<InjectedPanel voice={previous} />);
   const speech = () => screen.getByTestId('voice-model-gpt-live-1.1');
   const save = () => screen.getByTestId('voice-settings-save');
@@ -184,16 +178,19 @@ test('isolates injected display catalogs by owner even when their account revisi
   expect(previous.discoverModels).toHaveBeenCalledTimes(1);
   await view.rerender(<InjectedPanel voice={next} />);
   expect(screen.queryByTestId('voice-tool-model-gpt-6-luna')).toBeNull();
+  await screen.findByTestId('voice-tool-model-gpt-6-sol');
+  // Settle the old response after the new cache, so it cannot be masked by it.
   await act(async () => {
     finishPreviousRefresh({ revision: 1, ids: ['gpt-live-1.1', 'gpt-6-luna'] });
-    publishNext(['gpt-live-1.1', 'gpt-6-sol']);
   });
-  expect(
-    await screen.findByTestId('voice-tool-model-gpt-6-sol'),
-  ).toBeDisabled();
+  expect(row('gpt-6-sol')).toHaveTextContent('GPT-6 Solgpt-6-sol');
+  expect(speech()).toHaveTextContent('GPT-Live-1.1gpt-live-1.1');
   expect(screen.queryByTestId('voice-tool-model-gpt-6-luna')).toBeNull();
-  expect(speech()).toBeDisabled();
-  expect(save()).toBeDisabled();
+  for (const control of [speech(), row('gpt-6-sol'), save()]) {
+    expect(control).toBeDisabled();
+    await fireEvent.press(control);
+  }
+  expect(next.save).not.toHaveBeenCalled();
   expect(next.discoverModels).not.toHaveBeenCalled();
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   expect(createRealtimeSettingsPermission).not.toHaveBeenCalled();
