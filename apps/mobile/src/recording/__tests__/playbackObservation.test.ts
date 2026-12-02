@@ -1,13 +1,53 @@
 import {
   observedPlaybackService,
+  observedSyntheticPlaybackService,
   type PlaybackObservation,
 } from '../../../e2e/transcription/playbackObservation';
 import type {
   RecordingPlaybackRange,
+  RecordingPlaybackService,
   RecordingPlaybackState,
 } from '../recordingTypes';
 
-function fixture() {
+test('synthetic play registers the owner before forwarding a real seek and stop', async () => {
+  const owner = Symbol('synthetic saved detail');
+  const nativeSeek = jest.fn(async () => true);
+  const nativeStop = jest.fn(async () => {});
+  let finish!: (range: RecordingPlaybackRange) => void;
+  const syntheticPlay = jest.fn(
+    () =>
+      new Promise<RecordingPlaybackRange>(resolve => {
+        finish = resolve;
+      }),
+  );
+  const service = observedSyntheticPlaybackService(
+    {
+      playRange: jest.fn(),
+      seekPlayback: nativeSeek,
+      stopPlayback: nativeStop,
+    },
+    syntheticPlay,
+    undefined,
+    jest.fn(),
+  );
+  const playing = service.playRange('fixture', 0, 2000, owner);
+  await expect(
+    service.seekPlayback?.('fixture', 'token', 1200, Symbol()),
+  ).resolves.toBe(false);
+  expect(nativeSeek).not.toHaveBeenCalled();
+  await expect(
+    service.seekPlayback?.('fixture', 'token', 1200, owner),
+  ).resolves.toBe(true);
+  expect(nativeSeek).toHaveBeenCalledWith('fixture', 'token', 1200);
+  await service.stopPlayback?.(owner);
+  expect(nativeStop).toHaveBeenCalledTimes(1);
+  finish({ startMs: 0, endMs: 2000, actualStartMs: 0 });
+  await expect(playing).rejects.toThrow(
+    'Native playback completion evidence is missing',
+  );
+});
+
+function fixture(seekPlayback?: RecordingPlaybackService['seekPlayback']) {
   let event: ((state: RecordingPlaybackState) => void) | undefined;
   let complete: (value: RecordingPlaybackRange) => void = () => {};
   const completions: Array<(value: RecordingPlaybackRange) => void> = [];
@@ -15,6 +55,7 @@ function fixture() {
   let latest: PlaybackObservation | undefined;
   const service = observedPlaybackService(
     {
+      seekPlayback,
       subscribePlayback(listener) {
         event = listener;
         return () => {
@@ -122,6 +163,26 @@ test('another source cannot supply the native start evidence for a completed pro
   expect(value.latest()?.phase).toBe('failed');
 });
 
+test('records the actual selected source and native seek response', async () => {
+  let latest: PlaybackObservation | undefined;
+  const seekPlayback = jest.fn(async () => true);
+  const service = observedPlaybackService(
+    { playRange: jest.fn(), seekPlayback },
+    value => {
+      latest = value;
+    },
+  );
+  await expect(service.seekPlayback?.('saved', 'token', 1200)).resolves.toBe(
+    true,
+  );
+  expect(seekPlayback).toHaveBeenCalledWith('saved', 'token', 1200, undefined);
+  expect(latest?.seek).toEqual({
+    recordingId: 'saved',
+    positionMs: 1200,
+    accepted: true,
+  });
+});
+
 test('a superseded generation cannot settle or fail the active observation', async () => {
   const value = fixture();
   const previous = value.service.playRange('saved', 0, 2585);
@@ -151,4 +212,35 @@ test('a superseded generation cannot settle or fail the active observation', asy
   });
   await active;
   expect(value.latest()).toMatchObject({ generation: 2, phase: 'stopped' });
+});
+
+test('a seek response from a previous play of the same recording cannot become current proof', async () => {
+  let finishSeek: (accepted: boolean) => void = () => {};
+  const value = fixture(
+    async () =>
+      new Promise(resolve => {
+        finishSeek = resolve;
+      }),
+  );
+  const previous = value.service.playRange('saved', 0, 2585);
+  const seek = value.service.seekPlayback?.('saved', 'previous-token', 1200);
+  const active = value.service.playRange('saved', 0, 2585);
+  value.event(250);
+
+  finishSeek(true);
+  await expect(seek).resolves.toBe(true);
+  expect(value.latest()).toMatchObject({ generation: 2, positionMs: 250 });
+  expect(value.latest()?.seek).toBeUndefined();
+
+  const stopped = {
+    startMs: 0,
+    endMs: 2585,
+    actualStartMs: 0,
+    actualEndMs: 250,
+    completion: 'stopped',
+  } as const;
+  value.completeGeneration(0, stopped);
+  await expect(previous).rejects.toThrow('Playback observation was superseded');
+  value.complete(stopped);
+  await expect(active).resolves.toEqual(stopped);
 });

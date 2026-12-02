@@ -6,35 +6,75 @@ enum ExportDismissalGeometryRegression {
     private static let window = CGRect(x: 0, y: 0, width: 375, height: 667)
     private static let safe = CGRect(x: 0, y: 20, width: 375, height: 647)
 
+    /// Wait for the UIKit observation and report its last rejection if presentation cannot be established.
+    @MainActor
+    static func observe<T>(_ marker: XCUIElement, diagnosticName: String? = nil, _ read: @escaping (String, Double) throws -> T?) throws -> T {
+        var observed: T?
+        var lastError: Error?
+        var lastSnapshot = ""
+        let condition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            // The snapshot timestamp must precede the comparison clock.
+            let snapshot = UITestConditions.text(marker)
+            lastSnapshot = snapshot
+            do {
+                observed = try read(snapshot, Date().timeIntervalSince1970 * 1000)
+                return observed != nil
+            } catch {
+                lastError = error
+                return false
+            }
+        }, object: nil)
+        guard XCTWaiter.wait(for: [condition], timeout: 8) == .completed, let observed else {
+            let failure = lastError ?? ExportDismissalGeometry.Failure.unready
+            if let diagnosticName {
+                // Report before teardown can replace the process or remove the live share surface.
+                print("OROT_TEST_EXPORT_OBSERVATION_FAILED stage=\(diagnosticName) reason=\(failure)")
+                XCTContext.runActivity(named: diagnosticName) { activity in
+                    let attachment = XCTAttachment(string: lastSnapshot)
+                    attachment.name = diagnosticName
+                    attachment.lifetime = .keepAlways
+                    activity.add(attachment)
+                }
+            }
+            throw failure
+        }
+        return observed
+    }
+
+    @MainActor
+    static func waitForDismissal(_ marker: XCUIElement, session: ExportDismissalGeometry.Session, touchStartedAtMs: Double, diagnosticName: String? = nil) throws {
+        let _: Bool = try observe(marker, diagnosticName: diagnosticName) { snapshot, now in
+            try ExportDismissalGeometry.isDismissed(snapshot: snapshot, session: session, touchStartedAtMs: touchStartedAtMs, nowMs: now) ? true : nil
+        }
+    }
+
     @MainActor
     static func verifyModalRemainsOpenAcrossOrientationChanges(
         app: XCUIApplication,
-        dismissal: XCUIElement,
-    ) -> XCTAttachment {
+        marker: XCUIElement,
+        session: ExportDismissalGeometry.Session,
+        controller: String,
+    ) throws -> XCTAttachment {
         let portraitViewport = app.frame
         XCUIDevice.shared.orientation = .landscapeLeft
-        let landscape = NSPredicate { _, _ in
-            dismissal.exists && app.frame.width > app.frame.height && app.frame.width != portraitViewport.width
+        let _: String = try observe(marker) { snapshot, now in
+            let frame = app.frame
+            guard frame.width > frame.height, frame.width != portraitViewport.width else { return nil }
+            let active = try ExportDismissalGeometry.controller(snapshot: snapshot, session: session, applicationFrame: frame, nowMs: now)
+            return active == controller ? active : nil
         }
-        XCTAssertEqual(
-            UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: landscape, object: nil)]),
-            .completed,
-            "The native share sheet must remain open when its window rotates to landscape",
-        )
-        XCTAssertTrue(dismissal.exists, app.debugDescription)
-
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "audio-share-sheet-landscape"
         screenshot.lifetime = .keepAlways
 
-        // Return to the original viewport before the caller reacquires its dismissal hit region.
+        // A replacement activity controller cannot satisfy the original sheet's reflow assertion.
         XCUIDevice.shared.orientation = .portrait
-        let portrait = NSPredicate { _, _ in dismissal.exists && app.frame.height > app.frame.width }
-        XCTAssertEqual(
-            UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: portrait, object: nil)]),
-            .completed,
-            "The share sheet must remain attached when its window returns to portrait",
-        )
+        let _: String = try observe(marker) { snapshot, now in
+            let frame = app.frame
+            guard frame.height > frame.width else { return nil }
+            let active = try ExportDismissalGeometry.controller(snapshot: snapshot, session: session, applicationFrame: frame, nowMs: now)
+            return active == controller ? active : nil
+        }
         return screenshot
     }
 
@@ -47,6 +87,13 @@ enum ExportDismissalGeometryRegression {
         XCTAssertFalse(small.contains(oldPoint))
         let baseline = try snapshot(sheet: small)
         let session = try ExportDismissalGeometry.session(snapshot: baseline, nowMs: 10000)
+        XCTAssertEqual(try ExportDismissalGeometry.controller(snapshot: baseline, session: session, applicationFrame: window, nowMs: 10000), "activity-1")
+        XCTAssertFalse(try ExportDismissalGeometry.isDismissed(snapshot: baseline, session: session, touchStartedAtMs: 9799, nowMs: 10000))
+        let dismissed = try snapshot(sheet: small, count: 0)
+        XCTAssertFalse(try ExportDismissalGeometry.isDismissed(snapshot: dismissed, session: session, touchStartedAtMs: 9800, nowMs: 10000))
+        let afterTouch = try snapshot(sheet: small, atMs: 9900, count: 0)
+        XCTAssertTrue(try ExportDismissalGeometry.isDismissed(snapshot: afterTouch, session: session, touchStartedAtMs: 9800, nowMs: 10000))
+        XCTAssertThrowsError(try ExportDismissalGeometry.controller(snapshot: dismissed, session: session, applicationFrame: window, nowMs: 10000))
         for sheet in [small, expanded] {
             let text = try snapshot(sheet: sheet)
             let point = try ExportDismissalGeometry.point(snapshot: text, session: session, applicationFrame: window, nowMs: 10000)
@@ -110,5 +157,20 @@ enum ExportDismissalGeometryRegression {
 
     private static func rect(_ frame: CGRect) -> [String: CGFloat] {
         ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]
+    }
+}
+
+extension RecordingFixtureUITestConditions {
+    /// UIKit activity geometry identifies the real share surface and a safe backdrop on both fixture routes.
+    static func dismissNativeTranscriptShare(_ app: XCUIApplication, open: () -> Void) throws {
+        let marker = UITestConditions.element(app, "navigation-test-observation")
+        let session = try ExportDismissalGeometry.session(snapshot: UITestConditions.text(marker), nowMs: Date().timeIntervalSince1970 * 1000)
+        open()
+        let point = try ExportDismissalGeometryRegression.observe(marker, diagnosticName: "transcript-share-backdrop") { snapshot, now in
+            try ExportDismissalGeometry.point(snapshot: snapshot, session: session, applicationFrame: app.frame, nowMs: now)
+        }
+        let touchStartedAtMs = Date().timeIntervalSince1970 * 1000
+        app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
+        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session, touchStartedAtMs: touchStartedAtMs, diagnosticName: "transcript-share-dismissal")
     }
 }

@@ -85,6 +85,16 @@ test('Home discovers a protected saved Summary outside the attached history wind
     await view.unmount();
     view = undefined;
 
+    const exactSavedText =
+      summary.healthSummary!.analysis.hypotheses[0]!.summary;
+
+    await f.repository.put('health_observation', {
+      ...f.inside,
+      id: 'synthetic-saved-summary-later',
+      effectiveAt: '2026-10-02T00:00:00Z',
+      recordedAt: '2026-10-02T00:00:00Z',
+      ingestedAt: f.inside.ingestedAt,
+    });
     for (let index = 0; index < 24; index++) {
       const turn = {
         id: 'synthetic-newer-' + index,
@@ -124,6 +134,7 @@ test('Home discovers a protected saved Summary outside the attached history wind
     expect(screen.queryByTestId(body)).toBeNull();
     await act(async () => protect(true));
     expect(await screen.findByTestId(body)).toBeVisible();
+    expect(screen.getByText(exactSavedText)).toBeVisible();
     expect(f.synthesize).toHaveBeenCalledTimes(1);
     await act(async () => protect(false));
     expect(screen.queryByTestId(body)).toBeNull();

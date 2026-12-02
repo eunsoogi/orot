@@ -189,8 +189,8 @@ export async function readOverviewHealthSummary(
     ((await storage.newestSummaryId?.(lease)) !== selected || !current())
   )
     return;
-  if (saved.sourceChanged === true)
-    return { status: 'source-changed' } as const;
+  // The archive already admitted the exact committed body. Source freshness
+  // affects later evidence use, not whether the stored report is readable.
   const target: ArchivedCitationTarget = {
     sessionId: lease.id,
     sessionVersion: lease.version,

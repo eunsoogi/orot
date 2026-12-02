@@ -1,3 +1,4 @@
+import { notifyExplicitHealthDataRefresh } from '../../healthkit/explicitHealthDataRefresh';
 import { medicationMonthFixture } from '../../healthkit/testSupport/medicationMonthFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
@@ -97,7 +98,7 @@ test('opens the canonical Health Data settings route from the health records lib
   expect(push).toHaveBeenCalledWith('settings-health-data');
 });
 
-test('return from Health Data refreshes stored results without remounting the library or changing its filter', async () => {
+test('only a completed explicit Health Data operation refreshes the retained library', async () => {
   let onFocus = () => {};
   // Model the native retained scene's focus event; the settings screen continues to own its writes.
   const focusNavigation = {
@@ -134,8 +135,11 @@ test('return from Health Data refreshes stored results without remounting the li
   await fireEvent.press(
     screen.getByTestId('health-records-open-health-import'),
   );
-  imported = true;
   await act(async () => onFocus());
+  expect(loadObservations).toHaveBeenCalledTimes(before);
+  expect(screen.getByTestId('health-records-scroll')).toBe(page);
+  imported = true;
+  await act(async () => notifyExplicitHealthDataRefresh());
   expect(screen.getByTestId('health-records-scroll')).toBe(page);
   expect(
     screen.getByTestId('health-record-filter-heart_rate').props

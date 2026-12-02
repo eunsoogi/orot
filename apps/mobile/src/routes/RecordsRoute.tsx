@@ -18,6 +18,8 @@ import { hubSpacing } from '../layout/hubSpacing';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import { RecordsHeading, RecordsRouteEntries } from './RecordsRouteEntries';
 import type { RecordsTabAuthority } from './useAppRootTab';
+import { useRecordsRootPaintOwner } from './useRecordsRootPaintOwner';
+import { useRootTabActionGuard } from './RetainedRootTabPresentation';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { GeneratedReportRow } from '../generatedReports/types';
 import { LegacySymptomData } from './LegacySymptomData';
@@ -94,12 +96,21 @@ export function RecordsRoute({
   } = useMedicalDocumentImport(documentImportService, !pagedDocuments);
   const routeScrollPosition = useNavigationRouteScrollPosition();
   const recentMaterialReadyLease = useContext(RecentMaterialReadinessContext);
+  const { retained, guard } = useRootTabActionGuard();
+  const retainsPaint = retained && pagedDocuments && !showAllRecent;
+  const paint = useRecordsRootPaintOwner(
+    retainsPaint,
+    recentMaterialReadyLease,
+  );
+  const feedActive =
+    active &&
+    (!retainsPaint ||
+      !recentMaterialReadyLease ||
+      paint?.database === recentMaterialReadyLease.database);
   useEffect(() => {
-    // Source invalidation closes detail before file cleanup settles.
     if (activity === 'deleting' && !sourceDetail)
       routeScrollPosition?.restore();
   }, [activity, sourceDetail, routeScrollPosition]);
-
   function openSavedDocumentAtListPosition(sourceId: string) {
     if (onOpenDocumentDetail) {
       onOpenDocumentDetail(sourceId);
@@ -108,13 +119,11 @@ export function RecordsRoute({
     routeScrollPosition?.preserve();
     openSavedDocument(sourceId);
   }
-
   function returnToRecordsList() {
     if (activity === 'deleting') return;
     closeSavedDocument();
     routeScrollPosition?.restore();
   }
-
   if (stagedDocument) {
     return (
       <NavigationInlineTransition
@@ -128,8 +137,8 @@ export function RecordsRoute({
               document={stagedDocument}
               busy={activity !== null}
               message={message}
-              onSave={saveMedicalDocument}
-              onCancel={discardMedicalDocument}
+              onSave={guard(saveMedicalDocument)}
+              onCancel={guard(discardMedicalDocument)}
             />
           }
           secondary={<MedicalDocumentReviewPreview document={stagedDocument} />}
@@ -172,6 +181,7 @@ export function RecordsRoute({
           <RecordsRecentSources
             showAll={showAllRecent}
             recentMaterialReadyLease={recentMaterialReadyLease}
+            retainedPaintOwner={paint}
             pagedAudio={pagedAudio}
             pagedDocuments={pagedDocuments}
             onViewAll={onOpenRecentRecords}
@@ -187,7 +197,7 @@ export function RecordsRoute({
             onOpenRecording={openRecentRecording}
             onOpenReport={openReport}
             onOpenMemory={openMemory}
-            active={active}
+            active={feedActive}
             ownership={ownership}
             tabAuthority={recordsTabAuthority}
             onOpenSavedRecordings={onOpenSavedRecordings}
@@ -204,8 +214,12 @@ export function RecordsRoute({
                 onOpenManualHistory={onOpenManualHistory}
                 medicalDocumentOpening={activity === 'selecting'}
                 medicalDocumentDisabled={activity !== null}
-                onImportMedicalDocument={() => selectMedicalDocument('files')}
-                onImportMedicalPhoto={() => selectMedicalDocument('photos')}
+                onImportMedicalDocument={guard(() =>
+                  selectMedicalDocument('files'),
+                )}
+                onImportMedicalPhoto={guard(() =>
+                  selectMedicalDocument('photos'),
+                )}
               />
               {message ? (
                 <Text

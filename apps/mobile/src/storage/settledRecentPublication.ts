@@ -119,6 +119,7 @@ export async function readmitSettledRecentPair(
     media: Lane;
     material: Lane;
     firstPageOnly: boolean;
+    expectedDatabase?: SqlDatabase;
     activeOwner: () => boolean;
     protectedReadable: () => Promise<boolean | null>;
   }>,
@@ -138,7 +139,8 @@ export async function readmitSettledRecentPair(
     !input.firstPageOnly ||
     !media ||
     !material ||
-    media.database !== material.database
+    media.database !== material.database ||
+    (input.expectedDatabase && media.database !== input.expectedDatabase)
   )
     return false;
   const current = () =>
@@ -173,4 +175,43 @@ export async function readmitSettledRecentPair(
   } catch {
     return false;
   }
+}
+
+type RetainedPaintPair = Readonly<{
+  media: Lane;
+  material: Lane;
+  firstPageOnly: boolean;
+  paint: Readonly<{ database: SqlDatabase; isCurrent: () => boolean }>;
+  freshLease: Readonly<{ database: SqlDatabase; isCurrent: () => boolean }>;
+  protectedReadable: () => Promise<boolean | null>;
+}>;
+
+/** Rebind paint only to a currently admitted lease for the original DB.
+ * The mounted scene owns paint retirement; this receipt never carries row actions. */
+export function readmitRetainedRecentPair(
+  input: RetainedPaintPair,
+  reveal: () => void,
+) {
+  const {
+    media,
+    material,
+    firstPageOnly,
+    paint,
+    freshLease,
+    protectedReadable,
+  } = input;
+  return readmitSettledRecentPair(
+    {
+      media,
+      material,
+      firstPageOnly,
+      expectedDatabase: paint.database,
+      activeOwner: () =>
+        paint.database === freshLease.database &&
+        paint.isCurrent() &&
+        freshLease.isCurrent(),
+      protectedReadable,
+    },
+    reveal,
+  );
 }

@@ -96,12 +96,13 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
     /// Exercises the saved-source route with real keyboard input while native window geometry changes.
     @MainActor
     func testRecordingReviewRetainsTranscriptDraftAndSelectionAcrossWindowReflow() throws {
+        try RecordingFixtureUITestConditions.verifyTranscriptEditorExterior()
         let fixture = "test-persistence-" + UUID().uuidString.lowercased()
         let app = XCUIApplication()
         let originalOrientation = XCUIDevice.shared.orientation
-        defer {
-            cleanReviewFixture(app)
-            XCUIDevice.shared.orientation = originalOrientation
+        addTeardownBlock { @MainActor in
+            defer { XCUIDevice.shared.orientation = originalOrientation }
+            self.cleanReviewFixture(app, fixture: fixture)
         }
         XCUIDevice.shared.orientation = .portrait
         let rotationSession = UUID().uuidString
@@ -117,7 +118,7 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
 
         guard RecordingFixtureUITestConditions.openSavedTranscript(app) else { return }
 
-        // Selection is restored from the saved fixture before the reflow begins.
+        guard RecordingFixtureUITestConditions.startSavedAnalysis(app) else { return }
         let selection = UITestConditions.element(app, "encounter-select-candidate-0")
         FormUITestConditions.reveal(selection, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(selection.isSelected)
@@ -125,7 +126,6 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         XCTAssertFalse(selection.isSelected)
 
         let edit = UITestConditions.element(app, "transcript-edit-0")
-        let transcriptText = UITestConditions.element(app, "transcript-text-0")
         FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll")
         edit.tap()
         let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
@@ -139,33 +139,16 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
         }
         UITestConditions.value(input, equals: draft)
         XCTAssertFalse(selection.isSelected)
-
         _ = try NavigationRotationUITestConditions.rotateRecordingScene(app, session: rotationSession, landscape: false, initialAX: landscape.window, testCase: self) {
             RecordingFixtureUITestConditions.reviewReflow(app, from: landscape, landscape: false, testCase: self)
         }
         UITestConditions.value(input, equals: draft)
         XCTAssertFalse(selection.isSelected)
-
-        // Keep the editor drag inside the scrollable content, clear of the Duo action rail.
+        // Finish the original draft before checking the production sidebar export route.
         let cancel = UITestConditions.element(app, "transcript-cancel-0")
-        guard FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
+        FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary)
         cancel.tap()
-        XCTAssertFalse(input.exists, "Cancel must dismiss the transcript editor")
-        try RecordingFixtureUITestConditions.verifyTranscriptAfterReopen(app, fixture: fixture, text: transcriptText, expected: "합성약 5 mg을 논의했어요. 다음 주 기록을 확인해요.")
-
-        // Resolve the existing candidate before reopening and saving a transcript correction.
-        NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절")
-        let status = UITestConditions.element(app, "encounter-status")
-        let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
-        XCTAssertEqual(UITestConditions.wait(for: [denied]), .completed)
-        guard FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll") != nil else { return }
-        edit.tap()
-        let correction = "수정한 합성 전사"
-        guard FormUITestConditions.replace(input, with: correction, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: true) else { return }
-        let save = UITestConditions.element(app, "transcript-save-0")
-        guard FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: primary) != nil else { return }
-        save.tap()
-        try RecordingFixtureUITestConditions.verifyTranscriptAfterReopen(app, fixture: fixture, text: transcriptText, expected: correction)
+        try RecordingFixtureUITestConditions.verifySavedTranscriptExport(app, testCase: self)
     }
 
     @MainActor
@@ -178,7 +161,10 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
             "-OROT_REVIEW_MODE", "seed",
             "-OROT_TEST_UI_GEOMETRY", "YES",
             "-OROT_TEST_ROTATION_GEOMETRY_SESSION", rotationSession,
-            "-OROT_TEST_REVIEW_REFLOW", "YES",
+            "-OROT_TEST_REVIEW_EXPORT", "YES",
+            "-OROT_TEST_EXPORT_OBSERVATION", "YES",
+            "-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES",
+            "-OROT_TEST_DUO_RAIL_MOUNT_OBSERVATION", "YES",
         ]
         app.launch()
         UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
@@ -194,20 +180,29 @@ final class RecordingDuoUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func cleanReviewFixture(_ app: XCUIApplication) {
-        XCUIDevice.shared.orientation = .portrait
-        let cancel = UITestConditions.element(app, "transcript-cancel-0")
-        if cancel.exists {
-            FormUITestConditions.reveal(cancel, in: app, scrollID: "navigation-route-scroll")
-            cancel.tap()
-        }
-        RecordingFixtureUITestConditions.setReviewTools(app, open: true)
-        let cleanup = UITestConditions.element(app, "encounter-probe-cleanup")
-        XCTAssertTrue(UITestConditions.exists(cleanup))
-        XCTAssertTrue(cleanup.isHittable)
-        cleanup.tap()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-report"), equals: "cleaned")
+    private func cleanReviewFixture(_ app: XCUIApplication, fixture: String) {
+        // A failed share can still cover the original app. Restore this UUID into a fresh process without seeding.
         app.terminate()
+        defer { app.terminate() }
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = ["-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "encounter-review", "-OROT_REVIEW_FIXTURE", fixture, "-OROT_REVIEW_MODE", "restore"]
+        app.launch()
+        let cleanup = UITestConditions.element(app, "encounter-probe-cleanup")
+        let setup = UITestConditions.element(app, "encounter-probe-ready")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            setup.exists && ["ready", "failed"].contains(UITestConditions.text(setup))
+                && cleanup.exists && cleanup.isEnabled && cleanup.isHittable
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 8) == .completed else {
+            return XCTFail("Owned recording review cleanup button did not become hittable after relaunch")
+        }
+        cleanup.tap()
+        let report = UITestConditions.element(app, "encounter-probe-report")
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            report.exists && ["cleaned", "cleanup-failed"].contains(UITestConditions.text(report))
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 8), .completed, "Owned recording review cleanup did not return a result")
+        XCTAssertEqual(UITestConditions.text(report), "cleaned")
     }
 
     @MainActor

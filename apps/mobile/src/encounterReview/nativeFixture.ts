@@ -3,7 +3,10 @@ import {
   seedSyntheticEncounter,
   syntheticEncounterModel,
 } from '../agent/encounter/syntheticFixture';
-import { createEncounterReviewService } from './service';
+import {
+  createEncounterReviewService,
+  type EncounterReviewService,
+} from './service';
 import { EncounterReviewController } from './controller';
 import { createNativeReviewDiagnostics } from './nativeDiagnostics';
 
@@ -136,4 +139,16 @@ export async function runEncounterReviewFixture(
     modelCalls: synthetic.calls(),
     cleanupVerified: true,
   };
+}
+
+/** Seed candidates through the real protected service for the disposable reflow fixture. */
+export async function prepareStoredReflowCandidates(
+  service: EncounterReviewService,
+  sourceId: string,
+  consent: Parameters<EncounterReviewService['start']>[1],
+  signal: AbortSignal,
+) {
+  const review = await service.start(sourceId, consent, signal);
+  if (review.status !== 'pending' || !review.pending.candidates.length)
+    throw new Error('Reflow fixture needs selectable review candidates.');
 }

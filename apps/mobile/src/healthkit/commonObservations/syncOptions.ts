@@ -1,3 +1,5 @@
+import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
+import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import type { RecordRepository } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
@@ -52,6 +54,8 @@ interface SyncCommonObservationChangesSharedOptions {
   /** Optional owned observer lifetime, restrictive only. */
   readonly operationCurrent?: () => boolean;
   readonly confirmOperationCurrent?: () => Promise<boolean>;
+  /** Canonical data authority for a committed wake, independent of a transient scene lease. */
+  readonly committedWorkoutOwnerCurrent?: () => boolean;
   /** Observes phases without replacing the repository object used for its lock. */
   readonly instrumentation?: CommonObservationInstrumentation;
   readonly now: () => string;
@@ -104,4 +108,41 @@ export function commonSyncResult(
     skipped,
     cursorAdvanced,
   };
+}
+
+// An observer disappearing is not permission to address another database.
+function canNotifyCommittedWorkout(
+  options: SyncCommonObservationChangesOptions,
+): boolean {
+  try {
+    const current =
+      options.committedWorkoutOwnerCurrent ?? options.operationCurrent;
+    return current ? current() === true : true;
+  } catch {
+    // Do not hide the original importer error or manufacture a wake.
+    return false;
+  }
+}
+
+/** A committed page survives ordinary cancellation, not a later local clear. */
+export async function withCommittedWorkoutNotification(
+  options: SyncCommonObservationChangesOptions,
+  run: (mark?: () => void) => Promise<CommonObservationSyncResult>,
+): Promise<CommonObservationSyncResult> {
+  if (options.feature !== 'workouts') return run();
+  let cleared = false;
+  let committed = false;
+  const unsubscribe = subscribeLocalDataClear(() => {
+    cleared = true;
+  });
+  try {
+    return await run(() => {
+      committed = true;
+    });
+  } finally {
+    unsubscribe();
+    // Only the latest live data owner may publish the already committed mutation.
+    if (committed && !cleared && canNotifyCommittedWorkout(options))
+      notifyWorkoutImportCommitted();
+  }
 }
