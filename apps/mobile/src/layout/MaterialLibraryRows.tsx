@@ -3,6 +3,7 @@ import {
   useWindowDimensions,
   View,
   type ViewProps,
+  type PressableProps,
 } from 'react-native';
 import { AppButton } from './AppButton';
 import { AppSymbol } from './AppSymbol';
@@ -89,7 +90,7 @@ export function MaterialLibraryRow({
   disabled,
   insideSwipeFace = false,
   ...props
-}: {
+}: Pick<PressableProps, 'accessibilityActions' | 'onAccessibilityAction'> & {
   readonly title: string;
   readonly disabled?: boolean;
   readonly accessibilityLabel?: string;
