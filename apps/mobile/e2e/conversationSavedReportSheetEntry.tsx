@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { AppRegistry, NativeModules, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { HealthObservationSchema } from '@orot/domain';
+import { waitForSavedReportSourceRead } from './savedReportSourceReadGate';
 import { name as appName } from '../app.json';
 import { ConversationSourcePresentationScopes } from '../src/aiFeatures/integration/ConversationSourcePresentationScopes';
 import { createConversationSessionOptions } from '../src/aiFeatures/integration/conversationSessionOptions';
@@ -129,19 +130,14 @@ function resolver(
             if (!signal || signal.aborted) return null;
             const holdUntilCancelled = !firstReadSignal;
             if (holdUntilCancelled) firstReadSignal = signal;
-            await new Promise<void>(release => {
-              // The timer models slow fixture I/O on reopening; the dismissal pass has no timer.
-              const timer = holdUntilCancelled
-                ? undefined
-                : setTimeout(finish, releaseDelayMs);
-              function finish() {
-                clearTimeout(timer);
-                signal?.removeEventListener('abort', finish);
-                release();
-              }
-              signal.addEventListener('abort', finish, { once: true });
-            });
-            return signal.aborted ? null : discovery.read(runId, signal);
+            const ready = await waitForSavedReportSourceRead(
+              signal,
+              holdUntilCancelled ? undefined : releaseDelayMs,
+              holdUntilCancelled
+                ? () => observe('held protected source read')
+                : undefined,
+            );
+            return ready ? discovery.read(runId, signal) : null;
           },
         };
       },
