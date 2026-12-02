@@ -37,6 +37,7 @@ export function useConversationJumpToLatest(input: {
   } = input;
   const reduceMotion = useContext(NavigationMotionContext);
   const animatedTarget = useRef<number | null>(null);
+  const settledReader = useRef(false);
   const focusGeneration = useRef(input.replyFocusGeneration);
   // A notification focus owns the next scroll, even before its row layout arrives.
   if (focusGeneration.current !== input.replyFocusGeneration) {
@@ -61,6 +62,7 @@ export function useConversationJumpToLatest(input: {
   const measured = useRef<Geometry | null>(null);
   useEffect(() => {
     measured.current = null;
+    settledReader.current = false;
     animatedTarget.current = null;
     setAway(false);
   }, [setAway]);
@@ -110,6 +112,23 @@ export function useConversationJumpToLatest(input: {
       previous !== null &&
       (previous.height !== layoutMeasurement.height ||
         previous.contentHeight !== contentSize.height);
+    const nearLatest = conversationIsNearLatest(
+      compact ? messageEnd.current : null,
+      layoutMeasurement.height,
+      composerInset,
+      contentSize.height,
+      contentOffset.y,
+    );
+    const passiveLatest =
+      !userScrolling.current && !followsBottom.current && nearLatest;
+    // A queued same-size frame at the old bottom cannot replace a settled drag.
+    if (
+      !changed &&
+      settledReader.current &&
+      passiveLatest &&
+      expectedOffset.current === null
+    )
+      return;
     scrollGeometry.current = {
       height: layoutMeasurement.height,
       contentHeight: contentSize.height,
@@ -188,23 +207,9 @@ export function useConversationJumpToLatest(input: {
       ) < 1
     )
       return;
-    // Only follow streamed content while the reader remains near the bottom.
-    const nearLatest = conversationIsNearLatest(
-      compact ? messageEnd.current : null,
-      layoutMeasurement.height,
-      composerInset,
-      contentSize.height,
-      contentOffset.y,
-    );
-    // A source page sheet can remeasure the underlying viewport at a
-    // temporary bottom. That does not return follow ownership to the reader.
-    if (
-      changed &&
-      !userScrolling.current &&
-      !followsBottom.current &&
-      nearLatest
-    )
-      return;
+    // A source sheet remeasure at a temporary bottom is also passive.
+    if (changed && passiveLatest) return;
+    if (readerSettled) settledReader.current = !nearLatest;
     followsBottom.current = nearLatest;
   };
   return {
@@ -219,7 +224,7 @@ export function useConversationJumpToLatest(input: {
     },
     jump() {
       // Explicit activation gives following back to the reader, even during generation.
-      followsBottom.current = true;
+      settledReader.current = false;
       userScrolling.current = false;
       const geometry = measured.current;
       const y =
