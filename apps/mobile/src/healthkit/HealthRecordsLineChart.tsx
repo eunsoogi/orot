@@ -62,11 +62,12 @@ export function HealthRecordsLineChart({
       buildHealthChartSeries(
         category,
         workoutBars
-          ? observations.filter(record =>
-              record.concept === workoutDurationConcept &&
-              record.value.kind === 'quantity' &&
-              record.value.unit === workoutDurationUnit &&
-              isWorkoutDurationAmount(record.value.amount),
+          ? observations.filter(
+              record =>
+                record.concept === workoutDurationConcept &&
+                record.value.kind === 'quantity' &&
+                record.value.unit === workoutDurationUnit &&
+                isWorkoutDurationAmount(record.value.amount),
             )
           : observations,
       ),

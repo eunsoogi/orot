@@ -224,7 +224,9 @@ export async function projectOverviewMetricSnapshot(
           row =>
             (row.concept === concept ||
               (metric === 'bodyMass' && row.concept === 'weight')) &&
-            !combinedOrdinary && includesSensor(row.sensor) && row.unit !== unit,
+            !combinedOrdinary &&
+            includesSensor(row.sensor) &&
+            row.unit !== unit,
         ));
     if (result) {
       const sleepEpisode =

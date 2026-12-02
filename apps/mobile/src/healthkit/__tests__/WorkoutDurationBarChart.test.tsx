@@ -19,9 +19,10 @@ function record(
   const source = healthObservation(id, 'workout_duration', time);
   return {
     ...source,
-    workout: sourceIdentifier === 'source-b'
-      ? { activityType: 13, activityName: 'cycling' }
-      : { activityType: 37, activityName: 'running' },
+    workout:
+      sourceIdentifier === 'source-b'
+        ? { activityType: 13, activityName: 'cycling' }
+        : { activityType: 37, activityName: 'running' },
     value: { kind: 'quantity', amount, unit },
     provenance: {
       ...source.provenance,

@@ -29,7 +29,9 @@ function imported(
       endDate: at,
       sourceIdentifier,
       sourceName:
-        sourceIdentifier === 'synthetic.watch' ? 'Synthetic watch' : 'Synthetic phone',
+        sourceIdentifier === 'synthetic.watch'
+          ? 'Synthetic watch'
+          : 'Synthetic phone',
     }),
   );
   if (mapped.status !== 'mapped') throw new Error('Fixture invalid');
@@ -100,7 +102,8 @@ test('grouped heart chart includes admitted sources but preserves category and o
       comparison: null,
     });
     expect(
-      chart.metrics.restingHeartRate?.days.find(day => day.value === 206 / 3)?.range,
+      chart.metrics.restingHeartRate?.days.find(day => day.value === 206 / 3)
+        ?.range,
     ).toEqual({
       minimum: 56,
       maximum: 90,

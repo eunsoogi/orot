@@ -37,10 +37,7 @@ test('combines daily body-mass readings from all scales without adding measureme
         concept: 'body_mass',
         unit: 'kg',
         source: 'other-scale',
-        days: [
-          day('2026-10-13', '02', 75),
-          day('2026-10-14', '01', 76),
-        ],
+        days: [day('2026-10-13', '02', 75), day('2026-10-14', '01', 76)],
       },
     ],
     sleep: [],
@@ -59,11 +56,13 @@ test('combines daily body-mass readings from all scales without adding measureme
   );
   expect(result?.latest).toEqual({ date: '2026-10-14', value: 76 });
   expect(result?.days.find(item => item.date === '2026-10-13')?.value).toBe(75);
-  expect(result?.days.find(item => item.date === '2026-10-12')?.value).toBeNull();
+  expect(
+    result?.days.find(item => item.date === '2026-10-12')?.value,
+  ).toBeNull();
   expect(result?.comparison).toBeNull();
-  expect(projectOverviewMetric(report, 'bodyMass', 'Legacy')?.latest.value).toBe(
-    74,
-  );
+  expect(
+    projectOverviewMetric(report, 'bodyMass', 'Legacy')?.latest.value,
+  ).toBe(74);
   expect(
     projectOverviewMetric(
       { ...report, quantities: [...report.quantities].reverse() },

@@ -38,7 +38,10 @@ export function workoutDurationPreviewSeries(
     const date = dateKey(formatter, time);
     if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) continue;
     sessions.add(observation.id);
-    const bucket = buckets.get(date) ?? { value: 0, sources: new Set<string>() };
+    const bucket = buckets.get(date) ?? {
+      value: 0,
+      sources: new Set<string>(),
+    };
     const total = bucket.value + value.amount;
     if (!Number.isFinite(total)) continue;
     bucket.value = total;

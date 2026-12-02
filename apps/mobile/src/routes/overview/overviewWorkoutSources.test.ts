@@ -24,9 +24,10 @@ test('the Workout card totals distinct categories and app sources by local day',
       const sample = healthObservation(id, 'workout_duration', at);
       await repo.put('health_observation', {
         ...sample,
-        workout: sourceName === 'Watch'
-          ? { activityType: 37, activityName: 'running' }
-          : { activityType: 13, activityName: 'cycling' },
+        workout:
+          sourceName === 'Watch'
+            ? { activityType: 37, activityName: 'running' }
+            : { activityType: 13, activityName: 'cycling' },
         provenance: {
           ...sample.provenance,
           source: { system: 'healthkit', sourceIdentifier, sourceName },
