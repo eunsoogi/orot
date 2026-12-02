@@ -25,7 +25,7 @@ export function ManualHistoryDateControls({
   onToggleDateKnowledge,
 }: ManualHistoryDateControlsProps) {
   const [request, setRequest] = useState({ id: 0, date: '' });
-  const pending = useRef(false);
+  const pending = useRef<'idle' | 'awaiting' | 'retired'>('idle');
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{t('manualHistory.form.dateLabel')}</Text>
@@ -40,8 +40,8 @@ export function ManualHistoryDateControls({
               disabled={disabled}
               title={effectiveDate || t('manualHistory.form.chooseDate')}
               onPress={() => {
-                if (pending.current) return;
-                pending.current = true;
+                if (pending.current !== 'idle') return;
+                pending.current = 'awaiting';
                 setRequest(previous => ({
                   id: previous.id + 1,
                   date: effectiveDate,
@@ -63,7 +63,11 @@ export function ManualHistoryDateControls({
             variant="secondary"
             disabled={disabled}
             accessibilityState={{ selected: dateUnknown }}
-            onPress={onToggleDateKnowledge}
+            onPress={() => {
+              // The user's choice supersedes this sheet, but keep its slot until UIKit replies.
+              if (pending.current === 'awaiting') pending.current = 'retired';
+              onToggleDateKnowledge();
+            }}
             testID="manual-history-date-unknown"
             title={
               dateUnknown
@@ -73,11 +77,13 @@ export function ManualHistoryDateControls({
           />
         </View>
       </View>
-      {/* Keep the anchor mounted when date knowledge changes so an old request cannot replay. */}
+      {/* Keep the anchor mounted so a retired sheet can release its slot without replaying the request. */}
       <ManualHistoryDatePicker
         request={request}
         onResult={result => {
-          pending.current = false;
+          const acceptsResult = pending.current === 'awaiting';
+          pending.current = 'idle';
+          if (!acceptsResult) return;
           if (result.date) onEffectiveDateChange(result.date);
           if (result.error) {
             Alert.alert(t('manualHistory.form.datePickerError'));
