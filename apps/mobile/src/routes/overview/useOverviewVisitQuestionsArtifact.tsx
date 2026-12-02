@@ -14,6 +14,7 @@ import {
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
+import { reproveWatchedReport } from '../../navigation/confirmRetainedNativeForeground';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { useOverviewVisitUnlock } from './useOverviewVisitUnlock';
@@ -73,8 +74,7 @@ export function useOverviewVisitQuestionsArtifact(
     invalidate,
     retire,
     () => settledRead.current,
-    async () =>
-      !epoch.current || (await nativeWitness.current?.confirm()) === true,
+    () => reproveWatchedReport(epoch.current, nativeWitness.current, true),
     actionsCurrent,
   );
   const { canAccess, canPresent, accessVersion, actionVersion } = access;
@@ -198,21 +198,19 @@ export function useOverviewVisitQuestionsArtifact(
     failed: () => setRead('error'),
   });
   const retained =
+    active &&
     canShieldRetainedVisit &&
     canPresent() &&
     appointment === admittedAppointment &&
     admittedSession.current === snapshot.activeId;
   const settled =
-    (available || retained) &&
-    receipt &&
-    admittedReceipt === receipt &&
-    session &&
-    message;
+    (available || retained) && receipt && admittedReceipt === receipt;
   const editor =
-    settled && session && appointment ? (
+    settled && session && message && appointment ? (
       <OverviewVisitQuestionsEditor
         message={message}
         enabled={available && access.canAct()}
+        showBody={available}
         onCovered={() => {
           if (epoch.current === controller) invalidate();
         }}
