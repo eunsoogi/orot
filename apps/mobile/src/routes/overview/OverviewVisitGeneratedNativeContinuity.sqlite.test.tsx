@@ -35,7 +35,11 @@ test('generated Visit shares the retained owner and rechecks protection without 
       for (const callback of callbacks) callback(phase);
       f.phase();
     });
-  const view = await render(<Mounted {...f.props} />);
+  const ownership = {
+    isCurrent: () => true,
+    subscribe: () => () => undefined,
+  };
+  const view = await render(<Mounted {...f.props} ownership={ownership} />);
   const shield = () =>
     screen.getByTestId('overview-visit-snapshot-surface', {
       includeHiddenElements: true,
