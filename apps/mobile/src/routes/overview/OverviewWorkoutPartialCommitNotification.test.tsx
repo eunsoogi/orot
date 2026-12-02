@@ -9,7 +9,10 @@ import { syncCommonObservationChanges } from '../../healthkit/commonObservations
 import { createWorkoutCommitAuthority } from '../../healthkit/workoutAnchoredObservation';
 import { healthKitSampleChangesCheckpointKey } from '../../healthkit/sampleChangesCheckpoint';
 import { subscribeWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
-import { subscribeLocalSourceDeletion } from '../../storage/localDataClearEvents';
+import {
+  notifyLocalDataCleared,
+  subscribeLocalSourceDeletion,
+} from '../../storage/localDataClearEvents';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import {
   one,
@@ -37,6 +40,7 @@ test.each([
   'no authority',
   'owner replaced',
   'store cleared',
+  'common caller clear',
   'unreadable authority',
   'unknown authority null',
   'unknown authority undefined',
@@ -84,7 +88,9 @@ test.each([
             addedSamples: [sample],
             hasMore: true,
           });
-        if (mode === 'failure') throw new Error('second native page failed');
+        if (mode === 'common caller clear') notifyLocalDataCleared();
+        if (mode === 'failure' || mode === 'common caller clear')
+          throw new Error('second native page failed');
         if (mode !== 'replay' && !two) current = false;
         if (replacement) owner = replacement.database;
         if (mode === 'store cleared') authority.retire();
@@ -109,9 +115,12 @@ test.each([
           healthKit: fixture,
           repository: lane.repository,
           now: () => now.toISOString(),
-          operationCurrent: () => current,
+          ...(mode === 'common caller clear'
+            ? {}
+            : { operationCurrent: () => current }),
           ...(mode === 'no authority' ||
           mode === 'failure' ||
+          mode === 'common caller clear' ||
           mode === 'replay' ||
           two
             ? {}
@@ -123,7 +132,7 @@ test.each([
           });
         else
           await expect(pending).rejects.toThrow(
-            mode === 'failure'
+            mode === 'failure' || mode === 'common caller clear'
               ? 'second native page failed'
               : 'observation retired',
           );

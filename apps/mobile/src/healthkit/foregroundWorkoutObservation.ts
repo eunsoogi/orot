@@ -67,7 +67,12 @@ export function observeForegroundWorkoutChanges() {
     if (state === 'active') refresh();
     else owner.retire();
   });
-  const lost = protection.subscribeToLoss(owner.retire);
+  // A scene return can keep a committed mutation; actual protection loss
+  // retires its independent data authority even if the DB facade is unchanged.
+  const lost = protection.subscribeToLoss(() => {
+    commitAuthority.retire();
+    owner.retire();
+  }, false);
   const clear = subscribeLocalDataClear(() => {
     commitAuthority.retire();
     owner.retire();

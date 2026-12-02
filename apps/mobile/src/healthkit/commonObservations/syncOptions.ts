@@ -1,3 +1,5 @@
+import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
+import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import type { RecordRepository } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
@@ -109,7 +111,7 @@ export function commonSyncResult(
 }
 
 // An observer disappearing is not permission to address another database.
-export function canNotifyCommittedWorkout(
+function canNotifyCommittedWorkout(
   options: SyncCommonObservationChangesOptions,
 ): boolean {
   try {
@@ -119,5 +121,28 @@ export function canNotifyCommittedWorkout(
   } catch {
     // Do not hide the original importer error or manufacture a wake.
     return false;
+  }
+}
+
+/** A committed page survives ordinary cancellation, not a later local clear. */
+export async function withCommittedWorkoutNotification(
+  options: SyncCommonObservationChangesOptions,
+  run: (mark?: () => void) => Promise<CommonObservationSyncResult>,
+): Promise<CommonObservationSyncResult> {
+  if (options.feature !== 'workouts') return run();
+  let cleared = false;
+  let committed = false;
+  const unsubscribe = subscribeLocalDataClear(() => {
+    cleared = true;
+  });
+  try {
+    return await run(() => {
+      committed = true;
+    });
+  } finally {
+    unsubscribe();
+    // Only the latest live data owner may publish the already committed mutation.
+    if (committed && !cleared && canNotifyCommittedWorkout(options))
+      notifyWorkoutImportCommitted();
   }
 }

@@ -1,5 +1,4 @@
 import { tryWorkoutReadMetadataAnchor } from './tryStepAnchor';
-import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { commitObservedCommonPage } from './commitObservedCommonPage';
 import { reportDerivedHeartRateShape as reportShape } from './derivedHeartRateShapeDiagnostic';
 import { refreshRecentDiscreteHeartRate } from './refreshRecentDiscreteHeartRate';
@@ -10,8 +9,8 @@ import {
   toCommonObservationRecord,
 } from './mapper';
 import {
-  canNotifyCommittedWorkout,
   measureCommonObservationOperation,
+  withCommittedWorkoutNotification,
   commonSyncResult as result,
   type CommonObservationSyncResult,
   type SyncCommonObservationChangesOptions,
@@ -33,23 +32,11 @@ const PAGE_SIZE = 200;
 export function syncCommonObservationChanges(
   options: SyncCommonObservationChangesOptions,
 ): Promise<CommonObservationSyncResult> {
-  return serializeFeatureSync(options, async () => {
-    let committedWorkout = false;
-    const markWorkout =
-      options.feature === 'workouts'
-        ? () => {
-            committedWorkout = true;
-          }
-        : undefined;
-    try {
-      return await syncCommonObservationChangesExclusive(options, markWorkout);
-    } finally {
-      // A later native page can fail after an earlier page and its anchor committed.
-      // Keep one wake per serialized sync, including incomplete syncs.
-      if (committedWorkout && canNotifyCommittedWorkout(options))
-        notifyWorkoutImportCommitted();
-    }
-  });
+  return serializeFeatureSync(options, () =>
+    withCommittedWorkoutNotification(options, mark =>
+      syncCommonObservationChangesExclusive(options, mark),
+    ),
+  );
 }
 /** Commits each complete native page before using its opaque cursor for the next one. */
 async function syncCommonObservationChangesExclusive(
