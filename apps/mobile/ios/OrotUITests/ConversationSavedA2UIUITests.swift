@@ -54,8 +54,12 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         XCTAssertEqual(body.links.count, 0)
 
         let fallbackText = "Original synthetic opening.\n\nOriginal synthetic ending."
-        let fallback = history.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Original synthetic opening.")).element
-        XCTAssertTrue(UITestConditions.exists(fallback))
+        // Fabric also exposes a nested text leaf with the same label. Use the
+        // identified answer body so geometry and controls belong to this reply.
+        let fallbackBodies = history.staticTexts.matching(identifier: "rag-conversation-answer-body")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Original synthetic opening."))
+        XCTAssertEqual(fallbackBodies.count, 1)
+        let fallback = fallbackBodies.element
         XCTAssertEqual(fallback.label.split(whereSeparator: \.isWhitespace), fallbackText.split(whereSeparator: \.isWhitespace))
         XCTAssertNotNil(FormUITestConditions.reveal(fallback, in: app, scroll: history, requireHittable: false))
         XCTAssertEqual(fallback.buttons.count, 0)
