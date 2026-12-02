@@ -1,4 +1,5 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import { composeEncounterModel } from '../agent/encounter/modelComposition';
 import { extractEncounterCandidates } from '../agent/encounter/extraction';
@@ -11,6 +12,7 @@ export function encounterPageModel(input: {
   readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;
   readonly consent: ExecutionConsentPort;
   readonly selectionCurrent: () => boolean;
+  readonly bindPage?: (request: LanguageModelRequest, index: number) => boolean;
 }): Parameters<typeof extractLocalTranscriptPages>[0]['extract'] {
   return (transcript, index, isCurrent, signal) => {
     const model = composeEncounterModel(
@@ -32,7 +34,8 @@ export function encounterPageModel(input: {
           !(await isCurrent()) ||
           signal.aborted ||
           started ||
-          !input.selectionCurrent()
+          !input.selectionCurrent() ||
+          (input.bindPage && !input.bindPage(args[0], index))
         )
           throw new Error('The selected transcript page is unavailable.');
         started = true;
