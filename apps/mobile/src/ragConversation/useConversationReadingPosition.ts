@@ -16,7 +16,7 @@ import {
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import { openConversationReadingPosition } from './openConversationReadingPosition';
-import { conversationReadingKey } from './conversationReadingAnchor';
+import { conversationReadingAnchorIndex } from './conversationReadingAnchor';
 import type { DisplayMessage } from './conversationDisplayMessage';
 
 import type { Owner } from './conversationReadingPositionTypes';
@@ -159,9 +159,7 @@ export function useConversationReadingPosition(input: {
       !input.hasMore &&
       !input.loading &&
       !input.blocked &&
-      !input.messages.some(
-        m => (m.toolMessageId ?? m.retainedTurnId) === state.target?.turnId,
-      )
+      conversationReadingAnchorIndex(input.messages, state.target) === -1
     ) {
       state.target = undefined;
       input.followsBottom.current = true;
@@ -186,10 +184,7 @@ export function useConversationReadingPosition(input: {
       input.blocked
     )
       return;
-    const index = input.messages.findIndex((_, i) => {
-      const key = conversationReadingKey(input.messages, i);
-      return key?.turnId === target.turnId && key.role === target.role;
-    });
+    const index = conversationReadingAnchorIndex(input.messages, target);
     const row = input.messages[index];
     const top = row && state.rows.get(row.id);
     if (top === undefined) return;
