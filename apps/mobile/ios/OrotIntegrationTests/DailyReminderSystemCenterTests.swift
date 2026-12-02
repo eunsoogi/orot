@@ -129,7 +129,7 @@ final class DailyReminderSystemCenterTests: XCTestCase {
             ("interval", UNTimeIntervalNotificationTrigger(timeInterval: 300, repeats: false)),
             ("immediate", nil),
         ]
-        var rows: [String] = []
+        var rows = ["authorization=\(settings.authorizationStatus.rawValue)"]
         for (kind, trigger) in cases {
             let identifier = "trigger-class-comparison-\(UUID().uuidString)"
             let result: String
@@ -137,7 +137,9 @@ final class DailyReminderSystemCenterTests: XCTestCase {
                 try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
                 result = "accepted"
             } catch {
-                result = (error as NSError).domain == UNErrorDomain ? "rejected-un" : "rejected-other"
+                // Keep Apple's fixed domain and numeric code only. NSError details can contain system data.
+                let native = error as NSError
+                result = native.domain == UNErrorDomain ? "rejected-un,code=UNErrorDomain/\(native.code)" : "rejected-other"
             }
             let pending = await center.pendingNotificationRequests().contains { $0.identifier == identifier }
             rows.append("\(kind)=\(result),pending=\(pending ? "yes" : "no")")

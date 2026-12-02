@@ -25,12 +25,15 @@ test('trigger comparison is opt-in, records each outcome and cleans each owned r
     'center.pendingNotificationRequests()',
     'center.removePendingNotificationRequests(withIdentifiers: [identifier])',
     'center.removeDeliveredNotifications(withIdentifiers: [identifier])',
-    'rejected-un',
+    'authorization=\\(settings.authorizationStatus.rawValue)',
+    'let native = error as NSError',
+    'native.domain == UNErrorDomain ? "rejected-un,code=UNErrorDomain/\\(native.code)"',
     'rejected-other',
     'notification-trigger-class-comparison',
   ])
     assert.ok(section.includes(token), token);
   assert.ok(section.indexOf('removeDeliveredNotifications') < section.indexOf('XCTAttachment'));
+  assert.doesNotMatch(section, /localizedDescription|userInfo|String\(describing: error\)/u);
   assert.doesNotMatch(section, /DailyReminderNotifications\(defaults:|XCTAssertTrue\(.*pending/u);
 });
 
