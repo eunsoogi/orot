@@ -91,7 +91,12 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
 
         let rows = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "medical-document-source-")).allElementsBoundByIndex
         XCTAssertTrue(rows.contains { $0.exists && $0.frame.maxY > viewport.maxY }, "The fixture must show actual vertical overflow")
-        let anchor = try XCTUnwrap(rows.last { $0.exists && $0.isHittable && viewport.contains($0.frame) })
+        let visible = try XCTUnwrap(rows.last { $0.exists && $0.isHittable && viewport.contains($0.frame) })
+        // Scrolling can change which rows occupy the original query indices.
+        let anchors = scroll.buttons.matching(identifier: visible.identifier)
+        XCTAssertEqual(anchors.count, 1)
+        let anchor = anchors.element
+        let label = anchor.label
         let before = anchor.frame
         let origin = window.coordinate(withNormalizedOffset: .zero)
         func point(_ value: CGPoint) -> XCUICoordinate {
@@ -99,7 +104,9 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         }
         // A slow drag keeps the same row available for the before/after position comparison.
         point(from).press(forDuration: 0.1, thenDragTo: point(to), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertEqual(anchors.count, 1)
         XCTAssertTrue(anchor.exists && !anchor.frame.isEmpty)
+        XCTAssertEqual(anchor.label, label)
         XCTAssertEqual(scroll.frame.intersection(window.frame), viewport)
         XCTAssertLessThan(anchor.frame.minY, before.minY, "The same row must move upward after the outside drag")
         try NavigationUITestConditions.panelSnapshot(app, frames: [
