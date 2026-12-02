@@ -1,0 +1,61 @@
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useSyncExternalStore,
+} from 'react';
+import type {
+  StartupOverviewCommittedGroup,
+  StartupOverviewFrame,
+  StartupOverviewGroup,
+} from './startupOverviewSettlement';
+
+type Selection = StartupOverviewFrame['selection'];
+// The exact startup route may collect these only within its own render scope.
+export const StartupOverviewViewReceipts = createContext<
+  | {
+      record(
+        group: StartupOverviewGroup,
+        state?: StartupOverviewCommittedGroup,
+      ): () => void;
+      selection(state: Selection): () => void;
+      currentSelection?: () => Selection | undefined;
+      subscribeSelection?: (listener: () => void) => () => void;
+    }
+  | undefined
+>(undefined);
+
+/** React-commit evidence, not a paint acknowledgement. A replaced or hidden
+ * leaf retracts its old receipt, and uncommitted renders report nothing. */
+export function useStartupOverviewGroupReceipt(
+  group: StartupOverviewGroup | undefined,
+  state?: StartupOverviewCommittedGroup,
+) {
+  const sink = useContext(StartupOverviewViewReceipts);
+  useLayoutEffect(
+    () => group && sink?.record(group, state),
+    [sink, group, state],
+  );
+}
+
+export function useStartupOverviewSelectionReceipt(state: Selection) {
+  const sink = useContext(StartupOverviewViewReceipts);
+  useLayoutEffect(() => sink?.selection(state), [sink, state]);
+}
+
+// Visit has two independent sources: currently rendered template and exact
+// saved preview. A provisional empty from either alone cannot release startup.
+export const StartupVisitPreviewReceipt = createContext<
+  StartupOverviewCommittedGroup | undefined
+>(undefined);
+
+const noSelection = () => undefined;
+const noSubscribe = () => () => {};
+
+export function useStartupOverviewCommittedSelection() {
+  const scope = useContext(StartupOverviewViewReceipts);
+  return useSyncExternalStore(
+    scope?.subscribeSelection ?? noSubscribe,
+    scope?.currentSelection ?? noSelection,
+  );
+}

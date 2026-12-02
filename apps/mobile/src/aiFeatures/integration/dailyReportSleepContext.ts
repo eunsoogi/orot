@@ -125,7 +125,11 @@ export function dailyReportSleepContext(
     return {
       text,
       modelText: text,
-      ...(conflict ? { materialConflict: true as const } : {}),
+      ...(conflict
+        ? { materialConflict: true as const }
+        : !group.unknown && minutes > 0
+          ? { routineObservation: true as const }
+          : {}),
       sourceReferences: sourceRefs(group.indexes),
     };
   });

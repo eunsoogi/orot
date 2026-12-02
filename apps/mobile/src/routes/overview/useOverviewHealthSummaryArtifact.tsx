@@ -1,3 +1,8 @@
+import {
+  startupCanonicalReportPresentation as presentation,
+  startupSummaryFallbackPresentation,
+  useRetireReportActionOnUnmount,
+} from './startupCanonicalReportPresentation';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -12,7 +17,6 @@ import {
 } from '../../ragConversation/selectConversationChoice';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
-import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import {
   OverviewHealthSummaryResult,
   type SummaryState,
@@ -37,7 +41,12 @@ export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   >;
   readonly openStorage?: typeof openOverviewHealthSummaryStorage;
 };
-export function useOverviewHealthSummaryArtifact({
+export function useOverviewHealthSummaryArtifact(
+  input: OverviewHealthSummaryOwner,
+) {
+  return useOverviewHealthSummaryArtifactState(input)?.view;
+}
+export function useOverviewHealthSummaryArtifactState({
   active,
   ownership,
   actionsCurrent,
@@ -122,7 +131,6 @@ export function useOverviewHealthSummaryArtifact({
         if (!(await native.confirm()) || !current()) return;
         if (value?.status === 'saved')
           setState({ status: 'saved', value, key: asked.key });
-        else if (value) setState({ status: value.status, key: asked.key });
         else
           setState({
             status:
@@ -209,15 +217,11 @@ export function useOverviewHealthSummaryArtifact({
       }
     }
   };
-  useEffect(
-    () => () => {
-      start.current = undefined;
-    },
-    [],
-  );
+  useRetireReportActionOnUnmount(start);
   if (!canAccess()) return undefined;
   if (state.status === 'saved' && state.key === key && current())
-    return (
+    return presentation(
+      true,
       <OverviewHealthSummaryResult
         {...navigation}
         current={current}
@@ -228,23 +232,15 @@ export function useOverviewHealthSummaryArtifact({
         validated={state.value}
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
-      />
+      />,
     );
-  return (
-    <OverviewArtifactWidget
-      intent="health-summary"
-      onCreate={create}
-      disabled={disabled}
-      actionBusy={busy}
-      state={{
-        status:
-          state.status === 'saved' ||
-          session?.restoring ||
-          (state.status === 'source-changed' &&
-            (state.key !== key || !current()))
-            ? 'loading'
-            : state.status,
-      }}
-    />
+  return startupSummaryFallbackPresentation(
+    state,
+    Boolean(session?.restoring),
+    current,
+    Boolean(lease),
+    create,
+    disabled,
+    busy,
   );
 }

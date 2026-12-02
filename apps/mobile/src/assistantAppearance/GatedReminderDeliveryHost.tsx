@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { StartupInitialEntry } from '../appEntry/StartupOverviewCanonicalEntry';
+import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { AppointmentReminderDeliveryHost } from '../appointmentReminders/AppointmentReminderDeliveryHost';
 import type { NavigationController } from '../navigation/navigationController';
@@ -23,7 +25,11 @@ export function GatedReminderDeliveryHost({
   capturePromptTab?: () => () => boolean;
 } & Pick<ReplyDeliverySettings, 'retention' | 'loadLocalData'>) {
   const appearance = useAssistantAppearance();
-  useEffect(reconcileReplyPrivacy, []);
+  const runtimeActive = useAppRuntimeActive();
+  useEffect(
+    () => (runtimeActive ? reconcileReplyPrivacy() : undefined),
+    [runtimeActive],
+  );
   return (
     <ReminderGate
       controller={controller}
@@ -52,6 +58,7 @@ export function ReminderGate({
   selectTab: (tab: AppRootTab) => void;
   capturePromptTab?: () => () => boolean;
 } & Pick<ReplyDeliverySettings, 'retention' | 'loadLocalData'>) {
+  const initial = useContext(StartupInitialEntry);
   const lifecycle = useRef(0);
   useEffect(() => {
     lifecycle.current += 1;
@@ -122,8 +129,9 @@ export function ReminderGate({
   const markExplicitEntry = useMemo(
     () => () => {
       explicitEntryWon.current = true;
+      initial?.explicit();
     },
-    [],
+    [initial],
   );
   const execute = useMemo(
     () => (work: () => Promise<void>) =>
