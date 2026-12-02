@@ -108,8 +108,17 @@ export function dailyReportPersonalBaseline(
       unit,
       direction,
     });
-    // The main report skips ordinary within-history variation. Use the
-    // displayed observed day medians, not a clinical or personal normal range.
+    // Compare only observed day medians, not a clinical or personal normal range.
+    const insideObservedRange =
+      current >= Math.min(...pastDays) && current <= Math.max(...pastDays);
+    const routineText = t('dailyReport.baseline.withinObservedRange', {
+      concept,
+      today: display(current),
+      low,
+      high,
+      unit,
+      days: group.past.size,
+    });
     const outsideHistory = shownCurrent < low || shownCurrent > high;
     return [
       {
@@ -128,7 +137,9 @@ export function dailyReportPersonalBaseline(
                 direction,
               }),
             }
-          : {}),
+          : insideObservedRange
+            ? { routineObservation: true as const, focusText: routineText }
+            : {}),
         sourceReferences: sources
           .filter(
             source =>
