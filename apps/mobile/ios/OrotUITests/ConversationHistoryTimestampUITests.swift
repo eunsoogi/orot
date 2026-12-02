@@ -1,0 +1,75 @@
+import XCTest
+
+/// Observe the localized pixels and VoiceOver-facing properties of a read-only History transcript.
+@MainActor
+final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
+    func testSavedHistoryShowsOnlyTimeOrDateWithMatchingAccessibilityText() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-OROT_TEST_SCENARIO", "conversation-visual",
+            "-OROT_TEST_HISTORY_TIMESTAMP_LABELS", "YES",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US@calendar=gregorian",
+        ]
+        app.launch()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+
+        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
+        let session = UITestConditions.element(app, "conversation-history-session-2")
+        XCTAssertTrue(UITestConditions.exists(session) && session.isHittable)
+        session.tap()
+        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+
+        let transcript = UITestConditions.element(app, "rag-conversation-history")
+        let recentAnswer = app.staticTexts["Recent saved answer"]
+        XCTAssertTrue(UITestConditions.exists(recentAnswer))
+
+        let observations = try [
+            verifyTimestamp(app, transcript: transcript, name: "older-question", expected: "Jan 2, 2035", receipt: true),
+            verifyTimestamp(app, transcript: transcript, name: "older-answer", expected: "Jan 3, 2035", receipt: false),
+            verifyTimestamp(app, transcript: transcript, name: "recent-question", expected: "9:15 AM", receipt: true),
+            verifyTimestamp(app, transcript: transcript, name: "recent-answer", expected: "9:25 AM", receipt: false),
+        ]
+        // Report AX value and label independently of OCR. This test does not sample synthesized audio.
+        let data = try JSONSerialization.data(withJSONObject: observations, options: [.sortedKeys])
+        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+        attachment.name = "saved-history-timestamp-accessibility"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func verifyTimestamp(_ app: XCUIApplication, transcript: XCUIElement, name: String, expected: String, receipt: Bool) throws -> [String: Any] {
+        let identifier = receipt ? "conversation-message-receipt" : "conversation-answer-timestamp"
+        let spoken = receipt ? "질문 제출 시각 \(expected) · 보냄 \(expected)" : expected
+        let visible = receipt ? "\(expected) · 보냄" : expected
+        let pattern = words(expected).map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s+")
+        let matches = transcript.staticTexts.matching(identifier: identifier)
+            .matching(NSPredicate(format: "label MATCHES %@", ".*\(pattern).*"))
+        let element = matches.element
+        XCTAssertTrue(UITestConditions.exists(element))
+        XCTAssertEqual(matches.count, 1)
+        let frame = try XCTUnwrap(FormUITestConditions.reveal(element, in: app, scroll: transcript, towardTop: name.hasPrefix("older-"), requireHittable: false))
+        XCTAssertTrue(app.frame.intersection(transcript.frame).contains(frame))
+        let snapshot = try element.snapshot()
+        let label = snapshot.label
+        let value = snapshot.value as? String
+        XCTAssertEqual(words(label), words(spoken))
+        if let value, !value.isEmpty {
+            XCTAssertTrue(words(value) == words(visible) || words(value) == words(spoken), element.debugDescription)
+        }
+        try RenderedTextUITestConditions.verify(
+            RenderedTextUITestConditions.sample(element, in: app),
+            equals: visible,
+            accessibleText: value.flatMap { $0.isEmpty ? nil : $0 } ?? spoken,
+            ocrAlternative: receipt ? "\(expected) • 보냄" : nil,
+            attachmentName: "saved-history-\(name)-timestamp",
+            testCase: self,
+        )
+        return ["fixture": name, "label": label, "value": value as Any? ?? NSNull()]
+    }
+
+    private func words(_ text: String) -> [Substring] {
+        text.split(whereSeparator: \.isWhitespace)
+    }
+}
