@@ -187,31 +187,28 @@ test.each([
       if (reason === 'native-denied') protect(false);
       const cold = await mount();
       pending.push(cold.unmount);
-      if (reason === 'displayed' || reason === 'outside-period-stock-write') {
-        expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-      } else {
-        const summary = within(
-          screen.getByTestId('overview-artifact-health-summary'),
-        );
-        if (reason === 'in-period-stock-write') {
-          expect(
-            await summary.findByText(
-              '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',
-            ),
-          ).toBeVisible();
-          expect(
-            summary.getByRole('button', { name: '요약 다시 만들기' }),
-          ).toBeEnabled();
-          expect(summary.queryByText('결과를 준비하지 못했어요.')).toBeNull();
-        } else {
-          expect(
-            await summary.findByText('결과를 준비하지 못했어요.'),
-          ).toBeVisible();
-          expect(
-            summary.queryByRole('button', { name: '요약 다시 만들기' }),
-          ).toBeNull();
-        }
+      const summary = within(
+        screen.getByTestId('overview-artifact-health-summary'),
+      );
+      if (
+        reason === 'native-denied' ||
+        reason === 'exact-projection-rejected'
+      ) {
+        expect(
+          await summary.findByText('결과를 준비하지 못했어요.'),
+        ).toBeVisible();
         expect(screen.queryByTestId('health-summary-card')).toBeNull();
+      } else {
+        expect(await summary.findByTestId('health-summary-card')).toBeVisible();
+        // Only the exact synthesized body can satisfy a cold archive read.
+        expect(
+          await summary.findByText(f.saved.analysis.hypotheses[0]!.summary),
+        ).toBeVisible();
+        expect(
+          summary.queryByText(
+            '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',
+          ),
+        ).toBeNull();
       }
       if (reason === 'native-denied') {
         // Retry requires a fresh positive native event, never a silent second generation.
@@ -223,14 +220,14 @@ test.each([
       expect(f.synthesize).toHaveBeenCalledTimes(1);
       if (reason === 'in-period-stock-write') {
         await act(async () => protect(false));
-        expect(
-          screen.queryByRole('button', { name: '요약 다시 만들기' }),
-        ).toBeNull();
         expect(screen.queryByTestId('health-summary-card')).toBeNull();
         await act(async () => protect(true));
-        const regenerate = await screen.findByRole('button', {
-          name: '요약 다시 만들기',
-        });
+        expect(await screen.findByTestId('health-summary-card')).toBeVisible();
+        const actionId = 'overview-artifact-health-summary-create';
+        // Lock retires the prior card and its callbacks. Query the newly
+        // mounted action only after it has exact current send admission.
+        await waitFor(() => expect(screen.getByTestId(actionId)).toBeEnabled());
+        const regenerate = screen.getByTestId(actionId);
         expect(f.synthesize).toHaveBeenCalledTimes(1);
         await fireEvent.press(regenerate);
         await waitFor(() => expect(f.synthesize).toHaveBeenCalledTimes(2));

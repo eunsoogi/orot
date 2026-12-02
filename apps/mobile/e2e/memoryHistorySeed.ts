@@ -1,11 +1,15 @@
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
+import { createAgentMemory } from '@orot/agent-memory';
 import { createAppearanceStore } from '../src/assistantAppearance/appearanceStore';
+import { manualHistoryMemory } from '../src/memory/userStatementMemory';
+import { SqlCipherAgentMemoryStorage } from '../src/storage/agentMemoryStorage';
 import {
   openLocalStorage,
   openLocalAgentMemoryDatabase,
 } from '../src/storage/secureDatabase';
 const names = [
   'known',
+  'unified',
   'unknown',
   'draft',
   'rail',
@@ -47,6 +51,35 @@ export async function seedMemoryHistory(name: unknown): Promise<void> {
       details: 'Synthetic previously stored user statement.',
       effectiveDate: { status: 'unknown' },
     });
+    if (name === 'unified') {
+      // This second original keeps its projection through the first original's correction and relaunch.
+      const retained = await repository.create({
+        kind: 'note',
+        title: 'Synthetic retained dated original',
+        details: 'Synthetic retained user statement.',
+        effectiveDate: { status: 'known', date: '2024-01-07' },
+      });
+      const memory = await createAgentMemory({
+        storage: new SqlCipherAgentMemoryStorage(scoped),
+        embedder: {
+          embed: async texts => texts.map(() => new Float32Array([1, 0])),
+        },
+      });
+      try {
+        await memory.remember(manualHistoryMemory(retained));
+        await memory.remember({
+          memoryKey: 'synthetic-unified-preference',
+          text: 'Synthetic independent preference.',
+          kind: 'preference',
+          provenance: {
+            sourceIds: ['synthetic-unified-preference-source'],
+            reviewState: 'user_confirmed',
+          },
+        });
+      } finally {
+        await memory.close();
+      }
+    }
     await transaction.execute(
       'INSERT INTO memory_native_fixture_seed (name) VALUES (?)',
       [String(name)],

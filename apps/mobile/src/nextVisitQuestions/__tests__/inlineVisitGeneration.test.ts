@@ -107,3 +107,92 @@ test('discards a result after its conversation owner changes', async () => {
   });
   expect(result.status).toBe('cancelled');
 });
+
+test('a saved revision changed during generation belongs only to a later request', async () => {
+  const original = questions[0]!;
+  const updated = {
+    ...original,
+    questionText: '저장된 질문을 수정했어요.',
+    identity: { ...original.identity!, expectedRevision: 'revision-2' },
+  };
+  let currentSaved = original;
+  const loadSaved = jest.fn(async (appointmentId: string) => ({
+    status: 'ready' as const,
+    appointmentId,
+    questions: [currentSaved],
+    caveats: [],
+  }));
+  const result = {
+    status: 'ready' as const,
+    questions: [questions[1]!],
+    caveats: [],
+  };
+  let start!: () => void;
+  let finish!: (value: typeof result) => void;
+  const started = new Promise<void>(resolve => {
+    start = resolve;
+  });
+  const held = new Promise<typeof result>(resolve => {
+    finish = resolve;
+  });
+  const generate = jest
+    .fn(async () => result)
+    .mockImplementationOnce(() => {
+      start();
+      return held;
+    });
+  const input = {
+    appointmentId: 'visit-a',
+    loadSaved,
+    generate,
+    isCurrentOwner: () => true,
+    signal: new AbortController().signal,
+  };
+
+  const pending = generateInlineVisitReview({
+    ...input,
+    ownerKey: 'first-turn',
+    createId: () => 'first-candidate',
+  });
+  await started;
+  // A concurrent save must not silently advance the first draft's write baseline.
+  currentSaved = updated;
+  finish(result);
+  expect(await pending).toMatchObject({
+    status: 'ready',
+    review: {
+      items: [
+        { origin: 'saved', question: original, selected: true },
+        {
+          origin: 'candidate',
+          question: { identity: { id: 'first-candidate' } },
+          selected: false,
+        },
+      ],
+      expectedSavedQuestions: [{ id: 'fixture-1', revision: 'revision-1' }],
+    },
+  });
+  expect(loadSaved.mock.calls).toEqual([['visit-a']]);
+
+  expect(
+    await generateInlineVisitReview({
+      ...input,
+      ownerKey: 'second-turn',
+      createId: () => 'second-candidate',
+    }),
+  ).toMatchObject({
+    status: 'ready',
+    review: {
+      items: [
+        { origin: 'saved', question: updated, selected: true },
+        {
+          origin: 'candidate',
+          question: { identity: { id: 'second-candidate' } },
+          selected: false,
+        },
+      ],
+      expectedSavedQuestions: [{ id: 'fixture-1', revision: 'revision-2' }],
+    },
+  });
+  expect(loadSaved.mock.calls).toEqual([['visit-a'], ['visit-a']]);
+});

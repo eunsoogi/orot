@@ -33,7 +33,11 @@ export default function RecordingLibraryDetail({
   const playback = useRouteRecordingPlayback(playbackService, source.id, true);
   return (
     <View style={styles.detail} testID="recording-detail">
-      <Text accessibilityRole="header" style={styles.title}>
+      <Text
+        accessibilityRole="header"
+        style={styles.title}
+        testID="recording-detail-title"
+      >
         {source.title ?? t('recording.library.untitled')}
       </Text>
       <Text style={styles.detailMetadata} testID="recording-detail-date">

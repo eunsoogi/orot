@@ -148,6 +148,8 @@ export function LiveVoiceGeometryEntry({
     <VoiceConversationScreen
       visible={visible}
       fixedLiveLayout
+      // Fabric defaults to portrait on phones if the modal has no orientation mask.
+      supportedOrientations={['landscape-left', 'landscape-right']}
       manualFinish={false}
       pipeline={null}
       phase={state.phase}

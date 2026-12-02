@@ -4,7 +4,6 @@ import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
-import ConversationRestoreIndicator from './ConversationRestoreIndicator';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
@@ -58,10 +57,7 @@ export function ConversationOverviewWorkspace({
                 (isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent)?.() !== false
               }
             >
-              <ConversationRestoreIndicator
-                restoringHistory={session.restoring === true}
-                restoreFailed={session.restoreFailed === true}
-              />
+              {/* Saved transcript recovery is rendered only by History. */}
               {children}
             </ConversationOverviewVisibility.Provider>
           </NavigationLeaveStateRegistrationProvider>

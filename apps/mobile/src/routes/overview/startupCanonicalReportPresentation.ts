@@ -66,7 +66,6 @@ export function usePossibilityHandoff(
 export function startupSummaryFallbackPresentation(
   state: SummaryState,
   restoring: boolean,
-  key: string,
   current: () => boolean,
   admittedLease: boolean,
   create: () => void,
@@ -74,11 +73,7 @@ export function startupSummaryFallbackPresentation(
   actionBusy: boolean,
 ) {
   const status =
-    restoring ||
-    state.status === 'saved' ||
-    (state.status === 'source-changed' && (state.key !== key || !current()))
-      ? 'loading'
-      : state.status;
+    restoring || state.status === 'saved' ? 'loading' : state.status;
   return startupCanonicalReportPresentation(
     status !== 'loading' && admittedLease && current(),
     createElement(OverviewArtifactWidget, {

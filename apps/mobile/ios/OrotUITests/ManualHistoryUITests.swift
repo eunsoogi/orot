@@ -15,9 +15,10 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     @MainActor
     func testKnownDateProvenanceAndCorrectionSurviveProcessRestart() throws {
         let app = XCUIApplication()
-        ManualHistoryUITestSupport.launch(app, largeText: true, initialDate: "2024-02-01")
+        ManualHistoryUITestSupport.launch(app, largeText: true, initialDate: "2024-02-01", seed: "unified")
         defer { app.terminate() }
-        try openManualHistory(app)
+        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic unified original", label: "기준일을 모름 · 직접 입력 · 미확인")
+        try openManualHistory(app, title: "Synthetic unified original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
 
         guard replace(app, "manual-history-title-input", with: "Synthetic history before correction") else { return }
@@ -52,7 +53,8 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         visible(app, "직접 입력 · 미확인")
 
         app.terminate()
-        ManualHistoryUITestSupport.launch(app)
+        ManualHistoryUITestSupport.launch(app, seed: "unified")
+        try ManualHistoryUITestSupport.verifyUnifiedList(app, original: "Synthetic corrected history", label: "기준일: 2024-02-10 · 직접 입력 · 미확인")
         try openManualHistory(app, title: "Synthetic corrected history")
         visible(app, "Synthetic corrected history")
         visible(app, "기준일: 2024-02-10")
@@ -69,14 +71,14 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         try openManualHistory(app, title: "Synthetic unknown original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
-        guard replace(app, "manual-history-title-input", with: "Synthetic unknown history") else { return }
+        guard replace(app, "manual-history-title-input", with: "Synthetic unknown history", useNativeSelectAllMenu: true) else { return }
         guard replace(app, "manual-history-details-input", with: "Synthetic details without a known date.", multiline: true) else { return }
         tap(app, "manual-history-save", in: "navigation-route-scroll")
         visible(app, "기준일을 모름")
         visible(app, "직접 입력 · 미확인")
 
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
-        guard replace(app, "manual-history-title-input", with: "Synthetic corrected unknown history") else { return }
+        guard replace(app, "manual-history-title-input", with: "Synthetic corrected unknown history", useNativeSelectAllMenu: true) else { return }
         guard replace(app, "manual-history-details-input", with: "Synthetic corrected details without a known date.", multiline: true) else { return }
         guard replace(app, "manual-history-correction-note-input", with: "Kept the date unknown.") else { return }
         tap(app, "manual-history-save", in: "navigation-route-scroll")
@@ -87,12 +89,17 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         visible(app, "Synthetic corrected unknown history")
         tap(app, "manual-history-delete", in: "navigation-route-scroll")
         tap(app, "manual-history-confirm-delete", in: "navigation-route-scroll")
-        XCTAssertTrue(UITestConditions.exists(app.staticTexts["이 기억은 더 이상 볼 수 없어요."]))
+        // The active detail acknowledges its committed deletion before the next process reads the list.
+        let deletionReceipt = app.staticTexts["기록과 수정 이력을 삭제했어요."]
+        XCTAssertTrue(deletionReceipt.waitForExistence(timeout: 10), app.debugDescription)
 
         app.terminate()
         ManualHistoryUITestSupport.launch(app, seed: "unknown")
         try ManualHistoryUITestSupport.openMemory(app)
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "saved-memory-browser")))
+        // The settled result distinguishes a removed lineage from a list that has yet to load.
+        XCTAssertTrue(UITestConditions.exists(app.staticTexts["아직 저장된 기억이 없어요."]), app.debugDescription)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved-memory-entry-")).firstMatch.exists)
         XCTAssertFalse(app.staticTexts["Synthetic unknown history"].exists)
         XCTAssertFalse(app.staticTexts["Synthetic corrected unknown history"].exists)
     }
@@ -104,14 +111,16 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         try openManualHistory(app, title: "Synthetic draft original")
         tap(app, "manual-history-correct", in: "navigation-route-scroll")
-        guard replace(app, "manual-history-title-input", with: "Synthetic unsaved draft") else { return }
+        // One nonempty character changes the draft without repeating keyboard-idle waits for a full title.
+        let draftTitle = "Z"
+        guard replace(app, "manual-history-title-input", with: draftTitle, useNativeSelectAllMenu: true) else { return }
 
         ManualHistoryBackUITestSupport.swipeBack(app)
         let leavePrompt = app.alerts["저장하지 않은 내용이 있어요"]
         XCTAssertTrue(UITestConditions.exists(leavePrompt), app.debugDescription)
         leavePrompt.buttons["계속 편집"].tap()
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "manual-history-title-input")))
-        XCTAssertEqual(UITestConditions.element(app, "manual-history-title-input").value as? String, "Synthetic unsaved draft")
+        XCTAssertEqual(UITestConditions.element(app, "manual-history-title-input").value as? String, draftTitle)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         let confirmLeave = app.alerts["저장하지 않은 내용이 있어요"].buttons["내용 버리고 나가기"]
@@ -119,7 +128,8 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
         confirmLeave.tap()
         NavigationUITestConditions.route(app, markers: ["saved-memory-browser"])
         try openManualHistory(app, title: "Synthetic draft original")
-        XCTAssertFalse(app.staticTexts["Synthetic unsaved draft"].exists)
+        visible(app, "Synthetic draft original")
+        XCTAssertFalse(app.staticTexts[draftTitle].exists)
     }
 
     @MainActor
@@ -197,7 +207,7 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func openManualHistory(_ app: XCUIApplication, title: String = "Synthetic known original") throws {
+    private func openManualHistory(_ app: XCUIApplication, title: String) throws {
         try ManualHistoryUITestSupport.openMemory(app)
         // Stable identity lets the existing window-owner guard select the real route surface.
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", "saved-memory-entry-", title)).firstMatch
@@ -210,12 +220,13 @@ final class ManualHistoryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func replace(_ app: XCUIApplication, _ identifier: String, with text: String, multiline: Bool = false) -> Bool {
+    private func replace(_ app: XCUIApplication, _ identifier: String, with text: String, multiline: Bool = false, useNativeSelectAllMenu: Bool = false) -> Bool {
         let input = multiline
             ? FormUITestConditions.multilineInput(app, identifier: identifier)
             : app.textFields.matching(identifier: identifier).firstMatch
         XCTAssertTrue(UITestConditions.exists(input), app.debugDescription)
-        return FormUITestConditions.replace(input, with: text, in: app, scrollID: "navigation-route-scroll")
+        // A shortcut can leave only the caret active; the menu lets these edits observe the selection action.
+        return FormUITestConditions.replace(input, with: text, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: useNativeSelectAllMenu)
     }
 
     @MainActor

@@ -9,6 +9,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
+import { recordingExportService } from '../recording/recordingExportService';
 import { RecordingSelectionProvider } from '../recording/RecordingSelectionContext';
 import { RecordingReviewRoute } from '../routes/RecordingReviewRoute';
 import { SavedRecordingsRoute } from '../routes/SavedRecordingsRoute';
@@ -24,6 +25,7 @@ import {
   syntheticEncounterModel,
 } from '../agent/encounter/syntheticFixture';
 import { createEncounterReviewService } from './service';
+import { prepareStoredReflowCandidates } from './nativeFixture';
 import {
   createNativeReviewDiagnostics,
   readNativeReviewReport,
@@ -53,10 +55,27 @@ function ProbeRoute() {
   const [ready, setReady] = useState(false);
   const [report, setReport] = useState('loading');
   const [failure, setFailure] = useState(false);
+  const [sharedText, setSharedText] = useState('');
   const readbackSequence = useRef(0);
   const configured = useMemo(settings, []);
   const sourceId = String(configured.OROT_REVIEW_FIXTURE ?? '') + ':ui-review';
   const mode = configured.OROT_REVIEW_MODE;
+  const observeExport = configured.OROT_TEST_REVIEW_EXPORT === 'YES';
+  useEffect(() => {
+    if (!observeExport) return;
+    const original = recordingExportService.shareTranscript;
+    // Observe only synthetic fixture text; the original native share still presents UIKit.
+    const observed: typeof original = async text => {
+      setSharedText(text);
+      return original(text);
+    };
+    recordingExportService.shareTranscript = observed;
+    return () => {
+      if (recordingExportService.shareTranscript === observed)
+        recordingExportService.shareTranscript = original;
+    };
+  }, [observeExport]);
+  const reflow = configured.OROT_TEST_REVIEW_REFLOW === 'YES';
   const synthetic = useMemo(
     () => syntheticEncounterModel(sourceId, mode !== 'restore'),
     [sourceId, mode],
@@ -89,7 +108,7 @@ function ProbeRoute() {
     [synthetic, mode, sourceId],
   );
   useEffect(() => {
-    let active = true;
+    const setup = new AbortController();
     (async () => {
       if (!/^test-persistence-[a-f0-9-]{36}:ui-review$/i.test(sourceId))
         throw new Error('Owned UI fixture required.');
@@ -107,14 +126,24 @@ function ProbeRoute() {
       }
       if (source?.sourceKind !== 'audio_recording')
         throw new Error('Recording fixture missing.');
-      if (active) setReady(true);
+      if (mode === 'seed' && (observeExport || reflow))
+        await repository.put('source_record', {
+          ...source,
+          title: '합성 저장 녹음 제목',
+        });
+      if (mode === 'seed' && reflow)
+        await prepareStoredReflowCandidates(
+          service,
+          sourceId,
+          synthetic.model.consent,
+          setup.signal,
+        );
+      if (!setup.signal.aborted) setReady(true);
     })().catch(() => {
-      if (active) setFailure(true);
+      if (!setup.signal.aborted) setFailure(true);
     });
-    return () => {
-      active = false;
-    };
-  }, [sourceId, mode]);
+    return () => setup.abort();
+  }, [sourceId, mode, observeExport, reflow, service, synthetic]);
   async function readback() {
     const sequence = ++readbackSequence.current;
     setReport(
@@ -164,6 +193,11 @@ function ProbeRoute() {
             <AppText numberOfLines={1} testID="encounter-probe-report">
               {report}
             </AppText>
+            {observeExport ? (
+              <AppText testID="encounter-probe-shared-text">
+                {sharedText}
+              </AppText>
+            ) : null}
             <AppButton
               title="검증 읽기"
               testID="encounter-probe-readback"

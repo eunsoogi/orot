@@ -1,6 +1,7 @@
+import { voiceConversationScreenStyles as styles } from './voiceConversationScreenStyles';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { Fragment, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Fragment, type ComponentProps, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { AppText } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -35,6 +36,7 @@ export function VoiceConversationScreen({
   manualInterrupt = false,
   manualFinish = true,
   fixedLiveLayout = false,
+  supportedOrientations,
 }: {
   visible: boolean;
   phase: VoicePhase;
@@ -53,6 +55,9 @@ export function VoiceConversationScreen({
   onInterrupt?: () => void;
   manualFinish?: boolean;
   fixedLiveLayout?: boolean;
+  supportedOrientations?: ComponentProps<
+    typeof NavigationModal
+  >['supportedOrientations'];
 }) {
   const muted = phase === 'stopped' || phase === 'ended';
   const layout = useFixedVoiceCallFrame(fixedLiveLayout);
@@ -189,6 +194,7 @@ export function VoiceConversationScreen({
     <NavigationModal
       visible={visible}
       presentationStyle="fullScreen"
+      supportedOrientations={supportedOrientations}
       onRequestClose={onEnd}
       onDismiss={onDismiss}
     >
@@ -199,6 +205,8 @@ export function VoiceConversationScreen({
       >
         {fixedLiveLayout ? (
           <View
+            // Fabric can keep the ID while mounting children beside this view. The UIKit probe needs its subtree.
+            collapsable={false}
             testID="voice-call-screen"
             style={layout.contentStyle}
             onLayout={layout.onLayout}
@@ -212,38 +220,3 @@ export function VoiceConversationScreen({
     </NavigationModal>
   );
 }
-const styles = StyleSheet.create({
-  content: { flexGrow: 1, padding: 24, gap: 24 },
-  identity: { alignSelf: 'center', maxWidth: '100%' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 },
-  status: { color: appColors.text, textAlign: 'center' },
-  note: { fontSize: 14, color: appColors.secondary, textAlign: 'center' },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 20,
-  },
-  button: {
-    minHeight: 76,
-    minWidth: 92,
-    maxWidth: 160,
-    gap: 8,
-    borderRadius: 38,
-    padding: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: appColors.surface,
-  },
-  callAction: { minWidth: 100, maxWidth: 160, alignItems: 'center', gap: 10 },
-  controlDisc: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: appColors.surface,
-  },
-  label: { color: appColors.text, textAlign: 'center' },
-  end: { backgroundColor: appColors.dangerAction },
-});
