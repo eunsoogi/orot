@@ -13,6 +13,7 @@ export function FloatingAssistantSurface({
   children,
   identityWidth,
   profileVisualLift = 0,
+  profileStatus,
   bottomViewportClearance = 0,
   reply,
   replyBottomClearance,
@@ -23,6 +24,7 @@ export function FloatingAssistantSurface({
   children: ReactNode;
   identityWidth?: number;
   profileVisualLift?: number;
+  profileStatus?: string;
   bottomViewportClearance?: number;
   reply?: ReactNode;
   replyBottomClearance?: number | null;
@@ -78,7 +80,11 @@ export function FloatingAssistantSurface({
             onLayout={event => setHeight(event.nativeEvent.layout.height)}
           >
             <FloatingProfileGradient />
-            <AssistantHeader session={session} visualLift={profileVisualLift} />
+            <AssistantHeader
+              session={session}
+              status={profileStatus}
+              visualLift={profileVisualLift}
+            />
           </View>
           {reply ? (
             <View

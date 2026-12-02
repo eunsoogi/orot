@@ -201,6 +201,8 @@ export interface ConversationSession {
   readonly dismissedOverviewPlainFinalId?: number;
   /** Current display-only turns are never read by inference, tools or Memory. */
   readonly currentDisplayMessages?: readonly DisplayMessage[];
+  /** Current live photo request after native transport admission, never restored. */
+  readonly directPhotoActivityId?: number;
   readonly pendingMessage: ConversationPendingMessage | null;
   readonly busy: boolean;
   readonly preparingSend?: boolean;

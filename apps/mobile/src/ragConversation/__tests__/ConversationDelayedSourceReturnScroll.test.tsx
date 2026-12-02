@@ -49,6 +49,7 @@ test.each([
   { gesture: 'drag', geometry: 'remeasured' },
   { gesture: 'momentum', geometry: 'same size' },
   { gesture: 'momentum', geometry: 'remeasured' },
+  { gesture: 'status-bar scroll to top', geometry: 'same size' },
 ] as const)(
   'a delayed source dismissal cannot replace the final $gesture position ($geometry)',
   async ({ gesture, geometry }) => {
@@ -127,15 +128,19 @@ test.each([
       await fireEvent(row, 'layout', {
         nativeEvent: { layout: { y: 100, height: 100 } },
       });
-      await fireEvent(history, 'scrollBeginDrag', position(156));
+      const scrollToTop = gesture === 'status-bar scroll to top';
+      if (!scrollToTop)
+        await fireEvent(history, 'scrollBeginDrag', position(156));
       await fireEvent.scroll(history, position(156));
-      await fireEvent(history, 'scrollEndDrag', position(156));
-      await waitFor(() =>
-        expect(write.mock.calls.at(-1)?.[2]).toMatchObject({
-          offset: 36,
-          bottom: false,
-        }),
-      );
+      if (!scrollToTop) {
+        await fireEvent(history, 'scrollEndDrag', position(156));
+        await waitFor(() =>
+          expect(write.mock.calls.at(-1)?.[2]).toMatchObject({
+            offset: 36,
+            bottom: false,
+          }),
+        );
+      }
 
       await fireEvent.press(
         screen.getByTestId('rag-conversation-message-2-report-sources'),
@@ -153,23 +158,33 @@ test.each([
 
       follow.mockClear();
       move.mockClear();
-      await fireEvent(history, 'scrollBeginDrag', position(156));
-      if (gesture === 'momentum') {
-        await fireEvent.scroll(history, position(170));
-        await fireEvent(history, 'scrollEndDrag', position(170));
-        await fireEvent(history, 'momentumScrollBegin', position(170));
+      if (!scrollToTop) {
+        await fireEvent(history, 'scrollBeginDrag', position(156));
+        if (gesture === 'momentum') {
+          await fireEvent.scroll(history, position(170));
+          await fireEvent(history, 'scrollEndDrag', position(170));
+          await fireEvent(history, 'momentumScrollBegin', position(170));
+        }
+        await fireEvent.scroll(history, position(186));
       }
-      await fireEvent.scroll(history, position(186));
-      // UIKit may still publish an offset measured with the sheet's geometry
-      // before the native gesture's terminal event reports its final offset.
       await act(() => sheet.props.onDismiss());
       await waitFor(() => expect(showDetail).toHaveBeenCalledWith(reference));
-      await fireEvent.scroll(
-        history,
-        gesture === 'drag' ? position(156, 480, 770) : position(200, 480, 680),
-      );
-      const finish = gesture === 'drag' ? 'scrollEndDrag' : 'momentumScrollEnd';
-      await fireEvent(history, finish, position(186));
+      if (scrollToTop) {
+        await fireEvent.scroll(history, position(0));
+        await fireEvent(history, 'scrollToTop', position(0));
+      } else {
+        // UIKit may still publish an offset measured with the sheet's geometry
+        // before the native gesture's terminal event reports its final offset.
+        await fireEvent.scroll(
+          history,
+          gesture === 'drag'
+            ? position(156, 480, 770)
+            : position(200, 480, 680),
+        );
+        const finish =
+          gesture === 'drag' ? 'scrollEndDrag' : 'momentumScrollEnd';
+        await fireEvent(history, finish, position(186));
+      }
       // Closing can deliver either the old bottom at the current size or a
       // transient bottom from another viewport size after the gesture settles.
       await fireEvent.scroll(
@@ -181,12 +196,16 @@ test.each([
       );
       await fireEvent(history, 'contentSizeChange', 300, 1050);
 
-      expect(write.mock.calls.at(-1)?.[2]).toMatchObject({
-        turnId: 'synthetic-earlier-answer',
-        role: 'user',
-        offset: 66,
-        bottom: false,
-      });
+      expect(write.mock.calls.at(-1)?.[2]).toMatchObject(
+        scrollToTop
+          ? { offset: 0, bottom: false }
+          : {
+              turnId: 'synthetic-earlier-answer',
+              role: 'user',
+              offset: 66,
+              bottom: false,
+            },
+      );
       expect(follow).not.toHaveBeenCalled();
       expect(move).not.toHaveBeenCalled();
       expect(screen.getByTestId('conversation-reading-row-1')).toBe(row);
@@ -203,7 +222,12 @@ test.each([
 
       // A later real drag to the bottom still hands following back to the reader.
       const bottom = position(650, 400, 1050);
-      await fireEvent(history, 'scrollBeginDrag', position(186, 400, 1050));
+      const settledOffset = scrollToTop ? 0 : 186;
+      await fireEvent(
+        history,
+        'scrollBeginDrag',
+        position(settledOffset, 400, 1050),
+      );
       await fireEvent.scroll(history, bottom);
       await fireEvent(history, 'scrollEndDrag', bottom);
       expect(screen.queryByTestId('conversation-jump-latest')).toBeNull();

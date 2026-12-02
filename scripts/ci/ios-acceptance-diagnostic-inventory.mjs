@@ -21,6 +21,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
   // Synthetic UI and pure queue policy: no microphone or provider calls.
   'OrotUITests/VoiceConversationCallUITests/testSyntheticFullScreenCallMuteResumeAndEndWithLargeText',
+  // The status-bar gesture needs the compact phone's horizontal system bar.
+  'OrotUITests/EvidenceSourceDuoUITests/testStatusBarScrollToTopKeepsTheOlderCitationAcrossSourceReturns',
   // Select a compact native viewport explicitly for the synthetic Live connection transition.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInCompactWindow',
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexOutputQueueHasFiniteBudget',
