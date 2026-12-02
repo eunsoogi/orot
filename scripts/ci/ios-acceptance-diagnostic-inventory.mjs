@@ -16,6 +16,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
   // Synthetic UI and pure queue policy: no microphone or provider calls.
   'OrotUITests/VoiceConversationCallUITests/testSyntheticFullScreenCallMuteResumeAndEndWithLargeText',
+  // Select a compact native viewport explicitly for the synthetic Live connection transition.
+  'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInCompactWindow',
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexOutputQueueHasFiniteBudget',
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexCallbackBudgetSurvivesGenerationReset',
   // Existing-authorized on-device recognition with checked-in PCM; never opens input hardware.
@@ -32,6 +34,8 @@ export const iosAcceptanceDiagnosticTests = [
 
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
 export const duoAcceptanceDiagnosticTests = [
+  // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
+  'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
   'OrotUITests/TestHostConnectionTests/testAppointmentRotationGeometryObservation',
   'OrotUITests/ChartConsumerAcceptanceUITests/testBloodPressureValuesAndDiastolicVoiceOver',
