@@ -1,7 +1,6 @@
 import React
 import UIKit
 
-/// One native view owns the same React list hierarchy. It never adds a second scroll host.
 @objc(RecordsSnapshotSurface)
 class RecordsSnapshotSurface: RCTView {
     var isAppointmentPreparation: Bool {
@@ -18,32 +17,29 @@ class RecordsSnapshotSurface: RCTView {
             publishCoveredGeneration()
         }
     }
-
     @objc var presentationGeneration: NSNumber? {
         didSet { setNeedsLayout() }
     }
-
-    /// A retained protected view may not paint in any window after its first detach.
     @objc var retireOnWindowRebind = false
-
-    // Only admitted local presentation owners opt into same-window parking.
     @objc var parkOnSameWindowDetach = false
     private var parkedGeneration: Int?
-
     private var retiredWindowGeneration: Int?
     private weak var shield: RecordsSnapshotShield?
     private weak var attachedWindow: UIWindow?
     private var activeObserver: NSObjectProtocol?
     private var lastCoverage: String?
     private var boundGeneration: Int?
-
     override func didMoveToWindow() {
         super.didMoveToWindow()
         stopObserving()
         if parkedGeneration != nil {
             guard let window else { return }
-            if let scene = window.windowScene { observe(scene) }
-            if reconcileParkedWindow() { return }
+            if let scene = window.windowScene {
+                observe(scene)
+            }
+            if reconcileParkedWindow() {
+                return
+            }
         } else if parkOnSameWindowDetach, window == nil,
                   let previous = attachedWindow,
                   let stamp = shield?.parkUncoveredOwner(self, in: previous)
@@ -88,6 +84,7 @@ class RecordsSnapshotSurface: RCTView {
             return false
         }
     }
+
     private func retireWindowBinding() {
         parkedGeneration = nil
         shield?.ownerDetached(self)
@@ -104,6 +101,7 @@ class RecordsSnapshotSurface: RCTView {
         lastCoverage = nil
         boundGeneration = nil
     }
+
     private func observe(_ scene: UIWindowScene) {
         activeObserver = NotificationCenter.default.addObserver(
             forName: UIScene.didActivateNotification,
@@ -166,19 +164,23 @@ class RecordsSnapshotSurface: RCTView {
         publishBound()
         publishCoveredGeneration()
     }
+
     private func publishCoveredGeneration() {
         if let generation = shield?.coveredGeneration(for: self) {
             publish(generation, local: shield?.mayPresentLocalCover(for: self) == true)
         }
     }
+
     private func publishDetached(_ generation: Int) {
         onRecordsCoverage?(["kind": "detached", "generation": generation])
     }
+
     private func publishBound() {
         if let boundGeneration {
             onRecordsCoverage?(["kind": "bound", "generation": boundGeneration])
         }
     }
+
     private func publish(_ generation: Int, local: Bool) {
         let kind = local ? "localized" : "covered"
         let stamp = "\(kind):\(generation)"
@@ -226,11 +228,9 @@ final class AppointmentPreparationSnapshotSurfaceManager: RCTViewManager {
     }
 }
 
-/// Preparation may be pushed above a retained Records route or another preparation.
 @MainActor
 final class AppointmentSnapshotShields {
     private let owners = NSMapTable<UIView, RecordsSnapshotShield>.weakToStrongObjects()
-
     func shield(for owner: UIView) -> RecordsSnapshotShield {
         if let existing = owners.object(forKey: owner) {
             return existing

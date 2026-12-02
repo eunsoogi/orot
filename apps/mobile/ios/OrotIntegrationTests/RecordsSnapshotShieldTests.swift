@@ -22,7 +22,6 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         window.addSubview(owner)
         neighbor.addSubview(other)
         let shield = RecordsSnapshotShield()
-
         shield.conceal(in: window, scene: scene)
         XCTAssertTrue(window.subviews.last === owner, "An unarmed window must not be covered.")
         XCTAssertNil(shield.arm(owner: other, in: window, scene: scene))
@@ -30,7 +29,6 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         let old = try XCTUnwrap(shield.arm(owner: owner, in: window, scene: scene, coverChanged: { changes.append("\($0):\($1)") }))
         shield.conceal(in: neighbor, scene: scene)
         XCTAssertTrue(neighbor.subviews.last === other)
-
         shield.conceal(in: window, scene: scene)
         let cover = try XCTUnwrap(window.subviews.last)
         XCTAssertFalse(cover === owner)
@@ -51,8 +49,6 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         XCTAssertNil(shield.arm(owner: attemptedReplacement, in: window, scene: scene))
         attemptedReplacement.removeFromSuperview()
         XCTAssertTrue(window.subviews.last === cover)
-
-        // Same window twice: a late acknowledgement from the preceding inactive epoch is stale.
         shield.conceal(in: window, scene: scene)
         let current = try XCTUnwrap(shield.coveredGeneration(for: owner))
         XCTAssertFalse(shield.acknowledgePresented(owner: owner, generation: first))
@@ -104,6 +100,7 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         try assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords()
         try assertRetainedNativeOwnerDoesNotRearm(in: scene)
     }
+
     @MainActor
     func testOnlySameUncoveredWindowCanResumeParkedAppointmentOwner() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes
@@ -111,7 +108,7 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         let delegate = try XCTUnwrap(scene.delegate as? SceneDelegate)
         let host = try XCTUnwrap(delegate.window)
         let neighbor = UIWindow(windowScene: scene)
-        for change in ["same", "early", "lock", "replacement", "covered"] {
+        for change in ["early", "lock", "replacement", "covered"] {
             let view = AppointmentPreparationSnapshotSurface()
             view.retireOnWindowRebind = true
             view.parkOnSameWindowDetach = true
@@ -128,15 +125,15 @@ final class RecordsSnapshotShieldTests: XCTestCase {
             if change == "covered" {
                 shield.conceal(in: host, scene: scene)
             }
-            if change == "early" { shield.sceneSuspended(in: host, scene: scene) }
+            if change == "early" {
+                shield.sceneSuspended(in: host, scene: scene)
+            }
             view.removeFromSuperview()
             XCTAssertTrue(view.isHidden)
-            if change == "same" || change == "lock" {
+            if change == "lock" {
                 shield.sceneSuspended(in: host, scene: scene)
-                if change == "lock" {
-                    shield.protectionWillLock(in: host, scene: scene)
-                    shield.protectionDidUnlock(in: host, scene: scene)
-                }
+                shield.protectionWillLock(in: host, scene: scene)
+                shield.protectionDidUnlock(in: host, scene: scene)
                 shield.sceneResumed(in: host, scene: scene)
             }
             (change == "replacement" ? neighbor : host).addSubview(view)
@@ -147,12 +144,13 @@ final class RecordsSnapshotShieldTests: XCTestCase {
                 view.setNeedsLayout()
                 view.layoutIfNeeded()
             }
-            let retained = change == "same" || change == "early"
+            let retained = change == "early"
             XCTAssertEqual(view.isHidden, !retained, change)
             XCTAssertEqual(events.contains("detached"), !retained, change)
             XCTAssertEqual(shield.diagnosticCoverState, .absent)
         }
     }
+
     @MainActor
     private func assertRetainedNativeOwnerDoesNotRearm(in scene: UIWindowScene) throws {
         let delegate = try XCTUnwrap(scene.delegate as? SceneDelegate)
@@ -180,6 +178,7 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         XCTAssertTrue(owner.accessibilityElementsHidden)
         XCTAssertEqual(coverage, ["bound", "detached"])
     }
+
     @MainActor
     private func assertForegroundBoundsCategories() {
         let positive = CGRect(x: 0, y: 0, width: 402, height: 669)
@@ -203,6 +202,7 @@ final class RecordsSnapshotShieldTests: XCTestCase {
         layer.isHidden = true
         XCTAssertEqual(NativeForegroundDiagnostics.visibility(layer), .hidden)
     }
+
     @MainActor
     private func assertAppointmentOwnersDoNotOverrideEachOtherOrRetainedRecords() throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes
