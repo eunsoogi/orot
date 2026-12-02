@@ -1,5 +1,6 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { projectOverviewMetricSnapshot } from './metricLoader';
 
@@ -7,6 +8,7 @@ test('combines raw BPM sources only in the protected chart presentation', async 
   const { database, close } = createHealthEvidenceTestDatabase();
   try {
     await runMigrations(database);
+    await ensureHealthContextGeneration(database);
     const records = createRecordRepository(database);
     const now = new Date('2026-10-15T12:00:00Z');
     for (const [source, hour, amount] of [

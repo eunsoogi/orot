@@ -2,6 +2,7 @@ import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
 import { readHealthQuantityContext } from '../quantityQuery';
 import { readHealthContextReport } from '../healthContextReport';
+import { ensureHealthContextGeneration } from '../generation';
 import { healthContextDays } from '../window';
 import {
   mapCommonObservationSample,
@@ -14,6 +15,7 @@ it('reads workouts as activity using SQLite and propagates deletion to records a
   const { database, close } = createHealthEvidenceTestDatabase();
   try {
     await runMigrations(database);
+    await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const mapped = mapCommonObservationSample(
       'workouts',
