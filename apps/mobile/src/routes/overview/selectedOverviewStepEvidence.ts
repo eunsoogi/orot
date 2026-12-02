@@ -24,6 +24,7 @@ export async function readSelectedOverviewComparisonEvidence(
   now: Date,
   signal: AbortSignal,
   metricName: OverviewComparisonMetric,
+  purpose: 'comparison' | 'daily-headline' = 'comparison',
 ) {
   if (signal.aborted) return;
   const { selection, witness } = await readOverviewPreferenceProof(tx);
@@ -65,12 +66,15 @@ export async function readSelectedOverviewComparisonEvidence(
   // Keep the existing independent Steps match and the exact same local sensor.
   if (chosen.length !== 1 || stableJson(chosen[0]) !== stableJson(chartSeries))
     return;
-  // Workouts also require the display's source identity and unit compatibility.
-  const metric = workouts
-    ? (await projectOverviewMetricSnapshot(tx, now, [], chartReport)).metrics
-        .workouts
+  // For tool comparisons, use the display's recognized source and unit
+  // compatibility. The existing daily Steps lookup still uses its own proof.
+  const comparing = purpose === 'comparison';
+  const metric = comparing
+    ? (await projectOverviewMetricSnapshot(tx, now, [], chartReport)).metrics[
+        metricName
+      ]
     : projectOverviewMetric(chartReport, metricName, '');
-  if (signal.aborted || !metric || (!steps && !metric.comparison)) return;
+  if (signal.aborted || !metric || (comparing && !metric.comparison)) return;
   const days = steps
     ? period.days
     : period.days.filter(day => !day.partial).slice(-14);
@@ -110,6 +114,7 @@ export async function readSelectedOverviewStepEvidence(
     now,
     signal,
     'steps',
+    'daily-headline',
   );
   const period = source?.period;
   if (
