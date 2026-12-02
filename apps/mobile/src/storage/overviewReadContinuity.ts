@@ -1,6 +1,7 @@
 import { NativeModules } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { independentReadMutation } from './protectedReadEpoch';
+import { waitForOverviewNativeScene } from '../navigation/overviewNativeSceneAdmission';
 import { bindOverviewForegroundStamp } from './overviewForegroundContinuityStamp';
 
 export type OverviewReadContinuity = (() => Promise<boolean>) & {
@@ -77,6 +78,7 @@ export function bindOverviewReadContinuity<T>(
           input.ownerIsCurrent() &&
           NativeModules.ConversationExecutionModule === native &&
           independentReadMutation(input.owner) === writerStamp,
+        waitForOverviewNativeScene,
       )
     : undefined;
   const acquire =

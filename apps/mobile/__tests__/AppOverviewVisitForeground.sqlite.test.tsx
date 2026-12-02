@@ -1,0 +1,188 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
+import App from '../App';
+import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import * as AppAi from '../src/routes/AppConversationScene';
+import { visitHealthFixture } from '../src/agent/visitQuestions/testing/healthContextFixture';
+import { now } from '../src/agent/visitQuestions/testing/persistenceFixtures';
+import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
+import { consent } from '../src/aiFeatures/integration/featureServiceFixtures';
+import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
+import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
+import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
+import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/localEvidenceRepository';
+import { captureOverviewAppState } from '../src/routes/overview/testSupport/overviewHeartForegroundFixture';
+import {
+  create,
+  fixture,
+  upcoming,
+} from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
+
+jest.mock('../src/ragConversation/conversationExecutionNative');
+jest.mock('../src/backup/backupSupport', () => ({
+  prepareBackupSupport: jest.fn(async () => 'ready'),
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+
+test.each(['saved', 'generated'] as const)(
+  'stock App admits the %s Visit only after raw UIKit readiness and independent data-protection proof without remounting Overview or reading the report again',
+  async mode => {
+    const originalPhase = AppState.currentState;
+    AppState.currentState = 'active';
+    jest.useFakeTimers({ now: new Date(now) });
+    const app = captureOverviewAppState();
+    const generated = await fixture();
+    const saved = await visitHealthFixture();
+    const oldModule = NativeModules.ConversationExecutionModule;
+    const execution = jest.requireActual<
+      typeof import('../src/ragConversation/conversationExecutionNative')
+    >('../src/ragConversation/conversationExecutionNative');
+    jest
+      .mocked(conversationExecutionNative)
+      .mockImplementation(execution.conversationExecutionNative);
+    let scene: 'ready' | 'pending' | 'denied' = 'ready';
+    const lock = '00000000-0000-4000-8000-000000000111';
+    const window = '00000000-0000-4000-8000-000000000222';
+    let activeEpoch = 1;
+    const overviewSceneReadiness = jest.fn(async () => scene);
+    NativeModules.ConversationExecutionModule = {
+      begin: async () => true,
+      end: jest.fn(),
+      isActive: async () => true,
+      protectedDataAvailable: generated.confirmProtection,
+      overviewSceneReadiness,
+      overviewChartForegroundStamp: async () =>
+        scene === 'ready' ? { lock, window, active: activeEpoch } : null,
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
+    };
+    const appointment =
+      mode === 'saved' ? saved.prepared.appointment : upcoming;
+    const appointments = createAppointmentStore([appointment]);
+    const loadAppointments = jest.fn(async () => appointments.repository);
+    const readSaved = jest.fn((appointmentId: string) =>
+      loadSavedVisitQuestionState({
+        appointmentId,
+        records: saved.records,
+        sourceReader: createLocalHealthEvidenceRepository(saved.database),
+        readHealthContext: saved.read,
+        registry: new LocalEvidenceReferenceRegistry(),
+      }),
+    );
+    const readGeneratedAppointment = jest
+      .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')
+      .mockImplementation(generated.loadAppointment);
+    const actual = AppAi.useAppAiServices;
+    const services = {
+      ...createAiFeatureServices(consent, {}),
+      loadSavedVisitQuestions: readSaved,
+      conversationSessionOptions: () => generated.sessionOptions,
+      prepareVisitQuestionTurn: (
+        input: Parameters<
+          NonNullable<
+            ReturnType<
+              typeof createAiFeatureServices
+            >['prepareVisitQuestionTurn']
+          >
+        >[0],
+      ) =>
+        generated.prepare(
+          input.question,
+          [],
+          input.signal,
+          input.observer,
+          input.context,
+        ),
+    };
+    const supplyServices = jest
+      .spyOn(AppAi, 'useAppAiServices')
+      .mockImplementation(dependencies => ({
+        ...actual(dependencies),
+        services,
+      }));
+    const hidden = { includeHiddenElements: true };
+    const privateBody = () =>
+      mode === 'saved'
+        ? screen.queryByText(saved.question.questionText, hidden)
+        : screen.queryByTestId('inline-visit-select-0', hidden);
+    const waitForBody = () =>
+      mode === 'saved'
+        ? screen.findByText(saved.question.questionText)
+        : screen.findByTestId('inline-visit-select-0');
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    let release: ((value: boolean) => void) | undefined;
+    try {
+      if (mode === 'saved') await saved.save();
+      view = await render(
+        <App
+          loadAppointments={loadAppointments}
+          loadRecordings={async () => []}
+        />,
+      );
+      if (mode === 'generated') {
+        await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+        await fireEvent.press(screen.getByTestId(create));
+      }
+      expect(await waitForBody()).toBeVisible();
+      const dashboard = screen.getByTestId('overview-overview-sections');
+      const savedReads = readSaved.mock.calls.length;
+      const generatedReads = readGeneratedAppointment.mock.calls.length;
+      const appReads = loadAppointments.mock.calls.length;
+      expect(savedReads).toBeGreaterThan(0);
+      if (mode === 'generated') expect(generatedReads).toBeGreaterThan(0);
+      const prepared = generated.prepare.mock.calls.length;
+
+      await act(async () => {
+        scene = 'pending';
+        app.move('background');
+      });
+      expect(privateBody()).toBeNull();
+      const proof = new Promise<boolean>(resolve => {
+        release = resolve;
+      });
+      generated.confirmProtection.mockImplementation(() => proof);
+      await act(async () => app.move('active'));
+      expect(privateBody()).toBeNull();
+      expect(screen.getByTestId('overview-overview-sections', hidden)).toBe(
+        dashboard,
+      );
+      expect(overviewSceneReadiness).toHaveBeenCalled();
+      await act(async () => {
+        scene = 'ready';
+        activeEpoch++;
+        DeviceEventEmitter.emit('ConversationExecutionChanged', {
+          kind: 'overview-scene',
+        });
+      });
+      expect(privateBody()).toBeNull();
+      await act(async () => release?.(true));
+      expect(await waitForBody()).toBeVisible();
+      expect(screen.getByTestId('overview-overview-sections')).toBe(dashboard);
+      expect(readSaved).toHaveBeenCalledTimes(savedReads);
+      expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
+      expect(loadAppointments).toHaveBeenCalledTimes(appReads);
+      expect(generated.prepare).toHaveBeenCalledTimes(prepared);
+    } finally {
+      await act(async () => release?.(false));
+      await view?.unmount();
+      NativeModules.ConversationExecutionModule = oldModule;
+      supplyServices.mockRestore();
+      readGeneratedAppointment.mockRestore();
+      generated.close();
+      saved.close();
+      app.restore();
+      AppState.currentState = originalPhase;
+      jest.useRealTimers();
+    }
+  },
+);

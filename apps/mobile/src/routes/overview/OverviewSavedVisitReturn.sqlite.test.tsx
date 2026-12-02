@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { act, render, screen } from '@testing-library/react-native';
 import {
@@ -57,6 +58,7 @@ test.each(['tab round trip', 'app return'] as const)(
       >[0]
     >();
     let authorized = true;
+    const scene = installOverviewNativeSceneFixture();
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
       currentPhase: () =>
@@ -157,6 +159,7 @@ test.each(['tab round trip', 'app return'] as const)(
         await view.rerender(<Mounted selectedTab />);
       } else {
         await act(async () => {
+          scene.status('pending');
           AppState.currentState = 'background';
           for (const notify of [...app]) notify('background');
           for (const notify of [...native]) notify({ kind: 'phase' });
@@ -174,6 +177,7 @@ test.each(['tab round trip', 'app return'] as const)(
           AppState.currentState = 'active';
           for (const notify of [...app]) notify('active');
           for (const notify of [...native]) notify({ kind: 'foreground' });
+          scene.status('ready');
         });
       }
       await screen.findByText(f.question.questionText);
@@ -192,6 +196,7 @@ test.each(['tab round trip', 'app return'] as const)(
       expect(reads).toHaveBeenCalledTimes(1);
       authorized = false;
       await act(async () => {
+        scene.lock();
         for (const notify of [...native])
           notify({ kind: 'protectedData', available: false });
       });
@@ -221,6 +226,7 @@ test.each(['tab round trip', 'app return'] as const)(
     } finally {
       await view?.unmount();
       f.close();
+      scene.restore();
       appEvents.mockRestore();
       AppState.currentState = previous;
       jest.useRealTimers();

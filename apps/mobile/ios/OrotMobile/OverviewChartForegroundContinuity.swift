@@ -54,6 +54,10 @@ private final class OverviewChartForegroundClock: NSObject {
         countedActive = false
     }
 
+    func hasReachedActivation(window: UIWindow, scene: UIWindowScene) -> Bool {
+        self.window !== window || self.scene !== scene || countedActive
+    }
+
     func sample(_ application: UIApplication) -> [String: Any]? {
         guard let delegate = application.delegate as? AppDelegate,
               let lock = delegate.currentEncounterProtectionGeneration(in: application),
@@ -77,6 +81,23 @@ private final class OverviewChartForegroundClock: NSObject {
 }
 
 extension ConversationExecutionModule {
+    @MainActor
+    @objc(overviewSceneReadiness:rejecter:)
+    func overviewSceneReadiness(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
+        let application = UIApplication.shared
+        guard application.isProtectedDataAvailable,
+              let delegate = application.delegate as? AppDelegate,
+              let window = delegate.window,
+              let scene = window.windowScene,
+              !window.isHidden,
+              window.rootViewController?.viewIfLoaded?.window === window
+        else { resolve("denied"); return }
+        guard application.applicationState == .active, scene.activationState == .foregroundActive,
+              OverviewChartForegroundClock.shared.hasReachedActivation(window: window, scene: scene)
+        else { resolve("pending"); return }
+        resolve(delegate.currentEncounterProtectionGeneration(in: application) == nil ? "denied" : "ready")
+    }
+
     @MainActor
     @objc(overviewChartForegroundStamp:rejecter:)
     func overviewChartForegroundStamp(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
