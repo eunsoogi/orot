@@ -14,6 +14,7 @@ import {
   OverviewVisitArtifactBoundary,
 } from './OverviewOwnedArtifacts';
 import { createAppointmentRepository } from '@orot/storage';
+import { notifyReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -171,6 +172,14 @@ test.each(['tab round trip', 'app return'] as const)(
       });
       expect(await screen.findByText(f.question.questionText)).toBeVisible();
       expect(reads).toHaveBeenCalledTimes(2);
+      await act(async () => notifyReviewedQuestionCommit('another-visit'));
+      expect(reads).toHaveBeenCalledTimes(2);
+      const changed = '합성 질문을 저장한 뒤 어떻게 확인할까요?';
+      await act(async () => {
+        await f.save({ questions: [{ ...f.question, questionText: changed }] });
+      });
+      expect(await screen.findByText(changed)).toBeVisible();
+      expect(reads).toHaveBeenCalledTimes(3);
     } finally {
       await view?.unmount();
       f.close();

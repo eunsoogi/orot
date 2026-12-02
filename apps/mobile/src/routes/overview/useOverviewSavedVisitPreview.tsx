@@ -5,6 +5,7 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import type { RestoredSavedVisitQuestions } from '../../aiFeatures/integration/savedVisitQuestionTypes';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
+import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
@@ -79,6 +80,14 @@ export function useOverviewSavedVisitPreview({
       unsubscribe();
     };
   }, [invalidate]);
+  const appointmentId = appointment?.id;
+  useEffect(
+    () =>
+      appointmentId
+        ? subscribeReviewedQuestionCommit(appointmentId, invalidate)
+        : undefined,
+    [appointmentId, invalidate],
+  );
   useEffect(() => {
     if (!canAccess() || !appointment || !runtime || !loadSaved) return;
     const controller = new AbortController();
