@@ -8,6 +8,7 @@ import type { ConversationSessions } from '../../ragConversation/conversationSes
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import type { ArchivedCitationTarget } from '../../ragConversation/useArchivedCitationOpen';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 
 type Lease = { readonly id: string; readonly version: number };
 /** A route may be notified of a replacement before React commits new props. */
@@ -38,7 +39,7 @@ type Storage = Pick<
       Parameters<typeof holdOverviewSavedReportContinuity>[0],
       'database'
     >,
-  ) => ReturnType<typeof holdOverviewSavedReportContinuity>;
+  ) => Promise<ReturnType<typeof holdOverviewSavedReportContinuity>>;
   readonly newestSummaryId?: (lease: Lease) => Promise<string | null>;
 };
 
@@ -63,12 +64,15 @@ export function createOverviewHealthSummaryStorage(
   current: (owner: SqlDatabase) => boolean,
 ): Storage {
   return {
-    holdContinuity: input =>
-      holdOverviewSavedReportContinuity({
-        ...input,
-        database,
-        owns: () => current(database) && input.owns(),
-      }),
+    async holdContinuity(input) {
+      const owns = () => current(database) && input.owns();
+      if (input.signal.aborted || !owns()) return;
+      // Archive setup can replay DDL after a schema change. Do that under the
+      // same owner before arming the read's synchronous writer retirement.
+      await ensureConversationArtifactSchema(database);
+      if (input.signal.aborted || !owns()) return;
+      return holdOverviewSavedReportContinuity({ ...input, database, owns });
+    },
     async newestSummaryId(lease) {
       if (!current(database))
         throw new Error('The saved Summary owner retired.');

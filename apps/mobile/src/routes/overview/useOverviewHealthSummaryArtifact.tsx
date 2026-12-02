@@ -165,6 +165,7 @@ export function useOverviewHealthSummaryArtifactState({
     canAccess,
     invalidate,
     key,
+    latest,
     openStorage,
     ownership,
     snapshot.activeId,

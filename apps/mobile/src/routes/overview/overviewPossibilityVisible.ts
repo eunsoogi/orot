@@ -14,7 +14,7 @@ export function overviewPossibilityVisible({
   display: Display;
   active: boolean;
   session: { restoring?: boolean; modelSelectionPending?: boolean } | undefined;
-  phase: string;
+  phase: string | null | undefined;
   lease: unknown;
   sameKey: boolean;
 }): Display {

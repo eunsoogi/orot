@@ -6,7 +6,6 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, View } from 'react-native';
-import { AppButton } from '../../layout/AppButton';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
@@ -22,6 +21,21 @@ import {
 } from './useOverviewHealthSummaryArtifact';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+
+const mockSummaryCreate = { press: undefined as (() => void) | undefined };
+jest.mock('../../layout/AppButton', () => {
+  const actual = jest.requireActual<typeof import('../../layout/AppButton')>(
+    '../../layout/AppButton',
+  );
+  return {
+    ...actual,
+    AppButton(props: React.ComponentProps<typeof actual.AppButton>) {
+      if (props.testID === 'overview-artifact-health-summary-create')
+        mockSummaryCreate.press = props.onPress;
+      return <actual.AppButton {...props} />;
+    },
+  };
+});
 
 function Mounted(props: OverviewHealthSummaryOwner) {
   return <View>{useOverviewHealthSummaryArtifact(props)}</View>;
@@ -103,11 +117,8 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     // Keep the pending tap's Promise out of the act boundary so the test
     // can drive a full away-and-return before native resolves the request.
     await act(async () => {
-      const button = screen
-        .UNSAFE_getAllByType(AppButton)
-        .find(item => item.props.testID === create);
-      expect(button).toBeDefined();
-      void button!.props.onPress();
+      expect(mockSummaryCreate.press).toBeDefined();
+      mockSummaryCreate.press?.();
     });
     expect(releaseTap).toBeDefined();
     await pause();
