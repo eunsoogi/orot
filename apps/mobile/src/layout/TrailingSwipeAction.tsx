@@ -13,8 +13,10 @@ const defaultRevealWidth = 88;
 const claimDistance = 12;
 const settleDistance = 36;
 const overswipeTravel = 20;
+const horizontalBias = 1.35;
 type ContinuousDrag = {
   dx: number;
+  largestHorizontalOffset: number;
   x: number;
   turn: number;
   open: boolean;
@@ -23,6 +25,10 @@ type ContinuousDrag = {
 function moveContinuousDrag(drag: ContinuousDrag, dx: number, width: number) {
   const delta = dx - drag.dx;
   drag.dx = dx;
+  drag.largestHorizontalOffset = Math.max(
+    drag.largestHorizontalOffset,
+    Math.abs(dx),
+  );
   // Resist further pull past the lane, but never make the finger traverse an
   // invisible dead zone before the card responds to a rightward reversal.
   const laneRemaining = Math.max(0, width + drag.x);
@@ -53,7 +59,7 @@ type Motion = Pick<
 >;
 
 function horizontal({ dx, dy }: Motion) {
-  return Math.abs(dx) > Math.abs(dy) * 1.35;
+  return Math.abs(dx) > Math.abs(dy) * horizontalBias;
 }
 
 /** A physical left swipe only reveals a trailing action; it never invokes that action. */
@@ -116,7 +122,13 @@ export function TrailingSwipeAction({
             (target.current < 0 && gesture.dx >= claimDistance)),
         onPanResponderGrant: () => {
           offset.stopAnimation(x => {
-            drag.current = { dx: 0, x, turn: 0, open: target.current < 0 };
+            drag.current = {
+              dx: 0,
+              largestHorizontalOffset: 0,
+              x,
+              turn: 0,
+              open: target.current < 0,
+            };
           });
           setDragging(true);
         },
@@ -132,9 +144,15 @@ export function TrailingSwipeAction({
         },
         onPanResponderRelease: (_event, gesture) => {
           const previouslyOpen = target.current < 0;
+          const completed = drag.current;
+          // A reversal can end at its starting x. Judge the horizontal drag
+          // by the farthest excursion while still rejecting vertical drift.
           const next =
-            !disabled && horizontal(gesture) && drag.current
-              ? drag.current.open
+            !disabled &&
+            completed &&
+            completed.largestHorizontalOffset >
+              Math.abs(gesture.dy) * horizontalBias
+              ? completed.open
               : previouslyOpen;
           drag.current = undefined;
           target.current = next ? -revealWidth : 0;

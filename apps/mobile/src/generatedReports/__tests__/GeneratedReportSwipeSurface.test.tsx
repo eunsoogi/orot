@@ -114,7 +114,11 @@ test.each([
     expect(x(second)).toBe(0);
     expect(visibleAction()).toHaveLength(0);
 
-    const cancelFirst = await dragReportSwipe(first.key, true);
+    const cancelFirst = await dragReportSwipe(first.key, [
+      [102],
+      [85],
+      [85.25],
+    ]);
     expect(clip(first)?.width).toBe(46.75);
     expect(x(first)).toBe(-46.75);
     expect(face).toHaveStyle({ borderRadius: 20 });
