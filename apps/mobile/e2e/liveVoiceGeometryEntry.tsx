@@ -191,11 +191,14 @@ const syntheticTranscript = Array.from({ length: 12 }, (_, index) => ({
 // The fixture can hold opening to prove that listening cannot overtake it.
 async function immediateOpen() {}
 
+// Match the probe router's legacy and TurboModule launch settings paths.
 AppRegistry.registerComponent(appName, () => () => (
   <LiveVoiceGeometryEntry
     longTranscript={
-      NativeModules.SettingsManager?.settings?.OROT_LIVE_LONG_TRANSCRIPT ===
-      'YES'
+      (
+        NativeModules.SettingsManager?.settings ??
+        NativeModules.SettingsManager?.getConstants?.()?.settings
+      )?.OROT_LIVE_LONG_TRANSCRIPT === 'YES'
     }
   />
 ));
