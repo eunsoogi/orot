@@ -221,14 +221,19 @@ export function useConversationCatalogState(input: {
     selectionStore,
     account && saved?.id === account ? saved.selection : null,
   );
-  // Upgrading an existing install may have an exact saved title but not a full cache.
-  const displayModels =
-    catalog.shown ??
-    (title && saved
-      ? [{ slug: saved.selection.modelId, displayName: title }]
-      : []);
+  const displayModels = catalog.shown ?? [];
+  // A partial cache can omit the saved choice. Its exact credential-bound title
+  // supplies a display-only row without establishing current availability.
+  const savedSlug = saved?.selection.modelId;
+  const missingSavedModel =
+    title && savedSlug && !displayModels.some(model => model.slug === savedSlug)
+      ? [{ slug: savedSlug, displayName: title }]
+      : [];
   const cachedOptions = account
-    ? createChatGPTSelectionOptions(account, displayModels).map(option => ({
+    ? createChatGPTSelectionOptions(account, [
+        ...displayModels,
+        ...missingSavedModel,
+      ]).map(option => ({
         ...option,
         availability: { status: 'unavailable' as const, message: '' },
       }))
