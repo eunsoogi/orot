@@ -19,45 +19,52 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
             XCUIDevice.shared.orientation = previous
         }
         app.launch()
-        let name = app.staticTexts["Synthetic Live assistant"]
-        let status = app.staticTexts["음성 대화를 준비하고 있어요."]
-        let surface = UITestConditions.element(app, "voice-call-screen")
+        let status = app.staticTexts["듣고 있어요. 잠시 멈추면 답변을 준비해요."]
+        let names = app.staticTexts.matching(identifier: "voice-call-assistant-name")
         let transcript = UITestConditions.element(app, "voice-transcript-scroll")
         let end = app.buttons["voice-call-end"]
-        guard UITestConditions.exists(name), UITestConditions.exists(status),
-              UITestConditions.exists(transcript), UITestConditions.exists(end) else {
-            XCTFail("Live large-text fixture did not become ready")
+        guard UITestConditions.exists(status), UITestConditions.exists(transcript),
+              UITestConditions.exists(end), names.count == 1
+        else {
+            XCTFail("Live transcript did not become ready in listening")
             return
         }
-        let window = app.windows.firstMatch.frame
+        let window = try FormWindowOwnership.resolveStage(
+            app, observed: nil,
+            required: ["voice-call-screen", "voice-call-assistant-name", "voice-transcript-scroll", "voice-call-end"],
+        ).frame
         XCTAssertGreaterThan(window.width, window.height)
         XCTAssertGreaterThanOrEqual(min(window.width, window.height), 650)
-        XCTAssertTrue(surface.frame.contains(name.frame))
-        XCTAssertTrue(surface.frame.contains(status.frame))
-        XCTAssertLessThanOrEqual(name.frame.maxY, status.frame.minY)
-        XCTAssertEqual(name.frame.midX, status.frame.midX, accuracy: 2)
-        let fixedName = name.frame
+        let viewport = transcript.frame
+        let fixedName = names.element.frame
         let fixedEnd = end.frame
-        let last = transcript.descendants(matching: .any)
-            .matching(identifier: "voice-transcript-line")
-            .matching(NSPredicate(format: "label CONTAINS %@", "Synthetic transcript line 12"))
-            .firstMatch
-        let first = transcript.descendants(matching: .any)
-            .matching(identifier: "voice-transcript-line")
-            .matching(NSPredicate(format: "label CONTAINS %@", "Synthetic transcript line 1 with"))
-            .firstMatch
-        XCTAssertTrue(last.exists)
-        XCTAssertTrue(first.exists)
-        XCTAssertTrue(transcript.frame.intersects(last.frame), "Latest transcript row is outside its viewport")
-        let original = first.frame
-        // Scroll only the transcript until its oldest accessible row is visible.
+        XCTAssertTrue(window.contains(fixedName) && !fixedName.isEmpty)
+        func row(_ number: Int) -> XCUIElementQuery {
+            transcript.descendants(matching: .any)
+                .matching(identifier: "voice-transcript-line")
+                .matching(NSPredicate(format: "label ENDSWITH %@", "Synthetic transcript line \(number) with readable content"))
+        }
+        func isReadable(_ query: XCUIElementQuery) -> Bool {
+            guard query.count == 1 else { return false }
+            let frame = query.element.frame
+            return !frame.isEmpty && viewport.insetBy(dx: -1, dy: -1).contains(frame)
+        }
+        let newest = row(12)
+        let oldest = row(1)
+        XCTAssertTrue(isReadable(newest), "Latest transcript row is clipped or missing")
+        XCTAssertFalse(isReadable(oldest), "The transcript must overflow before the drag")
+        // Only the transcript should move when the reader returns to its oldest row.
         for _ in 0 ..< 8 {
-            if transcript.frame.intersects(first.frame) { break }
+            if isReadable(oldest) {
+                break
+            }
             transcript.swipeDown()
         }
-        XCTAssertTrue(transcript.frame.intersects(first.frame), "Oldest transcript row is unreachable")
-        XCTAssertNotEqual(first.frame, original)
-        XCTAssertEqual(name.frame, fixedName)
+        XCTAssertTrue(isReadable(oldest), "Oldest transcript row is clipped or unreachable")
+        XCTAssertFalse(isReadable(newest), "Transcript did not scroll away from the latest row")
+        XCTAssertEqual(transcript.frame, viewport)
+        XCTAssertEqual(names.count, 1)
+        XCTAssertEqual(names.element.frame, fixedName)
         XCTAssertEqual(end.frame, fixedEnd)
         XCTAssertTrue(end.isHittable)
     }

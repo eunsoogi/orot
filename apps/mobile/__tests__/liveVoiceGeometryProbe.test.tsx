@@ -180,9 +180,21 @@ test('listening waits for the synthetic connection to open', async () => {
 });
 
 test('the expanded large-text fixture supplies a long, separately scrollable transcript', async () => {
-  await render(<LiveVoiceGeometryEntry longTranscript />);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await render(<LiveVoiceGeometryEntry longTranscript openGate={() => gate} />);
   expect(
     await screen.findByText(t('ragConversation.voice.authorizing')),
+  ).toBeVisible();
+  expect(screen.queryAllByTestId('voice-transcript-line')).toHaveLength(0);
+  await act(async () => {
+    release();
+    await gate;
+  });
+  expect(
+    await screen.findByText(t('ragConversation.voice.listeningAutomatically')),
   ).toBeVisible();
   expect(screen.getByTestId('voice-transcript-scroll')).toBeOnTheScreen();
   expect(

@@ -96,6 +96,11 @@ export function LiveVoiceGeometryEntry({
     };
   }, [connection]);
 
+  // The transcript diagnostic enters listening through the open synthetic session.
+  useEffect(() => {
+    if (longTranscript && openReady) connection.listen();
+  }, [connection, longTranscript, openReady]);
+
   async function touchIdentity() {
     // Attach the test action inside the modal without adding a row or changing its center axis.
     if (step.current === 1 && state.phase === 'authorizing' && openReady) {
@@ -154,7 +159,9 @@ export function LiveVoiceGeometryEntry({
       pipeline={null}
       phase={state.phase}
       status={voiceStatus(false, false, false, state, { manualFinish: false })}
-      transcript={longTranscript ? syntheticTranscript : []}
+      transcript={
+        longTranscript && state.phase === 'listening' ? syntheticTranscript : []
+      }
       audioOwnerId={state.identity?.turnId}
       identity={renderIdentity}
       onEnd={() => {
