@@ -17,7 +17,12 @@ import { presentDirectPhotos } from './directPhotoPresentation';
 import { sentPhotoPreview } from './conversationBubblePaint';
 import { ConversationMessage } from './ConversationMessage';
 import { ConversationMessageReceipt } from './ConversationMessageReceipt';
-import { CompactConversationPhotoPreview } from './ConversationSentPhoto';
+import {
+  CompactConversationPhotoPreview,
+  ConversationSentPhoto,
+} from './ConversationSentPhoto';
+import { AppText } from '../layout/AppText';
+import { styles as conversationStyles } from './ConversationScreen.styles';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
 
@@ -112,22 +117,65 @@ function OverviewPendingPhoto({
   );
   if (!pending) return null;
   const [message] = presentDirectPhotos([pending], photos, session.id);
-  if (!message || !sentPhotoPreview(message)) return null;
-  // In the accessibility-size dock, a full-width timestamp row can leave less than
-  // one thumbnail's height. Keep the status beside the photo and caption viewport.
-  const inlineReceipt = fontScale >= 2;
+  const preview = message && sentPhotoPreview(message);
+  if (!message || !preview) return null;
+  // The pinned row only shares its width with the status. At large text the
+  // caption needs a full-width reading viewport with its own scroll owner.
+  if (fontScale >= 2) {
+    return (
+      <View
+        key={message.id}
+        style={styles.pendingPhoto}
+        testID="overview-pending-photo-lane"
+      >
+        <View
+          style={styles.pendingPhotoPreviews}
+          testID="overview-pending-photo-previews"
+        >
+          <CompactConversationPhotoPreview.Provider value={true}>
+            <ConversationSentPhoto uri={preview} />
+          </CompactConversationPhotoPreview.Provider>
+          <ConversationMessageReceipt
+            delivery={message.delivery}
+            pending
+            inlinePending
+          />
+        </View>
+        {message.content ? (
+          <ScrollView
+            style={[styles.pendingPhotoBody, styles.pendingCaptionViewport]}
+            keyboardShouldPersistTaps="handled"
+            testID="overview-pending-photo-body"
+          >
+            <View
+              style={[
+                conversationStyles.userMessageSurface,
+                styles.pendingCaptionBubble,
+              ]}
+            >
+              <AppText
+                selectable
+                accessibilityLabel={message.content}
+                style={[conversationStyles.userText, styles.pendingCaptionText]}
+                testID="conversation-user-message"
+              >
+                {message.content}
+              </AppText>
+            </View>
+          </ScrollView>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View
-      style={[styles.pendingPhoto, inlineReceipt && styles.inlinePendingPhoto]}
+      style={styles.pendingPhoto}
       key={message.id}
       testID="overview-pending-photo-lane"
     >
       {/* The caption may scroll while the receipt remains independently visible. */}
       <ScrollView
-        style={[
-          styles.pendingPhotoBody,
-          inlineReceipt && styles.inlinePendingPhotoBody,
-        ]}
+        style={styles.pendingPhotoBody}
         keyboardShouldPersistTaps="handled"
         testID="overview-pending-photo-body"
       >
@@ -135,11 +183,7 @@ function OverviewPendingPhoto({
           <ConversationMessage message={message} {...sourceActions} />
         </CompactConversationPhotoPreview.Provider>
       </ScrollView>
-      <ConversationMessageReceipt
-        delivery={message.delivery}
-        pending
-        inlinePending={inlineReceipt}
-      />
+      <ConversationMessageReceipt delivery={message.delivery} pending />
     </View>
   );
 }
@@ -150,7 +194,16 @@ const ignoreDashboardLeaveRegistration = () => () => {};
 const styles = StyleSheet.create({
   host: { flex: 1, minHeight: 0 },
   pendingPhoto: { flexShrink: 1, minHeight: 0 },
-  inlinePendingPhoto: { flexDirection: 'row', gap: 8 },
+  pendingPhotoPreviews: {
+    flexDirection: 'row',
+    flexShrink: 0,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 8,
+  },
   pendingPhotoBody: { flexGrow: 0, flexShrink: 1, maxHeight: 200 },
-  inlinePendingPhotoBody: { flexGrow: 1, minWidth: 0, minHeight: 0 },
+  pendingCaptionViewport: { alignSelf: 'stretch', marginTop: 4, minHeight: 0 },
+  pendingCaptionBubble: { paddingHorizontal: 12 },
+  // Use native leading at this text size so the first lines fit without reducing the font.
+  pendingCaptionText: { fontSize: conversationStyles.messageText.fontSize },
 });

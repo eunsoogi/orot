@@ -184,19 +184,30 @@ test('large-text pending photos share the measured lane with the Sending receipt
 
     await measure('assistant-floating-profile-frame', 147);
     expect(companion).toHaveStyle({ maxHeight: 95 });
-    // The native failure consumed the thumbnail's height with a second full-width receipt row.
+    // The phone capture showed the caption borrowing only the width left by the receipt.
     const lane = screen.getByTestId('overview-pending-photo-lane');
-    expect(lane).toHaveStyle({ flexDirection: 'row' });
     const body = within(lane).getByTestId('overview-pending-photo-body');
     expect(
-      within(body).getAllByTestId('conversation-sent-photo-image'),
+      within(body).queryAllByTestId('conversation-sent-photo-image'),
+    ).toHaveLength(0);
+    expect(body).toHaveStyle({ alignSelf: 'stretch' });
+    const photoRow = within(lane).getByTestId(
+      'overview-pending-photo-previews',
+    );
+    expect(photoRow).toHaveStyle({ flexDirection: 'row', flexShrink: 0 });
+    expect(
+      within(photoRow).getAllByTestId('conversation-sent-photo-image'),
     ).toHaveLength(2);
-    const receipt = within(lane).getByText('전송 중');
+    const receipt = within(photoRow).getByText('전송 중');
     expect(receipt.props.accessibilityLabel).toContain('전송 중');
     expect(receipt.props.accessibilityLabel).toMatch(/\d/u);
     expect(
       within(body).queryByTestId('conversation-message-receipt'),
     ).toBeNull();
+    const caption = within(body).getByTestId('conversation-user-message');
+    expect(caption).toHaveTextContent('Synthetic outgoing caption');
+    expect(caption.props.accessibilityLabel).toBe('Synthetic outgoing caption');
+    expect(caption.props.numberOfLines).toBeUndefined();
     await measure('conversation-floating-composer-overlay', 101);
     expect(companion).toHaveStyle({ maxHeight: 168 });
     await fireEvent.changeText(input(), '다음 질문');
