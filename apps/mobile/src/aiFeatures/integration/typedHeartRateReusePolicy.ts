@@ -1,6 +1,7 @@
 import { stableEvidenceReference } from './stableEvidenceReference';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
 import { overviewHeartRateLocator } from './overviewHeartRateEvidence';
 
 /** A previous grant can restore its local source UI, not grant a new outbound context. */
@@ -15,11 +16,12 @@ export function hasTypedHeartRateSource(
       locator &&
       typeof locator === 'object' &&
       'kind' in locator &&
-      locator.kind === 'health_context_period' &&
-      'window' in locator &&
-      locator.window &&
-      typeof locator.window === 'object' &&
-      'typedHeartRateCategory' in locator.window,
+      (locator.kind === overviewHeartRateComparisonView ||
+        (locator.kind === 'health_context_period' &&
+          'window' in locator &&
+          locator.window &&
+          typeof locator.window === 'object' &&
+          'typedHeartRateCategory' in locator.window)),
     );
   });
 }

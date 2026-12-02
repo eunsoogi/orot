@@ -1,3 +1,5 @@
+import { admitOverviewHeartRateComparison } from './overviewHeartRateComparisonRead';
+import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
 import { conversationHeartRateToolInput } from './conversationHeartRateToolInput';
 import type { TypedHeartRateDispatch } from './typedHeartRateReusePolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
@@ -15,8 +17,7 @@ import {
 import { registerHealthContextEvidence } from './healthContextEvidence';
 import type { createTypedHeartRateModelOwner } from './conversationHeartRateModelOwner';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { registerOverviewHeartRateEvidence } from './overviewHeartRateEvidence';
-import { localQueryTimestampKey } from '@orot/storage';
+import { prepareOverviewHeartRateRegistration } from './overviewHeartRateEvidence';
 import type { AiFeatureLocalData } from './localData';
 
 /** Model input proposes a metric and period. Only the current composer can grant the protected read. */
@@ -35,6 +36,7 @@ export function createConversationHeartRateTool(input: {
     'onApprovalWait' | 'expectedConversationModel' | 'confirmTypedHeartRate'
   >;
   readonly dispatch: TypedHeartRateDispatch;
+  readonly readOverviewComparison?: AiFeatureLocalData['readOverviewStepChangeSource'];
   readonly readOverviewHeartRate?: AiFeatureLocalData['readOverviewHeartRateSource'];
   readonly model: NonNullable<
     ReturnType<typeof createTypedHeartRateModelOwner>
@@ -71,10 +73,17 @@ export function createConversationHeartRateTool(input: {
         !request.signal.aborted &&
         model.current() &&
         observer.expectedConversationModel?.isCurrent?.() !== false;
+      let comparison: Awaited<
+        ReturnType<typeof admitOverviewHeartRateComparison>
+      >;
       const confirmNativeProtection = async () => {
         if (!current()) return false;
         try {
-          return (await input.protectedDataAvailable()) === true && current();
+          return (
+            (await input.protectedDataAvailable()) === true &&
+            (!comparison || (await comparison.confirm())) &&
+            current()
+          );
         } catch {
           return false;
         }
@@ -87,6 +96,7 @@ export function createConversationHeartRateTool(input: {
             (await model.recheck()) &&
             (await observer.expectedConversationModel?.isDurablyCurrent?.()) !==
               false &&
+            (!comparison || (await comparison.confirm())) &&
             current()
           );
         } catch {
@@ -95,7 +105,8 @@ export function createConversationHeartRateTool(input: {
       };
       const { view, ...scopeInput } = request.input;
       const proposed = parseConversationHeartRateRequest(scopeInput);
-      if (view !== undefined && view !== 'overview_heart_rate')
+      const comparing = view === overviewHeartRateComparisonView;
+      if (view !== undefined && view !== 'overview_heart_rate' && !comparing)
         return empty('typed_heart_rate_scope_not_admitted');
       if (
         !proposed ||
@@ -135,6 +146,15 @@ export function createConversationHeartRateTool(input: {
         !(await confirmedCurrent())
       )
         return empty('typed_heart_rate_scope_not_admitted');
+      const comparisonGap = 'overview_heart_rate_comparison_unavailable';
+      comparison = comparing
+        ? await admitOverviewHeartRateComparison(
+            proposed,
+            input.readOverviewComparison,
+            current,
+          )
+        : undefined;
+      if (comparing && !comparison) return empty(comparisonGap);
       // Retire this one-use authorization before awaiting the prompt or reading any records.
       if (consumed) return empty('typed_heart_rate_scope_not_admitted');
       consumed = true;
@@ -155,30 +175,25 @@ export function createConversationHeartRateTool(input: {
       }
       if (!(await confirmedCurrent()))
         return empty('typed_heart_rate_scope_not_admitted');
-      const overview = view === 'overview_heart_rate';
-      const gap = overview
-        ? 'overview_heart_rate_unavailable'
-        : 'typed_heart_rate_proof_unavailable';
+      const gap = comparing
+        ? comparisonGap
+        : view === 'overview_heart_rate'
+          ? 'overview_heart_rate_unavailable'
+          : 'typed_heart_rate_proof_unavailable';
       let register: (
         registry: LocalEvidenceReferenceRegistry,
       ) => EvidenceBatch['items'][number];
-      if (overview) {
-        if (!input.readOverviewHeartRate) return empty(gap);
-        const prepared = await input.readOverviewHeartRate(
-          request.signal,
-          current,
-          category,
-        );
-        if (
-          !prepared ||
-          localQueryTimestampKey(prepared.interval.fromInclusive) <
-            localQueryTimestampKey(proposed.fromInclusive) ||
-          localQueryTimestampKey(prepared.interval.toExclusive) >
-            localQueryTimestampKey(proposed.toExclusive)
-        )
-          return empty(gap);
-        register = registry =>
-          registerOverviewHeartRateEvidence(registry, prepared);
+      if (comparison || view === 'overview_heart_rate') {
+        const prepared = comparison
+          ? await comparison.read(request.signal)
+          : await prepareOverviewHeartRateRegistration(
+              input.readOverviewHeartRate,
+              proposed,
+              request.signal,
+              current,
+            );
+        if (!prepared) return empty(gap);
+        register = prepared;
       } else {
         const report = await input.read(
           scope.window,

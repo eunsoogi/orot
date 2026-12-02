@@ -1,6 +1,7 @@
 import {
   isOverviewComparisonKind,
   overviewComparisonMetrics,
+  overviewHeartRateComparisonView,
 } from '../aiFeatures/integration/overviewStepChangeFact';
 import {
   overviewWorkoutDurationContent,
@@ -29,6 +30,11 @@ const view = 'overview_steps';
 const bodyView = 'overview_body_mass';
 const sleepView = 'overview_sleep_episode';
 const durationView = 'overview_workout_duration';
+
+// The heart-rate comparison is admitted only by the consent-bound typed tool.
+const generalComparisons = Object.keys(overviewComparisonMetrics).filter(
+  kind => kind !== overviewHeartRateComparisonView,
+);
 
 export function withOverviewStepView(
   base: EvidenceSearchTool,
@@ -68,7 +74,11 @@ export function withOverviewStepView(
       Array.isArray(value) ||
       !('view' in value) ||
       (value.view !== view &&
-        !(comparison && isOverviewComparisonKind(value.view)) &&
+        !(
+          comparison &&
+          value.view !== overviewHeartRateComparisonView &&
+          isOverviewComparisonKind(value.view)
+        ) &&
         !(bodyMass && value.view === bodyView) &&
         !(sleep && value.view === sleepView) &&
         !(duration && value.view === durationView))
@@ -104,7 +114,7 @@ export function withOverviewStepView(
           enum: [
             ...baseView.enum,
             view,
-            ...(comparison ? Object.keys(overviewComparisonMetrics) : []),
+            ...(comparison ? generalComparisons : []),
             ...(bodyMass ? [bodyView] : []),
             ...(sleep ? [sleepView] : []),
             ...(duration ? [durationView] : []),
@@ -115,7 +125,9 @@ export function withOverviewStepView(
     parseInput,
     async search(request) {
       const selectedView = request.input.view;
-      const comparing = isOverviewComparisonKind(selectedView);
+      const comparing =
+        selectedView !== overviewHeartRateComparisonView &&
+        isOverviewComparisonKind(selectedView);
       const readingBodyMass = request.input.view === bodyView;
       const readingSleep = request.input.view === sleepView;
       const readingDuration = request.input.view === durationView;

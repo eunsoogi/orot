@@ -15,7 +15,8 @@ import {
 } from './metricProjection';
 import { readOverviewPreferenceProof } from './selectedOverviewSnapshot';
 
-export type OverviewComparisonMetric = 'steps' | 'bodyMass' | 'workouts';
+export type OverviewComparisonMetric =
+  'steps' | 'bodyMass' | 'workouts' | 'heartRate';
 
 /** Local-only source equivalence. Run inside the current native guarded
  * snapshot, never on a cached widget or a provider-supplied period. */
@@ -28,15 +29,20 @@ export async function readSelectedOverviewComparisonEvidence(
 ) {
   if (signal.aborted) return;
   const { selection, witness } = await readOverviewPreferenceProof(tx);
-  if (!selection.includes(metricName) || !witness || signal.aborted) return;
+  // The default selection can display ordinary heart rate without a preference row.
+  if (
+    !selection.includes(metricName) ||
+    (!witness && metricName !== 'heartRate') ||
+    signal.aborted
+  )
+    return;
   const steps = metricName === 'steps';
-  const workouts = metricName === 'workouts';
-  const concept = steps
-    ? 'step_count'
-    : workouts
-      ? 'workout_duration'
-      : 'body_mass';
-  const unit = steps ? 'count' : workouts ? 'min' : 'kg';
+  const { concept, unit } = {
+    steps: { concept: 'step_count', unit: 'count' },
+    bodyMass: { concept: 'body_mass', unit: 'kg' },
+    workouts: { concept: 'workout_duration', unit: 'min' },
+    heartRate: { concept: 'heart_rate', unit: 'count/min' },
+  }[metricName];
   const window = overviewMetricWindow(now);
   const chartReport = await readOverviewChartHealthContext(tx, window);
   if (signal.aborted) return;
@@ -49,7 +55,7 @@ export async function readSelectedOverviewComparisonEvidence(
   if (!chartSeries) return;
   const capped = 'quantity_sensor_series_limit_reached';
   if (chartReport.limitations.includes(capped)) return;
-  // Body Mass and Workouts already have the canonical chart series in this protected
+  // Other comparison metrics already have the canonical series in this protected
   // transaction. Do not run a broad measurements report or its heart/workout enrichment.
   const period = steps
     ? await readHealthContextReport(tx, window, ['activity'], signal)

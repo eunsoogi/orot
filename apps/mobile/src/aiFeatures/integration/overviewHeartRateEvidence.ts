@@ -1,3 +1,6 @@
+import { localQueryTimestampKey } from '@orot/storage';
+import type { AiFeatureLocalData } from './localData';
+import type { ConversationHeartRateRequest } from './conversationHeartRateRequest';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -123,4 +126,25 @@ export async function restoreOverviewHeartRateEvidence(
   } catch {
     // A restored source is unavailable when exact current membership fails.
   }
+}
+
+/** The approved interval must contain the complete displayed civil day. */
+export async function prepareOverviewHeartRateRegistration(
+  read: AiFeatureLocalData['readOverviewHeartRateSource'],
+  scope: ConversationHeartRateRequest,
+  signal: AbortSignal,
+  current: () => boolean,
+) {
+  if (!read || scope.category === 'workout_heart_rate') return;
+  const prepared = await read(signal, current, scope.category);
+  if (
+    !prepared ||
+    localQueryTimestampKey(prepared.interval.fromInclusive) <
+      localQueryTimestampKey(scope.fromInclusive) ||
+    localQueryTimestampKey(prepared.interval.toExclusive) >
+      localQueryTimestampKey(scope.toExclusive)
+  )
+    return;
+  return (registry: LocalEvidenceReferenceRegistry) =>
+    registerOverviewHeartRateEvidence(registry, prepared);
 }

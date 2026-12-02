@@ -22,15 +22,17 @@ export async function readSelectedOverviewStepChange(
   const change = source?.metric.comparison;
   if (!source || !change || signal.aborted) return;
   const round =
-    metric !== 'bodyMass'
-      ? Math.round
-      : (value: number) =>
-          Number(
-            new Intl.NumberFormat('en-US', {
-              useGrouping: false,
-              maximumFractionDigits: 1,
-            }).format(value),
-          );
+    metric === 'heartRate'
+      ? Math.trunc
+      : metric !== 'bodyMass'
+        ? Math.round
+        : (value: number) =>
+            Number(
+              new Intl.NumberFormat('en-US', {
+                useGrouping: false,
+                maximumFractionDigits: 1,
+              }).format(value),
+            );
   const previous = round(change.previous);
   const recent = round(change.recent);
   // The UI rounds the actual delta, not the difference of rounded endpoints.
@@ -74,7 +76,14 @@ export async function readSelectedOverviewStepChange(
     magnitude,
     ...(metric === 'steps'
       ? {}
-      : { unit: metric === 'bodyMass' ? 'kg' : 'min' }),
+      : {
+          unit:
+            metric === 'bodyMass'
+              ? 'kg'
+              : metric === 'heartRate'
+                ? 'count/min'
+                : 'min',
+        }),
   });
   return { fact, source };
 }

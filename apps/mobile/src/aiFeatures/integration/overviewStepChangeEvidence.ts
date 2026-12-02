@@ -107,6 +107,7 @@ function comparisonUnit(receipt: Receipt) {
     overview_body_mass_comparison: 'kg',
     overview_workout_duration_comparison: 'min',
     overview_sleep_comparison: 'min',
+    overview_heart_rate_comparison: 'count/min',
   }[receipt.kind];
 }
 

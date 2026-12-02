@@ -14,11 +14,14 @@ type Input = {
   owner: { current(): boolean; protectedDataAvailable(): Promise<boolean> };
 };
 
+export const overviewHeartRateComparisonView = 'overview_heart_rate_comparison';
+
 export const overviewComparisonMetrics = {
   overview_steps_comparison: 'steps',
   overview_body_mass_comparison: 'bodyMass',
   overview_workout_duration_comparison: 'workouts',
   overview_sleep_comparison: 'sleep',
+  [overviewHeartRateComparisonView]: 'heartRate',
 } as const;
 export type OverviewComparisonKind = keyof typeof overviewComparisonMetrics;
 
@@ -179,7 +182,12 @@ export async function prepareOverviewStepChangeFact(
         revision: 'sha256:' + digest,
       });
       return (
-        retained && { retained, fact, observations: membership.observations }
+        retained && {
+          retained,
+          fact,
+          sourceWindow: source.period.window,
+          observations: membership.observations,
+        }
       );
     } catch {
       // Unknown protection, timestamp or source identity never becomes a fact.

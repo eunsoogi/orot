@@ -1,4 +1,5 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
 import { typedHeartRateMaxDays } from '../../healthEvidence/typedHeartRateWindow';
 import {
   conversationHeartRateCategories,
@@ -10,7 +11,7 @@ export const conversationHeartRateToolInput: Pick<
   EvidenceSearchTool,
   'description' | 'inputSchema' | 'parseInput'
 > = {
-  description: `Look up one specific heart-rate category for an explicit user request, for at most ${typedHeartRateMaxDays} days. For inclusive local calendar dates use the start of the first date and the start of the day after the final date, with the correct offsets. Use view=overview_heart_rate with the matching category to request the configured Overview daily mean within the approved period. Use a smaller period if the source cannot fit; never report a truncated mean. Ordinary average is a mean of eligible ordinary observations. Resting and walking average are distinct HealthKit estimates and not substitutes. Workout-associated heart rate is not supported by this tool. Never use for generic searches or infer an alternative category. The app confirms the exact proposed scope before reading.`,
+  description: `Look up one specific heart-rate category for an explicit user request, for at most ${typedHeartRateMaxDays} days. For inclusive local calendar dates use the start of the first date and the start of the day after the final date, with the correct offsets. Use view=overview_heart_rate with the matching category to request the configured Overview daily mean within the approved period. Use view=${overviewHeartRateComparisonView} with ordinary_average for Overview Recent Changes across two complete local weeks. Approve from the start of the older week through the current instant because today's partial observations can select the tracker. Use a smaller period if a general read cannot fit; never report a truncated mean. Ordinary average is a mean of eligible ordinary observations. Resting and walking average are distinct HealthKit estimates and not substitutes. Workout-associated heart rate is not supported by this tool. Never use for generic searches or infer an alternative category. The app confirms the exact proposed scope before reading.`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -22,9 +23,9 @@ export const conversationHeartRateToolInput: Pick<
       },
       view: {
         type: 'string',
-        enum: ['overview_heart_rate'],
+        enum: ['overview_heart_rate', overviewHeartRateComparisonView],
         description:
-          'Read the selected Overview daily mean only when the approved period contains its displayed local-day interval.',
+          'Read the configured daily mean or the consent-bound ordinary heart-rate comparison.',
       },
       fromInclusive: {
         type: 'string',
@@ -41,9 +42,17 @@ export const conversationHeartRateToolInput: Pick<
   parseInput(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const { view, ...scope } = value as Record<string, unknown>;
-    if (view !== undefined && view !== 'overview_heart_rate') return;
+    if (
+      view !== undefined &&
+      view !== 'overview_heart_rate' &&
+      view !== overviewHeartRateComparisonView
+    )
+      return;
     const parsed = parseConversationHeartRateRequest(scope);
-    return parsed && parsed.category !== 'workout_heart_rate'
+    return parsed &&
+      parsed.category !== 'workout_heart_rate' &&
+      (view !== overviewHeartRateComparisonView ||
+        parsed.category === 'ordinary_average')
       ? { ...parsed, ...(view ? { view } : {}) }
       : undefined;
   },

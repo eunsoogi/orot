@@ -4,4 +4,5 @@ export const overviewComparisonFactMetrics = {
   bodyMass: 'body_mass',
   workouts: 'workout_duration',
   sleep: 'sleep',
+  heartRate: 'heart_rate',
 } as const;
