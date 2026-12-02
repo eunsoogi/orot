@@ -37,7 +37,13 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         ).frame
         XCTAssertGreaterThan(window.width, window.height)
         XCTAssertGreaterThanOrEqual(min(window.width, window.height), 650)
-        let viewport = transcript.frame
+        let fixedTranscript = transcript.frame
+        // The scroll view can extend beyond its owning window, where rows are clipped.
+        let viewport = window.intersection(fixedTranscript)
+        guard !viewport.isEmpty else {
+            XCTFail("The transcript has no visible area in the owning window")
+            return
+        }
         let fixedName = names.element.frame
         let fixedEnd = end.frame
         XCTAssertTrue(window.contains(fixedName) && !fixedName.isEmpty)
@@ -52,7 +58,7 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         func isReadable(_ query: XCUIElementQuery) -> Bool {
             guard query.count == 1 else { return false }
             let frame = query.element.frame
-            return !frame.isEmpty && viewport.insetBy(dx: -1, dy: -1).contains(frame)
+            return !frame.isEmpty && viewport.contains(frame)
         }
         let newest = row(12)
         let oldest = row(1)
@@ -82,7 +88,7 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         captureTranscript(app, name: "expanded-transcript-oldest-wrapped-row")
         XCTAssertFalse(isReadable(newest), "Transcript did not scroll away from the latest row")
         XCTAssertEqual(listening.count, 1)
-        XCTAssertEqual(transcript.frame, viewport)
+        XCTAssertEqual(transcript.frame, fixedTranscript)
         XCTAssertEqual(names.count, 1)
         XCTAssertEqual(names.element.frame, fixedName)
         XCTAssertEqual(end.frame, fixedEnd)
