@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { dragReportSwipe } from '../../generatedReports/testSupport/dragReportSwipe';
 import { GeneratedReportRows } from '../../generatedReports/GeneratedReportRows';
 import type { GeneratedReportRow } from '../../generatedReports/types';
 import { SwipeActionIconTiles } from '../SwipeActionIconTiles';
@@ -30,23 +31,19 @@ test('generated material sends the short visual title with its distinct descript
       onRemove={remove}
     />,
   );
-  const row = screen.getByTestId('generated-report-swipe-' + report.key);
   const id = 'generated-report-remove-' + report.key;
-  expect(row.props.materialActions).toEqual([
-    expect.objectContaining({
-      caption: '삭제',
-      label: '이 목록에서 삭제',
-      testID: id,
-    }),
-  ]);
   expect(screen.queryByTestId('generated-report-swipe-unavailable')).toBeNull();
-  await fireEvent(row, 'materialSwipeReveal', {
-    nativeEvent: { revealed: true },
-  });
+  const release = await dragReportSwipe(report.key);
   expect(remove).not.toHaveBeenCalled();
-  await fireEvent(row, 'materialSwipeAction', {
-    nativeEvent: { index: 0, actionID: id },
+  await release();
+  const action = await screen.findByRole('button', {
+    name: '이 목록에서 삭제',
   });
+  expect(action).toHaveProp('testID', id);
+  expect(
+    screen.getByTestId(id + '-caption', { includeHiddenElements: true }),
+  ).toHaveTextContent('삭제');
+  await fireEvent.press(action);
   expect(remove).toHaveBeenCalledWith(report);
   expect(open).not.toHaveBeenCalled();
 
