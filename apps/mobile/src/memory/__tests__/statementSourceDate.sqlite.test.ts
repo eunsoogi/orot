@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createAgentMemory } from '@orot/agent-memory';
 import { createManualHistoryRepository, runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
@@ -11,8 +14,11 @@ import {
 test.each(['manual_history', 'conversation_user_statement'] as const)(
   'binds the stored %s source date to its original',
   async sourceKind => {
-    const { database, close } = createHealthEvidenceTestDatabase();
+    const directory = mkdtempSync(join(tmpdir(), 'orot-statement-date-'));
+    const path = join(directory, 'memory.sqlite');
+    let connection = createHealthEvidenceTestDatabase(path);
     try {
+      const { database } = connection;
       await runMigrations(database);
       const storage = new SqlCipherAgentMemoryStorage(database);
       const memory = await createAgentMemory({
@@ -65,25 +71,58 @@ test.each(['manual_history', 'conversation_user_statement'] as const)(
       });
 
       // Recall consumes this field independently of the timestamp embedded in text.
-      const forgedDate = '2000-01-01T10:00:00.000Z';
-      await expect(
-        storage.append({
-          ...record,
-          meta: {
-            ...record.meta,
-            provenance: {
-              ...(record.meta.provenance as object),
-              sourceDates: [{ sourceId, date: forgedDate }],
-            },
+      const wrongDate = {
+        ...record,
+        meta: {
+          ...record.meta,
+          provenance: {
+            ...(record.meta.provenance as object),
+            sourceDates: [{ sourceId, date: '2000-01-01T10:00:00.000Z' }],
           },
-        }),
-      ).rejects.toThrow(
-        'User statement source date does not match the original.',
-      );
-      expect(await storage.listRecords()).toEqual(saved);
+        },
+      };
+      const mismatch =
+        'User statement source date does not match the original.';
+      await expect(storage.append(wrongDate)).rejects.toThrow(mismatch);
       await memory.close();
+
+      connection.close();
+      connection = createHealthEvidenceTestDatabase(path);
+      const reopened = new SqlCipherAgentMemoryStorage(connection.database);
+      const existing = await reopened.listRecords();
+      expect(existing).toEqual(saved);
+      await reopened.compact([...existing]);
+      const compactError = await reopened.compact([wrongDate]).then(
+        () => undefined,
+        (error: Error) => error.message,
+      );
+
+      connection.close();
+      connection = createHealthEvidenceTestDatabase(path);
+      const afterCompaction = new SqlCipherAgentMemoryStorage(
+        connection.database,
+      );
+      expect({
+        error: compactError,
+        records: await afterCompaction.listRecords(),
+        removedIds: await afterCompaction.listRemovedSourceIds(),
+      }).toEqual({ error: mismatch, records: saved, removedIds: [] });
+
+      // Simulate an existing row written before source-date validation.
+      await connection.database.execute(
+        'UPDATE agent_memory_records SET record_json = ? WHERE id = ?',
+        [
+          JSON.stringify({ ...wrongDate, vector: Array.from(record.vector) }),
+          record.id,
+        ],
+      );
+      expect(await afterCompaction.listRecords()).toEqual([wrongDate]);
+      await afterCompaction.compact(saved);
+      expect(await afterCompaction.listRecords()).toEqual(saved);
+      expect(await afterCompaction.listRemovedSourceIds()).toEqual([]);
     } finally {
-      close();
+      connection.close();
+      rmSync(directory, { recursive: true, force: true });
     }
   },
 );

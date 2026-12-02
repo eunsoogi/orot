@@ -115,7 +115,9 @@ export async function assertUserStatementMemoryCurrent(
       proposedDates[0]?.sourceId !== sourceDate.sourceId ||
       proposedDates[0]?.date !== sourceDate.date
     )
-      throw new UserStatementSourceUnavailableError(
+      // The original still exists. Abort compaction instead of treating this
+      // invalid candidate as a deleted source and discarding the saved row.
+      throw new Error(
         'User statement source date does not match the original.',
       );
   }
