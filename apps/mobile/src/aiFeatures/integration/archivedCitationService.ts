@@ -101,12 +101,12 @@ export function createArchivedCitationService(
         // the source viewer even when the period's current totals have changed.
         // This does not turn the original citation into a current model alias.
         if (target.summary && isPeriodSummarySource(entry.source)) {
-          const read = entry.data.readHealthContext;
+          const query = entry.data.readHealthContext;
           protection = watchSavedReportNativeProtection(signal, () => {});
-          if (!read || !(await protection?.confirm()) || signal.aborted)
+          if (!query || !(await protection?.confirm()) || signal.aborted)
             return unavailable;
           const scope = entry.source.scope;
-          const report = await read(scope.window, [scope.topic], signal);
+          const report = await query(scope.window, [scope.topic], signal);
           return signal.aborted
             ? unavailable
             : {
