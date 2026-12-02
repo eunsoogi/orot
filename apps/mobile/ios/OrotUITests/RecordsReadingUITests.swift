@@ -67,7 +67,7 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertTrue(prose.label.contains("Synthetic summary ending."))
     }
 
-    /// Open the quarantined row by touch and verify its original only on the selected detail.
+    /// Verify that foreground return retains the selected original and confirmed deletion removes its route.
     @MainActor
     func testHistoricalMemoryReopensSameOriginalAfterForegroundReturn() throws {
         let app = XCUIApplication()
@@ -93,12 +93,43 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
         app.activate()
+        let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.state == .runningForeground
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
         assertHistoricalOriginal(app)
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["saved-memory-browser"])
-        XCTAssertTrue(UITestConditions.exists(app.buttons[rowIdentifier]))
+        let reopenedRow = app.buttons[rowIdentifier]
+        _ = try XCTUnwrap(FormUITestConditions.reveal(reopenedRow, in: app, scrollID: "navigation-route-scroll"))
         XCTAssertFalse(UITestConditions.element(app, "saved-memory-verbatim").exists)
+        deleteHistoricalOriginal(app, row: reopenedRow)
+        try ManualHistoryUITestSupport.backFromMemory(app)
+        try ManualHistoryUITestSupport.openMemory(app)
+        // Only a ready empty list proves that the deleted row stayed absent after a fresh protected read.
+        XCTAssertTrue(UITestConditions.exists(app.staticTexts["아직 저장된 기억이 없어요."]))
+        XCTAssertFalse(reopenedRow.exists)
+        XCTAssertFalse(UITestConditions.element(app, "saved-memory-verbatim").exists)
+    }
+
+    @MainActor
+    private func deleteHistoricalOriginal(_ app: XCUIApplication, row: XCUIElement) {
+        XCTAssertTrue(row.isHittable)
+        // UIKit exposes the revealed contextual button by label, while the row has its own action.
+        let delete = app.buttons.matching(NSPredicate(format: "label == %@", "기억 삭제")).element
+        XCTAssertFalse(delete.isHittable)
+        row.swipeLeft()
+        XCTAssertTrue(UITestConditions.exists(delete) && delete.isHittable)
+        delete.tap()
+        let confirmation = app.alerts["기억 삭제"]
+        XCTAssertTrue(UITestConditions.exists(confirmation))
+        XCTAssertTrue(row.exists)
+        let confirm = confirmation.buttons["삭제"]
+        XCTAssertTrue(UITestConditions.exists(confirm) && confirm.isHittable)
+        confirm.tap()
+        XCTAssertTrue(UITestConditions.exists(app.staticTexts["아직 저장된 기억이 없어요."]))
+        XCTAssertFalse(row.exists)
     }
 
     @MainActor
