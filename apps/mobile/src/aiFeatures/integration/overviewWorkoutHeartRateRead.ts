@@ -96,6 +96,8 @@ export async function readApprovedOverviewWorkoutHeartRate(
     if (
       latest.witness !== selection.witness ||
       !latest.selection.includes('heartRate') ||
+      !current() ||
+      !(await owner.confirm()) ||
       !current()
     )
       return;
@@ -131,6 +133,7 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
   now = new Date(),
 ) {
   const asOf = now.getTime();
+  const { currentWindow } = overviewWorkoutReadWindow(undefined, now);
   const initial = await readApprovedOverviewWorkoutHeartRate(
     approved,
     owner,
@@ -138,6 +141,8 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
   );
   if (!initial) return;
   let retired = false;
+  const current = () =>
+    !retired && !owner.signal.aborted && currentWindow() && owner.current();
   return {
     fact: initial.fact,
     dependencies: initial.dependencies,
@@ -148,6 +153,17 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
       initial.cohort,
       initial.dependencyRevision,
     ]),
+    /** A final recipient await may outlive the native generation used for the read. */
+    async confirmProtection() {
+      if (!current()) return false;
+      try {
+        if ((await owner.confirm()) && current()) return true;
+      } catch {
+        // A failed generation probe cannot authorize release.
+      }
+      retired = true;
+      return false;
+    },
     async revalidate(demand: AbortSignal) {
       if (retired || demand.aborted || owner.signal.aborted) return false;
       const attempt = new AbortController();

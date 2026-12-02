@@ -33,6 +33,7 @@ type SourceGuard = {
   acquire(): { current(): boolean; dispose(): void } | undefined;
   reprove(signal: AbortSignal): Promise<boolean>;
   confirmDispatch?(): Promise<boolean>;
+  confirmRevalidation?(): Promise<boolean>;
 };
 
 type DispatchGrant = {
@@ -80,7 +81,14 @@ export function createTypedHeartRateDispatch() {
         )
       )
         return false;
-      return (await grant.recheck()) && !signal.aborted && grant.current();
+      return (
+        (await grant.recheck()) &&
+        !signal.aborted &&
+        grant.current() &&
+        (await grant.source.confirmRevalidation?.()) !== false &&
+        !signal.aborted &&
+        grant.current()
+      );
     },
   };
 }

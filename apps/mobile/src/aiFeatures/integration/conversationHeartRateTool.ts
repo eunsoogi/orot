@@ -4,7 +4,6 @@ import type { TypedHeartRateDispatch } from './typedHeartRateReusePolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { supportedTypedHeartRatePeriod } from '../../healthEvidence/typedHeartRateWindow';
-import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import type {
   ConversationToolContext,
   ProtectedConversationToolRead,
@@ -12,6 +11,7 @@ import type {
 import {
   admitConversationHeartRateRequest,
   parseConversationHeartRateRequest,
+  conversationHeartRateScope,
 } from './conversationHeartRateRequest';
 import { registerHealthContextEvidence } from './healthContextEvidence';
 import type { createTypedHeartRateModelOwner } from './conversationHeartRateModelOwner';
@@ -127,16 +127,7 @@ export function createConversationHeartRateTool(input: {
         return empty(
           'typed_heart_rate_scope_too_large_request_narrower_period',
         );
-      const scope = parseHealthContextScope({
-        kind: 'health_context_period',
-        version: 1,
-        topic: 'measurements',
-        window: {
-          ...window,
-          timeZone: 'UTC',
-          typedHeartRateCategory: category,
-        },
-      });
+      const scope = conversationHeartRateScope(proposed);
       if (
         (!workout && !scope) ||
         !observer.confirmTypedHeartRate ||
@@ -170,12 +161,16 @@ export function createConversationHeartRateTool(input: {
       let register: (
         registry: LocalEvidenceReferenceRegistry,
       ) => EvidenceBatch['items'][number];
+      let confirmRelease = confirmNativeProtection;
       if (category === 'workout_heart_rate') {
         const proof = await readWorkout?.(window, request.signal, current);
-        const candidate =
-          proof && (await prepareWorkoutHeartRateEvidence(proof));
+        if (!proof) return empty(gap);
+        const candidate = await prepareWorkoutHeartRateEvidence(proof);
         if (!candidate || !current()) return empty(gap);
         register = candidate;
+        confirmRelease = async () =>
+          (await confirmNativeProtection()) &&
+          (await proof.confirmProtection());
       } else if (overview) {
         const prepared = await input.readOverviewHeartRate?.(
           request.signal,
@@ -226,7 +221,7 @@ export function createConversationHeartRateTool(input: {
         if (
           !(await staged.revalidateEvidence([proof], request.signal)) ||
           !(await confirmedCurrent()) ||
-          !(await confirmNativeProtection()) ||
+          !(await confirmRelease()) ||
           !current() ||
           !witness.current() ||
           input.dispatch.active()
@@ -238,7 +233,8 @@ export function createConversationHeartRateTool(input: {
           acquire: input.acquireSourceEpoch,
           reprove: signal =>
             input.registry.revalidateEvidence([evidence], signal),
-          confirmDispatch: confirmNativeProtection,
+          confirmDispatch: confirmRelease,
+          confirmRevalidation: workout ? confirmRelease : undefined,
         });
         return batch([evidence], []);
       } finally {

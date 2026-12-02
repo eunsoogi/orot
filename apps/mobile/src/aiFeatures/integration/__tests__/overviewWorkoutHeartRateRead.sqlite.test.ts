@@ -162,3 +162,40 @@ test('a new native protected generation cannot revive an approved workout read',
     lane.close();
   }
 });
+
+test('the selected workout read checks protection after the final preference lookup', async () => {
+  const lane = await setup();
+  const now = new Date();
+  const { period } = overviewWorkoutReadWindow(undefined, now);
+  const signal = new AbortController().signal;
+  let generationCurrent = true;
+  let preferenceReads = 0;
+  lane.queryWorkoutPeriodHeartRate.mockImplementation(async request =>
+    resultFor(request),
+  );
+  try {
+    const result = await readApprovedOverviewWorkoutHeartRate(
+      period,
+      {
+        database: await openLocalAgentMemoryDatabase(),
+        repository: {
+          listHealthObservationPage: lane.repository.listHealthObservationPage,
+          async getSyncCheckpoint(key) {
+            const saved = await lane.repository.getSyncCheckpoint(key);
+            if (++preferenceReads === 2) generationCurrent = false;
+            return saved;
+          },
+        },
+        signal,
+        current: () => true,
+        confirm: async () => generationCurrent,
+      },
+      now,
+    );
+    expect(preferenceReads).toBe(2);
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    expect(result).toBeUndefined();
+  } finally {
+    lane.close();
+  }
+});

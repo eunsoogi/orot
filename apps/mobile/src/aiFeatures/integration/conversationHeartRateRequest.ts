@@ -1,3 +1,4 @@
+import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import { TimestampSchema } from '@orot/domain';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
@@ -74,4 +75,24 @@ export function admitConversationHeartRateRequest(
   )
     return;
   return parsed;
+}
+
+/** The generic typed report uses a UTC scope. The Overview workout source
+ * resolves its display period separately under the same approved instants. */
+export function conversationHeartRateScope({
+  category,
+  fromInclusive,
+  toExclusive,
+}: ConversationHeartRateRequest) {
+  return parseHealthContextScope({
+    kind: 'health_context_period',
+    version: 1,
+    topic: 'measurements',
+    window: {
+      fromInclusive,
+      toExclusive,
+      timeZone: 'UTC',
+      typedHeartRateCategory: category,
+    },
+  });
 }
