@@ -180,6 +180,8 @@ OROT_IOS_TEST_SUITE=ui node scripts/ci/ios-test-results.mjs core build/ios-core-
 node scripts/ci/ios-test-simulator.mjs cleanup core build/ios-core-owner.json
 ```
 
+진료 질문의 백그라운드 중단과 재요청은 별도 Core 진단으로 실행합니다. 새로 소유한 Simulator에서 `run-ios-tests.mjs`와 `ios-test-results.mjs`에 `OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn` 한 건을 명시합니다. 합성 요청을 보류한 뒤 홈으로 이동하고, 같은 앱 프로세스에서 네이티브 실행권 종료와 복귀를 확인합니다. 재요청은 같은 합성 예약의 검토 카드 한 개와 SQLite 완료 한 건을 확인합니다. 기존 Core 빌드, 소유권 파일 및 정리 절차를 따릅니다.
+
 전사 후보 검토의 영속화는 `encounter-review-persistence` 전용 cohort에서 별도로 실행합니다. 기존 state/shared persistence 묶음이 저장한 건강 관찰도 실제 충돌 검사 대상이므로 같은 데이터베이스의 다음 단계로 덧붙이지 않습니다. 다른 작업과 겹치지 않는 제품 경로와 소유권 파일을 사용하세요.
 
 ```sh
