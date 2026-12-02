@@ -170,3 +170,63 @@ test.each([
     expect(read).not.toHaveBeenCalled();
   },
 );
+
+test('closed row exposes Delete as an accessibility action without changing its open target', async () => {
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  AppState.currentState = 'active';
+  const commit = jest.fn(async () => true);
+  const prepare = jest.fn(async () => commit);
+  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const openDetail = jest.fn();
+  await render(
+    <GeneratedReportBrowser
+      destination
+      ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
+      onOpenDestination={openDetail}
+      open={async () => ({
+        list: async () => [first, { ...second, unavailable: true }],
+        read: async () => null,
+        prepareCatalogRemoval: prepare,
+      })}
+    />,
+  );
+  const row = await screen.findByTestId(`generated-report-${first.key}`);
+  expect(row.props.accessibilityActions).toEqual([
+    { name: 'remove-catalog-material', label: '이 목록에서 삭제' },
+  ]);
+  expect(
+    screen.getByTestId(`generated-report-${second.key}`).props
+      .accessibilityActions,
+  ).toBeUndefined();
+  expect(visibleAction()).toHaveLength(0);
+  await fireEvent(row, 'accessibilityAction', {
+    nativeEvent: { actionName: 'ignored' },
+  });
+  expect(prepare).not.toHaveBeenCalled();
+  await fireEvent(row, 'accessibilityAction', {
+    nativeEvent: { actionName: 'remove-catalog-material' },
+  });
+  expect(prepare).toHaveBeenCalledTimes(1);
+  expect(dialog).toHaveBeenCalledTimes(1);
+  expect(commit).not.toHaveBeenCalled();
+  await act(async () => {
+    dialog.mock.calls[0]?.[2]
+      ?.find(button => button.style === 'cancel')
+      ?.onPress?.();
+  });
+  expect(commit).not.toHaveBeenCalled();
+  expect(openDetail).not.toHaveBeenCalled();
+  await fireEvent.press(row);
+  expect(openDetail).toHaveBeenCalledWith(first);
+  await fireEvent(row, 'accessibilityAction', {
+    nativeEvent: { actionName: 'remove-catalog-material' },
+  });
+  await act(async () => {
+    dialog.mock.calls
+      .at(-1)?.[2]
+      ?.find(button => button.style === 'destructive')
+      ?.onPress?.();
+  });
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId(`generated-report-${first.key}`)).toBeNull();
+});
