@@ -140,7 +140,7 @@ export function useOverviewMetrics() {
       }
       startupProtection.current.clear();
       accepted = true;
-      publishChart(snapshot, selectionStart);
+      publishChart(snapshot, selectionStart, continuity);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
       heartRead.acceptOrdinary(selected);
