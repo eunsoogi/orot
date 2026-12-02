@@ -29,15 +29,18 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         }
         app.launch()
 
-        let name = app.staticTexts["Synthetic Live assistant"]
+        // Fabric can expose both a text host and its child with the same label.
+        let names = app.staticTexts.matching(NSPredicate(format: "identifier == %@", "voice-call-assistant-name"))
+        let name = names.element
         let marker = UITestConditions.element(app, "live-voice-geometry-receipt")
         let mute = app.buttons["voice-call-mute"]
         let end = app.buttons["voice-call-end"]
         let preparing = app.staticTexts["음성 대화를 준비하고 있어요."]
-        guard UITestConditions.exists(preparing), name.exists else {
+        guard UITestConditions.exists(preparing), names.count == 1, name.exists else {
             XCTFail("The real Live modal never showed its preparing status and identity")
             return
         }
+        XCTAssertEqual(name.label, "Synthetic Live assistant")
         let (connecting, viewport) = try liveGeometry("authorizing", name: name, marker: marker)
         attachLiveScreenshot(app, name: "live-\(mode)-connecting")
         let shortSide = min(viewport.width, viewport.height)
@@ -59,6 +62,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
             XCTFail("The synthetic connection did not finish opening")
             return
         }
+        XCTAssertTrue(name.isHittable)
         name.tap()
         let listening = app.staticTexts["듣고 있어요. 잠시 멈추면 답변을 준비해요."]
         guard UITestConditions.exists(listening) else {

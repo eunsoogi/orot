@@ -32,6 +32,8 @@ export function SavedVoiceCallIdentity({
         </View>
       </View>
       <AppText
+        // The exact name node anchors geometry and touch even when UIKit repeats its label.
+        testID="voice-call-assistant-name"
         accessibilityRole="header"
         maxFontSizeMultiplier={1.5}
         style={[styles.name, compact && styles.compactName]}

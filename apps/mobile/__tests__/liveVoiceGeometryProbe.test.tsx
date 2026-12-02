@@ -32,8 +32,10 @@ test('the Live geometry fixture replaces preparing with listening and keeps call
   const capsule = 'rag-conversation-activity-bubble';
   const waveform = 'voice-activity-waveform';
   const decoration = { includeHiddenElements: true };
-  const touchIdentity = () =>
-    fireEvent(screen.getByText('Synthetic Live assistant'), 'touchEnd');
+  const name = await screen.findByTestId('voice-call-assistant-name');
+  expect(name).toHaveTextContent('Synthetic Live assistant');
+  expect(name).toHaveProp('accessibilityRole', 'header');
+  const touchIdentity = () => fireEvent(name, 'touchEnd');
   const expectReceipt = (phase: 'authorizing' | 'listening') =>
     expect(screen.getByTestId('live-voice-geometry-receipt')).toHaveProp(
       'accessibilityLabel',
@@ -141,7 +143,7 @@ test('listening waits for the synthetic connection to open', async () => {
     navigationSnapshot: jest.fn().mockResolvedValue({ status: 'available' }),
   };
   await render(<LiveVoiceGeometryEntry openGate={() => gate} />);
-  const identity = await screen.findByText('Synthetic Live assistant');
+  const identity = await screen.findByTestId('voice-call-assistant-name');
   const readiness = screen.getByTestId('live-voice-open-readiness');
   expect(readiness).toHaveProp('accessibilityLabel', 'pending');
   await fireEvent(identity, 'touchEnd');
