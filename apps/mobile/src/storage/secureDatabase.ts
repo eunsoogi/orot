@@ -1,4 +1,5 @@
 import { createSecureOverviewReader } from './secureOverviewReader';
+import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
 import {
   createAppointmentRepository,
@@ -117,7 +118,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
 export const readIsolatedOverview = createSecureOverviewReader(
   openLocalStorage,
   () => database,
-  keyStore.getSecret,
+  async () => validOverviewDatabaseKey(await keyStore.getSecret()),
   DATABASE_NAME,
 );
 /** Gives the agent-memory adapter access to the existing encrypted connection without exposing close/delete. */

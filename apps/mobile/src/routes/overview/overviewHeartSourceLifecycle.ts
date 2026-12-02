@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import {
   subscribeOverviewHeartRateImportCommitted,
   subscribeWorkoutImportCommitted,
@@ -101,4 +103,48 @@ export function subscribeOverviewHeartImports(input: {
     removeWorkout();
     removeHeart();
   };
+}
+
+/** Keep read fences attached to the same committed dashboard lifecycle. */
+export function useOverviewHeartImports(
+  focused: boolean,
+  protectedDataLocked: boolean,
+  retry: () => void,
+  {
+    workoutFocus,
+    workoutRefreshPending,
+    reads,
+    activeRead,
+    loadGeneration,
+    deferredRead,
+  }: Parameters<typeof subscribeOverviewHeartImports>[0]['refs'],
+) {
+  useEffect(
+    () =>
+      subscribeOverviewHeartImports({
+        focused,
+        protectedDataLocked,
+        retry,
+        isForeground: () => AppState.currentState === 'active',
+        refs: {
+          workoutFocus,
+          workoutRefreshPending,
+          reads,
+          activeRead,
+          loadGeneration,
+          deferredRead,
+        },
+      }),
+    [
+      focused,
+      protectedDataLocked,
+      retry,
+      workoutFocus,
+      workoutRefreshPending,
+      reads,
+      activeRead,
+      loadGeneration,
+      deferredRead,
+    ],
+  );
 }

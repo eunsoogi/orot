@@ -147,7 +147,8 @@ export async function performDirectPhotoSend(input: {
             foregroundOwner: () => ownsPrompt() && requestOwner(),
             requestOwner,
             interrupt(reason) {
-              if (reason !== 'protected-data') owner.interrupt(controller);
+              if (!committed && reason !== 'protected-data')
+                owner.interrupt(controller);
               if (!controller.signal.aborted) controller.abort();
             },
           });
@@ -195,12 +196,8 @@ export async function performDirectPhotoSend(input: {
       return;
     }
     if (result.status === 'answer') {
-      if (transfer && !(await lease?.recheck())) {
-        controller.abort();
-        return;
-      }
-      // Never keep transport bytes or retry an ambiguous local write.
-      const saved =
+      if (transfer && !(await lease?.recheck())) return controller.abort();
+      committed =
         !images.some(image => result.text.includes(image)) &&
         (await retain
           .commit(
@@ -210,15 +207,17 @@ export async function performDirectPhotoSend(input: {
               !images.some(image => prompt.includes(image)),
           )
           .catch(() => false));
-      if (!admitted()) {
-        controller.abort();
-        return;
-      }
+      if (!admitted()) return controller.abort();
       unsubscribeOwner();
-      committed = saved;
-      if (saved) presentation?.complete();
+      if (committed) {
+        presentation?.complete();
+        await retain.storeCommittedPhoto(images, admitted).catch(() => {});
+        if (!admitted()) return;
+      }
       setState(
-        saved ? {} : { message: t('ragConversation.photo.imageReplyNotSaved') },
+        committed
+          ? {}
+          : { message: t('ragConversation.photo.imageReplyNotSaved') },
       );
     } else {
       setState({

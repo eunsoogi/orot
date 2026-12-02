@@ -1,16 +1,24 @@
-import { AppState } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
 import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
 import { AppointmentReminderProvider } from '../../appointmentReminders/AppointmentReminderContext';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { notifyReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { captureOverviewAppState } from '../overview/testSupport/overviewHeartForegroundFixture';
 import { VisitDayQuestionsRoute } from '../VisitDayQuestionsRoute';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
+  useIsFocused: jest.fn(() => true),
+}));
+jest.mock('../../ragConversation/conversationExecutionNative', () => ({
+  conversationExecutionNative: jest.fn(),
 }));
 beforeEach(() => {
+  jest.mocked(useIsFocused).mockReturnValue(true);
   AppState.currentState = 'active';
 });
 const appointment: Appointment = {
@@ -124,4 +132,86 @@ test('never reads questions when the bound visit has been removed', async () => 
   await render(f.view());
   expect(await screen.findByTestId('visit-day-questions-retry')).toBeTruthy();
   expect(f.load).not.toHaveBeenCalled();
+});
+
+test('keeps a settled visit through unchanged child and app returns and reloads only on committed or protection changes', async () => {
+  const initialNative = NativeModules.ConversationExecutionModule;
+  const app = captureOverviewAppState();
+  let generation = '01010101-0101-0101-0101-010101010101';
+  const stamp = jest.fn(async () => generation);
+  const protectedDataAvailable = jest.fn(async () => true);
+  let nativeEvent!: Parameters<
+    Parameters<
+      NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
+    >[0]
+  >[0];
+  let emit!: (event: typeof nativeEvent) => void;
+  NativeModules.ConversationExecutionModule = {
+    encounterProtectedDataGeneration: stamp,
+  };
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    protectedDataAvailable,
+    begin: jest.fn(),
+    end: jest.fn(),
+    isActive: jest.fn(),
+    subscribe(listener) {
+      emit = listener;
+      return () => {};
+    },
+  });
+  const f = fixture();
+  const view = await render(f.view());
+  try {
+    expect(await screen.findByText('Synthetic question')).toBeVisible();
+    const settledNative = stamp.mock.calls.length;
+    jest.mocked(useIsFocused).mockReturnValue(false);
+    await view.rerender(f.view());
+    jest.mocked(useIsFocused).mockReturnValue(true);
+    await view.rerender(f.view());
+    expect(screen.getByText('Synthetic question')).toBeVisible();
+    expect(f.load).toHaveBeenCalledTimes(1);
+    expect(f.runtime.list).toHaveBeenCalledTimes(2);
+    expect(stamp).toHaveBeenCalledTimes(settledNative);
+    await act(() => app.move('background'));
+    expect(screen.queryByText('Synthetic question')).toBeNull();
+    await act(() => app.move('active'));
+    expect(screen.getByText('Synthetic question')).toBeVisible();
+    expect(stamp).toHaveBeenCalledTimes(settledNative + 1);
+    expect(protectedDataAvailable).toHaveBeenCalledTimes(1);
+    expect(f.load).toHaveBeenCalledTimes(1);
+    expect(f.runtime.list).toHaveBeenCalledTimes(2);
+
+    await act(() => notifyReviewedQuestionCommit('other'));
+    expect(f.load).toHaveBeenCalledTimes(1);
+    f.load.mockResolvedValue(
+      savedOverviewQuestions('visit', ['Saved replacement']),
+    );
+    await act(() => notifyReviewedQuestionCommit('visit'));
+    expect(await screen.findByText('Saved replacement')).toBeVisible();
+    expect(f.load).toHaveBeenCalledTimes(2);
+
+    await act(() => emit({ kind: 'protectedData', available: false }));
+    expect(screen.queryByText('Saved replacement')).toBeNull();
+    generation = '02020202-0202-0202-0202-020202020202';
+    await act(() => emit({ kind: 'protectedData', available: true }));
+    expect(await screen.findByText('Saved replacement')).toBeVisible();
+    expect(f.load).toHaveBeenCalledTimes(3);
+
+    // A missed JS notification is not permission to restore an old read.
+    await act(() => app.move('background'));
+    generation = '03030303-0303-0303-0303-030303030303';
+    f.load.mockResolvedValue(
+      savedOverviewQuestions('visit', ['Current generation']),
+    );
+    await act(() => app.move('active'));
+    expect(screen.queryByText('Saved replacement')).toBeNull();
+    expect(await screen.findByText('Current generation')).toBeVisible();
+    expect(f.load).toHaveBeenCalledTimes(4);
+  } finally {
+    await view.unmount();
+    app.restore();
+    NativeModules.ConversationExecutionModule = initialNative;
+    jest.mocked(conversationExecutionNative).mockReset();
+  }
 });

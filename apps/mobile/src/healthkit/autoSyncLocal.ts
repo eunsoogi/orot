@@ -1,3 +1,4 @@
+import { notifyExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import { notifyWorkoutObservationSelectionCommitted } from './foregroundWorkoutObservation';
 import type { HealthKitAutoSyncResult } from './autoSync';
 import { runPreviouslyRequestedHealthKit } from './autoSync';
@@ -74,6 +75,10 @@ export async function configureLocalHealthKitAutoSync(
     return committed
       ? { status: 'retryable', attemptedFeatures: [] }
       : { status: 'selection_save_failed', attemptedFeatures: [] };
+  } finally {
+    // The Settings view may close before authorization or importing settles.
+    // The persisted operation, not its screen, owns the refresh notice.
+    if (committed) notifyExplicitHealthDataRefresh();
   }
 }
 
