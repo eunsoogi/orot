@@ -79,7 +79,8 @@ enum NavigationGeometryUITestConditions {
         let native = try XCTUnwrap(report["windowGeometry"] as? [String: Any])
         let window = try XCTUnwrap(rect(native["windowBounds"]))
         let insets = try XCTUnwrap(native["safeAreaInsets"] as? [String: Double])
-        let safeTop = try window.minY + XCTUnwrap(insets["top"])
+        // Keep the inset in CGRect's scalar type for the occlusion maximum.
+        let safeTop = try window.minY + CGFloat(XCTUnwrap(insets["top"]))
         let regions = try XCTUnwrap(native["reservedRegions"] as? [[String: Any]])
         XCTAssertEqual(native["reservedRegionsSupported"] as? Bool, true, "Use the Duo window's real reserved geometry")
         let blockedTop = regions.filter { $0["isActive"] as? Bool == true && $0["kind"] as? String == "occlusion" }
