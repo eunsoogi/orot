@@ -2,6 +2,7 @@ import {
   prepareOverviewWorkoutDurationFact,
   restoreOverviewWorkoutDurationFact,
 } from './overviewWorkoutDurationFact';
+import { overviewHeartRateSources } from './overviewHeartRateFact';
 import {
   prepareOverviewSleepEpisodeFact,
   restoreOverviewSleepEpisodeFact,
@@ -34,6 +35,7 @@ export function createProtectedOverviewStepSource(
   bodyMassReader?: typeof readIsolatedOverview.readBodyMass,
   sleepReader?: typeof readIsolatedOverview.readSleepEpisode,
   durationReader?: typeof readIsolatedOverview.readWorkoutDuration,
+  heartReader?: typeof readIsolatedOverview.readHeartRate,
 ) {
   let warm: Promise<void> | undefined;
   function owner<T>(
@@ -79,7 +81,20 @@ export function createProtectedOverviewStepSource(
       },
     };
   }
+  const heartOwner = (
+    signal: AbortSignal,
+    active: () => boolean,
+    category: Parameters<NonNullable<typeof heartReader>>[3],
+  ) =>
+    heartReader &&
+    owner(
+      signal,
+      active,
+      (asOf, demand, publish: Parameters<NonNullable<typeof heartReader>>[2]) =>
+        heartReader(asOf, demand, publish, category),
+    );
   return {
+    ...overviewHeartRateSources(heartOwner),
     ...(typeof durationReader === 'function'
       ? {
           async readOverviewWorkoutDurationSource(

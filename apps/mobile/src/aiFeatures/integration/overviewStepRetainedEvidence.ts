@@ -1,4 +1,9 @@
 import {
+  overviewHeartRateLocator as heartLocator,
+  restoreOverviewHeartRateEvidence as restoreHeart,
+  validOverviewHeartRateSource as validHeart,
+} from './overviewHeartRateEvidence';
+import {
   overviewWorkoutDurationLocator as durationLocator,
   restoreOverviewWorkoutDurationEvidence as restoreDuration,
   validOverviewWorkoutDurationSource as validDuration,
@@ -35,11 +40,13 @@ export function overviewStepLocator(value: unknown) {
     comparisonLocator(value) ||
     bodyLocator(value) ||
     sleepLocator(value) ||
-    durationLocator(value)
+    durationLocator(value) ||
+    heartLocator(value)
   );
 }
 
 export function validOverviewStepSource(source: SavedRecordSummarySource) {
+  if (heartLocator(source.reference.locator)) return validHeart(source);
   if (durationLocator(source.reference.locator)) return validDuration(source);
   if (sleepLocator(source.reference.locator)) return validSleep(source);
   if (bodyLocator(source.reference.locator)) return validBody(source);
@@ -54,6 +61,13 @@ export function restoreOverviewStepEvidence(
   data: AiFeatureLocalData,
   signal: AbortSignal,
 ) {
+  if (heartLocator(source.reference.locator))
+    return restoreHeart(
+      source,
+      registry,
+      data.restoreOverviewHeartRateSource,
+      signal,
+    );
   if (durationLocator(source.reference.locator))
     return restoreDuration(
       source,
