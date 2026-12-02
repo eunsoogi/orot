@@ -136,11 +136,13 @@ test('keeps the confirmed visit and preparation visible during a refresh and fai
 
 // Mount the actual route at compact/large text and expanded widths; layout geometry is native-only.
 test.each([
-  { width: 320, fontScale: 2 },
-  { width: 920, fontScale: 1 },
+  { width: 320, fontScale: 2, titleDirection: 'column' },
+  { width: 466, fontScale: 3.2, titleDirection: 'column' },
+  { width: 920, fontScale: 3.2, titleDirection: 'column' },
+  { width: 920, fontScale: 1, titleDirection: 'row' },
 ])(
-  'keeps visit metadata and the action in the section at width $width',
-  async ({ width, fontScale }) => {
+  'keeps visit metadata and the action in the section at width $width and scale $fontScale',
+  async ({ width, fontScale, titleDirection }) => {
     const initialWindow = Dimensions.get('window');
     const initialScreen = Dimensions.get('screen');
     const window = { ...initialWindow, width, fontScale };
@@ -148,7 +150,8 @@ test.each([
     if (!input.appointment) throw new Error('Missing synthetic visit');
     const appointment = {
       ...input.appointment,
-      clinicLabel: '긴 이름도 모두 표시하는 합성 병원 외래 진료 예약',
+      clinicLabel:
+        '합성 대학병원 심장내과 장기 추적 진료와 검사 결과 상담을 위한 통합 외래 진료센터',
     };
     try {
       await act(async () => Dimensions.set({ window, screen: window }));
@@ -163,7 +166,7 @@ test.each([
       );
       const titleRow = card.getByTestId('overview-next-visit-title-row');
       expect(StyleSheet.flatten(titleRow.props.style).flexDirection).toBe(
-        'row',
+        titleDirection,
       );
       const title = within(titleRow);
       expect(
@@ -180,6 +183,14 @@ test.each([
       ).toBeUndefined();
       expect(clinic).toHaveTextContent(appointment.clinicLabel);
       expect(clinic.props.numberOfLines).toBeUndefined();
+      const stackingTitle = titleDirection === 'column';
+      expect(StyleSheet.flatten(clinic.props.style).width).toBe(
+        stackingTitle ? '100%' : undefined,
+      );
+      expect(clinic.props.maxFontSizeMultiplier).toBeUndefined();
+      expect(clinic.props.allowFontScaling).not.toBe(false);
+      expect(StyleSheet.flatten(clinic.props.style).fontSize).toBe(28);
+      expect(time.props.maxFontSizeMultiplier).toBeUndefined();
       expect(time).toHaveTextContent(appointmentTimeLabel(appointment));
       expect(time.props.numberOfLines).toBeUndefined();
       expect(StyleSheet.flatten(clinic.props.style).fontSize).toBeGreaterThan(

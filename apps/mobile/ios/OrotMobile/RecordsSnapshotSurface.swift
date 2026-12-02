@@ -1,7 +1,6 @@
 import React
 import UIKit
 
-/// One native view owns the same React list hierarchy. It never adds a second scroll host.
 @objc(RecordsSnapshotSurface)
 class RecordsSnapshotSurface: RCTView {
     var isAppointmentPreparation: Bool {
@@ -23,54 +22,106 @@ class RecordsSnapshotSurface: RCTView {
         didSet { setNeedsLayout() }
     }
 
-    /// A retained protected view may not paint in any window after its first detach.
     @objc var retireOnWindowRebind = false
-
+    @objc var parkOnSameWindowDetach = false
+    private var parkedGeneration: Int?
     private var retiredWindowGeneration: Int?
     private weak var shield: RecordsSnapshotShield?
     private weak var attachedWindow: UIWindow?
     private var activeObserver: NSObjectProtocol?
     private var lastCoverage: String?
     private var boundGeneration: Int?
-
     override func didMoveToWindow() {
         super.didMoveToWindow()
         stopObserving()
-        if attachedWindow !== window || (retireOnWindowRebind && window == nil && boundGeneration != nil) {
-            shield?.ownerDetached(self)
-            if let boundGeneration {
-                if retireOnWindowRebind {
-                    retiredWindowGeneration = boundGeneration
-                    isHidden = true
-                    accessibilityElementsHidden = true
-                }
-                publishDetached(boundGeneration)
+        if parkedGeneration != nil {
+            guard let window else { return }
+            if let scene = window.windowScene {
+                observe(scene)
             }
-            shield = nil
-            attachedWindow = nil
-            lastCoverage = nil
-            boundGeneration = nil
+            if reconcileParkedWindow() {
+                return
+            }
+        } else if parkOnSameWindowDetach, window == nil,
+                  let previous = attachedWindow,
+                  let stamp = shield?.parkUncoveredOwner(self, in: previous)
+        {
+            parkedGeneration = stamp
+            isHidden = true
+            return
+        }
+        if attachedWindow !== window || (retireOnWindowRebind && window == nil && boundGeneration != nil) {
+            retireWindowBinding()
         }
         guard retiredWindowGeneration == nil, let scene = window?.windowScene else {
             isHidden = true
             return
         }
+        observe(scene)
+        attachIfCurrent()
+    }
+
+    private func reconcileParkedWindow() -> Bool {
+        guard let parked = parkedGeneration else { return false }
+        guard let window else { return true }
+        guard parkOnSameWindowDetach, attachedWindow === window,
+              let scene = window.windowScene,
+              let delegate = scene.delegate as? SceneDelegate,
+              delegate.window === window,
+              let shield
+        else {
+            retireWindowBinding()
+            return false
+        }
+        switch shield.resumeParkedOwner(self, generation: parked) {
+        case .waitingForActivation:
+            isHidden = true
+            return true
+        case .resumed:
+            parkedGeneration = nil
+            isHidden = false
+            return true
+        case .retired:
+            retireWindowBinding()
+            return false
+        }
+    }
+
+    private func retireWindowBinding() {
+        parkedGeneration = nil
+        shield?.ownerDetached(self)
+        if let boundGeneration {
+            if retireOnWindowRebind {
+                retiredWindowGeneration = boundGeneration
+                isHidden = true
+                accessibilityElementsHidden = true
+            }
+            publishDetached(boundGeneration)
+        }
+        shield = nil
+        attachedWindow = nil
+        lastCoverage = nil
+        boundGeneration = nil
+    }
+
+    private func observe(_ scene: UIWindowScene) {
         activeObserver = NotificationCenter.default.addObserver(
             forName: UIScene.didActivateNotification,
             object: scene,
             queue: .main,
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                _ = self?.reconcileParkedWindow()
                 self?.attachIfCurrent()
                 self?.publishCoveredGeneration()
                 self?.setNeedsLayout()
             }
         }
-        attachIfCurrent()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        _ = reconcileParkedWindow()
         shield?.keepLocalCoverInFront(of: self)
         attachIfCurrent()
         guard !isHidden, let value = presentationGeneration,
@@ -87,7 +138,7 @@ class RecordsSnapshotSurface: RCTView {
     }
 
     private func attachIfCurrent() {
-        guard retiredWindowGeneration == nil, shield == nil else { return }
+        guard retiredWindowGeneration == nil, parkedGeneration == nil, shield == nil else { return }
         guard let window, let scene = window.windowScene,
               let delegate = scene.delegate as? SceneDelegate,
               delegate.window === window
@@ -176,5 +227,24 @@ final class AppointmentPreparationSnapshotSurfaceManager: RCTViewManager {
 
     override func view() -> UIView! {
         AppointmentPreparationSnapshotSurface()
+    }
+}
+
+@MainActor
+final class AppointmentSnapshotShields {
+    private let owners = NSMapTable<UIView, RecordsSnapshotShield>.weakToStrongObjects()
+    func shield(for owner: UIView) -> RecordsSnapshotShield {
+        if let existing = owners.object(forKey: owner) {
+            return existing
+        }
+        let shield = RecordsSnapshotShield(localOnly: true)
+        owners.setObject(shield, forKey: owner)
+        return shield
+    }
+
+    func apply(_ action: (RecordsSnapshotShield) -> Void) {
+        for case let shield as RecordsSnapshotShield in owners.objectEnumerator()?.allObjects ?? [] {
+            action(shield)
+        }
     }
 }

@@ -143,22 +143,34 @@ test('the live ordinary registry reads and restores one exact Sleep episode afte
     });
     expect((await generationSchema()).rows).toEqual([]);
     expect(compare).not.toHaveBeenCalled();
+    const expectedContent =
+      'overview_sleep_episode: ' +
+      JSON.stringify({
+        metric: 'sleep',
+        statistic: 'selected_sensor_latest_observed_episode',
+        displayedDate: '2035-01-19',
+        asleepMinutes: 300,
+        stagesShown: true,
+      });
+    // The built-in selection already displays Sleep. Removing it must also
+    // retire the receipt admitted for that default presentation.
+    const defaultResult = await live.search(request);
+    if ('status' in defaultResult)
+      throw Error('Expected bounded default fact.');
+    expect(defaultResult.items.map(item => item.content)).toEqual([
+      expectedContent,
+    ]);
+    await saveOverviewMetricSelection(records, ['steps', 'bodyMass']);
     const empty = await live.search(request);
     if ('status' in empty) throw Error('Expected bounded empty result.');
     expect(empty.items).toHaveLength(0);
+    expect(await registry.revalidateEvidence(defaultResult.items, signal)).toBe(
+      false,
+    );
     await saveOverviewMetricSelection(records, ['sleep', 'steps']);
     const result = await live.search(request);
     if ('status' in result) throw Error('Expected bounded fact.');
-    expect(result.items.map(item => item.content)).toEqual([
-      'overview_sleep_episode: ' +
-        JSON.stringify({
-          metric: 'sleep',
-          statistic: 'selected_sensor_latest_observed_episode',
-          displayedDate: '2035-01-19',
-          asleepMinutes: 300,
-          stagesShown: true,
-        }),
-    ]);
+    expect(result.items.map(item => item.content)).toEqual([expectedContent]);
     expect(JSON.stringify(result)).not.toContain('isolated-sensor');
     expect(JSON.stringify(result)).not.toContain('private-sleep-episode');
     expect(await registry.revalidateEvidence(result.items, signal)).toBe(true);

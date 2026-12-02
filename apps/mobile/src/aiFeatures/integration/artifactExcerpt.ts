@@ -10,7 +10,9 @@ export function artifactExcerpt(
   sourceStatus: 'current' | 'changed' | 'unknown',
   sources: readonly EvidenceReference[] = [],
   complete = false,
+  reportDate?: string,
 ) {
+  // Keep the displayed date in either tier; the protected lookup owns the full identity.
   const truncated =
     !complete &&
     analysis.hypotheses.some(
@@ -43,6 +45,7 @@ export function artifactExcerpt(
   return {
     full: JSON.stringify({
       kind: metadata.type,
+      reportDate,
       createdAt: metadata.createdAt,
       provider: metadata.providerId,
       model: metadata.modelId,
@@ -55,6 +58,7 @@ export function artifactExcerpt(
     }),
     compact: JSON.stringify({
       kind: metadata.type,
+      reportDate,
       createdAt: metadata.createdAt.slice(0, 50),
       provider: metadata.providerId?.slice(0, 64),
       model: metadata.modelId?.slice(0, 64),

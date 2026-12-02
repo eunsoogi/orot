@@ -5,10 +5,15 @@ export async function prepareMedicalDocumentPhotoAppearance(
   settings: Record<string, unknown> | undefined,
   store: Pick<typeof appearanceStore, 'load' | 'save'>,
 ): Promise<void> {
+  const documentFixture =
+    settings?.OROT_TEST_PROFILE === 'core' &&
+    settings.OROT_E2E_PROBE === 'medical-document-import';
+  const evidenceFixture =
+    settings?.OROT_TEST_SCENARIO === 'ai-feature-visit-questions' &&
+    settings.OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE === 'synthetic';
   if (
-    settings?.OROT_TEST_PROFILE !== 'core' ||
-    settings.OROT_E2E_PROBE !== 'medical-document-import' ||
-    settings.OROT_TEST_ASSISTANT_APPEARANCE !== 'synthetic'
+    (!documentFixture && !evidenceFixture) ||
+    settings?.OROT_TEST_ASSISTANT_APPEARANCE !== 'synthetic'
   )
     return;
   // Preserve persisted choices and wait for the encrypted commit before mounting the real gate.

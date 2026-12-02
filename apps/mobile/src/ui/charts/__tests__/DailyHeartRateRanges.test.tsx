@@ -77,7 +77,7 @@ test.each(['restingHeartRate', 'walkingHeartRate'] as const)(
   },
 );
 
-test('Records combines same-day observations only within their exact source', async () => {
+test('Records combines compatible same-day observations across sources', async () => {
   const sample = (
     id: string,
     date: number,
@@ -123,14 +123,15 @@ test('Records combines same-day observations only within their exact source', as
     },
   );
   const opts = { includeHiddenElements: true };
-  expect(screen.getAllByTestId(/^line-dot\./u, opts)).toHaveLength(4);
+  expect(screen.getAllByTestId(/^line-dot\./u, opts)).toHaveLength(3);
   expect(screen.queryByTestId('chart-range-span', opts)).toBeNull();
   const plot = screen.getByTestId(
     'health-record-chart-values-resting_heart_rate-plot',
   );
   expect(plot.props.accessibilityLabel).toContain(
-    '최저 60 BPM, 최고 89 BPM, 평균 67 BPM',
+    '최저 60 BPM, 최고 100 BPM, 평균 73 BPM',
   );
-  expect(plot.props.accessibilityLabel).not.toContain('최고 100 BPM');
+  expect(plot.props.accessibilityLabel).toContain('watch');
+  expect(plot.props.accessibilityLabel).toContain('phone');
   expect(plot.props.accessibilityLabel).not.toContain(day(3));
 });

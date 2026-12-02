@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  AppRegistry,
+  NativeModules,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { name as appName } from '../app.json';
+import { liveModel } from '../src/voiceSettings/liveVoicePreferences';
+import type { NativeRealtimeVoice } from '../src/voiceConversation/nativeRealtimeVoiceTypes';
+import { createRealtimeVoiceSession } from '../src/voiceConversation/realtimeVoiceSession';
+import { SavedVoiceCallIdentity } from '../src/voiceConversation/VoiceCallIdentity';
+import { VoiceConversationScreen } from '../src/voiceConversation/VoiceConversationScreen';
+import { voiceStatus } from '../src/voiceConversation/voiceStatus';
+import { initialVoiceState } from '../src/voiceConversation/voiceTurn';
+
+function syntheticConnection(
+  openGate: () => Promise<void>,
+  opened: () => void,
+) {
+  let callId: string | undefined;
+  let stateListener: Parameters<NativeRealtimeVoice['onState']>[0] | undefined;
+  const native: NativeRealtimeVoice = {
+    async open(id) {
+      await openGate();
+      callId = id;
+      opened();
+    },
+    async stop() {
+      callId = undefined;
+    },
+    async pause() {},
+    async resume() {},
+    async interrupt() {},
+    onState(listener) {
+      stateListener = listener;
+      return () => {
+        stateListener = undefined;
+      };
+    },
+    onTranscript: () => () => {},
+    onInterrupted: () => () => {},
+  };
+  return {
+    native,
+    listen() {
+      if (callId) stateListener?.(callId, 'listening');
+    },
+  };
+}
+
+/** Mount the production Live modal with an isolated session and saved-identity presentation. */
+export function LiveVoiceGeometryEntry({
+  openGate = immediateOpen,
+}: {
+  openGate?: () => Promise<void>;
+}) {
+  const [openReady, setOpenReady] = useState(false);
+  const [connection] = useState(() =>
+    syntheticConnection(openGate, () => setOpenReady(true)),
+  );
+  const [state, setState] = useState(initialVoiceState);
+  const [visible, setVisible] = useState(true);
+  const [receipt, setReceipt] = useState('{}');
+  const step = useRef(0);
+  const session = useRef<ReturnType<typeof createRealtimeVoiceSession> | null>(
+    null,
+  );
+  useEffect(() => {
+    let mounted = true;
+    const owner = createRealtimeVoiceSession({
+      native: connection.native,
+      model: liveModel,
+      liveAudioOnly: true,
+      sessionId: 1,
+      credentials: async () => ({
+        model: liveModel,
+        apiKey: 'synthetic',
+        preferences: { schema: 1, language: 'ko', voice: 'noeul' },
+      }),
+      isCurrent: () => true,
+      changed: value => {
+        if (mounted) setState(value);
+      },
+      transcript: () => {},
+    });
+    session.current = owner;
+    owner.start();
+    return () => {
+      mounted = false;
+      session.current = null;
+      owner.dispose();
+    };
+  }, [connection]);
+
+  async function touchIdentity() {
+    // Attach the test action inside the modal without adding a row or changing its center axis.
+    if (step.current === 1 && state.phase === 'authorizing' && openReady) {
+      connection.listen();
+      step.current = 2;
+      return;
+    }
+    const expected = step.current === 0 ? 'authorizing' : 'listening';
+    if (state.phase !== expected || step.current === 3) return;
+    step.current += 1;
+    try {
+      const geometry: unknown =
+        await NativeModules.OrotTestControl.navigationSnapshot();
+      setReceipt(JSON.stringify({ phase: state.phase, geometry }));
+    } catch {
+      setReceipt(JSON.stringify({ phase: state.phase, error: 'unavailable' }));
+    }
+  }
+
+  function renderIdentity(compact: boolean) {
+    return (
+      <View onTouchEnd={touchIdentity}>
+        <SavedVoiceCallIdentity
+          compact={compact}
+          value={{ avatar: 'star', name: 'Synthetic Live assistant' }}
+        />
+        <Text
+          accessible
+          accessibilityLabel={receipt}
+          pointerEvents="none"
+          style={styles.receipt}
+          testID="live-voice-geometry-receipt"
+        >
+          Receipt
+        </Text>
+        <Text
+          accessible
+          accessibilityLabel={openReady ? 'ready' : 'pending'}
+          pointerEvents="none"
+          style={styles.receipt}
+          testID="live-voice-open-readiness"
+        >
+          Connection readiness
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <VoiceConversationScreen
+      visible={visible}
+      fixedLiveLayout
+      // Fabric defaults to portrait on phones if the modal has no orientation mask.
+      supportedOrientations={['landscape-left', 'landscape-right']}
+      manualFinish={false}
+      pipeline={null}
+      phase={state.phase}
+      status={voiceStatus(false, false, false, state, { manualFinish: false })}
+      audioOwnerId={state.identity?.turnId}
+      identity={renderIdentity}
+      onEnd={() => {
+        session.current?.stop(true);
+        setVisible(false);
+      }}
+      onMute={() => session.current?.mute()}
+      onResume={() => session.current?.resume()}
+      onFinish={() => {}}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  receipt: { position: 'absolute', width: 1, height: 1, fontSize: 1 },
+});
+
+// The fixture can hold opening to prove that listening cannot overtake it.
+async function immediateOpen() {}
+
+AppRegistry.registerComponent(appName, () => LiveVoiceGeometryEntry);

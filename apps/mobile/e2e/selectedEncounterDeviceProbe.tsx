@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { saveModelSettingsConsent } from '../src/agent/execution/saveModelSettingsConsent';
 import { settingsConsentRecipient } from '../src/agent/execution/settingsConsentRecipient';
 import { EncounterReviewPanel } from '../src/encounterReview/EncounterReviewPanel';
+import { beginAppleTranscriptRevision } from '../src/encounterReview/appleTranscriptNative';
 import { AppButton } from '../src/layout/AppButton';
 import { AppText } from '../src/layout/AppText';
 import { providerSelectionStore } from '../src/providers/selection/keychainSelectionStore';
@@ -75,6 +76,58 @@ async function provision(sourceId: string, detail: boolean) {
 
 const noInteraction = () => {};
 
+/** Admit a fresh install before opening storage, then read the revised tail
+ * through the production Apple bridge without provisioning any model account. */
+async function verifyAppleProtectedRead(base: string, signal: AbortSignal) {
+  let stage = 'verify-empty';
+  try {
+    if ((await fixture.selectedEncounterFixture(stage)) !== true)
+      return 'fixture-verify-empty-failed';
+    stage = 'storage-open';
+    const repository = await openLocalStorage();
+    stage = 'recording';
+    await seedSelectedEncounterDetails(repository, base);
+    stage = 'apple-protected-read';
+    const source = `${base}:9`;
+    const operation =
+      'encounter-local-long-' + base.slice(-36).replace(/-/g, '');
+    const lease = await beginAppleTranscriptRevision(
+      operation,
+      source,
+      signal,
+      () => !signal.aborted,
+    );
+    if (!lease) return 'fixture-apple-protected-read-failed';
+    try {
+      const first = await lease.readPage(0);
+      const last = await lease.readPage(1);
+      // Page width alone could hide repeated or reordered segments. Check the
+      // revision fields separately from the IDs and verify the correction text.
+      if (
+        first?.done === false &&
+        first.segments.length === 8 &&
+        first.segments.every(
+          (segment, ordinal) =>
+            segment.id === `${source}:segment:${ordinal}:r1` &&
+            segment.revision === 1,
+        ) &&
+        last?.done === true &&
+        last.segments.length === 1 &&
+        last.segments[0]?.id === `${source}:segment:8:r2` &&
+        last.segments[0].revision === 2 &&
+        last.segments[0].text === '합성약을 논의하고 추적 방문을 계획해요.' &&
+        lease.confirm()
+      )
+        return 'apple-protected-read-ready';
+    } finally {
+      lease.dispose();
+    }
+  } catch {
+    // Report only the failing boundary, never a receipt or transcript payload.
+  }
+  return `fixture-${stage}-failed`;
+}
+
 /** The probe supplies only fixture data, persistence and observation. The
  * production panel owns Start, Stop, authorization and the V1 call. */
 export function SelectedEncounterDeviceProbe() {
@@ -87,6 +140,9 @@ export function SelectedEncounterDeviceProbe() {
   const detail =
     settings.OROT_SELECTED_ENCOUNTER_DETAIL === 'YES' ||
     settings.OROT_SELECTED_ENCOUNTER_DETAIL === true;
+  const appleRead =
+    settings.OROT_SELECTED_ENCOUNTER_APPLE_READ === 'YES' ||
+    settings.OROT_SELECTED_ENCOUNTER_APPLE_READ === true;
   const [ready, setReady] = useState(false);
   const [setup, setSetup] = useState('loading');
   const [report, setReport] = useState('');
@@ -97,11 +153,18 @@ export function SelectedEncounterDeviceProbe() {
       setSetup('invalid-fixture');
       return;
     }
+    if (appleRead) {
+      const lifetime = new AbortController();
+      verifyAppleProtectedRead(sourceId, lifetime.signal).then(outcome => {
+        if (!lifetime.signal.aborted) setSetup(outcome);
+      });
+      return () => lifetime.abort();
+    }
     provision(sourceId, detail).then(outcome => {
       setReady(outcome === 'ready');
       setSetup(outcome);
     });
-  }, [sourceId, token, detail]);
+  }, [sourceId, token, detail, appleRead]);
 
   // Count-only polling starts after setup and stays on the opt-in probe.
   useEffect(() => {

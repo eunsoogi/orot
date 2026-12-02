@@ -3,6 +3,7 @@ import {
   useWindowDimensions,
   View,
   type ViewProps,
+  type PressableProps,
 } from 'react-native';
 import { AppButton } from './AppButton';
 import { AppSymbol } from './AppSymbol';
@@ -96,6 +97,8 @@ export function MaterialLibraryRow({
   readonly titleNumberOfLines?: number;
   readonly summary: string;
   readonly accessibilityHint?: string;
+  readonly accessibilityActions?: PressableProps['accessibilityActions'];
+  readonly onAccessibilityAction?: PressableProps['onAccessibilityAction'];
   readonly onPress?: () => void;
   readonly testID: string;
   readonly divider: boolean;

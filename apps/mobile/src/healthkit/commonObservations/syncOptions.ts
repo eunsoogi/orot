@@ -1,6 +1,7 @@
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
+import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
-import type { RecordRepository } from '@orot/storage';
+import type { RecordRepository, SqlExecutor } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
   HealthKitNativeModule,
@@ -92,6 +93,24 @@ export type SyncCommonObservationChangesOptions =
           >;
         }
     );
+
+/** Use the page transaction when checking whether a queued recovery write is still authorized. */
+export async function requireWorkoutAnchorRecovery(
+  reader: Pick<RecordRepository, 'getSyncCheckpoint'> | SqlExecutor | undefined,
+  rejection: Error,
+): Promise<void> {
+  const key = healthKitAutoSyncCheckpointKey('workouts');
+  const value =
+    reader && 'getSyncCheckpoint' in reader
+      ? (await reader.getSyncCheckpoint(key))?.value
+      : (
+          await reader?.execute(
+            'SELECT value FROM healthkit_sync_checkpoints WHERE checkpoint_key = ?',
+            [key],
+          )
+        )?.rows[0]?.value;
+  if (value !== 'requested') throw rejection;
+}
 
 export function commonSyncResult(
   status: CommonObservationSyncStatus,

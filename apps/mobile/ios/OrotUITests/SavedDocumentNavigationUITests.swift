@@ -36,75 +36,85 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         XCTAssertTrue(source.waitForAppearance() && source.isHittable, app.debugDescription)
     }
 
-    /// Exercise real catalog hit targets with disposable records at the largest system text size.
-    func testImportedCatalogOpensEachSelectedSourceAtLargestText() throws {
-        var documentResults = ["not-run", "not-run"]
-        // Record both outcomes even if a thrown reveal or Back check ends the journey early.
-        defer {
-            let receipt = XCTAttachment(string: "document-0=\(documentResults[0])\ndocument-1=\(documentResults[1])")
-            receipt.name = "imported-catalog-large-text-document-results"
-            receipt.lifetime = .keepAlways
-            add(receipt)
-        }
+    /// A drag outside readable content must move the real overflowing list without taking its Back action.
+    func testRecentRecordsOuterStripScrollsWithoutStealingBack() throws {
         let app = XCUIApplication()
-        let textSize = "UICTContentSizeCategoryAccessibilityXXXL"
         app.launchArguments = [
-            "-OROT_TEST_PROFILE", "core",
-            "-OROT_E2E_PROBE", "medical-document-import",
-            "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
-            "-OROT_TEST_SAVED_DOCUMENT_NAVIGATION", "synthetic",
-            "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
-            "-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES",
-            "-UIPreferredContentSizeCategoryName", textSize,
+            "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
+            "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic", "-OROT_TEST_SAVED_DOCUMENT_NAVIGATION", "catalog",
+            "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
         ]
+        defer { app.terminate() }
         app.launch()
-        defer { UITestConditions.terminateStandaloneApp(app) }
-        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance())
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        let destination = UITestConditions.element(app, "records-open-imported-medical-documents")
-        _ = try XCTUnwrap(FormUITestConditions.reveal(destination, in: app, scrollID: "navigation-route-scroll"))
-        XCTAssertTrue(destination.isHittable && destination.isEnabled)
-        destination.tap()
+        let showAll = UITestConditions.element(app, "records-recent-view-all")
+        FormUITestConditions.reveal(showAll, in: app, scrollID: "navigation-route-scroll")
+        XCTAssertTrue(showAll.exists && showAll.isHittable)
+        showAll.tap()
+        let first = app.buttons["medical-document-source-0"]
+        XCTAssertTrue(first.waitForAppearance() && first.isHittable)
+        XCTAssertTrue(first.label.contains("Synthetic catalog 0.jpg"))
+        XCTAssertFalse(showAll.exists, "The standalone list replaces the preview action")
 
-        let scroll = UITestConditions.element(app, "medical-document-library-scroll")
-        XCTAssertTrue(scroll.waitForAppearance(), app.debugDescription)
-        // The marker starts with an empty payload until the app window publishes its traits.
-        let traitMarker = UITestConditions.element(app, "navigation-test-observation")
-        let traitsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            traitMarker.exists && UITestConditions.text(traitMarker).contains("contentSizeCategory")
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [traitsReady]), .completed)
-        let observation = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "imported-catalog-large-text-traits"))
-        let window = try XCTUnwrap(observation["windowGeometry"] as? [String: Any])
-        let dock = try XCTUnwrap(window["dockControls"] as? [String: Any])
-        XCTAssertEqual(dock["contentSizeCategory"] as? String, textSize)
-
-        // The tile's accessible name can outlive clipped text. Retain the real
-        // catalog image for visual wrap review and verify exact source titles after taps.
-        for index in [1, 0] {
-            let document = "synthetic-catalog-document-\(index)"
-            documentResults[index] = "failed"
-            let failureCount = testRun?.totalFailureCount
-            try XCTContext.runActivity(named: document) { _ in
-                let expected = "Synthetic navigation document \(index)"
-                let tile = app.buttons["medical-document-source-\(index)"]
-                _ = try XCTUnwrap(FormUITestConditions.reveal(tile, in: app, scroll: scroll), "\(document) reveal-tile")
-                XCTAssertTrue(tile.isHittable && tile.isEnabled, "\(document) tile-hit-target")
-                XCTAssertTrue(tile.label.hasPrefix(expected + ","), "\(document) tile-title")
-                XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(tile.frame), "\(document) tile-viewport")
-                captureCatalog(app, "imported-catalog-large-text-source-\(index)")
-                tile.tap()
-
-                let title = UITestConditions.element(app, "medical-document-source-title")
-                XCTAssertTrue(title.waitForAppearance(), "\(document) open-detail: \(app.debugDescription)")
-                XCTAssertEqual(UITestConditions.text(title), expected, "\(document) detail-title")
-                try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-                XCTAssertTrue(scroll.waitForAppearance(), "\(document) return-to-catalog: \(app.debugDescription)")
-            }
-            if let failureCount, testRun?.totalFailureCount == failureCount {
-                documentResults[index] = "passed"
-            }
+        let scroll = UITestConditions.element(app, "navigation-route-scroll")
+        let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
+        let window = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: scroll, target: back.control))
+        let content = UITestConditions.element(app, "navigation-content-region")
+        let readable = content.frame
+        let rail = back.toolbar.frame
+        let viewport = scroll.frame.intersection(window.frame)
+        let stripEnd = min(rail.minX, viewport.maxX)
+        XCTAssertTrue(content.exists && !readable.isEmpty && !viewport.isEmpty)
+        XCTAssertGreaterThan(rail.height, rail.width)
+        XCTAssertGreaterThan(stripEnd, readable.maxX, "The scroll owner must reach beyond readable content before the rail")
+        let x = (readable.maxX + stripEnd) / 2
+        let report = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "recent-records-outer-drag-native"))
+        let geometry = try XCTUnwrap(report["windowGeometry"] as? [String: Any])
+        let bounds = try XCTUnwrap(geometry["windowBounds"] as? [String: Double])
+        XCTAssertEqual(try CGFloat(XCTUnwrap(bounds["width"])), window.frame.width, accuracy: 0.5)
+        XCTAssertEqual(try CGFloat(XCTUnwrap(bounds["height"])), window.frame.height, accuracy: 0.5)
+        let regions = try XCTUnwrap(geometry["reservedRegions"] as? [[String: Any]])
+        let localX = x - window.frame.minX
+        let reservedBottoms: [CGFloat] = regions.compactMap { region in
+            guard region["isActive"] as? Bool == true,
+                  let frame = region["frame"] as? [String: Double], let left = frame["x"], let width = frame["width"],
+                  let top = frame["y"], let height = frame["height"], localX >= left, localX < left + width
+            else { return nil }
+            return window.frame.minY + CGFloat(top + height)
         }
+        let top = max(viewport.minY, reservedBottoms.max() ?? viewport.minY)
+        let bottom = viewport.maxY
+        XCTAssertGreaterThan(bottom, top)
+        let from = CGPoint(x: x, y: (top + bottom) / 2)
+        let to = CGPoint(x: x, y: (top + from.y) / 2)
+
+        let rows = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "medical-document-source-")).allElementsBoundByIndex
+        XCTAssertTrue(rows.contains { $0.exists && $0.frame.maxY > viewport.maxY }, "The fixture must show actual vertical overflow")
+        let visible = try XCTUnwrap(rows.last { $0.exists && $0.isHittable && viewport.contains($0.frame) })
+        // Scrolling can change which rows occupy the original query indices.
+        let anchors = scroll.buttons.matching(identifier: visible.identifier)
+        XCTAssertEqual(anchors.count, 1)
+        let anchor = anchors.element
+        let label = anchor.label
+        let before = anchor.frame
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        func point(_ value: CGPoint) -> XCUICoordinate {
+            origin.withOffset(CGVector(dx: value.x - window.frame.minX, dy: value.y - window.frame.minY))
+        }
+        // A slow drag keeps the same row available for the before/after position comparison.
+        point(from).press(forDuration: 0.1, thenDragTo: point(to), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertEqual(anchors.count, 1)
+        XCTAssertTrue(anchor.exists && !anchor.frame.isEmpty)
+        XCTAssertEqual(anchor.label, label)
+        XCTAssertEqual(scroll.frame.intersection(window.frame), viewport)
+        XCTAssertLessThan(anchor.frame.minY, before.minY, "The same row must move upward after the outside drag")
+        try NavigationUITestConditions.panelSnapshot(app, frames: [
+            "viewport": viewport, "readable": readable, "rail": rail, "before": before, "after": anchor.frame,
+            "drag": CGRect(x: x, y: to.y, width: 0, height: from.y - to.y),
+        ], testCase: self)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        XCTAssertTrue(showAll.waitForAppearance() && showAll.isHittable)
     }
 
     /// Exercise the actual catalog with a persisted photo and synthetic file tiles.

@@ -3,6 +3,8 @@ import {
   type OverviewVisitDisplayReceipt,
 } from '../../routes/overview/overviewVisitDisplayReceipt';
 import type { Appointment } from '@orot/domain';
+import type { NextVisitQuestion } from '../../nextVisitQuestions/types';
+import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { AiFeatureLocalData } from './localData';
 import type { AiFeatureServices } from './featureServices';
@@ -13,12 +15,20 @@ import { restoreConversationVisitQuestions } from './restoreConversationVisitQue
 import { samePreparedVisit } from './visitRoutePreparation';
 import type { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 
+type PreparedVisitQuestion = Pick<
+  NextVisitQuestion<VisitQuestionEvidenceItem>,
+  'identity' | 'questionText'
+>;
+
 type PreparedVisitOwner = Readonly<{
   sessionId: string;
   sessionVersion: number;
   turnId: string;
   mountedSession: number;
   displayReceipt(): OverviewVisitDisplayReceipt | undefined;
+  orderQuestions<T extends PreparedVisitQuestion>(
+    questions: readonly T[],
+  ): T[] | undefined;
   appointment: Appointment;
   /** Positive current live presentation owner, not a ranked or archived row. */
   current(): boolean;
@@ -121,16 +131,25 @@ export async function prepareOwnedVisitQuestionFact(input: {
           )
             return;
       }
+      // Edit and reorder actions can change the displayed review without replacing the retained turn.
       if (!(await confirm(demand))) return;
+      const displayedQuestions = owner.orderQuestions(
+        review.review.items.map(item => item.question),
+      );
+      if (!displayedQuestions) return;
       const content =
         'prepared_visit_questions: ' +
         JSON.stringify({
-          questions: review.review.items.map(
-            item => item.question.questionText,
-          ),
+          questions: displayedQuestions.map(item => item.questionText),
         });
-      // Bind to the exact turn's actual retained lineage; IDs stay local.
-      return { content, revision: fingerprint(restored) };
+      // A reorder also retires the result when two candidates have identical wording.
+      return {
+        content,
+        revision: fingerprint({
+          restored,
+          order: displayedQuestions.map(item => item.identity?.id),
+        }),
+      };
     } catch {
       // An unavailable selected card must not read an older/replaced card.
     }

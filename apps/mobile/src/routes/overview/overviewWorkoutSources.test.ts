@@ -3,7 +3,7 @@ import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFi
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { loadOverviewMetrics } from './metricLoader';
 
-test('the Workout card follows the newest imported source rather than the most frequent one', async () => {
+test('the Workout card totals distinct categories and app sources by local day', async () => {
   const fixture = openOpSqliteFileQueue();
   try {
     await runMigrations(fixture.database);
@@ -24,6 +24,10 @@ test('the Workout card follows the newest imported source rather than the most f
       const sample = healthObservation(id, 'workout_duration', at);
       await repo.put('health_observation', {
         ...sample,
+        workout:
+          sourceName === 'Watch'
+            ? { activityType: 37, activityName: 'running' }
+            : { activityType: 13, activityName: 'cycling' },
         provenance: {
           ...sample.provenance,
           source: { system: 'healthkit', sourceIdentifier, sourceName },
@@ -37,13 +41,13 @@ test('the Workout card follows the newest imported source rather than the most f
       new Date('2026-01-15T12:00:00Z'),
     );
     expect(metrics.workouts).toMatchObject({
-      source: 'Training',
+      source: 'Training, Watch',
       measuredAt: '2026-01-14T17:00:00Z',
-      latest: { date: '2026-01-14', value: 34 },
+      latest: { date: '2026-01-14', value: 83 },
     });
     expect(
       metrics.workouts?.days.find(day => day.date === '2026-01-14'),
-    ).toMatchObject({ value: 34 });
+    ).toMatchObject({ value: 83 });
   } finally {
     fixture.close();
   }
