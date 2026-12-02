@@ -206,6 +206,7 @@ export function NavigationGlassSurface({
 
   return (
     <View
+      pointerEvents={layoutMode === 'right' ? 'box-none' : undefined}
       style={[
         styles.fallback,
         isDarkAppearance && styles.darkFallback,
