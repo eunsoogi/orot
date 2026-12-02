@@ -121,12 +121,19 @@ export function useConversationJumpToLatest(input: {
     );
     const passiveLatest =
       !userScrolling.current && !followsBottom.current && nearLatest;
-    // A queued same-size frame at the old bottom cannot replace a settled drag.
+    const maximum = Math.max(0, contentSize.height - layoutMeasurement.height);
+    const preservesResizedOffset =
+      changed &&
+      Math.abs(
+        contentOffset.y - Math.min(Math.max(0, previous.offset), maximum),
+      ) < 1;
+    // A delayed sheet sample can report the old bottom at a different size.
+    // A passive resize may clamp the settled offset without changing reader intent.
     if (
-      !changed &&
       settledReader.current &&
       passiveLatest &&
-      expectedOffset.current === null
+      expectedOffset.current === null &&
+      !preservesResizedOffset
     )
       return;
     scrollGeometry.current = {
@@ -143,10 +150,7 @@ export function useConversationJumpToLatest(input: {
     // Intermediate animation frames are programmatic, not renewed reader intent.
     const target = animatedTarget.current;
     if (target !== null) {
-      const clamped = Math.min(
-        target,
-        Math.max(0, contentSize.height - layoutMeasurement.height),
-      );
+      const clamped = Math.min(target, maximum);
       if (Math.abs(contentOffset.y - clamped) >= 1) return;
       const latest =
         compact && messageEnd.current !== null
@@ -155,7 +159,7 @@ export function useConversationJumpToLatest(input: {
               layoutMeasurement.height,
               composerInset,
             )
-          : Math.max(0, contentSize.height - layoutMeasurement.height);
+          : maximum;
       if (Math.abs(latest - contentOffset.y) >= 1) {
         animatedTarget.current = latest;
         expectedOffset.current = latest;
@@ -177,13 +181,8 @@ export function useConversationJumpToLatest(input: {
     // Geometry changes and our own offset corrections do not imply reader intent.
     if (changed && !userScrolling.current) {
       expectedOffset.current = null;
-      const maximum = Math.max(
-        0,
-        contentSize.height - layoutMeasurement.height,
-      );
-      const clampedPrevious = Math.min(Math.max(0, previous.offset), maximum);
       if (
-        Math.abs(contentOffset.y - clampedPrevious) < 1 ||
+        preservesResizedOffset ||
         (followsBottom.current &&
           previous.height !== layoutMeasurement.height &&
           Math.abs(
@@ -199,12 +198,7 @@ export function useConversationJumpToLatest(input: {
     if (
       !userScrolling.current &&
       expected !== null &&
-      Math.abs(
-        Math.min(
-          expected,
-          Math.max(0, contentSize.height - layoutMeasurement.height),
-        ) - contentOffset.y,
-      ) < 1
+      Math.abs(Math.min(expected, maximum) - contentOffset.y) < 1
     )
       return;
     // A source sheet remeasure at a temporary bottom is also passive.
