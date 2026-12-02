@@ -7,7 +7,7 @@ import {
   runBackupProbe,
   type BackupProbeResult,
 } from './backupProbe';
-import { backupProbeFailureReason } from './backupProbeFailure';
+import { backupProbeFailureReceipt } from './backupProbeFailure';
 
 type ProbeState = 'idle' | 'running' | 'success' | 'failure';
 
@@ -41,11 +41,16 @@ function BackupProbe() {
       },
       error => {
         if (!active.current) return;
+        // Publish the sanitized receipt before making the terminal marker observable to XCTest.
+        const receipt = backupProbeFailureReceipt(mode, error);
+        setResult(receipt);
         setState('failure');
-        const reason = backupProbeFailureReason(error);
-        setResult({ stage: mode, reason });
-        // Only fixed categories are reported; arbitrary native errors may include private paths or device details.
-        console.error('Backup probe failed at stage:', mode, reason);
+        console.error(
+          'Backup probe failed at stage:',
+          mode,
+          receipt.reason,
+          ...(receipt.rollbackStep ? [receipt.rollbackStep] : []),
+        );
       },
     );
   };
