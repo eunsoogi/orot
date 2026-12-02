@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   type ButtonProps,
+  type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -40,6 +41,8 @@ interface AppButtonProps extends ButtonProps {
   readonly trailingContent?: ReactNode;
   /** Optional caller framing for a feature-specific control state. */
   readonly style?: StyleProp<ViewStyle>;
+  readonly accessibilityActions?: PressableProps['accessibilityActions'];
+  readonly onAccessibilityAction?: PressableProps['onAccessibilityAction'];
 }
 
 /**
@@ -57,6 +60,8 @@ export function AppButton({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  accessibilityActions,
+  onAccessibilityAction,
   variant = 'primary',
   size = 'regular',
   style: callerStyle,
@@ -81,6 +86,8 @@ export function AppButton({
       accessibilityRole="button"
       accessibilityLabel={accessibleName}
       accessibilityHint={accessibilityHint}
+      accessibilityActions={isDisabled ? undefined : accessibilityActions}
+      onAccessibilityAction={isDisabled ? undefined : onAccessibilityAction}
       accessibilityState={{
         ...accessibilityState,
         busy: isBusy,

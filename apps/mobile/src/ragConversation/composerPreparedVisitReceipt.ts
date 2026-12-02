@@ -1,4 +1,3 @@
-import type { Appointment } from '@orot/domain';
 import type { PreparedVisitReceipt } from '../aiFeatures/integration/prepareOwnedVisitQuestionFact';
 import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
 import { conversationExecutionNative } from './conversationExecutionNative';
@@ -21,7 +20,7 @@ export function createComposerPreparedVisitReceipt(input: {
 }): PreparedVisitReceipt | undefined {
   const lease = input.lease();
   if (!lease) return;
-  const select = (appointment: Appointment) => {
+  const select: PreparedVisitReceipt['select'] = appointment => {
     const turnId = latestOverviewVisitMessage(
       input.original,
       appointment,
@@ -47,6 +46,33 @@ export function createComposerPreparedVisitReceipt(input: {
       turnId,
       appointment,
       current,
+      orderQuestions(questions) {
+        if (!current()) return;
+        const items = latestOverviewVisitMessage(input.messages(), appointment)
+          ?.visitQuestions?.review.items;
+        if (!items || items.length !== questions.length) return;
+        const retained = new Map(
+          questions.map(question => [question.identity?.id, question] as const),
+        );
+        if (retained.has(undefined) || retained.size !== questions.length)
+          return;
+        // Consume each retained ID once. Only original validated questions may leave this boundary.
+        const ordered: (typeof questions)[number][] = [];
+        for (const { question: visible, origin } of items) {
+          const id = visible.identity?.id;
+          const expected = retained.get(id);
+          if (
+            origin !== 'candidate' ||
+            !id ||
+            !expected ||
+            visible.questionText !== expected.questionText
+          )
+            return;
+          retained.delete(id);
+          ordered.push(expected);
+        }
+        return ordered;
+      },
       displayReceipt() {
         return selectOverviewVisitDisplayReceipt({
           pending: false,
