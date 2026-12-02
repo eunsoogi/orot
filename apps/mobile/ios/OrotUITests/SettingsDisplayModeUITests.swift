@@ -31,6 +31,60 @@ extension RootNavigationUITests {
         }
     }
 
+    /// Prove natural system propagation and persisted System on one disposable device.
+    @MainActor
+    func testDisplayModeSystemFollowsDeviceAcrossColdRelaunch() throws {
+        let device = XCUIDevice.shared
+        let original = device.appearance
+        let originalScheme = try XCTUnwrap(systemDisplayScheme(original))
+        let changed: XCUIDevice.Appearance = original == .dark ? .light : .dark
+        let changedScheme = try XCTUnwrap(systemDisplayScheme(changed))
+        let app = XCUIApplication()
+        app.launchArguments = displayModeArguments() + AppearanceUITestConditions.observationArguments
+        defer {
+            device.appearance = original
+            app.terminate()
+        }
+        app.launch()
+        try openDisplayMode(app)
+        chooseDisplayMode("다크 모드", in: app)
+        chooseDisplayMode("시스템", in: app)
+        assertApplicationScheme(originalScheme, in: app)
+
+        changeSystemDisplayAppearance(changed, in: app)
+        assertApplicationScheme(changedScheme, in: app)
+        assertDisplayMode("시스템", in: app)
+
+        app.terminate()
+        app.launch()
+        assertRelaunchedAppearance(changedScheme, in: app, expectedOverride: 0)
+        try openDisplayMode(app)
+        assertDisplayMode("시스템", in: app)
+        changeSystemDisplayAppearance(original, in: app)
+        assertApplicationScheme(originalScheme, in: app)
+        assertDisplayMode("시스템", in: app)
+    }
+
+    private func systemDisplayScheme(_ appearance: XCUIDevice.Appearance) -> String? {
+        switch appearance {
+        case .light: "light"
+        case .dark: "dark"
+        default: nil
+        }
+    }
+
+    @MainActor
+    private func changeSystemDisplayAppearance(_ appearance: XCUIDevice.Appearance, in app: XCUIApplication) {
+        // Use the device trait directly. The test-window refresh command would apply its own override.
+        XCTAssertEqual(app.state, .runningForeground)
+        XCUIDevice.shared.appearance = appearance
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            XCUIDevice.shared.appearance == appearance
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     @MainActor
     private func displayModeArguments() -> [String] {
         ["-OROT_TEST_PROFILE", "core", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -73,9 +127,10 @@ extension RootNavigationUITests {
     }
 
     @MainActor
-    private func assertRelaunchedAppearance(_ expected: String, in app: XCUIApplication) {
+    private func assertRelaunchedAppearance(_ expected: String, in app: XCUIApplication, expectedOverride: Int? = nil) {
         let marker = app.staticTexts["application-appearance-refresh"]
-        let expectedOverride = expected == "dark" ? 2 : 1
+        let expectedStyle = expected == "dark" ? 2 : 1
+        let expectedOverride = expectedOverride ?? expectedStyle
         var lastObservation: String?
         // Sample before interacting with the new process. This receipt measures the ready window, not its first frame.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -84,7 +139,7 @@ extension RootNavigationUITests {
                   let observation = AppearanceUITestConditions.decodeObservation(label)
             else { return false }
             return observation.status == "refreshed" && observation.command == "none" && observation.appliedCount == 0 &&
-                observation.applicationScheme == expected && observation.windowStyle == expectedOverride &&
+                observation.applicationScheme == expected && observation.windowStyle == expectedStyle &&
                 observation.overrideStyle == expectedOverride && observation.originalOverrideStyle == expectedOverride
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed,
