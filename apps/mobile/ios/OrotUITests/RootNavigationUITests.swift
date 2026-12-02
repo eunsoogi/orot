@@ -106,6 +106,9 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         XCTAssertGreaterThan(UITestConditions.element(app, "overview-title").frame.height, normalTitleHeight)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         try NavigationBottomGapUITestConditions.assertDockedHomeBottom(app, testCase: self)
+        if ProcessInfo.processInfo.environment["OROT_TEST_DUO_TOP_INDICATOR_GEOMETRY"] == "YES" {
+            try NavigationBottomGapUITestConditions.verifyTopIndicatorBottomNavigation(app, testCase: self)
+        }
         // Home's root stays measurable across scroll positions, independently of the shared composer.
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-screen"])
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")

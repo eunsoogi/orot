@@ -87,4 +87,52 @@ enum NavigationBottomGapUITestConditions {
         XCTAssertLessThanOrEqual(inputFrame.maxY, safe.frame.maxY - safe.bottom, "The composer input must clear the home indicator")
         XCTAssertLessThanOrEqual(content.maxY, safe.frame.maxY - safe.bottom, "The last item must remain clear of the home indicator")
     }
+
+    /// Pair the owning window's actual status-bar payload with measured bottom controls.
+    static func verifyTopIndicatorBottomNavigation(_ app: XCUIApplication, testCase: XCTestCase) throws {
+        let report = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "top-indicator-bottom-navigation"))
+        let lifecycle = try XCTUnwrap(report["lifecycle"] as? [[String: Any]])
+        let native = try geometryEvent(lifecycle, name: "window-geometry", field: "nativePayload")
+        let shared = try geometryEvent(lifecycle, name: "navigation-content-frame", field: "frame")
+        let window = try geometryRect(native["windowBounds"])
+        let top = try geometryRect(native["systemTopBarFrame"])
+        XCTAssertEqual(shared["systemIndicatorAtTop"] as? Bool, true)
+        XCTAssertEqual(shared["side"] as? String, "bottom")
+        let sharedWindow = try geometryRect(shared["windowFrame"])
+        let available = try geometryRect(shared["availableContentFrame"])
+        let viewport = try geometryRect(shared["viewportFrame"])
+        let insets = try XCTUnwrap(native["safeAreaInsets"] as? [String: Double])
+        let safeRight = try window.maxX - XCTUnwrap(insets["right"])
+        XCTAssertEqual(sharedWindow.minX, window.minX, accuracy: 1)
+        XCTAssertEqual(sharedWindow.minY, window.minY, accuracy: 1)
+        XCTAssertEqual(sharedWindow.width, window.width, accuracy: 1)
+        XCTAssertEqual(sharedWindow.height, window.height, accuracy: 1)
+        XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(top))
+        XCTAssertEqual(top.minY, window.minY, accuracy: 1)
+        XCTAssertGreaterThan(top.width, top.height)
+        XCTAssertLessThanOrEqual(top.minX, window.midX)
+        XCTAssertGreaterThanOrEqual(top.maxX, window.midX)
+        XCTAssertGreaterThanOrEqual(available.minY, top.maxY - 1)
+        XCTAssertEqual(available.maxX, min(viewport.maxX, safeRight), accuracy: 1, "Do not reserve a side rail in the top-indicator layout")
+
+        let tab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
+        let toolbar = tab.toolbar.frame
+        XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(toolbar))
+        XCTAssertGreaterThan(toolbar.width, toolbar.height)
+        XCTAssertGreaterThan(toolbar.midY, window.midY)
+        XCTAssertTrue(tab.control.isHittable)
+    }
+
+    private static func geometryEvent(_ lifecycle: [[String: Any]], name: String, field: String) throws -> [String: Any] {
+        let text = try XCTUnwrap(lifecycle.last { $0["event"] as? String == name }?[field] as? String, "Missing measured \(name)")
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+    }
+
+    private static func geometryRect(_ value: Any?) throws -> CGRect {
+        let fields = try XCTUnwrap(value as? [String: Double], "Missing native geometry rectangle")
+        let frame = try CGRect(x: XCTUnwrap(fields["x"]), y: XCTUnwrap(fields["y"]),
+                               width: XCTUnwrap(fields["width"]), height: XCTUnwrap(fields["height"]))
+        XCTAssertTrue(FormScrollGeometry.valid(frame))
+        return frame
+    }
 }
