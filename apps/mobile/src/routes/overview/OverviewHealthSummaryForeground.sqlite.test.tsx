@@ -156,14 +156,23 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     });
     expect(await screen.findByTestId(body)).toBeVisible();
     const afterUnlock = openStorage.mock.calls.length;
-    const row = store
-      .getSnapshot()
-      .sessions[0]?.messages.find(message => message.healthSummary);
-    expect(row?.healthSummary).toBeDefined();
+    const lease = store.savedReportLease(store.getSnapshot().activeId);
+    if (!lease) throw new Error('Expected the visible Summary owner.');
+    const turnId = await storage.newestSummaryId?.(lease);
+    if (!turnId) throw new Error('Expected the exact persisted Summary turn.');
+    const [row] = await storage.readSessionPresentationMany(
+      lease.id,
+      lease.version,
+      [turnId],
+    );
+    const summaryId = row?.healthSummary?.reference.summaryId;
+    if (!summaryId) throw new Error('Expected the admitted saved Summary.');
+    expect(row?.sessionId).toBe(lease.id);
+    expect(row?.healthSummary?.analysis.savedSummary?.status).toBe('saved');
     await pause();
     await act(async () => {
       await database.execute('DELETE FROM symptom_summary_runs WHERE id = ?', [
-        row!.healthSummary!.reference.summaryId,
+        summaryId,
       ]);
     });
     expect(screen.queryByTestId(body, hidden)).toBeNull();
