@@ -5,7 +5,6 @@ import type { TypedHeartRateDispatch } from './typedHeartRateReusePolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { supportedTypedHeartRatePeriod } from '../../healthEvidence/typedHeartRateWindow';
-import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import type {
   ConversationToolContext,
   ProtectedConversationToolRead,
@@ -13,11 +12,11 @@ import type {
 import {
   admitConversationHeartRateRequest,
   parseConversationHeartRateRequest,
+  conversationHeartRateScope,
 } from './conversationHeartRateRequest';
-import { registerHealthContextEvidence } from './healthContextEvidence';
+import { prepareConversationHeartRateCandidate } from './prepareConversationHeartRateCandidate';
 import type { createTypedHeartRateModelOwner } from './conversationHeartRateModelOwner';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { prepareOverviewHeartRateRegistration } from './overviewHeartRateEvidence';
 import type { AiFeatureLocalData } from './localData';
 
 /** Model input proposes a metric and period. Only the current composer can grant the protected read. */
@@ -36,6 +35,7 @@ export function createConversationHeartRateTool(input: {
     'onApprovalWait' | 'expectedConversationModel' | 'confirmTypedHeartRate'
   >;
   readonly dispatch: TypedHeartRateDispatch;
+  readonly readOverviewWorkoutHeartRate?: AiFeatureLocalData['readOverviewWorkoutHeartRateSource'];
   readonly readOverviewComparison?: AiFeatureLocalData['readOverviewStepChangeSource'];
   readonly readOverviewHeartRate?: AiFeatureLocalData['readOverviewHeartRateSource'];
   readonly model: NonNullable<
@@ -121,27 +121,20 @@ export function createConversationHeartRateTool(input: {
         )
       )
         return empty('typed_heart_rate_scope_not_admitted');
-      if (proposed.category === 'workout_heart_rate')
-        return empty('workout_heart_rate_exact_association_unavailable');
-      const { category, ...window } = proposed;
+      const workout = proposed.category === 'workout_heart_rate';
       if (
-        !supportedTypedHeartRatePeriod(window.fromInclusive, window.toExclusive)
+        workout &&
+        (view !== 'overview_heart_rate' || !input.readOverviewWorkoutHeartRate)
       )
+        return empty('workout_heart_rate_exact_association_unavailable');
+      const { fromInclusive, toExclusive } = proposed;
+      if (!supportedTypedHeartRatePeriod(fromInclusive, toExclusive))
         return empty(
           'typed_heart_rate_scope_too_large_request_narrower_period',
         );
-      const scope = parseHealthContextScope({
-        kind: 'health_context_period',
-        version: 1,
-        topic: 'measurements',
-        window: {
-          ...window,
-          timeZone: 'UTC',
-          typedHeartRateCategory: category,
-        },
-      });
+      const scope = conversationHeartRateScope(proposed);
       if (
-        !scope ||
+        (!workout && !scope) ||
         !observer.confirmTypedHeartRate ||
         !(await confirmedCurrent())
       )
@@ -162,7 +155,7 @@ export function createConversationHeartRateTool(input: {
       observer.onApprovalWait?.(true);
       try {
         approved = await observer.confirmTypedHeartRate(
-          proposed,
+          workout ? { ...proposed, view: 'overview_heart_rate' } : proposed,
           model.details,
           request.signal,
         );
@@ -180,43 +173,22 @@ export function createConversationHeartRateTool(input: {
         : view === 'overview_heart_rate'
           ? 'overview_heart_rate_unavailable'
           : 'typed_heart_rate_proof_unavailable';
-      let register: (
-        registry: LocalEvidenceReferenceRegistry,
-      ) => EvidenceBatch['items'][number];
-      if (comparison || view === 'overview_heart_rate') {
-        const prepared = comparison
-          ? await comparison.read(request.signal)
-          : await prepareOverviewHeartRateRegistration(
-              input.readOverviewHeartRate,
-              proposed,
-              request.signal,
-              current,
-            );
-        if (!prepared) return empty(gap);
-        register = prepared;
-      } else {
-        const report = await input.read(
-          scope.window,
-          [scope.topic],
-          request.signal,
-        );
-        if (report.limitations.includes('typed_heart_rate_scope_too_large'))
-          return empty(
-            'typed_heart_rate_scope_too_large_request_narrower_period',
-          );
-        if (
-          report.typedHeartRate?.category !== category ||
-          !(await confirmedCurrent())
-        )
-          return empty(gap);
-        register = registry =>
-          registerHealthContextEvidence({
-            read: input.read,
-            scope,
-            report,
-            registry,
-          });
-      }
+      const candidate = await prepareConversationHeartRateCandidate({
+        sources: input,
+        proposed,
+        scope,
+        comparison,
+        overview: view === 'overview_heart_rate',
+        signal: request.signal,
+        current,
+        confirmedCurrent,
+      });
+      if (!candidate || 'gap' in candidate) return empty(candidate?.gap ?? gap);
+      const { register, confirmProtection } = candidate;
+      const confirmRelease = confirmProtection
+        ? async () =>
+            (await confirmNativeProtection()) && (await confirmProtection())
+        : confirmNativeProtection;
       const staged = new LocalEvidenceReferenceRegistry();
       const proof = register(staged);
       // Protect the tool's local result as well as the later provider dispatch.
@@ -227,7 +199,7 @@ export function createConversationHeartRateTool(input: {
         if (
           !(await staged.revalidateEvidence([proof], request.signal)) ||
           !(await confirmedCurrent()) ||
-          !(await confirmNativeProtection()) ||
+          !(await confirmRelease()) ||
           !current() ||
           !witness.current() ||
           input.dispatch.active()
@@ -239,7 +211,8 @@ export function createConversationHeartRateTool(input: {
           acquire: input.acquireSourceEpoch,
           reprove: signal =>
             input.registry.revalidateEvidence([evidence], signal),
-          confirmDispatch: confirmNativeProtection,
+          confirmDispatch: confirmRelease,
+          confirmRevalidation: workout ? confirmRelease : undefined,
         });
         return batch([evidence], []);
       } finally {
