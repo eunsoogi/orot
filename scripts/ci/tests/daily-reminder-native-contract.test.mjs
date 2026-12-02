@@ -91,6 +91,14 @@ test('fresh reminder setup uses the visible switch and reads the status only aft
     schedule.slice(save),
     /settings-daily-reminder-status[\s\S]*contains\(successText\)/u,
   );
+  const wait = schedule.indexOf('wait(for: [scheduled])');
+  const receipt = schedule.indexOf(
+    'runActivity(named: DailyReminderHistoryRetryObservation.scheduleOutcome(',
+  );
+  const requireScheduled = schedule.indexOf(
+    'XCTAssertTrue(UITestConditions.text(status).contains(successText)',
+  );
+  assert.ok(wait > save && receipt > wait && requireScheduled > receipt);
 });
 
 // Home is not itself proof of backgrounding; activation must follow observed state.

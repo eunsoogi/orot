@@ -232,7 +232,9 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             let text = UITestConditions.text(status)
             return text.contains(successText) || failed(text)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [scheduled]), .completed, status.debugDescription)
+        let result = UITestConditions.wait(for: [scheduled])
+        XCTContext.runActivity(named: DailyReminderHistoryRetryObservation.scheduleOutcome(status.exists ? UITestConditions.text(status) : "", successText: successText)) { _ in }
+        XCTAssertEqual(result, .completed, status.debugDescription)
         XCTAssertTrue(UITestConditions.text(status).contains(successText), status.debugDescription)
     }
 

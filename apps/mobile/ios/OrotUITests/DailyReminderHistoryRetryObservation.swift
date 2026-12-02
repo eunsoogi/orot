@@ -39,6 +39,12 @@ enum DailyReminderHistoryRetryObservation {
         case absent, previouslySettled, carriedPending, carriedSettlement, postTapPending, postTapSettled
     }
 
+    /// A Settings receipt records the UI result. The separate registration probe observes the system add.
+    static func scheduleOutcome(_ status: String, successText: String) -> String {
+        guard !status.contains(successText) else { return "daily-reminder-settings-scheduled" }
+        return status.contains("알림 권한이 꺼져") ? "daily-reminder-settings-permission-denied" : "daily-reminder-settings-schedule-unconfirmed"
+    }
+
     static func mode(_ environment: [String: String]) throws -> Mode? {
         let ready = environment["OROT_DAILY_REMINDER_HISTORY_READY"] == "YES"
         let retry = environment["OROT_DAILY_REMINDER_HISTORY_RETRY"] == "YES"
