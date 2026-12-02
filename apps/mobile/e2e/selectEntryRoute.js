@@ -9,6 +9,7 @@ function selectEntryRoute(settings) {
     const probe = launchSettings.OROT_E2E_PROBE;
     if (
       probe !== 'voice-call' &&
+      probe !== 'live-voice-geometry' &&
       probe !== 'appointments' &&
       probe !== 'medical-appointment-classification' &&
       probe !== 'medical-appointment-app-navigation' &&
