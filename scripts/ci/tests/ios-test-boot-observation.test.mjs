@@ -10,7 +10,10 @@ for (const stream of ['stdout', 'stderr'])
     try {
       assert.notEqual(value.outcome.status, 0);
       assert.match(value.outcome[stream], /Data Migration Failed/);
-      assert.match(value.outcome.stderr, /bootstatus.*Data Migration Failed/);
+      assert.match(
+        value.outcome.stderr,
+        /Owned integration test simulator is not booted and available/,
+      );
       assert.equal(existsSync(value.environment), false);
       const diagnostics = readFileSync(value.ownerPath + '.preparation.jsonl', 'utf8')
         .trim()
@@ -18,8 +21,13 @@ for (const stream of ['stdout', 'stderr'])
         .map(JSON.parse);
       assert.deepEqual(
         [diagnostics.at(-1).event, diagnostics.at(-1).stage],
-        ['boot-failed', 'bootstatus'],
+        ['boot-failed', 'boot-readiness'],
       );
+      assert.deepEqual(
+        diagnostics.slice(-3).map((entry) => entry.event),
+        ['boot-migration-marker-observed', 'boot-migration-readiness-rejected', 'boot-failed'],
+      );
+      assert.ok(value.calls.every((args) => args[1] !== 'spawn' && args[1] !== 'listapps'));
       const resources = readFileSync(value.ownerPath + '.boot.resources.jsonl', 'utf8')
         .trim()
         .split('\n')
@@ -29,6 +37,56 @@ for (const stream of ['stdout', 'stderr'])
       rmSync(value.root, { recursive: true, force: true });
     }
   });
+
+test('a zero-exit migration marker publishes readiness after the owned simulator passes every check', () => {
+  const value = run(0, false, 0, false, 0, 'stderr', 'ready');
+  try {
+    assert.equal(value.outcome.status, 0, value.outcome.stderr);
+    assert.match(value.outcome.stderr, /Data Migration Failed/);
+    assert.equal(
+      readFileSync(value.environment, 'utf8'),
+      'OROT_IOS_TEST_SIMULATOR_UDID=owned-device\n',
+    );
+    assert.deepEqual(value.calls.slice(-4), [
+      ['simctl', 'list', '-j'],
+      ['simctl', 'spawn', 'owned-device', 'launchctl', 'list'],
+      ['simctl', 'listapps', 'owned-device'],
+      ['plutil', '-lint', '--', '-'],
+    ]);
+    const diagnostics = readFileSync(value.ownerPath + '.preparation.jsonl', 'utf8')
+      .trim()
+      .split('\n')
+      .map(JSON.parse);
+    assert.deepEqual(
+      diagnostics.slice(-2).map((entry) => entry.event),
+      ['boot-migration-marker-observed', 'boot-migration-readiness-confirmed'],
+    );
+  } finally {
+    rmSync(value.root, { recursive: true, force: true });
+  }
+});
+
+test('a marker never publishes readiness for a foreign simulator or a nonzero bootstatus', () => {
+  for (const [status, readiness, failureStage, message] of [
+    [0, 'foreign', 'boot-readiness', /iOS simulator ownership mismatch/],
+    [65, 'ready', 'bootstatus', /iOS bootstatus failed: 65/],
+  ]) {
+    const value = run(status, false, 0, false, 0, 'stderr', readiness);
+    try {
+      assert.notEqual(value.outcome.status, 0);
+      assert.match(value.outcome.stderr, message);
+      assert.equal(existsSync(value.environment), false);
+      assert.ok(value.calls.every((args) => args[1] !== 'spawn' && args[1] !== 'listapps'));
+      const diagnostics = readFileSync(value.ownerPath + '.preparation.jsonl', 'utf8')
+        .trim()
+        .split('\n')
+        .map(JSON.parse);
+      assert.equal(diagnostics.at(-1).stage, failureStage);
+    } finally {
+      rmSync(value.root, { recursive: true, force: true });
+    }
+  }
+});
 
 for (const status of [0, 65])
   test(`boot readiness status ${status} keeps its required final resource observations`, () => {

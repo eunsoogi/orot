@@ -111,11 +111,6 @@ export function ConversationScreen({
   const Workspace = overviewContent
     ? ConversationOverviewWorkspace
     : ConversationWorkspace;
-  const historyRecovery = conversationHistoryRecoveryProps(
-    session,
-    store,
-    canPaint,
-  );
   return (
     <KeyboardAvoidingView
       behavior={
@@ -131,9 +126,11 @@ export function ConversationScreen({
         onLayout={event => setContentHeight(event.nativeEvent.layout.height)}
       >
         <Workspace
+          {...(overviewContent
+            ? { dismissOverviewPlainFinal: store.dismissOverviewPlainFinal }
+            : {})}
           localDraftOwner={localDraftOwner}
           session={session}
-          historyRecovery={historyRecovery}
           sourceActions={sourceActions}
           isEntryCurrent={isEntryCurrent}
           routeKey={navigationRouteKey}
@@ -161,7 +158,7 @@ export function ConversationScreen({
               onContinueCold={requestId =>
                 store.resumeCold(id, requestId).catch(() => {})
               }
-              {...historyRecovery}
+              {...conversationHistoryRecoveryProps(session, store, canPaint)}
               sessionId={id}
               requestSessionId={id}
               requestActivity={session.requestActivity}

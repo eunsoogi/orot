@@ -4,7 +4,6 @@ import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
-import type { conversationHistoryRecoveryProps } from './conversationHistoryRecoveryProps';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
@@ -18,10 +17,11 @@ export function ConversationOverviewWorkspace({
   photoPresentationAllowed,
   photoOwnerKey,
   routeKey,
+  dismissOverviewPlainFinal,
 }: Omit<ComponentProps<typeof ConversationWorkspace>, 'isEntryCurrent'> & {
   isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   overviewContent?: ReactNode;
-  historyRecovery?: ReturnType<typeof conversationHistoryRecoveryProps>;
+  dismissOverviewPlainFinal?: (sessionId: number, messageId: number) => void;
 }) {
   const { ref, measure, profileVisualLift } =
     useConversationWorkspaceBounds(routeKey);
@@ -48,6 +48,10 @@ export function ConversationOverviewWorkspace({
           profileVisualLift={profileVisualLift}
           composer={composer}
           mayShowReply={ownsPresentation()}
+          onDismissFinal={messageId => {
+            if (ownsPresentation())
+              dismissOverviewPlainFinal?.(session.id, messageId);
+          }}
         >
           <NavigationLeaveStateRegistrationProvider
             registerLeaveState={ignoreDashboardLeaveRegistration}

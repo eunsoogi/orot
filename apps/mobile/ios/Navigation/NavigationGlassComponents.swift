@@ -37,14 +37,14 @@ final class NavigationWindowRailHost: UIView {
         let laneWidth = width ?? owner.bounds.width
         let windowFrame = CGRect(x: side == "left" ? window.bounds.minX : window.bounds.maxX - laneWidth, y: window.bounds.minY,
                                  width: laneWidth, height: min(availableHeight, window.bounds.height))
-        let target = root.convert(windowFrame, from: window)
+        let rawTarget = root.convert(windowFrame, from: window)
         #if OROT_TESTS
-            observationTarget = target
+            observationTarget = rawTarget
             observationReason = "target-outside-root"
         #endif
         // A contracted controller is not a window host. Never move controls past
         // its touch ancestry merely because an overflow frame could be drawn.
-        guard root.bounds.contains(target) else { return nil }
+        guard let target = Self.admittedTarget(rawTarget, in: root.bounds, screenScale: window.windowScene?.screen.scale) else { return nil }
         if superview !== root {
             var branch = owner
             while branch.superview !== root {

@@ -191,8 +191,8 @@ test.each(['quiet', 'conflict'] as const)(
       if (restored.status !== 'saved') throw new Error(restored.status);
       const routine = t('dailyReport.analysis.routineTakeaway');
       expectRestoredDailyReportLead(result.report, restored, {
-        lead: mode === 'quiet' ? routine : detail,
-        absent: mode === 'quiet' ? detail : routine,
+        lead: detail,
+        absent: routine,
       });
       const reused = await run(calendarTestRequest());
       if (reused.status !== 'reused') throw new Error(reused.status);

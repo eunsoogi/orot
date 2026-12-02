@@ -21,43 +21,18 @@ extern void
 OrotInstallCanonicalDatabaseFactory(jsi::Runtime &,
                                     const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &);
 
-namespace {
-void evaluate(jsi::Runtime &runtime, const char *code) {
-    runtime.evaluateJavaScript(std::make_shared<jsi::StringBuffer>(code), "canonical-open-retry");
-}
-
-struct Executor : react::CallInvoker {
-    std::vector<react::CallFunc> queued;
-
-    void invokeAsync(react::CallFunc &&task) noexcept override {
-        queued.push_back(std::move(task));
-    }
-
-    void invokeSync(react::CallFunc &&) override {
-        assert(false && "Unexpected synchronous dispatch");
-    }
-
-    void drain(jsi::Runtime &runtime) {
-        auto pending = std::exchange(queued, {});
-        for (auto &task : pending)
-            task(runtime);
-        runtime.drainMicrotasks();
-    }
-};
-
-struct FailedOpen {
-    jsi::Runtime *runtime = nullptr;
-    sqlite3 *partialHandle = nullptr;
-    bool physicallyClosed = false;
-} failure;
-} // namespace
-
 // The runner wraps only the installed bridge translation unit. SQLite still
 // performs both calls, including allocating the error handle for CANTOPEN.
 extern "C" int OrotObserveOpen(const char *path, sqlite3 **handle, int flags, const char *vfs) {
+    if (!fixtureMarker) {
+        ++markerlessOpenCount;
+        assert((flags & SQLITE_OPEN_CREATE) == 0);
+    }
     if ([fixtureMarker isEqualToString:@"pending"])
         assert(protectedFiles.contains(path) && "SQLite opened before pending file protection");
     const int status = sqlite3_open_v2(path, handle, flags, vfs);
+    if (status == SQLITE_OK)
+        maybeInsertLateSidecar(path);
     if (failure.runtime) {
         assert(status == SQLITE_CANTOPEN);
         assert((flags & SQLITE_OPEN_CREATE) == 0);
@@ -164,10 +139,18 @@ void verifyFirstInstall(const std::filesystem::path &folder) {
     assert(runtime->global().getProperty(*runtime, "published").getBool());
     const auto canonical = holder->canonicalOwner();
     assert(canonical && canonical->isOpen());
+    int retirementNotices = 0;
+    const auto observation = canonical->observeRetirement([&] { ++retirementNotices; });
+    assert(observation && retirementNotices == 0);
     evaluate(*runtime, "startup.raw.close();");
+    assert(retirementNotices == 1 && !canonical->isOpen());
+    assert(!canonical->observeRetirement([] { assert(false); }));
+    holder->retire();
+    assert(retirementNotices == 1);
     executor->drain(*runtime);
     OrotSetCanonicalStartupProtected(false);
 }
+#include "markerlessCanonicalStartupCases.h"
 } // namespace
 
 int main(int argc, char **argv) {
@@ -234,9 +217,22 @@ int main(int argc, char **argv) {
             assert(sqlite3_finalize(read) == SQLITE_OK);
             return original;
         }));
+        int runtimeNotices = 0;
+        const auto observation = ready->observeRetirement([&] { ++runtimeNotices; });
+        assert(observation && runtimeNotices == 0);
+        holder->retire();
+        assert(runtimeNotices == 1 && !ready->isOpen());
+        assert(!ready->withProtectedReadFence([](sqlite3 *) {
+            assert(false);
+            return true;
+        }));
         evaluate(*runtime, "startup.raw.close();");
+        assert(runtimeNotices == 1);
         executor->drain(*runtime);
         OrotSetCanonicalStartupProtected(false);
+    }
+    @autoreleasepool {
+        verifyMarkerless(std::filesystem::path(argv[1]));
     }
     @autoreleasepool {
         verifyFirstInstall(std::filesystem::path(argv[1]) / "first-install");

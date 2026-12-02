@@ -79,6 +79,8 @@ export function NavigationRouteScene<Name extends string>({
             !snapshot.isTransitioning && snapshot.currentRoute.key === route.key
           );
         },
+        isRouteActive: () =>
+          controller.getSnapshot().currentRoute.key === route.key,
         subscribe: controller.subscribe,
       },
       onBack: controller.requestBack,

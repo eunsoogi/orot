@@ -23,7 +23,7 @@ export type OverviewArtifactIntent = Extract<
 
 type ReportContent = {
   readonly report: ConversationReport;
-  /** Existing owner-rendered date/version and source controls, never inferred from prose. */
+  /** Existing owner-rendered metadata and source controls, never inferred from prose. */
   readonly metadata?: ReactNode;
   readonly sources?: ReactNode;
 };
@@ -35,7 +35,7 @@ type Artifacts = {
     readonly ownsCreateAction?: boolean;
     readonly showGenerationError?: boolean;
   };
-  readonly 'daily-report': ReportContent;
+  readonly 'daily-report': ReportContent & { readonly reportDate?: string };
   readonly possibilities: ReportContent;
   readonly 'health-summary': {
     readonly summary: Omit<
@@ -181,7 +181,14 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     props.state.artifact.ownsCreateAction;
   return (
     <View style={contained ? styles.contained : styles.widget} testID={testID}>
-      <OverviewArtifactHeading intent={intent} />
+      <OverviewArtifactHeading
+        intent={intent}
+        reportDate={
+          props.intent === 'daily-report' && props.state.status === 'settled'
+            ? props.state.artifact.reportDate
+            : undefined
+        }
+      />
       {state.status === 'settled' ? (
         <View style={styles.body} testID={`${testID}-body`}>
           {renderArtifact(props, testID)}
