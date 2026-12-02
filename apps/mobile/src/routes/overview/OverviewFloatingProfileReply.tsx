@@ -1,14 +1,45 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  UIManager,
+  View,
+  requireNativeComponent,
+  type ColorValue,
+  type ViewProps,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
+import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
+
+const replyGlassViewName = 'OverviewReplyGlassView';
+type ReplyGlassProps = ViewProps & {
+  fallbackFillColor: ColorValue;
+  fallbackBorderColor: ColorValue;
+};
+let NativeReplyGlass: ReturnType<
+  typeof requireNativeComponent<ReplyGlassProps>
+>;
+
+function getReplyGlass() {
+  // requireNativeComponent can return a lazy host wrapper before a manager exists.
+  if (
+    Platform.OS !== 'ios' ||
+    UIManager.hasViewManagerConfig?.(replyGlassViewName) !== true
+  )
+    return null;
+  return (NativeReplyGlass ??=
+    requireNativeComponent<ReplyGlassProps>(replyGlassViewName));
+}
 
 /** Preserve the historical assistant bubble without inserting a message row. */
 export function OverviewFloatingProfileReply({
   text,
   error = false,
+  floatingMaterial = false,
   bodyViewport,
   onContentHeight,
   scrollable = false,
@@ -16,16 +47,21 @@ export function OverviewFloatingProfileReply({
 }: {
   text: string;
   error?: boolean;
+  floatingMaterial?: boolean;
   bodyViewport?: number;
   onContentHeight?: (height: number) => void;
   scrollable?: boolean;
   onDismiss?: () => void;
 }) {
+  const Glass = floatingMaterial ? getReplyGlass() : null;
   const Body = onDismiss ? Pressable : View;
   const body = (
     <Body
       testID="conversation-message-body"
-      style={styles.body}
+      style={[
+        styles.body,
+        floatingMaterial && (Glass ? styles.unpaintedBody : styles.opaqueBody),
+      ]}
       {...(onDismiss
         ? {
             onPress: onDismiss,
@@ -51,6 +87,18 @@ export function OverviewFloatingProfileReply({
   );
   return (
     <View style={styles.reply} testID="overview-assistant-reply-bubble">
+      {Glass ? (
+        <Glass
+          testID="overview-assistant-reply-glass"
+          style={StyleSheet.absoluteFill}
+          fallbackFillColor={appColors.surface}
+          fallbackBorderColor={appColors.border}
+          pointerEvents="none"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      ) : null}
       <View
         accessible={false}
         accessibilityElementsHidden
@@ -58,17 +106,26 @@ export function OverviewFloatingProfileReply({
         style={styles.tail}
         testID="overview-assistant-reply-tail"
       >
-        <Svg width={replyTailWidth} height={replyTailHeight + 1}>
-          {/* The extra painted point joins the body rim without changing measured clearance. */}
-          <Path d="M 1,9 L 8,1 L 15,9 Z" fill={appColors.primarySoft} />
-          <Path
-            d="M 1,9 L 8,1 L 15,9"
-            fill="none"
-            stroke={appColors.primaryText}
-            strokeWidth={1}
-            strokeLinejoin="round"
-          />
-        </Svg>
+        {Glass ? null : (
+          <Svg width={replyTailWidth} height={replyTailHeight + 1}>
+            {/* The extra painted point joins the body rim without changing measured clearance. */}
+            <Path
+              d="M 1,9 L 8,1 L 15,9 Z"
+              fill={
+                floatingMaterial ? appColors.surface : appColors.primarySoft
+              }
+            />
+            <Path
+              d="M 1,9 L 8,1 L 15,9"
+              fill="none"
+              stroke={
+                floatingMaterial ? appColors.border : appColors.primaryText
+              }
+              strokeWidth={1}
+              strokeLinejoin="round"
+            />
+          </Svg>
+        )}
       </View>
       {bodyViewport === undefined ? (
         body
@@ -111,6 +168,12 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.primarySoft,
     borderColor: appColors.primaryText,
     borderWidth: 1,
+  },
+  // Preserve the 1pt layout inset without painting a second body or seam over native glass.
+  unpaintedBody: { backgroundColor: 'transparent', borderColor: 'transparent' },
+  opaqueBody: {
+    backgroundColor: appColors.surface,
+    borderColor: appColors.border,
   },
   boundedScroll: { flexGrow: 0 },
   // The complete symmetric path has real layout bounds; its tip is the top
