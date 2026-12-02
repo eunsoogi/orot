@@ -25,6 +25,8 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         let names = app.staticTexts.matching(identifier: "voice-call-assistant-name")
         let transcript = UITestConditions.element(app, "voice-transcript-scroll")
         let end = app.buttons["voice-call-end"]
+        let receipt = UITestConditions.element(app, "live-voice-geometry-receipt")
+        let viewportOwner = UITestConditions.element(app, "voice-transcript-viewport")
         guard UITestConditions.exists(listening.element), statuses.count == 1, UITestConditions.exists(transcript),
               UITestConditions.exists(end), names.count == 1
         else {
@@ -63,7 +65,16 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         let newest = row(12)
         let oldest = row(1)
         let shortNeighbor = row(11)
-        XCTAssertTrue(isReadable(newest), "Latest transcript row is clipped or missing")
+        func frameDescription(_ query: XCUIElementQuery) -> String {
+            let count = query.count
+            return count == 1 ? String(describing: query.element.frame) : "match count \(count)"
+        }
+        func captureGeometry(_ observation: Int) {
+            let ax = "window=\(window) viewportHost=\(viewportOwner.frame) scroll=\(transcript.frame) "
+                + "latest=\(frameDescription(newest)) oldest=\(frameDescription(oldest))"
+            captureTranscriptGeometry(observation, name: names.element, receipt: receipt, ax: ax)
+        }
+        XCTAssertTrue(isReadable(newest), "Latest transcript row \(frameDescription(newest)) is outside \(viewport)")
         // Compare the real text frames at the same width and Dynamic Type setting.
         guard shortNeighbor.count == 1, newest.count == 1 else {
             XCTFail("Expected both the long and short transcript rows")
@@ -74,6 +85,7 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         XCTAssertGreaterThan(newest.element.frame.height, shortHeight)
         captureTranscript(app, name: "expanded-transcript-latest-wrapped-row")
         XCTAssertFalse(isReadable(oldest), "The transcript must overflow before the drag")
+        captureGeometry(1)
         // Only the transcript should move when the reader returns to its oldest row.
         for _ in 0 ..< 8 {
             if isReadable(oldest) {
@@ -81,7 +93,7 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
             }
             transcript.swipeDown()
         }
-        XCTAssertTrue(isReadable(oldest), "Oldest transcript row is clipped or unreachable")
+        XCTAssertTrue(isReadable(oldest), "Oldest transcript row \(frameDescription(oldest)) is outside \(viewport)")
         if oldest.count == 1 {
             XCTAssertGreaterThan(oldest.element.frame.height, shortHeight)
         }
@@ -93,6 +105,26 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         XCTAssertEqual(names.element.frame, fixedName)
         XCTAssertEqual(end.frame, fixedEnd)
         XCTAssertTrue(end.isHittable)
+        captureGeometry(2)
+    }
+
+    /// Attach one fresh UIKit receipt alongside AX frames in the same observation.
+    private func captureTranscriptGeometry(_ observation: Int, name: XCUIElement, receipt: XCUIElement, ax: String) {
+        var native = "unavailable"
+        if name.isHittable, receipt.exists {
+            name.tap()
+            let fresh = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let value = UITestConditions.text(receipt)
+                guard value.contains("\"observation\":\(observation),") else { return false }
+                native = value
+                return true
+            }, object: nil)
+            _ = UITestConditions.wait(for: [fresh])
+        }
+        let attachment = XCTAttachment(string: ax + "\n" + native)
+        attachment.name = "expanded-transcript-geometry-\(observation)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     /// Keep pixels for reviewing truncation that the accessibility label and frame cannot expose.

@@ -21,6 +21,10 @@
             guard let views = descendants(of: surface) else {
                 return ["status": "surface-traversal-limit"]
             }
+            // Capture the scroll geometry even when unrelated connection decoration is unavailable.
+            if UserDefaults.standard.bool(forKey: "OROT_LIVE_LONG_TRANSCRIPT") {
+                return ["status": "available", "transcript": transcriptGeometry(in: views)]
+            }
             let identities = matching("voice-call-identity", in: views)
             guard identities.count == 1, let identity = identities.first else {
                 return ["status": "identity-unavailable", "matchCount": identities.count]
@@ -61,6 +65,41 @@
                 "avatar": target(avatar),
                 "bubble": bubble.map(target),
                 "waveform": waveform.map(target),
+            ]
+        }
+
+        /// Geometry only. The opt-in fixture contains synthetic rows and exports no transcript text.
+        @MainActor private static func transcriptGeometry(in views: [UIView]) -> [String: Any] {
+            let viewports = matching("voice-transcript-viewport", in: views)
+            let hosts = matching("voice-transcript-scroll", in: views)
+            guard viewports.count == 1, let viewport = viewports.first,
+                  hosts.count == 1, let host = hosts.first,
+                  let scrollViews = descendants(of: host)
+            else {
+                return ["status": "transcript-host-unavailable", "viewportCount": viewports.count, "hostCount": hosts.count]
+            }
+            let candidates = ([host] + scrollViews).compactMap { $0 as? UIScrollView }
+            guard candidates.count == 1, let scroll = candidates.first else {
+                return ["status": "scroll-view-unavailable", "matchCount": candidates.count]
+            }
+            func screenFrame(_ view: UIView) -> [String: Any] {
+                NavigationGeometryTestObservation.finiteRect(UIAccessibility.convertToScreenCoordinates(view.bounds, in: view))
+            }
+            let inset = scroll.adjustedContentInset
+            // Sort by content position so the first and last native rows can be compared to the independently queried AX endpoints.
+            let rows = matching("voice-transcript-line", in: scrollViews).map { row in
+                (row, row.convert(row.bounds, to: scroll))
+            }.sorted { $0.1.minY < $1.1.minY }.map { row, contentFrame in
+                ["screenFrame": screenFrame(row), "contentFrame": NavigationGeometryTestObservation.finiteRect(contentFrame)]
+            }
+            return [
+                "status": "available",
+                "viewport": screenFrame(viewport),
+                "scrollFrame": screenFrame(scroll),
+                "contentOffset": ["x": scroll.contentOffset.x, "y": scroll.contentOffset.y],
+                "contentSize": ["width": scroll.contentSize.width, "height": scroll.contentSize.height],
+                "adjustedInset": ["top": inset.top, "left": inset.left, "bottom": inset.bottom, "right": inset.right],
+                "rows": rows,
             ]
         }
 

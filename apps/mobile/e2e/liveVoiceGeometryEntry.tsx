@@ -66,6 +66,7 @@ export function LiveVoiceGeometryEntry({
   const [visible, setVisible] = useState(true);
   const [receipt, setReceipt] = useState('{}');
   const step = useRef(0);
+  const transcriptObservation = useRef(0);
   const session = useRef<ReturnType<typeof createRealtimeVoiceSession> | null>(
     null,
   );
@@ -102,6 +103,13 @@ export function LiveVoiceGeometryEntry({
   }, [connection, longTranscript, openReady]);
 
   async function touchIdentity() {
+    // The transcript case takes fresh UIKit readings without advancing connection state.
+    if (longTranscript) {
+      if (state.phase !== 'listening') return;
+      transcriptObservation.current += 1;
+      await captureGeometry(transcriptObservation.current);
+      return;
+    }
     // Attach the test action inside the modal without adding a row or changing its center axis.
     if (step.current === 1 && state.phase === 'authorizing' && openReady) {
       connection.listen();
@@ -111,12 +119,22 @@ export function LiveVoiceGeometryEntry({
     const expected = step.current === 0 ? 'authorizing' : 'listening';
     if (state.phase !== expected || step.current === 3) return;
     step.current += 1;
+    await captureGeometry();
+  }
+
+  async function captureGeometry(observation?: number) {
     try {
       const geometry: unknown =
         await NativeModules.OrotTestControl.navigationSnapshot();
-      setReceipt(JSON.stringify({ phase: state.phase, geometry }));
+      setReceipt(JSON.stringify({ phase: state.phase, observation, geometry }));
     } catch {
-      setReceipt(JSON.stringify({ phase: state.phase, error: 'unavailable' }));
+      setReceipt(
+        JSON.stringify({
+          phase: state.phase,
+          observation,
+          error: 'unavailable',
+        }),
+      );
     }
   }
 
