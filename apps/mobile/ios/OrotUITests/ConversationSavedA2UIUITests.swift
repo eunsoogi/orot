@@ -30,8 +30,12 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         let first = layout.staticTexts["Synthetic first paragraph."]
         let second = layout.staticTexts["Synthetic second paragraph."]
         XCTAssertTrue(UITestConditions.exists(first) && UITestConditions.exists(second))
-        let firstFrame = try XCTUnwrap(FormUITestConditions.reveal(first, in: app, scroll: history, towardTop: true, requireHittable: false))
-        let secondFrame = try XCTUnwrap(FormUITestConditions.reveal(second, in: app, scroll: history, requireHittable: false))
+        // Screen coordinates are comparable only after revealing the whole column in one viewport.
+        let columnFrame = try XCTUnwrap(FormUITestConditions.reveal(layout, in: app, scroll: history, towardTop: true, requireHittable: false))
+        let firstFrame = first.frame
+        let secondFrame = second.frame
+        XCTAssertFalse(firstFrame.isEmpty || secondFrame.isEmpty)
+        XCTAssertTrue(columnFrame.contains(firstFrame) && columnFrame.contains(secondFrame))
         XCTAssertLessThan(firstFrame.minY, secondFrame.minY)
         XCTAssertEqual(layout.buttons.count, 0)
         XCTAssertEqual(layout.links.count, 0)
