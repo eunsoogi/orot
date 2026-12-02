@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fixture } from './fixtures/ios-test-runner.mjs';
 import {
   photoCatalogJourney,
@@ -114,5 +116,65 @@ test('fixture runner seeds its owned Photos library before the selected photo jo
     assert.equal(seeds[0].args[2], 'fixture-udid');
   } finally {
     rmSync(run.directory, { recursive: true, force: true });
+  }
+});
+
+test('only an explicitly preseeded owned Core Gallery rotation can skip addmedia', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orot-gallery-seed-receipt-'));
+  const receiptPath = join(directory, 'photo.json');
+  const receipt = {
+    method: 'simulator-window-drop',
+    simulatorUdid: 'fixture-udid',
+    assetSha256: 'aba3f3990d6fc675a148169865acd99f190426c0a790413d4d4d9490e820c8b7',
+  };
+  const verifyInvocation = (data, profile, selection, accepted, environment = {}) => {
+    writeFileSync(receiptPath, JSON.stringify(data));
+    const run = fixture(0, profile, 'all', selection, {
+      OROT_IOS_GALLERY_PHOTO_RECEIPT: receiptPath,
+      ...environment,
+    });
+    try {
+      assert.equal(run.calls.filter((call) => call.args[1] === 'addmedia').length, 0);
+      const execution = run.calls.find((call) => call.name === 'xcodebuild');
+      if (accepted) {
+        assert.equal(run.outcome.status, 0, run.outcome.stderr);
+        assert.ok(execution?.args.includes(`-only-testing:${photoCatalogRotationJourney}`));
+        assert.match(run.outcome.stderr, /gallery-operator-photo-receipt-accepted/);
+      } else {
+        assert.notEqual(run.outcome.status, 0);
+        assert.equal(execution, undefined);
+      }
+    } finally {
+      rmSync(run.directory, { recursive: true, force: true });
+    }
+  };
+  try {
+    verifyInvocation(receipt, 'core', [photoCatalogRotationJourney], true);
+    verifyInvocation(receipt, 'core', [photoCatalogRotationJourney], false, { CI: 'true' });
+    verifyInvocation(receipt, 'core', [photoCatalogRotationJourney], false, {
+      GITHUB_ACTIONS: 'true',
+    });
+    verifyInvocation(
+      { ...receipt, simulatorUdid: 'another-device' },
+      'core',
+      [photoCatalogRotationJourney],
+      false,
+    );
+    verifyInvocation(
+      { ...receipt, assetSha256: 'different' },
+      'core',
+      [photoCatalogRotationJourney],
+      false,
+    );
+    verifyInvocation(
+      { ...receipt, method: 'automatic-fallback' },
+      'core',
+      [photoCatalogRotationJourney],
+      false,
+    );
+    verifyInvocation(receipt, 'core', [photoCatalogJourney], false);
+    verifyInvocation(receipt, 'fixtures', [photoDocumentJourney], false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
