@@ -19,19 +19,22 @@ function record(
   const source = healthObservation(id, 'workout_duration', time);
   return {
     ...source,
+    workout: sourceIdentifier === 'source-b'
+      ? { activityType: 13, activityName: 'cycling' }
+      : { activityType: 37, activityName: 'running' },
     value: { kind: 'quantity', amount, unit },
     provenance: {
       ...source.provenance,
       source: {
         system: 'healthkit',
         sourceIdentifier,
-        sourceName: 'Synthetic label',
+        sourceName: 'Synthetic ' + (sourceIdentifier ?? 'unknown'),
       },
     },
   };
 }
 
-test('source-bound day sums keep missing slots, duplicate records, true zero and other units distinct', () => {
+test('pooled day sums keep missing slots and true zeros, ignoring repeats and wrong units', () => {
   const a = record('a', '2026-10-01T23:30:00Z', 12);
   const b = record('b', '2026-10-02T00:45:00Z', 17);
   const multi = workoutDurationPreviewSeries(
@@ -43,7 +46,6 @@ test('source-bound day sums keep missing slots, duplicate records, true zero and
       record('other-source', '2026-10-02T01:00:00Z', 40, 'source-b'),
       record('different-unit', '2026-10-02T01:00:00Z', 300, 'source-a', 's'),
     ],
-    'min',
     'Asia/Seoul',
     true,
   );
@@ -53,21 +55,24 @@ test('source-bound day sums keep missing slots, duplicate records, true zero and
     ),
   ).toEqual([
     [
-      ['2026-10-02', 29, true],
+      ['2026-10-02', 69, true],
       ['2026-10-03', null, undefined],
       ['2026-10-04', 0, undefined],
     ],
-    [
-      ['2026-10-02', 40, true],
-      ['2026-10-03', null, undefined],
-      ['2026-10-04', null, undefined],
-    ],
   ]);
+  expect(multi[0]?.points[0]?.source).toMatch(
+    /Synthetic source-a.*Synthetic source-b/u,
+  );
 });
 
 test('Records mounts a daily bar plot from all visible workout sessions, not a thinned sample', async () => {
   const daily = Array.from({ length: 20 }, (_, i) =>
-    record('synthetic-' + i, '2026-10-11T00:00:00Z', i + 1),
+    record(
+      'synthetic-' + i,
+      '2026-10-11T00:00:00Z',
+      i + 1,
+      i % 2 ? 'source-b' : 'source-a',
+    ),
   );
   await render(
     <HealthRecordsCategoryCharts

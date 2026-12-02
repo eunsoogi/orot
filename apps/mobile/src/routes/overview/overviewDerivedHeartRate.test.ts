@@ -28,14 +28,15 @@ function imported(
       startDate: at,
       endDate: at,
       sourceIdentifier,
-      sourceName: 'Synthetic watch',
+      sourceName:
+        sourceIdentifier === 'synthetic.watch' ? 'Synthetic watch' : 'Synthetic phone',
     }),
   );
   if (mapped.status !== 'mapped') throw new Error('Fixture invalid');
   return toCommonObservationRecord(mapped.observation, at);
 }
 
-test('grouped heart selection keeps exact source and type; no heart choice reads no derived metrics', async () => {
+test('grouped heart chart includes admitted sources but preserves category and opt-in', async () => {
   const fixture = openSqliteTestDatabase(':memory:');
   try {
     const { database } = fixture;
@@ -94,16 +95,16 @@ test('grouped heart selection keeps exact source and type; no heart choice reads
     expect(chart.metrics.restingHeartRate).toMatchObject({
       metric: 'restingHeartRate',
       unit: 'count/min',
-      latest: { value: 58 },
-      source: 'Synthetic watch',
+      latest: { value: 206 / 3 },
+      source: 'Synthetic phone, Synthetic watch',
       comparison: null,
     });
     expect(
-      chart.metrics.restingHeartRate?.days.find(day => day.value === 58)?.range,
+      chart.metrics.restingHeartRate?.days.find(day => day.value === 206 / 3)?.range,
     ).toEqual({
       minimum: 56,
-      maximum: 60,
-      samples: 2,
+      maximum: 90,
+      samples: 3,
     });
     expect(chart.metrics.walkingHeartRate?.latest.value).toBe(102);
     expect(
@@ -116,7 +117,7 @@ test('grouped heart selection keeps exact source and type; no heart choice reads
       signal,
     );
     expect(deleted.metrics.walkingHeartRate).toBeUndefined();
-    expect(deleted.metrics.restingHeartRate?.latest.value).toBe(58);
+    expect(deleted.metrics.restingHeartRate?.latest.value).toBeCloseTo(206 / 3);
   } finally {
     fixture.close();
   }

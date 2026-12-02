@@ -5,31 +5,32 @@ import {
   dayFormatter,
   shiftDate,
 } from '../healthEvidence/healthContext/calendarDate';
+import { t } from '../i18n';
+import {
+  isWorkoutDurationAmount,
+  pooledWorkoutDurationSeries,
+  workoutDurationConcept,
+  workoutDurationUnit,
+} from './workoutDurationAggregation';
 import { provenanceLabel } from './healthRecordsDetailPresentation';
 
-type Bucket = { value: number; source: string };
-type SourceSeries = { label: string; buckets: Map<string, Bucket> };
-
-/** Aggregate only comparable workout durations from the same identified source. */
+/** One daily series across imports, retaining source labels on the measured buckets. */
 export function workoutDurationPreviewSeries(
   records: readonly HealthObservation[],
-  unit: string,
   timeZone: string,
   clipped: boolean,
 ): ChartSeries[] {
   const formatter = dayFormatter(timeZone);
-  const series = new Map<string, SourceSeries>();
+  const buckets = new Map<string, { value: number; sources: Set<string> }>();
   const sessions = new Set<string>();
-  const days = new Set<string>();
   for (const observation of records) {
-    const { value, provenance } = observation;
+    const { value } = observation;
     const time = Date.parse(observation.effectiveAt);
     if (
-      observation.concept !== 'workout_duration' ||
+      observation.concept !== workoutDurationConcept ||
       value.kind !== 'quantity' ||
-      value.unit !== unit ||
-      !Number.isFinite(value.amount) ||
-      value.amount < 0 ||
+      value.unit !== workoutDurationUnit ||
+      !isWorkoutDurationAmount(value.amount) ||
       !Number.isFinite(time) ||
       sessions.has(observation.id)
     )
@@ -37,22 +38,14 @@ export function workoutDurationPreviewSeries(
     const date = dateKey(formatter, time);
     if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) continue;
     sessions.add(observation.id);
-    const source = provenance.source;
-    const identity = JSON.stringify(
-      source?.sourceIdentifier
-        ? ['source', provenance.origin, source.system, source.sourceIdentifier]
-        : ['unknown', observation.id],
-    );
-    const label = provenanceLabel(observation);
-    const group = series.get(identity) ?? { label, buckets: new Map() };
-    const previous = group.buckets.get(date)?.value ?? 0;
-    const total = previous + value.amount;
+    const bucket = buckets.get(date) ?? { value: 0, sources: new Set<string>() };
+    const total = bucket.value + value.amount;
     if (!Number.isFinite(total)) continue;
-    group.buckets.set(date, { value: total, source: label });
-    series.set(identity, group);
-    days.add(date);
+    bucket.value = total;
+    bucket.sources.add(provenanceLabel(observation));
+    buckets.set(date, bucket);
   }
-  const dates = [...days].sort();
+  const dates = [...buckets.keys()].sort();
   if (!dates.length) return [];
   const first = dates[0]!;
   const last = dates[dates.length - 1]!;
@@ -62,21 +55,22 @@ export function workoutDurationPreviewSeries(
     extent <= 31
       ? Array.from({ length: extent + 1 }, (_, i) => shiftDate(first, i))
       : dates;
-  return [...series.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([, group], index) => ({
-      id: 'workout-duration-' + String(index),
-      label: group.label,
-      unit,
-      style: index === 0 ? 'primary' : 'secondary',
+  const label = t('healthRecords.category.workouts');
+  return [
+    {
+      id: pooledWorkoutDurationSeries,
+      label,
+      unit: workoutDurationUnit,
+      style: 'primary',
       points: axis.map(x => {
-        const bucket = group.buckets.get(x);
+        const bucket = buckets.get(x);
         return {
           x,
           value: bucket?.value ?? null,
-          source: bucket?.source ?? group.label,
+          source: bucket ? [...bucket.sources].sort().join(', ') : label,
           ...(bucket && clipped && x === first ? { partial: true } : {}),
         };
       }),
-    }));
+    },
+  ];
 }

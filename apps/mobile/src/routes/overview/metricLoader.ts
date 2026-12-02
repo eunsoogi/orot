@@ -1,3 +1,5 @@
+import { overviewMetricSourceNames } from './overviewMetricSourceNames';
+import { workoutDurationSqlAmount } from '../../healthkit/workoutDurationAggregation';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import { overviewMetricWindow } from './overviewMetricWindow';
 import { readOverviewSleepEpisode } from './readOverviewSleepEpisode';
@@ -48,11 +50,13 @@ export async function projectOverviewMetricSnapshot(
   now: Date,
   selection: readonly OverviewMetric[] = [],
   chartReport?: Awaited<ReturnType<typeof readOverviewChartHealthContext>>,
+  presentation?: 'overview-display',
 ) {
   const window = overviewMetricWindow(now);
   const results: Partial<Record<OverviewMetric, OverviewMetricProjection>> = {};
   const report =
-    chartReport ?? (await readOverviewChartHealthContext(tx, window));
+    chartReport ??
+    (await readOverviewChartHealthContext(tx, window, presentation));
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -67,9 +71,7 @@ export async function projectOverviewMetricSnapshot(
     json_extract(r.payload_json, '$.provenance.source.sourceName') AS name,
     json_extract(r.payload_json, '$.provenance.source.sourceIdentifier') AS identifier`;
   const current = currentEvidenceCondition('health_observation');
-  // Quantity timestamps come from the aggregate. Deduplicate only the fields
-  // used for source labels and compatibility so dense samples need no ranking.
-  // Sleep still needs the latest original timestamp for each source.
+  // Only sleep needs source timestamp ranking; quantity labels use distinct metadata.
   const names = await tx.execute(
     `SELECT * FROM (
     WITH quantity_sources AS (
@@ -78,7 +80,14 @@ export async function projectOverviewMetricSnapshot(
         AND json_extract(r.payload_json, '$.concept') IN ('heart_rate', 'body_mass', 'weight', 'step_count', 'workout_duration')
         AND ${at} >= ? AND ${at} < ?
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
+        AND (json_extract(r.payload_json, '$.concept') <> 'heart_rate'
+          OR json_extract(r.payload_json, '$.observationKind') = 'measurement')
         AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
+        AND (
+          lower(json_extract(r.payload_json, '$.concept')) <> 'workout_duration' OR
+          (json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
+            AND ${workoutDurationSqlAmount("json_extract(r.payload_json, '$.value.amount')")})
+        )
     ), sleep_candidates AS (
       SELECT ${sourceFields}, r.effective_at AS measured_at, ${at} AS at_key
       FROM health_observations r WHERE ${current}
@@ -148,6 +157,8 @@ export async function projectOverviewMetricSnapshot(
           tx,
           report,
           metric,
+          undefined,
+          presentation,
         );
         if (derived) results[metric] = derived;
       }
@@ -167,7 +178,19 @@ export async function projectOverviewMetricSnapshot(
       steps: 'count',
       workouts: 'min',
     }[metric];
-    const series = selectOverviewQuantitySeries(report, metric, concept, unit);
+    const series = selectOverviewQuantitySeries(
+      report,
+      metric,
+      concept,
+      unit,
+      presentation,
+    );
+    const combinedOrdinary = series?.source === 'ordinary-heart-rate-display';
+    const contributingSensors = series?.contributors ?? [series?.source];
+    const includesSensor = (sensor: unknown) =>
+      metric === 'workouts' ||
+      (typeof sensor === 'string' &&
+        (combinedOrdinary || contributingSensors.includes(sensor)));
     const matching = names.rows.filter(row =>
       metric === 'sleep'
         ? row.concept === 'sleep' ||
@@ -175,19 +198,9 @@ export async function projectOverviewMetricSnapshot(
         : (row.concept === concept ||
             (metric === 'bodyMass' && row.concept === 'weight')) &&
           row.unit === unit &&
-          row.sensor === series?.source,
+          includesSensor(row.sensor),
     );
-    const sourceNames = [
-      ...new Set(
-        matching
-          .map(row => row.name)
-          .filter(
-            (name): name is string => typeof name === 'string' && !!name.trim(),
-          ),
-      ),
-    ].sort();
-    if (matching.some(row => typeof row.name !== 'string' || !row.name.trim()))
-      sourceNames.push(t('overview.sourceUnknown'));
+    const sourceNames = overviewMetricSourceNames(matching);
     const sleepTime =
       matching
         .map(row => row.measured_at)
@@ -199,6 +212,7 @@ export async function projectOverviewMetricSnapshot(
       metric,
       sourceNames.join(', ') || t('overview.sourceUnknown'),
       sleepTime,
+      presentation,
     );
     const incompatibleQuantity =
       metric !== 'sleep' &&
@@ -210,13 +224,18 @@ export async function projectOverviewMetricSnapshot(
           row =>
             (row.concept === concept ||
               (metric === 'bodyMass' && row.concept === 'weight')) &&
-            row.sensor === series?.source &&
-            row.unit !== unit,
+            !combinedOrdinary && includesSensor(row.sensor) && row.unit !== unit,
         ));
     if (result) {
       const sleepEpisode =
         metric === 'sleep' && sleepTime && selection.includes('sleep')
-          ? await readOverviewSleepEpisode(tx, sleepTime, window)
+          ? await readOverviewSleepEpisode(
+              tx,
+              sleepTime,
+              window,
+              undefined,
+              presentation,
+            )
           : undefined;
       const projection = sleepEpisode ? { ...result, sleepEpisode } : result;
       results[metric] =

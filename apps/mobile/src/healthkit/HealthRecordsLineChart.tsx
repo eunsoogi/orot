@@ -20,6 +20,11 @@ import {
 } from './healthRecordsLibraryModel';
 import { buildHealthChartSeries } from './healthRecordsChartModel';
 import { heartRateInstantBuckets } from './heartRateInstantBuckets';
+import {
+  isWorkoutDurationAmount,
+  workoutDurationConcept,
+  workoutDurationUnit,
+} from './workoutDurationAggregation';
 import { workoutDurationPreviewSeries } from './workoutDurationPreviewSeries';
 import { workoutRecordsChartKind } from '../ui/charts/workoutRecordsChart';
 
@@ -57,7 +62,12 @@ export function HealthRecordsLineChart({
       buildHealthChartSeries(
         category,
         workoutBars
-          ? observations.filter(record => record.concept === 'workout_duration')
+          ? observations.filter(record =>
+              record.concept === workoutDurationConcept &&
+              record.value.kind === 'quantity' &&
+              record.value.unit === workoutDurationUnit &&
+              isWorkoutDurationAmount(record.value.amount),
+            )
           : observations,
       ),
     [category, observations, workoutBars],
@@ -93,16 +103,7 @@ export function HealthRecordsLineChart({
       return {
         metric: 'workouts',
         coverage,
-        series: series.flatMap(item =>
-          item.points[0]?.unit
-            ? workoutDurationPreviewSeries(
-                observations,
-                item.points[0].unit,
-                zone,
-                hasMore,
-              )
-            : [],
-        ),
+        series: workoutDurationPreviewSeries(observations, zone, hasMore),
       };
     }
     return {
@@ -122,13 +123,14 @@ export function HealthRecordsLineChart({
         return [...pointsByUnit].flatMap(
           ([unit, unitPoints]): ChartSeries[] => {
             if (previewRange || derived) {
-              // Choose daily points before dispatch; the line never merges sources or invents observations.
+              // Each already classified category has one range; source labels stay on its measured points.
               return heartRatePreviewSeries(
                 unit,
                 unitPoints,
                 records,
                 hasMore,
                 preview,
+                true,
               );
             }
             const measurements = unitPoints.map(point => ({

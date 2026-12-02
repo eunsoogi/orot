@@ -123,6 +123,58 @@ export function selectLatestSleepEpisode(
   return latest;
 }
 
+/** Fill only a positively observed, unambiguous gap inside the chosen night.
+ * The established latest complete source keeps precedence for every interval it
+ * measured. A different sensor cannot overwrite it or extend the night.
+ */
+export function fillLatestSleepEpisodeGaps(
+  episode: OverviewSleepEpisode,
+  primary: string,
+  input: readonly SourcedSleepInterval[],
+): OverviewSleepEpisode {
+  if (!episode.intervals.length) return episode;
+  const candidates = input.flatMap(({ source, stage, start, end }) =>
+    source &&
+    source !== primary &&
+    Number.isFinite(start) &&
+    Number.isFinite(end) &&
+    start >= episode.from &&
+    end <= episode.to &&
+    end > start
+      ? [{ stage, start, end }]
+      : [],
+  );
+  const overlaps = (a: SleepInterval, b: SleepInterval) =>
+    a.start < b.end && a.end > b.start;
+  const eligible = candidates.filter(
+    point =>
+      !episode.intervals.some(existing => overlaps(point, existing)) &&
+      !candidates.some(
+        other => point.stage !== other.stage && overlaps(point, other),
+      ),
+  );
+  if (!eligible.length) return episode;
+  const fill = order.flatMap(stage =>
+    union(eligible.filter(item => item.stage === stage)).map(point => ({
+      ...point,
+      stage,
+    })),
+  );
+  return {
+    ...episode,
+    asleepMinutes:
+      episode.asleepMinutes +
+      union(fill.filter(interval => interval.stage !== 'awake')).reduce(
+        (total, item) => total + item.end - item.start,
+        0,
+      ) /
+        60_000,
+    intervals: [...episode.intervals, ...fill].sort(
+      (a, b) => a.start - b.start || a.end - b.end,
+    ),
+  };
+}
+
 export function projectLatestSleepEpisode(
   input: readonly SourcedSleepInterval[],
 ) {

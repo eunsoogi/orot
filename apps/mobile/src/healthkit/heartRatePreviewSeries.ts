@@ -22,18 +22,25 @@ function sourceIdentity(record: HealthObservation | undefined, id: string) {
   ]);
 }
 
-/** A preview can trim plotted points, but never joins samples from distinct sensors. */
+/** A classified Records chart can render one daily range per unit.
+ * Source labels remain on points; overlapping sample containers never lend
+ * their underlying repeat count to a cross-source mean.
+ */
 export function heartRatePreviewSeries(
   unit: string,
   input: readonly Measurement[],
   records: ReadonlyMap<string, HealthObservation>,
   partial: boolean,
   limitPreviewDays = true,
+  combineSensors = false,
 ): ChartSeries[] {
   const grouped = new Map<string, { label: string; measurements: Point[] }>();
+  const seen = new Set<string>();
   for (const item of input) {
+    if (combineSensors && seen.has(item.id)) continue;
+    seen.add(item.id);
     const record = records.get(item.id);
-    const id = sourceIdentity(record, item.id);
+    const id = combineSensors ? 'combined' : sourceIdentity(record, item.id);
     const source = record
       ? provenanceLabel(record)
       : t('healthRecords.sourceUnavailable');
@@ -52,7 +59,11 @@ export function heartRatePreviewSeries(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, group], index): ChartSeries => ({
       id: `heart-rate-${encodeURIComponent(unit)}-${index}`,
-      label: group.label,
+      label: combineSensors
+        ? [...new Set(group.measurements.map(point => point.source))]
+            .sort()
+            .join(' · ')
+        : group.label,
       unit,
       style: 'primary',
       points: heartRateDayBuckets(

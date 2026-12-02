@@ -5,6 +5,7 @@ import {
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import {
+  fillLatestSleepEpisodeGaps,
   overviewSleepStage,
   selectLatestSleepEpisode,
 } from './overviewSleepEpisode';
@@ -19,6 +20,7 @@ export async function readOverviewSleepEpisode(
   latestAsleepStart: string,
   window: { fromInclusive: string; toExclusive: string },
   observeMembers?: (ids: readonly string[]) => void,
+  presentation?: 'overview-display',
 ) {
   const newest = Date.parse(latestAsleepStart);
   const through = Date.parse(window.toExclusive);
@@ -88,5 +90,7 @@ export async function readOverviewSleepEpisode(
         .map(sample => sample.id)
         .sort(),
     );
-  return episode;
+  return presentation === 'overview-display' && !observeMembers
+    ? fillLatestSleepEpisodeGaps(episode, source, samples)
+    : episode;
 }
