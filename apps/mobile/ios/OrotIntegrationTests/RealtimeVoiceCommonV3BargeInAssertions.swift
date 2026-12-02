@@ -93,7 +93,15 @@ import XCTest
             await fulfillment(of: [settled], timeout: 1)
             XCTAssertEqual(task.frames, ["session.start", "session.input_audio.mute", "session.input_audio.unmute",
                                          "function-next", "response.create"])
-            try call.stop(id)
+            try call.pause(id)
+            XCTAssertTrue(call.ownsManagedV3(owner))
+            var observedPausedClose = false
+            try call.stop(id, graceful: true, observedClose: { caption in
+                observedPausedClose = true
+                XCTAssertNil(caption)
+            })
+            XCTAssertTrue(observedPausedClose)
+            XCTAssertEqual(task.frames.last, "session.input_audio.mute")
             XCTAssertFalse(call.ownsManagedV3(owner))
             XCTAssertFalse(pins.claim(id, next, output))
         }
