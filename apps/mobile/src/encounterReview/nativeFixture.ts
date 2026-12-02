@@ -3,11 +3,11 @@ import {
   seedSyntheticEncounter,
   syntheticEncounterModel,
 } from '../agent/encounter/syntheticFixture';
+import { createEncounterReviewService } from './service';
 import {
-  createEncounterReviewService,
+  EncounterReviewController,
   type EncounterReviewService,
-} from './service';
-import { EncounterReviewController } from './controller';
+} from './controller';
 import { createNativeReviewDiagnostics } from './nativeDiagnostics';
 
 /** Canonical native phases exercise the production service/controller with SQLCipher and real graph checkpoints.
