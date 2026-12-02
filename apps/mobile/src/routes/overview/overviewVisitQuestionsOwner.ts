@@ -9,6 +9,7 @@ import type { ConversationSessions } from '../../ragConversation/conversationSes
 
 export interface OverviewVisitQuestionsOwner {
   readonly active: boolean;
+  readonly actionsCurrent?: () => boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly appointment?: Appointment | null;
   readonly store: ConversationSessions;

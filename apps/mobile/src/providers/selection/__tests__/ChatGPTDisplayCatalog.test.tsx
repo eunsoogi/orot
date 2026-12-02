@@ -14,6 +14,7 @@ import {
 import ProviderSelectionFlow from '../ProviderSelectionFlow';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import { createAppleSelectionOption } from '../options';
+import { createCredentialMutationOwner } from '../../../agent/execution/credentialMutation';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -84,6 +85,7 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
       };
     });
   let epoch = 'synthetic-epoch';
+  jest.mocked(chatGPTCredentialMutation.capture).mockReturnValue(() => true);
   jest.mocked(readChatGPTConsentCredential).mockImplementation(async () => {
     const exact = epoch;
     return {
@@ -159,4 +161,64 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
   await reopened.rerender(setup(1));
   await waitFor(() => expect(listAccounts).toHaveBeenCalledTimes(3));
   expect(screen.queryByText(modelName)).toBeNull();
+});
+
+test('blocks catalog discovery during credential mutation and allows a stable legacy account', async () => {
+  const mutation = createCredentialMutationOwner();
+  jest
+    .mocked(chatGPTCredentialMutation.capture)
+    .mockImplementation(mutation.capture);
+  jest
+    .mocked(chatGPTCredentialMutation.subscribe)
+    .mockImplementation(mutation.subscribe);
+  // An older linked account can lack a persisted consent epoch even when no change is pending.
+  jest.mocked(readChatGPTConsentCredential).mockResolvedValue(null);
+  jest.mocked(setGenericPassword).mockClear();
+  const account = {
+    issuedClientID: 'legacy-fixture',
+    requiresSignIn: false,
+    hasDirectPlanAccess: true,
+  };
+  const listModels = jest
+    .fn()
+    .mockResolvedValue(
+      providerSuccess([
+        { slug: 'legacy-model', displayName: 'Synthetic legacy model' },
+      ]),
+    );
+  const finishMutation = mutation.begin();
+  try {
+    await render(
+      <ProviderSelectionFlow
+        presentation="settings-provider"
+        chatGPTServices={{
+          listAccounts: async () => [account],
+          listModels,
+          signIn: jest.fn(),
+          signOut: jest.fn(),
+          cancelSignIn: jest.fn(),
+        }}
+        selectionStore={{
+          load: async () => null,
+          save: jest.fn(),
+          clear: jest.fn(),
+        }}
+        onBack={jest.fn()}
+        loadAppleOption={async () => createAppleSelectionOption('available')}
+      />,
+    );
+    const refresh = () => screen.getByTestId('settings-provider-load-models');
+    await waitFor(() => expect(refresh()).toBeEnabled());
+    await fireEvent.press(refresh());
+    expect(listModels).not.toHaveBeenCalled();
+    expect(screen.queryByText('Synthetic legacy model')).toBeNull();
+
+    await act(() => finishMutation());
+    await fireEvent.press(refresh());
+    expect(await screen.findByText('Synthetic legacy model')).toBeVisible();
+    expect(listModels).toHaveBeenCalledTimes(1);
+    expect(setGenericPassword).not.toHaveBeenCalled();
+  } finally {
+    finishMutation();
+  }
 });

@@ -64,4 +64,15 @@ function MedicalDocumentImportProbeEntry() {
   return state === 'ready' ? <App /> : null;
 }
 
-AppRegistry.registerComponent(appName, () => MedicalDocumentImportProbeEntry);
+const manager = NativeModules.SettingsManager;
+const settings = manager?.settings ?? manager?.getConstants?.().settings;
+if (settings?.OROT_TEST_OVERVIEW_HISTORY_HYDRATION !== undefined)
+  AppRegistry.registerComponent(
+    appName,
+    () =>
+      (
+        require('./overviewHistoryHydrationFixture') as typeof import('./overviewHistoryHydrationFixture')
+      ).OverviewHistoryHydrationProbeEntry,
+  );
+else
+  AppRegistry.registerComponent(appName, () => MedicalDocumentImportProbeEntry);

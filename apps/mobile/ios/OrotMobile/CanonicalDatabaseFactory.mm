@@ -9,7 +9,7 @@
 #include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotCanonicalLocalOpen.hpp"
 #include <sqlite3.h>
 #include <string.h>
-#include "CanonicalStartupSchema.h"
+#include "CanonicalStartupOffer.h"
 
 using namespace facebook;
 
@@ -17,57 +17,7 @@ namespace {
 // Main actor lifecycle writes this word. A lock or scene loss permanently
 // invalidates the receipt held by an in-flight credential or open operation.
 std::atomic<uint64_t> protectionEpoch{0};
-
-// Key bytes stay native and are cleared even if runtime retirement drops the
-// queued invoker callback before the database has opened.
-struct StartupCredential {
-    explicit StartupCredential(std::string key) : bytes(std::move(key)) {}
-    ~StartupCredential() { clear(); }
-
-    void clear() {
-        if (!bytes.empty())
-            memset_s(bytes.data(), bytes.size(), 0, bytes.size());
-        bytes.clear();
-    }
-
-    std::string bytes;
-};
-
-struct StartupBinding {
-    orot::startup::Marker marker;
-    orot::startup::KeyFingerprint key;
-
-    bool isCurrent() const {
-        if (!orot::startup::sameMarker(marker, orot::startup::readMarker()))
-            return false;
-        StartupCredential currentKey(orot::startup::readKey().value_or(std::string{}));
-        return !currentKey.bytes.empty() && orot::startup::fingerprint(currentKey.bytes) == key;
-    }
-};
-
-struct PendingFiles {
-    std::string path;
-    orot::startup::FileIdentity identity;
-};
-
-struct Pending {
-    opsqlite::PendingCanonicalLocalTransfer transfer;
-    opsqlite::ProtectionCheck protectedNow;
-    StartupBinding binding;
-    std::optional<PendingFiles> files;
-
-    bool verify(sqlite3 *database) const {
-        if (!protectedNow() || !binding.isCurrent() || !orot::verifyCommittedSetup(database))
-            return false;
-        if (!files)
-            return true;
-        // Check newly created SQLite sidecars too before transitioning the exact marker.
-        return orot::startup::regularFile(files->path) == files->identity &&
-               orot::startup::protectPendingFiles(files->path) == files->identity &&
-               protectedNow() && binding.isCurrent() &&
-               orot::startup::updatePendingMarker(binding.marker);
-    }
-};
+std::mutex protectionPublicationMutex;
 
 struct CanonicalStartupAttempt {};
 
@@ -108,19 +58,22 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
     result.setProperty(runtime, "raw", jsi::Value(runtime, pending->transfer.facade));
     result.setProperty(runtime, "isCurrent",
                        noArgumentMethod(runtime, "isCurrent", [pending](jsi::Runtime &) {
-                           return jsi::Value(pending->protectedNow());
+                           return jsi::Value(pending->current());
                        }));
-    result.setProperty(
-        runtime, "publish",
-        noArgumentMethod(runtime, "publish", [pending, holder](jsi::Runtime &rt) {
-            auto verified = pending->transfer.publication->finishVerifiedOnExecutor(
-                rt, pending->transfer.facade,
-                [pending](sqlite3 *database) { return pending->verify(database); });
-            if (!verified)
-                return jsi::Value(false);
-            return jsi::Value(holder->publishCanonicalOwner(
-                std::make_shared<const opsqlite::CanonicalLocalOwnership>(std::move(*verified))));
-        }));
+    result.setProperty(runtime, "publish",
+                       noArgumentMethod(runtime, "publish", [pending, holder](jsi::Runtime &rt) {
+                           const auto liveProtection = [] { return protectionEpoch.load(); };
+                           if (!pending->binding.marker)
+                               return jsi::Value(pending->completeMarkerless(
+                                   holder, protectionPublicationMutex, liveProtection));
+                           auto verified = pending->transfer.publication->finishVerifiedOnExecutor(
+                               rt, pending->transfer.facade,
+                               [pending](sqlite3 *database) { return pending->verify(database); });
+                           if (!verified)
+                               return jsi::Value(false);
+                           return jsi::Value(pending->publishProtected(
+                               holder, *verified, protectionPublicationMutex, liveProtection));
+                       }));
     result.setProperty(
         runtime, "releaseAfterClose",
         noArgumentMethod(runtime, "releaseAfterClose", [pending, retire](jsi::Runtime &rt) {
@@ -135,6 +88,7 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
 } // namespace
 
 void OrotSetCanonicalStartupProtected(BOOL available) {
+    std::lock_guard lock(protectionPublicationMutex);
     const auto epoch = protectionEpoch.load();
     if (static_cast<bool>(epoch & 1) != static_cast<bool>(available))
         protectionEpoch.store(epoch + 1);
@@ -164,27 +118,28 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                     if (firstInstall &&
                         (!marker || marker->state != orot::startup::MarkerState::pending))
                         throw std::runtime_error("Canonical first-run marker unavailable");
-                    auto key = marker ? orot::startup::readKey() : std::nullopt;
+                    auto key = orot::startup::readKey();
                     if (!key) {
-                        if (firstInstall)
-                            throw std::runtime_error("Canonical first-run key unavailable");
+                        if (firstInstall || owner->required)
+                            throw std::runtime_error("Canonical database key unavailable");
                         return jsi::Value::null();
                     }
                     // A retired or rejected native attempt must never switch to the
                     // generic opener on the next call, even if protection is now lost.
+                    const bool previouslyRequired = owner->required;
                     owner->required = true;
                     auto attempt = std::make_shared<const CanonicalStartupAttempt>();
                     owner->attempt = attempt;
                     const RetireCanonicalAttempt retire{owner, attempt, holder};
-                    const StartupBinding binding{*marker, orot::startup::fingerprint(*key)};
+                    const StartupBinding binding{marker, orot::startup::fingerprint(*key)};
                     auto credential = std::make_shared<StartupCredential>(std::move(*key));
                     auto protection = [epoch] { return protectionEpoch.load() == epoch; };
                     auto promise = rt.global().getPropertyAsFunction(rt, "Promise");
                     auto start = jsi::Function::createFromHostFunction(
                         rt, jsi::PropNameID::forAscii(rt, "open"), 2,
-                        [holder, credential, protection, retire, binding,
-                         firstInstall](jsi::Runtime &current, const jsi::Value &,
-                                       const jsi::Value *args, size_t count) -> jsi::Value {
+                        [holder, credential, protection, retire, binding, firstInstall,
+                         previouslyRequired](jsi::Runtime &current, const jsi::Value &,
+                                             const jsi::Value *args, size_t count) -> jsi::Value {
                             if (count != 2)
                                 throw std::runtime_error(
                                     "Canonical database continuation unavailable");
@@ -194,7 +149,9 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                                 args[1].getObject(current).getFunction(current));
                             if (!holder->requestCanonicalTransfer([credential, protection, resolve,
                                                                    reject, retire, binding,
-                                                                   firstInstall](auto &opening) {
+                                                                   firstInstall,
+                                                                   previouslyRequired](
+                                                                      auto &opening) {
                                     auto &rt = opening.runtime();
                                     try {
                                         std::optional<PendingFiles> files;
@@ -202,8 +159,27 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                                             if (!protection() || !binding.isCurrent())
                                                 throw std::runtime_error(
                                                     "Canonical startup owner retired");
-                                            if (binding.marker.state ==
-                                                orot::startup::MarkerState::pending) {
+                                            if (!binding.marker) {
+                                                auto path =
+                                                    orot::startup::databasePath(opening.folder());
+                                                const auto identity =
+                                                    orot::startup::markerlessFileIdentity(path);
+                                                if (!identity || orot::startup::hasSidecars(path)) {
+                                                    // This branch proved no native handle was
+                                                    // opened.
+                                                    retire();
+                                                    if (!previouslyRequired)
+                                                        retire.owner->required = false;
+                                                    if (previouslyRequired)
+                                                        throw std::runtime_error(
+                                                            "Canonical file unavailable");
+                                                    resolve->call(rt, jsi::Value::null());
+                                                    return;
+                                                }
+                                                files.emplace(
+                                                    PendingFiles{std::move(path), *identity});
+                                            } else if (binding.marker->state ==
+                                                       orot::startup::MarkerState::pending) {
                                                 auto path =
                                                     orot::startup::databasePath(opening.folder());
                                                 if (firstInstall)
@@ -226,6 +202,23 @@ __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFa
                                         auto pending = std::make_shared<Pending>(
                                             Pending{std::move(transfer), protection, binding,
                                                     std::move(files)});
+                                        if (!binding.marker) {
+                                            try {
+                                                if (!pending->checkExisting(rt))
+                                                    throw std::runtime_error(
+                                                        "Existing database authentication failed");
+                                            } catch (...) {
+                                                pending->transfer.facade
+                                                    .getPropertyAsFunction(rt,
+                                                                           "_closeOwnedPhysical")
+                                                    .call(rt);
+                                                if (pending->transfer.publication
+                                                        ->physicalCloseConfirmedOnExecutor(
+                                                            rt, pending->transfer.facade))
+                                                    retire();
+                                                throw;
+                                            }
+                                        }
                                         resolve->call(rt, offer(rt, pending, retire));
                                         orot::startup::traceStartup(
                                             orot::startup::StartupEvent::offerResolved);
