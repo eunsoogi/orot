@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,6 +12,17 @@ import type { fixture as liveProtectedFixture } from './liveResponsesProtectedFi
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { initialPreferences } from '../../voiceSettings/liveVoicePreferences';
 import { useOpenAiVoicePairSave } from '../../voiceSettings/useOpenAiVoicePairSave';
+import { createVoiceSettingsStore } from '../../voiceSettings/createVoiceSettingsStore';
+import {
+  apiCredentialMutation,
+  beginVoiceSettingsMutation,
+} from '../../voiceSettings/voiceConsentIdentity';
+import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
+import type { LiveCommonRegistration } from '../nativeLiveCommonConversation';
+import {
+  emitFakeLiveCommonBatch,
+  type fakeLiveCommonNative,
+} from './fakeLiveCommonNative';
 
 /** Publish synthetic Settings receipts through the same disclosure used by the app. */
 const pair = {
@@ -84,7 +96,7 @@ type ReadEvidence = Awaited<ReturnType<typeof liveProtectedFixture>>['read'];
 
 /** Keep the selected call and saved grant current while the device witness
  * changes model between the protected local read and the outbound reproof. */
-export function replaceIntegratedVoiceModelAfterRead(
+function replaceIntegratedVoiceModelAfterRead(
   settings: Settings,
   readEvidence: ReadEvidence,
   marker: string,
@@ -109,5 +121,86 @@ export function replaceIntegratedVoiceModelAfterRead(
     expect(await settings.store.read('voice-responses', 'model')).toEqual(
       grant,
     );
+  };
+}
+
+/** Change only the chosen authority input after the protected read. Account
+ * replacement uses the production credential writer with a synthetic Keychain. */
+export function prepareIntegratedReadReplacement(
+  mode: string,
+  input: {
+    settings: Settings;
+    read: ReadEvidence;
+    marker: string;
+    grant: SettingsGrant;
+    native: ReturnType<typeof fakeLiveCommonNative>;
+    callId: string;
+    registration: LiveCommonRegistration;
+  },
+) {
+  const { settings, read, marker, grant, native, callId, registration } = input;
+  if (mode === 'model-replaced-after-read') {
+    const verify = replaceIntegratedVoiceModelAfterRead(
+      settings,
+      read,
+      marker,
+      grant,
+    );
+    return async () => {
+      await waitFor(() =>
+        expect(getGenericPassword).toHaveBeenCalledWith(
+          expect.objectContaining({ service: marker }),
+        ),
+      );
+      expect(read).toHaveBeenCalled();
+      await verify();
+    };
+  }
+  if (mode !== 'account-replaced-after-read') return undefined;
+
+  const originalMarker = settings.keychain.get(marker)?.password;
+  const readEvidence = read.getMockImplementation();
+  if (!originalMarker || !readEvidence)
+    throw new Error('Expected the admitted tool scope');
+  const service = 'synthetic-live-account';
+  const originalEpoch = registration.credentialEpoch;
+  const credentials = createVoiceSettingsStore({
+    service,
+    beginSettingsMutation: beginVoiceSettingsMutation,
+    beginCredentialMutation: () => apiCredentialMutation.begin(),
+  });
+  settings.keychain.set(service, {
+    username: 'voice-settings',
+    password: JSON.stringify({
+      mode: 'openai-api',
+      model: liveVoiceModelId,
+      apiKey: 'synthetic',
+      credentialEpoch: originalEpoch,
+    }),
+  });
+  jest
+    .mocked(voiceSettingsStore.liveCredentials)
+    .mockImplementation(credentials.liveCredentials);
+  let replacementEpoch: string | undefined;
+  read.mockImplementationOnce(async (...args) => {
+    const result = await readEvidence(...args);
+    await credentials.setAccountKey('synthetic-replacement');
+    replacementEpoch = (await credentials.liveCredentials()).credentialEpoch;
+    return result;
+  });
+  return async () => {
+    await waitFor(() => expect(replacementEpoch).toBeDefined());
+    expect(replacementEpoch).not.toBe(originalEpoch);
+    expect(settings.keychain.get(marker)?.password).toBe(originalMarker);
+    expect(await settings.store.read('voice-responses', 'model')).toEqual(
+      grant,
+    );
+    const reads = read.mock.calls.length;
+    await act(() =>
+      emitFakeLiveCommonBatch(callId, registration, 'old-grant-retry'),
+    );
+    expect(read).toHaveBeenCalledTimes(reads);
+    expect(native.openLiveCall).toHaveBeenCalledTimes(1);
+    expect(native.closeLiveCall).not.toHaveBeenCalled();
   };
 }

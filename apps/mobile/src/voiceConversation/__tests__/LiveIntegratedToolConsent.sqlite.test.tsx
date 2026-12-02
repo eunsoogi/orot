@@ -12,7 +12,7 @@ import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentit
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { createLiveConversationToolsSettingsFixture } from '../../voiceSettings/testSupport/liveConversationToolsSettingsFixture';
 import {
-  replaceIntegratedVoiceModelAfterRead,
+  prepareIntegratedReadReplacement,
   saveIntegratedVoicePair,
 } from '../testSupport/saveIntegratedVoicePair';
 import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
@@ -86,6 +86,7 @@ test.each([
   'stale',
   'revoked',
   'model-replaced-after-read',
+  'account-replaced-after-read',
 ] as const)(
   'stock Live route enforces integrated tool consent without inline review: %s',
   async mode => {
@@ -182,15 +183,15 @@ test.each([
           jest.mocked(getGenericPassword).mockClear();
         }
         if (mode === 'revoked') await settings.responses.revoke();
-        const verifyChangedModel =
-          mode === 'model-replaced-after-read'
-            ? replaceIntegratedVoiceModelAfterRead(
-                settings,
-                data.read,
-                marker,
-                tools,
-              )
-            : undefined;
+        const verifyReadReplacement = prepareIntegratedReadReplacement(mode, {
+          settings,
+          read: data.read,
+          marker,
+          grant: tools,
+          native,
+          callId,
+          registration,
+        });
         await act(async () =>
           emitFakeLiveReadyBatch(callId, registration, mode),
         );
@@ -204,15 +205,15 @@ test.each([
           expect(assertFakeLiveCommonResult(native).challenge).toBe(mode);
           expect(data.read).toHaveBeenCalled();
         } else {
-          if (mode === 'stale' || mode === 'model-replaced-after-read') {
-            // Outbound reproof takes place after the protected local evidence
-            // read. A stale or different marker prevents the native result claim.
+          if (verifyReadReplacement) {
+            await verifyReadReplacement();
+          } else if (mode === 'stale') {
+            // The outbound check must read the cleared marker after local evidence.
             await waitFor(() =>
               expect(getGenericPassword).toHaveBeenCalledWith(
                 expect.objectContaining({ service: marker }),
               ),
             );
-            await verifyChangedModel?.();
             expect(data.read).toHaveBeenCalled();
           } else {
             expect(mockOpenData).not.toHaveBeenCalled();
