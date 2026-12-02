@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { iosAcceptanceDiagnosticTests } from '../ios-acceptance-diagnostic-inventory.mjs';
+import {
+  duoAcceptanceDiagnosticTests,
+  iosAcceptanceDiagnosticTests,
+} from '../ios-acceptance-diagnostic-inventory.mjs';
+import { iosTestInventory } from '../ios-test-inventory.mjs';
+import { resolveIosTestProfileSelection } from '../ios-test-profile-selection.mjs';
 import { environmentForRunner } from '../ios-test-reminder-diagnostic.mjs';
 
 test('trigger comparison is opt-in, records each outcome and cleans each owned request', () => {
@@ -37,7 +42,7 @@ test('trigger comparison is opt-in, records each outcome and cleans each owned r
   assert.doesNotMatch(section, /DailyReminderNotifications\(defaults:|XCTAssertTrue\(.*pending/u);
 });
 
-test('the runner admits the opt-in only for the single Core comparison', () => {
+test('the runner rejects an invalid comparison opt-in or selection', () => {
   const selector =
     'OrotIntegrationTests/DailyReminderSystemCenterTests/testNotificationTriggerClassRegistrationComparison';
   const flag = { TEST_RUNNER_OROT_NOTIFICATION_TRIGGER_CLASS_COMPARISON: 'YES' };
@@ -47,7 +52,7 @@ test('the runner admits the opt-in only for the single Core comparison', () => {
     'YES',
   );
   for (const [profile, selected, input] of [
-    ['duo', [selector], flag],
+    ['fixtures', [selector], flag],
     ['core', [selector, 'other'], flag],
     ['core', ['other'], flag],
     ['core', [selector], { TEST_RUNNER_OROT_NOTIFICATION_TRIGGER_CLASS_COMPARISON: 'NO' }],
@@ -55,8 +60,42 @@ test('the runner admits the opt-in only for the single Core comparison', () => {
   ])
     assert.throws(
       () => environmentForRunner(profile, selected, 'invocation', input),
-      /exact single Core selector/,
+      /exact single Core or Duo selector/,
     );
+});
+
+test('Duo notification qualification admits each existing diagnostic only with its exact opt-in', () => {
+  for (const [selector, flag] of [
+    [
+      'OrotUITests/DailyReminderDeliveryUITests/testPrepareNotificationPermissionWithoutScheduling',
+      'TEST_RUNNER_OROT_NOTIFICATION_PERMISSION_PREPARATION',
+    ],
+    [
+      'OrotIntegrationTests/DailyReminderSystemCenterTests/testNotificationTriggerClassRegistrationComparison',
+      'TEST_RUNNER_OROT_NOTIFICATION_TRIGGER_CLASS_COMPARISON',
+    ],
+  ]) {
+    assert.ok(duoAcceptanceDiagnosticTests.includes(selector));
+    assert.ok(iosAcceptanceDiagnosticTests.includes(selector));
+    assert.ok(!iosTestInventory('duo').includes(selector));
+    for (const profile of ['core', 'duo']) {
+      const admission = resolveIosTestProfileSelection(profile, [selector]);
+      assert.equal(admission.hostPreparation, false);
+      assert.equal(admission.isFixtureProfile, false);
+      assert.equal(
+        environmentForRunner(profile, [selector], 'invocation', { [flag]: 'YES' })[flag],
+        'YES',
+      );
+    }
+    assert.throws(
+      () => environmentForRunner('duo', [selector], 'invocation', {}),
+      /exact single Core or Duo selector/,
+    );
+    assert.throws(
+      () => resolveIosTestProfileSelection('duo', [selector, 'other']),
+      /explicit single journey/,
+    );
+  }
 });
 
 test('permission preparation is isolated and never schedules an OS request', () => {
@@ -71,7 +110,7 @@ test('permission preparation is isolated and never schedules an OS request', () 
   );
   assert.throws(
     () => environmentForRunner('core', [selector, 'other'], 'invocation', flag),
-    /exact single Core selector/,
+    /exact single Core or Duo selector/,
   );
   assert.throws(
     () =>
@@ -79,7 +118,7 @@ test('permission preparation is isolated and never schedules an OS request', () 
         ...flag,
         TEST_RUNNER_OROT_NOTIFICATION_TRIGGER_CLASS_COMPARISON: 'YES',
       }),
-    /exact single Core selector/,
+    /exact single Core or Duo selector/,
   );
   const entry = readFileSync('apps/mobile/e2e/notificationPermissionPreparationEntry.tsx', 'utf8');
   assert.match(entry, /AppointmentReminderModule\.requestAuthorization\(\)/u);
