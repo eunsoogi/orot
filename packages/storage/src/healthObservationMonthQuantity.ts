@@ -168,11 +168,11 @@ export async function readHealthObservationMonthQuantity(
        AND ${payload('value.kind')} = 'quantity'
        AND typeof(${amount}) IN ('integer', 'real') AND typeof(${unitSql}) = 'text'`;
   const preserveStepSources = category === 'steps';
-  const source = preserveStepSources
+  const sourceExpression = preserveStepSources
     ? healthObservationChartSourceExpression
     : healthObservationChartDisplaySourceExpression;
   const projection = `bucket_at, ${conceptSql} AS concept, ${unitSql} AS unit,
-    ${source} AS source`;
+    ${sourceExpression} AS source`;
   const measured = `SELECT ${projection}, id, ${amount} AS amount, (${sortTime}) AS at_key ${observations}`;
   const fields = `bucket_at, concept, unit${preserveStepSources ? ', source' : ''}`;
   const summary =
