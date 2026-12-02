@@ -22,6 +22,20 @@ test('cold usability reuses the official single fixture and forwards its opt-in'
   );
 });
 
+test('cold usability cannot replace the normal journey in a broader fixture run', () => {
+  const routine = iosTestInventory('fixtures');
+  const optIn = { [flag]: 'YES' };
+  assert.equal(environmentForRunner('fixtures', routine, 'normal', {})[flag], undefined);
+  assert.throws(
+    () => environmentForRunner('fixtures', routine, 'timing', optIn),
+    /cold restore usability requires its exact single fixtures selector/i,
+  );
+  assert.throws(
+    () => environmentForRunner('core', [selector], 'timing', optIn),
+    /cold restore usability requires its exact single fixtures selector/i,
+  );
+});
+
 test('the opt-in ends after observing the same restored page without a follow-up send', () => {
   const suite = readFileSync(
     'apps/mobile/ios/OrotUITests/ConversationContinuousEntryUITests.swift',
