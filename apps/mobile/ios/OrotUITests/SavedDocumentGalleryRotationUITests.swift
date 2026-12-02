@@ -116,7 +116,8 @@ private enum GalleryPhotoPixels {
             for row in (y - 5) ... (y + 5) {
                 for column in 16 ..< (side - 16) {
                     let light = pixels[row * side + column]
-                    if light < 96 {
+                    // Native thumbnail resampling softens ink. The four bands and quiet gaps must still match.
+                    if light < 136 {
                         ink += 1
                     }
                     if light > 165 {
