@@ -43,4 +43,5 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/HealthScrollIndicatorUITests/testExpandedDarkHealthDataMovingIndicator',
   // Explicitly observe long-content bounds beside the native rail; keep default suites unchanged.
   'OrotUITests/RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable',
+  'OrotUITests/RecordingBackgroundRecoveryUITests/testCancelAndSaveReopenExactRecordingAfterWindowReflow',
 ];

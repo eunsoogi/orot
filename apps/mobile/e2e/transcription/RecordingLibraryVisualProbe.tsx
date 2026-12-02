@@ -4,6 +4,7 @@ import RecordingScreen from '../../src/recording/RecordingScreen';
 import { createTranscriptEvidenceProbeService } from './transcriptEvidenceProbeSupport';
 import { prepareRecordingDeletionWorkload } from './recordingDeletionWorkload';
 import {
+  nativeRecordingBridge,
   playSyntheticTranscriptionRange,
   readSyntheticRecordingDuration,
   removeSyntheticTranscriptionRecording,
@@ -18,7 +19,7 @@ import {
   useRecordingDeletionScenario,
 } from './recordingDeletionScenarioSupport';
 import {
-  observedPlaybackService,
+  observedSyntheticPlaybackService,
   type PlaybackObservation,
 } from './playbackObservation';
 
@@ -103,12 +104,10 @@ export function RecordingLibraryVisualProbe() {
     useRecordingDeletionProbe(deletionTimingEnabled);
   const playbackService = useMemo(
     () =>
-      observedPlaybackService(
-        {
-          ...recordingService,
-          playRange: playSyntheticTranscriptionRange,
-          readDuration: readSyntheticRecordingDuration,
-        },
+      observedSyntheticPlaybackService(
+        nativeRecordingBridge,
+        playSyntheticTranscriptionRange,
+        readSyntheticRecordingDuration,
         setPlaybackObservation,
       ),
     [],

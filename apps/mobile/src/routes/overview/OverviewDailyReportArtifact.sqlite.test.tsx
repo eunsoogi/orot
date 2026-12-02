@@ -92,7 +92,8 @@ test('protected Home reads an existing report, creates only through the shared o
       directDailyReportRequest: true,
     });
     expect((await f.reportStorage.lookup(identity)).status).toBe('saved');
-    expect(screen.getByText(/저장된 버전 1/)).toBeVisible();
+    expect(screen.getByText('1/1')).toBeVisible();
+    expect(screen.queryByText(/선택한 보고서|기록 확인 기준 시각/)).toBeNull();
     await view.rerender(
       <Mounted active={false} store={f.store} services={f.services} />,
     );
@@ -236,7 +237,7 @@ test.each([
         <Mounted active store={f.store} services={f.services} />,
       );
       await screen.findByTestId('overview-artifact-daily-report-body');
-      expect(screen.getByText(/저장된 버전 1/)).toBeVisible();
+      expect(screen.getByText('1/1')).toBeVisible();
     }
     expect(f.services.sendRagMessage).not.toHaveBeenCalled();
     expect(calendar.listeners.size).toBe(0);

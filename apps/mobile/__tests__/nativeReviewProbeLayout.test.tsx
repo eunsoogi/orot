@@ -2,6 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { NativeReviewProbe } from '../src/encounterReview/NativeReviewProbe';
 
+const mockPut = jest.fn(async () => undefined);
+const mockStart = jest.fn();
+
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: require('react-native').View,
   SafeAreaView: require('react-native').View,
@@ -35,19 +38,24 @@ jest.mock('../src/routes/RecordingReviewRoute', () => {
 jest.mock('../src/storage/secureDatabase', () => ({
   openLocalStorage: async () => ({
     get: async () => ({ sourceKind: 'audio_recording' }),
+    put: mockPut,
     sourceRecords: { delete: async () => undefined },
     list: async () => [],
   }),
 }));
 jest.mock('../src/agent/encounter/syntheticFixture', () => ({
   syntheticEncounterModel: () => ({
-    model: { provider: { id: 'synthetic' } },
+    model: {
+      provider: { id: 'synthetic' },
+      consent: { authorize: async () => 'renewal_required' },
+    },
     calls: [],
   }),
 }));
 jest.mock('../src/encounterReview/service', () => ({
   createEncounterReviewService: () => ({
     diagnostics: {},
+    start: mockStart,
     restore: async () => ({ status: 'unavailable' }),
   }),
 }));
@@ -55,6 +63,47 @@ jest.mock('../src/encounterReview/nativeDiagnostics', () => ({
   createNativeReviewDiagnostics: () => ({}),
   readNativeReviewReport: async () => ({ modelCalls: 0, records: [] }),
 }));
+
+test.each([
+  [
+    { status: 'pending', pending: { candidates: [{ id: 'candidate' }] } },
+    'ready',
+  ],
+  [{ status: 'pending', pending: { candidates: [] } }, 'failed'],
+])(
+  'mounts the reflow route only with a selectable saved review (%s)',
+  async (result, readiness) => {
+    const fixture = 'test-persistence-00000000-0000-0000-0000-000000000000';
+    NativeModules.SettingsManager = {
+      settings: {
+        OROT_REVIEW_FIXTURE: fixture,
+        OROT_REVIEW_MODE: 'seed',
+        OROT_TEST_REVIEW_REFLOW: 'YES',
+      },
+    };
+    mockPut.mockClear();
+    mockStart.mockClear().mockResolvedValueOnce(result);
+    const view = await render(<NativeReviewProbe />);
+    expect(await screen.findByText(readiness)).toBeTruthy();
+    expect(mockPut).toHaveBeenCalledWith(
+      'source_record',
+      expect.objectContaining({ title: '합성 저장 녹음 제목' }),
+    );
+    expect(mockStart).toHaveBeenCalledWith(
+      fixture + ':ui-review',
+      expect.objectContaining({ authorize: expect.any(Function) }),
+      expect.any(AbortSignal),
+    );
+    expect(mockPut.mock.invocationCallOrder[0]).toBeLessThan(
+      mockStart.mock.invocationCallOrder[0],
+    );
+    await fireEvent.press(screen.getByTestId('encounter-probe-close'));
+    expect(Boolean(screen.queryByTestId('review-route'))).toBe(
+      readiness === 'ready',
+    );
+    await view.unmount();
+  },
+);
 
 // Geometry remains a native oracle; this contract guards diagnostic isolation and recovery.
 test('diagnostics update in a modal while the full-window route stays mounted', async () => {

@@ -10,11 +10,16 @@ export function confirmTypedHeartRate(
   recipient: TypedHeartRateRecipient,
   signal: AbortSignal,
 ): Promise<boolean> {
-  if (signal.aborted || scope.category === 'workout_heart_rate')
+  if (
+    signal.aborted ||
+    (scope.category === 'workout_heart_rate' &&
+      scope.view !== 'overview_heart_rate')
+  )
     return Promise.resolve(false);
   const label = {
     ordinary_average: 'healthContextCopy.ordinaryHeartRate',
     resting_heart_rate: 'healthContextCopy.restingHeartRate',
+    workout_heart_rate: 'healthRecords.workoutHeartRate.associatedSource',
     walking_heart_rate_average: 'healthContextCopy.walkingHeartRate',
   } as const;
   const body =

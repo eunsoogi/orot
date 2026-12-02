@@ -8,6 +8,7 @@ import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOve
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
 import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
+import { readSelectedOverviewHeartRate } from '../routes/overview/selectedOverviewHeartRate';
 import { AppState, Platform } from 'react-native';
 import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
@@ -171,7 +172,21 @@ export function createSecureOverviewReader(
       signal,
       publish,
     );
+  const readHeartRate = (
+    now: Date,
+    signal: AbortSignal,
+    publish: (
+      value: Awaited<ReturnType<typeof readSelectedOverviewHeartRate>>,
+    ) => void,
+    category?: Parameters<typeof readSelectedOverviewHeartRate>[3],
+  ) =>
+    run(
+      tx => readSelectedOverviewHeartRate(tx, now, signal, category),
+      signal,
+      publish,
+    );
   return Object.assign(readOverview, {
+    readHeartRate,
     readSleepEpisode,
     readWorkoutDuration,
     readBodyMass,

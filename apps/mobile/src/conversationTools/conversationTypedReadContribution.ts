@@ -52,6 +52,9 @@ export function conversationTypedReadContribution(input: {
   if (!model) return;
   const dispatch = createTypedHeartRateDispatch();
   const tool = createConversationHeartRateTool({
+    readOverviewHeartRate: data.readOverviewHeartRateSource,
+    readOverviewComparison: data.readOverviewStepChangeSource,
+    readOverviewWorkoutHeartRate: data.readOverviewWorkoutHeartRateSource,
     read: data.readHealthContext,
     acquireSourceEpoch: data.acquireHeartRateSourceEpoch,
     protectedDataAvailable,

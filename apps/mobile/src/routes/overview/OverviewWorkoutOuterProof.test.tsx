@@ -80,6 +80,10 @@ test.each([
         <OverviewMetrics />
       </NavigationRouteScrollView>,
     );
+    let restoreFrame: number | undefined;
+    let restoreCancelled = false;
+    const requestFrame = jest.spyOn(globalThis, 'requestAnimationFrame');
+    const cancelFrame = jest.spyOn(globalThis, 'cancelAnimationFrame');
     try {
       await entered;
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
@@ -110,10 +114,17 @@ test.each([
           app.move('background');
           lane.transition('background');
         });
+        // Hold the foreground scroll restoration until after unmount. A real
+        // animation frame may fire late enough to outlive the test environment.
+        requestFrame.mockImplementationOnce(() => {
+          restoreFrame = -1;
+          return restoreFrame;
+        });
         await act(async () => {
           app.move('active');
           lane.transition('active');
         });
+        expect(restoreFrame).toBeDefined();
         expect(screen.queryByText('120 BPM')).toBeNull();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(readIsolatedOverview).toHaveBeenCalledTimes(1);
@@ -121,9 +132,15 @@ test.each([
     } finally {
       release(false);
       await view.unmount();
+      restoreCancelled = cancelFrame.mock.calls.some(
+        ([id]) => id === restoreFrame,
+      );
+      requestFrame.mockRestore();
+      cancelFrame.mockRestore();
       app.restore();
       AppState.currentState = phase;
       await lane.close();
     }
+    if (initialRefusal) expect(restoreCancelled).toBe(true);
   },
 );
