@@ -138,6 +138,8 @@ test.each(['tab round trip', 'app return'] as const)(
       await f.save();
       view = await render(<Mounted selectedTab />);
       const original = await screen.findByText(f.question.questionText);
+      const shellId = 'overview-artifact-visit-questions';
+      const shell = screen.getByTestId(shellId);
       expect(reads).toHaveBeenCalledTimes(1);
       expect(
         screen.getByTestId('synthetic-startup-visit-receipt'),
@@ -159,6 +161,15 @@ test.each(['tab round trip', 'app return'] as const)(
           for (const notify of [...app]) notify('background');
           for (const notify of [...native]) notify({ kind: 'phase' });
         });
+        expect(
+          screen.queryByText(f.question.questionText, {
+            includeHiddenElements: true,
+          }),
+        ).toBeNull();
+        expect(
+          screen.getByTestId(shellId, { includeHiddenElements: true }),
+        ).toBe(shell);
+        expect(reads).toHaveBeenCalledTimes(1);
         await act(async () => {
           AppState.currentState = 'active';
           for (const notify of [...app]) notify('active');
@@ -167,7 +178,10 @@ test.each(['tab round trip', 'app return'] as const)(
       }
       await screen.findByText(f.question.questionText);
       expect(reads).toHaveBeenCalledTimes(1);
-      expect(screen.getByText(f.question.questionText) === original).toBe(true);
+      expect(screen.getByTestId(shellId)).toBe(shell);
+      const returned = screen.getByText(f.question.questionText);
+      if (transition === 'app return') expect(returned).not.toBe(original);
+      else expect(returned).toBe(original);
       expect(
         screen.getByTestId('synthetic-startup-visit-receipt'),
       ).toHaveTextContent('ready');

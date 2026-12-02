@@ -47,10 +47,12 @@ test('one exact selected overnight episode reproduces the mounted headline witho
         },
       });
     };
-    const day = (hour: number) => new Date(2035, 0, 21, hour);
-    await put('stage-core', 'private-watch', 'asleepCore', day(-2), day(3));
-    await put('stage-rem', 'private-watch', 'asleepREM', day(4), day(6));
-    await put('stage-awake', 'private-watch', 'awake', day(3), day(4));
+    const day = (hour: number) =>
+      new Date(new Date(2035, 0, 21).getTime() + hour * 3_600_000);
+    await put('stage-core', 'private-watch', 'asleepCore', day(-2), day(2));
+    await put('admitted-gap', 'private-ring', 'asleepDeep', day(2), day(3));
+    await put('stage-rem', 'private-watch', 'asleepREM', day(3.5), day(5.5));
+    await put('stage-awake', 'private-watch', 'awake', day(3), day(3.5));
     await put('wrong-device', 'private-other', 'asleepDeep', day(2), day(5));
     await put(
       'earlier-episode',
@@ -66,18 +68,35 @@ test('one exact selected overnight episode reproduces the mounted headline witho
       });
       return result;
     };
+    // A fresh install already displays Sleep using the same authoritative default.
+    const projected = await readSelectedOverviewProjection(database, now);
+    expect(projected.selection).toContain('sleep');
+    const tile = projected.chart.metrics.sleep;
+    if (!tile) throw new Error('Expected the default Sleep widget.');
+    await render(<OverviewMetricCard metric={tile} width={320} />);
+    expect(
+      screen.getByTestId('overview-metric-summary-sleep').props
+        .accessibilityLabel,
+    ).toContain('7시간 0분');
+    const defaultEpisode = await read();
+    expect(defaultEpisode).toMatchObject({
+      selectionWitness: null,
+      fact: { displayedDate: '2035-01-21', asleepMinutes: 420 },
+    });
+
     await saveOverviewMetricSelection(repository, ['steps', 'bodyMass']);
     expect(await read()).toBeUndefined();
     await saveOverviewMetricSelection(repository, ['sleep', 'steps']);
     const value = await read();
     expect(value?.fact).toEqual({
       metric: 'sleep',
-      statistic: 'selected_sensor_latest_observed_episode',
+      statistic: 'overview_latest_observed_episode',
       displayedDate: '2035-01-21',
       asleepMinutes: 420,
       stagesShown: true,
     });
     expect(value?.dependencies.map(dep => dep.record.id)).toEqual([
+      'admitted-gap',
       'stage-awake',
       'stage-core',
       'stage-rem',
@@ -85,14 +104,12 @@ test('one exact selected overnight episode reproduces the mounted headline witho
     expect(JSON.stringify(value?.fact)).not.toMatch(
       /private-|stage-core|T00:/u,
     );
-    const tile = (await readSelectedOverviewProjection(database, now)).chart
-      .metrics.sleep;
-    if (!tile) throw new Error('Expected the stock Sleep widget.');
-    await render(<OverviewMetricCard metric={tile} width={320} />);
-    expect(
-      screen.getByTestId('overview-metric-summary-sleep').props
-        .accessibilityLabel,
-    ).toContain('7시간 0분');
+    expect(value?.fact).toEqual(defaultEpisode?.fact);
+    await repository.delete('health_observation', 'admitted-gap');
+    expect((await read())?.fact).toMatchObject({
+      statistic: 'selected_sensor_latest_observed_episode',
+      asleepMinutes: 360,
+    });
     // A newer source-less record may feed the daily summary but cannot be used
     // as that exact latest episode or fall back to one from earlier.
     await put('no-exact-device', '', 'asleepCore', day(7), day(8));

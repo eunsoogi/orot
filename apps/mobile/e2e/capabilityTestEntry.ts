@@ -70,10 +70,16 @@ export function registerCapabilityTestEntry(
     case 'evidence-visual':
       require('./evidenceVisualProbeEntry');
       break;
+    case 'conversation-saved-a2ui':
+      require('./conversationSavedA2UIEntry');
+      break;
     case 'conversation-visual':
       require('./conversationVisualProbeEntry').registerConversationVisualProbe(
         false,
       );
+      break;
+    case 'conversation-saved-report-sheet':
+      require('./conversationSavedReportSheetEntry');
       break;
     case 'conversation-retention':
       require('./conversationRetentionProbeEntry');

@@ -20,6 +20,7 @@ export function createOverviewInterruptedWorkout(input: {
   current: () => boolean;
   publish: (receipt: OverviewHeartWorkoutSnapshot) => void;
   invalidate: () => void;
+  coverChart?: (covered: boolean) => void;
 }) {
   const { signal, current, selectionCurrent, publish, invalidate } = input;
   const initial = createOverviewHeartGeneration(signal, current, input.now);
@@ -52,32 +53,41 @@ export function createOverviewInterruptedWorkout(input: {
       interrupted = true;
       retire();
       initial.retire();
+      if (continuity.afterForeground) input.coverChart?.(true);
       return true;
     },
     resume() {
       const prove = continuity;
       if (!interrupted || settled || !prove) return false;
       const revision = ++phase;
+      retire();
+      const owner = (attempt = new AbortController());
       const live = () =>
+        !owner.signal.aborted &&
         !signal.aborted &&
         current() &&
         phase === revision &&
         AppState.currentState === 'active';
+      const reprove = () =>
+        prove.afterForeground?.(live, owner.signal) ?? prove();
       (async () => {
         if (!live()) return;
-        if (!sameWindow() || !selectionCurrent() || !(await prove())) {
+        if (!sameWindow() || !selectionCurrent() || !(await reprove())) {
           if (live()) invalidate();
           return;
         }
         if (!live()) return;
         if (!selectionCurrent() || !sameWindow()) return invalidate();
-        const owner = (attempt = new AbortController());
+        if (prove.afterForeground) input.coverChart?.(false);
         const replacement = createOverviewHeartGeneration(owner.signal, live);
         replacement.acceptOrdinary(true);
         const receipt = await replacement.settled;
         if (!live()) return;
         const valid =
-          sameWindow() && (await prove()) && sameWindow() && selectionCurrent();
+          sameWindow() &&
+          (await reprove()) &&
+          sameWindow() &&
+          selectionCurrent();
         if (!live()) return;
         if (!valid) {
           retire();

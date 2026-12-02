@@ -16,17 +16,52 @@ export interface HealthObservationQuantityBucket {
   readonly concept: string;
   readonly unit: string;
   readonly source: string;
+  readonly contributingSources?: readonly string[];
   readonly sampleCount: number;
   readonly min: number;
   readonly max: number;
   readonly mean: number;
   readonly sum: number;
+  readonly partial?: true;
 }
 
 export const maxHealthObservationMonthBuckets = 1024;
 const maxWindowMs = 32 * 24 * 60 * 60 * 1000;
 const sortTime = localQueryTimestampKeyExpression('effective_at');
 const payload = (path: string) => `json_extract(payload_json, '$.${path}')`;
+const combinedQuantitySource = 'combined-measured-quantity';
+const maxDisplayedSources = 8;
+const sourcePaths = Array.from({ length: maxDisplayedSources }, (_, i) => `'$[${i}]'`).join(', ');
+
+// Pooled charts only need bounded labels, never fallback record IDs or
+// HealthKit source identifiers. Raw pages retain the authenticated originals.
+export const healthObservationChartDisplaySourceExpression = `json_array(
+  NULL, substr(${payload('provenance.source.system')}, 1, 32), NULL,
+  substr(coalesce(nullif(trim(${payload('provenance.source.productType')}), ''),
+    nullif(trim(${payload('provenance.source.device.model')}), ''),
+    nullif(trim(${payload('provenance.source.sourceName')}), '')), 1, 80)
+)`;
+export const monthChartSourceProjection = (
+  combined: 'combined-measured-quantity' | 'combined-measured-sleep',
+) =>
+  `CASE WHEN COUNT(DISTINCT source) = 1 THEN MIN(source) ELSE '${combined}' END AS source,
+    json_extract(json_group_array(DISTINCT CAST(source AS TEXT) ORDER BY CAST(source AS TEXT)), ${sourcePaths})
+      AS contributing_sources`;
+
+export function parseMonthChartSources(value: unknown): readonly string[] | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw new Error('Invalid measured chart sources.');
+  const sources: unknown = JSON.parse(value);
+  if (
+    !Array.isArray(sources) ||
+    sources.length > maxDisplayedSources ||
+    !sources.every((source) => source === null || typeof source === 'string')
+  )
+    throw new Error('Invalid measured chart sources.');
+  const labels = sources.filter((source): source is string => typeof source === 'string');
+  return labels.length > 1 ? labels : undefined;
+}
+
 const sourceId = payload('provenance.source.sourceIdentifier');
 const knownSource = `${payload('provenance.source.system')} IS NOT NULL
   AND ${sourceId} IS NOT NULL`;
@@ -70,7 +105,7 @@ export function healthObservationMonthBoundaries(window: HealthObservationMonthW
 }
 
 /** One already-admitted Apple measurement can represent multiple exact samples.
- * Expand only complete same-source intervals whose neighbors do not overlap or
+ * Expand only complete intervals whose same-unit neighbors do not overlap or
  * touch. Otherwise keep the original reported scalar as one reading. */
 function sampledDerivedQuantitySql(measures: string) {
   const count = payload('heartRateSampleSummary.count');
@@ -86,10 +121,10 @@ function sampledDerivedQuantitySql(measures: string) {
   return `SELECT * FROM (WITH measures AS MATERIALIZED (${measures}),
     neighbors AS (
       SELECT *, max(COALESCE(interval_end, at_key)) OVER (
-        PARTITION BY bucket_at, concept, unit, source ORDER BY at_key, id
+        PARTITION BY bucket_at, concept, unit ORDER BY at_key, id
         ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
       ) AS preceding_end,
-      lead(at_key) OVER (PARTITION BY bucket_at, concept, unit, source ORDER BY at_key, id) AS following_start
+      lead(at_key) OVER (PARTITION BY bucket_at, concept, unit ORDER BY at_key, id) AS following_start
       FROM measures
     ), amounts AS (
       SELECT *, (${eligible}) AND (preceding_end IS NULL OR preceding_end < at_key)
@@ -102,11 +137,11 @@ function sampledDerivedQuantitySql(measures: string) {
         CASE WHEN count_safe THEN ${max} ELSE amount END AS high
       FROM amounts
     )
-    SELECT bucket_at, concept, unit, source, SUM(weight) AS sample_count,
+    SELECT bucket_at, concept, unit, ${monthChartSourceProjection(combinedQuantitySource)}, SUM(weight) AS sample_count,
       MIN(low) AS min, MAX(high) AS max, SUM(CAST(amount AS REAL) * weight) / SUM(weight) AS mean,
       SUM(CAST(amount AS REAL) * weight) AS total
-    FROM samples GROUP BY bucket_at, concept, unit, source
-    ORDER BY bucket_at, concept, unit, source LIMIT ?)`;
+    FROM samples GROUP BY bucket_at, concept, unit
+    ORDER BY bucket_at, concept, unit LIMIT ?)`;
 }
 
 /** SQLite sees every matching sample in the bounded month; JS gets at most
@@ -132,17 +167,41 @@ export async function readHealthObservationMonthQuantity(
      WHERE ${scope.where} AND (${sortTime}) >= lower_key AND (${sortTime}) < upper_key
        AND ${payload('value.kind')} = 'quantity'
        AND typeof(${amount}) IN ('integer', 'real') AND typeof(${unitSql}) = 'text'`;
+  const preserveStepSources = category === 'steps';
+  const sourceExpression = preserveStepSources
+    ? healthObservationChartSourceExpression
+    : healthObservationChartDisplaySourceExpression;
   const projection = `bucket_at, ${conceptSql} AS concept, ${unitSql} AS unit,
-    ${healthObservationChartSourceExpression} AS source`;
+    ${sourceExpression} AS source`;
+  const measured = `SELECT ${projection}, id, ${amount} AS amount, (${sortTime}) AS at_key ${observations}`;
+  const fields = `bucket_at, concept, unit${preserveStepSources ? ', source' : ''}`;
+  const summary =
+    category === 'body_mass'
+      ? // Never average a body-weight reading or combine incompatible units.
+        `SELECT bucket_at, concept, unit, source, 1 AS sample_count,
+         amount AS min, amount AS max, amount AS mean, amount AS total
+       FROM (SELECT *, row_number() OVER (
+         PARTITION BY bucket_at, concept, unit ORDER BY at_key DESC, source, id
+       ) AS rank FROM (${measured})) WHERE rank = 1
+       ORDER BY bucket_at, concept, unit LIMIT ?`
+      : `SELECT ${fields}${preserveStepSources ? '' : ', ' + monthChartSourceProjection(combinedQuantitySource)},
+         COUNT(*) AS sample_count, MIN(amount) AS min, MAX(amount) AS max,
+         AVG(amount) AS mean, SUM(CAST(amount AS REAL)) AS total
+       FROM (${measured}${
+         category === 'workouts'
+           ? `
+         AND ${unitSql} = 'min'
+         AND ${payload('observationKind')} NOT IN ('diagnosis', 'allergy', 'procedure')
+         AND ${amount} BETWEEN 0 AND ${Number.MAX_VALUE}
+         AND NOT EXISTS (SELECT 1 FROM transcript_artifact_staleness stale
+           WHERE stale.artifact_kind = 'health_observation' AND stale.artifact_id = health_observations.id)`
+           : ''
+       })
+       GROUP BY ${fields} ORDER BY ${fields} LIMIT ?`;
   const sql = isAppleDerivedHeartRateCategory(category)
     ? sampledDerivedQuantitySql(`SELECT ${projection}, id, payload_json, upper_key, (${sortTime}) AS at_key,
         ${localQueryTimestampKeyExpression(payload('endedAt'))} AS interval_end, ${amount} AS amount ${observations}`)
-    : `SELECT ${projection},
-         COUNT(*) AS sample_count, MIN(${amount}) AS min, MAX(${amount}) AS max,
-         AVG(${amount}) AS mean, SUM(CAST(${amount} AS REAL)) AS total
-       ${observations}
-       GROUP BY bucket_at, concept, unit, source
-       ORDER BY bucket_at, concept, unit, source LIMIT ?`;
+    : summary;
   const result = await executor.execute(sql, [
     ...bind,
     ...scope.parameters,
@@ -167,11 +226,13 @@ export async function readHealthObservationMonthQuantity(
       ![min, max, mean, total].every(Number.isFinite)
     )
       throw new Error('Invalid measured health chart bucket.');
+    const contributingSources = parseMonthChartSources(row.contributing_sources);
     return {
       effectiveAt: bucket_at,
       concept,
       unit,
       source,
+      ...(contributingSources ? { contributingSources } : {}),
       sampleCount: sample_count,
       min,
       max,
