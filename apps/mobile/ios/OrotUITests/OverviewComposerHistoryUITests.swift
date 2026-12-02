@@ -64,5 +64,160 @@ import XCTest
             XCTAssertFalse(history.exists)
             verifyDraft()
         }
+
+        @MainActor
+        func testOverviewReadOnlyHistoryKeepsAnEmptyViewportStable() throws {
+            try checkSmallHistory("empty")
+        }
+
+        @MainActor
+        func testOverviewReadOnlyHistoryKeepsAShortReplyVisible() throws {
+            try checkSmallHistory("short")
+        }
+
+        @MainActor
+        func testOverviewHistoryCancelsPendingProtectedReportReadOnBack() throws {
+            try withHydrationHistory("long") { app in
+                _ = try openHydrationHistory(app)
+                let release = app.buttons["history-fixture-release-report"]
+                XCTAssertTrue(release.waitForExistence(timeout: 10) && release.isHittable)
+                XCTAssertFalse(hydrationReport(app).exists)
+
+                try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+                let cancelled = UITestConditions.element(app, "history-fixture-read-cancelled")
+                XCTAssertTrue(cancelled.waitForExistence(timeout: 8), "Back must cancel the actual protected reader's signal")
+                XCTAssertTrue(UITestConditions.element(app, "overview-title").exists)
+                XCTAssertFalse(hydrationReport(app).exists)
+
+                _ = try openHydrationHistory(app)
+                XCTAssertTrue(release.waitForExistence(timeout: 10) && release.isHittable)
+                XCTAssertFalse(hydrationReport(app).exists)
+                release.tap()
+                XCTAssertTrue(hydrationReport(app).waitForExistence(timeout: 10), "Only the fresh reader may publish the protected report")
+            }
+        }
+
+        @MainActor
+        func testOverviewHistoryKeepsUserScrollThroughHydrationAndReopen() throws {
+            try withHydrationHistory("long") { app in
+                let scroll = try openHydrationHistory(app)
+                let release = app.buttons["history-fixture-release-report"]
+                XCTAssertTrue(release.waitForExistence(timeout: 10) && release.isHittable)
+                let tail = hydrationReply(app, "Synthetic history retained last reply")
+                XCTAssertTrue(tail.exists && scroll.frame.contains(tail.frame))
+                let viewport = scroll.frame
+                let initialY = tail.frame.minY
+
+                // A real, slow drag ends before the pending protected report can paint.
+                scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.28))
+                    .press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.67)), withVelocity: .slow, thenHoldForDuration: 0.4)
+                XCTAssertGreaterThan(tail.frame.minY, initialY + 2, "The drag must move the native viewport away from Latest")
+                let latest = app.buttons["conversation-jump-latest"]
+                XCTAssertTrue(latest.waitForExistence(timeout: 8))
+                let anchor = try XCTUnwrap((1 ... 8).reversed().map {
+                    hydrationReply(app, "Synthetic history archived reply \($0) for viewport placement.")
+                }.first { $0.exists && viewport.contains($0.frame) }, "Measure a fully visible saved reply before releasing hydration")
+                let anchorLabel = anchor.label
+                let relativeY = anchor.frame.minY - viewport.minY
+
+                release.tap()
+                let report = hydrationReport(app)
+                XCTAssertTrue(report.waitForExistence(timeout: 10))
+                XCTAssertGreaterThan(report.frame.height, 44, "The protected report must occupy native layout space")
+                XCTAssertEqual(scroll.frame, viewport)
+                XCTAssertEqual(anchor.frame.minY - scroll.frame.minY, relativeY, accuracy: 2)
+
+                try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+                XCTAssertFalse(UITestConditions.element(app, "conversation-read-only-transcript").exists)
+                let reopened = try openHydrationHistory(app)
+                let restored = hydrationReply(app, anchorLabel)
+                let positioned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    MainActor.assumeIsolated {
+                        restored.exists && reopened.frame.contains(restored.frame) &&
+                            abs(restored.frame.minY - reopened.frame.minY - relativeY) <= 2
+                    }
+                }, object: nil)
+                XCTAssertEqual(UITestConditions.wait(for: [positioned]), .completed, "Restore measured reading position without another gesture")
+                XCTAssertTrue(latest.waitForExistence(timeout: 8) && latest.isHittable)
+                latest.tap()
+                let followed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    MainActor.assumeIsolated { !latest.exists }
+                }, object: nil)
+                XCTAssertEqual(UITestConditions.wait(for: [followed]), .completed)
+            }
+        }
+
+        @MainActor
+        private func checkSmallHistory(_ variant: String) throws {
+            try withHydrationHistory(variant) { app in
+                let scroll = try openHydrationHistory(app)
+                let reply = hydrationReply(app, "Synthetic history retained last reply")
+                let latest = app.buttons["conversation-jump-latest"]
+                let viewport = scroll.frame
+                if variant == "short" {
+                    XCTAssertTrue(reply.waitForExistence(timeout: 10))
+                    XCTAssertTrue(viewport.contains(reply.frame))
+                } else {
+                    XCTAssertFalse(reply.exists)
+                }
+                XCTAssertFalse(latest.exists)
+                let replyFrame = variant == "short" ? reply.frame : nil
+                // The OS can briefly rubber-band; inspect the settled geometry.
+                scroll.swipeUp()
+                XCTAssertEqual(scroll.frame, viewport)
+                XCTAssertFalse(latest.exists)
+                if let replyFrame {
+                    XCTAssertEqual(reply.frame.minY, replyFrame.minY, accuracy: 2)
+                } else {
+                    XCTAssertFalse(UITestConditions.element(app, "rag-conversation-answer-body").exists)
+                    XCTAssertFalse(UITestConditions.element(app, "conversation-history-restoring").exists)
+                }
+            }
+        }
+
+        @MainActor
+        private func withHydrationHistory(_ variant: String, _ journey: (XCUIApplication) throws -> Void) throws {
+            continueAfterFailure = false
+            let orientation = XCUIDevice.shared.orientation
+            XCUIDevice.shared.orientation = .portrait
+            let app = XCUIApplication()
+            defer {
+                UITestConditions.terminateStandaloneApp(app)
+                XCUIDevice.shared.orientation = orientation
+            }
+            app.launchArguments = [
+                "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
+                "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
+                "-OROT_TEST_OVERVIEW_HISTORY_HYDRATION", variant,
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
+                "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
+            ]
+            app.launch()
+            try journey(app)
+        }
+
+        @MainActor
+        private func openHydrationHistory(_ app: XCUIApplication) throws -> XCUIElement {
+            XCTAssertTrue(UITestConditions.element(app, "overview-title").waitForExistence(timeout: 15), app.debugDescription)
+            let command = UITestConditions.element(app, "conversation-composer-history")
+            XCTAssertTrue(command.waitForExistence(timeout: 8) && command.isHittable)
+            command.tap()
+            XCTAssertTrue(UITestConditions.element(app, "conversation-read-only-transcript").waitForExistence(timeout: 10))
+            XCTAssertFalse(UITestConditions.element(app, "rag-conversation-input").isHittable)
+            XCTAssertFalse(UITestConditions.element(app, "rag-conversation-send").isHittable)
+            let viewport = UITestConditions.element(app, "rag-conversation-history")
+            XCTAssertTrue(viewport.exists && viewport.frame.height > 300)
+            return viewport
+        }
+
+        @MainActor
+        private func hydrationReply(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+
+        @MainActor
+        private func hydrationReport(_ app: XCUIApplication) -> XCUIElement {
+            hydrationReply(app, "Synthetic late report line")
+        }
     }
 #endif
