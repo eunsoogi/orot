@@ -67,8 +67,8 @@ export function useDeferredOverviewSteps(
     const timer = setTimeout(async () => {
       if (!current()) return;
       const confirm = request.confirm;
-      const reader = require('../../storage/secureDatabase').readIsolatedOverview
-        ?.readDisplaySteps;
+      const reader = require('../../storage/secureDatabase')
+        .readIsolatedOverview?.readDisplaySteps;
       if (!confirm || !reader) {
         setResult({ request, status: 'unavailable' });
         return;
@@ -98,7 +98,15 @@ export function useDeferredOverviewSteps(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [request, settled, selected, focused, active, foreground, currentRevision]);
+  }, [
+    request,
+    settled,
+    selected,
+    focused,
+    active,
+    foreground,
+    currentRevision,
+  ]);
   if (!request || !selected) return undefined;
   if (!settled || !result) return { status: 'pending' as const };
   return {

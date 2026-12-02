@@ -49,12 +49,10 @@ test('Steps wait for reveal and settled exact result does not reopen on ordinary
       <View request={request} focused={focused} revision={revision} />
     </AppRuntimeActivation.Provider>
   );
-  mockReadDisplaySteps.mockImplementation(
-    async (_plan, _signal, publish) => {
-      publish(projection, async () => true);
-      return 'published';
-    },
-  );
+  mockReadDisplaySteps.mockImplementation(async (_plan, _signal, publish) => {
+    publish(projection, async () => true);
+    return 'published';
+  });
   try {
     const view = render(node(false));
     expect(view.getByText('pending')).toBeTruthy();

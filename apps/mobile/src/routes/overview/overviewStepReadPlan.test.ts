@@ -45,34 +45,43 @@ test('an absent or detached late continuity cannot erase or upgrade the admitted
 test.each([
   { ...window, fromInclusive: '2026-10-02T00:00:00Z' },
   { ...window, timeZone: 'Asia/Seoul' },
-])('a held step read cannot replace the earlier civil window: %p', async next => {
-  let now = window;
-  let started!: () => void;
-  const began = new Promise<void>(resolve => { started = resolve; });
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  const publish = jest.fn();
-  const result = settleDeferredStepDisplay({
-    signal: new AbortController().signal,
-    current: () => overviewStepReadWindowCurrent(plan, () => now),
-    initial: async () => true,
-    read: async () => {
-      started();
-      await gate;
-      return { kind: 'ready', steps: original, confirm: async () => true };
-    },
-    publish,
-  });
-  await began;
-  now = next;
-  release();
-  await expect(result).resolves.toBe('retired');
-  expect(publish).not.toHaveBeenCalled();
-});
+])(
+  'a held step read cannot replace the earlier civil window: %p',
+  async next => {
+    let now = window;
+    let started!: () => void;
+    const began = new Promise<void>(resolve => {
+      started = resolve;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const publish = jest.fn();
+    const result = settleDeferredStepDisplay({
+      signal: new AbortController().signal,
+      current: () => overviewStepReadWindowCurrent(plan, () => now),
+      initial: async () => true,
+      read: async () => {
+        started();
+        await gate;
+        return { kind: 'ready', steps: original, confirm: async () => true };
+      },
+      publish,
+    });
+    await began;
+    now = next;
+    release();
+    await expect(result).resolves.toBe('retired');
+    expect(publish).not.toHaveBeenCalled();
+  },
+);
 
 test('same-day clock movement does not invalidate the exact chart period', () => {
-  expect(overviewStepReadWindowCurrent(
-    plan,
-    () => ({ ...window, toExclusive: '2026-10-15T12:02:00Z' }),
-  )).toBe(true);
+  expect(
+    overviewStepReadWindowCurrent(plan, () => ({
+      ...window,
+      toExclusive: '2026-10-15T12:02:00Z',
+    })),
+  ).toBe(true);
 });

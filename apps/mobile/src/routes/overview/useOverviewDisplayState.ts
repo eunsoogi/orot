@@ -95,7 +95,9 @@ export function useOverviewDisplayState(
       }
       setPartialStep(Boolean(source));
       setMetrics(
-        source ? { ...snapshot.chart.metrics, steps: source } : snapshot.chart.metrics,
+        source
+          ? { ...snapshot.chart.metrics, steps: source }
+          : snapshot.chart.metrics,
       );
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;

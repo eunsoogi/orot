@@ -40,8 +40,12 @@ export async function settleDeferredStepDisplay<T>({
   if (attempt.kind !== 'ready') return 'unavailable';
   // New secure read proof cannot replace the start owner. Check both again,
   // then call the publisher in the same JS turn as the selection/lifetime check.
-  if (!(await verified(attempt.confirm)) ||
-      !(await verified(initial)) || !live()) return 'retired';
+  if (
+    !(await verified(attempt.confirm)) ||
+    !(await verified(initial)) ||
+    !live()
+  )
+    return 'retired';
   publish(attempt.steps);
   return 'published';
 }

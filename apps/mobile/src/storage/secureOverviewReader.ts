@@ -133,13 +133,7 @@ export function createSecureOverviewReader(
     publish: OverviewProjectionPublication<
       Awaited<ReturnType<typeof projectOverviewDisplaySteps>>
     >,
-  ) =>
-    run(
-      tx => projectOverviewDisplaySteps(tx, plan),
-      signal,
-      publish,
-      true,
-    );
+  ) => run(tx => projectOverviewDisplaySteps(tx, plan), signal, publish, true);
   const readStepChange = (
     now: Date,
     signal: AbortSignal,

@@ -18,16 +18,16 @@ export function selectDisplayStepPackets<T extends DisplayStepPacket>(
   const ranks = new Map(preferred.map((source, index) => [source, index]));
   const sorted = input
     .filter(
-      item => item.from && item.to >= item.from &&
-        Number.isSafeInteger(item.count) && item.count >= 0,
+      (item) =>
+        item.from && item.to >= item.from && Number.isSafeInteger(item.count) && item.count >= 0,
     )
-    .sort((a, b) =>
-      (ranks.get(a.source) ?? ranks.size) -
-        (ranks.get(b.source) ?? ranks.size) ||
-      a.source.localeCompare(b.source) ||
-      (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) ||
-      (a.to < b.to ? -1 : a.to > b.to ? 1 : 0) ||
-      a.id.localeCompare(b.id),
+    .sort(
+      (a, b) =>
+        (ranks.get(a.source) ?? ranks.size) - (ranks.get(b.source) ?? ranks.size) ||
+        a.source.localeCompare(b.source) ||
+        (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) ||
+        (a.to < b.to ? -1 : a.to > b.to ? 1 : 0) ||
+        a.id.localeCompare(b.id),
     );
   const byStart: T[] = [];
   const seen = new Set<string>();
@@ -43,9 +43,7 @@ export function selectDisplayStepPackets<T extends DisplayStepPacket>(
       else high = middle;
     }
     const overlaps = (other: DisplayStepPacket | undefined) =>
-      other &&
-      (other.from === item.from ||
-        (other.from < item.to && item.from < other.to));
+      other && (other.from === item.from || (other.from < item.to && item.from < other.to));
     if (overlaps(byStart[low - 1]) || overlaps(byStart[low])) {
       partial = true;
       continue;

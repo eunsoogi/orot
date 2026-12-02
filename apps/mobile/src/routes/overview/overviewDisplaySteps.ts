@@ -3,10 +3,16 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
-import { healthContextCalendarParameter, healthContextCalendarSql } from '../../healthEvidence/healthContext/calendarSql';
+import {
+  healthContextCalendarParameter,
+  healthContextCalendarSql,
+} from '../../healthEvidence/healthContext/calendarSql';
 import { quantitySensorSourceSql } from '../../healthEvidence/healthContext/quantitySensorSourceSql';
 import type { OverviewStepReadPlan } from './overviewStepReadPlan';
-import { selectDisplayStepPackets, type DisplayStepPacket } from './overviewStepPackets';
+import {
+  selectDisplayStepPackets,
+  type DisplayStepPacket,
+} from './overviewStepPackets';
 import { projectOverviewMetric } from './metricProjection';
 import { t } from '../../i18n';
 
@@ -36,9 +42,12 @@ export async function projectOverviewDisplaySteps(
   const endedAt = "json_extract(r.payload_json, '$.endedAt')";
   const end = `CASE WHEN typeof(${endedAt}) = 'text'
     THEN ${localQueryTimestampKeyExpression(endedAt)} ELSE ${start} END`;
-  const hasCoveringIndex = (await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'health_context_heart_covering'",
-  )).rows.length === 1;
+  const hasCoveringIndex =
+    (
+      await tx.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'health_context_heart_covering'",
+      )
+    ).rows.length === 1;
   const priorSource = hasCoveringIndex
     ? 'health_observations r INDEXED BY health_context_heart_covering'
     : 'health_observations r';
@@ -81,19 +90,26 @@ export async function projectOverviewDisplaySteps(
     )`,
     [healthContextCalendarParameter(report.days), acceptedStepConcepts],
   );
-  const byDate = new Map<string, {
-    packets: Array<DisplayStepPacket & { at: string; name: string }>;
-    uncertain: boolean;
-  }>();
+  const byDate = new Map<
+    string,
+    {
+      packets: Array<DisplayStepPacket & { at: string; name: string }>;
+      uncertain: boolean;
+    }
+  >();
   for (const row of result.rows) {
     if (typeof row.date !== 'string') throw new Error('Invalid step day.');
     const group = byDate.get(row.date) ?? { packets: [], uncertain: false };
     byDate.set(row.date, group);
     if (
-      typeof row.id !== 'string' || typeof row.from_at !== 'string' ||
-      typeof row.to_at !== 'string' || typeof row.from_key !== 'string' ||
-      typeof row.to_key !== 'string' || typeof row.at !== 'string' ||
-      row.from_at < row.from_key || row.to_at > row.to_key ||
+      typeof row.id !== 'string' ||
+      typeof row.from_at !== 'string' ||
+      typeof row.to_at !== 'string' ||
+      typeof row.from_key !== 'string' ||
+      typeof row.to_key !== 'string' ||
+      typeof row.at !== 'string' ||
+      row.from_at < row.from_key ||
+      row.to_at > row.to_key ||
       typeof row.amount !== 'number'
     ) {
       group.uncertain = true;
@@ -106,18 +122,23 @@ export async function projectOverviewDisplaySteps(
       count: row.amount,
       at: row.at,
       source: typeof row.sensor === 'string' ? row.sensor : '',
-      name: typeof row.name === 'string' && row.name.trim()
-        ? row.name
-        : t('overview.sourceUnknown'),
+      name:
+        typeof row.name === 'string' && row.name.trim()
+          ? row.name
+          : t('overview.sourceUnknown'),
     });
   }
   const names = new Set<string>();
   const sensors = new Set<string>();
   const preferred = originals.map(item => item.source);
   const uncertain = new Set<string>();
-  const days = [...byDate].sort(([a], [b]) => a.localeCompare(b)).flatMap(
-    ([date, group]) => {
-      const { packets, partial } = selectDisplayStepPackets(group.packets, preferred);
+  const days = [...byDate]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([date, group]) => {
+      const { packets, partial } = selectDisplayStepPackets(
+        group.packets,
+        preferred,
+      );
       if (group.uncertain || partial) uncertain.add(date);
       if (!packets.length) return [];
       for (const packet of packets) {
@@ -127,22 +148,27 @@ export async function projectOverviewDisplaySteps(
       const amounts = packets.map(packet => packet.count);
       const sum = amounts.reduce((total, value) => total + value, 0);
       if (!Number.isSafeInteger(sum)) throw new Error('Invalid step total.');
-      return [{
-        date,
-        minimum: Math.min(...amounts),
-        maximum: Math.max(...amounts),
-        samples: amounts.length,
-        mean: sum / amounts.length,
-        sum,
-        latest: packets.at(-1)!.count,
-        firstAt: packets[0]!.at,
-        lastAt: packets.at(-1)!.at,
-      }];
-    },
-  );
+      return [
+        {
+          date,
+          minimum: Math.min(...amounts),
+          maximum: Math.max(...amounts),
+          samples: amounts.length,
+          mean: sum / amounts.length,
+          sum,
+          latest: packets.at(-1)!.count,
+          firstAt: packets[0]!.at,
+          lastAt: packets.at(-1)!.at,
+        },
+      ];
+    });
   const source = [...names].sort().join(', ') || t('overview.sourceUnknown');
   const resultProjection = projectOverviewMetric(
-    { ...report, sleep: [], quantities: [{ concept: 'step_count', unit: 'count', source, days }] },
+    {
+      ...report,
+      sleep: [],
+      quantities: [{ concept: 'step_count', unit: 'count', source, days }],
+    },
     'steps',
     source,
   );
@@ -152,7 +178,10 @@ export async function projectOverviewDisplaySteps(
         days: resultProjection.days.map(day =>
           uncertain.has(day.date) ? { ...day, partial: true } : day,
         ),
-        comparison: uncertain.size || sensors.size !== 1 || sensors.has('') ? null : resultProjection.comparison,
+        comparison:
+          uncertain.size || sensors.size !== 1 || sensors.has('')
+            ? null
+            : resultProjection.comparison,
       }
     : uncertain.size
       ? undefined

@@ -55,7 +55,9 @@ export async function projectOverviewMetricSnapshot(
   const results: Partial<Record<OverviewMetric, OverviewMetricProjection>> = {};
   const report =
     chartReport ?? (await readOverviewChartHealthContext(tx, window));
-  const deferredSteps = presentation ? makeOverviewStepReadPlan(report) : undefined;
+  const deferredSteps = presentation
+    ? makeOverviewStepReadPlan(report)
+    : undefined;
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -228,5 +230,9 @@ export async function projectOverviewMetricSnapshot(
           : projection;
     }
   }
-  return { metrics: results, quantityTruncated, ...(deferredSteps ? { deferredSteps } : {}) };
+  return {
+    metrics: results,
+    quantityTruncated,
+    ...(deferredSteps ? { deferredSteps } : {}),
+  };
 }

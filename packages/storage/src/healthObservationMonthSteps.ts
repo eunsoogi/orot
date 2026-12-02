@@ -27,15 +27,19 @@ export async function mergeHealthObservationMonthSteps(
   baseline: readonly HealthObservationQuantityBucket[],
 ): Promise<{ rows: readonly HealthObservationQuantityBucket[]; incomplete?: true }> {
   const priorities = new Map<string, number>();
-  for (const row of baseline) if (row.unit === 'count')
-    priorities.set(row.source, (priorities.get(row.source) ?? 0) + row.sampleCount);
+  for (const row of baseline)
+    if (row.unit === 'count')
+      priorities.set(row.source, (priorities.get(row.source) ?? 0) + row.sampleCount);
   if (priorities.size < 2) return { rows: baseline };
   const days = healthObservationMonthBoundaries(window);
   const lower = days[0]!.lower;
   const upper = days.at(-1)!.upper;
-  const hasCovering = (await db.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'health_context_heart_covering'",
-  )).rows.length === 1;
+  const hasCovering =
+    (
+      await db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'health_context_heart_covering'",
+      )
+    ).rows.length === 1;
   const prior = hasCovering
     ? 'health_observations r INDEXED BY health_context_heart_covering'
     : 'health_observations r';
@@ -60,8 +64,13 @@ export async function mergeHealthObservationMonthSteps(
      UNION ALL
      SELECT date, lower_key, upper_key, NULL, NULL, NULL, NULL, NULL
      FROM days JOIN earlier ON earlier.latest > lower_key`,
-    [JSON.stringify(days.map(day => [day.effectiveAt, day.lower, day.upper])),
-      lower, upper, lower, lower],
+    [
+      JSON.stringify(days.map((day) => [day.effectiveAt, day.lower, day.upper])),
+      lower,
+      upper,
+      lower,
+      lower,
+    ],
   );
   const byDay = new Map<string, { packets: DisplayStepPacket[]; partial: boolean }>();
   for (const row of found.rows) {
@@ -70,25 +79,33 @@ export async function mergeHealthObservationMonthSteps(
     byDay.set(row.date, day);
     if (
       typeof row.id !== 'string' ||
-      typeof row.start_key !== 'string' || typeof row.end_key !== 'string' ||
-      typeof row.lower_key !== 'string' || typeof row.upper_key !== 'string' ||
-      row.start_key < row.lower_key || row.end_key > row.upper_key ||
-      typeof row.amount !== 'number' || typeof row.source !== 'string'
+      typeof row.start_key !== 'string' ||
+      typeof row.end_key !== 'string' ||
+      typeof row.lower_key !== 'string' ||
+      typeof row.upper_key !== 'string' ||
+      row.start_key < row.lower_key ||
+      row.end_key > row.upper_key ||
+      typeof row.amount !== 'number' ||
+      typeof row.source !== 'string'
     ) {
       day.partial = true;
       continue;
     }
     day.packets.push({
-      id: row.id, from: row.start_key, to: row.end_key,
-      count: row.amount, source: row.source,
+      id: row.id,
+      from: row.start_key,
+      to: row.end_key,
+      count: row.amount,
+      source: row.source,
     });
   }
-  const preferred = [...priorities].sort(
-    ([a, n], [b, m]) => m - n || a.localeCompare(b),
-  ).map(([source]) => source);
+  const preferred = [...priorities]
+    .sort(([a, n], [b, m]) => m - n || a.localeCompare(b))
+    .map(([source]) => source);
   let incomplete = false;
-  const merged = [...byDay].sort(([a], [b]) => a.localeCompare(b)).flatMap(
-    ([effectiveAt, day]): HealthObservationQuantityBucket[] => {
+  const merged = [...byDay]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([effectiveAt, day]): HealthObservationQuantityBucket[] => {
       const { packets, partial } = selectDisplayStepPackets(day.packets, preferred);
       if (day.partial || partial) incomplete = true;
       if (!packets.length) return [];
@@ -96,19 +113,23 @@ export async function mergeHealthObservationMonthSteps(
       if (!Number.isSafeInteger(sum)) throw new Error('Invalid step chart total.');
       // Buckets share one presentation series. The actual source rows and
       // their native IDs remain attached to the paged Records drilldown.
-      return [{
-        effectiveAt, concept: 'step_count', unit: 'count',
-        source: 'combined-step-packets',
-        sampleCount: packets.length,
-        min: packets.reduce((min, item) => Math.min(min, item.count), Infinity),
-        max: packets.reduce((max, item) => Math.max(max, item.count), 0),
-        mean: sum / packets.length, sum,
-        ...(day.partial || partial ? { partial: true } : {}),
-      }];
-    },
-  );
+      return [
+        {
+          effectiveAt,
+          concept: 'step_count',
+          unit: 'count',
+          source: 'combined-step-packets',
+          sampleCount: packets.length,
+          min: packets.reduce((min, item) => Math.min(min, item.count), Infinity),
+          max: packets.reduce((max, item) => Math.max(max, item.count), 0),
+          mean: sum / packets.length,
+          sum,
+          ...(day.partial || partial ? { partial: true } : {}),
+        },
+      ];
+    });
   return {
-    rows: [...baseline.filter(row => row.unit !== 'count'), ...merged],
+    rows: [...baseline.filter((row) => row.unit !== 'count'), ...merged],
     ...(incomplete ? { incomplete: true as const } : {}),
   };
 }

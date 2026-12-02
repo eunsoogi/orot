@@ -12,7 +12,11 @@ import type { HealthObservationPageCategory } from './healthObservationPageFilte
 import type { SqlExecutor } from './sql';
 
 export type HealthObservationMonthChart =
-  | { readonly kind: 'quantity'; readonly rows: readonly HealthObservationQuantityBucket[]; readonly incomplete?: true }
+  | {
+      readonly kind: 'quantity';
+      readonly rows: readonly HealthObservationQuantityBucket[];
+      readonly incomplete?: true;
+    }
   | { readonly kind: 'sleep'; readonly rows: readonly HealthObservationSleepBucket[] };
 export type HealthObservationMonthChartLoader = (
   category: Exclude<HealthObservationPageCategory, 'other'>,

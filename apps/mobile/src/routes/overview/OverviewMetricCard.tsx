@@ -149,7 +149,9 @@ export function OverviewMetricCard({
           <OverviewReadingValue formatted={latestValue} />
         </Text>
         {partialStepSource ? (
-          <Text testID="overview-step-source-partial">{t('chart.state.partial')}</Text>
+          <Text testID="overview-step-source-partial">
+            {t('chart.state.partial')}
+          </Text>
         ) : null}
       </View>
       {metric.metric === 'sleep' ? (
