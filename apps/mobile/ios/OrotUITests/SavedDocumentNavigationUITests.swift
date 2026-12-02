@@ -36,6 +36,53 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         XCTAssertTrue(source.waitForAppearance() && source.isHittable, app.debugDescription)
     }
 
+    /// Exercise real catalog hit targets with disposable records at the largest system text size.
+    func testImportedCatalogOpensEachSelectedSourceAtLargestText() throws {
+        let app = XCUIApplication()
+        let textSize = "UICTContentSizeCategoryAccessibilityXXXL"
+        app.launchArguments = [
+            "-OROT_TEST_PROFILE", "core",
+            "-OROT_E2E_PROBE", "medical-document-import",
+            "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
+            "-OROT_TEST_SAVED_DOCUMENT_NAVIGATION", "synthetic",
+            "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
+            "-UIPreferredContentSizeCategoryName", textSize,
+        ]
+        app.launch()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        let destination = UITestConditions.element(app, "records-open-imported-medical-documents")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(destination, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(destination.isHittable && destination.isEnabled)
+        destination.tap()
+
+        let scroll = UITestConditions.element(app, "medical-document-library-scroll")
+        XCTAssertTrue(scroll.waitForAppearance(), app.debugDescription)
+        let observation = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "imported-catalog-large-text-traits"))
+        let window = try XCTUnwrap(observation["windowGeometry"] as? [String: Any])
+        let dock = try XCTUnwrap(window["dockControls"] as? [String: Any])
+        XCTAssertEqual(dock["contentSizeCategory"] as? String, textSize)
+
+        // The tile's accessible name can outlive clipped text. Retain the real
+        // catalog image for visual wrap review and verify exact source titles after taps.
+        for index in [1, 0] {
+            let expected = "Synthetic navigation document \(index)"
+            let tile = app.buttons["medical-document-source-\(index)"]
+            _ = try XCTUnwrap(FormUITestConditions.reveal(tile, in: app, scroll: scroll))
+            XCTAssertTrue(tile.isHittable && tile.isEnabled)
+            XCTAssertTrue(tile.label.hasPrefix(expected + ","))
+            XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(tile.frame))
+            captureCatalog(app, "imported-catalog-large-text-source-\(index)")
+            tile.tap()
+
+            let title = UITestConditions.element(app, "medical-document-source-title")
+            XCTAssertTrue(title.waitForAppearance(), app.debugDescription)
+            XCTAssertEqual(UITestConditions.text(title), expected)
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+            XCTAssertTrue(scroll.waitForAppearance(), app.debugDescription)
+        }
+    }
+
     /// Exercise the actual catalog with a persisted photo and synthetic file tiles.
     func testImportedCatalogKeepsItsScrollPositionAfterDetailBack() throws {
         let app = XCUIApplication()

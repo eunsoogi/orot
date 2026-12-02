@@ -12,6 +12,7 @@ export const iosAcceptanceDiagnosticTests = [
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
   'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
+  'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogOpensEachSelectedSourceAtLargestText',
   // Synthetic UI and pure queue policy: no microphone or provider calls.
   'OrotUITests/VoiceConversationCallUITests/testSyntheticFullScreenCallMuteResumeAndEndWithLargeText',
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexOutputQueueHasFiniteBudget',
