@@ -1,5 +1,6 @@
 import { providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
+import type { TranscriptEvidenceSegment } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import type { EncounterModelOptions } from './extraction';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../evidenceWorkflowBudget';
@@ -8,11 +9,28 @@ export const syntheticEncounterText =
   '합성약 5 mg을 논의했어요. 다음 주 기록을 확인해요.';
 export const syntheticEncounterTime = '2035-01-02T00:00:00Z';
 
-/** Synthetic fixtures only. Native callers supply their wall clock so later real-time corrections cannot predate the seed. */
+/** Match the production transcript schema using an inert speech engine identity. */
+export function syntheticEncounterProvenance(
+  sourceId: string,
+): TranscriptEvidenceSegment['provenance'] {
+  return {
+    origin: 'derived',
+    sourceRecordIds: [sourceId],
+    source: {
+      system: 'synthetic-speech',
+      sourceIdentifier: 'synthetic',
+      sourceVersion: '1',
+    },
+  };
+}
+
+/** Native fixtures supply their wall clock so later corrections cannot predate the seed.
+ * Additional initial segments share the first append because storage admits it once per recording. */
 export async function seedSyntheticEncounter(
   repository: RecordRepository,
   sourceId: string,
   recordedAt = syntheticEncounterTime,
+  additionalSegments: readonly TranscriptEvidenceSegment[] = [],
 ) {
   const metadata = {
     effectiveAt: recordedAt,
@@ -39,16 +57,9 @@ export async function seedSyntheticEncounter(
       language: 'ko',
       recordingDurationMs: 3000,
       audioRange: { startMs: 100, endMs: 2900 },
-      provenance: {
-        origin: 'derived',
-        sourceRecordIds: [sourceId],
-        source: {
-          system: 'synthetic-speech',
-          sourceIdentifier: 'synthetic',
-          sourceVersion: '1',
-        },
-      },
+      provenance: syntheticEncounterProvenance(sourceId),
     },
+    ...additionalSegments,
   ]);
 }
 

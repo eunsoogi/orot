@@ -66,6 +66,10 @@ function materialBleed(
 // Match the shared native title's initial 24pt inset and 42pt line box.
 export const medicalDocumentLibraryInitialTitleHeight = 66;
 export const medicalDocumentLibraryTitleGap = 12;
+// Feather into the first row, not into layout: the initial grid inset stays 12pt.
+const materialFirstRowExtension = 40;
+const medicalDocumentLibraryMaterialReach =
+  medicalDocumentLibraryTitleGap + materialFirstRowExtension;
 
 /** One fixed, touch-transparent material over the scrolling photos. The sharp
  * heading is a sibling, and the navigation rail stays above the route. */
@@ -144,8 +148,9 @@ export function MedicalDocumentLibraryHeader({
         <NativeGlassBackdrop
           taperedMaterialHeight={
             (local?.height ?? medicalDocumentLibraryInitialTitleHeight) +
-            medicalDocumentLibraryTitleGap
+            medicalDocumentLibraryMaterialReach
           }
+          solidTaperBottomInset={materialFirstRowExtension}
           testID="medical-document-header-material"
         />
       </View>
@@ -163,6 +168,6 @@ const styles = StyleSheet.create({
     top: 0,
     start: 0,
     end: 0,
-    bottom: -medicalDocumentLibraryTitleGap,
+    bottom: -medicalDocumentLibraryMaterialReach,
   },
 });

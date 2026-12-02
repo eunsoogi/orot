@@ -82,3 +82,33 @@ test('shows only a live exact interruption and never stopped, restored, or compl
     ]),
   ).toBeUndefined();
 });
+
+test('accepts a live plain final only while its exact identity is not dismissed', () => {
+  const final = {
+    id: 2,
+    role: 'assistant',
+    content: 'Ordinary',
+    overviewPlainFinal: true,
+  } as const;
+  const input = {
+    ...live,
+    busy: false,
+    pendingMessage: null,
+    messages: [final],
+  };
+  expect(overviewProfileReply(input, true)).toEqual({
+    type: 'final',
+    messageId: 2,
+    text: 'Ordinary',
+  });
+  expect(
+    overviewProfileReply({ ...input, dismissedOverviewPlainFinalId: 2 }, true),
+  ).toBeUndefined();
+  expect(
+    overviewProfileReply(
+      { ...input, messages: [{ ...final, restoredHistory: true }] },
+      true,
+    ),
+  ).toBeUndefined();
+  expect(overviewProfileReply(input, false)).toBeUndefined();
+});

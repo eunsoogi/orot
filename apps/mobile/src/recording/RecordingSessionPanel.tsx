@@ -1,4 +1,5 @@
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
@@ -13,34 +14,20 @@ import {
   type RecordingStatus,
 } from './recordingTypes';
 
-interface RecordingSessionPanelProps {
-  status: RecordingStatus;
-  durationMs: number;
-  amplitude?: number;
-  consentAcknowledged: boolean;
-  controlsBusy: boolean;
-  sourceRetryPending: boolean;
-  onStart: () => void;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => Promise<void>;
-}
-
-// Live status and capture controls stay mounted together; consent and its guidance live in the sibling panel.
+/** Keep the readable status separate so large text can scroll while Start and Stop stay fixed. */
 export default function RecordingSessionPanel({
   status,
   durationMs,
   amplitude,
-  consentAcknowledged,
-  controlsBusy,
-  sourceRetryPending,
-  onStart,
-  onPause,
-  onResume,
-  onStop,
-}: RecordingSessionPanelProps) {
-  const { width, height, fontScale } = useWindowDimensions();
-  const compact = width < 375 || height < 700 || fontScale > 1.2;
+  compact,
+  children,
+}: {
+  status: RecordingStatus;
+  durationMs: number;
+  amplitude?: number;
+  compact: boolean;
+  children?: ReactNode;
+}) {
   return (
     <View style={styles.panel} testID="recording-session-panel">
       <View style={[styles.session, compact && styles.compactSession]}>
@@ -78,74 +65,98 @@ export default function RecordingSessionPanel({
           />
         )}
       </View>
-      {/* One large microphone starts or finishes a take; the small icon changes only pause/resume state. */}
-      <View style={styles.actions}>
-        <Pressable
-          accessibilityLabel={
-            status === 'idle' || status === 'completed'
-              ? t('recording.start')
-              : t('recording.stop')
-          }
-          accessibilityRole="button"
-          accessibilityState={{
-            disabled:
-              controlsBusy ||
-              sourceRetryPending ||
-              ((status === 'idle' || status === 'completed') &&
-                !consentAcknowledged),
-          }}
-          disabled={
+      {children}
+    </View>
+  );
+}
+
+/** One microphone starts or stops a take. A smaller action changes only pause or resume state. */
+export function RecordingSessionActions({
+  status,
+  consentAcknowledged,
+  controlsBusy,
+  sourceRetryPending,
+  onStart,
+  onPause,
+  onResume,
+  onStop,
+  compact,
+}: {
+  status: RecordingStatus;
+  consentAcknowledged: boolean;
+  controlsBusy: boolean;
+  sourceRetryPending: boolean;
+  onStart: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onStop: () => Promise<void>;
+  compact: boolean;
+}) {
+  return (
+    <View style={styles.actions}>
+      <Pressable
+        accessibilityLabel={
+          status === 'idle' || status === 'completed'
+            ? t('recording.start')
+            : t('recording.stop')
+        }
+        accessibilityRole="button"
+        accessibilityState={{
+          disabled:
             controlsBusy ||
             sourceRetryPending ||
             ((status === 'idle' || status === 'completed') &&
-              !consentAcknowledged)
-          }
-          onPress={
-            status === 'idle' || status === 'completed' ? onStart : onStop
-          }
-          style={[styles.microphone, compact && styles.compactMicrophone]}
-          testID="recording-microphone-control"
+              !consentAcknowledged),
+        }}
+        disabled={
+          controlsBusy ||
+          sourceRetryPending ||
+          ((status === 'idle' || status === 'completed') &&
+            !consentAcknowledged)
+        }
+        onPress={status === 'idle' || status === 'completed' ? onStart : onStop}
+        style={[styles.microphone, compact && styles.compactMicrophone]}
+        testID="recording-microphone-control"
+      >
+        <View
+          style={[
+            styles.microphoneInner,
+            compact && styles.compactMicrophoneInner,
+          ]}
         >
-          <View
-            style={[
-              styles.microphoneInner,
-              compact && styles.compactMicrophoneInner,
-            ]}
-          >
-            {/* The microphone is the recording control's prominent mark, so it keeps an explicit larger size. */}
-            <AppSymbol name="mic.fill" size={52} color={appColors.onPrimary} />
-          </View>
-        </Pressable>
-        {status === 'recording' ? (
-          <GlassIconButton
-            accessibilityLabel={t('recording.pauseAccessibility')}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: controlsBusy }}
-            disabled={controlsBusy}
-            onPress={onPause}
-            style={[
-              styles.secondaryAction,
-              compact && styles.compactSecondaryAction,
-            ]}
-            testID="recording-pause"
-            symbolName="pause.fill"
-          />
-        ) : status === 'paused' || status === 'interrupted' ? (
-          <GlassIconButton
-            accessibilityLabel={t('recording.resume')}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: controlsBusy }}
-            disabled={controlsBusy}
-            onPress={onResume}
-            style={[
-              styles.secondaryAction,
-              compact && styles.compactSecondaryAction,
-            ]}
-            testID="recording-resume"
-            symbolName="play.fill"
-          />
-        ) : null}
-      </View>
+          {/* The microphone is the recording control's prominent mark, so it keeps an explicit larger size. */}
+          <AppSymbol name="mic.fill" size={52} color={appColors.onPrimary} />
+        </View>
+      </Pressable>
+      {status === 'recording' ? (
+        <GlassIconButton
+          accessibilityLabel={t('recording.pauseAccessibility')}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: controlsBusy }}
+          disabled={controlsBusy}
+          onPress={onPause}
+          style={[
+            styles.secondaryAction,
+            compact && styles.compactSecondaryAction,
+          ]}
+          testID="recording-pause"
+          symbolName="pause.fill"
+        />
+      ) : status === 'paused' || status === 'interrupted' ? (
+        <GlassIconButton
+          accessibilityLabel={t('recording.resume')}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: controlsBusy }}
+          disabled={controlsBusy}
+          onPress={onResume}
+          style={[
+            styles.secondaryAction,
+            compact && styles.compactSecondaryAction,
+          ]}
+          testID="recording-resume"
+          symbolName="play.fill"
+        />
+      ) : null}
     </View>
   );
 }

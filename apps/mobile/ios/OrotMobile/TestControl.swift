@@ -109,9 +109,16 @@
         @objc(navigationSnapshot:rejecter:)
         func navigationSnapshot(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
             DispatchQueue.main.async {
+                if UserDefaults.standard.string(forKey: "OROT_E2E_PROBE") == "live-voice-geometry" {
+                    resolve(LiveVoiceGeometryObservation.snapshot())
+                    return
+                }
                 var controllers: [UINavigationController] = []
                 var presentations: [[String: Any]] = []
+                var visited = Set<ObjectIdentifier>()
                 func visit(_ controller: UIViewController) {
+                    // UIKit can expose one presented controller through several paths on Duo.
+                    guard visited.insert(ObjectIdentifier(controller)).inserted else { return }
                     if let navigation = controller as? UINavigationController {
                         controllers.append(navigation)
                     }

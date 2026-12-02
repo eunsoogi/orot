@@ -26,9 +26,13 @@ export function observeReplyDelivery(input: {
   execute?: ReplyEntryExecutor;
   subscribeReady?: (listener: () => void) => () => void;
   onReplyOpened?: () => void;
+  onInitialResult?: (result: 'settled' | 'unavailable') => void;
   openConversationRoot?: (routeKey: string) => boolean;
 }) {
-  if (!input.retention || !input.execute) return () => {};
+  if (!input.retention || !input.execute) {
+    input.onInitialResult?.('settled');
+    return () => {};
+  }
   const execute = input.execute;
   let active = true;
   const lifetime = new AbortController();
@@ -88,6 +92,8 @@ export function observeReplyDelivery(input: {
             const result = await deliver();
             if (!active) return;
             pending = result === 'deferred';
+            if (input.canEnter())
+              input.onInitialResult?.(pending ? 'unavailable' : 'settled');
             if (
               result === 'opened' ||
               result === 'missing' ||
@@ -107,6 +113,8 @@ export function observeReplyDelivery(input: {
       })
       .catch(() => {
         pending = true;
+        if (AppState.currentState === 'active')
+          input.onInitialResult?.('unavailable');
       });
   };
   let unsubscribe = () => {};

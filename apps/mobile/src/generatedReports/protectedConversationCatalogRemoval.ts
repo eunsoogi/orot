@@ -1,6 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import { prepareConversationCatalogRemoval } from './conversationCatalogExclusions';
 import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
+import { prepareOtherCatalogRemoval } from './otherCatalogExclusions';
 import type { GeneratedReportReader } from './types';
 
 export function protectedConversationCatalogRemoval(
@@ -15,7 +16,11 @@ export function protectedConversationCatalogRemoval(
     if (!protection) return;
     let keep = false;
     try {
-      const run = await prepareConversationCatalogRemoval(database, row, {
+      const prepare =
+        row.origin === 'conversation'
+          ? prepareConversationCatalogRemoval
+          : prepareOtherCatalogRemoval;
+      const run = await prepare(database, row, {
         current: () => owner() && protection.current(),
         confirmProtected: protection.confirm,
       });

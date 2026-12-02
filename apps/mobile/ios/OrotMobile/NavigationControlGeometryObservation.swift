@@ -6,10 +6,16 @@
         private static let identifiers: Set<String> = [
             "manual-history-save", "manual-history-form-close", "navigation-page-action-overflow", "navigation-back", "navigation-home", "symptom-form-cancel", "next-visit-review-save",
         ]
+        private static let recordingReviewIdentifiers: Set<String> = [
+            "encounter-deny", "encounter-save", "recording-analysis-menu", "recording-export-menu", "saved-recording-detail-delete",
+        ]
 
         @MainActor static func snapshot(identity: (NSObject) -> String) -> [String: Any] {
             let started = Date().timeIntervalSince1970 * 1000
             let probe = UserDefaults.standard.string(forKey: "OROT_E2E_PROBE")
+            // Sample the stock review controls only when the synthetic export journey requests them.
+            let observedIdentifiers = UserDefaults.standard.string(forKey: "OROT_TEST_REVIEW_EXPORT") == "YES"
+                ? identifiers.union(recordingReviewIdentifiers) : identifiers
             let appointmentEdge = probe == "medical-appointment-app-navigation" &&
                 UserDefaults.standard.string(forKey: "OROT_TEST_APPOINTMENT_EDGE_SCROLL") == "YES"
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -24,7 +30,7 @@
             while visited < 2048, let view = pending.popLast() {
                 visited += 1
                 pending.append(contentsOf: view.subviews)
-                if let control = view as? UIControl, let id = control.accessibilityIdentifier, identifiers.contains(id) {
+                if let control = view as? UIControl, let id = control.accessibilityIdentifier, observedIdentifiers.contains(id) {
                     candidates.append(control)
                 }
             }
@@ -123,7 +129,8 @@
             if windowCount > 1 || counts.values.contains(where: { $0 > 1 }) {
                 return "ambiguous"
             }
-            let pageCount = ["manual-history-save", "manual-history-form-close", "navigation-page-action-overflow", "next-visit-review-save"].reduce(0) { $0 + (counts[$1] ?? 0) }
+            let pageIdentifiers = recordingReviewIdentifiers.union(["manual-history-save", "manual-history-form-close", "navigation-page-action-overflow", "next-visit-review-save"])
+            let pageCount = pageIdentifiers.reduce(0) { $0 + (counts[$1] ?? 0) }
             guard windowCount == 1, !truncated, allValid, counts["navigation-back"] == 1, pageCount > 0 else { return "unavailable" }
             return "available"
         }

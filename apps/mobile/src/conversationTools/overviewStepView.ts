@@ -1,4 +1,9 @@
 import {
+  isOverviewComparisonKind,
+  overviewComparisonMetrics,
+  overviewHeartRateComparisonView,
+} from '../aiFeatures/integration/overviewStepChangeFact';
+import {
   overviewWorkoutDurationContent,
   registerOverviewWorkoutDurationEvidence,
 } from '../aiFeatures/integration/overviewWorkoutDurationEvidence';
@@ -22,10 +27,14 @@ import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import type { ConversationToolPreparationOwner } from './conversationTypedReadContribution';
 
 const view = 'overview_steps';
-const comparisonView = 'overview_steps_comparison';
 const bodyView = 'overview_body_mass';
 const sleepView = 'overview_sleep_episode';
 const durationView = 'overview_workout_duration';
+
+// The heart-rate comparison is admitted only by the consent-bound typed tool.
+const generalComparisons = Object.keys(overviewComparisonMetrics).filter(
+  kind => kind !== overviewHeartRateComparisonView,
+);
 
 export function withOverviewStepView(
   base: EvidenceSearchTool,
@@ -65,7 +74,11 @@ export function withOverviewStepView(
       Array.isArray(value) ||
       !('view' in value) ||
       (value.view !== view &&
-        !(comparison && value.view === comparisonView) &&
+        !(
+          comparison &&
+          value.view !== overviewHeartRateComparisonView &&
+          isOverviewComparisonKind(value.view)
+        ) &&
         !(bodyMass && value.view === bodyView) &&
         !(sleep && value.view === sleepView) &&
         !(duration && value.view === durationView))
@@ -84,7 +97,7 @@ export function withOverviewStepView(
       base.description +
       ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
       (comparison
-        ? ' Use view=overview_steps_comparison for the selected Steps Recent Changes row: two complete weeks of recorded-day averages, not arbitrary periods.'
+        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, view=overview_workout_duration_comparison for selected Workouts Recent Changes, and view=overview_sleep_comparison for selected Sleep Recent Changes. Each compares recorded-day averages across two complete weeks.'
         : '') +
       (sleep
         ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
@@ -101,7 +114,7 @@ export function withOverviewStepView(
           enum: [
             ...baseView.enum,
             view,
-            ...(comparison ? [comparisonView] : []),
+            ...(comparison ? generalComparisons : []),
             ...(bodyMass ? [bodyView] : []),
             ...(sleep ? [sleepView] : []),
             ...(duration ? [durationView] : []),
@@ -111,7 +124,10 @@ export function withOverviewStepView(
     },
     parseInput,
     async search(request) {
-      const comparing = request.input.view === comparisonView;
+      const selectedView = request.input.view;
+      const comparing =
+        selectedView !== overviewHeartRateComparisonView &&
+        isOverviewComparisonKind(selectedView);
       const readingBodyMass = request.input.view === bodyView;
       const readingSleep = request.input.view === sleepView;
       const readingDuration = request.input.view === durationView;
@@ -138,7 +154,7 @@ export function withOverviewStepView(
               ? []
               : [
                   comparing
-                    ? 'overview_steps_comparison_unavailable'
+                    ? selectedView + '_unavailable'
                     : readingBodyMass
                       ? 'overview_body_mass_unavailable'
                       : readingSleep
@@ -194,7 +210,11 @@ export function withOverviewStepView(
           : batch([]);
       }
       if (comparing) {
-        const result = await comparison?.(request.signal, current);
+        const result = await comparison?.(
+          request.signal,
+          current,
+          selectedView,
+        );
         return result &&
           current() &&
           jsonByteLength(overviewStepChangeContent(result)) <=

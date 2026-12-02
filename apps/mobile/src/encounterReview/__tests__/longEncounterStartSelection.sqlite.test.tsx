@@ -4,6 +4,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { NativeModules } from 'react-native';
+import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
 import {
   getGenericPassword,
@@ -46,6 +48,8 @@ test('a long review cannot adopt a newer selection after its initial protected r
   const selection = await providerSelectionStore.load();
   if (!selection) throw new Error('Synthetic selection missing.');
   jest.mocked(providerSelectionStore.load).mockRestore();
+  // Exercise the real selection epoch across both Keychain writes.
+  jest.mocked(providerSelectionStore.liveWitness).mockRestore();
   const keychain = {
     username: 'synthetic',
     service: 'synthetic',
@@ -63,7 +67,6 @@ test('a long review cannot adopt a newer selection after its initial protected r
   const ui = await render(
     <EncounterReviewPanel
       sourceId={recordingId}
-      service={review.service}
       disabled={false}
       onInteractionChange={() => undefined}
     />,
@@ -120,3 +123,62 @@ test('a long review cannot adopt a newer selection after its initial protected r
     review.controller.dispose();
   }
 });
+
+test.each(['plan', 'unsupported'] as const)(
+  'the recording panel distinguishes native issuer readiness from an unsupported selection (%s)',
+  async lane => {
+    const review = await harness(9, lane);
+    const authorize = jest.fn(async () => 'authorized' as const);
+    jest.mocked(useInferenceConsent).mockReturnValue({
+      consent: { ...consent, authorize },
+      disclosureSheet: null,
+    });
+    const restore = installSelectedPlanPageBridge(review.prepare, false);
+    let release!: (ready: boolean) => void;
+    const probe = jest.fn(
+      () =>
+        new Promise<boolean>(done => {
+          release = done;
+        }),
+    );
+    NativeModules.OrotSelectedEncounterPageOwner.hasSelectedEncounterPageIssuer =
+      probe;
+    const ui = await render(
+      <EncounterReviewPanel
+        sourceId={recordingId}
+        disabled={false}
+        onInteractionChange={() => undefined}
+      />,
+    );
+    try {
+      await screen.findByText(reviewCopy.idle);
+      await fireEvent.press(screen.getByTestId('encounter-start'));
+      if (lane === 'plan') {
+        await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+        expect(screen.getByTestId('encounter-status')).toHaveTextContent(
+          reviewCopy.running,
+        );
+        release(false);
+        expect(await screen.findByText(reviewCopy.unavailable)).toBeTruthy();
+        expect(
+          screen.queryByText(reviewCopy['transcript-too-long']),
+        ).toBeNull();
+      } else {
+        expect(
+          await screen.findByText(reviewCopy['transcript-too-long']),
+        ).toBeTruthy();
+        expect(probe).not.toHaveBeenCalled();
+      }
+      expect(screen.queryByTestId('encounter-save')).toBeNull();
+      expect(review.prepare).not.toHaveBeenCalled();
+      expect(review.ordinaryGenerate).not.toHaveBeenCalled();
+      expect(authorize).not.toHaveBeenCalled();
+      expect(await fixture.rows()).toEqual([]);
+    } finally {
+      release?.(false);
+      await ui.unmount();
+      restore();
+      review.controller.dispose();
+    }
+  },
+);

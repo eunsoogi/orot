@@ -31,6 +31,7 @@ export function conversationHistoryScrollEvents({
   reading,
   viewportHeight,
   followLatest,
+  cancelInitialPlacement,
   jumpControl,
   window,
   userScrolling,
@@ -39,6 +40,7 @@ export function conversationHistoryScrollEvents({
 }: {
   viewportHeight: { current: number };
   followLatest: (contentHeight?: number) => unknown;
+  cancelInitialPlacement: () => void;
   reading: ReturnType<typeof useConversationReadingPosition>;
   jumpControl: ReturnType<typeof useConversationJumpToLatest>;
   window: ReturnType<typeof useConversationTranscriptWindow>;
@@ -72,6 +74,7 @@ export function conversationHistoryScrollEvents({
       followLatest(height);
     },
     onScrollBeginDrag: () => {
+      cancelInitialPlacement();
       reading.cancel();
       jumpControl.cancelJump();
       window.cancelAnchor();
@@ -98,6 +101,7 @@ export function conversationHistoryScrollEvents({
       );
     },
     onScrollToTop: () => {
+      cancelInitialPlacement();
       reading.cancel();
       jumpControl.cancelJump();
       expectedOffset.current = null;

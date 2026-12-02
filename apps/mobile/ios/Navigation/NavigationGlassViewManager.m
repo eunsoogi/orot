@@ -47,18 +47,15 @@
             [self.cell.contentView addSubview:child];
     }
 }
-
 - (void)layoutSubviews {
     [super layoutSubviews];
     OrotLayoutMaterialSwipeTable(self.table, self.bounds, self.materialSwipeActive);
 }
-
 - (void)setMaterialDisabled:(BOOL)materialDisabled {
     _materialDisabled = materialDisabled;
     if (materialDisabled)
         [self.table setEditing:NO animated:NO];
 }
-
 - (void)setMaterialRevealed:(BOOL)materialRevealed {
     _materialRevealed = materialRevealed;
     if (!materialRevealed)
@@ -100,12 +97,13 @@
                            NSString *label = descriptor[@"label"];
                            NSString *symbol = descriptor[@"symbol"];
                            BOOL destructive = [descriptor[@"tone"] isEqual:@"destructive"];
+                           NSString *title = destructive ? descriptor[@"caption"] : label;
                            __weak MaterialSwipeSurface *weakSelf = self;
                            UIContextualAction *action = [UIContextualAction
                                contextualActionWithStyle:destructive
                                                              ? UIContextualActionStyleDestructive
                                                              : UIContextualActionStyleNormal
-                                                   title:label
+                                                   title:title
                                                  handler:^(UIContextualAction *ignored,
                                                            UIView *view, void (^complete)(BOOL)) {
                                                    MaterialSwipeSurface *owner = weakSelf;
@@ -122,7 +120,9 @@
                                                    complete(YES);
                                                  }];
                            action.image = [UIImage systemImageNamed:symbol];
-                           if (!destructive)
+                           if (destructive)
+                               action.accessibilityLabel = label;
+                           else
                                action.backgroundColor = UIColor.systemBlueColor;
                            [actions addObject:action];
                          }];
@@ -148,8 +148,7 @@ RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeReveal, RCTDirectEventBlock)
 }
 @end
 
-// React owns history text and actions; the native table emits row selection and deletion
-// identities.
+// React owns history text; the native table emits selection and deletion identities.
 @interface RCT_EXTERN_MODULE (ConversationHistoryViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rows, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(onSelectSession, RCTDirectEventBlock)
@@ -161,6 +160,7 @@ RCT_EXPORT_VIEW_PROPERTY(onContentHeightChange, RCTDirectEventBlock)
 @interface RCT_EXTERN_MODULE (ComposerGlassViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(taperedMaterialHeight, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(solidTaperBottomInset, CGFloat)
 @end
 
 // Inner section selection is independent of composer input and the app navigation rail.

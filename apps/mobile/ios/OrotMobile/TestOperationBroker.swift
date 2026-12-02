@@ -2,6 +2,18 @@
     import Foundation
     import React
 
+    /// Enable fixed native failure categories only while an opted-in hosted case is running.
+    func beginCanonicalStartupObservation() -> () -> Void {
+        #if targetEnvironment(simulator)
+            let defaults = UserDefaults.standard
+            let domain = "OrotCanonicalStartupObservation"
+            defaults.setVolatileDomain(["enabled": true], forName: domain)
+            return { defaults.removeVolatileDomain(forName: domain) }
+        #else
+            return {}
+        #endif
+    }
+
     /// App-hosted XCTest calls real Hermes/domain/native operations without navigating a probe UI.
     /// This broker is absent from ordinary app builds; only synthetic test commands are accepted by JS.
     final class TestOperationBroker: @unchecked Sendable {

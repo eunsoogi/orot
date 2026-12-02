@@ -2,6 +2,7 @@ import {
   prepareOverviewWorkoutDurationFact,
   restoreOverviewWorkoutDurationFact,
 } from './overviewWorkoutDurationFact';
+import { overviewHeartRateSources } from './overviewHeartRateFact';
 import {
   prepareOverviewSleepEpisodeFact,
   restoreOverviewSleepEpisodeFact,
@@ -11,8 +12,12 @@ import {
   restoreOverviewBodyMassFact,
 } from './overviewBodyMassFact';
 import {
+  decodeOverviewStepChangeReceipt,
+  overviewComparisonMetrics,
+  overviewHeartRateComparisonView,
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
+  type OverviewComparisonKind,
 } from './overviewStepChangeFact';
 import type { SqlDatabase } from '@orot/storage';
 import type { readIsolatedOverview } from '../../storage/secureDatabase';
@@ -32,6 +37,7 @@ export function createProtectedOverviewStepSource(
   bodyMassReader?: typeof readIsolatedOverview.readBodyMass,
   sleepReader?: typeof readIsolatedOverview.readSleepEpisode,
   durationReader?: typeof readIsolatedOverview.readWorkoutDuration,
+  heartReader?: typeof readIsolatedOverview.readHeartRate,
 ) {
   let warm: Promise<void> | undefined;
   function owner<T>(
@@ -77,7 +83,20 @@ export function createProtectedOverviewStepSource(
       },
     };
   }
+  const heartOwner = (
+    signal: AbortSignal,
+    active: () => boolean,
+    category: Parameters<NonNullable<typeof heartReader>>[3],
+  ) =>
+    heartReader &&
+    owner(
+      signal,
+      active,
+      (asOf, demand, publish: Parameters<NonNullable<typeof heartReader>>[2]) =>
+        heartReader(asOf, demand, publish, category),
+    );
   return {
+    ...overviewHeartRateSources(heartOwner),
     ...(typeof durationReader === 'function'
       ? {
           async readOverviewWorkoutDurationSource(
@@ -153,19 +172,55 @@ export function createProtectedOverviewStepSource(
           async readOverviewStepChangeSource(
             signal: AbortSignal,
             active: () => boolean,
+            kind: OverviewComparisonKind = 'overview_steps_comparison',
+            approvedAsOf?: Date,
           ) {
-            const admitted = owner(signal, active, comparisonReader);
+            if (kind === overviewHeartRateComparisonView && !approvedAsOf)
+              return;
+            const admitted = owner(
+              signal,
+              active,
+              (asOf, demand, publish: Parameters<typeof comparisonReader>[2]) =>
+                comparisonReader(
+                  asOf,
+                  demand,
+                  publish,
+                  overviewComparisonMetrics[kind],
+                ),
+            );
             return (
               admitted &&
-              prepareOverviewStepChangeFact({ ...admitted, asOf: new Date() })
+              prepareOverviewStepChangeFact({
+                ...admitted,
+                asOf: approvedAsOf ?? new Date(),
+                kind,
+              })
             );
           },
           async restoreOverviewStepChangeSource(
             receipt: unknown,
             signal: AbortSignal,
           ) {
-            const admitted = owner(signal, () => true, comparisonReader);
-            return admitted && restoreOverviewStepChangeFact(receipt, admitted);
+            const decoded = decodeOverviewStepChangeReceipt(receipt);
+            // Typed comparison receipts cannot become a fresh conversation grant.
+            if (!decoded || decoded.kind === overviewHeartRateComparisonView)
+              return;
+            const { kind } = decoded;
+            const admitted = owner(
+              signal,
+              () => true,
+              (asOf, demand, publish: Parameters<typeof comparisonReader>[2]) =>
+                comparisonReader(
+                  asOf,
+                  demand,
+                  publish,
+                  overviewComparisonMetrics[kind],
+                ),
+            );
+            return (
+              admitted &&
+              restoreOverviewStepChangeFact(decoded, { ...admitted, kind })
+            );
           },
         }
       : {}),

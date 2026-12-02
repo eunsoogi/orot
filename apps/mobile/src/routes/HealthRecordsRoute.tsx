@@ -1,3 +1,4 @@
+import { subscribeExplicitHealthDataRefresh } from '../healthkit/explicitHealthDataRefresh';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { NavigationContext } from '@react-navigation/native';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -36,13 +37,18 @@ export function HealthRecordsRoute({
   useEffect(
     () =>
       navigation?.addListener('focus', () => {
-        // Refresh saved values after returning without remounting the library or its scroll owner.
-        if (healthSettingsPending.current) {
-          healthSettingsPending.current = false;
-          setRefreshRevision(value => value + 1);
-        }
+        healthSettingsPending.current = false;
       }),
     [navigation],
+  );
+  useEffect(
+    () =>
+      route === 'health-records'
+        ? subscribeExplicitHealthDataRefresh(() =>
+            setRefreshRevision(value => value + 1),
+          )
+        : undefined,
+    [route],
   );
   if (route === 'health-records-detail') {
     if (!selection) {

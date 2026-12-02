@@ -8,6 +8,8 @@ export interface GeneratedReportRow {
   readonly kind: GeneratedReportKind;
   readonly createdAt: string;
   readonly unavailable: boolean;
+  /** Protected catalog revision only; never contains generated or source text. */
+  readonly removalVersion?: string;
 }
 /** Display projection of an admitted saved question, with no evidence or edit capabilities. */
 export interface GeneratedVisitQuestion {

@@ -1,34 +1,46 @@
 import { NativeModules } from 'react-native';
 import { runMigrations } from '@orot/storage';
-import { createChatGPTPlanProvider } from '@orot/provider-openai';
-import { FakeBridge } from '../../../../../../packages/provider-openai/__tests__/providerTestSupport';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { assertPossibilityTransportFailure } from '../testSupport/possibilityTransportFailureFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
-import { localData } from '../featureServiceFixtures';
+import { possibilityTransportFixture } from '../testSupport/possibilityTransportFixture';
+import { localData, memoryTransportFixture } from '../featureServiceFixtures';
+import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
+import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
+
+jest.mock('../../../storage/secureDatabase', () => ({
+  openLocalAgentMemoryDatabase: jest.fn(),
+}));
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 // The native transport emits scripted packets only. JS provider mapping, consent,
 // durable graph, evidence validation and protected SQLite storage are production code.
 test.each([
-  'complete',
-  'denied',
-  'invalid-citation',
-  'revised-final',
-  'transport-final',
-  'native-malformed-final',
+  ['complete', 'synthetic-model-a'],
+  ['complete', 'synthetic-model-b'],
+  ['denied', 'synthetic-model-a'],
+  ['invalid-citation', 'synthetic-model-a'],
+  ['revised-final', 'synthetic-model-a'],
+  ['revised-tool-final', 'synthetic-model-a'],
+  ['revised-tool-invalid-schema', 'synthetic-model-a'],
+  ['revised-tool-transport', 'synthetic-model-a'],
+  ['transport-final', 'synthetic-model-a'],
+  ['native-malformed-final', 'synthetic-model-a'],
 ] as const)(
-  'runs the possibility request across the native contract (%s)',
-  async mode => {
+  'runs the possibility request across the native contract (%s, %s)',
+  async (mode, modelId) => {
     const opened = openSqliteTestDatabase(':memory:');
     const original = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
     NativeModules.OrotProviderDiagnostics = { enabled: true, report };
     try {
       await runMigrations(opened.database);
+      jest
+        .mocked(openLocalAgentMemoryDatabase)
+        .mockResolvedValue(opened.database);
       const artifacts = createConversationArtifactStorage(opened.database);
       await artifacts.createSession(
         'session',
@@ -43,112 +55,21 @@ test.each([
         question,
         createdAt,
       });
-      let sequence = 0;
-      const evidenceCounts: number[] = [];
-      const bridge = new FakeBridge(async (id, target) => {
-        target.emit({
-          requestId: id,
-          type: 'response_started',
-          responseId: `response-${id}`,
-        });
-        const call = target.started.length;
-        if (call === 3 && mode === 'transport-final') {
-          target.emit({
-            requestId: id,
-            type: 'failed',
-            error: { kind: 'transport', message: 'synthetic closed transport' },
-          });
-          return;
-        }
-        if (call === 3 && mode === 'native-malformed-final') {
-          target.emit({
-            requestId: id,
-            type: 'failed',
-            error: {
-              kind: 'malformed_response',
-              message: 'synthetic native parser rejected',
-            },
-          });
-          return;
-        }
-        let text = call === 1 ? '요청하신 내용을 살펴볼게요.' : 'ALLOW';
-        if (call > 2) {
-          const evidence = target.started
-            .at(-1)!
-            .request.messages.flatMap(message => {
-              if (!('role' in message) || message.role !== 'user') return [];
-              try {
-                const value = JSON.parse(message.content);
-                return Array.isArray(value.evidence) ? value.evidence : [];
-              } catch {
-                return [];
-              }
-            });
-          evidenceCounts.push(evidence.length);
-          text = JSON.stringify({
-            type: 'result',
-            value: {
-              answerKind: mode === 'denied' ? 'conversation' : 'grounded',
-              answer:
-                mode === 'denied'
-                  ? '어떤 점이 궁금하신지 알려주시겠어요?'
-                  : '합성 공개 자료는 추가 확인이 필요하다고 설명해요. 개인의 진단은 정할 수 없어요.',
-            },
-            citations:
-              mode === 'invalid-citation'
-                ? ['unknown']
-                : evidence.map(item => item.evidenceId),
-          });
-        }
-        const preview =
-          mode === 'revised-final' && call === 3
-            ? '아직 끝나지 않은 미리보기'
-            : text;
-        target.emit({ requestId: id, type: 'text_delta', text: preview });
-        target.emit({ requestId: id, type: 'completed', text });
-      });
-      const search = jest.fn(async (id: string) => {
-        bridge.emit({
-          requestId: id,
-          type: 'response_started',
-          responseId: 'web-response',
-        });
-        const text = 'Synthetic public source: further assessment is needed.';
-        bridge.emit({ requestId: id, type: 'text_delta', text });
-        bridge.emit({
-          requestId: id,
-          type: 'completed',
-          text,
-          webSearch: {
-            callCount: 1,
-            citations: [
-              {
-                title: 'Synthetic public source',
-                url: 'https://example.org/source',
-              },
-            ],
-          },
-        });
-      });
-      const provider = createChatGPTPlanProvider({
-        bridge: Object.assign(bridge, { startPublicWebSearch: search }),
-        issuedClientID: 'synthetic-account',
-        model: { slug: 'gpt-6-luna', displayName: 'Synthetic' },
-        requestIDFactory: () => `request-${++sequence}`,
-      });
+      const { selected, bridge, search, evidenceCounts, toolMode } =
+        await possibilityTransportFixture(mode, modelId);
       const f = publicEvidenceFixture();
-      const selected = {
-        ...f.selected,
-        provider,
-        selection: { providerId: provider.id, modelId: 'gpt-6-luna' },
-      };
       f.authorize.mockImplementation(async request =>
         mode === 'denied' &&
         request.consentScope?.purpose === 'public_web_search'
           ? 'renewal_required'
           : 'authorized',
       );
-      const data = localData([]).data;
+      const memory = memoryTransportFixture();
+      if (toolMode) {
+        const memoryStorage = new SqlCipherAgentMemoryStorage(opened.database);
+        for (const record of memory.records) await memoryStorage.append(record);
+      }
+      const data = localData(toolMode ? memory.records : []).data;
       data.openConversationArtifactStorage = async () => artifacts;
       const send = createRagConversationService({
         selectedAi: async () => selected,
@@ -168,6 +89,7 @@ test.each([
         [],
         new AbortController().signal,
         {
+          ...(toolMode ? { inputOrigin: 'shortcut' as const } : {}),
           retentionRequestId: 'request',
           retentionSession: { id: 'session', version: 0 },
           openWorkflowContinuation: (owner, reconstruct) =>
@@ -193,6 +115,24 @@ test.each([
       expect(events).toContainEqual(
         expect.objectContaining({ type: 'initial_response' }),
       );
+      if (
+        mode === 'revised-tool-invalid-schema' ||
+        mode === 'revised-tool-transport'
+      ) {
+        expect(result).toMatchObject({
+          status: 'failure',
+          kind:
+            mode === 'revised-tool-invalid-schema'
+              ? 'validation_failed'
+              : 'provider_unavailable',
+        });
+        expect(await artifacts.read('request')).toBeNull();
+        expect(bridge.started).toHaveLength(
+          mode === 'revised-tool-invalid-schema' ? 5 : 4,
+        );
+        expect(failure).not.toHaveBeenCalled();
+        return;
+      }
       if (mode === 'transport-final' || mode === 'native-malformed-final') {
         assertPossibilityTransportFailure(
           result,
@@ -201,6 +141,28 @@ test.each([
         );
         expect(await artifacts.read('request')).toBeNull();
         expect(bridge.started).toHaveLength(3);
+        return;
+      }
+      if (mode === 'revised-tool-final') {
+        expect(result.status).toBe('answer');
+        expect(failure).not.toHaveBeenCalled();
+        const saved = await artifacts.read('request');
+        expect(JSON.stringify(saved)).toContain('최종 합성 기억 관찰입니다.');
+        expect(JSON.stringify(saved)).not.toContain(
+          '아직 끝나지 않은 미리보기',
+        );
+        expect(saved?.citations).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ sourceKind: 'reviewed_memory' }),
+          ]),
+        );
+        expect(bridge.started).toHaveLength(4);
+        expect(bridge.started.map(({ request }) => request.model)).toEqual(
+          Array(4).fill(modelId),
+        );
+        memory.assertScoped(bridge.started, f.authorize.mock.calls);
+        expect(f.authorize).toHaveBeenCalled();
+        expect(search).toHaveBeenCalledTimes(1);
         return;
       }
       if (mode === 'complete' || mode === 'revised-final') {
@@ -228,9 +190,15 @@ test.each([
         expect(await artifacts.read('request')).toBeNull();
       }
       expect(bridge.started).toHaveLength(3);
+      expect(bridge.started.map(({ request }) => request.model)).toEqual([
+        modelId,
+        modelId,
+        modelId,
+      ]);
       expect(evidenceCounts).toEqual(mode === 'denied' ? [0] : [1]);
       expect(search).toHaveBeenCalledTimes(mode === 'denied' ? 0 : 1);
     } finally {
+      jest.restoreAllMocks();
       NativeModules.OrotProviderDiagnostics = original;
       opened.close();
     }

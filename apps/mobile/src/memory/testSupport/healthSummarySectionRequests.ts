@@ -21,6 +21,8 @@ export const healthSummarySectionCases = [
       'Could you set aside one useful bit from that recap for next time?',
   },
   { mode: 'ordinary', question: '앞에 정리한 내용은 무슨 뜻이야?' },
+  // A save request about a new fact must not borrow the adjacent summary.
+  { mode: 'authored', question: '저는 아침마다 운동해요 기억해 줘' },
   {
     mode: 'ordinary',
     question: 'Which part of that summary should I review first?',
@@ -90,7 +92,11 @@ export function healthSummarySectionModel(
     const response: JsonObject = classifier
       ? {
           intent:
-            mode === 'ordinary' || mode === 'whole-summary' ? mode : 'section',
+            mode === 'ordinary' || mode === 'authored'
+              ? 'ordinary'
+              : mode === 'whole-summary'
+                ? 'whole-summary'
+                : 'section',
         }
       : {
           slot: 'section_2',
@@ -121,6 +127,7 @@ export function expectedHealthSummaryMemoryTools(
   if (mode === 'ordinary')
     return ['classify-memory-request', 'propose_conversation_template'];
   if (
+    mode === 'authored' ||
     mode === 'whole-summary' ||
     mode === 'selection-before' ||
     mode === 'selection-during-classifier'

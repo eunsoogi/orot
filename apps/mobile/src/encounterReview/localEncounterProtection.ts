@@ -9,37 +9,38 @@ const nativeGeneration = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 export function bindLocalEncounterProtection(
   bridge: ConversationExecutionAdapter | null,
 ): ConversationExecutionAdapter | null {
+  if (bridge?.bridgeAvailable !== true) return null;
+  const confirm = bindLocalProtectedDataGeneration();
+  return confirm ? { ...bridge, protectedDataAvailable: confirm } : null;
+}
+
+/** Bind the native protection witness without creating a Text execution adapter. */
+export function bindLocalProtectedDataGeneration() {
   const owner = NativeModules.ConversationExecutionModule as
     { encounterProtectedDataGeneration?: () => Promise<unknown> } | undefined;
-  if (
-    bridge?.bridgeAvailable !== true ||
-    typeof owner?.encounterProtectedDataGeneration !== 'function'
-  )
+  if (typeof owner?.encounterProtectedDataGeneration !== 'function')
     return null;
   const read = owner.encounterProtectedDataGeneration.bind(owner);
   let generation: string | undefined;
   let retired = false;
-  return {
-    ...bridge,
-    async protectedDataAvailable() {
-      if (retired) return false;
-      try {
-        const sample = await read();
-        if (
-          NativeModules.ConversationExecutionModule === owner &&
-          typeof sample === 'string' &&
-          nativeGeneration.test(sample) &&
-          (generation === undefined || generation === sample) &&
-          !retired
-        ) {
-          generation = sample;
-          return true;
-        }
-      } catch {
-        // The missing or failed native witness cannot become a positive Boolean.
+  return async function confirmProtectedDataGeneration() {
+    if (retired) return false;
+    try {
+      const sample = await read();
+      if (
+        NativeModules.ConversationExecutionModule === owner &&
+        typeof sample === 'string' &&
+        nativeGeneration.test(sample) &&
+        (generation === undefined || generation === sample) &&
+        !retired
+      ) {
+        generation = sample;
+        return true;
       }
-      retired = true;
-      return false;
-    },
+    } catch {
+      // The missing or failed native witness cannot become a positive Boolean.
+    }
+    retired = true;
+    return false;
   };
 }

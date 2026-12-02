@@ -101,6 +101,7 @@ export function createConversationToolBundle(input: {
                     () =>
                       input.observer?.expectedConversationModel?.isCurrent?.() !==
                       false,
+                    input.observer?.overviewVisitSelection,
                   ),
                   input.data,
                   input.registry,

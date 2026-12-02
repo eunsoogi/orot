@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   loadLiveResponsesSettings,
   type LiveResponsesSettings,
@@ -6,14 +6,25 @@ import {
 import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import { voiceSettingsStore } from './voiceSettingsStore';
 
+/** Recheck the saved preview on both credential and consent invalidation. */
+export function useCurrentVoicePairPreview(
+  settings?: Extract<LiveResponsesSettings, { kind: 'active' }>,
+) {
+  const [, invalidate] = useState(0);
+  useEffect(
+    () => settings?.subscribe(() => invalidate(current => current + 1)),
+    [settings],
+  );
+  return settings?.current() ? settings : undefined;
+}
+
 /** Restoring verified choices only affects form presentation. It cannot create
  * a new grant or change storage. A newer explicit draft always wins. */
 export function usePreviouslyReviewedVoicePair(input: {
   revision: number | null;
   eligible: boolean;
   hasDraft: boolean;
-  allowed: readonly LiveResponsesBackend[];
-  allowSavedPreview: boolean;
+  freshToolModels: readonly LiveResponsesBackend[] | null;
   restore: (
     revision: number,
     settings: Extract<LiveResponsesSettings, { kind: 'active' }>,
@@ -36,8 +47,8 @@ export function usePreviouslyReviewedVoicePair(input: {
           !voiceSettingsStore.accountRevisionMatches(revision) ||
           settings.kind !== 'active' ||
           !settings.current() ||
-          (!latest.allowSavedPreview &&
-            !latest.allowed.includes(settings.nativeGrant.backendModel))
+          (latest.freshToolModels !== null &&
+            !latest.freshToolModels.includes(settings.nativeGrant.backendModel))
         )
           return;
         latest.restore(revision, settings);

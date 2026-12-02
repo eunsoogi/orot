@@ -1,4 +1,9 @@
-import { type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
+import {
+  useStartupOverviewGroupReceipt,
+  useStartupOverviewSelectionReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
+import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
 import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
@@ -37,18 +42,49 @@ export function OverviewMetrics({
 }) {
   const data = useOverviewMetrics();
 
-  const cards = groupOverviewCardSelection(data.selection);
+  const cards = useMemo(
+    () => groupOverviewCardSelection(data.selection),
+    [data.selection],
+  );
   const reports = {
     possibilities: diseasePossibilityWidget,
     'health-summary': healthSummaryWidget,
   };
   // Reports already have an independent protected owner. A terminal chart
   // failure must not remove the legacy report actions.
-  const widgets = (
-    data.widgets ??
-    (data.state === 'loading' ? cards : appendDefaultOverviewArtifacts(cards))
-  ).filter(
+  const configured = useMemo(
+    () =>
+      data.widgets ??
+      (data.state === 'loading'
+        ? cards
+        : appendDefaultOverviewArtifacts(cards)),
+    [data.widgets, data.state, cards],
+  );
+  const widgets = configured.filter(
     choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
+  );
+  const selection = useMemo<StartupOverviewFrame['selection']>(() => {
+    if (data.state === 'loading') return { state: 'pending' };
+    const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
+    // The shared heart tile renders the workout subrow when selected.
+    if (configured.includes('heartRate')) expects.add('workoutHeart');
+    if (configured.includes('health-summary')) expects.add('healthSummary');
+    if (configured.includes('possibilities')) expects.add('possibility');
+    return {
+      state: data.state === 'failed' ? 'unavailable' : 'resolved',
+      expects,
+    };
+  }, [data.state, configured]);
+  useStartupOverviewSelectionReceipt(selection);
+  useStartupOverviewGroupReceipt(
+    'ordinary',
+    data.state === 'loading'
+      ? undefined
+      : data.state === 'failed' || data.state === 'stale'
+        ? 'unavailable'
+        : data.quantityTruncated || Object.keys(data.metrics).length > 0
+          ? 'ready'
+          : 'verified-empty',
   );
   const placeholderStatus: Extract<
     ChartStatus,
@@ -146,13 +182,7 @@ export function OverviewMetrics({
               <OverviewHeartPanel
                 width={width}
                 metrics={data.metrics}
-                state={
-                  data.state === 'ready' || data.state === 'stale'
-                    ? 'ready'
-                    : data.state === 'failed'
-                      ? 'failed'
-                      : 'loading'
-                }
+                state={data.state}
                 workout={data.heart?.workout}
               />
             ) : isOverviewSnapshotMetric(metric) ? (

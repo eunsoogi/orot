@@ -6,7 +6,7 @@ import { useArchivedCitationOpen } from '../../ragConversation/useArchivedCitati
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { useOverviewPossibilityArtifact } from './useOverviewPossibilityArtifact';
 import {
-  useOverviewHealthSummaryArtifact,
+  useOverviewHealthSummaryArtifactState,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
@@ -26,11 +26,15 @@ type Owner = Omit<OverviewHealthSummaryOwner, 'onLinkError'> & {
 export function useOverviewOwnedHealthWidgets(owner: Owner) {
   const [failed, setFailed] = useState(false);
   const onLinkError = useCallback(() => setFailed(true), []);
-  const summary = useOverviewHealthSummaryArtifact({ ...owner, onLinkError });
+  const summary = useOverviewHealthSummaryArtifactState({
+    ...owner,
+    onLinkError,
+  });
   const artifact = useOverviewPossibilityArtifact({
     store: owner.store,
     active: owner.active,
     isCurrent: owner.isCurrent,
+    actionsCurrent: owner.actionsCurrent,
     openDatabase: openLocalConversationArchiveDatabase,
     isCurrentDatabase,
     send: owner.services.sendRagMessage,
@@ -41,7 +45,9 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
       : undefined;
   const open = useArchivedCitationOpen(target, owner.onOpenSource, onLinkError);
   return {
-    summary,
+    summary: summary?.view,
+    summarySettled: summary?.settled === true,
+    possibilitySettled: artifact.settledForHandoff,
     possibility: owner.active ? (
       <>
         <OverviewPossibilityArtifact
@@ -49,6 +55,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
           onOpenCitation={(selection, citation) => {
             if (
               !owner.isCurrent() ||
+              owner.actionsCurrent?.() === false ||
               selection.target !== target ||
               artifact.state !== 'ready' ||
               artifact.detail.possibilityOriginalCurrent?.() === false
