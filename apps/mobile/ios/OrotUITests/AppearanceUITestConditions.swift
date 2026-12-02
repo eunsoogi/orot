@@ -57,6 +57,7 @@ enum AppearanceUITestConditions {
     struct Observation: Codable {
         let session: String
         let status: String
+        let strategy: String?
         let command: String
         let appliedCount: Int
         let applicationScheme: String

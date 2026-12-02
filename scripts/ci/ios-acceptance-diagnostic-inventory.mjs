@@ -1,3 +1,6 @@
+export const systemDisplayModeTest =
+  'OrotUITests/RootNavigationUITests/testDisplayModeSystemFollowsDeviceAcrossColdRelaunch';
+
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
   // This fresh-install probe reads protected Apple pages without configuring a model.
@@ -11,6 +14,7 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/SelectedEncounterNativeUITests/testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval',
   // Exercise Settings persistence across app relaunches on a fresh owned Simulator.
   'OrotUITests/RootNavigationUITests/testDisplayModeExplicitChoicesSurviveColdRelaunch',
+  systemDisplayModeTest,
   // Starts a clean Simulator app with synthetic appearance and never submits the draft.
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewComposerKeepsDraftAcrossTabsAndOpensDedicatedHistory',
   // Every retained History journey starts with its own empty protected store.
