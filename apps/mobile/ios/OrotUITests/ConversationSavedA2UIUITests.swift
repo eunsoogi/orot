@@ -13,7 +13,9 @@ final class ConversationSavedA2UIUITests: OrotFailFastTestCase {
         let receipt = app.staticTexts["saved-layout-fixture-receipt"]
         XCTAssertTrue(UITestConditions.exists(receipt))
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "rag-conversation-screen")), receipt.label)
-        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        let historyAction = app.buttons["conversation-composer-history"]
+        XCTAssertTrue(UITestConditions.exists(historyAction) && historyAction.isHittable)
+        historyAction.tap()
         NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
         let session = UITestConditions.element(app, "conversation-history-session-2")
         XCTAssertTrue(UITestConditions.exists(session) && session.isHittable)
