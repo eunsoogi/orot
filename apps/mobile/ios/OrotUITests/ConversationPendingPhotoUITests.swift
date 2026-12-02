@@ -20,7 +20,7 @@ import XCTest
             let before = title.frame.minY - reading.frame.minY
             reading.swipeUp()
             try observePendingPhotoReceipt("held-1", session: session) {
-                try submitPhotoGroup(app, caption: "Synthetic pending red", inOrder: [.red]) {
+                try submitPhotoGroup(app, caption: "Synthetic pending red", inOrder: [.red], selectPhoto: tapPendingPickerPhoto) {
                     XCTAssertTrue(!title.exists || title.frame.minY - reading.frame.minY < before - 1,
                                   "Send must start from a scrolled dashboard after picking and typing.")
                 }
@@ -34,7 +34,7 @@ import XCTest
 
             let longCaption = "Synthetic pending pair." + String(repeating: " Keep the Sending receipt visible while this caption wraps.", count: 3)
             try observePendingPhotoReceipt("held-2", session: session) {
-                try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue])
+                try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue], selectPhoto: tapPendingPickerPhoto)
             }
             assertPendingPhoto(app, caption: longCaption, colors: [.red, .blue])
             try verifyPendingPhotoReturns(app, caption: longCaption, colors: [.red, .blue])
@@ -45,6 +45,25 @@ import XCTest
             waitForPendingPhotoToClear(app)
             pendingPhotoCommand("inspect", result: "stopped-2", session: session)
             XCTAssertFalse(app.staticTexts["Synthetic photo receipt"].exists)
+        }
+
+        /// At large text, the private-access notice can push the first row behind the picker controls.
+        /// Read the actual grid again after scrolling so a reused cell cannot stand in for the requested color.
+        private func tapPendingPickerPhoto(_ photo: XCUIElement, _ picker: XCUIApplication, _ color: Color) throws {
+            let pickerFrame = picker.frame
+            let photoFrame = photo.frame
+            let readingArea = pickerFrame.insetBy(dx: 0, dy: photoFrame.height)
+            if !readingArea.contains(CGPoint(x: photoFrame.midX, y: photoFrame.midY)) {
+                picker.swipeUp()
+            }
+            let visible = picker.images.matching(identifier: "PXGGridLayout-Info").allElementsBoundByIndex.filter { candidate in
+                let frame = candidate.frame
+                return pickerFrame.contains(frame) && readingArea.contains(CGPoint(x: frame.midX, y: frame.midY)) &&
+                    color.matchesCenter(of: candidate)
+            }
+            let match = try XCTUnwrap(visible.count == 1 ? visible.first : nil,
+                                      "Expected one fully visible synthetic \(color) photo clear of picker controls")
+            match.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
 
         /// Large text places the setup actions several pages below the fold. Use the existing

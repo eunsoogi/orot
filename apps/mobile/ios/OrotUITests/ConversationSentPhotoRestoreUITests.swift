@@ -101,7 +101,7 @@ import XCTest
             try openOverview(app)
         }
 
-        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color], beforeSend: () -> Void = {}) throws {
+        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color], selectPhoto: @MainActor (XCUIElement, XCUIApplication, Color) throws -> Void = { photo, _, _ in photo.tap() }, beforeSend: () -> Void = {}) throws {
             let input = node(app, "rag-conversation-input")
             XCTAssertTrue(input.waitForAppearance() && input.isHittable, app.debugDescription)
             tapReadyPhotoButton(app.buttons["사진 첨부"], in: app)
@@ -110,10 +110,10 @@ import XCTest
             XCTAssertTrue(grid.firstMatch.waitForAppearance())
             for color in colors {
                 let matches = grid.allElementsBoundByIndex.filter { color.matchesCenter(of: $0) }
-                try XCTUnwrap(
+                try selectPhoto(XCTUnwrap(
                     matches.count == 1 ? matches.first : nil,
                     "Expected one uniquely identifiable synthetic Photos asset for \(color).",
-                ).tap()
+                ), picker, color)
             }
             let add = picker.buttons["Add"]
             XCTAssertTrue(add.waitForAppearance() && add.isHittable, picker.debugDescription)
