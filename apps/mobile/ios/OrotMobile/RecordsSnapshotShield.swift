@@ -43,7 +43,7 @@ final class RecordsSnapshotShield {
 
     /// An uncovered detached tab may reattach only to its exact surviving owner and protection generation.
     func parkUncoveredOwner(_ view: UIView, in window: UIWindow) -> Int? {
-        guard localOnly, self.owner === view, self.window === window,
+        guard localOnly, owner === view, self.window === window,
               let scene, window.windowScene === scene, view.window == nil,
               cover == nil, !suspended, !locked, parkedGeneration == nil,
               scene.activationState == .foregroundActive,
@@ -55,7 +55,7 @@ final class RecordsSnapshotShield {
 
     func resumeParkedOwner(_ view: UIView, generation stamp: Int) -> Bool {
         guard parkedGeneration == stamp, generation == stamp,
-              self.owner === view, let window, view.window === window,
+              owner === view, let window, view.window === window,
               let scene, window.windowScene === scene,
               cover == nil, !suspended, !locked,
               scene.activationState == .foregroundActive,
@@ -103,7 +103,9 @@ final class RecordsSnapshotShield {
     func protectionWillLock(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene else { return }
         locked = true
-        if parkedGeneration != nil { generation += 1 }
+        if parkedGeneration != nil {
+            generation += 1
+        }
         conceal(in: window, scene: scene)
     }
 
@@ -164,12 +166,11 @@ final class RecordsSnapshotShield {
     }
 
     private func localizeOrRetire() {
-        guard let window, let scene, !suspended, !locked,
+        // A parked tab has no pixels; real protection loss advances its generation.
+        guard let window, let scene, !suspended, !locked, parkedGeneration == nil,
               window.windowScene === scene, scene.activationState == .foregroundActive,
               UIApplication.shared.isProtectedDataAvailable
         else { return }
-        // A parked tab has no pixels; real protection loss advances its generation.
-        if parkedGeneration != nil { return }
         guard let owner, owner.window === window else {
             retireDetachedOwnerIfSafe()
             return

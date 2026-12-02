@@ -117,12 +117,18 @@ final class RecordsSnapshotShieldTests: XCTestCase {
             view.retireOnWindowRebind = true
             view.parkOnSameWindowDetach = true
             var events: [String] = []
-            view.onRecordsCoverage = { if let kind = $0?["kind"] as? String { events.append(kind) } }
+            view.onRecordsCoverage = {
+                if let kind = $0?["kind"] as? String {
+                    events.append(kind)
+                }
+            }
             host.addSubview(view)
             defer { view.removeFromSuperview() }
             XCTAssertFalse(view.isHidden)
             let shield = delegate.appointmentSnapshotShields.shield(for: view)
-            if change == "covered" { shield.conceal(in: host, scene: scene) }
+            if change == "covered" {
+                shield.conceal(in: host, scene: scene)
+            }
             view.removeFromSuperview()
             XCTAssertTrue(view.isHidden)
             if change == "same" || change == "lock" {
