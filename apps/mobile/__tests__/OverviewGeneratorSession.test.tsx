@@ -150,7 +150,9 @@ test('an in-flight reply remains in the same conversation after Overview reentry
       citations: [],
     }),
   );
-  expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+  expect(
+    await screen.findByTestId('overview-assistant-reply'),
+  ).toHaveTextContent('A에게만 속한 늦은 답변');
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue('');
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(await screen.findByTestId('settings-open-provider'));
@@ -158,6 +160,11 @@ test('an in-flight reply remains in the same conversation after Overview reentry
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await enterHomeConversation();
+  const reply = screen.getByRole('button', {
+    name: 'A에게만 속한 늦은 답변',
+  });
+  expect(reply).toBeVisible();
+  await fireEvent.press(reply);
   expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
   await fireEvent.press(screen.getByTestId('conversation-composer-history'));
   expect(
