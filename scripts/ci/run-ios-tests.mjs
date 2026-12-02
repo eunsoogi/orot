@@ -21,6 +21,7 @@ import {
 } from './encounter-review-persistence-test-phases.mjs';
 import { iosTestXcodeArguments } from './ios-test-xcode-arguments.mjs';
 import { prepareSelectedMedicalDocumentPhoto } from './medical-document-photo-fixture.mjs';
+import { verifySystemAppearanceSelection } from './run-ios-system-appearance-test.mjs';
 
 const [profile, runFile, ownerFile, results, ...selected] = process.argv.slice(2);
 if (!results)
@@ -49,6 +50,7 @@ const { fixtureSelection, hostPreparation, isFixtureProfile } = resolveIosTestPr
 const fixtureSession = /^[a-f0-9-]{36}$/i.test(
   process.env.TEST_RUNNER_OROT_IOS_FIXTURE_SESSION ?? '',
 );
+verifySystemAppearanceSelection(profile, tests, fixtureSession, process.env);
 const sharedPersistence = process.env.OROT_IOS_SHARED_PERSISTENCE_PHASE !== undefined;
 if (tests.some((test) => encounterReviewPersistenceTests.includes(test)))
   verifyEncounterReviewPhaseSelection(profile, tests, process.env);

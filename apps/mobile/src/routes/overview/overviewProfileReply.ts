@@ -1,5 +1,9 @@
 import { getRagConversationCopy } from '../../ragConversation/copy';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
+import {
+  canPaintOverviewDirectPhoto,
+  latestOverviewDisplayMessage,
+} from '../../ragConversation/overviewLiveConversationTurn';
 import { restoredConversationInterruptionCopy } from '../../ragConversation/restoredConversationInterruptionCopy';
 
 /** Render only the current owned outcome, never an older or restored reply. */
@@ -11,6 +15,11 @@ export function overviewProfileReply(
     | 'error'
     | 'errorSurface'
     | 'messages'
+    | 'currentDisplayMessages'
+    | 'leaseRefreshRequired'
+    | 'quarantined'
+    | 'restoreFailed'
+    | 'restoring'
     | 'dismissedOverviewPlainFinalId'
   >,
   canPaint: boolean,
@@ -23,7 +32,7 @@ export function overviewProfileReply(
       : undefined;
   }
   if (!session.busy) {
-    const latest = session.messages.at(-1);
+    const latest = latestOverviewDisplayMessage(session);
     if (
       latest?.role === 'assistant' &&
       latest.incomplete &&
@@ -44,6 +53,7 @@ export function overviewProfileReply(
     if (
       latest?.role === 'assistant' &&
       latest.overviewPlainFinal &&
+      (!latest.directPhotoReply || canPaintOverviewDirectPhoto(session)) &&
       !latest.incomplete &&
       !latest.streaming &&
       !latest.restoredHistory &&

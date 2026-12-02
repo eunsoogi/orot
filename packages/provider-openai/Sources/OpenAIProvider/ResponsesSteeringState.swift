@@ -150,13 +150,13 @@ struct ResponsesSteeringState {
     }
 
     private func combinedUsage(_ result: ChatGPTResponsesResult) throws -> ChatGPTResponsesResult {
-        guard let originalUsage, let usage = result.usage else { return result }
-        let input = originalUsage.inputTokens + usage.inputTokens
-        let output = originalUsage.outputTokens + usage.outputTokens
-        let total = originalUsage.totalTokens + usage.totalTokens
+        guard successor, let usage = result.usage else { return result }
+        let input = (originalUsage?.inputTokens ?? 0) + usage.inputTokens
+        let output = (originalUsage?.outputTokens ?? 0) + usage.outputTokens
+        let total = (originalUsage?.totalTokens ?? 0) + usage.totalTokens
         guard max(input, output, total) <= 9_007_199_254_740_991 else { throw ResponsesMalformedDiagnostics.failure(.steeringUsageSum) }
-        // A partial cache count cannot represent the whole steered request.
-        let cached = originalUsage.cachedInputTokens.flatMap { first in
+        // Keep the known usage counts, but report cache usage only when both phases supplied it.
+        let cached = (originalUsage?.cachedInputTokens).flatMap { first in
             usage.cachedInputTokens.map { first + $0 }
         }
         return ChatGPTResponsesResult(text: result.text, toolCalls: result.toolCalls,

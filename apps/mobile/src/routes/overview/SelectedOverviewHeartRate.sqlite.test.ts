@@ -104,7 +104,8 @@ test.each(
           signal,
           category,
         );
-        expect(defaultReading?.fact.value).toBe(72);
+        expect(defaultReading?.fact.value).toBe(98);
+        expect(defaultReading?.fact.statistic).toBe('overview_daily_mean');
         expect(defaultReading?.selectionWitness).toBeNull();
       }
       await saveOverviewMetricSelection(repository, ['heartRate', 'sleep']);
@@ -122,6 +123,7 @@ test.each(
       expect(result?.observations.map(row => row.record.id)).toEqual([
         prefix + 'a1',
         prefix + 'a2',
+        prefix + 'b1',
       ]);
       if (!result) throw new Error('The selected fixture reading is required.');
       const registry = new LocalEvidenceReferenceRegistry();

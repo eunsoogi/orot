@@ -7,7 +7,7 @@ import {
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import { defaultQuantityObservationEvidence } from '../../healthEvidence/defaultObservationEvidence';
 import { readOverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
-import { quantitySensorSourceSql } from '../../healthEvidence/healthContext/quantitySensorSourceSql';
+import { workoutDurationSqlAmount } from '../../healthkit/workoutDurationAggregation';
 import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import { overviewMetricWindow } from './metricLoader';
 import { selectOverviewQuantitySeries } from './metricProjection';
@@ -56,7 +56,7 @@ export async function readSelectedOverviewWorkoutDurationEvidence(
   if (!covered) return;
 
   const at = localQueryTimestampKeyExpression('r.effective_at');
-  // Same quantity predicates, normalized sensor and half-open civil day as
+  // Same quantity predicates, half-open civil day as
   // the chart. Limit+1 is only a rejection detector, never a capped result.
   const { rows } = await tx.execute(
     `WITH exact AS MATERIALIZED (
@@ -69,7 +69,7 @@ export async function readSelectedOverviewWorkoutDurationEvidence(
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
         AND json_extract(r.payload_json, '$.value.unit') = 'min'
         AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
-        AND (${quantitySensorSourceSql}) = ?
+        AND ${workoutDurationSqlAmount("json_extract(r.payload_json, '$.value.amount')")}
         AND ${currentEvidenceCondition('health_observation')}
         ${defaultQuantityObservationEvidence()}
       ORDER BY at_key DESC, r.id
@@ -82,7 +82,6 @@ export async function readSelectedOverviewWorkoutDurationEvidence(
     [
       localQueryTimestampKey(covered.fromInclusive),
       localQueryTimestampKey(covered.toExclusive),
-      series.source,
       maximumContributors + 1,
     ],
   );
@@ -115,7 +114,7 @@ export async function readSelectedOverviewWorkoutDurationEvidence(
   }
   const fact: SelectedOverviewWorkoutDuration = {
     metric: 'workout_duration',
-    statistic: 'selected_sensor_daily_sum',
+    statistic: 'all_sources_daily_sum',
     date: day.date,
     unit: 'min',
     value: Math.round(day.sum),

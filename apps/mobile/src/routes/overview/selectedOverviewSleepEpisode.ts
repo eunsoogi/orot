@@ -1,5 +1,5 @@
 import { HealthObservationSchema } from '@orot/domain';
-import type { SqlExecutor } from '@orot/storage';
+import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import {
   overviewMetricWindow,
@@ -18,33 +18,39 @@ export async function readSelectedOverviewSleepEpisode(
 ) {
   if (signal.aborted) return;
   const { selection, witness } = await readOverviewPreferenceProof(tx);
-  if (!selection.includes('sleep') || !witness || signal.aborted) return;
+  // A null preference witness represents the same built-in selection that
+  // Overview renders. Protected-read admission remains independent of it.
+  if (!selection.includes('sleep') || signal.aborted) return;
   // With no episode requested this returns the same source-specific latest
   // timestamp but doesn't repeat the bounded episode query.
   const { metrics } = await projectOverviewMetricSnapshot(tx, now);
   const summary = metrics.sleep;
   if (!summary?.measuredAt || signal.aborted) return;
   let members: readonly string[] = [];
+  let combinedSources = false;
   const episode = await readOverviewSleepEpisode(
     tx,
     summary.measuredAt,
     overviewMetricWindow(now),
-    ids => {
+    (ids, combined) => {
       members = ids;
+      combinedSources = combined;
     },
+    'overview-display',
   );
+  const expectedMembers = new Set(members);
   if (
     !episode ||
     signal.aborted ||
     !members.length ||
     members.length > 512 ||
-    new Set(members).size !== members.length
+    expectedMembers.size !== members.length
   )
     return;
   const minutes = Math.round(episode.asleepMinutes);
   if (!Number.isSafeInteger(minutes) || minutes < 0) return;
   const { rows } = await tx.execute(
-    `SELECT r.id, r.payload_json FROM health_observations r
+    `SELECT r.id, r.effective_at, r.payload_json FROM health_observations r
       JOIN json_each(?) member ON member.value = r.id WHERE
       ${currentEvidenceCondition('health_observation')}
       ORDER BY r.id`,
@@ -53,7 +59,13 @@ export async function readSelectedOverviewSleepEpisode(
   if (rows.length !== members.length || signal.aborted) return;
   const dependencies = [];
   for (const row of rows) {
-    if (typeof row.payload_json !== 'string') return;
+    if (
+      typeof row.id !== 'string' ||
+      !expectedMembers.delete(row.id) ||
+      typeof row.effective_at !== 'string' ||
+      typeof row.payload_json !== 'string'
+    )
+      return;
     const parsed = HealthObservationSchema.safeParse(
       JSON.parse(row.payload_json),
     );
@@ -61,6 +73,8 @@ export async function readSelectedOverviewSleepEpisode(
     const record = parsed.data;
     if (
       record.id !== row.id ||
+      localQueryTimestampKey(record.effectiveAt) !==
+        localQueryTimestampKey(row.effective_at) ||
       record.observationKind !== 'measurement' ||
       record.value.kind !== 'text' ||
       !overviewSleepStage(record.value.text) ||
@@ -74,7 +88,9 @@ export async function readSelectedOverviewSleepEpisode(
     // Whole observed durations only: no samples, stage timestamps, or source labels.
     fact: {
       metric: 'sleep' as const,
-      statistic: 'selected_sensor_latest_observed_episode' as const,
+      statistic: combinedSources
+        ? ('overview_latest_observed_episode' as const)
+        : ('selected_sensor_latest_observed_episode' as const),
       displayedDate: summary.latest.date,
       asleepMinutes: minutes,
       stagesShown: episode.intervals.length > 0,

@@ -41,28 +41,28 @@ final class RecordsSnapshotShield {
         return generation
     }
 
-    /// An uncovered detached tab may reattach only to its exact surviving owner and protection generation.
+    /// Parking preserves identity only; no pixel or accessibility authority is granted while detached.
     func parkUncoveredOwner(_ view: UIView, in window: UIWindow) -> Int? {
         guard localOnly, owner === view, self.window === window,
               let scene, window.windowScene === scene, view.window == nil,
-              cover == nil, !suspended, !locked, parkedGeneration == nil,
-              scene.activationState == .foregroundActive,
+              cover == nil, !locked, parkedGeneration == nil,
               UIApplication.shared.isProtectedDataAvailable
         else { return nil }
         parkedGeneration = generation
         return generation
     }
 
-    func resumeParkedOwner(_ view: UIView, generation stamp: Int) -> Bool {
+    enum ParkedResume { case waitingForActivation, resumed, retired }
+
+    func resumeParkedOwner(_ view: UIView, generation stamp: Int) -> ParkedResume {
         guard parkedGeneration == stamp, generation == stamp,
               owner === view, let window, view.window === window,
               let scene, window.windowScene === scene,
-              cover == nil, !suspended, !locked,
-              scene.activationState == .foregroundActive,
-              UIApplication.shared.isProtectedDataAvailable
-        else { return false }
+              cover == nil, !locked, UIApplication.shared.isProtectedDataAvailable
+        else { return .retired }
+        guard !suspended, scene.activationState == .foregroundActive else { return .waitingForActivation }
         parkedGeneration = nil
-        return true
+        return .resumed
     }
 
     func conceal(in window: UIWindow, scene: UIWindowScene) {

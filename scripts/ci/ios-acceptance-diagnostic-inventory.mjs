@@ -2,6 +2,9 @@
 export const materialSwipeReversalTest =
   'OrotUITests/AiFeatureNavigationUITests/testGeneratedMaterialClosesAfterOneContinuousReversal';
 
+export const systemDisplayModeTest =
+  'OrotUITests/RootNavigationUITests/testDisplayModeSystemFollowsDeviceAcrossColdRelaunch';
+
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
   materialSwipeReversalTest,
@@ -14,6 +17,7 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/SelectedEncounterNativeUITests/testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval',
   // Exercise Settings persistence across app relaunches on a fresh owned Simulator.
   'OrotUITests/RootNavigationUITests/testDisplayModeExplicitChoicesSurviveColdRelaunch',
+  systemDisplayModeTest,
   // Starts a clean Simulator app with synthetic appearance and never submits the draft.
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewComposerKeepsDraftAcrossTabsAndOpensDedicatedHistory',
   // Every retained History journey starts with its own empty protected store.
@@ -21,6 +25,10 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewReadOnlyHistoryKeepsAShortReplyVisible',
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewHistoryCancelsPendingProtectedReportReadOnBack',
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewHistoryKeepsUserScrollThroughHydrationAndReopen',
+  // Reopen only disposable SQLite archive data in the actual History route.
+  'OrotUITests/ConversationSavedA2UIUITests/testSavedPreviewIsReadOnlyAndLegacyActionFallsBackToFullText',
+  // The saved-report sheet fixture holds protected evidence for an explicit dismissal check.
+  'OrotUITests/ConversationSavedReportSourceUITests/testSavedReportSourceSheetPresentsBeforeReadingAndDismissesWhileLoading',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
   'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
@@ -46,6 +54,8 @@ export const iosAcceptanceDiagnosticTests = [
 export const duoAcceptanceDiagnosticTests = [
   // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
+  'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',
+  'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitShowsEmptyAfterScheduleRetry',
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
   'OrotUITests/TestHostConnectionTests/testAppointmentRotationGeometryObservation',
   'OrotUITests/ChartConsumerAcceptanceUITests/testBloodPressureValuesAndDiastolicVoiceOver',
@@ -53,6 +63,8 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
   // Opt-in synthetic Health Data capture saves native drag frames for visual inspection.
   'OrotUITests/HealthScrollIndicatorUITests/testExpandedDarkHealthDataMovingIndicator',
+  // A populated stock Recent Records list exercises its outer drag strip and the shared Back target.
+  'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack',
   // Explicitly observe long-content bounds beside the native rail; keep default suites unchanged.
   'OrotUITests/RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testCancelAndSaveReopenExactRecordingAfterWindowReflow',

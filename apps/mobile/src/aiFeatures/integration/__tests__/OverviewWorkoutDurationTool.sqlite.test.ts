@@ -166,7 +166,7 @@ test('the live ordinary registry reads and restores one exact Workouts duration 
       'overview_workout_duration: ' +
         JSON.stringify({
           metric: 'workout_duration',
-          statistic: 'selected_sensor_daily_sum',
+          statistic: 'all_sources_daily_sum',
           date: '2035-01-19',
           unit: 'min',
           value: 58,
