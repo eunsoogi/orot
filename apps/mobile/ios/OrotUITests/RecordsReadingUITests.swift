@@ -99,18 +99,36 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
         assertHistoricalOriginal(app)
 
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["saved-memory-browser"])
-        let reopenedRow = app.buttons[rowIdentifier]
-        _ = try XCTUnwrap(FormUITestConditions.reveal(reopenedRow, in: app, scrollID: "navigation-route-scroll"))
-        XCTAssertFalse(UITestConditions.element(app, "saved-memory-verbatim").exists)
-        deleteHistoricalOriginal(app, row: reopenedRow)
+        // Foreground may already show the right text. Re-enter after the detail
+        // has withdrawn to require a new selected-detail read of that same row.
+        let reopenedRow = try returnToHistoricalRow(app, identifier: rowIdentifier)
+        reopenedRow.tap()
+        assertHistoricalOriginal(app)
+
+        let deletionRow = try returnToHistoricalRow(app, identifier: rowIdentifier)
+        deleteHistoricalOriginal(app, row: deletionRow)
         try ManualHistoryUITestSupport.backFromMemory(app)
         try ManualHistoryUITestSupport.openMemory(app)
         // Only a ready empty list proves that the deleted row stayed absent after a fresh protected read.
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["아직 저장된 기억이 없어요."]))
-        XCTAssertFalse(reopenedRow.exists)
+        XCTAssertFalse(deletionRow.exists)
         XCTAssertFalse(UITestConditions.element(app, "saved-memory-verbatim").exists)
+    }
+
+    @MainActor
+    private func returnToHistoricalRow(_ app: XCUIApplication, identifier: String) throws -> XCUIElement {
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        let browser = UITestConditions.element(app, "saved-memory-browser")
+        let original = UITestConditions.element(app, "saved-memory-verbatim")
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            browser.exists && !original.exists
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [returned]), .completed)
+        let row = app.buttons[identifier]
+        _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(row.isHittable && row.isEnabled)
+        XCTAssertTrue(row.label.contains("이 기억의 저장된 내용을 표시할 수 없어요."))
+        return row
     }
 
     @MainActor
@@ -134,6 +152,7 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
 
     @MainActor
     private func assertHistoricalOriginal(_ app: XCUIApplication) {
+        NavigationUITestConditions.route(app, markers: ["saved-memory-detail"])
         let original = UITestConditions.element(app, "saved-memory-verbatim")
         XCTAssertTrue(UITestConditions.exists(original))
         let words = original.label.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
