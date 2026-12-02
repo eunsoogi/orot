@@ -34,7 +34,7 @@ private final class OrotTestInvocationState: @unchecked Sendable {
 
     /// The iOS runner cannot invoke macOS simctl. It waits for the same host preparation while retaining this runner process.
     /// One loopback connection binds each UUID callback to its host. Host exit causes EOF, not an unbounded file wait.
-    private func fixtureBoundary(_ stage: String, name: String, passed: Bool? = nil) throws {
+    fileprivate func fixtureBoundary(_ stage: String, name: String, passed: Bool? = nil) throws {
         guard let session = ProcessInfo.processInfo.environment["OROT_IOS_FIXTURE_SESSION"] else { return }
         guard UUID(uuidString: session) != nil,
               let rawPort = ProcessInfo.processInfo.environment["OROT_IOS_FIXTURE_PORT"],
@@ -108,6 +108,15 @@ private final class OrotTestInvocationState: @unchecked Sendable {
 /// Compiled into test targets only. Each xcodebuild invocation owns a fresh namespace in its runner sandbox.
 /// This cannot intercept bootstrap failures before setup, or coordinate different test-target sandboxes.
 class OrotFailFastTestCase: XCTestCase {
+    @MainActor
+    func requestHostFixtureBoundary(_ stage: String) async throws {
+        _ = try XCTUnwrap(ProcessInfo.processInfo.environment["OROT_IOS_FIXTURE_SESSION"])
+        let caseName = name
+        try await Task.detached {
+            try OrotTestInvocationState.shared.fixtureBoundary(stage, name: caseName)
+        }.value
+    }
+
     /// Host reset may launch and stop the app. Keep XCTest's main run loop free to consume those lifecycle events.
     override final func setUp() async throws {
         try await super.setUp()

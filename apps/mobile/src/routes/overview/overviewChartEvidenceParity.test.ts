@@ -8,7 +8,7 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import * as reports from '../../healthEvidence/healthContext/healthContextReport';
 import { loadOverviewMetrics, overviewMetricWindow } from './metricLoader';
 
-test('Overview charts skip the AI workout-overlap enrichment with identical public projections', async () => {
+test('Overview charts skip the AI workout-overlap enrichment while only Workout duration changes its source group', async () => {
   const fixture = openOpSqliteFileQueue();
   const now = new Date('2026-01-15T12:00:00.000Z');
   const baselineQueries: string[] = [];
@@ -104,7 +104,19 @@ test('Overview charts skip the AI workout-overlap enrichment with identical publ
       await loadOverviewMetrics(tracing(chartQueries), now),
       await loadOverviewMetrics(tracing(chartQueries), later),
     ];
-    expect(charts).toEqual(baselines);
+    const withoutWorkouts = (entry: (typeof charts)[number]) => {
+      const metrics = { ...entry.metrics };
+      delete metrics.workouts;
+      return { ...entry, metrics };
+    };
+    expect(charts.map(withoutWorkouts)).toEqual(baselines.map(withoutWorkouts));
+    expect(charts[0]!.metrics.workouts?.latest).toEqual({
+      date: '2026-01-14',
+      value: 120,
+    });
+    expect(charts[1]!.metrics.workouts?.latest).toEqual(
+      charts[0]!.metrics.workouts?.latest,
+    );
     for (const chart of charts)
       expect(Object.keys(chart.metrics).sort()).toEqual([
         'bodyMass',
@@ -152,11 +164,19 @@ test('Overview charts skip the AI workout-overlap enrichment with identical publ
         ingestionCutoff,
         ['measurements', 'activity', 'sleep'],
       );
-      expect(chartReport.quantities).toEqual(
-        fullReport.quantities.map(series => ({
+      const nonWorkout = (series: { concept: string }) =>
+        series.concept !== 'workout_duration';
+      expect(chartReport.quantities.filter(nonWorkout)).toEqual(
+        fullReport.quantities.filter(nonWorkout).map(series => ({
           ...series,
           days: series.days.map(({ activityContext: _, ...day }) => day),
         })),
+      );
+      expect(
+        chartReport.quantities.find(series => !nonWorkout(series))?.days[0]
+          ?.sum,
+      ).toBe(
+        fullReport.quantities.find(series => !nonWorkout(series))?.days[0]?.sum,
       );
       expect(chartReport.sleep).toEqual(fullReport.sleep);
       expect(chartReport.days).toEqual(fullReport.days);

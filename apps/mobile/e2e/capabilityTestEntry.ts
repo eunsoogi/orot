@@ -75,6 +75,9 @@ export function registerCapabilityTestEntry(
         false,
       );
       break;
+    case 'conversation-saved-report-sheet':
+      require('./conversationSavedReportSheetEntry');
+      break;
     case 'conversation-retention':
       require('./conversationRetentionProbeEntry');
       break;
