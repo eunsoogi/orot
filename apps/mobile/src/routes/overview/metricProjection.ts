@@ -1,7 +1,8 @@
+import { compareHealthKitTimestamps } from '../../healthkit/commonObservations/time';
 import type { OverviewSleepEpisode } from './overviewSleepEpisode';
 import type { OverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
 import type { ChartRange } from '../../ui/charts/types';
-import { compareHealthKitTimestamps } from '../../healthkit/commonObservations/time';
+import { pooledWorkoutDurationSeries } from '../../healthkit/workoutDurationAggregation';
 import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
 
 export interface OverviewMetricDay {
@@ -30,38 +31,69 @@ export interface OverviewMetricProjection {
 }
 
 /** Keep every tile and its source label bound to the same quantity series. */
+type QuantitySeries = OverviewChartHealthContext['quantities'][number];
+type SelectedQuantitySeries = QuantitySeries & {
+  readonly contributors?: readonly string[];
+};
+
 export function selectOverviewQuantitySeries(
   report: OverviewChartHealthContext,
   metric: OverviewMetric,
   concept: string,
   unit: string,
-) {
+  presentation?: 'overview-display',
+): SelectedQuantitySeries | undefined {
   const matches = report.quantities.filter(
     item => item.concept === concept && item.unit === unit,
   );
-  if (metric !== 'workouts') return matches[0];
-
-  // The most frequently used tracker is not necessarily the last workout's
-  // source. Use the newest actual sample without pooling overlapping sources.
-  return matches.reduce<(typeof matches)[number] | undefined>(
-    (chosen, item) => {
-      const newest = item.days.at(-1)?.lastAt;
-      const previous = chosen?.days.at(-1)?.lastAt;
-      return newest &&
-        (!previous || compareHealthKitTimestamps(newest, previous) > 0)
-        ? item
-        : chosen;
-    },
-    undefined,
-  );
+  if (metric === 'bodyMass' && presentation === 'overview-display')
+    return selectBodyMassDays(matches);
+  return metric === 'workouts'
+    ? matches.find(item => item.source === pooledWorkoutDurationSeries)
+    : matches[0];
 }
 
-/** Uses one sensor series throughout; absent dates remain gaps and partial today is excluded from comparison. */
+/** Body mass is a point reading, not an additive metric. Take the latest
+ * actual reading for each day across admitted sensors; stable sensor ordering
+ * resolves exact timestamp ties without depending on volume or input order.
+ */
+function selectBodyMassDays(matches: readonly QuantitySeries[]) {
+  const winners = new Map<
+    string,
+    { day: QuantitySeries['days'][number]; source: string }
+  >();
+  for (const { days, source } of matches) {
+    for (const day of days) {
+      const previous = winners.get(day.date);
+      const order = previous
+        ? compareHealthKitTimestamps(day.lastAt, previous.day.lastAt)
+        : 1;
+      if (order > 0 || (order === 0 && source < previous!.source))
+        winners.set(day.date, { day, source });
+    }
+  }
+  const selected = [...winners.values()].sort((a, b) =>
+    a.day.date.localeCompare(b.day.date),
+  );
+  const latest = selected.at(-1);
+  return latest
+    ? {
+        concept: 'body_mass',
+        unit: 'kg',
+        source: latest.source,
+        contributors: [...new Set(selected.map(item => item.source))],
+        days: selected.map(item => item.day),
+      }
+    : undefined;
+}
+
+/** Absent dates remain gaps and partial today is excluded from comparison. */
 export function projectOverviewMetric(
   report: OverviewChartHealthContext,
   metric: OverviewMetric,
   sourceName: string,
   sleepMeasuredAt: string | null = null,
+  presentation?: 'overview-display',
 ): OverviewMetricProjection | null {
   const concept = {
     heartRate: 'heart_rate',
@@ -88,6 +120,7 @@ export function projectOverviewMetric(
           metric,
           concept[metric],
           unit[metric],
+          presentation,
         );
   if (metric !== 'sleep' && !series) return null;
   const values = new Map<string, number>();
@@ -136,6 +169,8 @@ export function projectOverviewMetric(
     complete.length >= 14 &&
     previous.length > 0 &&
     recent.length > 0 &&
+    // A change of scale is not evidence of a change in body mass.
+    (series?.contributors?.length ?? 0) <= 1 &&
     !report.limitations.includes('quantity_sensor_series_limit_reached');
   const currentParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: report.window.timeZone,

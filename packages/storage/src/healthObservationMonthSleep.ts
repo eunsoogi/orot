@@ -1,7 +1,9 @@
 import {
-  healthObservationChartSourceExpression,
+  healthObservationChartDisplaySourceExpression,
   healthObservationMonthBoundaries,
   maxHealthObservationMonthBuckets,
+  monthChartSourceProjection,
+  parseMonthChartSources,
   type HealthObservationMonthWindow,
 } from './healthObservationMonthQuantity';
 import { healthObservationPagePredicate } from './healthObservationPageFilter';
@@ -10,6 +12,7 @@ import type { SqlExecutor, SqlValue } from './sql';
 export interface HealthObservationSleepBucket {
   readonly effectiveAt: string;
   readonly source: string;
+  readonly contributingSources?: readonly string[];
   readonly minutes: number;
 }
 
@@ -18,7 +21,7 @@ const finish = milliseconds("json_extract(payload_json, '$.endedAt')");
 const start = milliseconds('effective_at');
 
 /** Clip overlapping asleep segments to the local-day/window edges and union
- * them in SQLite. Never sum overlapping stages, gaps, or unlike source lines. */
+ * them in SQLite across sources. Never sum overlapping stages or gaps. */
 export async function readHealthObservationMonthSleep(
   executor: SqlExecutor,
   window: HealthObservationMonthWindow,
@@ -36,10 +39,10 @@ export async function readHealthObservationMonthSleep(
     days[index + 1] ? Date.parse(days[index + 1]!.effectiveAt) : to,
   ]);
   const result = await executor.execute(
-    `SELECT bucket_at, source, SUM(finish - MAX(start, COALESCE(prior_finish, start))) / 60000.0 AS minutes
+    `SELECT bucket_at, ${monthChartSourceProjection('combined-measured-sleep')}, SUM(finish - MAX(start, COALESCE(prior_finish, start))) / 60000.0 AS minutes
      FROM (
        SELECT bucket_at, source, start, finish, MAX(finish) OVER (
-         PARTITION BY bucket_at, source ORDER BY start, finish
+         PARTITION BY bucket_at ORDER BY start, finish, source
          ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
        ) AS prior_finish
        FROM (
@@ -51,7 +54,7 @@ export async function readHealthObservationMonthSleep(
              .join(' ')}) AS days
          JOIN (
            SELECT ${start} AS start_ms, ${finish} AS end_ms,
-             ${healthObservationChartSourceExpression} AS source
+             ${healthObservationChartDisplaySourceExpression} AS source
            FROM health_observations
            WHERE ${scope.where} AND ${finish} > ?
              AND json_extract(payload_json, '$.value.kind') = 'text'
@@ -63,7 +66,7 @@ export async function readHealthObservationMonthSleep(
        WHERE finish > start
      ) AS union_ranges
      WHERE prior_finish IS NULL OR finish > prior_finish
-     GROUP BY bucket_at, source ORDER BY bucket_at, source LIMIT ?`,
+     GROUP BY bucket_at ORDER BY bucket_at LIMIT ?`,
     [
       ...bindings,
       ...scope.parameters,
@@ -83,6 +86,12 @@ export async function readHealthObservationMonthSleep(
       minutes <= 0
     )
       throw new Error('Invalid measured sleep chart bucket.');
-    return { effectiveAt: bucket_at, source, minutes };
+    const contributingSources = parseMonthChartSources(row.contributing_sources);
+    return {
+      effectiveAt: bucket_at,
+      source,
+      ...(contributingSources ? { contributingSources } : {}),
+      minutes,
+    };
   });
 }

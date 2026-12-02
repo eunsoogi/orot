@@ -7,6 +7,7 @@ export async function executeIosFixtureSession({
   identifiers,
   command,
   handle,
+  activeStages = [],
   environment = {},
   onOwnedGroupSpawn,
 }) {
@@ -86,15 +87,19 @@ export async function executeIosFixtureSession({
           if (seen.has(request.token))
             throw new Error('Fixture request token reused for a different boundary');
           seen.add(request.token);
-          if (!identifier || !['prepare', 'complete'].includes(request.stage))
+          if (!identifier || !['prepare', 'complete', ...activeStages].includes(request.stage))
             throw new Error('Unknown fixture session case or stage');
           if (request.stage === 'prepare') {
             if (failure || active || entered.has(identifier))
               throw new Error('Repeated, overlapping or post-failure fixture preparation');
             entered.add(identifier);
             active = identifier;
-          } else if (active !== identifier || typeof request.passed !== 'boolean')
-            throw new Error('Fixture completion does not match its prepared case');
+          } else if (
+            active !== identifier ||
+            (request.stage === 'complete' && typeof request.passed !== 'boolean') ||
+            (request.stage !== 'complete' && failure)
+          )
+            throw new Error('Fixture boundary does not match its prepared case');
           await handle({ ...request, identifier });
           if (request.stage === 'complete') {
             active = undefined;

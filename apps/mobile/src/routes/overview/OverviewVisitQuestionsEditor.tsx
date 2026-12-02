@@ -56,6 +56,7 @@ export function OverviewVisitQuestionsEditor({
       testID="overview-visit-snapshot-surface"
       pointerEvents={enabled ? 'auto' : 'none'}
       retireOnWindowRebind
+      parkOnSameWindowDetach
       onLocalized={onCovered}
       onDetached={onCovered}
     >

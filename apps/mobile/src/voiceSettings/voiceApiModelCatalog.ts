@@ -29,12 +29,23 @@ export async function discoverApiModels(
     throw new Error('access');
   if (response.status === 429) throw new Error('rate-limit');
   if (!response.ok) throw new Error('server');
+  if (signal.aborted) throw new Error('network');
+  // React Native can finish fetching headers before its body reader settles.
+  // A cancelled refresh must release the caller even if that reader stays pending.
+  let onAbort!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    onAbort = () => reject(new Error('network'));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
   let payload: { data?: { id?: unknown }[] };
   try {
-    payload = await response.json();
+    payload = await Promise.race([response.json(), cancelled]);
   } catch {
-    throw new Error('invalid');
+    throw new Error(signal.aborted ? 'network' : 'invalid');
+  } finally {
+    signal.removeEventListener('abort', onAbort);
   }
+  if (signal.aborted) throw new Error('network');
   if (!Array.isArray(payload?.data)) throw new Error('invalid');
   if (!(await isCurrent(revision))) throw new Error('account-changed');
   return {

@@ -37,7 +37,11 @@ export async function readSelectedOverviewBodyMass(
   )
     return;
   const window = overviewMetricWindow(now);
-  const report = await readOverviewChartHealthContext(tx, window);
+  const report = await readOverviewChartHealthContext(
+    tx,
+    window,
+    'overview-display',
+  );
   if (
     signal.aborted ||
     report.limitations.includes('quantity_sensor_series_limit_reached')
@@ -48,6 +52,7 @@ export async function readSelectedOverviewBodyMass(
     'bodyMass',
     'body_mass',
     'kg',
+    'overview-display',
   );
   const chosen = series?.days.at(-1);
   if (
@@ -57,7 +62,13 @@ export async function readSelectedOverviewBodyMass(
     chosen.latest <= 0
   )
     return;
-  const summary = projectOverviewMetric(report, 'bodyMass', '');
+  const summary = projectOverviewMetric(
+    report,
+    'bodyMass',
+    '',
+    null,
+    'overview-display',
+  );
   if (
     signal.aborted ||
     summary?.metric !== 'bodyMass' ||
