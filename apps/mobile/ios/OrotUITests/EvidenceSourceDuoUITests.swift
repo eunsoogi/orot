@@ -199,7 +199,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
     private func visitRootTab(_ tab: String, marker: XCUIElement, in app: XCUIApplication) throws {
         let identifier = "navigation-tab-\(tab)"
         let control = app.buttons[identifier]
-        try require("Root tab is available: \(tab)") { control.exists }
+        try require("Root tab is available: \(tab). \(NavigationUITestConditions.captureUnavailableRootTab(app, identifier, testCase: self))") { control.exists }
         try NavigationUITestConditions.tapNavigation(app, identifier)
         try require("Root tab opened its own route: \(tab)") { marker.exists }
     }
@@ -232,10 +232,10 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
 
     /// Keep stock route checks bounded independently of the rapid keyboard transition observer.
     @MainActor
-    private func require(_ description: String, _ condition: @escaping () -> Bool) throws {
+    private func require(_ description: @autoclosure () -> String, _ condition: @escaping () -> Bool) throws {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
         guard XCTWaiter.wait(for: [ready], timeout: 12) == .completed else {
-            XCTFail(description)
+            XCTFail(description())
             throw RouteError.conditionUnsatisfied
         }
     }
