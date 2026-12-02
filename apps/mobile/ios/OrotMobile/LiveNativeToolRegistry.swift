@@ -29,6 +29,51 @@ struct LiveNativeToolRegistry {
         return eligible.contains(name)
     }
 
+    typealias ReceiptScope = (id: String, response: String)
+
+    struct InterruptedRounds {
+        var mutedDelegationID: String?
+        var retiredBySpeech: ReceiptScope?
+    }
+
+    /// A known tool-event ID can be compared after speech retires its round.
+    /// An unseen event cannot borrow that round's scope or gain execution authority.
+    func receipt(for envelope: [String: Any], owner: LiveResponsesAdmission.Owner,
+                 delegation: ReceiptScope?, retiredSpeech: ReceiptScope?,
+                 prior: ManagedToolEventReceipt?) -> ManagedToolEventReceipt
+    {
+        let retired: ReceiptScope? = if delegation == nil, case .tool? = prior {
+            retiredSpeech
+        } else {
+            nil
+        }
+        let scope = delegation ?? retired
+        let event = envelope["event"] as? [String: Any]
+        let item = event?["item"] as? [String: Any]
+        let kind = item?["type"] as? String
+        guard envelope["type"] as? String == "response.event",
+              let scope, envelope["delegation_id"] as? String == scope.id,
+              event?["type"] as? String == "response.output_item.done",
+              kind != "message", kind != "reasoning", let item
+        else { return .other }
+        // If an event names a response explicitly, it must agree with the retired identity.
+        if let retired {
+            let reported = [envelope["response_id"], event?["response_id"]].compactMap(\.self)
+            guard reported.allSatisfy({ $0 as? String == retired.response }) else { return .malformed }
+        }
+        return .identity(request(item, owner: owner, delegationID: scope.id, responseID: scope.response))
+    }
+
+    func request(_ item: [String: Any], owner: LiveResponsesAdmission.Owner,
+                 delegationID: String, responseID: String) -> LiveResponsesAdmission.Request?
+    {
+        guard item["type"] as? String == "function_call", let name = item["name"] as? String,
+              allows(name), let functionID = item["call_id"] as? String,
+              RealtimeVoiceToolLease.validID(functionID), let arguments = item["arguments"] as? String
+        else { return nil }
+        return .canonicalHealth(owner, delegationID, responseID, functionID, arguments)
+    }
+
     /// Bind the advertised JSON to exactly the same typed allowlist used by
     /// the parser. The existing managed serializer still owns grant and schema.
     func configuration(for admission: LiveResponsesAdmission) -> [String: Any]? {

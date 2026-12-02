@@ -43,7 +43,11 @@ export async function runDailyReport(
   providerDiagnostic('daily_report', 'persistence', 'started');
   let existing: Awaited<ReturnType<typeof input.storage.lookup>>;
   try {
-    existing = await input.storage.lookup(calendar.context.identity);
+    // A stopped turn can lose interest while the head read waits for the SQLite owner.
+    existing = await input.storage.lookup(
+      calendar.context.identity,
+      request.signal,
+    );
   } catch {
     if (request.signal.aborted) return fail('cancelled');
     providerDiagnostic('daily_report', 'persistence', 'failed');
