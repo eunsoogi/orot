@@ -35,7 +35,15 @@ test.each(['stalled', 'rejected'] as const)(
       expect(await binder.confirm()).toBe(true);
       binder.publish('chart');
       expect(confirm).toHaveBeenCalledTimes(1);
-      expect(publish).toHaveBeenCalledWith('chart');
+      expect(publish).toHaveBeenCalledWith('chart', expect.any(Function));
+      const proof = publish.mock.calls[0]?.[1];
+      expect(await proof()).toBe(false);
+      release(currentGeneration);
+      await held;
+      // Resolution delivers the original witness without republishing payload.
+      await Promise.resolve();
+      expect(await proof()).toBe(outcome === 'stalled');
+      expect(publish).toHaveBeenCalledTimes(1);
     } finally {
       release(currentGeneration);
       await held;
@@ -72,6 +80,48 @@ test.each(['same', 'native-lock', 'committed-writer-change'] as const)(
         await owner.execute('INSERT INTO continuity VALUES (1)');
       expect(await proof()).toBe(outcome === 'same');
     } finally {
+      NativeModules.ConversationExecutionModule = previous;
+      handle.close();
+    }
+  },
+);
+
+test.each(['native-lock', 'committed-writer-change'] as const)(
+  'a positive late witness cannot authorize retired foreground data: %s',
+  async outcome => {
+    const handle = openSqliteTestDatabase(':memory:');
+    const owner = guardedNativeDatabase(handle.database);
+    const previous = NativeModules.ConversationExecutionModule;
+    let resolve!: (value: string) => void;
+    const held = new Promise<string>(accept => {
+      resolve = accept;
+    });
+    const read = jest
+      .fn(async (): Promise<string> =>
+        outcome === 'native-lock' ? nextGeneration : currentGeneration,
+      )
+      .mockImplementationOnce(() => held);
+    NativeModules.ConversationExecutionModule = {
+      encounterProtectedDataGeneration: read,
+    };
+    const publish = jest.fn();
+    try {
+      await owner.execute('CREATE TABLE late_continuity (value INTEGER)');
+      const binder = bindOverviewReadContinuity(
+        { owner, ownerIsCurrent: () => true, protectedChart: true, publish },
+        async () => true,
+      );
+      binder.publish('chart');
+      const proof = publish.mock.calls[0]?.[1];
+      expect(await proof()).toBe(false);
+      resolve(currentGeneration);
+      await held;
+      if (outcome === 'committed-writer-change')
+        await owner.execute('INSERT INTO late_continuity VALUES (1)');
+      expect(await proof()).toBe(false);
+      expect(publish).toHaveBeenCalledTimes(1);
+    } finally {
+      resolve(currentGeneration);
       NativeModules.ConversationExecutionModule = previous;
       handle.close();
     }
