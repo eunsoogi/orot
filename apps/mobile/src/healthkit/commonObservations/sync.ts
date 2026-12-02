@@ -1,5 +1,4 @@
 import { tryWorkoutReadMetadataAnchor } from './tryStepAnchor';
-import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { commitObservedCommonPage } from './commitObservedCommonPage';
 import { reportDerivedHeartRateShape as reportShape } from './derivedHeartRateShapeDiagnostic';
 import { refreshRecentDiscreteHeartRate } from './refreshRecentDiscreteHeartRate';
@@ -11,6 +10,7 @@ import {
 } from './mapper';
 import {
   measureCommonObservationOperation,
+  withCommittedWorkoutNotification,
   commonSyncResult as result,
   type CommonObservationSyncResult,
   type SyncCommonObservationChangesOptions,
@@ -32,16 +32,16 @@ const PAGE_SIZE = 200;
 export function syncCommonObservationChanges(
   options: SyncCommonObservationChangesOptions,
 ): Promise<CommonObservationSyncResult> {
-  return serializeFeatureSync(options, async () => {
-    const outcome = await syncCommonObservationChangesExclusive(options);
-    if (options.feature === 'workouts' && outcome.upserted > 0)
-      notifyWorkoutImportCommitted();
-    return outcome;
-  });
+  return serializeFeatureSync(options, () =>
+    withCommittedWorkoutNotification(options, mark =>
+      syncCommonObservationChangesExclusive(options, mark),
+    ),
+  );
 }
 /** Commits each complete native page before using its opaque cursor for the next one. */
 async function syncCommonObservationChangesExclusive(
   options: SyncCommonObservationChangesOptions,
+  markWorkout?: () => void,
 ): Promise<CommonObservationSyncResult> {
   const { feature, healthKit, repository, now } = options;
   // Observer invalidation may arrive while queued, during native read, or
@@ -206,6 +206,7 @@ async function syncCommonObservationChangesExclusive(
             current: options.operationCurrent,
           }),
       );
+      if (committed.upserted > 0) markWorkout?.();
       upserted += committed.upserted;
       deleted += committed.deleted;
     }

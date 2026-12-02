@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { DoseEventSchema, HealthObservationSchema } from '@orot/domain';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -118,7 +118,10 @@ test.each([
             }),
           );
       }
-      const { run } = calendarReportService(connection.database, native);
+      const { run, generate } = calendarReportService(
+        connection.database,
+        native,
+      );
       const completed = await run(calendarTestRequest());
       if (completed.status !== 'completed')
         throw new Error(JSON.stringify(completed));
@@ -174,9 +177,29 @@ test.each([
         expect(text).not.toContain('질병 진단 기준은 아니에요');
       } else {
         expect(focus).toHaveLength(1);
-        expect(text).toContain(quiet);
-        if (todayWeight !== undefined) {
-          expect(text).not.toContain('관측된 3일');
+        expect(text).not.toContain(quiet);
+        if (todayWeight === undefined) {
+          expect(focus[0]?.sourceReferences).toHaveLength(1);
+          expect(focus[0]?.sourceReferences[0]?.recordId).toMatch(
+            /^pulse-[ab]$/,
+          );
+          expect(text).toMatch(/10[12]/);
+        } else {
+          const modelInput = JSON.stringify(generate.mock.calls[0]?.[0]);
+          expect(modelInput).toContain('61 kg');
+          expect(modelInput).toContain('관측된 3일');
+          expect(text).not.toContain(quiet);
+          expect(text).toContain('61 kg');
+          expect(text).toContain('같은 출처의 과거 관측 3일');
+          expect(text).toContain('60~64 kg');
+          expect(focus[0]?.sourceReferences).toEqual(
+            expect.arrayContaining(
+              weights.map(point => ({
+                source: 'health_observation',
+                recordId: point.id,
+              })),
+            ),
+          );
           expect(
             reopened.report.supportedContext.some(
               item =>
@@ -196,15 +219,9 @@ test.each([
       );
       try {
         expect(screen.queryByText(pulseEndpoints)).toBeNull();
-        expect(
-          screen.getByText(focus.find(item => item.focus === 'takeaway')!.text),
-        ).toBeVisible();
-        await fireEvent.press(screen.getByText('근거 기록 보기'));
-        expect(screen.getByText(pulseEndpoints)).toBeVisible();
-        if (missed) {
-          expect(screen.getByText(/NHS SPS/)).toBeVisible();
-          expect(screen.getByText(/중복 복용을 피하도록/)).toBeVisible();
-        }
+        if (focus[0]) expect(screen.getByText(focus[0].text)).toBeVisible();
+        expect(screen.queryByText('근거 기록 보기')).toBeNull();
+        expect(screen.queryByText(pulseEndpoints)).toBeNull();
       } finally {
         await view.unmount();
       }

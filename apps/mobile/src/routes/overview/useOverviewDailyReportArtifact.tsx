@@ -7,7 +7,6 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedReportAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
-import { ConversationDailyReportIdentity } from '../../ragConversation/ConversationMessageReceipt';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
@@ -215,10 +214,14 @@ export function useOverviewDailyReportArtifact(
           ? {
               status: 'settled',
               artifact: {
-                report: dailyReportPresentation(read.value),
-                metadata: <ConversationDailyReportIdentity report={target} />,
+                report: {
+                  ...dailyReportPresentation(read.value),
+                  introduction: undefined,
+                },
+                reportDate: target.identity.localDate,
                 sources: onOpenSource ? (
                   <DailyReportSourceLinks
+                    transcript
                     identity={target.identity}
                     runId={target.runId}
                     revision={target.revision}

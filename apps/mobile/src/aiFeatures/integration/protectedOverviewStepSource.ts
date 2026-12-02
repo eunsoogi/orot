@@ -2,6 +2,7 @@ import {
   prepareOverviewWorkoutDurationFact,
   restoreOverviewWorkoutDurationFact,
 } from './overviewWorkoutDurationFact';
+import { overviewHeartRateSources } from './overviewHeartRateFact';
 import {
   prepareOverviewSleepEpisodeFact,
   restoreOverviewSleepEpisodeFact,
@@ -12,6 +13,8 @@ import {
 } from './overviewBodyMassFact';
 import {
   decodeOverviewStepChangeReceipt,
+  overviewComparisonMetrics,
+  overviewHeartRateComparisonView,
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
   type OverviewComparisonKind,
@@ -34,6 +37,7 @@ export function createProtectedOverviewStepSource(
   bodyMassReader?: typeof readIsolatedOverview.readBodyMass,
   sleepReader?: typeof readIsolatedOverview.readSleepEpisode,
   durationReader?: typeof readIsolatedOverview.readWorkoutDuration,
+  heartReader?: typeof readIsolatedOverview.readHeartRate,
 ) {
   let warm: Promise<void> | undefined;
   function owner<T>(
@@ -79,7 +83,20 @@ export function createProtectedOverviewStepSource(
       },
     };
   }
+  const heartOwner = (
+    signal: AbortSignal,
+    active: () => boolean,
+    category: Parameters<NonNullable<typeof heartReader>>[3],
+  ) =>
+    heartReader &&
+    owner(
+      signal,
+      active,
+      (asOf, demand, publish: Parameters<NonNullable<typeof heartReader>>[2]) =>
+        heartReader(asOf, demand, publish, category),
+    );
   return {
+    ...overviewHeartRateSources(heartOwner),
     ...(typeof durationReader === 'function'
       ? {
           async readOverviewWorkoutDurationSource(
@@ -156,7 +173,10 @@ export function createProtectedOverviewStepSource(
             signal: AbortSignal,
             active: () => boolean,
             kind: OverviewComparisonKind = 'overview_steps_comparison',
+            approvedAsOf?: Date,
           ) {
+            if (kind === overviewHeartRateComparisonView && !approvedAsOf)
+              return;
             const admitted = owner(
               signal,
               active,
@@ -165,14 +185,14 @@ export function createProtectedOverviewStepSource(
                   asOf,
                   demand,
                   publish,
-                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                  overviewComparisonMetrics[kind],
                 ),
             );
             return (
               admitted &&
               prepareOverviewStepChangeFact({
                 ...admitted,
-                asOf: new Date(),
+                asOf: approvedAsOf ?? new Date(),
                 kind,
               })
             );
@@ -182,7 +202,9 @@ export function createProtectedOverviewStepSource(
             signal: AbortSignal,
           ) {
             const decoded = decodeOverviewStepChangeReceipt(receipt);
-            if (!decoded) return;
+            // Typed comparison receipts cannot become a fresh conversation grant.
+            if (!decoded || decoded.kind === overviewHeartRateComparisonView)
+              return;
             const { kind } = decoded;
             const admitted = owner(
               signal,
@@ -192,7 +214,7 @@ export function createProtectedOverviewStepSource(
                   asOf,
                   demand,
                   publish,
-                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                  overviewComparisonMetrics[kind],
                 ),
             );
             return (

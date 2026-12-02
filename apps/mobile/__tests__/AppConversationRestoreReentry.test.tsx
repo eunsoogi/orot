@@ -89,7 +89,7 @@ test.each(['same', 'changed'] as const)(
     try {
       await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
       const [firstId, firstSignal] = read.mock.calls[0]!;
-      expect(screen.getByTestId('conversation-history-restoring')).toBeTruthy();
+      expect(screen.queryByTestId('conversation-history-restoring')).toBeNull();
       await fireEvent.press(screen.getByTestId('navigation-tab-records'));
       expect(await screen.findByTestId('records-title')).toBeTruthy();
       expect(firstSignal.aborted).toBe(false);
@@ -104,13 +104,18 @@ test.each(['same', 'changed'] as const)(
       expect(freshSignal).not.toBe(firstSignal);
       expect(freshSignal.aborted).toBe(false);
       expect(firstSignal.aborted).toBe(true);
-      expect(screen.getByTestId('conversation-history-restoring')).toBeTruthy();
+      expect(screen.queryByTestId('conversation-history-restoring')).toBeNull();
+      const widgets = screen.getByTestId('overview-overview-sections');
       await act(async () => old.settle(oldAnswer));
       expect(screen.queryByText(oldAnswer)).toBeNull();
-      await act(async () => fresh.settle(newAnswer));
-      expect(screen.queryByText(newAnswer)).toBeNull();
+      expect(screen.getByTestId('overview-overview-sections')).toBe(widgets);
       await openTranscript();
+      const spinner = screen.getByTestId('conversation-history-restoring');
+      expect(spinner).toBeVisible();
+      expect(freshSignal.aborted).toBe(false);
+      await act(async () => fresh.settle(newAnswer));
       expect(await screen.findByText(newAnswer)).toBeVisible();
+      expect(screen.queryByTestId('conversation-history-restoring')).toBeNull();
       expect(screen.queryByText(oldAnswer)).toBeNull();
       expect(read).toHaveBeenCalledTimes(2);
     } finally {
@@ -204,7 +209,6 @@ test('retains the Overview draft and scroll without re-reading or exposing the a
     // A redundant new lookup would still be blocked on the first accessible render.
     expect(await screen.findByTestId('navigation-route-scroll')).toBe(scroll);
     expect(screen.queryByText(answer)).toBeNull();
-    expect(screen.getByTestId('navigation-route-scroll')).toBe(scroll);
     expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
       draft,
     );

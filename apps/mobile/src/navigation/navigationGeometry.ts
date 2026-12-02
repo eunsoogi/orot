@@ -110,6 +110,16 @@ function intersect(
   return { x, y, width: right - x, height: bottom - y };
 }
 
+/** Use the native docked frame in window points. A host that already resized
+ * consumes that portion of the overlap; only its residual may contract the route. */
+export function residualDockedKeyboardHeight(
+  viewport: NavigationGeometryRect | undefined,
+  keyboard: NavigationGeometryRect | undefined,
+): number {
+  if (!viewport || !keyboard || !intersect(viewport, keyboard)) return 0;
+  return viewport.y + viewport.height - Math.max(viewport.y, keyboard.y);
+}
+
 /** Removes one occlusion or division frame while retaining each remaining rectangle. */
 function subtractFrame(
   source: NavigationGeometryRect,

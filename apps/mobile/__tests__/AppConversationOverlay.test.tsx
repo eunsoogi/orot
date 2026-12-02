@@ -127,7 +127,7 @@ test('App navigation and its shell do not wait for or rerender on held route dat
   );
   try {
     await waitFor(() => expect(readHistory).toHaveBeenCalled());
-    expect(screen.getByTestId('conversation-history-restoring')).toBeTruthy();
+    expect(screen.queryByTestId('conversation-history-restoring')).toBeNull();
     await fireEvent.press(screen.getByTestId('assistant-floating-identity'));
     expect(
       await screen.findByTestId('assistant-appearance-scroll'),
@@ -139,9 +139,8 @@ test('App navigation and its shell do not wait for or rerender on held route dat
     expect(shellRender).toHaveBeenCalledTimes(duringSettings);
     await fireEvent.press(screen.getByRole('button', { name: '취소' }));
     expect(screen.queryByTestId('assistant-appearance-scroll')).toBeNull();
-    expect(
-      await screen.findByTestId('conversation-history-restoring'),
-    ).toBeTruthy();
+    expect(screen.getByTestId('overview-overview-sections')).toBeVisible();
+    expect(screen.queryByTestId('conversation-history-restoring')).toBeNull();
     const reader = readHistory.mock.calls.at(-1)?.[1];
     expect(reader?.aborted).toBe(false);
     await fireEvent.press(screen.getByTestId('navigation-tab-records'));

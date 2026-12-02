@@ -1,7 +1,8 @@
 import { t } from '../../i18n';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
+import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
 import { AppButton as Button } from '../../layout/AppButton';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { appColors } from '../../layout/appColors';
@@ -45,14 +46,9 @@ export function ApiCatalogAccount({
           onPress={() => setExpanded(value => !value)}
           testID={`${testIDPrefix}-account-details`}
         >
-          {titleBadge ? (
-            <View style={badgeStyles.titleLine}>
-              <Text style={styles.title}>OpenAI API</Text>
-              <Text style={badgeStyles.badge}>{titleBadge}</Text>
-            </View>
-          ) : (
+          <TitleBadgeLine badge={titleBadge}>
             <Text style={styles.title}>OpenAI API</Text>
-          )}
+          </TitleBadgeLine>
           <Text style={styles.secondary}>
             {connected
               ? t('modelSettings.apiConnected')
@@ -98,23 +94,3 @@ export function ApiCatalogAccount({
     </View>
   );
 }
-
-// Keep the provider badge next to the title, but let Dynamic Type wrap
-// within the copy lane rather than shrinking the account actions.
-const badgeStyles = StyleSheet.create({
-  titleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  badge: {
-    backgroundColor: appColors.background,
-    borderRadius: 99,
-    color: appColors.secondary,
-    fontSize: 12,
-    fontWeight: '600',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-});
