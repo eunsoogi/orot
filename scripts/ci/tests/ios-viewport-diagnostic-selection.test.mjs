@@ -31,3 +31,23 @@ test('long-content observation retains fixtures and admits only explicit single 
     /Duo or their existing fixture profile/,
   );
 });
+
+test('Recent Records outer drag selects only the explicit Duo journey', () => {
+  const recent =
+    'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack';
+  assert.ok(duoAcceptanceDiagnosticTests.includes(recent));
+  assert.ok(!iosTestInventory('duo').includes(recent));
+  assert.deepEqual(resolveIosTestProfileSelection('duo', [recent]), {
+    fixtureSelection: null,
+    hostPreparation: false,
+    isFixtureProfile: false,
+  });
+  assert.throws(
+    () => resolveIosTestProfileSelection('duo', [recent, iosTestInventory('duo')[0]]),
+    /explicit single journey/,
+  );
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [recent]),
+    /Duo or their existing fixture profile/,
+  );
+});
