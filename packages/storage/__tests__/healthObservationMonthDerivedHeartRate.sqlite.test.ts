@@ -48,7 +48,7 @@ const measured = (
   };
 };
 
-test('a dense month weights only disjoint exact derived readings of the same unit and source on their measured day', async () => {
+test('a dense month weights only disjoint exact derived readings of the same unit across sources on their measured day', async () => {
   const f = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(f.database);
@@ -94,25 +94,13 @@ test('a dense month weights only disjoint exact derived readings of the same uni
       expect.arrayContaining([
         expect.objectContaining({
           effectiveAt: local(5, 0),
-          sampleCount: 7,
+          // Only the first range adds four samples. The three overlapping
+          // sources each contribute their reported scalar, plus the later scalar.
+          sampleCount: 8,
           min: 50,
-          max: 90,
-          mean: 70,
-          sum: 490,
-        }),
-        expect.objectContaining({
-          effectiveAt: local(5, 0),
-          sampleCount: 3,
-          min: 81,
-          max: 100,
-          mean: 91,
-        }),
-        expect.objectContaining({
-          effectiveAt: local(5, 0),
-          sampleCount: 1,
-          min: 71,
-          max: 71,
-          mean: 71,
+          max: 91,
+          mean: 71.5,
+          sum: 572,
         }),
         expect.objectContaining({
           effectiveAt: local(6, 0),
@@ -138,7 +126,7 @@ test('a dense month weights only disjoint exact derived readings of the same uni
         expect.objectContaining({ effectiveAt: local(31, 0), sampleCount: 602, min: 67, max: 77 }),
       ]),
     );
-    expect(result.rows).toHaveLength(7);
+    expect(result.rows).toHaveLength(5);
     const walking = await repo.listHealthObservationMonthChart(
       'walking_heart_rate_average',
       window,
