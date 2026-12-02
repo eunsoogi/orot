@@ -1,6 +1,6 @@
 import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { harness, fixture } from '../__fixtures__/longReviewHarness';
@@ -124,3 +124,42 @@ test.each(['current', 'retired'] as const)(
     }
   },
 );
+
+test('delivered Apple protection loss withdraws Save even after availability returns', async () => {
+  const f = await harness(9, 'local');
+  const decide = jest.spyOn(encounterReviewService, 'decide');
+  const view = await render(<RecordingReviewRoute />);
+  try {
+    await startStockSavedRecordingAnalysis();
+    const candidateId = 'encounter-text-candidate-0';
+    expect(await screen.findByTestId(candidateId)).toBeVisible();
+    expect(screen.getByTestId('encounter-save')).toBeEnabled();
+    expect(f.listeners.size).toBeGreaterThan(0);
+
+    // Deliver the loss before a gesture, as UIKit can do before Save is hittable again.
+    await act(async () => {
+      f.setProtectionGeneration(null);
+      for (const listener of f.listeners)
+        listener({ kind: 'protectedData', available: false });
+    });
+    expect(await screen.findByText(reviewCopy.unavailable)).toBeVisible();
+    expect(screen.queryByTestId(candidateId)).toBeNull();
+    expect(screen.queryByTestId('encounter-save')).toBeNull();
+
+    // Restoring native availability must not restore the retired review receipt.
+    await act(async () => {
+      f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+      for (const listener of f.listeners)
+        listener({ kind: 'protectedData', available: true });
+    });
+    expect(screen.getByText(reviewCopy.unavailable)).toBeVisible();
+    expect(screen.queryByTestId(candidateId)).toBeNull();
+    expect(screen.queryByTestId('encounter-save')).toBeNull();
+    expect(decide).not.toHaveBeenCalled();
+    expect(await fixture.rows()).toEqual([]);
+    expect(f.calls()).toBe(2);
+  } finally {
+    await view.unmount();
+    f.controller.dispose();
+  }
+});
