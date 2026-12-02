@@ -53,8 +53,10 @@ function syntheticConnection(
 /** Mount the production Live modal with an isolated session and saved-identity presentation. */
 export function LiveVoiceGeometryEntry({
   openGate = immediateOpen,
+  longTranscript = false,
 }: {
   openGate?: () => Promise<void>;
+  longTranscript?: boolean;
 }) {
   const [openReady, setOpenReady] = useState(false);
   const [connection] = useState(() =>
@@ -150,6 +152,7 @@ export function LiveVoiceGeometryEntry({
       pipeline={null}
       phase={state.phase}
       status={voiceStatus(false, false, false, state, { manualFinish: false })}
+      transcript={longTranscript ? syntheticTranscript : []}
       audioOwnerId={state.identity?.turnId}
       identity={renderIdentity}
       onEnd={() => {
@@ -167,7 +170,21 @@ const styles = StyleSheet.create({
   receipt: { position: 'absolute', width: 1, height: 1, fontSize: 1 },
 });
 
+// Long synthetic lines exercise the independently scrollable Live transcript.
+const syntheticTranscript = Array.from({ length: 12 }, (_, index) => ({
+  id: `synthetic-${index}`,
+  role: 'user' as const,
+  text: `Synthetic transcript line ${index + 1} with readable content`,
+}));
+
 // The fixture can hold opening to prove that listening cannot overtake it.
 async function immediateOpen() {}
 
-AppRegistry.registerComponent(appName, () => LiveVoiceGeometryEntry);
+AppRegistry.registerComponent(appName, () => () => (
+  <LiveVoiceGeometryEntry
+    longTranscript={
+      NativeModules.SettingsManager?.settings?.OROT_LIVE_LONG_TRANSCRIPT ===
+      'YES'
+    }
+  />
+));

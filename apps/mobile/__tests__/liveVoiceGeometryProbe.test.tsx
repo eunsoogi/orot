@@ -162,3 +162,31 @@ test('listening waits for the synthetic connection to open', async () => {
     await screen.findByText(t('ragConversation.voice.listeningAutomatically')),
   ).toBeVisible();
 });
+
+test('the expanded large-text fixture supplies a long, separately scrollable transcript', async () => {
+  await render(<LiveVoiceGeometryEntry longTranscript />);
+  expect(
+    await screen.findByText(t('ragConversation.voice.authorizing')),
+  ).toBeVisible();
+  expect(screen.getByTestId('voice-transcript-scroll')).toBeOnTheScreen();
+  expect(
+    screen.getAllByTestId('voice-transcript-line', {
+      includeHiddenElements: true,
+    }),
+  ).toHaveLength(12);
+  const lines = screen.getAllByTestId('voice-transcript-line', {
+    includeHiddenElements: true,
+  });
+  expect(lines[0]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(
+      'Synthetic transcript line 1 with readable content',
+    ),
+  );
+  expect(lines[11]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(
+      'Synthetic transcript line 12 with readable content',
+    ),
+  );
+});
