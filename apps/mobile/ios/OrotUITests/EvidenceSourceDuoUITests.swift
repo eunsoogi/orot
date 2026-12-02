@@ -131,6 +131,11 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         // History dismisses the Overview keyboard before its stock contextual Back takes over.
         try require("History dismisses the Overview keyboard") { !keyboard.exists }
         guard app.buttons["navigation-back"].waitForExistence(timeout: 8) else {
+            // Preserve the rendered rail alongside the accessibility failure evidence.
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "history-back-rendered"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
             let hierarchy = XCTAttachment(string: app.debugDescription)
             hierarchy.name = "history-back-accessibility"
             hierarchy.lifetime = .keepAlways
