@@ -13,9 +13,11 @@ export function ordinaryMemoryPlanFixture(
   tool: string,
   output: string,
   mode: string,
+  { nominateWhenOffered = false } = {},
 ) {
   const requests: ChatGPTPlanRequest[] = [];
   const listeners = new Set<(event: ChatGPTPlanNativeEvent) => void>();
+  let nominated = false;
   const provider = createChatGPTPlanProvider({
     issuedClientID: 'synthetic-client',
     model: { slug: authoredPlanModel, displayName: 'Synthetic Plan' },
@@ -39,8 +41,14 @@ export function ordinaryMemoryPlanFixture(
             sentence: mode === 'invalid ordinal' ? 2 : 1,
           }),
         };
+        // The root service may run its ordinary classifier before the responder.
+        const offer = nominateWhenOffered
+          ? !nominated &&
+            request.tools?.some(candidate => candidate.name === tool)
+          : requests.length === 1;
+        if (offer) nominated = mode !== 'omitted';
         for (const emit of listeners) {
-          if (requests.length === 1 && mode !== 'omitted') {
+          if (offer && mode !== 'omitted') {
             emit({ requestId, type: 'tool_call', toolCall });
             emit({
               requestId,

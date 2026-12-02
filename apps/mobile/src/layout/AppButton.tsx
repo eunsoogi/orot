@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text,
   type ButtonProps,
+  type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -23,7 +24,11 @@ export type AppButtonVariant =
 
 export type AppButtonSize = 'regular' | 'compact';
 
-interface AppButtonProps extends ButtonProps {
+// The rendered Pressable owns custom accessibility action events.
+interface AppButtonProps
+  extends
+    Omit<ButtonProps, 'accessibilityActions' | 'onAccessibilityAction'>,
+    Pick<PressableProps, 'accessibilityActions' | 'onAccessibilityAction'> {
   /** Selects the action surface and semantic emphasis. */
   readonly variant?: AppButtonVariant;
   /** Compact keeps a 44pt target; labels can still grow with Dynamic Type. */
@@ -57,6 +62,8 @@ export function AppButton({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  accessibilityActions,
+  onAccessibilityAction,
   variant = 'primary',
   size = 'regular',
   style: callerStyle,
@@ -81,6 +88,8 @@ export function AppButton({
       accessibilityRole="button"
       accessibilityLabel={accessibleName}
       accessibilityHint={accessibilityHint}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       accessibilityState={{
         ...accessibilityState,
         busy: isBusy,
