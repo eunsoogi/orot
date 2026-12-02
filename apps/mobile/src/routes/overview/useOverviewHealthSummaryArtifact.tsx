@@ -26,7 +26,6 @@ import {
   readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
 import { useOverviewSummaryUnlock } from './useOverviewSummaryUnlock';
-
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
@@ -217,7 +216,7 @@ export function useOverviewHealthSummaryArtifact({
     [],
   );
   if (!canAccess()) return undefined;
-  if (!busy && state.status === 'saved' && state.key === key && current())
+  if (state.status === 'saved' && state.key === key && current())
     return (
       <OverviewHealthSummaryResult
         {...navigation}
@@ -225,6 +224,7 @@ export function useOverviewHealthSummaryArtifact({
         canAct={canAct}
         create={create}
         disabled={disabled}
+        actionBusy={busy}
         validated={state.value}
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
@@ -235,9 +235,9 @@ export function useOverviewHealthSummaryArtifact({
       intent="health-summary"
       onCreate={create}
       disabled={disabled}
+      actionBusy={busy}
       state={{
         status:
-          busy ||
           state.status === 'saved' ||
           session?.restoring ||
           (state.status === 'source-changed' &&

@@ -29,6 +29,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   onOpenSource,
   theme,
   isSaving,
+  controlsDisabled = false,
   saveMessage,
   restorationNotice,
   restorationWarning,
@@ -40,6 +41,8 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly onOpenSource: (reference: T) => void;
   readonly theme: NextVisitQuestionsTheme;
   readonly isSaving: boolean;
+  /** Retain answers and selection while another same-card action is pending. */
+  readonly controlsDisabled?: boolean;
   readonly saveMessage?: string | null;
   readonly restorationNotice?: string;
   readonly restorationWarning?: boolean;
@@ -47,8 +50,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
 }) {
   const pending = useRef<string | null>(null);
   const selection = inlineReviewSelection(state);
+  const disabled = isSaving || controlsDisabled;
   const submit = async () => {
-    if (!selection || isSaving || pending.current === state.ownerKey) return;
+    if (!selection || disabled || pending.current === state.ownerKey) return;
     const ownerKey = state.ownerKey;
     pending.current = ownerKey;
     try {
@@ -77,9 +81,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
                 })}
                 accessibilityState={{
                   checked: item.selected,
-                  disabled: isSaving,
+                  disabled,
                 }}
-                disabled={isSaving}
+                disabled={disabled}
                 onPress={() => onChange(inlineReviewToggle(state, id))}
                 style={[
                   styles.selectionRow,
@@ -93,7 +97,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
                 <CheckboxIndicator
                   checked={item.selected}
                   color={theme.colors.accentText}
-                  disabled={isSaving}
+                  disabled={disabled}
                 />
               </Pressable>
             }
@@ -101,7 +105,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
             index={index}
             count={state.items.length}
             editable
-            disabled={isSaving}
+            disabled={disabled}
             theme={theme}
             onUpdate={update => onChange(inlineReviewUpdate(state, id, update))}
             onMove={offset => onChange(inlineReviewMove(state, id, offset))}
@@ -138,7 +142,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
                   count: state.items.filter(item => item.selected).length,
                 })
         }
-        disabled={!selection || isSaving}
+        disabled={!selection || disabled}
         onPress={submit}
         theme={theme}
         testID="inline-visit-save"
