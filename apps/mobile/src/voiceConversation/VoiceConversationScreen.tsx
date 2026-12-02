@@ -124,6 +124,8 @@ export function VoiceConversationScreen({
             callId={audioOwnerId}
           />
           <AppText
+            // Geometry checks select the text host by ID because Fabric can repeat its label on a child.
+            testID="voice-call-status"
             accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={fixedLiveLayout ? 2 : undefined}
             style={styles.status}
