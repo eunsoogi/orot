@@ -48,9 +48,17 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
             XCTAssertLessThan(shortSide, 650, "The compact control requires a genuinely smaller viewport")
         }
         let capsule = try connecting.indicator(connecting: true)
-        let controls = try assertLiveAxis(connecting, indicator: capsule, status: preparing, name: name, mute: mute, end: end, avatarSize: expanded ? 112 : 64)
+        let controls = try assertLiveAxis(connecting, indicator: capsule, status: preparing, name: name, mute: mute, end: end)
 
         // This touch reaches only the synthetic port. The modal itself renders the ensuing listening state.
+        let openReady = UITestConditions.element(app, "live-voice-open-readiness")
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            openReady.exists && UITestConditions.text(openReady) == "ready"
+        }, object: nil)
+        guard UITestConditions.wait(for: [opened]) == .completed else {
+            XCTFail("The synthetic connection did not finish opening")
+            return
+        }
         name.tap()
         let listening = app.staticTexts["듣고 있어요. 잠시 멈추면 답변을 준비해요."]
         guard UITestConditions.exists(listening) else {
@@ -62,7 +70,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         attachLiveScreenshot(app, name: "live-\(mode)-listening")
         XCTAssertEqual(viewport, connectedViewport)
         let waveform = try connected.indicator(connecting: false)
-        let connectedControls = try assertLiveAxis(connected, indicator: waveform, status: listening, name: name, mute: mute, end: end, avatarSize: expanded ? 112 : 64)
+        let connectedControls = try assertLiveAxis(connected, indicator: waveform, status: listening, name: name, mute: mute, end: end)
         XCTAssertEqual(controls, connectedControls, "The visible mute and end controls should stay in place on connection")
         end.tap()
         let dismissed = XCTNSPredicateExpectation(
@@ -95,11 +103,14 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
     }
 
     private func assertLiveAxis(_ geometry: LiveVoiceGeometry, indicator: CGRect, status: XCUIElement, name: XCUIElement,
-                                mute: XCUIElement, end: XCUIElement, avatarSize: CGFloat) throws -> [CGRect]
+                                mute: XCUIElement, end: XCUIElement) throws -> [CGRect]
     {
         let surface = try XCTUnwrap(geometry.surface).visibleFrame()
         let avatar = try XCTUnwrap(geometry.avatar).visibleFrame()
-        XCTAssertEqual(avatar.width, avatarSize, accuracy: 1, "Confirm which Live layout actually rendered")
+        // At the launch's standard text size, the measured safe-area content height drives the Live layout.
+        // An unfolded window can still have a short safe area and use the smaller avatar.
+        let expectedAvatarSize: CGFloat = surface.height < 680 ? 64 : 112
+        XCTAssertEqual(avatar.width, expectedAvatarSize, accuracy: 1, "Unexpected avatar width for Live safe height \(surface.height)")
         XCTAssertTrue(status.exists && name.exists)
         let nameFrame = name.frame
         let statusFrame = status.frame
@@ -204,43 +215,5 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         button.tap()
         return true
-    }
-}
-
-private enum LiveVoiceGeometryError: Error {
-    case missingReceipt(String)
-}
-
-private struct LiveVoiceGeometry: Decodable {
-    struct Receipt: Decodable {
-        let phase: String
-        let geometry: LiveVoiceGeometry?
-    }
-
-    struct Target: Decodable {
-        let frame: [String: Double]
-        let visible: Bool
-
-        func visibleFrame() throws -> CGRect {
-            XCTAssertTrue(visible, "Native target was hidden or clipped")
-            let result = try CGRect(x: XCTUnwrap(frame["x"]), y: XCTUnwrap(frame["y"]),
-                                    width: XCTUnwrap(frame["width"]), height: XCTUnwrap(frame["height"]))
-            XCTAssertFalse(result.isEmpty)
-            return result
-        }
-    }
-
-    let status: String
-    let window: Target?
-    let surface: Target?
-    let avatar: Target?
-    let bubble: [Target]?
-    let waveform: [Target]?
-
-    func indicator(connecting: Bool) throws -> CGRect {
-        let present = try XCTUnwrap(connecting ? bubble : waveform)
-        XCTAssertEqual(present.count, 1)
-        XCTAssertEqual((connecting ? waveform : bubble)?.count, 0)
-        return try XCTUnwrap(present.first).visibleFrame()
     }
 }

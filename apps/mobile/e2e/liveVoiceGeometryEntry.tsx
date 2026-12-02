@@ -15,12 +15,17 @@ import { VoiceConversationScreen } from '../src/voiceConversation/VoiceConversat
 import { voiceStatus } from '../src/voiceConversation/voiceStatus';
 import { initialVoiceState } from '../src/voiceConversation/voiceTurn';
 
-function syntheticConnection() {
+function syntheticConnection(
+  openGate: () => Promise<void>,
+  opened: () => void,
+) {
   let callId: string | undefined;
   let stateListener: Parameters<NativeRealtimeVoice['onState']>[0] | undefined;
   const native: NativeRealtimeVoice = {
     async open(id) {
+      await openGate();
       callId = id;
+      opened();
     },
     async stop() {
       callId = undefined;
@@ -46,8 +51,15 @@ function syntheticConnection() {
 }
 
 /** Mount the production Live modal with an isolated session and saved-identity presentation. */
-function LiveVoiceGeometryEntry() {
-  const [connection] = useState(syntheticConnection);
+export function LiveVoiceGeometryEntry({
+  openGate = immediateOpen,
+}: {
+  openGate?: () => Promise<void>;
+}) {
+  const [openReady, setOpenReady] = useState(false);
+  const [connection] = useState(() =>
+    syntheticConnection(openGate, () => setOpenReady(true)),
+  );
   const [state, setState] = useState(initialVoiceState);
   const [visible, setVisible] = useState(true);
   const [receipt, setReceipt] = useState('{}');
@@ -84,7 +96,7 @@ function LiveVoiceGeometryEntry() {
 
   async function touchIdentity() {
     // Attach the test action inside the modal without adding a row or changing its center axis.
-    if (step.current === 1 && state.phase === 'authorizing') {
+    if (step.current === 1 && state.phase === 'authorizing' && openReady) {
       connection.listen();
       step.current = 2;
       return;
@@ -117,6 +129,15 @@ function LiveVoiceGeometryEntry() {
         >
           Receipt
         </Text>
+        <Text
+          accessible
+          accessibilityLabel={openReady ? 'ready' : 'pending'}
+          pointerEvents="none"
+          style={styles.receipt}
+          testID="live-voice-open-readiness"
+        >
+          Connection readiness
+        </Text>
       </View>
     );
   }
@@ -145,5 +166,8 @@ function LiveVoiceGeometryEntry() {
 const styles = StyleSheet.create({
   receipt: { position: 'absolute', width: 1, height: 1, fontSize: 1 },
 });
+
+// The fixture can hold opening to prove that listening cannot overtake it.
+async function immediateOpen() {}
 
 AppRegistry.registerComponent(appName, () => LiveVoiceGeometryEntry);
