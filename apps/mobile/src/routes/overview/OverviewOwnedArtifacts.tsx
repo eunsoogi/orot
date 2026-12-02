@@ -1,8 +1,13 @@
+import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
+import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
+import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
+  useRef,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -18,7 +23,7 @@ import {
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
-import { useOverviewSavedVisitPreview } from './useOverviewSavedVisitPreview';
+import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
 
 const OverviewOwnedTemplates = createContext<{
@@ -34,6 +39,7 @@ const OverviewVisitOwner = createContext<VisitContext | undefined>(undefined);
 
 type VisitOutlet = {
   readonly appointment: Appointment | null;
+  readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly loadSaved?: AiFeatureServices['loadSavedVisitQuestions'];
   readonly render: (visit?: ReactElement) => ReactElement;
 };
@@ -47,11 +53,12 @@ export function OverviewVisitArtifactBoundary(props: VisitOutlet) {
 function OwnedVisit({
   owner,
   appointment,
+  appointmentState,
   loadSaved,
   render,
 }: VisitOutlet & { owner: VisitContext }) {
   const dark = useColorScheme() === 'dark';
-  const saved = useOverviewSavedVisitPreview({
+  const saved = useOverviewSavedVisitPreviewState({
     appointment,
     loadSaved,
     active: owner.active,
@@ -63,9 +70,26 @@ function OwnedVisit({
       appointment,
       theme: createNextVisitQuestionsTheme(dark),
     },
-    saved,
+    saved.content,
   );
-  return render(visit);
+  // Only the appointment owner can certify the no-appointment branch.
+  const preview =
+    appointmentState === 'loading'
+      ? undefined
+      : appointmentState === 'failed'
+        ? 'unavailable'
+        : !appointment || saved.status === 'empty'
+          ? 'verified-empty'
+          : saved.status === 'populated'
+            ? 'ready'
+            : saved.status === 'unavailable'
+              ? 'unavailable'
+              : undefined;
+  return (
+    <StartupVisitPreviewReceipt.Provider value={preview}>
+      {render(visit)}
+    </StartupVisitPreviewReceipt.Provider>
+  );
 }
 
 /** The dashboard uses the same real request store as its composer, never a parallel generation lane. */
@@ -114,13 +138,26 @@ export function OverviewOwnedArtifacts({
     ownership: reportOwnership,
     actionsCurrent,
   };
+  const active = reportOwner.active;
+  const runtimeActive = useAppRuntimeActive();
+  const startup = useStartupOverviewReportViews();
   const health = useOverviewOwnedHealthWidgets({
     ...reportOwner,
+    active: active && runtimeActive,
     isCurrent: reportCurrent,
     store,
     services,
     onOpenSource: openReportSource,
   });
+  // Once live presentation has committed, later refreshes must not revive
+  // a retired startup receipt even on this same retained route.
+  const handedOff = useRef({ summary: false, possibility: false });
+  useLayoutEffect(() => {
+    if (runtimeActive && health.summarySettled)
+      handedOff.current.summary = true;
+    if (runtimeActive && health.possibilitySettled)
+      handedOff.current.possibility = true;
+  }, [runtimeActive, health.summarySettled, health.possibilitySettled]);
   const daily = useOverviewDailyReportArtifact({
     ...reportOwner,
     store,
@@ -128,7 +165,25 @@ export function OverviewOwnedArtifacts({
     onOpenSource: openReportSource,
   });
   return (
-    <OverviewOwnedTemplates.Provider value={{ daily, ...health }}>
+    <OverviewOwnedTemplates.Provider
+      value={{
+        daily,
+        summary:
+          active &&
+          startup.summary &&
+          !handedOff.current.summary &&
+          (!runtimeActive || !health.summarySettled)
+            ? startup.summary
+            : health.summary,
+        possibility:
+          active &&
+          startup.possibility &&
+          !handedOff.current.possibility &&
+          (!runtimeActive || !health.possibilitySettled)
+            ? startup.possibility
+            : health.possibility,
+      }}
+    >
       <OverviewVisitOwner.Provider
         value={{
           active: actionsCurrent(),

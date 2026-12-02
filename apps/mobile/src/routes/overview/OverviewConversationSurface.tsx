@@ -10,6 +10,13 @@ import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
 import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
+import { useNavigationContentFrame } from '../../navigation/navigationContentFrame';
+import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
+import { residualDockedKeyboardHeight } from '../../navigation/navigationGeometry';
+import {
+  NavigationOcclusionContext,
+  useNavigationOcclusion,
+} from '../../navigation/useNavigationContentInset';
 import {
   FloatingComposerSurface,
   useFloatingComposerInset,
@@ -33,6 +40,28 @@ export function OverviewConversationSurface({
   readonly mayShowReply?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
+  const routeFrame = useNavigationContentFrame();
+  const geometry = useNavigationGeometry();
+  // The stock Overview composer needs the native guide when its JS host hasn't resized.
+  const keyboardClearance = composer
+    ? residualDockedKeyboardHeight(
+        routeFrame?.availableContentFrame,
+        geometry?.dockedKeyboardFrame,
+      )
+    : 0;
+  const occlusion = useNavigationOcclusion();
+  const homeEdge = occlusion.contentBottomSafeInset;
+  // The side-rail composer must not also reserve the old home edge once the
+  // local dock fallback has already moved it above that physical region.
+  const composerOcclusion =
+    keyboardClearance > 0 &&
+    occlusion.placement === 'right' &&
+    homeEdge !== undefined
+      ? {
+          ...occlusion,
+          contentBottomSafeInset: Math.max(0, homeEdge - keyboardClearance),
+        }
+      : occlusion;
   const [dockHeight, setDockHeight] = useState<number | null>(null);
   const [replyViewport, setReplyViewport] = useState<number | null>(null);
   const [measured, setMeasured] = useState<{
@@ -61,6 +90,7 @@ export function OverviewConversationSurface({
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
+      bottomViewportClearance={keyboardClearance}
       reply={
         floating ? (
           <OverviewFloatingProfileReply
@@ -89,7 +119,9 @@ export function OverviewConversationSurface({
         onDockLayout={setDockHeight}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
-            {composer}
+            <NavigationOcclusionContext.Provider value={composerOcclusion}>
+              {composer}
+            </NavigationOcclusionContext.Provider>
           </OverviewComposerOmitsFooter.Provider>
         }
       >

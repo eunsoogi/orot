@@ -99,7 +99,7 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
         publish: (
           value: Awaited<ReturnType<typeof readSelectedOverviewStepChange>>,
         ) => void,
-        metric?: 'steps' | 'bodyMass',
+        metric?: Parameters<typeof readSelectedOverviewStepChange>[3],
       ) => {
         await database.transaction(async tx => {
           const guarded: Pick<typeof tx, 'execute'> = {

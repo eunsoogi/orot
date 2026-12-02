@@ -37,6 +37,7 @@ export function HealthSummaryCard({
   const instanceId = useId();
   const identity = testIDPrefix ?? `health-summary-${instanceId}`;
   const { window } = result.reference;
+  // Archived bodies remain historical; this flag only applies to live evidence reuse.
   const saved = result.analysis.savedSummary;
   return (
     <View
@@ -117,7 +118,7 @@ export function HealthSummaryCard({
       />
       <AppText testID="health-summary-save-status">
         {saved?.status === 'saved'
-          ? saved.sourceChanged
+          ? saved.sourceChanged && !result.archivedSummaryRevision
             ? t('ragConversation.conversation.healthSummary.sourceChanged')
             : t('ragConversation.conversation.healthSummary.saved')
           : saved?.status === 'source_unavailable'

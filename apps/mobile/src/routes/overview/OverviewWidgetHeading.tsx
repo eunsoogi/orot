@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText } from '../../layout/AppText';
+import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
 import { appColors } from '../../layout/appColors';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 
@@ -10,11 +11,13 @@ export function OverviewWidgetHeading({
   symbol,
   heading,
   testID,
+  badge,
 }: {
   readonly title: string;
   readonly symbol?: string;
   readonly heading?: boolean;
   readonly testID?: string;
+  readonly badge?: string;
 }) {
   return (
     <View style={styles.metricHeading} testID={testID}>
@@ -26,12 +29,14 @@ export function OverviewWidgetHeading({
           <AppSymbol name={symbol} color={appColors.secondary} />
         </View>
       ) : null}
-      <AppText
-        accessibilityRole={heading ? 'header' : undefined}
-        style={styles.widgetTitle}
-      >
-        {title}
-      </AppText>
+      <TitleBadgeLine badge={badge}>
+        <AppText
+          accessibilityRole={heading ? 'header' : undefined}
+          style={styles.widgetTitle}
+        >
+          {title}
+        </AppText>
+      </TitleBadgeLine>
     </View>
   );
 }

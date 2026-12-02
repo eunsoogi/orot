@@ -7,6 +7,7 @@ import type { JsonObject } from '@orot/model-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { createResearchInputTracker } from './researchInputTracker';
 import type { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
+import { overviewStepChangeLocator } from './overviewStepChangeEvidence';
 import { captureConversationSources } from './captureConversationSources';
 import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 
@@ -52,8 +53,7 @@ export async function captureColdRagConversationState(input: {
         'kind' in locator &&
         (locator.kind === 'live_next_appointment' ||
           locator.kind === 'overview_steps' ||
-          locator.kind === 'overview_steps_comparison' ||
-          locator.kind === 'overview_body_mass_comparison' ||
+          overviewStepChangeLocator(locator) ||
           locator.kind === 'overview_body_mass' ||
           locator.kind === 'overview_sleep_episode' ||
           locator.kind === 'overview_workout_duration' ||

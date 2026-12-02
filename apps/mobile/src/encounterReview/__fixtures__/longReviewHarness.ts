@@ -2,7 +2,10 @@ import { NativeModules } from 'react-native';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
 import { providerSuccess } from '@orot/model-runtime';
-import type { LanguageModelProvider } from '@orot/model-runtime';
+import type {
+  LanguageModelProvider,
+  LanguageModelRequest,
+} from '@orot/model-runtime';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -14,11 +17,17 @@ import { createEncounterReviewService } from '../service';
 import type { NativeChatGPTEncounterPageOwner } from '../chatGPTPlanPageDispatch';
 
 import { assertNativeStockPlanWire } from './nativeStockPlanWire';
+import {
+  assertSyntheticGuidedApplePrompt,
+  installSyntheticEncounterProtection,
+} from './appleTranscriptPages';
 
 export const fixture = sqliteReviewFixture();
 const originalExecution = NativeModules.ConversationExecutionModule;
+const originalApplePages = NativeModules.OrotAppleTranscriptPages;
 afterEach(() => {
   NativeModules.ConversationExecutionModule = originalExecution;
+  NativeModules.OrotAppleTranscriptPages = originalApplePages;
   jest.restoreAllMocks();
 });
 export const recordingId = sourceId + ':long-route';
@@ -62,17 +71,17 @@ export async function harness(
     };
   });
   await repository.transcripts.append(segments);
+  const setProtectionGeneration = installSyntheticEncounterProtection(
+    recordingId,
+    segments,
+    lane === 'local',
+  );
   const final = segments.at(-1)!;
   const listeners = new Set<
     Parameters<
       NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
     >[0]
   >();
-  const generation = jest.fn<Promise<unknown>, []>();
-  generation.mockResolvedValue('b918f3c1-a8c2-4cd0-ae33-3d1381452e31');
-  NativeModules.ConversationExecutionModule = {
-    encounterProtectedDataGeneration: generation,
-  };
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => 'active',
@@ -94,8 +103,10 @@ export async function harness(
   let calls = 0;
   // Expose a plain provider method: other suites wrap it with jest.spyOn.
   // The separate observer must not turn that wrapper into a recursive mock.
-  const ordinaryGenerate = jest.fn(async () => {
+  const ordinaryGenerate = jest.fn(async (request: LanguageModelRequest) => {
     if (selectedPlan) throw new Error('No ordinary Plan transport.');
+    if (lane === 'local')
+      assertSyntheticGuidedApplePrompt(request, segments, calls);
     return complete();
   });
   const provider: LanguageModelProvider = {
@@ -105,10 +116,10 @@ export async function harness(
     capabilities: {
       inputTypes: ['text'],
       streaming: false,
-      structuredOutput: false,
+      structuredOutput: lane === 'local',
       toolCalling: false,
     },
-    generate: () => ordinaryGenerate(),
+    generate: request => ordinaryGenerate(request),
   };
   async function complete(): ReturnType<LanguageModelProvider['generate']> {
     calls++;
@@ -195,7 +206,7 @@ export async function harness(
   );
   return {
     controller,
-    generation,
+    setProtectionGeneration,
     final,
     repository,
     calls: () => calls,

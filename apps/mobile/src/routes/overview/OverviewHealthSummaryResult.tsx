@@ -15,11 +15,10 @@ export type ReadSummary = Extract<
   { status: 'saved' }
 >;
 
-/** View state distinguishes a settled saved result from an authorized stale notice. */
+/** The body of a settled committed result does not inherit source freshness. */
 export type SummaryState =
   | { status: 'loading' | 'empty' | 'error' }
-  | { status: 'saved'; value: ReadSummary; key: string }
-  | { status: 'source-changed'; key: string };
+  | { status: 'saved'; value: ReadSummary; key: string };
 
 export type SummarySourceNavigation = {
   readonly onOpenSource: (
@@ -63,6 +62,8 @@ function Card({
       !store ||
       mountedSession === undefined ||
       !target.summary ||
+      (result.analysis.savedSummary?.status === 'saved' &&
+        result.analysis.savedSummary.sourceChanged === true) ||
       !latest.current.read()
     )
       return;

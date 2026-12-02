@@ -100,6 +100,62 @@ enum RecordingFixtureUITestConditions {
         XCTAssertEqual(UITestConditions.wait(for: [state]), .completed)
     }
 
+    /// The post-rotation action uses a real form drag only when both endpoints fit outside the focused editor.
+    static func verifyTranscriptEditorExterior() throws {
+        let application = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let viewport = CGRect(x: 0, y: 48, width: 466, height: 326)
+        let geometry = try XCTUnwrap(FormScrollGeometry(application: application, scroll: viewport, keyboard: nil))
+        // A full-width editor has no side corridor, but this viewport has room below it.
+        let editor = CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: 150)
+        XCTAssertNil(geometry.horizontalPosition(outside: editor))
+        let footer = CGRect(x: 20, y: viewport.maxY, width: 120, height: 44)
+        let exterior = try XCTUnwrap(geometry.gestureOutsideEditor(editor, target: footer, towardTop: false, maximumScrollFraction: 0.45))
+        for point in [exterior.start, exterior.end] {
+            let absolute = CGPoint(x: point.dx + application.minX, y: point.dy + application.minY)
+            XCTAssertTrue(viewport.contains(absolute))
+            XCTAssertFalse(editor.contains(absolute))
+        }
+        XCTAssertNil(geometry.gestureOutsideEditor(viewport, target: footer, towardTop: false, maximumScrollFraction: 0.45))
+        // The recorded cancel drag at x=400.2 hit the rail outside this portrait content panel.
+        let panel = CGRect(x: 20, y: -120, width: 342, height: 638)
+        let focusedEditor = CGRect(x: 47.5, y: 259.5, width: 287, height: 93)
+        let bounded = try XCTUnwrap(FormScrollGeometry(application: application, scroll: viewport.intersection(panel), keyboard: nil))
+        let drag = try XCTUnwrap(bounded.gestureOutsideEditor(focusedEditor, target: footer, towardTop: false, maximumScrollFraction: 0.45))
+        for point in [drag.start, drag.end].map({ CGPoint(x: $0.dx, y: $0.dy) }) {
+            XCTAssertTrue(bounded.viewport.contains(point) && !focusedEditor.contains(point))
+        }
+    }
+
+    /// Export the saved correction through the actual review route and native share sheet.
+    static func verifySavedTranscriptExport(_ app: XCUIApplication, testCase: XCTestCase) throws {
+        try NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절", lookupDiagnostics: testCase)
+        let status = UITestConditions.element(app, "encounter-status")
+        let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
+        XCTAssertEqual(UITestConditions.wait(for: [denied]), .completed)
+        let edit = UITestConditions.element(app, "transcript-edit-0")
+        FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll")
+        edit.tap()
+        let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
+        let correction = "공유할 최신 합성 전사"
+        guard FormUITestConditions.replace(input, with: correction, in: app, scrollID: "navigation-route-scroll", useNativeSelectAllMenu: true) else { return }
+        let save = UITestConditions.element(app, "transcript-save-0")
+        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll", avoiding: input, editorGesturePanel: UITestConditions.element(app, "recording-review-layout-primary"))
+        save.tap()
+        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
+        try NavigationPageActionUITestConditions.tap(app, id: "recording-export-menu", label: "녹음 내보내기", lookupDiagnostics: testCase)
+        let choice = app.sheets.buttons["최신 전사 텍스트 내보내기"]
+        XCTAssertTrue(choice.waitForAppearance() && choice.isHittable)
+        try dismissNativeTranscriptShare(app) { choice.tap() }
+        UITestConditions.value(UITestConditions.element(app, "recording-export-status"), equals: "내보내기를 취소했어요.")
+        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: correction)
+        XCTAssertEqual(UITestConditions.text(UITestConditions.element(app, "recording-detail-title")), "합성 저장 녹음 제목")
+        setReviewTools(app, open: true)
+        let payload = UITestConditions.text(UITestConditions.element(app, "encounter-probe-shared-text"))
+        XCTAssertTrue(payload.contains(correction))
+        XCTAssertFalse(payload.contains("합성약 5 mg을 논의했어요."))
+        setReviewTools(app, open: false)
+    }
+
     /// Start only the stock analysis action, whether the route exposes it directly or in its shared menu.
     static func startSavedAnalysis(_ app: XCUIApplication) -> Bool {
         let direct = UITestConditions.element(app, "encounter-start")

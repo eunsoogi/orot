@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { DoseEventSchema } from '@orot/domain';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -57,7 +57,9 @@ test.each(['taken', 'skipped'] as const)(
       if (saved.status !== 'saved') throw new Error('Missing saved summary');
       expect(saved.report).toEqual(completed.report);
       const focus = saved.report.supportedContext.filter(item => item.focus);
-      expect(focus.filter(item => item.focus === 'takeaway')).toHaveLength(1);
+      expect(focus.filter(item => item.focus === 'takeaway')).toHaveLength(
+        status === 'taken' ? 0 : 1,
+      );
       expect(
         focus.filter(item => item.focus === 'change').length,
       ).toBeLessThanOrEqual(3);
@@ -67,15 +69,15 @@ test.each(['taken', 'skipped'] as const)(
       const text = conversationDailyReportText(saved);
       expect(text).not.toContain('이전 28일');
       expect(text).not.toContain('복용·투여를 완료했어요');
-      expect(parseDailyConversationReport(text)?.sections[0]?.title).toBe(
-        '오늘의 핵심',
-      );
+      const sections = parseDailyConversationReport(text)?.sections;
       if (status === 'taken') {
-        expect(focus).toHaveLength(1);
-        expect(text).toContain(
+        expect(focus).toHaveLength(0);
+        expect(sections).toEqual([]);
+        expect(text).not.toContain(
           '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 못했어요.',
         );
       } else {
+        expect(sections?.[0]?.title).toBe('오늘의 핵심');
         expect(text).toContain('누락 또는 건너뜀');
         expect(focus[0]?.sourceReferences).toEqual(
           expect.arrayContaining(
@@ -95,10 +97,12 @@ test.each(['taken', 'skipped'] as const)(
         />,
       );
       try {
-        expect(screen.getByText('오늘의 핵심')).toBeVisible();
+        expect(Boolean(screen.queryByText('오늘의 핵심'))).toBe(
+          status === 'skipped',
+        );
         expect(screen.queryAllByText(/이전 28일/)).toHaveLength(0);
-        await fireEvent.press(screen.getByText('근거 기록 보기'));
-        expect(screen.getAllByText(/이전 28일/).length).toBeGreaterThan(1);
+        expect(screen.queryByText('근거 기록 보기')).toBeNull();
+        expect(screen.queryAllByText(/이전 28일/)).toHaveLength(0);
       } finally {
         await view.unmount();
       }
@@ -149,7 +153,6 @@ test('explicit attention outranks routine, changes and follow-ups stay bounded',
         role: 'follow_up' as const,
       })),
     ],
-    firstSource: undefined,
     generated: [],
   });
   expect(summary.map(item => item.focus)).toEqual([

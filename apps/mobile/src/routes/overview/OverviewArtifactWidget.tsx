@@ -1,3 +1,7 @@
+import {
+  StartupVisitPreviewReceipt,
+  useStartupOverviewGroupReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
 import { useContext } from 'react';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
@@ -19,7 +23,7 @@ export type OverviewArtifactIntent = Extract<
 
 type ReportContent = {
   readonly report: ConversationReport;
-  /** Existing owner-rendered date/version and source controls, never inferred from prose. */
+  /** Existing owner-rendered metadata and source controls, never inferred from prose. */
   readonly metadata?: ReactNode;
   readonly sources?: ReactNode;
 };
@@ -31,7 +35,7 @@ type Artifacts = {
     readonly ownsCreateAction?: boolean;
     readonly showGenerationError?: boolean;
   };
-  readonly 'daily-report': ReportContent;
+  readonly 'daily-report': ReportContent & { readonly reportDate?: string };
   readonly possibilities: ReportContent;
   readonly 'health-summary': {
     readonly summary: Omit<
@@ -43,9 +47,6 @@ type Artifacts = {
 
 type WidgetState<Intent extends OverviewArtifactIntent> =
   | { readonly status: 'empty' | 'loading' | 'error' | 'ineligible' }
-  | (Intent extends 'health-summary'
-      ? { readonly status: 'source-changed' }
-      : never)
   | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] };
 
 export type OverviewArtifactWidgetProps = {
@@ -56,6 +57,7 @@ export type OverviewArtifactWidgetProps = {
     readonly disabled?: boolean;
     /** Generation progress is action-local, never an archive read or error. */
     readonly actionBusy?: boolean;
+    readonly displayOnly?: boolean;
   };
 }[OverviewArtifactIntent];
 
@@ -114,6 +116,7 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
       return (
         <HealthSummaryCard
           {...props.state.artifact.summary}
+          showCitations={!props.displayOnly}
           presentation="reader"
           testIDPrefix={testID}
         />
@@ -135,21 +138,57 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
 /** Share validated artifact renderers with Conversation. This surface neither
  * creates nor loads an artifact; the one app-owned dispatch provides its state. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
-  const { intent, state, onCreate, disabled, actionBusy } = props;
+  const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const role = roles[intent];
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
+  const savedPreview = useContext(StartupVisitPreviewReceipt);
+  const group =
+    intent === 'daily-report'
+      ? 'dailySummary'
+      : intent === 'health-summary'
+        ? 'healthSummary'
+        : intent === 'visit-questions'
+          ? 'savedVisitQuestions'
+          : undefined;
+  useStartupOverviewGroupReceipt(
+    group,
+    state.status === 'loading'
+      ? undefined
+      : intent === 'visit-questions'
+        ? !savedPreview
+          ? undefined
+          : state.status === 'settled'
+            ? savedPreview === 'unavailable'
+              ? 'unavailable'
+              : 'ready'
+            : state.status === 'error' || state.status === 'ineligible'
+              ? 'unavailable'
+              : savedPreview === 'verified-empty'
+                ? 'verified-empty'
+                : undefined
+        : state.status === 'settled'
+          ? 'ready'
+          : state.status === 'empty'
+            ? 'verified-empty'
+            : 'unavailable',
+  );
   const loading = state.status === 'loading';
   // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
     props.intent === 'visit-questions' &&
     props.state.status === 'settled' &&
     props.state.artifact.ownsCreateAction;
-  const sourcesChanged =
-    intent === 'health-summary' && state.status === 'source-changed';
   return (
     <View style={contained ? styles.contained : styles.widget} testID={testID}>
-      <OverviewArtifactHeading intent={intent} />
+      <OverviewArtifactHeading
+        intent={intent}
+        reportDate={
+          props.intent === 'daily-report' && props.state.status === 'settled'
+            ? props.state.artifact.reportDate
+            : undefined
+        }
+      />
       {state.status === 'settled' ? (
         <View style={styles.body} testID={`${testID}-body`}>
           {renderArtifact(props, testID)}
@@ -165,23 +204,16 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
               ? 'overview.artifact.loading'
               : state.status === 'error'
                 ? 'overview.artifact.error'
-                : sourcesChanged
-                  ? 'overview.artifact.summarySourceChanged'
-                  : state.status === 'ineligible' &&
-                      intent === 'visit-questions'
-                    ? 'nextVisit.appointment.none'
-                    : role.empty,
+                : state.status === 'ineligible' && intent === 'visit-questions'
+                  ? 'nextVisit.appointment.none'
+                  : role.empty,
           )}
         </AppText>
       )}
-      {!ownsCreateAction ? (
+      {!displayOnly && !ownsCreateAction ? (
         <AppButton
           testID={`${testID}-create`}
-          title={t(
-            sourcesChanged
-              ? 'overview.artifact.summaryRegenerate'
-              : role.create,
-          )}
+          title={t(role.create)}
           variant="secondary"
           disabled={disabled || loading}
           busy={loading || actionBusy}
