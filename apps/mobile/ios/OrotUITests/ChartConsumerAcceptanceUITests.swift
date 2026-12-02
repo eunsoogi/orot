@@ -64,6 +64,41 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         return title.frame.height
     }
 
+    /// Recover the shared appointment read through Schedule and return to an empty Overview.
+    @MainActor
+    func testOverviewNextVisitShowsEmptyAfterScheduleRetry() throws {
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = [
+            "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
+            "-OROT_HOME_APPOINTMENT_TIMING", "retry-empty",
+            "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
+        ]
+        app.launch()
+        NavigationUITestConditions.route(app, markers: ["overview-title"])
+        let failure = app.staticTexts["예약을 불러오지 못했어요. 다시 시도해 주세요."]
+        XCTAssertTrue(failure.waitForAppearance(), app.debugDescription)
+        XCTAssertFalse(UITestConditions.element(app, "overview-open-schedule").exists)
+        XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists)
+
+        try NavigationUITestConditions.openTab(app, "schedule", markers: ["schedule-retry"])
+        let retry = UITestConditions.element(app, "schedule-retry")
+        XCTAssertTrue(retry.exists && retry.isEnabled && retry.isHittable, app.debugDescription)
+        retry.tap()
+        NavigationUITestConditions.route(app, markers: ["calendar-title"])
+        XCTAssertFalse(retry.exists)
+
+        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title", "overview-open-schedule"])
+        let emptyAction = UITestConditions.element(app, "overview-open-schedule")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(emptyAction, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertFalse(failure.exists)
+        XCTAssertFalse(UITestConditions.element(app, "overview-next-appointment-clinic").exists)
+        XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists)
+        XCTAssertTrue(emptyAction.isHittable, app.debugDescription)
+        emptyAction.tap()
+        NavigationUITestConditions.route(app, markers: ["calendar-title"])
+    }
+
     /// The plot and one exact selected measurement remain reachable at XXXL on both iPhone layouts.
     @MainActor
     func testHomeLargeTextChartValuesRemainReachable() throws {

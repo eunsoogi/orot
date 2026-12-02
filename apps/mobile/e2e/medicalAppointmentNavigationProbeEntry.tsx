@@ -60,6 +60,17 @@ const appointmentRepository = createNavigationProbeRepository(
   edgeScrollAppointments.length ? edgeScrollAppointments : homeAppointments,
 );
 
+// Fail the first isolated read so XCTest can use the real Schedule retry.
+let failNextAppointmentOpen =
+  launchSettings.OROT_HOME_APPOINTMENT_TIMING === 'retry-empty';
+async function openAppointmentRepository() {
+  if (failNextAppointmentOpen) {
+    failNextAppointmentOpen = false;
+    throw new Error('Synthetic appointment storage open failed.');
+  }
+  return appointmentRepository;
+}
+
 type ManualAppointmentInput = Parameters<AppointmentRepository['create']>[0];
 
 const selectedOption = createAppleSelectionOption('available');
@@ -190,7 +201,7 @@ function MedicalAppointmentNavigationProbeEntry() {
     <App
       aiFeatureServiceDependencies={aiFeatureServiceDependencies}
       calendarBridge={calendarBridge}
-      loadAppointments={async () => appointmentRepository}
+      loadAppointments={openAppointmentRepository}
       loadRecordings={
         homeAppointments.length ? async () => overviewRecordings : undefined
       }
