@@ -41,6 +41,7 @@ export function NativeCanonicalQueueFixtureControls({
     running.current = controller;
     const owner = () => fixture.owner() && running.current === controller;
     setComposed('running');
+    let dispatched = false;
     try {
       const ok = await fixture.coordinator.invoke(
         {
@@ -50,9 +51,20 @@ export function NativeCanonicalQueueFixtureControls({
             (await NativeModules.ConversationExecutionModule?.protectedDataAvailable?.()) ===
             true,
         },
-        () => runComposedCanonicalOpenProbe(fixture.identifier, scenario),
+        () => {
+          dispatched = true;
+          return runComposedCanonicalOpenProbe(fixture.identifier, scenario);
+        },
       );
-      if (owner()) setComposed(ok ? scenario + '-passed' : 'failed');
+      // A native failure cannot stand in for rejection before the bridge call.
+      if (owner())
+        setComposed(
+          ok
+            ? scenario + '-passed'
+            : dispatched
+              ? 'failed'
+              : scenario + '-blocked',
+        );
     } catch {
       if (owner()) setComposed('failed');
     } finally {

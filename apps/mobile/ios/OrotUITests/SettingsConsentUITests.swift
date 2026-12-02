@@ -149,6 +149,9 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         XCTAssertTrue(wait { UITestConditions.text(completed) == "8" })
         expectStatus("rejected")
         expectInvocations(3)
+        tap(app, "settings-canonical-open-headless-granted")
+        XCTAssertTrue(wait { UITestConditions.text(openStatus) == "open-headless-granted-blocked" })
+        XCTAssertEqual(app.alerts.count, 0)
     }
 
     /// Separate UUIDs keep credential mutation and bridge cancellation independent.

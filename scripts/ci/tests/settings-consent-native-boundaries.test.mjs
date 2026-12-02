@@ -56,6 +56,10 @@ test('registered Live bridge journey observes headless consent from the app aler
   assert.match(controls, /headlessCanonicalScenarios\.map/u);
   assert.match(fixture, /^#if OROT_TESTS && targetEnvironment\(simulator\)/u);
   assert.match(xctest, /XCTAssertEqual\(app\.alerts\.count, 0\)[\s\S]*scenario \+ "-passed"/u);
+  assert.match(
+    xctest,
+    /tap\(app, "settings-consent-native-revoke"\)[\s\S]*inspect\(app, expected: "renewal_required"\)[\s\S]*tap\(app, "settings-canonical-open-headless-granted"\)[\s\S]*open-headless-granted-blocked/u,
+  );
 });
 
 test('registered journey retains original assertions and adds independent credential and bridge receipts', () => {
