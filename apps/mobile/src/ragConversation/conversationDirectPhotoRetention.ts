@@ -95,7 +95,8 @@ export function createConversationDirectPhotoRetention(
         return true;
       },
       activate() {
-        if (!current() || !ownsPending() || pendingId === undefined) return false;
+        if (!current() || !ownsPending() || pendingId === undefined)
+          return false;
         live.update(sessionId, { directPhotoActivityId: pendingId });
         return true;
       },

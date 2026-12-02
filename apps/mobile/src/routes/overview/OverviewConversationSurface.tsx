@@ -23,7 +23,12 @@ import {
   FloatingComposerSurface,
   useFloatingComposerInset,
 } from '../../ragConversation/FloatingComposerSurface';
-import { OverviewComposerOmitsFooter } from '../../ragConversation/ConversationOverviewContent';
+import {
+  isOverviewKeyboardAtContentBottom,
+  OverviewComposerKeyboardGap,
+  OverviewComposerOmitsFooter,
+  overviewKeyboardVisualGap,
+} from '../../ragConversation/ConversationOverviewContent';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 /** The dashboard keeps one native scroll owner between the existing profile
@@ -53,6 +58,12 @@ export function OverviewConversationSurface({
         geometry?.dockedKeyboardFrame,
       )
     : 0;
+  const keyboardAtContentBottom =
+    Boolean(composer) &&
+    isOverviewKeyboardAtContentBottom(
+      routeFrame?.availableContentFrame,
+      geometry?.dockedKeyboardFrame,
+    );
   const occlusion = useNavigationOcclusion();
   const homeEdge = occlusion.contentBottomSafeInset;
   // The side-rail composer must not also reserve the old home edge once the
@@ -138,9 +149,13 @@ export function OverviewConversationSurface({
         onDockLayout={setDockHeight}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
-            <NavigationOcclusionContext.Provider value={composerOcclusion}>
-              {composer}
-            </NavigationOcclusionContext.Provider>
+            <OverviewComposerKeyboardGap.Provider
+              value={keyboardAtContentBottom ? overviewKeyboardVisualGap : 0}
+            >
+              <NavigationOcclusionContext.Provider value={composerOcclusion}>
+                {composer}
+              </NavigationOcclusionContext.Provider>
+            </OverviewComposerKeyboardGap.Provider>
           </OverviewComposerOmitsFooter.Provider>
         }
       >
