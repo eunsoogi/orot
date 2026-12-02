@@ -122,7 +122,6 @@ export function useOverviewHealthSummaryArtifact({
         if (!(await native.confirm()) || !current()) return;
         if (value?.status === 'saved')
           setState({ status: 'saved', value, key: asked.key });
-        else if (value) setState({ status: value.status, key: asked.key });
         else
           setState({
             status:
@@ -238,10 +237,7 @@ export function useOverviewHealthSummaryArtifact({
       actionBusy={busy}
       state={{
         status:
-          state.status === 'saved' ||
-          session?.restoring ||
-          (state.status === 'source-changed' &&
-            (state.key !== key || !current()))
+          state.status === 'saved' || session?.restoring
             ? 'loading'
             : state.status,
       }}

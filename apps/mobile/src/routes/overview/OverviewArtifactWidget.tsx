@@ -43,9 +43,6 @@ type Artifacts = {
 
 type WidgetState<Intent extends OverviewArtifactIntent> =
   | { readonly status: 'empty' | 'loading' | 'error' | 'ineligible' }
-  | (Intent extends 'health-summary'
-      ? { readonly status: 'source-changed' }
-      : never)
   | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] };
 
 export type OverviewArtifactWidgetProps = {
@@ -145,8 +142,6 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     props.intent === 'visit-questions' &&
     props.state.status === 'settled' &&
     props.state.artifact.ownsCreateAction;
-  const sourcesChanged =
-    intent === 'health-summary' && state.status === 'source-changed';
   return (
     <View style={contained ? styles.contained : styles.widget} testID={testID}>
       <OverviewArtifactHeading intent={intent} />
@@ -165,23 +160,16 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
               ? 'overview.artifact.loading'
               : state.status === 'error'
                 ? 'overview.artifact.error'
-                : sourcesChanged
-                  ? 'overview.artifact.summarySourceChanged'
-                  : state.status === 'ineligible' &&
-                      intent === 'visit-questions'
-                    ? 'nextVisit.appointment.none'
-                    : role.empty,
+                : state.status === 'ineligible' && intent === 'visit-questions'
+                  ? 'nextVisit.appointment.none'
+                  : role.empty,
           )}
         </AppText>
       )}
       {!ownsCreateAction ? (
         <AppButton
           testID={`${testID}-create`}
-          title={t(
-            sourcesChanged
-              ? 'overview.artifact.summaryRegenerate'
-              : role.create,
-          )}
+          title={t(role.create)}
           variant="secondary"
           disabled={disabled || loading}
           busy={loading || actionBusy}
