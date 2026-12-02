@@ -90,13 +90,15 @@ export function MaterialLibraryRow({
   disabled,
   insideSwipeFace = false,
   ...props
-}: Pick<PressableProps, 'accessibilityActions' | 'onAccessibilityAction'> & {
+}: {
   readonly title: string;
   readonly disabled?: boolean;
   readonly accessibilityLabel?: string;
   readonly titleNumberOfLines?: number;
   readonly summary: string;
   readonly accessibilityHint?: string;
+  readonly accessibilityActions?: PressableProps['accessibilityActions'];
+  readonly onAccessibilityAction?: PressableProps['onAccessibilityAction'];
   readonly onPress?: () => void;
   readonly testID: string;
   readonly divider: boolean;

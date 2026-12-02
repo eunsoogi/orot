@@ -23,7 +23,10 @@ import {
 } from './ConversationPhotoAttachment';
 import { styles } from './ConversationScreen.styles';
 import { getRagConversationCopy } from './copy';
-import { OverviewComposerOmitsFooter } from './ConversationOverviewContent';
+import {
+  OverviewComposerKeyboardGap,
+  OverviewComposerOmitsFooter,
+} from './ConversationOverviewContent';
 
 /** Bounds the multiline editor so the history and action retain usable space. */
 export function ConversationComposer({
@@ -68,17 +71,16 @@ export function ConversationComposer({
     'compact' | 'disabled' | 'children'
   >;
 }) {
-  // The hook still preserves every authoritative navigation and system reservation.
   const navigationInset = useNavigationContentInset(compact ? 0 : 4);
   const copy = getRagConversationCopy();
   const omitFooter = useContext(OverviewComposerOmitsFooter);
   const occlusion = useNavigationOcclusion();
-  // An expanded Overview dock is horizontally disjoint from its side rail.
-  // The current content frame still preserves the actual home edge, including keyboard contraction.
+  // A side rail reserves the measured home edge, not another action inset.
   const overviewBottom =
     omitFooter && occlusion.placement === 'right'
       ? occlusion.contentBottomSafeInset
       : undefined;
+  const gap = useContext(OverviewComposerKeyboardGap);
   const { fontScale, height } = useWindowDimensions();
   const stopping = busy && cancelling;
   // A draft changes the primary intent to steering, never an implicit cancellation.
@@ -131,10 +133,7 @@ export function ConversationComposer({
           onChangeText={onChangeText}
           placeholder={copy.placeholder}
           placeholderTextColor={appColors.secondary}
-          // A cleared multiline native editor can retain its previous intrinsic height.
-          // UITextView can retain the previous frame in an empty content-size event.
-          // The hidden, inaccessible Text measures only placeholder wrapping, so clearing
-          // shrinks independently. Typed content remains intrinsic for Fabric layout.
+          // Measure only placeholder wrapping so a cleared UITextView sheds its stale height.
           style={[
             styles.input,
             { minHeight: minimumHeight, maxHeight: maximumHeight },
@@ -192,7 +191,12 @@ export function ConversationComposer({
         styles.composerArea,
         compact && styles.compactComposerArea,
         navigationInset,
-        overviewBottom !== undefined && { paddingBottom: overviewBottom },
+        {
+          paddingBottom: Math.max(
+            overviewBottom ?? navigationInset.paddingBottom,
+            gap,
+          ),
+        },
       ]}
       testID="rag-conversation-composer"
       onLayout={onLayout}

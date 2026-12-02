@@ -31,6 +31,7 @@ test.each(['right', 'bottom'] as const)(
               <ConversationComposer
                 value={session.draft}
                 busy={false}
+                compact={navigationSide === 'bottom'}
                 onChangeText={jest.fn()}
                 onSend={jest.fn()}
                 onCancel={jest.fn()}
@@ -77,16 +78,16 @@ test.each(['right', 'bottom'] as const)(
     // UIKit's guide reports a docked keyboard while the JS host is still full height.
     await native(keyboard);
     expect(surface).toHaveStyle({ marginBottom: 300 });
-    rightRailPadding(0);
+    rightRailPadding(4);
 
     // A delayed resize must consume the same overlap instead of deducting it twice.
     await layout(720);
     expect(surface).toHaveStyle({ marginBottom: 120 });
-    rightRailPadding(0);
+    rightRailPadding(4);
     await layout(600);
     expect(surface).not.toHaveStyle({ marginBottom: 300 });
     expect(surface).not.toHaveStyle({ marginBottom: 120 });
-    rightRailPadding(0);
+    rightRailPadding(4);
 
     await native();
     await layout(900);
@@ -96,7 +97,7 @@ test.each(['right', 'bottom'] as const)(
     rightRailPadding(30);
     await native(keyboard);
     expect(surface).toHaveStyle({ marginBottom: 300 });
-    rightRailPadding(0);
+    rightRailPadding(4);
 
     // A new native window epoch must release a prior frame, not transfer its margin.
     const rebound = { ...geometry.windowBounds, y: 100, height: 800 };
@@ -105,7 +106,7 @@ test.each(['right', 'bottom'] as const)(
     rightRailPadding(30);
     await native({ ...keyboard, y: 650, height: 250 }, rebound);
     expect(surface).toHaveStyle({ marginBottom: 250 });
-    rightRailPadding(0);
+    rightRailPadding(4);
     await native(undefined, rebound);
     expect(surface).not.toHaveStyle({ marginBottom: 250 });
     rightRailPadding(30);

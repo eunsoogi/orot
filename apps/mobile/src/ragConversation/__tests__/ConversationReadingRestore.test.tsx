@@ -3,7 +3,11 @@ import { AppState, ScrollView } from 'react-native';
 import { ConversationHistory } from '../ConversationHistory';
 import { openConversationReadingPosition } from '../openConversationReadingPosition';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import type { ConversationReadingPosition } from '../../storage/conversationReadingPositionStorage';
+import {
+  createConversationReadingPositionStorage,
+  type ConversationReadingPosition,
+} from '../../storage/conversationReadingPositionStorage';
+import { fixture, sessionId } from '../testSupport/savedHistoryDisplayFixture';
 import type { DisplayMessage } from '../conversationDisplayMessage';
 import * as diagnostics from '../../providers/diagnostics';
 
@@ -183,4 +187,57 @@ test('an unrelated source deletion reacquires the lease without requiring unchan
     expect.objectContaining({ turnId: 'turn', offset: 24 }),
     expect.any(Function),
   );
+});
+
+test('display-only archived replies save and restore the same reading coordinate using SQLite', async () => {
+  const f = await fixture(2);
+  open.mockImplementation(async () =>
+    createConversationReadingPositionStorage(f.f.database),
+  );
+  const move = jest.spyOn(ScrollView.prototype, 'scrollTo');
+  try {
+    const mount = async () => {
+      const page = await f.reader(sessionId, 0, new AbortController().signal);
+      const view = await render(
+        <ConversationHistory
+          {...props}
+          messages={[]}
+          latestPlacement="initial-only"
+          toolSourceSessionId={sessionId}
+          savedHistoryDisplay={page.rows.map((row, index) => ({
+            row,
+            questionId: -2 * index - 1,
+            answerId: -2 * index - 2,
+          }))}
+        />,
+      );
+      await layout();
+      return view;
+    };
+    const first = await mount();
+    await fireEvent(history(), 'scrollBeginDrag');
+    await fireEvent.scroll(history(), {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 274 },
+        contentSize: { width: 300, height: 1000 },
+        layoutMeasurement: { width: 300, height: 400 },
+      },
+    });
+    await fireEvent(history(), 'scrollEndDrag');
+    const positions = createConversationReadingPositionStorage(f.f.database);
+    expect((await positions.read(sessionId, () => true))?.position).toEqual({
+      turnId: 'turn-0',
+      role: 'assistant',
+      offset: 24,
+      bottom: false,
+    });
+    await first.unmount();
+    move.mockClear();
+    const reopened = await mount();
+    expect(move).toHaveBeenLastCalledWith({ y: 274, animated: false });
+    expect(screen.getByText('Synthetic saved answer 0')).toBeVisible();
+    await reopened.unmount();
+  } finally {
+    f.f.close();
+  }
 });
