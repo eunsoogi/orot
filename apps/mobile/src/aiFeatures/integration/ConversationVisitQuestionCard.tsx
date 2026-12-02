@@ -79,6 +79,7 @@ export function ConversationVisitQuestionCard({
         theme={theme}
         presentation={presentation}
         isSaving={saving}
+        controlsDisabled={regenerating}
         saveMessage={notice}
         restorationNotice={
           [
@@ -100,12 +101,12 @@ export function ConversationVisitQuestionCard({
           visit.restorationWarning !== false
         }
         onChange={review => {
-          if (canInteract?.() === false) return;
+          if (regenerating || canInteract?.() === false) return;
           store.updateVisitQuestionReview(sessionId, message.id, review);
           setNotice(null);
         }}
         onOpenSource={reference => {
-          if (canInteract?.() === false) return;
+          if (regenerating || canInteract?.() === false) return;
           const resolved = services.resolveSource(reference);
           onOpenSource(
             resolved
@@ -116,7 +117,7 @@ export function ConversationVisitQuestionCard({
           );
         }}
         onSave={async () => {
-          if (canInteract?.() === false) return;
+          if (regenerating || canInteract?.() === false) return;
           setSaving(true);
           setNotice(null);
           try {

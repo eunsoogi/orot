@@ -39,6 +39,7 @@ export function OverviewPossibilityArtifact({
           <GeneratedReportContent
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}
+            controlsDisabled={artifact.actionBusy}
           />
         </View>
       ) : (

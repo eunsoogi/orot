@@ -224,6 +224,7 @@ export function useOverviewDailyReportArtifact(
                     revision={target.revision}
                     resolve={dailyReportSources}
                     allowAction={canAct}
+                    controlsDisabled={busy}
                     onOpen={source => {
                       if (
                         canAct() &&

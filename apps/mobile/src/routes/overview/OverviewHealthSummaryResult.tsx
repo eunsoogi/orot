@@ -98,6 +98,7 @@ function Card({
             result: validated.result,
             onOpenSource,
             onLinkError,
+            controlsDisabled: actionBusy,
             openArchivedCitation: citation => {
               if (latest.current.canAct()) open(citation);
             },

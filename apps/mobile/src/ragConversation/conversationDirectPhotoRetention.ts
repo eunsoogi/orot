@@ -144,6 +144,30 @@ export function createConversationDirectPhotoRetention(
         });
         return true;
       },
+      async storeCommittedPhoto(
+        images: readonly string[],
+        admitted: () => boolean,
+      ) {
+        // Reply settlement completes first. A retired lease can discard the
+        // optional file without undoing the committed text or restoring its draft.
+        const ownsStoredReply = () => current() && admitted();
+        if (!options.storeDirectPhoto || !ownsStoredReply()) return;
+        await options.storeDirectPhoto(lease, id, images, ownsStoredReply);
+        if (!ownsStoredReply()) return;
+        // A mounted History route must not read before the file writer settles.
+        // This is only readiness metadata; the protected reader checks ownership again.
+        const session = live.find(sessionId)!;
+        live.update(sessionId, {
+          currentDisplayMessages: session.currentDisplayMessages?.map(
+            message =>
+              message.id === pendingId &&
+              message.directPhotoTurnId === id &&
+              !message.deliveryPending
+                ? { ...message, directPhotoStorageSettled: true }
+                : message,
+          ),
+        });
+      },
     };
   };
 }

@@ -119,14 +119,26 @@ test('a held regenerate keeps the admitted questions and reports busy on its own
   try {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(create));
-    await screen.findByTestId('inline-visit-select-0');
+    const checkbox = await screen.findByTestId('inline-visit-select-0');
+    expect(checkbox).toBeEnabled();
+    if (checkbox.props.accessibilityState.checked !== true)
+      await fireEvent.press(checkbox);
+    expect(screen.getByTestId('inline-visit-save')).toBeEnabled();
     const before = f.loadAppointment.mock.calls.length;
     f.loadAppointment.mockImplementation(async () => {
       await held;
       return upcoming;
     });
     await fireEvent.press(screen.getByTestId('inline-visit-regenerate'));
-    expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
+    const pendingCheckbox = screen.getByTestId('inline-visit-select-0');
+    expect(pendingCheckbox).toBeVisible();
+    expect(pendingCheckbox).toBeDisabled();
+    expect(screen.getByTestId('inline-visit-save')).toBeDisabled();
+    await fireEvent.press(pendingCheckbox);
+    expect(screen.getByTestId('inline-visit-select-0')).toHaveProp(
+      'accessibilityState',
+      expect.objectContaining({ checked: true }),
+    );
     const action = 'inline-visit-regenerate';
     expectBusyAction(action);
     await fireEvent.press(screen.getByTestId(action));
@@ -135,6 +147,7 @@ test('a held regenerate keeps the admitted questions and reports busy on its own
     );
     await act(async () => finish());
     await waitFor(() => expect(visualSpinner(action)).toBeNull());
+    expect(screen.getByTestId('inline-visit-select-0')).toBeEnabled();
   } finally {
     finish();
     await view.unmount();

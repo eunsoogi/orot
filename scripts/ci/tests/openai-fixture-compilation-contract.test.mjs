@@ -8,16 +8,20 @@ const readSource = (path) => readFileSync(new URL('../../../' + path, import.met
 const appSwiftGuard = '#if (DEBUG || OROT_TESTS) && targetEnvironment(simulator)';
 const packageSwiftGuard = '#if DEBUG || (OROT_TESTS && targetEnvironment(simulator))';
 
-function assertGuardCount(path, expectedGuard, expectedCount) {
+function assertGuards(path, expectedGuards) {
   const fixtureGuards = readSource(path)
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.startsWith('#if ') && /DEBUG|OROT_TESTS/.test(line));
   assert.deepEqual(
     fixtureGuards,
-    Array(expectedCount).fill(expectedGuard),
+    expectedGuards,
     path + ' must use the intended simulator-fixture compilation guard',
   );
+}
+
+function assertGuardCount(path, expectedGuard, expectedCount) {
+  assertGuards(path, Array(expectedCount).fill(expectedGuard));
 }
 
 test('OpenAI simulator fixtures preserve Debug support and opt in to Duo Release', () => {
@@ -26,12 +30,14 @@ test('OpenAI simulator fixtures preserve Debug support and opt in to Duo Release
     '#if (DEBUG || OROT_TESTS) && TARGET_OS_SIMULATOR',
     1,
   );
-  assertGuardCount(
-    'apps/mobile/ios/OrotMobile/OpenAIProviderModuleSimulatorFixture.swift',
+  assertGuards('apps/mobile/ios/OrotMobile/OpenAIProviderModuleSimulatorFixture.swift', [
     appSwiftGuard,
-    1,
-  );
-  assertGuardCount('apps/mobile/ios/OrotMobile/OpenAIProviderModule.swift', appSwiftGuard, 4);
+    '#if OROT_TESTS && targetEnvironment(simulator)',
+  ]);
+  assertGuards('apps/mobile/ios/OrotMobile/OpenAIProviderModule.swift', [
+    ...Array(4).fill(appSwiftGuard),
+    '#if OROT_TESTS',
+  ]);
   assertGuardCount(
     'apps/mobile/ios/OrotMobile/OpenAIProviderAuthCoordinator.swift',
     appSwiftGuard,
@@ -57,6 +63,22 @@ test('OpenAI simulator fixtures preserve Debug support and opt in to Duo Release
   const buildScript = readSource('scripts/ci/build-ios-tests.mjs');
   assert.ok(buildScript.includes("'OTHER_SWIFT_FLAGS=' + spec.compilerFlags"));
   assert.ok(buildScript.includes("'GCC_PREPROCESSOR_DEFINITIONS=' + spec.preprocessorFlags"));
+});
+
+test('owned sent-photo transport additionally requires the dedicated Simulator launch opt-in', () => {
+  const bridge = readSource('apps/mobile/ios/OrotMobile/OpenAIProviderModule.swift');
+  const fixture = readSource(
+    'apps/mobile/ios/OrotMobile/OpenAIProviderModuleSimulatorFixture.swift',
+  );
+  // The narrow opt-in must stay within the Simulator-only client accessor.
+  assert.match(
+    bridge,
+    /#if \(DEBUG \|\| OROT_TESTS\) && targetEnvironment\(simulator\)\s+var activeSimulatorFixtureClient: ChatGPTOAuthClient\? \{\s+#if OROT_TESTS\s+if OwnedSentPhotoTransportFixture\.requested \{\s+return OwnedSentPhotoTransportFixture\.client\s+\}\s+#endif\s+return fixtureLock\.withLock \{ simulatorFixture\?\.client \}\s+\}\s+#endif/,
+  );
+  assert.match(
+    fixture,
+    /#if OROT_TESTS && targetEnvironment\(simulator\)[^#]*enum OwnedSentPhotoTransportFixture \{\s+static var requested: Bool \{\s+let preferences = UserDefaults\.standard\s+return preferences\.string\(forKey: "OROT_TEST_PROFILE"\) == "core"\s+&& preferences\.string\(forKey: "OROT_E2E_PROBE"\) == "medical-document-import"\s+&& preferences\.string\(forKey: "OROT_TEST_SENT_PHOTO"\) == "synthetic"\s+\}/,
+  );
 });
 
 // HTTP URLProtocol fixtures cannot intercept WebSocket traffic. The fixture

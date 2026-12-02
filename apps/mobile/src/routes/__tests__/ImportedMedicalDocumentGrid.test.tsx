@@ -127,7 +127,7 @@ test.each([
       top: -safeTop,
       start: 0,
       end: usable - width,
-      bottom: -12,
+      bottom: -52,
     };
     expect(materialFrame).toHaveStyle(frameStyle);
     expect(materialFrame).not.toHaveStyle({ opacity: 0 });
@@ -137,7 +137,9 @@ test.each([
         includeHiddenElements: true,
       });
     const gradient = backdrop();
-    expect(gradient).toHaveProp('taperedMaterialHeight', headerHeight + 12);
+    expect(gradient).toHaveProp('taperedMaterialHeight', headerHeight + 52);
+    expect(gradient).toHaveProp('solidTaperBottomInset', 40);
+    // The extra material reaches into the tiles without moving the grid.
     expect(header.parent).toBe(scroll.parent);
     expect(scroll.props.contentContainerStyle).toMatchObject({
       paddingTop: headerHeight + 12,

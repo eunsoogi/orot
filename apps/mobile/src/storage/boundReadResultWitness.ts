@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { acquireSettledRecentDisplayEpoch } from './protectedReadLease';
 import {
   acquireIndependentReadEpoch,
   acquireProtectedReadEpoch,
@@ -27,7 +28,7 @@ const stamp = async (tx: SqlExecutor) => {
     )
   )
     throw new BoundReadWitnessUnavailable();
-  return values.join(':');
+  return values as [number, number, number];
 };
 
 /** A stable native read witness for a speculative structural plan. No SQL
@@ -54,13 +55,19 @@ function createWitness(
   owner: SqlDatabase,
   stillOwned: () => boolean,
   options?: { readonly requireSettledOwner: boolean },
-  settledVersion?: string,
+  settled?: {
+    version: string;
+    credit: number;
+    epoch: NonNullable<ReturnType<typeof acquireSettledRecentDisplayEpoch>>;
+  },
 ): BoundReadWitness | undefined {
-  const epoch = options?.requireSettledOwner
-    ? acquireIndependentReadEpoch(owner)
-    : acquireProtectedReadEpoch(owner);
+  const epoch =
+    settled?.epoch ??
+    (options?.requireSettledOwner
+      ? acquireIndependentReadEpoch(owner)
+      : acquireProtectedReadEpoch(owner));
   if (!epoch) return;
-  let version = settledVersion;
+  let version = settled?.version;
   const current = () => epoch.current() && stillOwned();
   const requireCurrent = () => {
     if (!stillOwned()) throw new BoundReadWitnessUnavailable();
@@ -70,7 +77,14 @@ function createWitness(
     requireCurrent();
     let result: string;
     try {
-      result = await stamp(tx);
+      const raw = await stamp(tx);
+      if (settled) {
+        const credit = settled.epoch.credit();
+        if (credit === undefined || credit < settled.credit)
+          throw new BoundReadWitnessUnavailable();
+        raw[0] -= credit - settled.credit;
+      }
+      result = raw.join(':');
     } catch {
       throw new BoundReadWitnessUnavailable();
     }
@@ -94,9 +108,23 @@ function createWitness(
       };
     },
     forkSettled(stillSettledOwner) {
-      if (!current() || !options?.requireSettledOwner || version === undefined)
+      if (
+        settled ||
+        !current() ||
+        !options?.requireSettledOwner ||
+        version === undefined
+      )
         return;
-      return createWitness(owner, stillSettledOwner, options, version);
+      // The original strict sample remains the only event that can fork paint.
+      // No later row or action borrows the display credit.
+      const display = acquireSettledRecentDisplayEpoch(owner);
+      const credit = display?.credit();
+      if (!display || credit === undefined) return;
+      return createWitness(owner, stillSettledOwner, options, {
+        version,
+        credit,
+        epoch: display,
+      });
     },
     beforeRetire: epoch.beforeDispatch,
     dispose: epoch.dispose,
