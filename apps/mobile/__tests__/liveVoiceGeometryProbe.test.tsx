@@ -57,6 +57,7 @@ test('the Live geometry fixture replaces preparing with listening and keeps call
     );
 
   expect(await screen.findByText(preparing)).toBeVisible();
+  expect(screen.getByTestId('voice-call-status')).toHaveTextContent(preparing);
   expect(screen.getByTestId(capsule, decoration)).toBeOnTheScreen();
   expect(screen.queryByTestId(waveform, decoration)).toBeNull();
   await touchIdentity();
@@ -64,10 +65,9 @@ test('the Live geometry fixture replaces preparing with listening and keeps call
   await touchIdentity();
 
   expect(await screen.findByText(listening)).toBeVisible();
-  expect(screen.getByText(listening)).toHaveProp(
-    'accessibilityLiveRegion',
-    'polite',
-  );
+  const status = screen.getByTestId('voice-call-status');
+  expect(status).toHaveTextContent(listening);
+  expect(status).toHaveProp('accessibilityLiveRegion', 'polite');
   expect(screen.queryByText(preparing)).toBeNull();
   expect(screen.queryByTestId(capsule, decoration)).toBeNull();
   expect(screen.getByTestId(waveform, decoration)).toBeOnTheScreen();

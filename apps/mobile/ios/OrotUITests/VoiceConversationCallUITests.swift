@@ -31,12 +31,14 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
 
         // Fabric can expose both a text host and its child with the same label.
         let names = app.staticTexts.matching(NSPredicate(format: "identifier == %@", "voice-call-assistant-name"))
+        let statuses = app.staticTexts.matching(NSPredicate(format: "identifier == %@", "voice-call-status"))
         let name = names.element
         let marker = UITestConditions.element(app, "live-voice-geometry-receipt")
         let mute = app.buttons["voice-call-mute"]
         let end = app.buttons["voice-call-end"]
-        let preparing = app.staticTexts["음성 대화를 준비하고 있어요."]
-        guard UITestConditions.exists(preparing), names.count == 1, name.exists else {
+        let preparingLabel = NSPredicate(format: "label == %@", "음성 대화를 준비하고 있어요.")
+        let preparing = statuses.matching(preparingLabel).element
+        guard UITestConditions.exists(preparing), statuses.count == 1, names.count == 1, name.exists else {
             XCTFail("The real Live modal never showed its preparing status and identity")
             return
         }
@@ -64,12 +66,12 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         }
         XCTAssertTrue(name.isHittable)
         name.tap()
-        let listening = app.staticTexts["듣고 있어요. 잠시 멈추면 답변을 준비해요."]
-        guard UITestConditions.exists(listening) else {
+        let listening = statuses.matching(NSPredicate(format: "label == %@", "듣고 있어요. 잠시 멈추면 답변을 준비해요.")).element
+        guard UITestConditions.exists(listening), statuses.count == 1 else {
             XCTFail("The synthetic listening event did not reach the Live modal")
             return
         }
-        XCTAssertFalse(preparing.exists)
+        XCTAssertEqual(app.staticTexts.matching(preparingLabel).count, 0)
         let (connected, connectedViewport) = try liveGeometry("listening", name: name, marker: marker)
         attachLiveScreenshot(app, name: "live-\(mode)-listening")
         XCTAssertEqual(viewport, connectedViewport)
