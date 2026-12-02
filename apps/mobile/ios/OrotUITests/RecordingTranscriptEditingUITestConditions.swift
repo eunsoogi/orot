@@ -38,7 +38,6 @@ enum RecordingTranscriptEditingUITestConditions {
         XCTAssertTrue(keyboard.exists)
     }
 
-
     static func tapSave(_ save: XCUIElement, input: XCUIElement, app: XCUIApplication, scrollID: String, panel: XCUIElement? = nil) throws {
         // Unlike a multiline editor, the actual Save button must fit the unoccluded viewport.
         _ = try XCTUnwrap(FormUITestConditions.reveal(save, in: app, scrollID: scrollID, horizontalPosition: 0.9, avoiding: input, editorGesturePanel: panel))
