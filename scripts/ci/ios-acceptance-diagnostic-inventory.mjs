@@ -55,6 +55,8 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/EvidenceSourceDuoUITests/testOlderCitationFollowsTheReaderAcrossSourceReturns',
   // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
+  // The expanded Live transcript diagnostic uses large text and a synthetic call.
+  'OrotUITests/LiveVoiceExpandedTranscriptUITests/testExpandedLiveStackWithLargeTextAndLongTranscript',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitShowsEmptyAfterScheduleRetry',
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
