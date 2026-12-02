@@ -19,9 +19,16 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { ConversationHistory } from '../ConversationHistory';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { openConversationReadingPosition } from '../openConversationReadingPosition';
+import { trackJumpLatestMotion } from '../testSupport/jumpLatestMotion';
 
 jest.mock('../conversationExecutionNative');
 jest.mock('../openConversationReadingPosition');
+
+// The native glass control has no button view in the host renderer.
+jest.mock('../../layout/GlassIconButton', () => {
+  const { Pressable } = require('react-native');
+  return { GlassIconButton: (props: object) => <Pressable {...props} /> };
+});
 
 const identity = createDailyReportIdentity('2035-02-01', 'UTC');
 const messages = [
@@ -45,6 +52,7 @@ test.each(['drag', 'momentum'] as const)(
     AppState.currentState = 'active';
     Platform.OS = 'ios';
     jest.useFakeTimers();
+    trackJumpLatestMotion(true);
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(false);
@@ -157,6 +165,11 @@ test.each(['drag', 'momentum'] as const)(
       );
       const finish = gesture === 'drag' ? 'scrollEndDrag' : 'momentumScrollEnd';
       await fireEvent(history, finish, position(186));
+      // The closing sheet can also publish its old bottom after the gesture settles.
+      await fireEvent.scroll(history, position(600));
+      const jumpAfterStaleFrame = screen.queryByTestId(
+        'conversation-jump-latest',
+      );
       await fireEvent(history, 'contentSizeChange', 300, 1050);
 
       expect(write.mock.calls.at(-1)?.[2]).toMatchObject({
@@ -168,6 +181,16 @@ test.each(['drag', 'momentum'] as const)(
       expect(follow).not.toHaveBeenCalled();
       expect(move).not.toHaveBeenCalled();
       expect(screen.getByTestId('conversation-reading-row-1')).toBe(row);
+      expect(jumpAfterStaleFrame).toBeVisible();
+
+      // A later real drag to the bottom still hands following back to the reader.
+      const bottom = position(650, 400, 1050);
+      await fireEvent(history, 'scrollBeginDrag', position(186, 400, 1050));
+      await fireEvent.scroll(history, bottom);
+      await fireEvent(history, 'scrollEndDrag', bottom);
+      expect(screen.queryByTestId('conversation-jump-latest')).toBeNull();
+      await fireEvent(history, 'contentSizeChange', 300, 1100);
+      expect(follow).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();
       jest.useRealTimers();
