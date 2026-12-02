@@ -190,8 +190,8 @@ test('closed row exposes Delete as an accessibility action without changing its 
       })}
     />,
   );
-  const row = await screen.findByTestId(`generated-report-${first.key}`);
-  expect(row.props.accessibilityActions).toEqual([
+  const closedRow = await screen.findByTestId(`generated-report-${first.key}`);
+  expect(closedRow.props.accessibilityActions).toEqual([
     { name: 'remove-catalog-material', label: '이 목록에서 삭제' },
   ]);
   expect(
@@ -199,11 +199,11 @@ test('closed row exposes Delete as an accessibility action without changing its 
       .accessibilityActions,
   ).toBeUndefined();
   expect(visibleAction()).toHaveLength(0);
-  await fireEvent(row, 'accessibilityAction', {
+  await fireEvent(closedRow, 'accessibilityAction', {
     nativeEvent: { actionName: 'ignored' },
   });
   expect(prepare).not.toHaveBeenCalled();
-  await fireEvent(row, 'accessibilityAction', {
+  await fireEvent(closedRow, 'accessibilityAction', {
     nativeEvent: { actionName: 'remove-catalog-material' },
   });
   expect(prepare).toHaveBeenCalledTimes(1);
@@ -216,9 +216,9 @@ test('closed row exposes Delete as an accessibility action without changing its 
   });
   expect(commit).not.toHaveBeenCalled();
   expect(openDetail).not.toHaveBeenCalled();
-  await fireEvent.press(row);
+  await fireEvent.press(closedRow);
   expect(openDetail).toHaveBeenCalledWith(first);
-  await fireEvent(row, 'accessibilityAction', {
+  await fireEvent(closedRow, 'accessibilityAction', {
     nativeEvent: { actionName: 'remove-catalog-material' },
   });
   await act(async () => {
