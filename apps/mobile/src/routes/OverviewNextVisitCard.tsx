@@ -1,5 +1,5 @@
 import { useStartupOverviewGroupReceipt } from '../appEntry/StartupOverviewViewReceipts';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import { AppProgress } from '../layout/AppProgress';
 import { AppText as Text } from '../layout/AppText';
@@ -31,6 +31,7 @@ export function OverviewNextVisitCard({
   onPrepareVisit,
   onOpenSchedule,
 }: OverviewNextVisitCardProps) {
+  const { fontScale } = useWindowDimensions();
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
   // The existing retained details remain visible during progress and failure.
@@ -92,6 +93,7 @@ export function OverviewNextVisitCard({
               }
               time={appointmentTimeLabel(nextAppointment)}
               startsAt={nextAppointment.effectiveAt}
+              stackTitle={fontScale >= 2}
               testIDs={{
                 details: 'overview-next-visit-details',
                 titleRow: 'overview-next-visit-title-row',

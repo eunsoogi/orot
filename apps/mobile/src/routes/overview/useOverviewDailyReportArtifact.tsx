@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
-import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedReportAccess';
+import {
+  confirmRetainedNativeForeground,
+  useRetainedNativeUnlock,
+} from '../../navigation/confirmRetainedNativeForeground';
+import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
-import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
@@ -46,10 +48,15 @@ export function useOverviewDailyReportArtifact(
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
   const allowed = useRef(false);
+  const settled = useRef(false);
+  const witness =
+    useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const abort = useCallback(() => {
     allowed.current = false;
+    settled.current = false;
+    witness.current = undefined;
     displaying.current?.abort();
     displaying.current = undefined;
   }, []);
@@ -58,23 +65,25 @@ export function useOverviewDailyReportArtifact(
     setRead({ status: 'loading' });
     refresh();
   }, [abort]);
-  const { accessVersion, canAccess } = useGeneratedReportAccess(
+  const confirmForeground = useCallback(() => {
+    const native = conversationExecutionNative();
+    const admitted = witness.current;
+    return confirmRetainedNativeForeground(
+      native,
+      displaying.current?.signal,
+      async () => (await admitted?.confirm()) === true,
+    );
+  }, []);
+  const { accessVersion, canAccess, canAct } = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
     abort,
+    () => settled.current,
+    confirmForeground,
+    actionsCurrent,
   );
-  useEffect(() => {
-    if (!active) return;
-    try {
-      return conversationExecutionNative()?.subscribe(event => {
-        if (event.kind === 'protectedData' && event.available && canAccess())
-          invalidate();
-      });
-    } catch {
-      // The protected reader fails closed; an unavailable bridge is not an unlock.
-    }
-  }, [active, canAccess, invalidate]);
+  useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const todayKey = active ? todayIdentity()?.key : undefined;
@@ -113,7 +122,13 @@ export function useOverviewDailyReportArtifact(
       setRead({ status: 'error' });
     };
     setRead({ status: 'loading' });
-    const native = watchSavedReportNativeProtection(signal, revoked);
+    const native = watchSavedReportNativeProtection(
+      signal,
+      revoked,
+      undefined,
+      () => settled.current,
+    );
+    witness.current = native;
     const load = async () => {
       try {
         if (!native || !(await native.confirm()) || !current()) return;
@@ -125,12 +140,17 @@ export function useOverviewDailyReportArtifact(
           signal,
           current,
         });
-        if (next && (await native.confirm()) && current())
+        if (next && (await native.confirm()) && current()) {
+          // EventKit still needs its existing current-window source proof.
+          settled.current =
+            (next.status === 'empty' && failedDate.current !== identity.key) ||
+            (next.status === 'saved' && !next.value.context.systemCalendar);
           setRead(
             next.status === 'empty' && failedDate.current === identity.key
               ? { status: 'error' }
               : next,
           );
+        }
       } catch {
         if (current()) setRead({ status: 'error' });
       }
@@ -151,7 +171,6 @@ export function useOverviewDailyReportArtifact(
     todayKey,
   ]);
 
-  const canAct = () => canAccess() && actionsCurrent?.() !== false;
   const canCreate =
     canAct() &&
     allowed.current &&
@@ -192,58 +211,34 @@ export function useOverviewDailyReportArtifact(
     },
     [],
   );
+  // Keep the owned cached result, but never paint it without foreground proof.
   if (!canAccess()) return undefined;
-  const target =
+  const allowedBody =
     allowed.current &&
     read.status === 'saved' &&
-    read.value.context.identity.key === todayKey
-      ? {
-          identity: read.value.context.identity,
-          runId: read.value.runId,
-          revision: read.value.revision,
-        }
-      : undefined;
+    read.value.context.identity.key === todayKey;
   return (
-    <OverviewArtifactWidget
-      intent="daily-report"
-      onCreate={start}
-      disabled={!canCreate}
-      actionBusy={busy}
-      state={
-        target && read.status === 'saved'
-          ? {
-              status: 'settled',
-              artifact: {
-                report: {
-                  ...dailyReportPresentation(read.value),
-                  introduction: undefined,
-                },
-                reportDate: target.identity.localDate,
-                sources: onOpenSource ? (
-                  <DailyReportSourceLinks
-                    transcript
-                    identity={target.identity}
-                    runId={target.runId}
-                    revision={target.revision}
-                    resolve={dailyReportSources}
-                    allowAction={canAct}
-                    controlsDisabled={busy}
-                    onOpen={source => {
-                      if (
-                        canAct() &&
-                        displaying.current?.signal.aborted === false &&
-                        allowed.current
-                      )
-                        onOpenSource(source);
-                    }}
-                    onStale={invalidate}
-                    testIDPrefix="overview-daily-report-source"
-                  />
-                ) : undefined,
-              },
-            }
-          : { status: read.status === 'saved' ? 'error' : read.status }
+    <OverviewRetainedDailyWidget
+      read={
+        read.status === 'saved' && !allowedBody ? { status: 'error' } : read
       }
+      busy={busy}
+      disabled={!canCreate}
+      onCreate={start}
+      dailyReportSources={dailyReportSources}
+      onOpenSource={
+        onOpenSource &&
+        (source => {
+          if (
+            canAct() &&
+            displaying.current?.signal.aborted === false &&
+            allowed.current
+          )
+            onOpenSource(source);
+        })
+      }
+      canAct={canAct}
+      invalidate={invalidate}
     />
   );
 }
