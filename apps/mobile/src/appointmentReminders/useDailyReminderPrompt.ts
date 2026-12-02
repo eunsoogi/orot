@@ -1,3 +1,4 @@
+import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
 import { useWarmDailyReportMemory } from '../ragConversation/useWarmDailyReportMemory';
 import { startConversationReportTurn } from '../ragConversation/startConversationReportTurn';
 import { useEffect, useRef } from 'react';
@@ -16,13 +17,14 @@ export function useDailyReminderPrompt(input: {
   services: Pick<AiFeatureServices, 'dailyReport' | 'sendRagMessage'>;
 }) {
   const { canonical, rootKey, store } = input;
+  const enabled = useAppRuntimeActive();
   const latest = useRef(input);
   latest.current = input;
   useWarmDailyReportMemory(
-    canonical === true && Boolean(input.services.dailyReport),
+    enabled && canonical === true && Boolean(input.services.dailyReport),
   );
   useEffect(() => {
-    if (!canonical) return;
+    if (!enabled || !canonical) return;
     const rendezvous = dailyReminderPromptRendezvous(store);
     const detach = mountDailyReminderConversationPrompt(
       store,
@@ -38,13 +40,13 @@ export function useDailyReminderPrompt(input: {
       unsubscribe();
       detach();
     };
-  }, [canonical, rootKey, store]);
+  }, [canonical, enabled, rootKey, store]);
   useEffect(() => {
-    if (canonical) dailyReminderPromptRendezvous(store).drain();
+    if (enabled && canonical) dailyReminderPromptRendezvous(store).drain();
   });
   return () => {
     const { services, isVisible } = latest.current;
-    if (services.dailyReport)
+    if (enabled && services.dailyReport)
       startConversationReportTurn(
         store,
         isVisible,

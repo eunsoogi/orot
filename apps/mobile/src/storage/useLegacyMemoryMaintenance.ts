@@ -14,12 +14,11 @@ import type {
   LegacyMemorySweepStatus as LegacyStatus,
   LegacyMemorySweepResult as LegacyPage,
 } from './legacyMemorySweep';
-type LegacyOwner = SqlDatabase;
 interface LegacyRootPorts {
-  readonly open: () => Promise<LegacyOwner>;
-  readonly stillCurrentOwner: (owner: LegacyOwner) => boolean;
+  readonly open: () => Promise<SqlDatabase>;
+  readonly stillCurrentOwner: (owner: SqlDatabase) => boolean;
   readonly step: (
-    owner: LegacyOwner,
+    owner: SqlDatabase,
     lease: {
       readonly signal: AbortSignal;
       readonly current: () => boolean;
@@ -27,9 +26,9 @@ interface LegacyRootPorts {
       readonly after?: number | null;
     },
   ) => Promise<LegacyPage>;
-  readonly publish: (owner: LegacyOwner, status: LegacyStatus) => void;
+  readonly publish: (owner: SqlDatabase, status: LegacyStatus) => void;
   readonly watchCommitted: (
-    owner: LegacyOwner,
+    owner: SqlDatabase,
     current: () => boolean,
     wake: () => void,
   ) => () => void;
@@ -37,9 +36,13 @@ interface LegacyRootPorts {
 }
 /** The existing app root schedules one bounded storage maintenance quantum in
  * foreground. Neither first paint nor a Records/AI read owns this lifetime. */
-function useProtectedLegacyMemoryMaintenance(ports: LegacyRootPorts) {
+function useProtectedLegacyMemoryMaintenance(
+  ports: LegacyRootPorts,
+  enabled: boolean,
+) {
   const [readiness, setReadiness] = useState<RecentMaterialReadyLease>();
   useEffect(() => {
+    if (!enabled) return;
     const native = conversationExecutionNative();
     if (!native?.bridgeAvailable) return;
     let lease: AbortController | undefined;
@@ -47,10 +50,10 @@ function useProtectedLegacyMemoryMaintenance(ports: LegacyRootPorts) {
     let running = false;
     let disposed = false;
     let wakeAfterRetire = false;
-    let owner: LegacyOwner | undefined;
+    let owner: SqlDatabase | undefined;
     let after: number | null | undefined;
     // Deferred is not a grant; do not spin on a still oversized row.
-    let lastDeferredOwner: LegacyOwner | undefined;
+    let lastDeferredOwner: SqlDatabase | undefined;
     let stopDeferred: (() => void) | undefined;
     let ready: RecentMaterialReadyLease | undefined;
     const revokeReady = () => {
@@ -58,7 +61,7 @@ function useProtectedLegacyMemoryMaintenance(ports: LegacyRootPorts) {
       ready = undefined;
       if (!disposed) setReadiness(undefined);
     };
-    const grantReady = (database: LegacyOwner) => {
+    const grantReady = (database: SqlDatabase) => {
       if (ready?.database === database && ready.isCurrent()) return;
       let live = true;
       const witness: RecentMaterialReadyLease = {
@@ -218,10 +221,10 @@ function useProtectedLegacyMemoryMaintenance(ports: LegacyRootPorts) {
       removeDelete();
       remove();
     };
-  }, [ports]);
+  }, [ports, enabled]);
   return readiness;
 }
-let currentProductionMemoryOwner: ((owner: LegacyOwner) => boolean) | undefined;
+let currentProductionMemoryOwner: ((owner: SqlDatabase) => boolean) | undefined;
 const productionLegacyPorts: LegacyRootPorts = {
   async open() {
     const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
@@ -240,10 +243,8 @@ const productionLegacyPorts: LegacyRootPorts = {
     notifyCommittedAgentMemoryVisibility(owner);
   },
   watchCommitted: subscribeAgentMemoryVisibility,
-  // Yield between small quanta so application work can use the shared owner.
   delayMs: 150,
 };
-/** Called only by the foreground app root; a Records read never starts backfill. */
-export function useLegacyMemoryMaintenance() {
-  return useProtectedLegacyMemoryMaintenance(productionLegacyPorts);
+export function useLegacyMemoryMaintenance(enabled = true) {
+  return useProtectedLegacyMemoryMaintenance(productionLegacyPorts, enabled);
 }
