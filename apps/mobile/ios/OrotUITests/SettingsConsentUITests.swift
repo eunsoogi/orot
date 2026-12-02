@@ -127,14 +127,17 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
 
         verifyComposedCanonicalOpen(app)
         let openStatus = node(app, "settings-canonical-open-status")
-        for scenario in ["open-headless-granted", "open-headless-missing", "open-headless-stale"] {
+        let runHeadless = { (scenario: String, outcome: String) in
             XCTAssertEqual(app.alerts.count, 0)
-            tap(app, "settings-canonical-" + scenario)
+            self.tap(app, "settings-canonical-" + scenario)
             // Observe the real app alert surface before each terminal receipt.
-            XCTAssertTrue(wait {
+            XCTAssertTrue(self.wait {
                 XCTAssertEqual(app.alerts.count, 0)
-                return UITestConditions.text(openStatus) == scenario + "-passed"
+                return UITestConditions.text(openStatus) == scenario + "-" + outcome
             })
+        }
+        for scenario in ["open-headless-granted", "open-headless-missing", "open-headless-stale"] {
+            runHeadless(scenario, "passed")
         }
 
         // Retain stored pair/SQL rows deliberately while invalidating the authority witness.
@@ -149,12 +152,9 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         XCTAssertTrue(wait { UITestConditions.text(completed) == "8" })
         expectStatus("rejected")
         expectInvocations(3)
-        tap(app, "settings-canonical-open-headless-granted")
-        XCTAssertTrue(wait { UITestConditions.text(openStatus) == "open-headless-granted-blocked" })
-        XCTAssertEqual(app.alerts.count, 0)
+        runHeadless("open-headless-granted", "blocked")
     }
 
-    /// Separate UUIDs keep credential mutation and bridge cancellation independent.
     @MainActor
     private func verifyNativeBoundaries(_ app: XCUIApplication) {
         let credential = "test-settings-consent-\(UUID().uuidString.lowercased())"

@@ -55,10 +55,14 @@ test('registered Live bridge journey observes headless consent from the app aler
     for (const source of [probe, fixture, xctest]) assert.ok(source.includes(scenario), scenario);
   assert.match(controls, /headlessCanonicalScenarios\.map/u);
   assert.match(fixture, /^#if OROT_TESTS && targetEnvironment\(simulator\)/u);
-  assert.match(xctest, /XCTAssertEqual\(app\.alerts\.count, 0\)[\s\S]*scenario \+ "-passed"/u);
   assert.match(
     xctest,
-    /tap\(app, "settings-consent-native-revoke"\)[\s\S]*inspect\(app, expected: "renewal_required"\)[\s\S]*tap\(app, "settings-canonical-open-headless-granted"\)[\s\S]*open-headless-granted-blocked/u,
+    /let runHeadless =[\s\S]*XCTAssertEqual\(app\.alerts\.count, 0\)[\s\S]*self\.tap\(app, "settings-canonical-" \+ scenario\)[\s\S]*self\.wait \{\s*XCTAssertEqual\(app\.alerts\.count, 0\)\s*return UITestConditions\.text\(openStatus\) == scenario \+ "-" \+ outcome/u,
+  );
+  assert.match(xctest, /runHeadless\(scenario, "passed"\)/u);
+  assert.match(
+    xctest,
+    /tap\(app, "settings-consent-native-revoke"\)[\s\S]*inspect\(app, expected: "renewal_required"\)[\s\S]*runHeadless\("open-headless-granted", "blocked"\)/u,
   );
 });
 
