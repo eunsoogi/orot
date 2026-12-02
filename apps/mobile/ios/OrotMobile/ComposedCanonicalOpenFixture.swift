@@ -83,6 +83,7 @@
             var completed = false
             private(set) var protectedBlocked = false
             private var stalePolicy = false
+            private var readStalePolicy = false
 
             init(namespace: String, scenario: String, module: VoiceRealtimeModule, finish: @escaping ([String: Any]) -> Void) {
                 self.namespace = namespace
@@ -98,7 +99,9 @@
                 // Keep the paired Settings receipts intact while replacing just
                 // the protected marker observed at the native open boundary.
                 if stalePolicy {
-                    marker["credentialEpoch"] = String(repeating: "0", count: 64)
+                    let replacementEpoch = String(repeating: "0", count: 64)
+                    readStalePolicy = marker["credentialEpoch"].map { $0 != replacementEpoch } == true
+                    marker["credentialEpoch"] = replacementEpoch
                 }
                 return marker
             }
@@ -182,9 +185,11 @@
                           tools.compactMap({ $0["name"] as? String }) == [RealtimeVoiceCanonicalHealthAdmission.name]
                     else { complete(false); return }
                     transport.delegate()
-                }, rejecter: { [weak self] _, _, _ in
+                }, rejecter: { [weak self] code, _, _ in
                     guard let self else { return }
-                    let rejected = ["open-mismatch", "open-locked", "open-headless-stale"].contains(scenario)
+                    // Another startup failure cannot prove stale Settings consent was rejected.
+                    let rejected = ["open-mismatch", "open-locked"].contains(scenario) ||
+                        (scenario == "open-headless-stale" && readStalePolicy && code == "VOICE_LIVE_FAILED")
                     complete(rejected && transport.openCount == 0 && challenges == 0 && transport.resultFrames.isEmpty)
                 })
             }
