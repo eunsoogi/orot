@@ -76,6 +76,8 @@ test.each([
   emit(observe, 'move', -60, 0, {
     active: caseName === 'multiple contacts' ? 2 : 1,
   });
+  // Satisfy the held-return threshold so each control exercises its own guard.
+  emit(observe, 'move', -20);
   if (caseName === 'two strokes') {
     emit(observe, 'release', -60);
     emit(observe, 'grant', 0, 0, { id: 2 });
