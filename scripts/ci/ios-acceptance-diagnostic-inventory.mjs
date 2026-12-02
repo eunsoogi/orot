@@ -9,6 +9,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/RootNavigationUITests/testDisplayModeExplicitChoicesSurviveColdRelaunch',
   // Starts a clean Simulator app with synthetic appearance and never submits the draft.
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewComposerKeepsDraftAcrossTabsAndOpensDedicatedHistory',
+  // The saved-report sheet fixture holds protected evidence for an explicit dismissal check.
+  'OrotUITests/ConversationSavedReportSourceUITests/testSavedReportSourceSheetPresentsBeforeReadingAndDismissesWhileLoading',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
   'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
