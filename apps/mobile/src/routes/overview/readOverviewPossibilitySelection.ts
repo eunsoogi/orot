@@ -72,7 +72,11 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
         ...input,
         isCurrentDatabase: currentDatabase,
         retireSelection: reason => {
-          if (!current()) return;
+          if (attempt !== generation || input.signal.aborted) return;
+          if (!input.current()) {
+            input.retire();
+            return;
+          }
           if (reason !== 'writer' || !currentDatabase(input.database)) {
             input.retire();
             return;

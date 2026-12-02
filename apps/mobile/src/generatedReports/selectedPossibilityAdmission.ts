@@ -1,10 +1,17 @@
 import type { SqlDatabase } from '@orot/storage';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
+import { holdOverviewSavedReportContinuity } from './overviewSavedReportContinuity';
 import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 
 export type SelectedPossibilityAdmission = Readonly<{
   isCurrentDatabase: (owner: SqlDatabase) => boolean;
   retireSelection: (reason: 'protection' | 'writer') => void;
+  readonly overviewContinuity?: {
+    readonly owns: (database: SqlDatabase) => boolean;
+    readonly retained: (
+      proof: NonNullable<ReturnType<typeof holdOverviewSavedReportContinuity>>,
+    ) => void;
+  };
 }>;
 
 /** Keep the exact opened view under native, route and SQL authority through paint. */
@@ -14,6 +21,28 @@ export function holdSelectedPossibilityAdmission(
   admission: SelectedPossibilityAdmission | undefined,
 ) {
   if (signal.aborted || !admission?.isCurrentDatabase(database)) return;
+  const continuity = admission.overviewContinuity;
+  if (continuity) {
+    const proof = holdOverviewSavedReportContinuity({
+      database,
+      signal,
+      owns: () => continuity.owns(database),
+      retire: admission.retireSelection,
+    });
+    if (!proof) return;
+    return {
+      current: () => proof.current() && admission.isCurrentDatabase(database),
+      renderCurrent: () =>
+        proof.current() && admission.isCurrentDatabase(database),
+      confirm: proof.confirm,
+      dispose: proof.dispose,
+      retain: async () => {
+        if (!(await proof.admit())) return false;
+        continuity.retained(proof);
+        return true;
+      },
+    };
+  }
   const epoch = acquireIndependentReadEpoch(database);
   if (!epoch) return;
   const controller = new AbortController();
@@ -55,5 +84,6 @@ export function holdSelectedPossibilityAdmission(
       return true;
     },
     dispose,
+    retain: async () => true,
   };
 }

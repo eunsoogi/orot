@@ -1,3 +1,4 @@
+import { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
@@ -32,6 +33,12 @@ type Storage = Pick<
   ReturnType<typeof createConversationArtifactStorage>,
   'readSessionPresentationMany'
 > & {
+  readonly holdContinuity?: (
+    input: Omit<
+      Parameters<typeof holdOverviewSavedReportContinuity>[0],
+      'database'
+    >,
+  ) => ReturnType<typeof holdOverviewSavedReportContinuity>;
   readonly newestSummaryId?: (lease: Lease) => Promise<string | null>;
 };
 
@@ -56,6 +63,12 @@ export function createOverviewHealthSummaryStorage(
   current: (owner: SqlDatabase) => boolean,
 ): Storage {
   return {
+    holdContinuity: input =>
+      holdOverviewSavedReportContinuity({
+        ...input,
+        database,
+        owns: () => current(database) && input.owns(),
+      }),
     async newestSummaryId(lease) {
       if (!current(database))
         throw new Error('The saved Summary owner retired.');
