@@ -219,6 +219,7 @@ export function useOverviewDailyReportArtifact(
                 metadata: <ConversationDailyReportIdentity report={target} />,
                 sources: onOpenSource ? (
                   <DailyReportSourceLinks
+                    transcript
                     identity={target.identity}
                     runId={target.runId}
                     revision={target.revision}

@@ -10,6 +10,7 @@ import { AppState, NativeModules } from 'react-native';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
+import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
@@ -37,7 +38,6 @@ jest.mock('../../ragConversation/conversationExecutionNative');
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
-
 test.each(['clean', 'post-provider epoch read unsettled'] as const)(
   'the ordinary generated catalog selects the exact mounted Daily Report (%s)',
   async fault => {
@@ -66,8 +66,19 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       },
     });
     const f = await dailyArtifactFixture(join(dir, 'overview.sqlite'));
+    const opened = jest.fn();
+    const refreshed = { ...reference, evidenceId: 'refreshed-evidence' };
+    const resolve = jest
+      .fn()
+      .mockResolvedValueOnce({ status: 'current', sources: [reference] })
+      .mockResolvedValueOnce({ status: 'current', sources: [refreshed] });
     const view = await render(
-      <Mounted active store={f.store} services={f.services} />,
+      <Mounted
+        active
+        store={f.store}
+        services={{ ...f.services, dailyReportSources: resolve }}
+        onOpenSource={opened}
+      />,
     );
     try {
       const signal = new AbortController().signal;
@@ -167,6 +178,19 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       if (before.status !== 'saved')
         throw new Error('No protected daily head.');
       const modelCalls = f.generate.mock.calls.length;
+      expect(resolve).not.toHaveBeenCalled();
+      const strip = screen.getByTestId(
+        'overview-daily-report-source-citation-strip',
+      );
+      expect(strip).toHaveProp('horizontal', true);
+      await fireEvent.press(
+        screen.getByRole('button', { name: '기록 출처 확인' }),
+      );
+      await fireEvent.press(
+        screen.getByRole('button', { name: '기록 출처 1 열기' }),
+      );
+      expect(opened).toHaveBeenCalledWith(refreshed);
+      expect(resolve).toHaveBeenCalledTimes(2);
       expect(modelCalls).toBe(2);
       expect(unsettledReads).toBe(fault === 'clean' ? 0 : 1);
       const items = await get();
