@@ -1,7 +1,10 @@
 import { iosTestInventory } from './ios-test-inventory.mjs';
 import { isIosHostPreparation } from './ios-test-preparation-contract.mjs';
 import { photoDocumentJourney } from './medical-document-photo-fixture.mjs';
-import { duoAcceptanceDiagnosticTests } from './ios-acceptance-diagnostic-inventory.mjs';
+import {
+  duoAcceptanceDiagnosticTests,
+  materialSwipeReversalTest,
+} from './ios-acceptance-diagnostic-inventory.mjs';
 
 const fixtureProfiles = ['fixtures', 'health-import', 'microphone', 'provider-selection'];
 // These cases are manually selected diagnostics, never part of a default test inventory.
@@ -18,7 +21,23 @@ export function resolveIosTestProfileSelection(
   rotationControl,
   rotationCalibration,
   duoPhotoValidation,
+  materialSwipeInput,
 ) {
+  if (materialSwipeInput !== undefined || tests.includes(materialSwipeReversalTest)) {
+    if (
+      profile !== 'core' ||
+      materialSwipeInput !== 'YES' ||
+      tests.length !== 1 ||
+      tests[0] !== materialSwipeReversalTest ||
+      [preparationPhase, rotationControl, rotationCalibration, duoPhotoValidation].some(
+        (flag) => flag !== undefined,
+      )
+    )
+      throw new Error(
+        'Material swipe requires its explicit single Core diagnostic and operator input',
+      );
+    return { fixtureSelection: null, hostPreparation: false, isFixtureProfile: false };
+  }
   // The real Photos picker requires a host-seeded synthetic image on one owned Duo.
   if (duoPhotoValidation !== undefined) {
     if (

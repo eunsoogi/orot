@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Animated,
@@ -8,6 +8,7 @@ import {
   View,
   type PanResponderGestureState,
 } from 'react-native';
+import { MaterialSwipeInputObservation } from './materialSwipeInputObservation';
 
 const defaultRevealWidth = 88;
 const claimDistance = 12;
@@ -84,6 +85,7 @@ export function TrailingSwipeAction({
   /** Paint the uncovered lane during motion; only a released open row enables actions. */
   readonly revealDuringDrag?: boolean;
 }) {
+  const observe = useContext(MaterialSwipeInputObservation);
   const [offset] = useState(() => new Animated.Value(0));
   const uncovered = useMemo(
     () =>
@@ -120,7 +122,8 @@ export function TrailingSwipeAction({
           horizontal(gesture) &&
           (gesture.dx <= -claimDistance ||
             (target.current < 0 && gesture.dx >= claimDistance)),
-        onPanResponderGrant: () => {
+        onPanResponderGrant: (event, gesture) => {
+          observe?.(testID, 'grant', event, gesture, target.current < 0);
           offset.stopAnimation(x => {
             drag.current = {
               dx: 0,
@@ -132,7 +135,12 @@ export function TrailingSwipeAction({
           });
           setDragging(true);
         },
-        onPanResponderMove: (_event, gesture) => {
+        onPanResponderStart: (event, gesture) => {
+          if (gesture.numberActiveTouches > 1)
+            observe?.(testID, 'terminate', event, gesture, target.current < 0);
+        },
+        onPanResponderMove: (event, gesture) => {
+          observe?.(testID, 'move', event, gesture, target.current < 0);
           if (disabled || gesture.numberActiveTouches !== 1) {
             drag.current = undefined;
             offset.setValue(settled);
@@ -142,7 +150,8 @@ export function TrailingSwipeAction({
           moveContinuousDrag(drag.current, gesture.dx, revealWidth);
           offset.setValue(drag.current.x);
         },
-        onPanResponderRelease: (_event, gesture) => {
+        onPanResponderRelease: (event, gesture) => {
+          observe?.(testID, 'release', event, gesture, target.current < 0);
           const previouslyOpen = target.current < 0;
           const completed = drag.current;
           // A reversal can end at its starting x. Judge the horizontal drag
@@ -164,7 +173,8 @@ export function TrailingSwipeAction({
           if (next !== previouslyOpen) onRevealedChange(next);
           setDragging(false);
         },
-        onPanResponderTerminate: () => {
+        onPanResponderTerminate: (event, gesture) => {
+          observe?.(testID, 'terminate', event, gesture, target.current < 0);
           drag.current = undefined;
           offset.setValue(target.current);
           setDragging(false);
@@ -172,7 +182,7 @@ export function TrailingSwipeAction({
         // The route must remain able to take over a vertical scroll.
         onPanResponderTerminationRequest: () => true,
       }),
-    [disabled, offset, onRevealedChange, revealWidth, settled],
+    [disabled, observe, offset, onRevealedChange, revealWidth, settled, testID],
   );
   const right = I18nManager.isRTL ? styles.rightInRtl : styles.rightInLtr;
   const interaction = {
