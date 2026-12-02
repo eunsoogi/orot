@@ -1,3 +1,5 @@
+import { retirePendingHistoryPhotoCopies } from '../../aiFeatures/integration/conversationSessionStorage';
+import { protectConversationPhotosForUndo } from '../conversationPhotoUndoProtection';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
@@ -117,6 +119,68 @@ test('editing and reverting an input while hidden cannot restore its old derived
     expect(await storage.read('turn')).toBeNull();
     expect((await storage.list('session')).items).toEqual([]);
   } finally {
+    f.close();
+  }
+});
+
+test('cold History deletion reaps abandoned sessions, protects live Undo and shared copies, and retries native cleanup', async () => {
+  const f = await healthContextFixture();
+  const live = protectConversationPhotosForUndo('still-reversible', 1);
+  try {
+    const storage = createConversationArtifactStorage(f.database);
+    const generation = await storage.currentGeneration();
+    for (const id of ['crash-hidden', 'still-reversible', 'neighbor'])
+      await storage.createSession(id, generation);
+    const owned = '1382cf16-7f62-4d2b-a854-f3f2bbfb4d06';
+    const shared = '2dade5ea-9bdd-4f4d-998d-e38b297d71a6';
+    const seed = [
+      ['owned-turn', 'crash-hidden', owned],
+      ['shared-turn', 'crash-hidden', shared],
+      ['neighbor-turn', 'neighbor', shared],
+    ];
+    for (const [id, sessionId, sourceId] of seed) {
+      // Model the durable output of accepted checkpoints, including a legacy shared link.
+      await f.database.execute(
+        "INSERT INTO conversation_requests (id, session_id, session_version, question, created_at, status, input_json) VALUES (?, ?, 0, 'synthetic', '2026-10-05T00:00:00.000Z', 'interrupted', NULL)",
+        [id!, sessionId!],
+      );
+      await f.database.execute(
+        'INSERT INTO conversation_request_sources (request_id, source_id) VALUES (?, ?)',
+        [id!, sourceId!],
+      );
+    }
+    await storage.hideSession('crash-hidden');
+    await storage.hideSession('still-reversible');
+    // A new adapter reads the same encrypted store, with no live handle for crash-hidden.
+    const reopened = createConversationArtifactStorage(f.database);
+    await reopened.finalizeHiddenSessions();
+    await expect(
+      reopened.undoHiddenSession('crash-hidden', 1),
+    ).rejects.toThrow();
+    expect(await reopened.undoHiddenSession('still-reversible', 1)).toBe(2);
+    expect(await reopened.activeSessionVersion('neighbor')).toBe(0);
+    expect(await reopened.retainedRequestSourceIds()).toEqual([shared]);
+    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([owned]);
+    // A native queue slot alone cannot fence this independently committing writer.
+    const forbidLateCatalogOwner = () =>
+      f.database.execute('INSERT INTO source_records (id) VALUES (?)', [owned]);
+    await expect(forbidLateCatalogOwner()).rejects.toThrow(
+      'Conversation attachment was retired',
+    );
+    const retire = jest
+      .fn<Promise<void>, [string]>()
+      .mockRejectedValueOnce(new Error('native protected files unavailable'))
+      .mockResolvedValueOnce(undefined);
+    await retirePendingHistoryPhotoCopies(reopened, retire);
+    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([owned]);
+    await retirePendingHistoryPhotoCopies(reopened, retire);
+    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([]);
+    expect(retire.mock.calls).toEqual([[owned], [owned]]);
+    await expect(forbidLateCatalogOwner()).rejects.toThrow(
+      'Conversation attachment was retired',
+    );
+  } finally {
+    live();
     f.close();
   }
 });

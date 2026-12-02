@@ -74,7 +74,11 @@ export function createConversationRetentionRemoval(
       if (protection?.version === handle.version)
         release(handle.id, protection);
       await Promise.allSettled([
-        ...sources.map(source => input.retirePhoto?.(source)),
+        ...sources.map(async source => {
+          if (!input.retirePhoto) return;
+          await input.retirePhoto(source);
+          await storage.acknowledgeHiddenSessionPhotoCleanup(source);
+        }),
         input.reconcileStoredPhotos?.(),
       ]);
     },

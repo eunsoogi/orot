@@ -20,8 +20,12 @@ import { conversationPhotoPreparationOption } from './conversationPhotoPreparati
 export function createConversationSessionOptions(
   input: ConversationSessionOptionInput,
 ): ConversationSessionOptions {
-  const openStorage = createConversationSessionStorage(input.loadLocalData);
   const photo = conversationPhotoPreparationOption(input);
+  const retirePhoto = photo.photoPreparation?.retirement.retire;
+  const openStorage = createConversationSessionStorage(
+    input.loadLocalData,
+    retirePhoto,
+  );
   const storedPhotos = createConversationStoredPhotos(openStorage);
   return {
     ...photo,
@@ -53,7 +57,7 @@ export function createConversationSessionOptions(
       openStorage,
       createId: createConversationDurableIdentity,
       now: () => new Date().toISOString(),
-      retirePhoto: photo.photoPreparation?.retirement.retire,
+      retirePhoto,
       reconcileStoredPhotos: storedPhotos.reconcile,
       captureToolSources: async (event, sessionId) =>
         captureConversationToolSources(

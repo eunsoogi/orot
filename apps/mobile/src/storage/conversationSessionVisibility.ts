@@ -1,6 +1,8 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { listConversationSessionPage } from './conversationSessionPages';
+import { hasConversationPhotoUndo } from './conversationPhotoUndoProtection';
+import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
 /** Hide immediately from discovery while keeping one recoverable undo until finalization. */
 export function createConversationSessionVisibility(
@@ -105,43 +107,102 @@ export function createConversationSessionVisibility(
       notifyConversationVisibilityChanged();
       return expectedVersion + 1;
     },
+    /** Reap only abandoned exact versions; a process-owned Undo keeps its rows and files. */
     async finalizeHiddenSessions() {
       await ensure();
       await database.transaction(async tx => {
-        await tx.execute(
-          'DELETE FROM conversation_artifact_sessions WHERE hidden = 1',
+        const sessions = await tx.execute(
+          'SELECT s.id, s.version FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.hidden = 1',
         );
+        for (const row of sessions.rows) {
+          if (
+            typeof row.id !== 'string' ||
+            typeof row.version !== 'number' ||
+            !Number.isSafeInteger(row.version) ||
+            row.version < 1
+          )
+            throw new Error('Invalid hidden conversation identity.');
+          if (!hasConversationPhotoUndo(row.id, row.version))
+            await finalizeHiddenConversation(tx, row.id, row.version, true);
+        }
       });
     },
     async finalizeHiddenSession(id: string, version: number) {
       await ensure();
-      let ids: string[] = [];
+      let sources: string[] = [];
       await database.transaction(async tx => {
-        const found = await tx.execute(
-          'SELECT id FROM conversation_artifact_sessions WHERE id = ? AND hidden = 1 AND version = ?',
-          [id, version],
-        );
-        if (!found.rows.length) return;
-        const sources = await tx.execute(
-          'SELECT DISTINCT x.source_id FROM conversation_request_sources x JOIN conversation_requests r ON r.id = x.request_id WHERE r.session_id = ?',
-          [id],
-        );
-        ids = sources.rows.map(row => {
-          if (typeof row.source_id !== 'string')
-            throw new Error('Invalid photo source.');
-          return row.source_id;
-        });
-        for (const sourceId of ids)
-          await tx.execute(
-            'INSERT OR IGNORE INTO conversation_request_removed_sources (id) VALUES (?)',
-            [sourceId],
-          );
-        await tx.execute(
-          'DELETE FROM conversation_artifact_sessions WHERE id = ? AND hidden = 1 AND version = ?',
-          [id, version],
-        );
+        sources = await finalizeHiddenConversation(tx, id, version);
       });
-      return ids;
+      return sources;
+    },
+    async pendingHiddenSessionPhotoCleanup() {
+      await ensure();
+      const result = await database.execute(
+        'SELECT p.source_id FROM conversation_session_photo_cleanup p WHERE p.pending = 1 AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id = p.source_id) AND NOT EXISTS (SELECT 1 FROM conversation_request_sources x WHERE x.source_id = p.source_id)',
+      );
+      return result.rows.map(row => {
+        if (!isConversationPhotoSourceId(row.source_id))
+          throw new Error('Invalid photo cleanup identity.');
+        return row.source_id;
+      });
+    },
+    async acknowledgeHiddenSessionPhotoCleanup(id: string) {
+      if (!isConversationPhotoSourceId(id))
+        throw new Error('Invalid photo cleanup identity.');
+      await ensure();
+      await database.execute(
+        'UPDATE conversation_session_photo_cleanup SET pending = 0 WHERE source_id = ? AND pending = 1',
+        [id],
+      );
     },
   };
+}
+
+/** Fence only an app-owned request copy with no neighbor or independent catalog owner. */
+async function finalizeHiddenConversation(
+  tx: SqlExecutor,
+  id: string,
+  version: number,
+  skipLiveUndo = false,
+) {
+  const found = await tx.execute(
+    'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ?',
+    [id, version],
+  );
+  if (
+    !found.rows.length ||
+    (skipLiveUndo && hasConversationPhotoUndo(id, version))
+  )
+    return [];
+  const sources = await tx.execute(
+    `SELECT DISTINCT x.source_id FROM conversation_request_sources x
+     JOIN conversation_requests r ON r.id = x.request_id
+     WHERE r.session_id = ?
+       AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id = x.source_id)
+       AND NOT EXISTS (SELECT 1 FROM conversation_request_sources linked
+         JOIN conversation_requests other ON other.id = linked.request_id
+         WHERE linked.source_id = x.source_id AND other.session_id <> r.session_id)`,
+    [id],
+  );
+  if (skipLiveUndo && hasConversationPhotoUndo(id, version)) return [];
+  const ids = sources.rows.map(row => {
+    if (!isConversationPhotoSourceId(row.source_id))
+      throw new Error('Invalid photo source.');
+    return row.source_id;
+  });
+  for (const sourceId of ids) {
+    await tx.execute(
+      'INSERT OR IGNORE INTO conversation_request_removed_sources (id) VALUES (?)',
+      [sourceId],
+    );
+    await tx.execute(
+      'INSERT OR IGNORE INTO conversation_session_photo_cleanup (source_id, pending) VALUES (?, 1)',
+      [sourceId],
+    );
+  }
+  await tx.execute(
+    'DELETE FROM conversation_artifact_sessions WHERE id = ? AND hidden = 1 AND version = ?',
+    [id, version],
+  );
+  return ids;
 }
