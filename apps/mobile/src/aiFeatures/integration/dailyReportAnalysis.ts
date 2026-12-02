@@ -107,28 +107,35 @@ export function dailyReportAnalysis(
         },
       ]
     : [];
-  const pointIndex = values.findIndex(value => {
-    if (baselineMeasurement(value)) return true;
-    if (value.kind !== 'health_observation') return false;
-    const { record } = value;
-    return (
-      record.concept === 'heart_rate' &&
-      record.observationKind === 'measurement' &&
-      record.value.kind === 'quantity' &&
-      Number.isFinite(record.value.amount) &&
-      record.value.amount > 0 &&
-      (!record.endedAt ||
-        compareTimestamps(record.endedAt, record.effectiveAt) === 0)
+  const routineObservation = () => {
+    const baseline = history.find(item => item.routineObservation === true);
+    if (baseline?.focusText)
+      return {
+        text: baseline.focusText,
+        sourceReferences: baseline.sourceReferences,
+      };
+    const sleepObservation = sleep.find(
+      item => item.routineObservation === true,
     );
-  });
-  const point =
-    pointIndex < 0
+    if (sleepObservation) return sleepObservation;
+    const pointIndex = values.findIndex(value => {
+      if (baselineMeasurement(value)) return true;
+      if (value.kind !== 'health_observation') return false;
+      const { record } = value;
+      return (
+        record.concept === 'heart_rate' &&
+        record.observationKind === 'measurement' &&
+        record.value.kind === 'quantity' &&
+        Number.isFinite(record.value.amount) &&
+        record.value.amount > 0 &&
+        (!record.endedAt ||
+          compareTimestamps(record.endedAt, record.effectiveAt) === 0)
+      );
+    });
+    return pointIndex < 0
       ? undefined
       : dailyReportFacts([values[pointIndex]!], [sources[pointIndex]!])[0];
-  const baseline = history.find(item => item.routineObservation === true);
-  const routineObservation = baseline?.focusText
-    ? { text: baseline.focusText, sourceReferences: baseline.sourceReferences }
-    : (sleep.find(item => item.routineObservation === true) ?? point);
+  };
   return applyDailyReportFocus(
     [
       ...reviewedSection(priority, 'priority'),

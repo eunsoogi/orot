@@ -63,7 +63,7 @@ export function composeDailyReportFocus(input: {
   candidates: ReturnType<typeof dailyReportActionCandidates>;
   comparisons: readonly Claim[];
   generated: readonly ProjectedReportModelClaim[];
-  routineObservation?: Claim;
+  routineObservation?: () => Claim | undefined;
 }): Claim[] {
   const { candidates, priority, comparisons, generated } = input;
   const exceptions = candidates.filter(item => item.role === 'exception');
@@ -106,7 +106,7 @@ export function composeDailyReportFocus(input: {
     ...(interpretation ? [interpretation] : []),
   ]);
   const takeaway =
-    priority[0] ?? highlights.shift() ?? input.routineObservation;
+    priority[0] ?? highlights.shift() ?? input.routineObservation?.();
   if (!takeaway) return [];
   const followUps = uniqueClaims(
     candidates
