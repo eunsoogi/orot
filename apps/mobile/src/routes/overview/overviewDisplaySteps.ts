@@ -1,0 +1,189 @@
+import {
+  localQueryTimestampKeyExpression,
+  type SqlExecutor,
+} from '@orot/storage';
+import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
+import {
+  healthContextCalendarParameter,
+  healthContextCalendarSql,
+} from '../../healthEvidence/healthContext/calendarSql';
+import { quantitySensorSourceSql } from '../../healthEvidence/healthContext/quantitySensorSourceSql';
+import type { OverviewStepReadPlan } from './overviewStepReadPlan';
+import {
+  selectDisplayStepPackets,
+  type DisplayStepPacket,
+} from './overviewStepPackets';
+import { projectOverviewMetric } from './metricProjection';
+import { t } from '../../i18n';
+
+// SQLite lower() folds ASCII only. Enumerate the existing predicate's full
+// equivalent raw-concept set for the existing covering index prefix.
+const acceptedStepConcepts = JSON.stringify(
+  [...'step_count'].reduce(
+    (items, c) =>
+      c === c.toUpperCase()
+        ? items.map(item => item + c)
+        : items.flatMap(item => [item + c, item + c.toUpperCase()]),
+    [''],
+  ),
+);
+
+/** Local-only daily steps: include disjoint packets across sources without
+ * assigning unknown portions of overlapping packets to another hour/day. */
+export async function projectOverviewDisplaySteps(
+  tx: SqlExecutor,
+  report: OverviewStepReadPlan,
+) {
+  const originals = report.quantities.filter(
+    item => item.concept === 'step_count' && item.unit === 'count',
+  );
+  if (originals.length < 2) return undefined;
+  const start = localQueryTimestampKeyExpression('r.effective_at');
+  const endedAt = "json_extract(r.payload_json, '$.endedAt')";
+  const end = `CASE WHEN typeof(${endedAt}) = 'text'
+    THEN ${localQueryTimestampKeyExpression(endedAt)} ELSE ${start} END`;
+  const hasCoveringIndex =
+    (
+      await tx.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'health_context_heart_covering'",
+      )
+    ).rows.length === 1;
+  const priorSource = hasCoveringIndex
+    ? 'health_observations r INDEXED BY health_context_heart_covering'
+    : 'health_observations r';
+  const result = await tx.execute(
+    `SELECT * FROM (
+      WITH days(date, from_key, to_key) AS (${healthContextCalendarSql}),
+      bounds AS (SELECT min(from_key) AS lower, max(to_key) AS upper FROM days),
+      candidates AS MATERIALIZED (
+      SELECT r.id, ${start} AS from_at, ${end} AS to_at,
+        ${quantitySensorSourceSql} AS sensor,
+        json_extract(r.payload_json, '$.provenance.source.sourceName') AS name,
+        json_extract(r.payload_json, '$.value.amount') AS amount,
+        r.effective_at AS at
+      FROM health_observations r
+      WHERE ${start} >= (SELECT lower FROM bounds)
+        AND ${start} < (SELECT upper FROM bounds)
+        AND ${currentEvidenceCondition('health_observation')}
+        AND lower(json_extract(r.payload_json, '$.concept')) = 'step_count'
+        AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
+        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
+        AND json_extract(r.payload_json, '$.value.unit') = 'count'
+      ),
+      prior_overlap AS MATERIALIZED (
+      SELECT max(${localQueryTimestampKeyExpression(endedAt)}) AS latest_end
+      FROM ${priorSource}
+      WHERE json_extract(r.payload_json, '$.concept') IN (SELECT value FROM json_each(?))
+        AND ${start} < (SELECT lower FROM bounds)
+        AND ${localQueryTimestampKeyExpression(endedAt)} > (SELECT lower FROM bounds)
+        AND ${currentEvidenceCondition('health_observation')}
+        AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
+        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
+        AND json_extract(r.payload_json, '$.value.unit') = 'count'
+      )
+      SELECT days.date, days.from_key, days.to_key, c.*
+      FROM candidates c JOIN days
+        ON c.from_at < days.to_key AND (c.from_at >= days.from_key OR c.to_at > days.from_key)
+      UNION ALL
+      SELECT days.date, days.from_key, days.to_key, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+      FROM days JOIN prior_overlap p ON p.latest_end > days.from_key
+    )`,
+    [healthContextCalendarParameter(report.days), acceptedStepConcepts],
+  );
+  const byDate = new Map<
+    string,
+    {
+      packets: Array<DisplayStepPacket & { at: string; name: string }>;
+      uncertain: boolean;
+    }
+  >();
+  for (const row of result.rows) {
+    if (typeof row.date !== 'string') throw new Error('Invalid step day.');
+    const group = byDate.get(row.date) ?? { packets: [], uncertain: false };
+    byDate.set(row.date, group);
+    if (
+      typeof row.id !== 'string' ||
+      typeof row.from_at !== 'string' ||
+      typeof row.to_at !== 'string' ||
+      typeof row.from_key !== 'string' ||
+      typeof row.to_key !== 'string' ||
+      typeof row.at !== 'string' ||
+      row.from_at < row.from_key ||
+      row.to_at > row.to_key ||
+      typeof row.amount !== 'number'
+    ) {
+      group.uncertain = true;
+      continue;
+    }
+    group.packets.push({
+      id: row.id,
+      from: row.from_at,
+      to: row.to_at,
+      count: row.amount,
+      at: row.at,
+      source: typeof row.sensor === 'string' ? row.sensor : '',
+      name:
+        typeof row.name === 'string' && row.name.trim()
+          ? row.name
+          : t('overview.sourceUnknown'),
+    });
+  }
+  const names = new Set<string>();
+  const sensors = new Set<string>();
+  const preferred = originals.map(item => item.source);
+  const uncertain = new Set<string>();
+  const days = [...byDate]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([date, group]) => {
+      const { packets, partial } = selectDisplayStepPackets(
+        group.packets,
+        preferred,
+      );
+      if (group.uncertain || partial) uncertain.add(date);
+      if (!packets.length) return [];
+      for (const packet of packets) {
+        names.add(packet.name);
+        sensors.add(packet.source);
+      }
+      const amounts = packets.map(packet => packet.count);
+      const sum = amounts.reduce((total, value) => total + value, 0);
+      if (!Number.isSafeInteger(sum)) throw new Error('Invalid step total.');
+      return [
+        {
+          date,
+          minimum: Math.min(...amounts),
+          maximum: Math.max(...amounts),
+          samples: amounts.length,
+          mean: sum / amounts.length,
+          sum,
+          latest: packets.at(-1)!.count,
+          firstAt: packets[0]!.at,
+          lastAt: packets.at(-1)!.at,
+        },
+      ];
+    });
+  const source = [...names].sort().join(', ') || t('overview.sourceUnknown');
+  const resultProjection = projectOverviewMetric(
+    {
+      ...report,
+      sleep: [],
+      quantities: [{ concept: 'step_count', unit: 'count', source, days }],
+    },
+    'steps',
+    source,
+  );
+  return resultProjection
+    ? {
+        ...resultProjection,
+        days: resultProjection.days.map(day =>
+          uncertain.has(day.date) ? { ...day, partial: true } : day,
+        ),
+        comparison:
+          uncertain.size || sensors.size !== 1 || sensors.has('')
+            ? null
+            : resultProjection.comparison,
+      }
+    : uncertain.size
+      ? undefined
+      : null;
+}

@@ -7,7 +7,7 @@ import {
 import { readSelectedOverviewSleepComparison } from './selectedOverviewSleepComparison';
 import { overviewComparisonFactMetrics } from './overviewComparisonMetrics';
 
-/** Reuse the configured widget's chosen sensor, provenance and two complete
+/** Reuse the configured widget's admitted measurements and two complete
  * seven-day windows. The private source is a reproof input, not tool content. */
 export async function readSelectedOverviewStepChange(
   tx: SqlExecutor,
@@ -64,7 +64,9 @@ export async function readSelectedOverviewStepChange(
     statistic:
       metric === 'sleep'
         ? ('compatible_sleep_sources_recorded_day_mean' as const)
-        : ('selected_sensor_recorded_day_mean' as const),
+        : metric === 'workouts'
+          ? ('all_workout_sources_recorded_day_mean' as const)
+          : ('selected_sensor_recorded_day_mean' as const),
     previous: window(change.previousDates, change.previousCoverage, previous),
     recent: window(change.recentDates, change.recentCoverage, recent),
     direction:

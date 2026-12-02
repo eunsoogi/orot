@@ -8,6 +8,7 @@ import type { SqlDatabase } from './sql';
 export async function prepareOpenedEncryptedDatabase(
   database: SqlDatabase,
   current?: () => boolean,
+  observeUpgrade?: (running: boolean) => void,
 ): Promise<void> {
   const assertCurrent = () => {
     if (current && !current()) {
@@ -17,7 +18,7 @@ export async function prepareOpenedEncryptedDatabase(
   assertCurrent();
   await database.execute('SELECT count(*) AS schema_count FROM sqlite_master');
   assertCurrent();
-  await runMigrations(database);
+  await runMigrations(database, observeUpgrade);
   assertCurrent();
   await ensureSourceLinkedCheckpointCleanupIndexes(database);
   assertCurrent();

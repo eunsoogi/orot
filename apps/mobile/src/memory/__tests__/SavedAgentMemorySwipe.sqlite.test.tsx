@@ -23,8 +23,10 @@ test.each([
   'locked',
   'unavailable',
   'legacy',
+  'rotor',
 ] as const)('Agent Memory swipe action: %s', async decision => {
   jest.replaceProperty(Platform, 'OS', 'android');
+  const rotor = decision === 'rotor';
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   const db = createHealthEvidenceTestDatabase();
@@ -115,37 +117,66 @@ test.each([
       decision === 'unavailable' || decision === 'legacy' ? ambiguous : id;
     const visible = async () =>
       (await load())
-        .filter(row => row.id === target)
-        .map(row => (decision === 'unavailable' ? { ...row } : row));
+        .filter(row => rotor || row.id === target)
+        .map(row =>
+          decision === 'unavailable' || (rotor && row.id === neighbor)
+            ? { ...row }
+            : row,
+        );
 
     view = await render(
-      <SavedMemoryBrowser load={visible} ownership={route} />,
+      <SavedMemoryBrowser
+        load={visible}
+        ownership={route}
+        onOpenMemory={jest.fn()}
+      />,
     );
     expect(
       await screen.findByTestId('saved-memory-entry-' + target),
     ).toBeVisible();
     expect(screen.getByTestId('saved-memory-swipe-' + target)).toBeVisible();
-    const event = {} as Parameters<
-      NonNullable<
-        Parameters<typeof PanResponder.create>[0]['onPanResponderRelease']
-      >
-    >[0];
-    const gesture = { dx: -92, dy: 1, numberActiveTouches: 1 } as Parameters<
-      NonNullable<
-        Parameters<typeof PanResponder.create>[0]['onPanResponderRelease']
-      >
-    >[1];
-    const handlers = pan.mock.calls.at(-1)![0];
-    await act(() => {
-      handlers.onPanResponderGrant?.(event, gesture);
-      handlers.onPanResponderMove?.(event, gesture);
-      handlers.onPanResponderRelease?.(event, gesture);
-    });
-    expect(alert).not.toHaveBeenCalled();
-    expect(await load()).toHaveLength(3);
-    await fireEvent.press(
-      await screen.findByTestId('saved-memory-delete-' + target),
-    );
+    if (rotor) {
+      for (const unavailable of [ambiguous, neighbor]) {
+        const row = await screen.findByTestId(
+          'saved-memory-entry-' + unavailable,
+        );
+        expect(row.props.accessibilityActions).toBeUndefined();
+        await fireEvent(row, 'accessibilityAction', {
+          nativeEvent: { actionName: 'delete' },
+        });
+      }
+      expect(alert).not.toHaveBeenCalled();
+      const row = screen.getByTestId('saved-memory-entry-' + target);
+      expect(row.props.accessibilityActions).toEqual([
+        { name: 'delete', label: '기억 삭제' },
+      ]);
+      await fireEvent(row, 'accessibilityAction', {
+        nativeEvent: { actionName: 'delete' },
+      });
+      expect(alert).toHaveBeenCalledTimes(1);
+    } else {
+      const event = {} as Parameters<
+        NonNullable<
+          Parameters<typeof PanResponder.create>[0]['onPanResponderRelease']
+        >
+      >[0];
+      const gesture = { dx: -92, dy: 1, numberActiveTouches: 1 } as Parameters<
+        NonNullable<
+          Parameters<typeof PanResponder.create>[0]['onPanResponderRelease']
+        >
+      >[1];
+      const handlers = pan.mock.calls.at(-1)![0];
+      await act(() => {
+        handlers.onPanResponderGrant?.(event, gesture);
+        handlers.onPanResponderMove?.(event, gesture);
+        handlers.onPanResponderRelease?.(event, gesture);
+      });
+      expect(alert).not.toHaveBeenCalled();
+      expect(await load()).toHaveLength(3);
+      await fireEvent.press(
+        await screen.findByTestId('saved-memory-delete-' + target),
+      );
+    }
     expect(await load()).toHaveLength(3);
     const buttons = alert.mock.calls.at(-1)?.[2];
     const confirm = buttons?.find(
@@ -189,7 +220,7 @@ test.each([
       expect(JSON.parse(retained.rows[0]?.record_json as string).id).toBe(
         ambiguous,
       );
-    } else if (decision === 'confirm') {
+    } else if (decision === 'confirm' || rotor) {
       expect(
         new Set((await engine.recall('after')).map(row => row.id)),
       ).toEqual(new Set([neighbor, ambiguous]));

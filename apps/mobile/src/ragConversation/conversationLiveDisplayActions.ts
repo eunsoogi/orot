@@ -1,5 +1,9 @@
 import type { ConversationSession } from './conversationSessionTypes';
 
+import {
+  canPaintOverviewDirectPhoto,
+  latestOverviewDisplayMessage,
+} from './overviewLiveConversationTurn';
 import { conversationSessionErrorState } from './conversationSessionErrorState';
 
 export function conversationLiveDisplayActions(
@@ -11,14 +15,15 @@ export function conversationLiveDisplayActions(
   const dismissOverviewPlainFinal = (id: number, messageId: number) => {
     if (!ownsActiveSession(id)) return;
     const session = find(id);
-    const latest = session.messages.at(-1);
+    const latest = latestOverviewDisplayMessage(session);
     if (
       session.busy ||
       session.error.trim() ||
       session.dismissedOverviewPlainFinalId === messageId ||
       latest?.role !== 'assistant' ||
       latest.id !== messageId ||
-      !latest.overviewPlainFinal
+      !latest.overviewPlainFinal ||
+      (latest.directPhotoReply && !canPaintOverviewDirectPhoto(session))
     )
       return;
     update(id, { dismissedOverviewPlainFinalId: messageId });

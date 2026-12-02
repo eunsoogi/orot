@@ -18,12 +18,20 @@ export function GeneratedReportCatalogRemoval({
   readonly remove?: (row: GeneratedReportRow) => void;
   readonly revealed: boolean;
   readonly onReveal: (next: boolean) => void;
-  readonly children: (insideSwipeFace: boolean) => ReactNode;
+  readonly children: (
+    insideSwipeFace: boolean,
+    closedRowRemove?: () => void,
+  ) => ReactNode;
   readonly divider: boolean;
 }) {
   if (!remove || !canRemoveCatalogRow(row)) return children(false);
+  const requestRemove = () => {
+    onReveal(false);
+    remove(row);
+  };
   return (
     <MaterialLibrarySwipeRow
+      actionPresentation="fixed-circle"
       disabled={false}
       divider={divider}
       revealed={revealed}
@@ -36,14 +44,11 @@ export function GeneratedReportCatalogRemoval({
           label: copy.catalogRemove,
           symbol: 'trash',
           tone: 'destructive',
-          onPress: () => {
-            onReveal(false);
-            remove(row);
-          },
+          onPress: requestRemove,
         },
       ]}
     >
-      {children(true)}
+      {children(true, revealed ? undefined : requestRemove)}
     </MaterialLibrarySwipeRow>
   );
 }

@@ -24,16 +24,10 @@ type SecureDatabase = typeof import('../../storage/secureDatabase');
 export function useOverviewMetrics() {
   const { focused, visible, tabRead, readOwner, claimStartup } = useTabRead();
   const activeRead = useRef<AbortController | undefined>(undefined);
+  const display = useOverviewDisplayState(activeRead, focused);
   const {
-    selection,
-    widgets,
-    save,
-    metrics,
-    quantityTruncated,
-    heart,
     setHeart,
     heartReceipt,
-    state,
     setState,
     selectionGeneration,
     hasSnapshot,
@@ -44,7 +38,7 @@ export function useOverviewMetrics() {
     retireWorkout,
     publishWorkout,
     readOrdinary,
-  } = useOverviewDisplayState(activeRead);
+  } = display;
   const [attempt, setAttempt] = useState(0);
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const readRefs = useOverviewReadRefs(activeRead);
@@ -140,7 +134,7 @@ export function useOverviewMetrics() {
       }
       startupProtection.current.clear();
       accepted = true;
-      publishChart(snapshot, selectionStart);
+      publishChart(snapshot, selectionStart, continuity);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
       heartRead.acceptOrdinary(selected);
@@ -237,13 +231,14 @@ export function useOverviewMetrics() {
     invalidateSnapshot,
   ]);
   return {
-    selection,
-    ...(widgets ? { widgets } : {}),
-    metrics,
-    quantityTruncated,
-    state,
-    ...(heart ? { heart } : {}),
+    selection: display.selection,
+    ...(display.widgets ? { widgets: display.widgets } : {}),
+    metrics: display.metrics,
+    ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
+    quantityTruncated: display.quantityTruncated,
+    state: display.state,
+    ...(display.heart ? { heart: display.heart } : {}),
     retry,
-    save,
+    save: display.save,
   };
 }
