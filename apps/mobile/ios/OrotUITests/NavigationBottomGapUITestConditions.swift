@@ -88,21 +88,47 @@ enum NavigationBottomGapUITestConditions {
         XCTAssertLessThanOrEqual(content.maxY, safe.frame.maxY - safe.bottom, "The last item must remain clear of the home indicator")
     }
 
+    /// Device Hub supplies the event; sample the same app/window/scene/display on both sides.
+    static func verifySideToTopTransition(_ app: XCUIApplication, testCase: XCTestCase) throws {
+        let before = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "side-indicator"))
+        let baseline = try XCTUnwrap(IndicatorPlacementSample(before), "Start with a committed native side indicator and side rail")
+        guard baseline.vertical else { XCTFail("Begin with the system indicator on a side"); return }
+        let tab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
+        XCTAssertGreaterThan(tab.toolbar.frame.height, tab.toolbar.frame.width)
+        XCTAssertTrue(tab.control.isHittable)
+        let readyAt = Date().timeIntervalSince1970 * 1000
+        print("OROT_TOP_INDICATOR_SIDE_READY atMs=\(readyAt)")
+        let marker = UITestConditions.element(app, "navigation-test-observation")
+        var after: [String: Any]?
+        let placed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard marker.exists,
+                  let report = try? JSONSerialization.jsonObject(with: Data(UITestConditions.text(marker).utf8)) as? [String: Any],
+                  let sample = IndicatorPlacementSample(report), sample.isFreshTop(after: baseline, readyAt: readyAt)
+            else { return false }
+            after = report
+            return true
+        }, object: nil)
+        guard UITestConditions.wait(for: [placed]) == .completed, let after else {
+            XCTFail("Device Hub did not produce a fresh UIKit top indicator with committed bottom navigation")
+            return
+        }
+        let top = try XCTUnwrap(IndicatorPlacementSample(after))
+        let attachment = try XCTAttachment(data: JSONSerialization.data(withJSONObject: after), uniformTypeIdentifier: "public.json")
+        attachment.name = "top-indicator-after-transition"
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
+        XCTAssertEqual(top.owner, baseline.owner, "The same UIKit window, scene and display must report both placements")
+        XCTAssertTrue(UITestConditions.element(app, "overview-screen").exists)
+        // Record real reflow without assuming width and orientation stayed constant.
+        XCTContext.runActivity(named: "Indicator transition: sameWidth=\(top.width == baseline.width), sameOrientation=\(top.orientation == baseline.orientation)") { _ in }
+        try verifyTopIndicatorBottomNavigation(app, testCase: testCase, captured: after)
+    }
+
     /// Pair the owning window's actual status-bar payload with measured bottom controls.
-    static func verifyTopIndicatorBottomNavigation(_ app: XCUIApplication, testCase: XCTestCase) throws {
-        let report = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "top-indicator-bottom-navigation"))
-        let lifecycle = try XCTUnwrap(report["lifecycle"] as? [[String: Any]])
-        // Use the last sensor event and require both committed readers to have observed it.
-        let nativeIndex = try XCTUnwrap(lifecycle.lastIndex { $0["event"] as? String == "window-geometry" },
-                                        "Missing the native window geometry event")
-        let nativeEvent = lifecycle[nativeIndex]
-        let subsequent = lifecycle.suffix(from: lifecycle.index(after: nativeIndex))
-        let committed = try XCTUnwrap(subsequent.last { $0["event"] as? String == "window-geometry-context" })
-        let normalized = try XCTUnwrap(nativeEvent["normalizedSnapshot"] as? String)
-        XCTAssertEqual(committed["normalizedSnapshot"] as? String, normalized, "The active context must consume the same native sample")
-        let frameEvent = try XCTUnwrap(subsequent.last { $0["event"] as? String == "navigation-content-frame" })
-        let native = try geometryPayload(nativeEvent, field: "nativePayload")
-        let shared = try geometryPayload(frameEvent, field: "frame")
+    static func verifyTopIndicatorBottomNavigation(_ app: XCUIApplication, testCase: XCTestCase, captured: [String: Any]? = nil) throws {
+        let report = try XCTUnwrap(captured ?? NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "top-indicator-bottom-navigation"))
+        let geometry = try XCTUnwrap(IndicatorPlacementSample.committedGeometry(report), "The active context must consume the same native window sample")
+        let (native, shared) = (geometry.native, geometry.shared)
         let window = try geometryRect(native["windowBounds"])
         let currentUIKit = try XCTUnwrap(report["windowGeometry"] as? [String: Any])
         XCTAssertEqual(window, try geometryRect(currentUIKit["windowBounds"]), "A previous window cannot prove the current navigation layout")
@@ -149,16 +175,66 @@ enum NavigationBottomGapUITestConditions {
         XCTAssertTrue(tab.control.isHittable)
     }
 
-    private static func geometryPayload(_ event: [String: Any], field: String) throws -> [String: Any] {
-        let text = try XCTUnwrap(event[field] as? String, "Missing measured \(field)")
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
-    }
-
     private static func geometryRect(_ value: Any?) throws -> CGRect {
         let fields = try XCTUnwrap(value as? [String: Double], "Missing native geometry rectangle")
         let frame = try CGRect(x: XCTUnwrap(fields["x"]), y: XCTUnwrap(fields["y"]),
                                width: XCTUnwrap(fields["width"]), height: XCTUnwrap(fields["height"]))
         XCTAssertTrue(FormScrollGeometry.valid(frame))
         return frame
+    }
+}
+
+/// A receipt pairs fresh UIKit geometry with the subsequent committed React layout.
+private struct IndicatorPlacementSample {
+    let owner: [String]
+    let readAt: Double
+    let eventAt: Double
+    let width: Double
+    let orientation: Int
+    let vertical: Bool
+
+    init?(_ report: [String: Any]) {
+        guard let geometry = Self.committedGeometry(report),
+              let ui = report["windowGeometry"] as? [String: Any], let dock = ui["dockControls"] as? [String: Any],
+              let observer = report["observerID"] as? String, let window = dock["windowID"] as? String,
+              let scene = dock["sceneID"] as? String, let screen = dock["screenID"] as? String,
+              let readAt = ui["sampleEndedAtMs"] as? Double, let eventAt = geometry.event["receivedAtMs"] as? Double, readAt >= eventAt,
+              let orientation = ui["sceneOrientation"] as? Int, orientation != 0,
+              let bounds = ui["windowBounds"] as? [String: Double], let width = bounds["width"],
+              bounds == geometry.native["windowBounds"] as? [String: Double],
+              let vertical = ui["hasVerticalIndicator"] as? Bool, let side = geometry.shared["side"] as? String
+        else { return nil }
+        let expectedSides = vertical ? ["left", "right"] : ["bottom"]
+        let hasTopBand = geometry.native["systemTopBarFrame"] != nil
+        guard expectedSides.contains(side), hasTopBand != vertical else { return nil }
+        owner = [observer, window, scene, screen]
+        self.readAt = readAt
+        self.eventAt = eventAt
+        self.orientation = orientation
+        self.width = width
+        self.vertical = vertical
+    }
+
+    func isFreshTop(after baseline: Self, readyAt: Double) -> Bool {
+        baseline.vertical && !vertical && eventAt > max(baseline.readAt, readyAt)
+    }
+
+    static func committedGeometry(_ report: [String: Any]) -> (event: [String: Any], native: [String: Any], shared: [String: Any])? {
+        guard let events = report["lifecycle"] as? [[String: Any]],
+              let index = events.lastIndex(where: { $0["event"] as? String == "window-geometry" }),
+              let normalized = events[index]["normalizedSnapshot"] as? String
+        else { return nil }
+        let later = events.dropFirst(index + 1)
+        guard let context = later.last(where: { $0["event"] as? String == "window-geometry-context" }),
+              context["normalizedSnapshot"] as? String == normalized,
+              let frame = later.last(where: { $0["event"] as? String == "navigation-content-frame" }),
+              let native = payload(events[index]["nativePayload"]), let shared = payload(frame["frame"])
+        else { return nil }
+        return (events[index], native, shared)
+    }
+
+    private static func payload(_ value: Any?) -> [String: Any]? {
+        guard let text = value as? String else { return nil }
+        return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
     }
 }
