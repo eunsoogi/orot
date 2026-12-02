@@ -196,6 +196,8 @@ export interface ConversationSession {
   readonly draft: string;
   readonly draftEditRevision?: number;
   readonly messages: readonly DisplayMessage[];
+  /** Dismissal affects only the live Overview overlay, never transcript storage. */
+  readonly dismissedOverviewPlainFinalId?: number;
   /** Current display-only turns are never read by inference, tools or Memory. */
   readonly currentDisplayMessages?: readonly DisplayMessage[];
   readonly pendingMessage: {

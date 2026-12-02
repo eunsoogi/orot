@@ -161,6 +161,21 @@ export function createConversationSessions(
     subscribe: listeners.subscribe,
     getSnapshot: () => snapshot,
     ownsActiveSession: (id: number) => !disposed && snapshot.activeId === id,
+    dismissOverviewPlainFinal(id: number, messageId: number) {
+      if (disposed || snapshot.activeId !== id) return;
+      const session = find(id);
+      const latest = session.messages.at(-1);
+      if (
+        session.busy ||
+        session.error.trim() ||
+        session.dismissedOverviewPlainFinalId === messageId ||
+        latest?.role !== 'assistant' ||
+        latest.id !== messageId ||
+        !latest.overviewPlainFinal
+      )
+        return;
+      update(id, { dismissedOverviewPlainFinalId: messageId });
+    },
     setDraft: (id: number, draft: string) =>
       update(id, conversationSessionErrorState.editDraft(find(id), draft)),
     setEntryPrompt: (id: number, entryPrompt?: string) =>

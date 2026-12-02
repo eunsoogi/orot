@@ -25,12 +25,14 @@ export function OverviewConversationSurface({
   children,
   profileVisualLift,
   mayShowReply = false,
+  onDismissFinal,
 }: {
   readonly session: ConversationSession;
   readonly composer: ReactNode;
   readonly children: ReactNode;
   readonly profileVisualLift?: number;
   readonly mayShowReply?: boolean;
+  readonly onDismissFinal?: (messageId: number) => void;
 }) {
   const { fontScale } = useWindowDimensions();
   const [dockHeight, setDockHeight] = useState<number | null>(null);
@@ -50,7 +52,16 @@ export function OverviewConversationSurface({
   // A shorter lane cannot host a usable scrolling control. Keep the full
   // message in the existing reading scroll until the viewport reopens.
   const inReadingFlow = bodyViewport !== undefined && bodyViewport < 44;
-  const replyKey = reply ? reply.type + ':' + reply.text : '';
+  const replyKey =
+    reply?.type === 'final'
+      ? `final:${session.id}:${reply.messageId}`
+      : reply
+        ? reply.type + ':' + reply.text
+        : '';
+  const dismiss =
+    reply?.type === 'final' && onDismissFinal
+      ? () => onDismissFinal(reply.messageId)
+      : undefined;
   const overflowing =
     bodyViewport !== undefined &&
     measured?.replyKey === replyKey &&
@@ -69,6 +80,7 @@ export function OverviewConversationSurface({
             error={reply.type === 'error'}
             bodyViewport={bodyViewport}
             scrollable={overflowing}
+            onDismiss={dismiss}
             onContentHeight={height =>
               setMeasured(current =>
                 current?.replyKey === replyKey && current.height === height
@@ -81,7 +93,7 @@ export function OverviewConversationSurface({
       }
       replyBottomClearance={dockHeight}
       onReplyViewport={setReplyViewport}
-      interactiveReply={overflowing}
+      interactiveReply={overflowing || Boolean(dismiss)}
     >
       <FloatingComposerSurface
         docked={docked}
@@ -104,6 +116,7 @@ export function OverviewConversationSurface({
             <OverviewFloatingProfileReply
               text={reply.text}
               error={reply.type === 'error'}
+              onDismiss={dismiss}
             />
           ) : null}
           {children}
