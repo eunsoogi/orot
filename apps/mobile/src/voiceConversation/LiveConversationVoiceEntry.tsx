@@ -105,8 +105,13 @@ export function LiveConversationVoiceEntry(
       sessionId: props.sessionId,
       credentials: common.credentials,
       isCurrent: () => current() && permission.current(),
-      changed: value => {
-        if (['stopped', 'ended', 'cleaning', 'error'].includes(value.phase))
+      changed: (value, paused) => {
+        // A pause cancels the current challenge while keeping the native
+        // registration that was acknowledged when this call opened.
+        if (paused) common.cancelCurrent();
+        else if (
+          ['stopped', 'ended', 'cleaning', 'error'].includes(value.phase)
+        )
           common.retire();
         if (mounted) setState(value);
       },
