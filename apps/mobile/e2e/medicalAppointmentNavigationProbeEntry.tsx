@@ -28,13 +28,16 @@ const launchSettings =
   settingsManager?.settings ?? settingsManager?.getConstants?.().settings ?? {};
 // Capture the fixture origin once, so Home refreshes do not postpone its end boundary.
 const fixtureNow = Date.now();
-const homeAppointments =
-  launchSettings.OROT_HOME_CONVERSATION_VISIT === 'YES'
-    ? homeConversationVisitFixture('YES', fixtureNow)
-    : homeAppointmentTimingFixture(
-        launchSettings.OROT_HOME_APPOINTMENT_TIMING,
-        fixtureNow,
-      );
+const conversationVisits = homeConversationVisitFixture(
+  launchSettings.OROT_HOME_CONVERSATION_VISIT,
+  fixtureNow,
+);
+const homeAppointments = conversationVisits.length
+  ? conversationVisits
+  : homeAppointmentTimingFixture(
+      launchSettings.OROT_HOME_APPOINTMENT_TIMING,
+      fixtureNow,
+    );
 
 // Give the real App route a long deterministic list without HealthKit seeding
 // or relying on manual form timing. This flag is read only in this probe entry.
@@ -56,6 +59,17 @@ const edgeScrollAppointments: Appointment[] =
 const appointmentRepository = createNavigationProbeRepository(
   edgeScrollAppointments.length ? edgeScrollAppointments : homeAppointments,
 );
+
+// Fail the first isolated read so XCTest can use the real Schedule retry.
+let failNextAppointmentOpen =
+  launchSettings.OROT_HOME_APPOINTMENT_TIMING === 'retry-empty';
+async function openAppointmentRepository() {
+  if (failNextAppointmentOpen) {
+    failNextAppointmentOpen = false;
+    throw new Error('Synthetic appointment storage open failed.');
+  }
+  return appointmentRepository;
+}
 
 type ManualAppointmentInput = Parameters<AppointmentRepository['create']>[0];
 
@@ -187,7 +201,7 @@ function MedicalAppointmentNavigationProbeEntry() {
     <App
       aiFeatureServiceDependencies={aiFeatureServiceDependencies}
       calendarBridge={calendarBridge}
-      loadAppointments={async () => appointmentRepository}
+      loadAppointments={openAppointmentRepository}
       loadRecordings={
         homeAppointments.length ? async () => overviewRecordings : undefined
       }
