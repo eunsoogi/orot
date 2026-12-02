@@ -54,6 +54,11 @@ describe('iOS test entry routing', () => {
   });
 
   it('selects explicit capability scenarios while the integration host remains isolated', () => {
+    expect(
+      selectTestRoute({
+        OROT_TEST_SCENARIO: 'notification-permission-preparation',
+      }),
+    ).toBe('notification-permission-preparation');
     expect(selectTestRoute({ OROT_TEST_SCENARIO: 'daily-report-visual' })).toBe(
       'daily-report-visual',
     );

@@ -24,6 +24,7 @@ export const capabilityScenarios = [
   'conversation-failure-visual',
   'summary-visual',
   'daily-report-visual',
+  'notification-permission-preparation',
   'daily-reminder-history-ready',
   'daily-reminder-history-retry',
   'local-e5',

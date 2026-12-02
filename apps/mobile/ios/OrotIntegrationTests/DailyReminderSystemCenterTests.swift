@@ -107,4 +107,47 @@ final class DailyReminderSystemCenterTests: XCTestCase {
             return native.domain == UNErrorDomain ? "UNErrorDomain/\(native.code)" : "other-error"
         }
     }
+
+    /// Compare trigger classes under one authorized app; these requests never enter the product scheduler.
+    func testNotificationTriggerClassRegistrationComparison() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["OROT_NOTIFICATION_TRIGGER_CLASS_COMPARISON"] == "YES",
+                          "Requires a disposable, explicitly allocated app installation")
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        XCTAssertEqual(settings.authorizationStatus, .authorized)
+        guard settings.authorizationStatus == .authorized else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Synthetic notification"
+        content.body = "Synthetic comparison"
+        let components = Calendar.current.dateComponents([.hour, .minute], from: Date().addingTimeInterval(5 * 60))
+        let calendar = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        guard let next = calendar.nextTriggerDate(), next > Date() else {
+            return XCTFail("Calendar trigger must resolve to a future occurrence")
+        }
+        let cases: [(String, UNNotificationTrigger?)] = [
+            ("calendar", calendar),
+            ("interval", UNTimeIntervalNotificationTrigger(timeInterval: 300, repeats: false)),
+            ("immediate", nil),
+        ]
+        var rows: [String] = []
+        for (kind, trigger) in cases {
+            let identifier = "trigger-class-comparison-\(UUID().uuidString)"
+            let result: String
+            do {
+                try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+                result = "accepted"
+            } catch {
+                result = (error as NSError).domain == UNErrorDomain ? "rejected-un" : "rejected-other"
+            }
+            let pending = await center.pendingNotificationRequests().contains { $0.identifier == identifier }
+            rows.append("\(kind)=\(result),pending=\(pending ? "yes" : "no")")
+            // Remove only this test-owned request before comparing the next trigger.
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        }
+        let receipt = XCTAttachment(string: rows.joined(separator: "; "))
+        receipt.name = "notification-trigger-class-comparison"
+        receipt.lifetime = .keepAlways
+        add(receipt)
+    }
 }

@@ -200,3 +200,37 @@ enum DailyReminderHistoryRetryObservation {
         testCase.add(hierarchy)
     }
 }
+
+// Separate opt-in setup observes the real permission sheet without registering a notification.
+extension DailyReminderDeliveryUITests {
+    @MainActor
+    func testPrepareNotificationPermissionWithoutScheduling() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["OROT_NOTIFICATION_PERMISSION_PREPARATION"] == "YES",
+                          "Requires an allocated disposable installation")
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-OROT_TEST_SCENARIO", "notification-permission-preparation",
+                               "-OROT_NOTIFICATION_PERMISSION_PREP", "synthetic"]
+        app.launch()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        let status = UITestConditions.element(app, "notification-permission-status")
+        XCTAssertTrue(UITestConditions.exists(status), app.debugDescription)
+        XCTAssertEqual(UITestConditions.text(status), "notDetermined")
+        let request = app.buttons["notification-permission-request"]
+        XCTAssertTrue(request.exists && request.isEnabled && request.isHittable, app.debugDescription)
+        request.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = springboard.alerts.firstMatch
+        XCTAssertTrue(UITestConditions.exists(alert), springboard.debugDescription)
+        let text = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("notification") || text.contains("알림"), text)
+        ReminderJourneyObservation.capture(springboard, "actual-notification-permission-preparation", testCase: self)
+        let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "허용"])).firstMatch
+        XCTAssertTrue(allow.exists && allow.isHittable, springboard.debugDescription)
+        allow.tap()
+        let authorized = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            UITestConditions.text(status) == "authorized"
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [authorized]), .completed, app.debugDescription)
+    }
+}
