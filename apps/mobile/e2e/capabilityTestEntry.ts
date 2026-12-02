@@ -115,7 +115,11 @@ export function registerCapabilityTestEntry(
     case 'settings-provider-layout':
       if (settings.OROT_SETTINGS_CONSENT === 'synthetic')
         require('./settingsConsentNativeProbeEntry');
-      else require('./settingsProviderLayoutProbeEntry');
+      else
+        require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
+          settings.OROT_TEST_REACT_NAVIGATION_RAIL === 'YES' ||
+            settings.OROT_TEST_REACT_NAVIGATION_RAIL === true,
+        );
       break;
     case 'visit-questions':
       require('./visitQuestionsProbeEntry');
