@@ -9,8 +9,6 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/RootNavigationUITests/testDisplayModeExplicitChoicesSurviveColdRelaunch',
   // Starts a clean Simulator app with synthetic appearance and never submits the draft.
   'OrotUITests/ConversationHistoryDuoUITests/testOverviewComposerKeepsDraftAcrossTabsAndOpensDedicatedHistory',
-  // Read-only synthetic history exposes rendered timestamps and their iOS accessibility properties.
-  'OrotUITests/ConversationHistoryTimestampUITests/testSavedHistoryShowsOnlyTimeOrDateWithMatchingAccessibilityText',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
   'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
@@ -28,6 +26,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testSavedAudioReopensAfterBackgroundAndRelaunch',
   'OrotUITests/ChartFoundationUITests/testDenseChartPagesKeepOutlierReachable',
+  // Read-only synthetic history exposes rendered timestamps and their iOS accessibility properties.
+  'OrotUITests/ConversationHistoryTimestampUITests/testSavedHistoryShowsOnlyTimeOrDateWithMatchingAccessibilityText',
 ];
 
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
