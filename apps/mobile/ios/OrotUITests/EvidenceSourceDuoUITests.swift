@@ -185,11 +185,11 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
 
     @MainActor
     private func requireOverview(_ app: XCUIApplication) throws {
-        let overview = node(app, "overview-title")
-        let input = node(app, "rag-conversation-input")
+        let overview = app.buttons["navigation-tab-overview"] // Native selection identifies the active route.
+        let input = FormUITestConditions.multilineInput(app, identifier: "rag-conversation-input")
         let seedError = node(app, "ai-feature-appearance-seed-error")
-        try require("Overview composer did not open after synthetic appearance setup") {
-            seedError.exists || (overview.exists && input.exists && input.isHittable)
+        try require("Selected Overview composer input did not become hittable after synthetic appearance setup") {
+            seedError.exists || (input.exists && input.isHittable && overview.exists && overview.isSelected)
         }
         if seedError.exists {
             throw RouteError.appearanceSeedFailed
