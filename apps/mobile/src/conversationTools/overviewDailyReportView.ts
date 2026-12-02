@@ -3,6 +3,7 @@ import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { artifactExcerpt } from '../aiFeatures/integration/artifactExcerpt';
+import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import {
   jsonByteLength,
   stableJson,
@@ -172,17 +173,20 @@ export function withOverviewDailyReportView(input: {
           !(await confirmed(signal))
         )
           return;
-        return resolved.detail;
+        return { ...resolved.detail, saved: displayed.value };
       };
       const detail = await read(request.signal);
       if (!detail) return batch([]);
-      const { metadata, content: analysis } = detail;
+      const { metadata, saved } = detail;
       const excerpt = artifactExcerpt(
         metadata,
-        // Do not duplicate original observation IDs or payloads in this view.
+        // Send only the displayed report sections. The original records stay behind local citations.
         {
-          hypotheses: analysis.hypotheses.map(section => ({
-            ...section,
+          hypotheses: dailyReportPresentation(saved).sections.map(section => ({
+            title: section.title,
+            summary: section.content,
+            uncertainty: '',
+            missingData: [],
             supportingEvidence: [],
             contraryEvidence: [],
           })),
@@ -190,18 +194,13 @@ export function withOverviewDailyReportView(input: {
         'current',
         [],
         request.executionLimits === 'unbounded',
+        saved.context.identity,
       );
-      let content = excerpt.full;
-      if (
-        request.executionLimits !== 'unbounded' &&
-        jsonByteLength(content) > request.maxPayloadBytes - 1024
-      )
-        content = excerpt.compact;
-      if (
-        request.executionLimits !== 'unbounded' &&
-        jsonByteLength(content) > request.maxPayloadBytes - 1024
-      )
-        return batch([]);
+      const fits = (value: string) =>
+        request.executionLimits === 'unbounded' ||
+        jsonByteLength(value) <= request.maxPayloadBytes - 1024;
+      const content = fits(excerpt.full) ? excerpt.full : excerpt.compact;
+      if (!fits(content)) return batch([]);
       for (const id of await data.findIdentifiers(content, request.signal))
         registry.registerSensitiveIdentifier(id);
       let retired = false;

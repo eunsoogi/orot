@@ -145,15 +145,26 @@ export async function generateDailyReportWithCalendar(
     sleepFacts,
   } = currentSelection.prepared);
   let proven = currentSelection.proven;
+  let optionalProofUnavailable = false;
   if (refresh) {
-    const latest = await reportData.postProviderProof(request.signal, refresh);
-    if (!latest || (external && !(await external.snapshot.revalidate())))
+    const latest = await reportData.postProviderProof(
+      request.signal,
+      refresh.inspect,
+    );
+    if (
+      latest.status === 'mismatch' ||
+      latest.status === 'retired' ||
+      (external && !(await external.snapshot.revalidate()))
+    )
       return fail(
         request.signal.aborted
           ? 'cancelled'
           : 'source_unconfirmed_after_dispatch',
       );
-    proven = latest;
+    if (latest.status === 'equivalent') proven = latest.snapshot;
+    // An unsettled optional read does not authorize a new proof token. The
+    // admitted snapshot is still subject to the exact ordinary save transaction.
+    optionalProofUnavailable = latest.status === 'unavailable';
   }
   if (!currentSelection.currentOwner()) return fail('cancelled');
   context = createDailyReportContext(
@@ -186,6 +197,7 @@ export async function generateDailyReportWithCalendar(
       sleepFacts,
     ),
     coverage: context.sourceSnapshot.coverage,
+    focusedPresentation: true as const,
     followUpQuestions: [],
   };
   const result = { status: 'completed' as const, report };
@@ -214,7 +226,7 @@ export async function generateDailyReportWithCalendar(
     request.signal,
     {
       selected,
-      refresh,
+      refresh: optionalProofUnavailable ? undefined : refresh,
       dispatchAuthority: input.dispatchAuthority,
       current: currentSelection.currentOwner,
       calendarCurrent: external?.snapshot.revalidate,

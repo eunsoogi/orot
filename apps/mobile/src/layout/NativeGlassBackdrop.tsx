@@ -11,6 +11,8 @@ type GlassProps = ViewProps & {
   readonly rectangularMaterial?: boolean;
   /** Bottom taper of an otherwise fully covered rectangular header. */
   readonly taperedMaterialHeight?: number;
+  /** Solid accessibility material must end before any content below the header. */
+  readonly solidTaperBottomInset?: number;
 };
 
 const NativeGlass =
@@ -23,12 +25,14 @@ export function NativeGlassBackdrop({
   testID,
   rectangularMaterial,
   taperedMaterialHeight,
+  solidTaperBottomInset,
 }: GlassProps = {}) {
   return NativeGlass ? (
     <NativeGlass
       testID={testID}
       rectangularMaterial={rectangularMaterial}
       taperedMaterialHeight={taperedMaterialHeight}
+      solidTaperBottomInset={solidTaperBottomInset}
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
     />
@@ -36,7 +40,13 @@ export function NativeGlassBackdrop({
     <View
       testID={testID}
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: appColors.surface }]}
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          backgroundColor: appColors.surface,
+          bottom: solidTaperBottomInset ?? 0,
+        },
+      ]}
     />
   );
 }

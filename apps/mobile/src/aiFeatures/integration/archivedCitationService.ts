@@ -10,6 +10,9 @@ import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureLocalData } from './localData';
 import { stableJson } from './evidenceUtils';
 import { restoreRetainedSources } from './restoreRetainedSources';
+import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
+import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
+import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -80,6 +83,7 @@ export function createArchivedCitationService(
       createdAt: key.createdAt,
       ...(key.summary ? { summary: key.summary } : {}),
     };
+    let protection: ReturnType<typeof watchSavedReportNativeProtection>;
     try {
       const entry = await selected(target, key.ordinal, signal);
       if (
@@ -92,28 +96,60 @@ export function createArchivedCitationService(
         ))
       )
         return unavailable;
-      const registry = new LocalEvidenceReferenceRegistry();
-      const result = await restoreRetainedSources(
-        [entry.source],
-        registry,
-        entry.data,
-        'omit',
-      );
-      const alias = result.mapping.get(stableJson(entry.source.reference));
-      if (!alias || result.sourceChanged || signal.aborted) return unavailable;
-      const document = await registry.readSource(alias, signal);
+      const readDocument = async (): Promise<
+        EvidenceSourceReadResult | undefined
+      > => {
+        // A specifically selected historical summary may open the same period in
+        // the source viewer even when the period's current totals have changed.
+        // This does not turn the original citation into a current model alias.
+        if (target.summary && isPeriodSummarySource(entry.source)) {
+          const query = entry.data.readHealthContext;
+          protection = watchSavedReportNativeProtection(signal, () => {});
+          if (!query || !(await protection?.confirm()) || signal.aborted)
+            return unavailable;
+          const scope = entry.source.scope;
+          const report = await query(scope.window, [scope.topic], signal);
+          return signal.aborted
+            ? unavailable
+            : {
+                status: 'available',
+                document: {
+                  sourceKind: 'health_context_period',
+                  scope,
+                  report,
+                },
+              };
+        }
+        const registry = new LocalEvidenceReferenceRegistry();
+        const result = await restoreRetainedSources(
+          [entry.source],
+          registry,
+          entry.data,
+          'omit',
+        );
+        const alias = result.mapping.get(stableJson(entry.source.reference));
+        if (!alias || result.sourceChanged || signal.aborted) return;
+        return registry.readSource(alias, signal);
+      };
+      const document = await readDocument();
+      if (!document) return unavailable;
+      if (protection && !(await protection.confirm())) return unavailable;
       const current = await selected(target, key.ordinal, signal);
       return current &&
+        !signal.aborted &&
         stableJson(current.source) === stableJson(entry.source) &&
         (await selectedRecordingArchiveIsCurrent(
           current.data,
           reference,
           signal,
-        ))
+        )) &&
+        !signal.aborted
         ? document
         : unavailable;
     } catch {
       return unavailable;
+    } finally {
+      protection?.dispose();
     }
   }
   return { resolve, read };

@@ -113,7 +113,7 @@ test('two Release destinations partition the original work exactly once and pres
   // Questions run on Release Core; appointment and photo selection remain on Release UI.
   assert.deepEqual(
     names.map((name) => iosTestCohortTasks(name).flatMap((task) => task.identifiers).length),
-    [210, 53],
+    [211, 53],
   );
   assert.deepEqual(iosTestCohortTasks('release-core').map(key), [
     'core/shared-persistence',

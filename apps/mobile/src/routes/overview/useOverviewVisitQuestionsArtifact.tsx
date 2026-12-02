@@ -211,7 +211,7 @@ export function useOverviewVisitQuestionsArtifact(
     session &&
     message;
   const editor =
-    !pending && settled && session && appointment ? (
+    settled && session && appointment ? (
       <OverviewVisitQuestionsEditor
         message={message}
         enabled={available}
@@ -231,18 +231,20 @@ export function useOverviewVisitQuestionsArtifact(
         onOpenSource={onOpenSource}
         theme={theme}
         onRegenerate={start}
+        regenerating={pending}
       />
     ) : undefined;
-  // Keep the preexisting native shield mounted across ordinary transitions.
   if (!editor && !canAccess()) return undefined;
-  const content = editor ?? (!pending ? savedPreview : undefined);
-  const status = pending ? 'loading' : read;
+  // Display remains conditional on the existing owner and native shield,
+  // not on whether the owned action is awaiting an answer.
+  const content = editor ?? savedPreview;
   return (
     <visitWidget.OverviewArtifactWidget
       intent="visit-questions"
-      disabled={!canCreate || pending}
+      disabled={!canCreate}
+      actionBusy={pending}
       onCreate={start}
-      state={visitWidget.visitState(status, content, Boolean(editor))}
+      state={visitWidget.visitState(read, content, Boolean(editor))}
     />
   );
 }

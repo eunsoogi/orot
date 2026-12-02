@@ -197,10 +197,7 @@ test('a taken dose stays in retained detail with distinct attribution, never in 
       sourceReferences: [extraRef],
     },
   ]);
-  expect(result.filter(item => item.focus).map(item => item.focus)).toEqual([
-    'takeaway',
-  ]);
-  expect(result.find(item => item.focus)?.text).not.toBe(action.text);
+  expect(result.filter(item => item.focus)).toEqual([]);
   const observed = { ...action, text: '원본 복용 기록' };
   expect(
     reportObservations([observed, { ...action, role: 'guidance' }], [], [1]),

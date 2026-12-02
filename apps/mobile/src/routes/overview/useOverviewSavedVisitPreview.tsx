@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/domain';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
@@ -18,23 +25,40 @@ import { useOverviewVisitUnlock } from './useOverviewVisitUnlock';
 type Published = {
   readonly appointment: Appointment;
   readonly controller: AbortController;
-  readonly message?: string;
-  readonly saved?: RestoredSavedVisitQuestions;
-};
+} & (
+  | { readonly status: 'empty' }
+  | { readonly status: 'unavailable'; readonly message?: string }
+  | {
+      readonly status: 'populated';
+      readonly saved: RestoredSavedVisitQuestions;
+    }
+);
 
-/** Read existing saved questions for an exact display-owned manual, ongoing or confirmed visit.
- * This path never asks a provider, and doesn't lend saved-read authority to Create. */
-export function useOverviewSavedVisitPreview({
-  appointment,
-  active,
-  ownership,
-  loadSaved,
-}: {
+type PreviewInput = {
   readonly appointment: Appointment | null;
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly loadSaved?: AiFeatureServices['loadSavedVisitQuestions'];
-}) {
+};
+
+export type SavedVisitPreviewState = Readonly<{
+  status: 'pending' | Published['status'];
+  content?: ReactElement;
+}>;
+
+/** Expose the existing visible preview without changing older callers. */
+export function useOverviewSavedVisitPreview(input: PreviewInput) {
+  return useOverviewSavedVisitPreviewState(input).content;
+}
+
+/** A single, exact display-owned restore. A missing selected appointment is
+ * pending here; the parent appointment list alone can prove there is none. */
+export function useOverviewSavedVisitPreviewState({
+  appointment,
+  active,
+  ownership,
+  loadSaved,
+}: PreviewInput): SavedVisitPreviewState {
   const runtime = useAppointmentReminderRuntime();
   const displayed = useRef(appointment);
   displayed.current = appointment;
@@ -76,8 +100,10 @@ export function useOverviewSavedVisitPreview({
       samePreparedVisit(displayed.current, appointment);
     const loseProtection = () => {
       if (!current()) return;
-      retire();
-      setPublished(undefined);
+      // Keep only a content-free declined status for this selected owner.
+      // Its closed native witness and aborted read can never publish text.
+      controller.abort();
+      setPublished({ appointment, controller, status: 'unavailable' });
     };
     const native = watchSavedReportNativeProtection(
       controller.signal,
@@ -97,7 +123,12 @@ export function useOverviewSavedVisitPreview({
       message = t('appointments.preparation.changed'),
     ) => {
       if (native && current() && (await native.confirm()) && current())
-        setPublished({ appointment, controller, message });
+        setPublished({
+          appointment,
+          controller,
+          status: 'unavailable',
+          message,
+        });
     };
     const read = async () => {
       try {
@@ -110,7 +141,11 @@ export function useOverviewSavedVisitPreview({
           return unavailable();
         if (saved.status !== 'ready') return unavailable(saved.message);
         if ((await native.confirm()) && current())
-          setPublished({ appointment, controller, saved });
+          setPublished(
+            saved.questions.length
+              ? { appointment, controller, status: 'populated', saved }
+              : { appointment, controller, status: 'empty' },
+          );
       } catch {
         await unavailable(t('overview.artifact.error'));
       }
@@ -130,28 +165,35 @@ export function useOverviewSavedVisitPreview({
     runtime,
   ]);
 
+  if (!appointment || !canAccess()) return { status: 'pending' };
+  if (!runtime || !loadSaved) return { status: 'unavailable' };
   if (
-    !appointment ||
     !published ||
     epoch.current !== published.controller ||
-    !canAccess() ||
     !samePreparedVisit(appointment, published.appointment)
   )
-    return undefined;
-  // Overview suppresses restoration metadata, so a notice alone has no visible body.
-  if (published.saved && !published.saved.questions.length) return undefined;
-  return (
-    <View style={styles.content} testID="overview-saved-visit-questions">
-      {published.saved ? (
-        <VisitDayQuestionsContent
-          appointment={appointment}
-          saved={published.saved}
-          presentation="overview"
-        />
-      ) : (
-        <AppText accessibilityRole="alert">{published.message}</AppText>
-      )}
-    </View>
-  );
+    return { status: 'pending' };
+  if (published.status === 'empty') return { status: 'empty' };
+  if (
+    published.status === 'unavailable' &&
+    (published.controller.signal.aborted || !published.message)
+  )
+    return { status: 'unavailable' };
+  return {
+    status: published.status,
+    content: (
+      <View style={styles.content} testID="overview-saved-visit-questions">
+        {published.status === 'populated' ? (
+          <VisitDayQuestionsContent
+            appointment={appointment}
+            saved={published.saved}
+            presentation="overview"
+          />
+        ) : (
+          <AppText accessibilityRole="alert">{published.message}</AppText>
+        )}
+      </View>
+    ),
+  };
 }
 const styles = StyleSheet.create({ content: { gap: 12 } });

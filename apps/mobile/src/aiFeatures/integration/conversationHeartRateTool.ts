@@ -1,23 +1,23 @@
+import { admitOverviewHeartRateComparison } from './overviewHeartRateComparisonRead';
+import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
+import { conversationHeartRateToolInput } from './conversationHeartRateToolInput';
 import type { TypedHeartRateDispatch } from './typedHeartRateReusePolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
-import {
-  supportedTypedHeartRatePeriod,
-  typedHeartRateMaxDays,
-} from '../../healthEvidence/typedHeartRateWindow';
-import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
+import { supportedTypedHeartRatePeriod } from '../../healthEvidence/typedHeartRateWindow';
 import type {
   ConversationToolContext,
   ProtectedConversationToolRead,
 } from '../../conversationTools/conversationToolContext';
 import {
   admitConversationHeartRateRequest,
-  conversationHeartRateCategories,
   parseConversationHeartRateRequest,
+  conversationHeartRateScope,
 } from './conversationHeartRateRequest';
-import { registerHealthContextEvidence } from './healthContextEvidence';
+import { prepareConversationHeartRateCandidate } from './prepareConversationHeartRateCandidate';
 import type { createTypedHeartRateModelOwner } from './conversationHeartRateModelOwner';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import type { AiFeatureLocalData } from './localData';
 
 /** Model input proposes a metric and period. Only the current composer can grant the protected read. */
 export function createConversationHeartRateTool(input: {
@@ -35,6 +35,9 @@ export function createConversationHeartRateTool(input: {
     'onApprovalWait' | 'expectedConversationModel' | 'confirmTypedHeartRate'
   >;
   readonly dispatch: TypedHeartRateDispatch;
+  readonly readOverviewWorkoutHeartRate?: AiFeatureLocalData['readOverviewWorkoutHeartRateSource'];
+  readonly readOverviewComparison?: AiFeatureLocalData['readOverviewStepChangeSource'];
+  readonly readOverviewHeartRate?: AiFeatureLocalData['readOverviewHeartRateSource'];
   readonly model: NonNullable<
     ReturnType<typeof createTypedHeartRateModelOwner>
   >;
@@ -45,34 +48,7 @@ export function createConversationHeartRateTool(input: {
     id: 'local-typed-heart-rate',
     sourceKind: 'personal_record',
     execution: 'local_read_only',
-    description: `Look up one specific heart-rate category for an explicit user request, for at most ${typedHeartRateMaxDays} days. For inclusive local calendar dates use the start of the first date and the start of the day after the final date, with the correct offsets. Use a smaller period if the source cannot fit; never report a truncated mean. Ordinary average is a mean of eligible ordinary observations. Resting and walking average are distinct HealthKit estimates and not substitutes. Workout-associated heart rate is not supported by this tool. Never use for generic searches or infer an alternative category. The app confirms the exact proposed scope before reading.`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        category: {
-          type: 'string',
-          enum: conversationHeartRateCategories.filter(
-            category => category !== 'workout_heart_rate',
-          ),
-        },
-        fromInclusive: {
-          type: 'string',
-          description: 'Inclusive ISO instant, with offset.',
-        },
-        toExclusive: {
-          type: 'string',
-          description: 'Exclusive ISO instant, with offset.',
-        },
-      },
-      required: ['category', 'fromInclusive', 'toExclusive'],
-      additionalProperties: false,
-    },
-    parseInput(value) {
-      const parsed = parseConversationHeartRateRequest(value);
-      return parsed && parsed.category !== 'workout_heart_rate'
-        ? { ...parsed }
-        : undefined;
-    },
+    ...conversationHeartRateToolInput,
     async search(request) {
       const batch = (
         items: EvidenceBatch['items'],
@@ -97,10 +73,17 @@ export function createConversationHeartRateTool(input: {
         !request.signal.aborted &&
         model.current() &&
         observer.expectedConversationModel?.isCurrent?.() !== false;
+      let comparison: Awaited<
+        ReturnType<typeof admitOverviewHeartRateComparison>
+      >;
       const confirmNativeProtection = async () => {
         if (!current()) return false;
         try {
-          return (await input.protectedDataAvailable()) === true && current();
+          return (
+            (await input.protectedDataAvailable()) === true &&
+            (!comparison || (await comparison.confirm())) &&
+            current()
+          );
         } catch {
           return false;
         }
@@ -113,48 +96,58 @@ export function createConversationHeartRateTool(input: {
             (await model.recheck()) &&
             (await observer.expectedConversationModel?.isDurablyCurrent?.()) !==
               false &&
+            (!comparison || (await comparison.confirm())) &&
             current()
           );
         } catch {
           return false;
         }
       };
-      const proposed = parseConversationHeartRateRequest(request.input);
+      const { view, ...scopeInput } = request.input;
+      const proposed = parseConversationHeartRateRequest(scopeInput);
+      const comparing = view === overviewHeartRateComparisonView;
+      if (view !== undefined && view !== 'overview_heart_rate' && !comparing)
+        return empty('typed_heart_rate_scope_not_admitted');
       if (
         !proposed ||
         !current() ||
         request.resultLimit < 1 ||
-        !admitConversationHeartRateRequest(request, {
-          ...owner,
-          scope: proposed,
-        })
+        !admitConversationHeartRateRequest(
+          { ...request, input: scopeInput },
+          {
+            ...owner,
+            scope: proposed,
+          },
+        )
       )
         return empty('typed_heart_rate_scope_not_admitted');
-      if (proposed.category === 'workout_heart_rate')
-        return empty('workout_heart_rate_exact_association_unavailable');
-      const { category, ...window } = proposed;
+      const workout = proposed.category === 'workout_heart_rate';
       if (
-        !supportedTypedHeartRatePeriod(window.fromInclusive, window.toExclusive)
+        workout &&
+        (view !== 'overview_heart_rate' || !input.readOverviewWorkoutHeartRate)
       )
+        return empty('workout_heart_rate_exact_association_unavailable');
+      const { fromInclusive, toExclusive } = proposed;
+      if (!supportedTypedHeartRatePeriod(fromInclusive, toExclusive))
         return empty(
           'typed_heart_rate_scope_too_large_request_narrower_period',
         );
-      const scope = parseHealthContextScope({
-        kind: 'health_context_period',
-        version: 1,
-        topic: 'measurements',
-        window: {
-          ...window,
-          timeZone: 'UTC',
-          typedHeartRateCategory: category,
-        },
-      });
+      const scope = conversationHeartRateScope(proposed);
       if (
-        !scope ||
+        (!workout && !scope) ||
         !observer.confirmTypedHeartRate ||
         !(await confirmedCurrent())
       )
         return empty('typed_heart_rate_scope_not_admitted');
+      const comparisonGap = 'overview_heart_rate_comparison_unavailable';
+      comparison = comparing
+        ? await admitOverviewHeartRateComparison(
+            proposed,
+            input.readOverviewComparison,
+            current,
+          )
+        : undefined;
+      if (comparing && !comparison) return empty(comparisonGap);
       // Retire this one-use authorization before awaiting the prompt or reading any records.
       if (consumed) return empty('typed_heart_rate_scope_not_admitted');
       consumed = true;
@@ -162,7 +155,7 @@ export function createConversationHeartRateTool(input: {
       observer.onApprovalWait?.(true);
       try {
         approved = await observer.confirmTypedHeartRate(
-          proposed,
+          workout ? { ...proposed, view: 'overview_heart_rate' } : proposed,
           model.details,
           request.signal,
         );
@@ -175,51 +168,51 @@ export function createConversationHeartRateTool(input: {
       }
       if (!(await confirmedCurrent()))
         return empty('typed_heart_rate_scope_not_admitted');
-      const report = await input.read(
-        scope.window,
-        [scope.topic],
-        request.signal,
-      );
-      if (report.limitations.includes('typed_heart_rate_scope_too_large'))
-        return empty(
-          'typed_heart_rate_scope_too_large_request_narrower_period',
-        );
-      if (
-        !report.typedHeartRate ||
-        report.typedHeartRate.category !== category ||
-        !(await confirmedCurrent())
-      )
-        return empty('typed_heart_rate_proof_unavailable');
-      const staged = new LocalEvidenceReferenceRegistry();
-      const candidate = { read: input.read, scope, report };
-      const proof = registerHealthContextEvidence({
-        ...candidate,
-        registry: staged,
+      const gap = comparing
+        ? comparisonGap
+        : view === 'overview_heart_rate'
+          ? 'overview_heart_rate_unavailable'
+          : 'typed_heart_rate_proof_unavailable';
+      const candidate = await prepareConversationHeartRateCandidate({
+        sources: input,
+        proposed,
+        scope,
+        comparison,
+        overview: view === 'overview_heart_rate',
+        signal: request.signal,
+        current,
+        confirmedCurrent,
       });
+      if (!candidate || 'gap' in candidate) return empty(candidate?.gap ?? gap);
+      const { register, confirmProtection } = candidate;
+      const confirmRelease = confirmProtection
+        ? async () =>
+            (await confirmNativeProtection()) && (await confirmProtection())
+        : confirmNativeProtection;
+      const staged = new LocalEvidenceReferenceRegistry();
+      const proof = register(staged);
       // Protect the tool's local result as well as the later provider dispatch.
       // The final recipient/protection checks can suspend after SQL reproof.
       const witness = input.acquireSourceEpoch();
-      if (!witness) return empty('typed_heart_rate_proof_unavailable');
+      if (!witness) return empty(gap);
       try {
         if (
           !(await staged.revalidateEvidence([proof], request.signal)) ||
           !(await confirmedCurrent()) ||
-          !(await confirmNativeProtection()) ||
+          !(await confirmRelease()) ||
           !current() ||
           !witness.current() ||
           input.dispatch.active()
         )
-          return empty('typed_heart_rate_proof_unavailable');
+          return empty(gap);
         // Denied or stale proofs never enter the shared citation registry.
-        const evidence = registerHealthContextEvidence({
-          ...candidate,
-          registry: input.registry,
-        });
+        const evidence = register(input.registry);
         input.dispatch.bind(evidence, current, confirmedCurrent, {
           acquire: input.acquireSourceEpoch,
           reprove: signal =>
             input.registry.revalidateEvidence([evidence], signal),
-          confirmDispatch: confirmNativeProtection,
+          confirmDispatch: confirmRelease,
+          confirmRevalidation: workout ? confirmRelease : undefined,
         });
         return batch([evidence], []);
       } finally {

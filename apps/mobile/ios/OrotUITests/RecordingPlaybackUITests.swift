@@ -15,12 +15,39 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
         defer { restore(appearance, app: app) }
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         let row = try RecordingFixtureUITestConditions.select(app, testCase: self)
+        let source = String(row.identifier.dropFirst("recording-details-".count))
+        XCTAssertTrue(row.label.contains("Synthetic transcription test recording"))
         row.tap()
         XCTAssertTrue(UITestConditions.exists(node(app, "recording-detail")))
+        // Read the rendered heading by identity so its accessibility role does not constrain title lookup.
+        UITestConditions.value(node(app, "recording-detail-title"), equals: "Synthetic transcription test recording")
         let play = reveal(app, "recording-playback-button")
         play.tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["녹음 재생 중…"]))
         progress(app)
+        let slider = reveal(app, "recording-playback-seek")
+        XCTAssertTrue(slider.isHittable)
+        let frame = slider.frame
+        let application = app.frame
+        // The iOS adjustable wrapper bounds the native track. A horizontal drag commits even if the moving thumb is under the initial contact.
+        XCTAssertTrue(application.contains(frame))
+        let travel: CGFloat = 24
+        XCTAssertGreaterThan(frame.width, travel * 2)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: frame.midX - application.minX, dy: frame.midY - application.minY))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: travel, dy: 0)))
+        let sought = observation(app) { $0["seek"] != nil || ["completed", "stopped", "failed"].contains($0["phase"] as? String ?? "") }
+        let seek = try XCTUnwrap(sought["seek"] as? [String: Any])
+        XCTAssertEqual(seek["accepted"] as? Bool, true)
+        XCTAssertEqual(seek["recordingId"] as? String, source)
+        XCTAssertGreaterThan(seek["positionMs"] as? Double ?? 0, 0)
+        XCTAssertEqual(sought["recordingId"] as? String, source)
+        let elapsed = node(app, "recording-playback-position")
+        let advanced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let value = UITestConditions.text(elapsed)
+            return !value.isEmpty && value != "00:00"
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [advanced]), .completed)
         let stop = app.buttons["recording-playback-stop"]
         XCTAssertTrue(UITestConditions.exists(stop))
         XCTAssertTrue(stop.isHittable)

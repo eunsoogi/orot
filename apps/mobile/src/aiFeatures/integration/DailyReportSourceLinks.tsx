@@ -21,6 +21,7 @@ export function DailyReportSourceLinks({
   revision,
   resolve,
   allowAction,
+  controlsDisabled = false,
   onOpen,
   onStale,
   testIDPrefix,
@@ -31,6 +32,7 @@ export function DailyReportSourceLinks({
   revision: number;
   resolve?: AiFeatureServices['dailyReportSources'];
   allowAction?: () => boolean;
+  controlsDisabled?: boolean;
   onOpen: (source: EvidenceReference) => void;
   onStale: () => void;
   testIDPrefix?: string;
@@ -54,7 +56,13 @@ export function DailyReportSourceLinks({
     };
   }, [identity.key, runId, revision, resolve]);
   const load = async (selected?: number) => {
-    if (!resolve || request.current || allowAction?.() === false) return;
+    if (
+      controlsDisabled ||
+      !resolve ||
+      request.current ||
+      allowAction?.() === false
+    )
+      return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -121,7 +129,7 @@ export function DailyReportSourceLinks({
           transcript={transcript}
           initial
           busy={busy}
-          disabled={!resolve || allowAction?.() === false}
+          disabled={controlsDisabled || !resolve || allowAction?.() === false}
           onPress={() => {
             load().catch(() => undefined);
           }}
@@ -134,6 +142,7 @@ export function DailyReportSourceLinks({
             otherExpanded,
             setOtherExpanded,
             busy,
+            controlsDisabled,
             transcript,
             testIDPrefix,
           }}

@@ -15,6 +15,8 @@ export function immediateConversationChoices(
   send: ConversationScreenProps['onSend'],
   prepare: ConversationScreenProps['prepareVisitQuestions'],
   isCurrent: (() => boolean) | undefined,
+  // UI observers may display the owned operation but never choose or send it.
+  observeOperation?: (operation: Promise<void>) => void,
 ): RetainedHealthActions | undefined {
   if (!actions) return undefined;
   const wrap = (choose: (() => void) | undefined) =>
@@ -47,13 +49,14 @@ export function immediateConversationChoices(
           () => {},
         );
       } else {
-        store
-          .sendQuickPrompt(
-            id,
-            selected.entryPrompt,
-            entryIntentSender(store, id, send),
-          )
-          .catch(() => {});
+        const operation = store.sendQuickPrompt(
+          id,
+          selected.entryPrompt,
+          entryIntentSender(store, id, send),
+        );
+        // Preserve the original rejection handling independent of UI observers.
+        operation.catch(() => {});
+        observeOperation?.(operation);
       }
     });
   return {

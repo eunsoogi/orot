@@ -10,6 +10,7 @@ import { dailyReportEmptyActivity } from './dailyReportEmptyActivity';
 import { DailyReportCoverage } from './DailyReportCoverage';
 import { dailyReportCoverageMeaning } from './dailyReportCoverageMeaning';
 import { dailyReportCoverageCounts } from './dailyReportCoverageCounts';
+import { dailyReportVisibleSourceErrors } from './conversationDailyReportText';
 import { DailyReportSourceLinks } from './DailyReportSourceLinks';
 import type { createDailyReportFeature } from './dailyReportFeature';
 import type { AiFeatureServices } from './featureServices';
@@ -50,7 +51,8 @@ export function DailyReportSavedSection({
   }, [saved.runId, saved.revision]);
   const { timeZone } = saved.context.identity;
   const claims = saved.report.supportedContext;
-  const primary = dailyReportMainClaims(claims);
+  const evidenceOnly = saved.report.focusedPresentation === true;
+  const primary = dailyReportMainClaims(claims, evidenceOnly);
   const focused = primary !== claims;
   const coverage =
     focused && !showEvidence
@@ -58,6 +60,9 @@ export function DailyReportSavedSection({
           ['stale', 'failed'].includes(dailyReportCoverageMeaning(item)),
         )
       : saved.report.coverage;
+  const sourceErrors = evidenceOnly
+    ? dailyReportVisibleSourceErrors(saved)
+    : [];
   const sourceCounts = dailyReportCoverageCounts(
     saved.context.sourceSnapshot?.records,
   );
@@ -80,42 +85,48 @@ export function DailyReportSavedSection({
         })}
       </AppText>
       <DailyReportAnalysis claims={primary} />
-      <AppText accessibilityRole="header">
-        {t('dailyReport.observations')}
-      </AppText>
-      {(!focused || showEvidence
-        ? dailyReportEmptyActivity(saved.report.coverage)
-        : []
-      ).map(text => (
-        <AppText key={text}>{text}</AppText>
-      ))}
-      <AppButton
-        title={
-          showEvidence
-            ? t('dailySynthesis.collapse')
-            : t('dailySynthesis.expand')
-        }
-        variant="secondary"
-        accessibilityState={{ expanded: showEvidence }}
-        onPress={() => setShowEvidence(value => !value)}
-      />
-      {/* Retained report wording is immutable: never rewrite an older medical
+      {evidenceOnly ? (
+        sourceErrors.map(text => <AppText key={text}>{text}</AppText>)
+      ) : (
+        <>
+          <AppText accessibilityRole="header">
+            {t('dailyReport.observations')}
+          </AppText>
+          {(!focused || showEvidence
+            ? dailyReportEmptyActivity(saved.report.coverage)
+            : []
+          ).map(text => (
+            <AppText key={text}>{text}</AppText>
+          ))}
+          <AppButton
+            title={
+              showEvidence
+                ? t('dailySynthesis.collapse')
+                : t('dailySynthesis.expand')
+            }
+            variant="secondary"
+            accessibilityState={{ expanded: showEvidence }}
+            onPress={() => setShowEvidence(value => !value)}
+          />
+          {/* Retained report wording is immutable: never rewrite an older medical
           claim with today's formatter or silently regenerate its assessment. */}
-      {showEvidence && primary !== claims ? (
-        <DailyReportAnalysis claims={claims.filter(item => !item.focus)} />
-      ) : null}
-      {showEvidence
-        ? saved.report.observations.map((item, index) => (
-            <AppText key={index}>{item.text}</AppText>
-          ))
-        : null}
-      {!focused || showEvidence || coverage.length ? (
-        <DailyReportCoverage
-          coverage={coverage}
-          sourceCounts={sourceCounts}
-          timeZone={timeZone}
-        />
-      ) : null}
+          {showEvidence && primary !== claims ? (
+            <DailyReportAnalysis claims={claims.filter(item => !item.focus)} />
+          ) : null}
+          {showEvidence
+            ? saved.report.observations.map((item, index) => (
+                <AppText key={index}>{item.text}</AppText>
+              ))
+            : null}
+          {!focused || showEvidence || coverage.length ? (
+            <DailyReportCoverage
+              coverage={coverage}
+              sourceCounts={sourceCounts}
+              timeZone={timeZone}
+            />
+          ) : null}
+        </>
+      )}
       {onOpenSource ? (
         <DailyReportSourceLinks
           identity={saved.context.identity}

@@ -1,3 +1,4 @@
+import { useStartupOverviewGroupReceipt } from '../appEntry/StartupOverviewViewReceipts';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import { AppProgress } from '../layout/AppProgress';
@@ -34,6 +35,16 @@ export function OverviewNextVisitCard({
     appointment && appointment.status !== 'cancelled' ? appointment : null;
   // The existing retained details remain visible during progress and failure.
   usePublishOverviewVisitSelection(nextAppointment);
+  useStartupOverviewGroupReceipt(
+    'nextVisit',
+    appointmentState === 'loading'
+      ? undefined
+      : appointmentState === 'failed'
+        ? 'unavailable'
+        : nextAppointment
+          ? 'ready'
+          : 'verified-empty',
+  );
   const questionsLabel = t('visitQuestions.manual.title');
   return (
     <View testID="overview-next-visit-panel">

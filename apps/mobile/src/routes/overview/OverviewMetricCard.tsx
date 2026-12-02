@@ -199,7 +199,11 @@ export function OverviewMetricChartPlaceholder({
         />
       </View>
       {initialPending ? (
-        <OverviewReadingSkeleton metric={metric} large />
+        <OverviewReadingSkeleton
+          metric={metric}
+          label={t('healthRecords.loading')}
+          large
+        />
       ) : (
         <Text style={styles.number}>{'\u00a0'}</Text>
       )}
