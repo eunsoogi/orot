@@ -4,6 +4,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
+  // Explicit Core run. Seed the generated red and blue photos on an owned, disposable Simulator.
+  'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoAppearsAboveComposerAndSurvivesTabAndForeground',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
   'OrotUITests/SelectedEncounterNativeUITests/testStockPanelDispatchesOnceAndRejectsStoppedOrRevokedPages',
   'OrotUITests/SelectedEncounterNativeUITests/testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval',

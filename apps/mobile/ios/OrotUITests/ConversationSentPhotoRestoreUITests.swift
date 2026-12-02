@@ -58,12 +58,18 @@ import XCTest
             XCTAssertTrue(thumbnail.exists)
         }
 
-        func launchStockPhotoApp(_ app: XCUIApplication) {
+        func launchStockPhotoApp(_ app: XCUIApplication, pendingSession: UUID? = nil) {
             app.launchArguments = [
                 "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
                 "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic", "-OROT_TEST_SENT_PHOTO", "synthetic",
                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
+            if let pendingSession {
+                app.launchArguments += [
+                    "-OROT_TEST_PENDING_PHOTO_SESSION", pendingSession.uuidString,
+                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL",
+                ]
+            }
             app.launch()
         }
 
@@ -88,7 +94,7 @@ import XCTest
             try openOverview(app)
         }
 
-        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color]) throws {
+        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color], beforeSend: () -> Void = {}) throws {
             let input = node(app, "rag-conversation-input")
             XCTAssertTrue(input.waitForAppearance() && input.isHittable, app.debugDescription)
             tapReadyPhotoButton(app.buttons["사진 첨부"], in: app)
@@ -109,6 +115,7 @@ import XCTest
             input.tap()
             input.typeText(caption)
             XCTAssertEqual(input.value as? String, caption)
+            beforeSend()
             tapReadyPhotoButton(app.buttons["rag-conversation-send"], in: app)
         }
 
@@ -180,6 +187,7 @@ import XCTest
     enum SentPhotoObservation {
         enum SyntheticPhotoColor: Int {
             case red = 0
+            case blue = 2
 
             @MainActor
             func matchesCenter(of image: XCUIElement) -> Bool {

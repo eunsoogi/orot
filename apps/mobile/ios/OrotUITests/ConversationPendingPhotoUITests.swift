@@ -1,0 +1,136 @@
+import CoreFoundation
+import XCTest
+
+#if targetEnvironment(simulator)
+    extension ConversationSentPhotoRestoreUITests {
+        /// Run on a disposable Core Simulator seeded with the generated red and blue assets.
+        /// Keep the same app process, route owner, and authenticated synthetic transport throughout.
+        func testPendingPhotoAppearsAboveComposerAndSurvivesTabAndForeground() throws {
+            let app = XCUIApplication()
+            let session = UUID()
+            launchStockPhotoApp(app, pendingSession: session)
+            defer { UITestConditions.terminateStandaloneApp(app) }
+            try approveSend(app)
+
+            let reading = app.scrollViews["navigation-route-scroll"]
+            let title = node(app, "overview-title")
+            XCTAssertTrue(reading.exists && reading.isHittable && title.exists)
+            let before = title.frame.minY - reading.frame.minY
+            reading.swipeUp()
+            try observePendingPhotoReceipt("held-1", session: session) {
+                try submitPhotoGroup(app, caption: "Synthetic pending red", inOrder: [.red]) {
+                    XCTAssertTrue(!title.exists || title.frame.minY - reading.frame.minY < before - 1,
+                                  "Send must start from a scrolled dashboard after picking and typing.")
+                }
+            }
+            assertPendingPhoto(app, caption: "Synthetic pending red", colors: [.red])
+            try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", colors: [.red])
+            pendingPhotoCommand("inspect", result: "held-1", session: session)
+            pendingPhotoCommand("release", result: "released-1", session: session)
+            waitForPendingPhotoToClear(app)
+            pendingPhotoCommand("inspect", result: "released-1", session: session)
+
+            let longCaption = "Synthetic pending pair." + String(repeating: " Keep the Sending receipt visible while this caption wraps.", count: 3)
+            try observePendingPhotoReceipt("held-2", session: session) {
+                try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue])
+            }
+            assertPendingPhoto(app, caption: longCaption, colors: [.red, .blue])
+            try verifyPendingPhotoReturns(app, caption: longCaption, colors: [.red, .blue])
+            pendingPhotoCommand("inspect", result: "held-2", session: session)
+
+            pendingPhotoCommand("protection-loss", result: "stopped-2", session: session)
+            pendingPhotoCommand("release", result: "discarded-2", session: session)
+            waitForPendingPhotoToClear(app)
+            pendingPhotoCommand("inspect", result: "stopped-2", session: session)
+            XCTAssertFalse(app.staticTexts["Synthetic photo receipt"].exists)
+        }
+
+        private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, colors: [Color]) throws {
+            try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+            XCTAssertFalse(app.buttons["conversation-sent-photo-open"].exists)
+            try openOverview(app)
+            assertPendingPhoto(app, caption: caption, colors: colors)
+
+            XCUIDevice.shared.press(.home)
+            let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [suspended]), .completed)
+            XCTAssertNotEqual(app.state, .notRunning, "This journey must keep the original process.")
+            app.activate()
+            assertPendingPhoto(app, caption: caption, colors: colors)
+        }
+
+        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color]) {
+            let overlay = node(app, "conversation-floating-composer-overlay")
+            let composer = node(app, "rag-conversation-composer")
+            let draft = node(app, "rag-conversation-input")
+            let body = node(app, "overview-pending-photo-body")
+            let previews = overlay.buttons.matching(identifier: "conversation-sent-photo-open")
+            let receipt = overlay.staticTexts.matching(identifier: "conversation-message-receipt")
+            let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let frames = SentPhotoObservation.exactVisibleMessageFrames(
+                    in: app, transcript: app.windows.firstMatch, bodyID: "conversation-user-message", text: caption,
+                )
+                let keyboard = app.keyboards.firstMatch
+                // The accepted caption belongs to the pending message while the editor is empty.
+                guard draft.exists, let draftValue = draft.value as? String,
+                      draftValue.isEmpty || draftValue == draft.placeholderValue,
+                      composer.exists, body.exists, frames.count == 1, body.frame.intersects(frames[0])
+                else { return false }
+                let bottom = min(composer.frame.minY, keyboard.exists ? keyboard.frame.minY : app.frame.maxY)
+                let thumbnails = previews.allElementsBoundByIndex.sorted { $0.frame.midX < $1.frame.midX }
+                // The caption can scroll within the bounded body. The photos and receipt must be on screen.
+                let geometryMatches = frames[0].minY < bottom &&
+                    thumbnails.count == colors.count && thumbnails.allSatisfy {
+                        $0.isHittable && app.frame.contains($0.frame) && $0.frame.maxY <= bottom
+                    } && receipt.count == 1 &&
+                    (receipt.firstMatch.label.contains("전송 중") || receipt.firstMatch.label.contains("Sending")) &&
+                    app.frame.contains(receipt.firstMatch.frame) && receipt.firstMatch.frame.maxY <= bottom
+                // A hittable placeholder cannot satisfy the synthetic red/blue image check.
+                return geometryMatches && colors.indices.allSatisfy {
+                    colors[$0].matchesCenter(of: thumbnails[$0])
+                }
+            }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed,
+                           "Expected an empty editor and an outgoing caption, Sending receipt, and painted photos above it.")
+        }
+
+        private func waitForPendingPhotoToClear(_ app: XCUIApplication) {
+            let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !app.buttons["conversation-sent-photo-open"].exists &&
+                    !self.node(app, "conversation-message-receipt").exists &&
+                    !self.node(app, "rag-conversation-cancel").exists
+            }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed)
+        }
+
+        private func pendingPhotoCommand(_ command: String, result: String, session: UUID) {
+            observePendingPhotoReceipt(result, session: session) {
+                let name = CFNotificationName("com.orot.tests.pending-sent-photo.\(session.uuidString).\(command)" as CFString)
+                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+            }
+        }
+
+        private func observePendingPhotoReceipt(_ result: String, session: UUID, action: () throws -> Void) rethrows {
+            let receipt = PendingPhotoReceipt()
+            let observed = XCTDarwinNotificationExpectation(notificationName: "com.orot.tests.pending-sent-photo.\(session.uuidString).\(result)")
+            observed.handler = { receipt.receive(); return true }
+            try action()
+            let arrived = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in receipt.received }, object: nil)
+            withExtendedLifetime(observed) {
+                XCTAssertEqual(UITestConditions.wait(for: [arrived]), .completed, "Fixture did not report \(result)")
+            }
+        }
+    }
+
+    private final class PendingPhotoReceipt: @unchecked Sendable {
+        private let lock = NSLock()
+        private var observed = false
+        var received: Bool {
+            lock.withLock { observed }
+        }
+
+        func receive() {
+            lock.withLock { observed = true }
+        }
+    }
+#endif
