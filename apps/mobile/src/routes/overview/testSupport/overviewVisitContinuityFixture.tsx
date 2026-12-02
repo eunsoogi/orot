@@ -30,6 +30,7 @@ afterEach(() => {
 });
 export async function fixture() {
   let unlocked = true;
+  let nativePhase: 'active' | 'background' = 'active';
   const confirmProtection = jest.fn(async () => unlocked);
   const observers = new Set<
     Parameters<
@@ -38,8 +39,7 @@ export async function fixture() {
   >();
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
-    currentPhase: () =>
-      AppState.currentState === 'active' ? 'active' : 'background',
+    currentPhase: () => nativePhase,
     protectedDataAvailable: confirmProtection,
     begin: async () => true,
     isActive: async () => true,
@@ -120,11 +120,14 @@ export async function fixture() {
     },
   } satisfies OverviewVisitQuestionsOwner;
   return {
-    phase() {
-      for (const observer of observers)
-        observer({
-          kind: AppState.currentState === 'active' ? 'foreground' : 'phase',
-        });
+    phase(
+      next: 'active' | 'background' = AppState.currentState === 'active'
+        ? 'active'
+        : 'background',
+    ) {
+      nativePhase = next;
+      for (const observer of [...observers])
+        observer({ kind: next === 'active' ? 'foreground' : 'phase' });
     },
     props,
     confirmProtection,

@@ -1,3 +1,4 @@
+import { makeOverviewStepReadPlan } from './overviewStepReadPlan';
 import { overviewMetricSourceNames } from './overviewMetricSourceNames';
 import { workoutDurationSqlAmount } from '../../healthkit/workoutDurationAggregation';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
@@ -23,27 +24,20 @@ import {
   selectOverviewQuantitySeries,
   type OverviewMetricProjection,
 } from './metricProjection';
-
 export { overviewMetricWindow } from './overviewMetricWindow';
-
-/** Local-only snapshot: aggregate and source metadata share one transaction and never initiate a sync. */
+/** Local-only snapshot: aggregate and source metadata share one transaction. */
 export async function loadOverviewMetrics(
   database: SqlDatabase,
   now = new Date(),
   signal?: AbortSignal,
   selection: readonly OverviewMetric[] = [],
-): Promise<{
-  metrics: Partial<Record<OverviewMetric, OverviewMetricProjection>>;
-  quantityTruncated: boolean;
-}> {
+) {
   if (signal?.aborted) throw new Error('Overview metric read was cancelled.');
-  // Preserve the established writer route, including its preparation.
   await database.execute('PRAGMA temp_store = MEMORY');
   return readOverviewMetricSnapshot(database, signal, tx =>
     projectOverviewMetricSnapshot(tx, now, selection),
   );
 }
-
 /** Use the same chart SQL on either owner; this projection never sets up a database. */
 export async function projectOverviewMetricSnapshot(
   tx: SqlExecutor,
@@ -57,6 +51,9 @@ export async function projectOverviewMetricSnapshot(
   const report =
     chartReport ??
     (await readOverviewChartHealthContext(tx, window, presentation));
+  const deferredSteps = presentation
+    ? makeOverviewStepReadPlan(report)
+    : undefined;
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -71,7 +68,6 @@ export async function projectOverviewMetricSnapshot(
     json_extract(r.payload_json, '$.provenance.source.sourceName') AS name,
     json_extract(r.payload_json, '$.provenance.source.sourceIdentifier') AS identifier`;
   const current = currentEvidenceCondition('health_observation');
-  // Only sleep needs source timestamp ranking; quantity labels use distinct metadata.
   const names = await tx.execute(
     `SELECT * FROM (
     WITH quantity_sources AS (
@@ -246,5 +242,9 @@ export async function projectOverviewMetricSnapshot(
           : projection;
     }
   }
-  return { metrics: results, quantityTruncated };
+  return {
+    metrics: results,
+    quantityTruncated,
+    ...(deferredSteps ? { deferredSteps } : {}),
+  };
 }
