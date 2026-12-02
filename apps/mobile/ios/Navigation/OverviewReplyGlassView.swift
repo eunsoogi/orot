@@ -58,7 +58,7 @@ final class OverviewReplyGlassView: UIVisualEffectView {
             let glass = UIGlassEffect(style: .regular)
             glass.isInteractive = false
             // The direct silhouette mask is the only rounding and includes the tail.
-            cornerConfiguration = .fixed(0)
+            cornerConfiguration = .uniformCorners(radius: .fixed(0))
             opaquePaint.isHidden = true
             effect = glass
         } else {
@@ -74,6 +74,7 @@ final class OverviewReplyGlassView: UIVisualEffectView {
         setNeedsLayout()
     }
 
+    @available(iOS, introduced: 8.0, deprecated: 17.0)
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         // The iOS 17 registration already owns these updates when available.
