@@ -44,6 +44,10 @@ function recordSource(source: string) {
   }
 }
 
+function measuredSource(sources: readonly string[]) {
+  return [...new Set(sources.map(recordSource))].sort().join(', ');
+}
+
 function localDay(instant: string) {
   const date = new Date(instant);
   return [
@@ -77,7 +81,15 @@ export function buildHealthRecordsMonthChart(
     if (category === 'sleep' ? !('minutes' in row) : !('mean' in row)) continue;
     const concept = 'concept' in row ? row.concept : 'sleep';
     const unit = 'unit' in row ? row.unit : 'min';
-    const id = encodeURIComponent(JSON.stringify([concept, unit, row.source]));
+    // Storage has already merged compatible daily cohorts. The identity
+    // stays stable when the device contributing to a later day changes.
+    const id = encodeURIComponent(
+      JSON.stringify(
+        category === 'steps' && unit !== 'count'
+          ? [concept, unit, row.source]
+          : [concept, unit],
+      ),
+    );
     const secondary =
       category === 'blood_pressure' && concept.endsWith('diastolic');
     const label =
@@ -103,7 +115,11 @@ export function buildHealthRecordsMonthChart(
           ? localDay(row.effectiveAt)
           : row.effectiveAt,
       value: 'minutes' in row ? row.minutes : total ? row.sum : row.mean,
-      source: recordSource(row.source),
+      source:
+        row.source === 'combined-step-packets'
+          ? t('overview.metricChartSource')
+          : measuredSource(row.contributingSources ?? [row.source]),
+      ...('partial' in row && row.partial ? { partial: true } : {}),
       ...('min' in row && !total
         ? {
             range: {
@@ -116,13 +132,18 @@ export function buildHealthRecordsMonthChart(
     });
     groups.set(id, item);
   }
+  const series = [...groups.values()];
+  const disambiguateHeartUnits =
+    metric === 'heartRate' && new Set(series.map(item => item.unit)).size > 1;
   const status = failed
     ? 'error'
     : !projection
       ? 'loading'
-      : groups.size
-        ? 'ready'
-        : 'empty';
+      : projection.kind === 'quantity' && projection.incomplete
+        ? 'partial'
+        : groups.size
+          ? 'ready'
+          : 'empty';
   return {
     kind,
     data: {
@@ -140,7 +161,12 @@ export function buildHealthRecordsMonthChart(
           : t(`chart.state.${status}`),
         status,
       },
-      series: [...groups.values()],
+      series: disambiguateHeartUnits
+        ? series.map(item => ({
+            ...item,
+            label: item.label + ' · ' + item.unit,
+          }))
+        : series,
     },
   };
 }

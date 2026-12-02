@@ -1,7 +1,6 @@
 import React
 import UIKit
 
-/// One native view owns the same React list hierarchy. It never adds a second scroll host.
 @objc(RecordsSnapshotSurface)
 class RecordsSnapshotSurface: RCTView {
     var isAppointmentPreparation: Bool {
@@ -23,38 +22,26 @@ class RecordsSnapshotSurface: RCTView {
         didSet { setNeedsLayout() }
     }
 
-    /// A retained protected view may not paint in any window after its first detach.
     @objc var retireOnWindowRebind = false
-
-    // Only the Overview saved preview retains the same data owner across tabs.
     @objc var parkOnSameWindowDetach = false
     private var parkedGeneration: Int?
-
     private var retiredWindowGeneration: Int?
     private weak var shield: RecordsSnapshotShield?
     private weak var attachedWindow: UIWindow?
     private var activeObserver: NSObjectProtocol?
     private var lastCoverage: String?
     private var boundGeneration: Int?
-
     override func didMoveToWindow() {
         super.didMoveToWindow()
         stopObserving()
-        if let parked = parkedGeneration {
+        if parkedGeneration != nil {
             guard let window else { return }
-            parkedGeneration = nil
-            if parkOnSameWindowDetach, attachedWindow === window,
-               let scene = window.windowScene,
-               let delegate = scene.delegate as? SceneDelegate,
-               delegate.window === window,
-               shield?.resumeParkedOwner(self, generation: parked) == true
-            {
-                isHidden = false
+            if let scene = window.windowScene {
                 observe(scene)
+            }
+            if reconcileParkedWindow() {
                 return
             }
-            // Even a return to the same window can fail its protection proof.
-            retireWindowBinding()
         } else if parkOnSameWindowDetach, window == nil,
                   let previous = attachedWindow,
                   let stamp = shield?.parkUncoveredOwner(self, in: previous)
@@ -74,7 +61,34 @@ class RecordsSnapshotSurface: RCTView {
         attachIfCurrent()
     }
 
+    private func reconcileParkedWindow() -> Bool {
+        guard let parked = parkedGeneration else { return false }
+        guard let window else { return true }
+        guard parkOnSameWindowDetach, attachedWindow === window,
+              let scene = window.windowScene,
+              let delegate = scene.delegate as? SceneDelegate,
+              delegate.window === window,
+              let shield
+        else {
+            retireWindowBinding()
+            return false
+        }
+        switch shield.resumeParkedOwner(self, generation: parked) {
+        case .waitingForActivation:
+            isHidden = true
+            return true
+        case .resumed:
+            parkedGeneration = nil
+            isHidden = false
+            return true
+        case .retired:
+            retireWindowBinding()
+            return false
+        }
+    }
+
     private func retireWindowBinding() {
+        parkedGeneration = nil
         shield?.ownerDetached(self)
         if let boundGeneration {
             if retireOnWindowRebind {
@@ -97,6 +111,7 @@ class RecordsSnapshotSurface: RCTView {
             queue: .main,
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                _ = self?.reconcileParkedWindow()
                 self?.attachIfCurrent()
                 self?.publishCoveredGeneration()
                 self?.setNeedsLayout()
@@ -106,6 +121,7 @@ class RecordsSnapshotSurface: RCTView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        _ = reconcileParkedWindow()
         shield?.keepLocalCoverInFront(of: self)
         attachIfCurrent()
         guard !isHidden, let value = presentationGeneration,
@@ -214,11 +230,9 @@ final class AppointmentPreparationSnapshotSurfaceManager: RCTViewManager {
     }
 }
 
-/// Preparation may be pushed above a retained Records route or another preparation.
 @MainActor
 final class AppointmentSnapshotShields {
     private let owners = NSMapTable<UIView, RecordsSnapshotShield>.weakToStrongObjects()
-
     func shield(for owner: UIView) -> RecordsSnapshotShield {
         if let existing = owners.object(forKey: owner) {
             return existing
@@ -229,10 +243,8 @@ final class AppointmentSnapshotShields {
     }
 
     func apply(_ action: (RecordsSnapshotShield) -> Void) {
-        for shield in owners.objectEnumerator()?.allObjects ?? [] {
-            if let shield = shield as? RecordsSnapshotShield {
-                action(shield)
-            }
+        for case let shield as RecordsSnapshotShield in owners.objectEnumerator()?.allObjects ?? [] {
+            action(shield)
         }
     }
 }

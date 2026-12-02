@@ -10,6 +10,9 @@ import { ownedFixtureCommand } from './ios-test-scoped-reset.mjs';
 export const reminderDiagnosticTest =
   'OrotUITests/AppointmentReminderJourneyUITests/testLocalReplacementCancellationAndActualRunningAndColdNotificationTaps';
 
+const coldRestoreUsabilityTest =
+  'OrotUITests/ConversationContinuousEntryUITests/testContinuousEntryRestoresChoiceBoundaryAfterRestart';
+
 const bundleIdentifier = 'com.orot.mobile';
 const fileName = 'appointment-reminder-diagnostic.jsonl';
 /** Opt-in diagnostic runs are restricted to the one parent-authorized native journey. */
@@ -72,6 +75,15 @@ export function environment(runID) {
 export function environmentForRunner(profile, identifiers, invocationId, input = process.env) {
   verifyDailyReminderRunnerEnvironment(profile, identifiers, input);
   verifyTriggerClassDiagnostic(profile, identifiers, input);
+  // The measurement returns before the regular follow-up assertions, so it owns a standalone run.
+  if (
+    input.TEST_RUNNER_OROT_TEST_COLD_RESTORE_USABILITY === 'YES' &&
+    (profile !== 'fixtures' ||
+      identifiers.length !== 1 ||
+      identifiers[0] !== coldRestoreUsabilityTest)
+  ) {
+    throw new Error('Cold restore usability requires its exact single fixtures selector');
+  }
   const flag = input.TEST_RUNNER_OROT_IOS_REMINDER_DIAGNOSTICS;
   const runID = input.TEST_RUNNER_OROT_IOS_REMINDER_DIAGNOSTIC_RUN_ID;
   if (

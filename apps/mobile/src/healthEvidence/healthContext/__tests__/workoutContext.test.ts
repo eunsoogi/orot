@@ -1,19 +1,21 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
 import { readHealthQuantityContext } from '../quantityQuery';
+import { readHealthContextReport } from '../healthContextReport';
+import { ensureHealthContextGeneration } from '../generation';
 import { healthContextDays } from '../window';
 import {
   mapCommonObservationSample,
   toCommonObservationRecord,
 } from '../../../healthkit/commonObservations/mapper';
 import { healthKitSample } from '../../../healthkit/commonObservations/testSupport';
-import { projectOverviewMetric } from '../../../routes/overview/metricProjection';
 import { evidenceQueryTerms } from '../../evidenceCandidateScope';
 
 it('reads workouts as activity using SQLite and propagates deletion to records and retrieval', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();
   try {
     await runMigrations(database);
+    await ensureHealthContextGeneration(database);
     const repository = createRecordRepository(database);
     const mapped = mapCommonObservationSample(
       'workouts',
@@ -30,36 +32,26 @@ it('reads workouts as activity using SQLite and propagates deletion to records a
       '2026-10-04T13:00:00Z',
     );
     await repository.put('health_observation', record);
-    const days = healthContextDays({
+    const window = {
       fromInclusive: '2026-10-04T00:00:00Z',
       toExclusive: '2026-10-05T00:00:00Z',
       timeZone: 'UTC',
-    });
+    };
+    const days = healthContextDays(window);
     const read = () =>
       readHealthQuantityContext(database, days, undefined, 'activity');
-    const quantities = (await read()).series;
-    const projected = projectOverviewMetric(
+    const readReport = () =>
+      readHealthContextReport(database, window, ['activity']);
+    const expected = [
       {
-        window: {
-          fromInclusive: '2026-10-04T00:00:00Z',
-          toExclusive: '2026-10-05T00:00:00Z',
-          timeZone: 'UTC',
-        },
-        days,
-        quantities,
-        sleep: [],
-        limitations: [],
+        concept: 'workout_duration',
+        source: expect.stringMatching(/^com\.example\.watch:/u),
+        unit: 'min',
+        days: [{ date: '2026-10-04', sum: 75, samples: 1 }],
       },
-      'workouts',
-      'Synthetic source',
-    );
-    expect(projected?.latest).toEqual({ date: '2026-10-04', value: 75 });
-    expect(projected?.unit).toBe('min');
-    expect((await read()).series[0]).toMatchObject({
-      concept: 'workout_duration',
-      unit: 'min',
-      days: [{ sum: 75, samples: 1 }],
-    });
+    ];
+    expect((await read()).series).toMatchObject(expected);
+    expect((await readReport()).quantities).toMatchObject(expected);
     expect(
       (
         await readHealthQuantityContext(
@@ -78,6 +70,7 @@ it('reads workouts as activity using SQLite and propagates deletion to records a
     expect(evidenceQueryTerms('최근 운동 기록')).toContain('workout_duration');
     await repository.delete('health_observation', record.id);
     expect((await read()).series).toEqual([]);
+    expect((await readReport()).quantities).toEqual([]);
   } finally {
     close();
   }

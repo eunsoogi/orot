@@ -12,7 +12,7 @@ import { localData } from '../featureServiceFixtures';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 
-test('ordinary Workouts Recent Changes follows the displayed sensor, complete weeks, and current protected contributors', async () => {
+test('ordinary Workouts Recent Changes follows the displayed source total, complete weeks, and current protected contributors', async () => {
   const oldExecution = NativeModules.ConversationExecutionModule;
   const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date(2035, 0, 21, 16);
@@ -59,7 +59,7 @@ test('ordinary Workouts Recent Changes follows the displayed sensor, complete we
         },
       });
     };
-    // A partial-day workout picks the tracker, but does not enter either average.
+    // A partial-day workout is displayed, but does not enter either average.
     await put('older-selected', 12, 12, 21.4);
     await put('recent-selected-a', 14, 12, 10.2);
     await put('recent-selected-b', 14, 13, 29.4);
@@ -139,8 +139,8 @@ test('ordinary Workouts Recent Changes follows the displayed sensor, complete we
 
     const { metrics } = await loadOverviewMetrics(database, now);
     expect(metrics.workouts?.comparison).toMatchObject({
-      previous: 21.4,
-      recent: 39.8,
+      previous: 121.4,
+      recent: 94.8,
       previousCoverage: 1,
       recentCoverage: 2,
     });
@@ -150,23 +150,23 @@ test('ordinary Workouts Recent Changes follows the displayed sensor, complete we
       'overview_workout_duration_comparison: ' +
         JSON.stringify({
           metric: 'workout_duration',
-          statistic: 'selected_sensor_recorded_day_mean',
+          statistic: 'all_workout_sources_recorded_day_mean',
           previous: {
             from: '2035-01-07',
             through: '2035-01-13',
             recordedDays: 1,
             totalDays: 7,
-            mean: 21,
+            mean: 121,
           },
           recent: {
             from: '2035-01-14',
             through: '2035-01-20',
             recordedDays: 2,
             totalDays: 7,
-            mean: 40,
+            mean: 95,
           },
-          direction: 'up',
-          magnitude: 18,
+          direction: 'down',
+          magnitude: 27,
           unit: 'min',
         }),
     );
@@ -195,13 +195,15 @@ test('ordinary Workouts Recent Changes follows the displayed sensor, complete we
       throw new Error('Expected exact contributors.');
     expect(captured.records.map(record => record.id).sort()).toEqual([
       'late-selected',
+      'older-alternate',
       'older-selected',
+      'recent-alternate',
       'recent-selected-a',
       'recent-selected-b',
     ]);
 
     // Even a same-rendered-value revision must retire this source permanently.
-    await put('recent-selected-b', 14, 13, 29.45);
+    await put('recent-alternate', 20, 23, 110.05, 'alternate-workout-sensor');
     await expect(guarded(result.items)).resolves.toBe(false);
     await expect(
       data.restoreOverviewStepChangeSource?.(

@@ -24,17 +24,12 @@ type SecureDatabase = typeof import('../../storage/secureDatabase');
 export function useOverviewMetrics() {
   const { focused, visible, tabRead, readOwner, claimStartup } = useTabRead();
   const activeRead = useRef<AbortController | undefined>(undefined);
+  const display = useOverviewDisplayState(activeRead, focused);
   const {
-    selection,
-    widgets,
-    save,
-    metrics,
-    quantityTruncated,
-    heart,
     setHeart,
     heartReceipt,
-    state,
     setState,
+    setChartCovered,
     selectionGeneration,
     hasSnapshot,
     publishChart,
@@ -44,7 +39,7 @@ export function useOverviewMetrics() {
     retireWorkout,
     publishWorkout,
     readOrdinary,
-  } = useOverviewDisplayState(activeRead);
+  } = display;
   const [attempt, setAttempt] = useState(0);
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const readRefs = useOverviewReadRefs(activeRead);
@@ -127,6 +122,7 @@ export function useOverviewMetrics() {
         },
         selectionCurrent,
         invalidate: invalidateSnapshot,
+        coverChart: setChartCovered,
         decline: retireWorkout,
       });
     interruptedWorkout.current = interruption;
@@ -229,6 +225,7 @@ export function useOverviewMetrics() {
     clearSnapshot,
     setHeart,
     setState,
+    setChartCovered,
     selectionGeneration,
     hasSnapshot,
     publishWorkout,
@@ -237,13 +234,15 @@ export function useOverviewMetrics() {
     invalidateSnapshot,
   ]);
   return {
-    selection,
-    ...(widgets ? { widgets } : {}),
-    metrics,
-    quantityTruncated,
-    state,
-    ...(heart ? { heart } : {}),
+    selection: display.selection,
+    ...(display.widgets ? { widgets: display.widgets } : {}),
+    metrics: display.metrics,
+    ...(display.chartCovered ? { chartCovered: true } : {}),
+    ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
+    quantityTruncated: display.quantityTruncated,
+    state: display.state,
+    ...(display.heart ? { heart: display.heart } : {}),
     retry,
-    save,
+    save: display.save,
   };
 }

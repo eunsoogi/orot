@@ -25,6 +25,7 @@ import {
   validateAuthorizationFeatures,
 } from './batchAuthorizationValidation';
 import {
+  NativeWorkoutAnchorRejectedError,
   requireSampleChangesResult,
   validateSampleChangesQuery,
 } from './sampleChangesValidation';
@@ -133,9 +134,24 @@ export function createHealthKitClient(
           readAuthorization: 'notObservable',
         };
       }
-      return requireSampleChangesResult(
-        await requireNativeModule().querySampleChanges(query),
-      );
+      let response: HealthKitSampleChangesResult;
+      try {
+        response = await requireNativeModule().querySampleChanges(query);
+      } catch (error) {
+        // Keep request and response validation errors out of workout recovery.
+        if (
+          query.feature === 'workouts' &&
+          query.cursor !== null &&
+          typeof error === 'object' &&
+          error !== null &&
+          'code' in error &&
+          error.code === 'INVALID_CURSOR'
+        ) {
+          throw new NativeWorkoutAnchorRejectedError();
+        }
+        throw error;
+      }
+      return requireSampleChangesResult(response);
     },
   };
 }

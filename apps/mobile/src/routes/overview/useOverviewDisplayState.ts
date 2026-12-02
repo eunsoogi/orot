@@ -1,6 +1,6 @@
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
@@ -10,6 +10,11 @@ import {
   type OverviewMetricChoice,
   type OverviewWidgetChoice,
 } from './metricSelection';
+import {
+  useDeferredOverviewSteps,
+  type OverviewStepRequest,
+} from './useDeferredOverviewSteps';
+import { prepareOverviewStepHandoff } from './overviewStepReadPlan';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
@@ -20,9 +25,10 @@ const retiredWorkout: OverviewHeartWorkoutSnapshot = {
   retire: () => undefined,
 };
 
-export function useOverviewDisplayState(activeRead: {
-  current: AbortController | undefined;
-}) {
+export function useOverviewDisplayState(
+  activeRead: { current: AbortController | undefined },
+  focused: boolean,
+) {
   const [selection, setSelection] = useState<readonly OverviewMetricChoice[]>(
     defaultOverviewMetrics,
   );
@@ -30,6 +36,9 @@ export function useOverviewDisplayState(activeRead: {
   const [metrics, setMetrics] = useState<
     Partial<Record<OverviewMetric, OverviewMetricProjection>>
   >({});
+  const [partialStep, setPartialStep] = useState(false);
+  const [chartCovered, setChartCovered] = useState(false);
+  const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
   const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
   const heartReceipt = useRef<OverviewHeartWorkoutSnapshot | undefined>(
@@ -40,6 +49,23 @@ export function useOverviewDisplayState(activeRead: {
   >('loading');
   const selectionGeneration = useRef(0);
   const hasSnapshot = useRef(false);
+  const mergedSteps = useDeferredOverviewSteps(
+    stepRequest,
+    selection.includes('steps'),
+    focused,
+    selectionGeneration,
+  );
+  const displayedMetrics = useMemo(() => {
+    if (mergedSteps?.status !== 'ready') return metrics;
+    if (mergedSteps.metric) return { ...metrics, steps: mergedSteps.metric };
+    const others = { ...metrics };
+    delete others.steps;
+    return others;
+  }, [mergedSteps?.status, mergedSteps?.metric, metrics]);
+  const stepsStatus =
+    partialStep && mergedSteps?.status !== 'ready'
+      ? ('partial-source' as const)
+      : mergedSteps?.status;
   const chartContinuity = useRef<{
     revision: number;
     prove: OverviewReadContinuity;
@@ -52,13 +78,31 @@ export function useOverviewDisplayState(activeRead: {
       prove?: OverviewReadContinuity,
     ) => {
       chartContinuity.current = prove ? { revision, prove } : undefined;
+      const { partial: source, read } = prepareOverviewStepHandoff(
+        snapshot.chart.deferredSteps,
+        snapshot.chart.metrics.steps,
+        prove,
+      );
       if (selectionGeneration.current === revision) {
         setSelection(snapshot.selection);
         setWidgets(snapshot.widgets);
+        setStepRequest(existing =>
+          !read
+            ? undefined
+            : existing?.plan === read.plan && existing.revision === revision
+              ? existing
+              : { ...read, revision },
+        );
       }
-      setMetrics(snapshot.chart.metrics);
+      setPartialStep(Boolean(source));
+      setMetrics(
+        source
+          ? { ...snapshot.chart.metrics, steps: source }
+          : snapshot.chart.metrics,
+      );
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
+      setChartCovered(false);
       setState('ready');
     },
     [],
@@ -90,7 +134,10 @@ export function useOverviewDisplayState(activeRead: {
       }
       setHeart(undefined);
       setMetrics({});
+      setStepRequest(undefined);
+      setPartialStep(false);
       setQuantityTruncated(false);
+      setChartCovered(false);
       setState('loading');
     },
     [activeRead],
@@ -124,7 +171,9 @@ export function useOverviewDisplayState(activeRead: {
           ?.protectedDataAvailable()
           .catch(() => false)) === true &&
         currentRead() &&
-        (await proof.prove().catch(() => false)) &&
+        (await (
+          proof.prove.afterForeground?.(currentRead, signal) ?? proof.prove()
+        ).catch(() => false)) &&
         currentRead() &&
         chartContinuity.current === proof &&
         selectionGeneration.current === revision
@@ -158,13 +207,18 @@ export function useOverviewDisplayState(activeRead: {
     const storage = require('../../storage/secureDatabase');
     await saveOverviewMetricSelection(await storage.openLocalStorage(), next);
     selectionGeneration.current += 1;
+    const revision = selectionGeneration.current;
+    setStepRequest(request => (request ? { ...request, revision } : request));
     setSelection(next);
   }, []);
   return {
     selection,
     widgets,
     save,
-    metrics,
+    metrics: displayedMetrics,
+    chartCovered,
+    setChartCovered,
+    stepsStatus,
     quantityTruncated,
     heart,
     setHeart,

@@ -99,7 +99,8 @@
                     reject("appearance_unavailable", "An opted-in foreground test window is required", nil)
                     return
                 }
-                resolve(TestAppearanceRefresh.shared.observe(window: window, session: session) { [weak self] observation in
+                let observeSystemChanges = UserDefaults.standard.bool(forKey: "OROT_TEST_OBSERVE_SYSTEM_APPEARANCE")
+                resolve(TestAppearanceRefresh.shared.observe(window: window, session: session, observeSystemChanges: observeSystemChanges) { [weak self] observation in
                     self?.sendEvent(withName: "appearanceRefreshed", body: observation)
                 })
             }

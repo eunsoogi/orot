@@ -30,7 +30,7 @@ const row = {
 test('sparse measured heart bands use the real month domain without fabricated points', () => {
   const projection: HealthObservationMonthChart = {
     kind: 'quantity',
-    rows: [row, { ...row, source: source('two'), min: 53 }],
+    rows: [{ ...row, contributingSources: [source('one'), source('two')] }],
   };
   const { kind, data } = buildHealthRecordsMonthChart(
     'heart_rate',
@@ -38,7 +38,7 @@ test('sparse measured heart bands use the real month domain without fabricated p
     projection,
   );
   expect(kind).toBe('range');
-  expect(data.series.map(s => s.points.length)).toEqual([1, 1]);
+  expect(data.series.map(s => s.points.length)).toEqual([1]);
   const plot = chartRangeGeometry(
     data.series,
     338,
@@ -51,8 +51,8 @@ test('sparse measured heart bands use the real month domain without fabricated p
     Date.parse(window.fromInclusive),
     Date.parse('2026-11-22T00:00:00Z'),
   ]);
-  expect(plot?.marks).toHaveLength(2);
-  expect(plot?.marks.map(p => p.sourceX)).toEqual(['2026-11-01', '2026-11-01']);
+  expect(plot?.marks).toHaveLength(1);
+  expect(plot?.marks.map(p => p.sourceX)).toEqual(['2026-11-01']);
   expect(data.series[0]?.points[0]?.range).toEqual({
     minimum: 55,
     maximum: 88,
@@ -89,7 +89,7 @@ test('loading, failure, and measured-empty remain distinct without synthetic poi
   ).toBe('empty');
 });
 
-test('monthly derived heart line keeps adjacent local days and a second sensor separate', () => {
+test('monthly derived heart line keeps adjacent local days in one compatible series', () => {
   const chart = buildHealthRecordsMonthChart('resting_heart_rate', window, {
     kind: 'quantity',
     rows: [
@@ -108,29 +108,19 @@ test('monthly derived heart line keeps adjacent local days and a second sensor s
         concept: 'resting_heart_rate',
         effectiveAt: '2026-10-25T00:00:00Z',
         min: 88.75,
-        max: 88.75,
-        mean: 88.75,
-        sampleCount: 1,
-        sum: 88.75,
-      },
-      {
-        ...row,
-        concept: 'resting_heart_rate',
-        effectiveAt: '2026-10-25T00:00:00Z',
-        source: source('other'),
-        min: 107,
         max: 107,
-        mean: 107,
-        sampleCount: 1,
-        sum: 107,
+        mean: 97.875,
+        sampleCount: 2,
+        sum: 195.75,
+        contributingSources: [source('one'), source('other')],
       },
     ],
   });
   expect(chart.kind).toBe('line');
   const { data } = chart;
   expect(data.presentation).toBe('whole-bpm-derived-records');
-  const [first, second] = data.series;
-  expect(first?.id).not.toBe(second?.id);
+  const [first] = data.series;
+  expect(data.series).toHaveLength(1);
   expect(first?.points.map(point => point.x)).toEqual([
     '2026-10-24',
     '2026-10-25',
@@ -144,8 +134,8 @@ test('monthly derived heart line keeps adjacent local days and a second sensor s
   expect(measured.value).toBe(62.25);
   expect(measured).not.toHaveProperty('period');
   expect(first?.points[1]).toMatchObject({
-    value: 88.75,
-    range: { minimum: 88.75, maximum: 88.75, samples: 1 },
+    value: 97.875,
+    range: { minimum: 88.75, maximum: 107, samples: 2 },
   });
   expect(formatChartPosition(measured.x, 'day')).toContain('2026-10-24');
   expect(
@@ -156,11 +146,6 @@ test('monthly derived heart line keeps adjacent local days and a second sensor s
       data.presentation,
     ),
   ).toContain('62');
-  expect(second?.points[0]?.range).toEqual({
-    minimum: 107,
-    maximum: 107,
-    samples: 1,
-  });
   expect(
     data.series.flatMap(item => item.points).every(p => p.value !== null),
   ).toBe(true);

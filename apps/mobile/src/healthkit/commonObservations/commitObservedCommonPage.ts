@@ -2,7 +2,10 @@ import type { RecordMap } from '@orot/storage';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { notifyOverviewHeartRateImportCommitted } from '../workoutImportEvents';
 import { preserveIngestedAt } from './syncIdentity';
-import type { CommonObservationRepository } from './syncOptions';
+import {
+  requireWorkoutAnchorRecovery,
+  type CommonObservationRepository,
+} from './syncOptions';
 import type { CommonObservationFeature } from './types';
 
 /** Publish only actual guarded native source changes after the anchored transaction.
@@ -19,12 +22,18 @@ export async function commitObservedCommonPage(input: {
   now: () => string;
   assertCurrent: () => void;
   current?: () => boolean;
+  recoveryRejection?: Error;
 }) {
   let upserted = 0;
   const deleted = await commitHealthKitChanges(
     input.repository,
-    async writer => {
+    async (writer, sql) => {
       input.assertCurrent();
+      // A settings write can take effect while the native read or this write was queued.
+      if (input.recoveryRejection) {
+        await requireWorkoutAnchorRecovery(sql, input.recoveryRejection);
+        input.assertCurrent();
+      }
       let count = 0;
       for (const candidate of input.candidates) {
         const existing = await writer.get('health_observation', candidate.id);
