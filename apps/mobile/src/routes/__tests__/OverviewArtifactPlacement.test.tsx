@@ -83,7 +83,16 @@ function artwork(onCreate: jest.Mock): Partial<OverviewRouteProps> {
 }
 
 function ordered(...ids: string[]) {
-  const children = ids.map(id => screen.getByTestId(id));
+  const children = ids.map(id => {
+    const child = screen.getByTestId(id);
+    if (id !== 'overview-recent-changes-section') return child;
+    // This section occupies its slot through exactly one protection surface.
+    const surface = child.parent;
+    if (!surface) throw Error('Recent Changes has no protection surface');
+    expect(surface.children).toHaveLength(1);
+    expect(surface.props.pointerEvents).toBe('auto');
+    return surface;
+  });
   const parent = children[0]!.parent;
   expect(parent).toBeTruthy();
   for (const item of children) expect(item.parent).toBe(parent);

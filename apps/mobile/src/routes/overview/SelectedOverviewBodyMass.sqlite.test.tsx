@@ -62,11 +62,11 @@ test('one original selected body mass observation reproduces the mounted headlin
     expect(original?.fact).toEqual({
       metric: 'body_mass',
       statistic: 'selected_sensor_latest_daily_measurement',
-      date: '2035-01-20',
+      date: '2035-01-21',
       unit: 'kg',
-      value: 70.3,
+      value: 999,
     });
-    expect(original?.sourceObservation.id).toBe('a-exact');
+    expect(original?.sourceObservation.id).toBe('newer-other');
     expect(JSON.stringify(original?.fact)).not.toContain('private-');
     const visible = (await readSelectedOverviewProjection(database, now)).chart
       .metrics.bodyMass;
@@ -76,7 +76,10 @@ test('one original selected body mass observation reproduces the mounted headlin
     expect(
       screen.getByTestId('overview-metric-summary-bodyMass').props
         .accessibilityLabel,
-    ).toContain('70.3 kg');
+    ).toContain('999 kg');
+    await repository.delete('health_observation', 'newer-other');
+    expect((await read())?.sourceObservation.id).toBe('a-exact');
+    expect((await read())?.fact.value).toBe(70.3);
     await repository.delete('health_observation', 'a-exact');
     expect((await read())?.sourceObservation.id).toBe('z-tied');
     expect((await read())?.selectionWitness).toBe(original?.selectionWitness);

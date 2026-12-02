@@ -5,6 +5,19 @@ import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration
 export const runEvidenceSourceDuoConversation: NonNullable<
   AiFeatureServiceDependencies['ragRunner']
 > = async (options, invocation) => {
+  // Give the scroll probe content below its older citation without fetching a second source.
+  if (options.question === 'Synthetic transcript scroll filler') {
+    const body = Array.from(
+      { length: 24 },
+      (_, index) =>
+        `Synthetic reading row ${index + 1}. This text exists only to provide a scrollable transcript.`,
+    );
+    return {
+      status: 'answer',
+      answer: [...body, 'Synthetic transcript end marker.'].join('\n\n'),
+      citations: [],
+    };
+  }
   const tool = options.workflow.tools.find(
     value => value.id === 'local-personal-records',
   );

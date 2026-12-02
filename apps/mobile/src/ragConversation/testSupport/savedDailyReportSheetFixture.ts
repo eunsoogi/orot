@@ -7,7 +7,10 @@ import { t } from '../../i18n';
 import type { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import type { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 
-type Fixture = Awaited<ReturnType<typeof setup>>;
+type Fixture = Pick<
+  Awaited<ReturnType<typeof setup>>,
+  'db' | 'inside' | 'save'
+> & { repository: Pick<import('@orot/storage').RecordRepository, 'put'> };
 
 /** Persist the same local report revision in the report store and the Conversation archive. */
 export async function saveReport(
