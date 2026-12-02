@@ -207,7 +207,6 @@ export function useConversationJumpToLatest(input: {
     followsBottom.current = nearLatest;
   };
   return {
-    // A new session never inherits the old session's more-latest control.
     away: visibility.sessionId === sessionId && visibility.away,
     refresh,
     onScroll,
@@ -215,6 +214,13 @@ export function useConversationJumpToLatest(input: {
       // A real drag owns scrolling immediately, even halfway through a jump.
       if (animatedTarget.current !== null) followsBottom.current = false;
       animatedTarget.current = null;
+    },
+    scrollToTop() {
+      animatedTarget.current = null;
+      settledReader.current = true;
+      followsBottom.current = false;
+      if (scrollGeometry.current) scrollGeometry.current.offset = 0;
+      refresh({ offset: 0 });
     },
     jump() {
       // Explicit activation gives following back to the reader, even during generation.

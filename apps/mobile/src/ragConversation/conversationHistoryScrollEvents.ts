@@ -36,7 +36,6 @@ export function conversationHistoryScrollEvents({
   window,
   userScrolling,
   expectedOffset,
-  followsBottom,
 }: {
   viewportHeight: { current: number };
   followLatest: (contentHeight?: number) => unknown;
@@ -46,7 +45,6 @@ export function conversationHistoryScrollEvents({
   window: ReturnType<typeof useConversationTranscriptWindow>;
   userScrolling: { current: boolean };
   expectedOffset: { current: number | null };
-  followsBottom: { current: boolean };
 }): Pick<
   ScrollViewProps,
   | 'onLayout'
@@ -111,9 +109,10 @@ export function conversationHistoryScrollEvents({
     onScrollToTop: () => {
       cancelInitialPlacement();
       reading.cancel();
-      jumpControl.cancelJump();
       expectedOffset.current = null;
-      followsBottom.current = false;
+      userScrolling.current = false;
+      // A status-bar tap settles a reader position just like the end of a drag.
+      jumpControl.scrollToTop();
       reading.save({ offset: 0, bottom: false });
     },
   };
