@@ -127,7 +127,7 @@ test.each(['confirmed', 'missing', 'lost-ack'] as const)(
           onBack={jest.fn()}
           onOpenSource={source}
           services={{} as AiFeatureServices}
-        />,
+        />
       );
       await view.rerender(history());
       expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
