@@ -194,7 +194,7 @@ export function withOverviewDailyReportView(input: {
         'current',
         [],
         request.executionLimits === 'unbounded',
-        saved.context.identity,
+        saved.context.identity.localDate,
       );
       const fits = (value: string) =>
         request.executionLimits === 'unbounded' ||

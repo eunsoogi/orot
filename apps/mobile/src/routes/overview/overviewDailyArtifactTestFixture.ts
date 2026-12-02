@@ -24,7 +24,7 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 
 export const identity = createDailyReportIdentity('2035-01-01', 'UTC');
 
-export async function dailyArtifactFixture(path = ':memory:') {
+export async function dailyArtifactFixture(path = ':memory:', day = identity) {
   const connection = openSqliteTestDatabase(path);
   const { database } = connection;
   await prepareReportDatabase(database);
@@ -33,10 +33,10 @@ export async function dailyArtifactFixture(path = ':memory:') {
   const generate = jest.spyOn(model, 'generate');
   const run = reportService(database, model);
   const requestOwner = createDailyReportRequests({
-    currentIdentity: () => identity,
+    currentIdentity: () => day,
     lookup: reportStorage.lookup,
     run: (_identity, mode, signal, observer) =>
-      run({ timeZone: 'UTC', scope: {}, mode, signal, observer }),
+      run({ timeZone: day.timeZone, scope: {}, mode, signal, observer }),
   });
   // Only the common request/storage subset is exercised; no real native provider.
   const feature = requestOwner as NonNullable<AiFeatureServices['dailyReport']>;
