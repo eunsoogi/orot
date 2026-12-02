@@ -19,6 +19,16 @@ int main() {
     assert(!pages.didRead(2, 0) && !pages.authorize(2, true));
     assert(pages.authorize(1, true) && !pages.authorize(1, true));
 
+    // A full page without a lookahead row is terminal. Neither replaying it
+    // nor requesting the next page may issue another permit, before or after consumption.
+    PagePermits fullTerminal;
+    assert(fullTerminal.didRead(0, pageWidth) && fullTerminal.done);
+    assert(!fullTerminal.didRead(0, pageWidth) && !fullTerminal.didRead(1, 1));
+    assert(!fullTerminal.authorize(0, false) && !fullTerminal.authorize(1, true));
+    assert(fullTerminal.authorize(0, true) && fullTerminal.authorize(0, false));
+    assert(!fullTerminal.didRead(1, 1) && !fullTerminal.authorize(0, true) &&
+           !fullTerminal.authorize(1, true));
+
     sqlite3 *database = nullptr;
     assert(sqlite3_open(":memory:", &database) == SQLITE_OK);
     const auto execute = [&](const char *sql) {

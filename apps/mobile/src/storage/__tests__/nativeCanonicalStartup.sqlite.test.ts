@@ -45,10 +45,16 @@ test.each([true, false])(
       () => closeOwnedPhysical.mock.calls.length === 1,
     );
     let observedReady: Promise<unknown> | undefined;
+    let readAtRefusal: Promise<unknown> | undefined;
     const publish = jest.fn(() => {
       observedReady = sql.database.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('source_records','visit_question_periods','symptom_summary_runs') ORDER BY name",
       );
+      // A ready schema cannot expose a read facade before owner publication.
+      if (!accepted)
+        readAtRefusal = expect(
+          storage.openLocalAgentMemoryDatabase(),
+        ).rejects.toThrow('The native canonical database was not published.');
       return accepted;
     });
     openNative.mockResolvedValue({
@@ -101,6 +107,8 @@ test.each([true, false])(
         await expect(first).rejects.toThrow(
           'The native canonical database was not published.',
         );
+        expect(readAtRefusal).toBeDefined();
+        await readAtRefusal;
         expect(closeOwnedPhysical).toHaveBeenCalledTimes(1);
         expect(releaseAfterClose).toHaveBeenCalledTimes(1);
       }

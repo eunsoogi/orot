@@ -5,7 +5,7 @@ static void verifyMarkerless(const std::filesystem::path &root) {
          {"eligible", "old-schema", "missing-settings", "wrong-key", "replace-key", "replace-file",
           "revoke", "revoke-after-offer", "in-flight", "closed-wal", "empty",
           "revoke-at-publication", "late-journal", "late-wal", "wrong-key-late-journal",
-          "wrong-key-late-wal", "wrong-key-closed-wal"}) {
+          "wrong-key-late-wal", "wrong-key-closed-wal", "invalid-existing-shm"}) {
         const auto folder = root / scenario;
         assert(std::filesystem::create_directory(folder));
         auto runtime = facebook::jsc::makeJSCRuntime();
@@ -45,6 +45,16 @@ static void verifyMarkerless(const std::filesystem::path &root) {
         const bool wrongKey = scenario.starts_with("wrong-key");
         const bool lateJournal = scenario.ends_with("late-journal");
         const bool lateWal = scenario.ends_with("late-wal");
+        const bool invalidExistingShm = scenario == "invalid-existing-shm";
+        const auto shm = path.string() + "-shm";
+        if (invalidExistingShm) {
+            // An already present, stray SHM must stop admission before the pager opens.
+            // The current key and complete schema are identical to the eligible control.
+            std::ofstream invalid(shm, std::ios::binary);
+            invalid.put(1);
+            assert(invalid.good());
+        }
+        const int expectedOpens = scenario == "revoke" || invalidExistingShm ? 0 : 1;
         fixtureKey = wrongKey ? 'b' : 'a';
         insertSidecarAtOpen = lateJournal ? "-journal" : lateWal ? "-wal" : nullptr;
         OrotSetCanonicalStartupProtected(true);
@@ -67,7 +77,7 @@ static void verifyMarkerless(const std::filesystem::path &root) {
         executor->drain(*runtime);
         assert(!holder->canonicalOwner());
         assert(markerUpdates == initialMarkerUpdates && !fixtureMarker);
-        assert(markerlessOpenCount == (scenario == "revoke" ? 0 : 1));
+        assert(markerlessOpenCount == expectedOpens);
         assert(std::filesystem::file_size(path) == originalSize);
         assert(std::filesystem::last_write_time(path) == originalTime);
         assert([originalBytes isEqualToData:[NSData dataWithContentsOfFile:@(path.c_str())]]);
@@ -75,16 +85,19 @@ static void verifyMarkerless(const std::filesystem::path &root) {
         assert(std::filesystem::exists(wal) == lateWal);
         if (lateWal)
             assert(std::filesystem::file_size(wal) == 1 && std::ifstream(wal).get() == 1);
-        assert(!std::filesystem::exists(path.string() + "-shm"));
+        assert(std::filesystem::exists(shm) == invalidExistingShm);
         const auto journal = path.string() + "-journal";
         assert(std::filesystem::exists(journal) == lateJournal);
         if (lateJournal)
             assert(std::filesystem::file_size(journal) == 1 && std::ifstream(journal).get() == 1);
-        if (wrongKey || lateJournal || lateWal || scenario == "revoke") {
+        if (wrongKey || lateJournal || lateWal || invalidExistingShm || scenario == "revoke") {
             assert(runtime->global().getProperty(*runtime, "startup").isNull());
-            assert(runtime->global().getProperty(*runtime, "error").isString());
+            // An initial pathname refusal hands back no facade before SQLite
+            // is opened. In-flight failures reject the native request instead.
+            const auto error = runtime->global().getProperty(*runtime, "error");
+            assert(invalidExistingShm ? error.isNull() : error.isString());
             executor->drain(*runtime);
-            assert(markerlessOpenCount == (scenario == "revoke" ? 0 : 1));
+            assert(markerlessOpenCount == expectedOpens);
             assert(!holder->canonicalOwner());
             assert([originalBytes isEqualToData:[NSData dataWithContentsOfFile:@(path.c_str())]]);
             if (lateJournal || lateWal) {
@@ -92,6 +105,8 @@ static void verifyMarkerless(const std::filesystem::path &root) {
                 assert(std::filesystem::file_size(sidecar) == 1 &&
                        std::ifstream(sidecar).get() == 1);
             }
+            if (invalidExistingShm)
+                assert(std::filesystem::file_size(shm) == 1 && std::ifstream(shm).get() == 1);
         } else {
             assert(runtime->global().getProperty(*runtime, "startup").isObject());
             if (scenario == "closed-wal" || scenario == "empty") {
@@ -143,5 +158,5 @@ static void verifyMarkerless(const std::filesystem::path &root) {
         fixtureMarker = @"ready";
         OrotSetCanonicalStartupProtected(false);
     }
-    std::cout << "PASS: 17 markerless startup admission scenarios" << std::endl;
+    std::cout << "PASS: 18 markerless startup admission scenarios" << std::endl;
 }

@@ -105,6 +105,34 @@ test('a held page cannot return after lock and unlock without a delivered event'
   expect(host.native.retire).toHaveBeenCalledTimes(1);
 });
 
+test('a delayed page cannot rebind its operation to a current replacement receipt', async () => {
+  const host = fixture();
+  const lease = (await host.open('first'))!;
+  const pending = deferred<{ receipt: AppleTranscriptReceipt; page: string }>();
+  host.native.readPage.mockReturnValueOnce(pending.promise);
+  const page = lease.readPage(0);
+  const original = host.receipt('first');
+  expect(host.native.readPage).toHaveBeenCalledWith(original, 0);
+
+  host.advanceProtection();
+  host.replaceOwner();
+  host.revise();
+  const replacement = host.receipt('first');
+  expect(host.native.isCurrent(replacement)).toBe(true);
+  // Even a current native reply for the same operation and recording cannot
+  // substitute a new owner, revision or protection generation for the lease.
+  pending.resolve({ receipt: replacement, page: 'replacement page' });
+
+  await expect(page).resolves.toBeUndefined();
+  expect(lease.receiptForModel()).toBeUndefined();
+  expect(lease.release(() => 'presented')).toBeUndefined();
+  expect(host.native.retire).toHaveBeenCalledWith('first');
+
+  const fresh = (await host.open('fresh'))!;
+  expect(fresh.receiptForModel()).toEqual(host.receipt('fresh'));
+  await expect(fresh.readPage(0)).resolves.toBe('synthetic page');
+});
+
 test.each(['replaceOwner', 'revise'] as const)(
   '%s between a page and presentation denies the synchronous release',
   async invalidate => {
