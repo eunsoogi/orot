@@ -1,3 +1,4 @@
+import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { healthKitAutoSyncRequestKey } from './automaticHealthMetadataKeys';
 import { trySaveHealthKitRefreshStatus } from '../storage/workoutStepAnchorContract';
 import type { RecordRepository } from '@orot/storage';
@@ -66,13 +67,18 @@ export async function saveHealthKitAutoSyncStatus(
   now: () => string,
 ): Promise<void> {
   if (await trySaveHealthKitRefreshStatus(repository, status, now)) return;
-  await repository.transaction(writer =>
-    writer.putSyncCheckpoint({
-      key: healthKitAutoSyncStatusCheckpointKey,
-      value: status,
-      updatedAt: now(),
-    }),
-  );
+  try {
+    await repository.transaction(writer =>
+      writer.putSyncCheckpoint({
+        key: healthKitAutoSyncStatusCheckpointKey,
+        value: status,
+        updatedAt: now(),
+      }),
+    );
+  } catch (error) {
+    reportHealthImportDiagnostic('status_write_repository');
+    throw error;
+  }
 }
 
 /** Rejects unknown stored values so a corrupted marker cannot look like success. */

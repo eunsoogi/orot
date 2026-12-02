@@ -7,7 +7,16 @@ export type HealthImportDiagnostic =
   | 'authorization_completed'
   | 'import_failed'
   | 'status_write_failed'
-  | 'sync_failed_after_selection';
+  | 'sync_failed_after_selection'
+  | `status_write_${HealthImportStatusWriteBoundary}`;
+
+export type HealthImportStatusWriteBoundary =
+  | 'owner'
+  | 'reader_drain'
+  | 'schema'
+  | 'statement'
+  | 'settlement'
+  | 'repository';
 
 const allowed: ReadonlySet<string> = new Set<HealthImportDiagnostic>([
   'fixture_ready',
@@ -18,6 +27,12 @@ const allowed: ReadonlySet<string> = new Set<HealthImportDiagnostic>([
   'import_failed',
   'status_write_failed',
   'sync_failed_after_selection',
+  'status_write_owner',
+  'status_write_reader_drain',
+  'status_write_schema',
+  'status_write_statement',
+  'status_write_settlement',
+  'status_write_repository',
 ]);
 
 let listener: ((event: HealthImportDiagnostic) => void) | undefined;

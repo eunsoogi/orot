@@ -1,3 +1,7 @@
+import {
+  reportHealthImportDiagnostic,
+  type HealthImportStatusWriteBoundary,
+} from '../healthkit/healthImportDiagnostic';
 import type { SqlDatabase } from '@orot/storage';
 import type { createDatabaseAdmission } from './databaseAdmission';
 import type { GuardedTransactionScope } from './guardedRecordTransaction';
@@ -49,8 +53,18 @@ export function createProtectedDatabaseMetadataWrite({
   const runMetadata = nativeSettlement ? admission.exclusive : admission.shared;
   return (write, current) =>
     runMetadata(async () => {
-      if (!current() || epoch.detached || epoch.unsettledFailure)
+      // Only the aggregate status has a fixture diagnostic. Never emit SQL or errors.
+      const reportStatusFailure = (
+        boundary: HealthImportStatusWriteBoundary,
+      ) => {
+        if (write.kind === 'auto-sync-status')
+          reportHealthImportDiagnostic(`status_write_${boundary}`);
+      };
+      if (!current() || epoch.detached || epoch.unsettledFailure) {
+        reportStatusFailure('owner');
         throw new Error('Step cursor owner unavailable.');
+      }
+      let failureBoundary: HealthImportStatusWriteBoundary = 'reader_drain';
       let advanced: boolean | undefined;
       let ownerLost = false;
       let dispatched = false;
@@ -72,7 +86,10 @@ export function createProtectedDatabaseMetadataWrite({
           try {
             // Writer admission bars new readers while exact handles close before BEGIN.
             const draining = drainPhysicalReaders(epoch);
-            if ((draining && !(await draining)) || !exact()) throw revoked;
+            if (draining && !(await draining)) throw revoked;
+            failureBoundary = 'owner';
+            if (!exact()) throw revoked;
+            failureBoundary = 'settlement';
             const work: Parameters<
               SqlDatabase['transaction']
             >[0] = async tx => {
@@ -84,7 +101,9 @@ export function createProtectedDatabaseMetadataWrite({
                 ownerLost = true;
                 return;
               }
+              failureBoundary = 'schema';
               const supported = await proveStepAnchorTable(tx);
+              failureBoundary = 'owner';
               if (!current() || epoch.detached || epoch.unsettledFailure) {
                 ownerLost = true;
                 return;
@@ -100,7 +119,9 @@ export function createProtectedDatabaseMetadataWrite({
                   );
                 if (!exact()) throw revoked;
                 dispatched = true;
+                failureBoundary = 'statement';
                 advanced = await writeExactWorkoutReadMetadata(tx, write);
+                failureBoundary = 'owner';
                 // A backgrounded observer must not commit its cursor after losing ownership.
                 if (!current()) throw revoked;
                 if (!exact())
@@ -108,9 +129,11 @@ export function createProtectedDatabaseMetadataWrite({
                 if (advanced) {
                   // The last ownership check and the commit are one synchronous
                   // boundary, even when transaction outcomes come from native.
+                  failureBoundary = 'settlement';
                   tx.commit();
                 }
               }
+              failureBoundary = 'settlement';
             };
             if (nativeSettlement) {
               const result = await nativeTransactionAttempt(
@@ -123,6 +146,7 @@ export function createProtectedDatabaseMetadataWrite({
                 credit = await seal(native, result.settlement, exact);
             } else await native.transaction(work);
           } catch (failure) {
+            reportStatusFailure(failureBoundary);
             // Without an exact successful native settlement no scoped witness survives.
             if (
               nativeSettlement
@@ -149,10 +173,14 @@ export function createProtectedDatabaseMetadataWrite({
         undefined,
         possibleAggregateReceipt,
       );
-      if (ownerLost || !current() || epoch.detached || epoch.unsettledFailure)
+      if (ownerLost || !current() || epoch.detached || epoch.unsettledFailure) {
+        reportStatusFailure('owner');
         throw new Error('Step cursor owner expired.');
-      if (scope.dirty && advanced === undefined)
+      }
+      if (scope.dirty && advanced === undefined) {
+        reportStatusFailure('owner');
         throw new Error('Step cursor transaction became mixed.');
+      }
       if (advanced === false) throw new Error('The step cursor changed.');
       return advanced === true;
     });
