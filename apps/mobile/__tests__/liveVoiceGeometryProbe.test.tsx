@@ -178,3 +178,61 @@ test('listening waits for the synthetic connection to open', async () => {
     await screen.findByText(t('ragConversation.voice.listeningAutomatically')),
   ).toBeVisible();
 });
+
+test('the expanded large-text fixture supplies a long, separately scrollable transcript', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await render(<LiveVoiceGeometryEntry longTranscript openGate={() => gate} />);
+  expect(
+    await screen.findByText(t('ragConversation.voice.authorizing')),
+  ).toBeVisible();
+  expect(screen.queryAllByTestId('voice-transcript-line')).toHaveLength(0);
+  await act(async () => {
+    release();
+    await gate;
+  });
+  expect(
+    await screen.findByText(t('ragConversation.voice.listeningAutomatically')),
+  ).toBeVisible();
+  expect(screen.getByTestId('voice-call-status')).toHaveTextContent(
+    t('ragConversation.voice.listeningAutomatically'),
+  );
+  expect(screen.getByTestId('voice-transcript-scroll')).toBeOnTheScreen();
+  expect(
+    screen.getAllByTestId('voice-transcript-line', {
+      includeHiddenElements: true,
+    }),
+  ).toHaveLength(12);
+  const lines = screen.getAllByTestId('voice-transcript-line', {
+    includeHiddenElements: true,
+  });
+  expect(lines[0]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(
+      'Synthetic transcript line 1 with readable content',
+    ),
+  );
+  expect(lines[11]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(
+      'Synthetic transcript line 12 with readable content',
+    ),
+  );
+  // Only the endpoints need to wrap. The intervening short row is the native height comparison.
+  const longSuffix =
+    'The complete passage should remain visible when this transcript row wraps onto several lines at accessibility text sizes.';
+  expect(lines[0]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(longSuffix),
+  );
+  expect(lines[11]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(longSuffix),
+  );
+  expect(lines[10]).toHaveProp(
+    'accessibilityLabel',
+    expect.not.stringContaining(longSuffix),
+  );
+});

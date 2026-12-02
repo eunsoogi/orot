@@ -85,7 +85,12 @@ export function registerCapabilityTestEntry(
       require('./conversationRetentionProbeEntry');
       break;
     case 'conversation-background-retention':
-      if (settings.OROT_TEST_BACKGROUND_ROUTING === '1')
+      // The shared scenario keeps both explicitly opted-in diagnostic entries.
+      if (settings.OROT_TEST_VISIT_RETRY_LIFECYCLE === 'YES')
+        require('./conversationVisitRetryLifecycleProbeEntry').registerVisitRetryLifecycleProbe(
+          settings.OROT_TEST_VISIT_RETRY_RELEASE === '1',
+        );
+      else if (settings.OROT_TEST_BACKGROUND_ROUTING === '1')
         require('./conversationBackgroundRoutingProbeEntry');
       else require('./conversationBackgroundRetentionProbeEntry');
       break;
@@ -123,7 +128,13 @@ export function registerCapabilityTestEntry(
     case 'settings-provider-layout':
       if (settings.OROT_SETTINGS_CONSENT === 'synthetic')
         require('./settingsConsentNativeProbeEntry');
-      else require('./settingsProviderLayoutProbeEntry');
+      else
+        require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe();
+      break;
+    case 'settings-voice-catalog':
+      require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
+        true,
+      );
       break;
     case 'visit-questions':
       require('./visitQuestionsProbeEntry');
