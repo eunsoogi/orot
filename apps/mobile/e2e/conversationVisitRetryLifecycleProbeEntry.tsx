@@ -15,6 +15,7 @@ import type { ConversationScreenProps } from '../src/ragConversation/Conversatio
 import { selectConversationChoice } from '../src/ragConversation/selectConversationChoice';
 import { setConversationEntryForSession } from '../src/ragConversation/useConversationEntryIntent';
 import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
+import { signalBackgroundFailure } from './conversationRetentionBackgroundProbe';
 import { conversationVisitPreparationVisualProps as visit } from './conversationVisitPreparationVisualFixture';
 
 const options = createConversationSessionOptions({
@@ -24,11 +25,42 @@ const options = createConversationSessionOptions({
 const native = options.execution;
 const entry = visit.entryContext!;
 const observed = { lease: '', ended: new Set<string>(), protectedLoss: false };
+let controlledRelease = false;
+let originalLease = '';
+let releaseRequested = false;
+let releasedLease = '';
+
+/** Retire the exact real lease through its normal release API. Foreground reconciliation owns the interruption. */
+async function releaseInBackground(id: string) {
+  if (
+    !native ||
+    (await native.protectedDataAvailable()) !== true ||
+    !(await native.isActive(id)) ||
+    native.currentPhase?.() !== 'background'
+  )
+    return;
+  native.end(id);
+  if (
+    !(await native.isActive(id)) &&
+    native.currentPhase?.() === 'background' &&
+    !observed.protectedLoss
+  ) {
+    releasedLease = id;
+    signalBackgroundFailure();
+  }
+}
 
 // Record the real bridge event for this lease and let the production owner
 // process it unchanged. The fixture never sends a phase or expiry event.
 const observedExecution = native && {
   ...native,
+  ...(native.beginPreparation && {
+    async beginPreparation(id: string) {
+      const granted = (await native.beginPreparation?.(id)) === true;
+      if (granted) observed.lease = id;
+      return granted;
+    },
+  }),
   async begin(id: string) {
     const granted = await native.begin(id);
     if (granted) observed.lease = id;
@@ -45,6 +77,16 @@ const observedExecution = native && {
       if (event.kind === 'protectedData' && !event.available)
         observed.protectedLoss = true;
       listener(event);
+      if (
+        controlledRelease &&
+        originalLease &&
+        !releaseRequested &&
+        event.kind === 'phase' &&
+        native.currentPhase?.() === 'background'
+      ) {
+        releaseRequested = true;
+        releaseInBackground(originalLease).catch(() => {});
+      }
     });
   },
 };
@@ -67,6 +109,7 @@ function VisitRetryConversation() {
       !native?.bridgeAvailable ||
       !observed.lease ||
       !id ||
+      observed.lease !== id ||
       !signal ||
       context !== entry
     )
@@ -74,6 +117,7 @@ function VisitRetryConversation() {
     probe.starts++;
     if (probe.starts === 1) {
       probe.original = id;
+      originalLease = id;
       setStatus('visit-held');
       // No continued work or checkpoint is requested for this synthetic wait.
       // The native short lease can end it while the app is really in background.
@@ -86,7 +130,9 @@ function VisitRetryConversation() {
     if (
       probe.starts !== 2 ||
       id === probe.original ||
-      observed.ended.size !== 1 ||
+      (controlledRelease
+        ? releasedLease !== probe.original || observed.ended.size !== 0
+        : !observed.ended.has(probe.original) || observed.ended.size !== 1) ||
       observed.protectedLoss
     )
       return { status: 'failure', kind: 'unavailable' };
@@ -118,6 +164,7 @@ function VisitRetryConversation() {
     const rows = await db.execute(
       `SELECT
           (SELECT status FROM conversation_requests WHERE id = ?) AS original_status,
+          original.interruption_reason AS original_reason,
           (SELECT status FROM conversation_requests WHERE id = ?) AS retry_status,
           (SELECT COUNT(*) FROM conversation_completions WHERE session_id = original.session_id) AS completions,
           (SELECT COUNT(*) FROM conversation_completions WHERE session_id = original.session_id AND request_id = ?) AS retry_completions
@@ -134,7 +181,7 @@ function VisitRetryConversation() {
       ).length;
     setStatus(
       row
-        ? `starts:${probe.starts} generic:${probe.generic} expiry:${observed.ended.size} protectedLoss:${Number(observed.protectedLoss)} original:${row.original_status} retry:${row.retry_status} completions:${row.completions} retryCompletions:${row.retry_completions} targetCards:${cards}`
+        ? `starts:${probe.starts} generic:${probe.generic} expiry:${observed.ended.size} released:${Number(releasedLease === probe.original)} protectedLoss:${Number(observed.protectedLoss)} original:${row.original_status} reason:${row.original_reason} retry:${row.retry_status} completions:${row.completions} retryCompletions:${row.retry_completions} targetCards:${cards}`
         : 'readback-unavailable',
     );
   }
@@ -188,7 +235,10 @@ function Probe() {
   );
 }
 
-AppRegistry.registerComponent(appName, () => Probe);
+export function registerVisitRetryLifecycleProbe(release: boolean) {
+  controlledRelease = release;
+  AppRegistry.registerComponent(appName, () => Probe);
+}
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

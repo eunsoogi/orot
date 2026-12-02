@@ -22,6 +22,7 @@ import { t } from '../../i18n';
 
 test.each([
   'still-selected',
+  'foreground-lease-revoked',
   'replaced',
   'storage-blocked',
   'session-replaced-after-storage-blocked',
@@ -42,6 +43,7 @@ test.each([
     const storage = createConversationArtifactStorage(connection.database);
     let receive!: (event: ConversationExecutionEvent) => void;
     let leaseId = '';
+    let revokedLease = '';
     let phase: 'active' | 'background' = 'active';
     const openStorage = jest.fn(async () => storage);
     const lateError = new Error('Synthetic retry storage unavailable');
@@ -98,7 +100,7 @@ test.each([
               return true;
             },
             end: jest.fn(),
-            isActive: async () => true,
+            isActive: async id => id !== revokedLease,
             protectedDataAvailable: async () => true,
             subscribe: listener => {
               receive = listener;
@@ -119,11 +121,16 @@ test.each([
       await act(async () => {
         phase = 'background';
         receive({ kind: 'phase' });
-        receive({ kind: 'expired', requestId: leaseId });
-        finish();
+        // A controlled release leaves foreground reconciliation to detect ownership loss.
+        if (owner === 'foreground-lease-revoked') revokedLease = leaseId;
+        else receive({ kind: 'expired', requestId: leaseId });
         phase = 'active';
         receive({ kind: 'foreground' });
       });
+      await waitFor(() =>
+        expect(prepare.mock.calls[0]?.[2]?.aborted).toBe(true),
+      );
+      await act(async () => finish());
       async function confirmRestart() {
         await fireEvent.press(await screen.findByText('다시 요청'));
         const buttons = alert.mock.calls.at(-1)?.[2];
