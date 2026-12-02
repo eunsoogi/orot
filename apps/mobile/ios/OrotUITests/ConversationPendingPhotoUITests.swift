@@ -10,11 +10,13 @@ import XCTest
             let session = UUID()
             launchStockPhotoApp(app, pendingSession: session)
             defer { UITestConditions.terminateStandaloneApp(app) }
-            try approveSend(app)
+            try approveSend(app, tapSetup: tapLargeTextSetupButton)
 
-            let reading = app.scrollViews["navigation-route-scroll"]
-            let title = node(app, "overview-title")
-            XCTAssertTrue(reading.exists && reading.isHittable && title.exists)
+            // React Native puts the route identifier on the AX wrapper around the native scroll view.
+            let reading = node(app, "navigation-route-scroll").scrollViews.firstMatch
+            let title = reading.staticTexts["overview-title"]
+            _ = try XCTUnwrap(reading.exists && reading.isHittable && title.exists ? reading : nil,
+                              "Expected Overview's hittable reading viewport and its title")
             let before = title.frame.minY - reading.frame.minY
             reading.swipeUp()
             try observePendingPhotoReceipt("held-1", session: session) {
@@ -43,6 +45,19 @@ import XCTest
             waitForPendingPhotoToClear(app)
             pendingPhotoCommand("inspect", result: "stopped-2", session: session)
             XCTAssertFalse(app.staticTexts["Synthetic photo receipt"].exists)
+        }
+
+        /// Large text places the setup actions several pages below the fold. Use the existing
+        /// longer in-viewport gesture and stop setup if the actual action cannot be reached.
+        private func tapLargeTextSetupButton(_ app: XCUIApplication, _ identifier: String, _ scrollID: String) throws {
+            let button = app.buttons[identifier]
+            let scroll = node(app, scrollID).scrollViews.firstMatch
+            _ = try XCTUnwrap(scroll.exists ? scroll : nil, "Expected the native scroll viewport for \(scrollID)")
+            _ = try XCTUnwrap(FormUITestConditions.reveal(button, in: app, scroll: scroll, maximumScrollFraction: 0.7),
+                              "Expected \(identifier) inside the visible setup viewport")
+            _ = try XCTUnwrap(button.exists && button.isHittable && button.isEnabled ? button : nil,
+                              "Expected a hittable, enabled \(identifier)")
+            button.tap()
         }
 
         private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, colors: [Color]) throws {

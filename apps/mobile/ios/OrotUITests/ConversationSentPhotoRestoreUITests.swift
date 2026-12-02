@@ -19,8 +19,7 @@ import XCTest
             let tray = node(app, "conversation-photo-tray")
             let stop = node(app, "rag-conversation-cancel")
             let failure = node(app, "rag-conversation-error")
-            // Keep the composer visible until it settles so switching routes cannot
-            // cancel an unacknowledged send. Idle state is only a navigation prerequisite.
+            // Wait for the send to settle before switching routes, which could cancel an unacknowledged send.
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 failure.exists || (!stop.exists && !tray.exists && draft.exists && draft.value as? String != self.firstCaption)
             }, object: nil)
@@ -73,9 +72,13 @@ import XCTest
             app.launch()
         }
 
-        func approveSend(_ app: XCUIApplication) throws {
+        func approveSend(_ app: XCUIApplication, tapSetup: (@MainActor (XCUIApplication, String, String) throws -> Void)? = nil) throws {
             try openModelSettings(app)
-            tap(app, "settings-provider-load-models")
+            if let tapSetup {
+                try tapSetup(app, "settings-provider-load-models", "settings-provider-screen")
+            } else {
+                tap(app, "settings-provider-load-models")
+            }
             let option = app.descendants(matching: .any).matching(NSPredicate(
                 format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
                 "provider-option-", "Synthetic Photo", "GPT-6.2 Sol",
@@ -84,7 +87,11 @@ import XCTest
             UITestConditions.scrollTo(option, in: node(app, "settings-provider-screen"))
             option.tap()
             tap(app, "provider-selection-confirm")
-            tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+            if let tapSetup {
+                try tapSetup(app, "inference-disclosure-allow", "inference-disclosure-content")
+            } else {
+                tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+            }
             // The provider route closes only after the approved model selection settles.
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !app.buttons["inference-disclosure-allow"].exists && !app.buttons["provider-selection-confirm"].exists
