@@ -8,6 +8,9 @@ RCT_EXTERN_METHOD(getPrivateCloudComputeAvailability : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(generate : (NSDictionary *)payload requestId : (NSString *)requestId resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(generateEncounterPage : (NSDictionary *)payload requestId : (NSString *)requestId
+                      receipt : (NSDictionary *)receipt page : (NSInteger)page resolver : (
+                          RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(startStream : (NSDictionary *)payload requestId : (NSString *)requestId)
 RCT_EXTERN_METHOD(cancel : (NSString *)requestId)
 @end

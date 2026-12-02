@@ -27,14 +27,14 @@ export async function admitRemoteLongEncounter(input: {
   const { choice, sourceId, lifetime, signal, resolve, consent } = input;
   const pcc = choice.providerId === APPLE_PCC_PROVIDER_ID;
   // Resolve at Start so the bridge may be installed after the service loads.
-  // The short-review limit is an application boundary for unavailable paths.
+  // An installed bridge can lack its canonical store or protection at this Start.
   const plan = !pcc && selectedChatGPTAccountId(choice);
   const bridge =
     plan && !input.nativePlan ? selectedPlanPageNativeOwner() : undefined;
   const nativePlan = plan
     ? (input.nativePlan ?? ((await bridge?.isReady()) ? bridge : undefined))
     : undefined;
-  if (!pcc && !nativePlan) return 'unsupported' as const;
+  if (!pcc && !nativePlan) return bridge ? null : ('unsupported' as const);
   const { isSettingsOnlyExecutionConsent } =
     require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
   if (!isSettingsOnlyExecutionConsent(consent)) return null;
