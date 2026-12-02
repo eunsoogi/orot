@@ -1,5 +1,5 @@
 import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
@@ -177,9 +177,10 @@ test.each(
         1,
       );
       await submit(ordinary);
-      expect(
-        await screen.findByText(ordinaryAnswer, { exact: false }),
-      ).toBeVisible();
+      // A matched response fragment mounts at zero opacity before its fade.
+      await waitFor(() => {
+        expect(screen.getByText(ordinaryAnswer, { exact: false })).toBeVisible();
+      });
       expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
       await submit(followup);
       expect(await screen.findByDisplayValue(followupQuestion)).toBeVisible();
