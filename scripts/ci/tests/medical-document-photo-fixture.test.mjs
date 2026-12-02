@@ -130,6 +130,9 @@ test('only an explicitly preseeded owned Core Gallery rotation can skip addmedia
   const verifyInvocation = (data, profile, selection, accepted, environment = {}) => {
     writeFileSync(receiptPath, JSON.stringify(data));
     const run = fixture(0, profile, 'all', selection, {
+      // The fake runner models a local operator unless this case enables a CI guard.
+      CI: 'false',
+      GITHUB_ACTIONS: 'false',
       OROT_IOS_GALLERY_PHOTO_RECEIPT: receiptPath,
       ...environment,
     });
