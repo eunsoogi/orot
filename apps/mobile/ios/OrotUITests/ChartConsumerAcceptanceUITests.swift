@@ -19,6 +19,8 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
+        // A fresh Simulator must save an appearance through the real UI before Overview can mount.
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         let compact = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.frame.width < 600 && app.frame.width < app.frame.height
@@ -75,6 +77,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         NavigationUITestConditions.route(app, markers: ["overview-title"])
         let failure = app.staticTexts["예약을 불러오지 못했어요. 다시 시도해 주세요."]
         XCTAssertTrue(failure.waitForAppearance(), app.debugDescription)
