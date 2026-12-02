@@ -47,7 +47,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
     private func verifyLongNextVisit(_ app: XCUIApplication, towardTop: Bool) throws -> CGFloat {
         let title = UITestConditions.element(app, "overview-next-appointment-clinic")
         _ = try XCTUnwrap(FormUITestConditions.reveal(title, in: app, scrollID: "navigation-route-scroll",
-                                                     towardTop: towardTop, requireHittable: false))
+                                                      towardTop: towardTop, requireHittable: false))
         XCTAssertEqual(title.label, "합성 대학병원 심장내과 장기 추적 진료와 검사 결과 상담을 위한 통합 외래 진료센터")
         let card = UITestConditions.element(app, "overview-next-appointment")
         XCTAssertTrue(card.exists)
@@ -56,7 +56,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         XCTAssertLessThanOrEqual(title.frame.maxX, card.frame.maxX + 1)
         let schedule = UITestConditions.element(app, "overview-next-visit-time")
         _ = try XCTUnwrap(FormUITestConditions.reveal(schedule, in: app, scrollID: "navigation-route-scroll",
-                                                     requireHittable: false))
+                                                      requireHittable: false))
         XCTAssertNotNil(schedule.label.range(of: #"\d{4}년 \d{1,2}월 \d{1,2}일.*10:15.*11:15"#, options: .regularExpression), schedule.label)
         let removedBanner = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^\d{4}년 .* · 현지 시간 .+$"#))
         XCTAssertEqual(removedBanner.count, 0)
