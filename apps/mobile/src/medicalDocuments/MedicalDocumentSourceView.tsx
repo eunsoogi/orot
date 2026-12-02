@@ -57,7 +57,13 @@ export function MedicalDocumentSourceLibrary({
   const lastGoodOffset = useRef(0);
   const restoringPosition = useRef(false);
   const viewportHeight = useRef(0);
-  const [viewport, setViewport] = useState({ height: 0, y: 0 });
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const windowSize = `${windowWidth}:${windowHeight}`;
+  const [viewport, setViewport] = useState({
+    height: 0,
+    y: 0,
+    windowSize: '',
+  });
   const { scrollContentInsets } = useNavigationOcclusion();
   const hasRows = !loading && documents.length > 0;
   // A wrapped accessibility heading scrolls with its rows so revealing a later
@@ -96,7 +102,9 @@ export function MedicalDocumentSourceLibrary({
           if (!Number.isFinite(height) || height <= 0) return;
           viewportHeight.current = height;
           setViewport(value =>
-            value.height === height ? value : { ...value, height },
+            value.height === height && value.windowSize === windowSize
+              ? value
+              : { ...value, height, windowSize },
           );
         }}
         onScroll={({ nativeEvent }) => {
@@ -142,9 +150,13 @@ export function MedicalDocumentSourceLibrary({
             documents={documents}
             disabled={openingSource || interactionDisabled}
             thumbnailScope={
-              restoringPosition.current ? undefined : thumbnailScope
+              // The grid can reflow before the scroll view measures its new height.
+              // Old bounds cannot admit thumbnails.
+              !restoringPosition.current && viewport.windowSize === windowSize
+                ? thumbnailScope
+                : undefined
             }
-            viewport={{ ...viewport, y: viewport.y - contentTop }}
+            viewport={{ height: viewport.height, y: viewport.y - contentTop }}
             onOpenDocument={onOpenDocument}
           />
         ) : null}

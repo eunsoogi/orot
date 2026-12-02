@@ -32,4 +32,5 @@ export const swiftSuiteExtensions = new Map([
   ['OrotUITests/AppointmentNextVisitUITests.swift', 'AppointmentsUITests'],
   ['OrotUITests/AppointmentIdentityDuoUITests.swift', 'AppointmentsUITests'],
   ['OrotUITests/AppointmentEdgeScrollUITests.swift', 'AppointmentsUITests'],
+  ['OrotUITests/SavedDocumentGalleryRotationUITests.swift', 'SavedDocumentNavigationUITests'],
 ]);
