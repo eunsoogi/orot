@@ -1,7 +1,7 @@
 import type { NavigationController } from '../navigation/navigationController';
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
@@ -9,6 +9,8 @@ import { NavigationPrimaryActionContext } from '../navigation/useNavigationPrima
 import { appRouteIsScrollable } from '../navigation/appContentLayoutPolicy';
 import type { AppRootTab } from '../navigation/rootTabs';
 import { isAppAiRoute } from './AppConversationScene';
+import { RetainedRootTabPresentation } from './RetainedRootTabPresentation';
+import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import type { AppNavigationRoute } from './appNavigationRoute';
 
 type RouteActions = NavigationRouteActions<AppNavigationRoute>;
@@ -46,12 +48,40 @@ export function conversationTabAuthority(
   };
 }
 
+/** Read the live app/route/tab intent; a covered host grants no action. */
+export function rootTabPresentationGuards(
+  controller: NavigationController<AppNavigationRoute>,
+  route: RouteActions['route'],
+  active: { readonly current: AppRootTab },
+  retainRecords: boolean,
+) {
+  function current(tab: 'settings' | 'records') {
+    return conversationTabAuthority(controller, route, () => {
+      const phase = AppState.currentState;
+      // A tap on the current root need not wait for the initial native phase.
+      // Protected reads and row opens retain their own positive authority.
+      return (
+        phase !== 'inactive' &&
+        phase !== 'background' &&
+        phase !== 'extension' &&
+        active.current === tab
+      );
+    }).isEntryCurrent;
+  }
+  return {
+    isRootSettingsCurrent: current('settings'),
+    isRootRecordsCurrent: retainRecords ? current('records') : undefined,
+  };
+}
+
 /** Root tabs own their internal scroll wrappers; changing tabs must not remount Chat's native ScrollView. */
 export function AppRetainedConversationTab({
   actions,
   activeTab,
   renderConversation,
   conversationOnOverview = false,
+  isRootSettingsCurrent,
+  isRootRecordsCurrent,
   children,
 }: {
   readonly actions: RouteActions;
@@ -61,12 +91,33 @@ export function AppRetainedConversationTab({
     overview?: ReactNode,
   ) => ReactNode;
   readonly conversationOnOverview?: boolean;
+  readonly isRootSettingsCurrent?: () => boolean;
+  /** Only supplied together with the Records retained-paint owner. */
+  readonly isRootRecordsCurrent?: () => boolean;
   readonly children: ReactNode;
 }) {
   const root = actions.route.name === 'root';
   const visible =
     root &&
     activeTab === (conversationOnOverview ? 'overview' : 'conversation');
+  const retainSettings =
+    Boolean(isRootSettingsCurrent) && !processDiagnosticWitnessEnabled();
+  const settingsVisible = root && activeTab === 'settings';
+  const [openedSettings, setOpenedSettings] = useState(settingsVisible);
+  const retainedSettings = useRef(children);
+  useLayoutEffect(() => {
+    if (!retainSettings || !settingsVisible) return;
+    retainedSettings.current = children;
+    setOpenedSettings(true);
+  }, [children, retainSettings, settingsVisible]);
+  const recordsVisible = root && activeTab === 'records';
+  const [openedRecords, setOpenedRecords] = useState(recordsVisible);
+  const retainedRecords = useRef(children);
+  useLayoutEffect(() => {
+    if (!isRootRecordsCurrent || !recordsVisible) return;
+    retainedRecords.current = children;
+    setOpenedRecords(true);
+  }, [children, isRootRecordsCurrent, recordsVisible]);
   const [opened, setOpened] = useState(visible);
   const retainedOverview = useRef(children);
   useLayoutEffect(() => {
@@ -90,12 +141,7 @@ export function AppRetainedConversationTab({
   return (
     <View style={styles.fill}>
       {(visible || opened) && (
-        <View
-          accessibilityElementsHidden={!visible}
-          importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-          pointerEvents={visible ? 'auto' : 'none'}
-          style={[styles.conversation, !visible && styles.hidden]}
-        >
+        <RetainedRootTabPresentation visible={visible}>
           <NavigationLeaveStateRegistrationProvider
             registerLeaveState={conversationActions.registerLeaveState}
           >
@@ -112,9 +158,49 @@ export function AppRetainedConversationTab({
               )}
             </NavigationPrimaryActionContext.Provider>
           </NavigationLeaveStateRegistrationProvider>
-        </View>
+        </RetainedRootTabPresentation>
+      )}
+      {retainSettings && (settingsVisible || openedSettings) && (
+        <RetainedRootTabPresentation
+          visible={settingsVisible}
+          isActionCurrent={isRootSettingsCurrent}
+        >
+          <NavigationLeaveStateRegistrationProvider
+            registerLeaveState={
+              settingsVisible ? actions.registerLeaveState : noLeaveState
+            }
+          >
+            <NavigationPrimaryActionContext.Provider
+              value={settingsVisible ? primary : null}
+            >
+              <NavigationRouteScrollView>
+                {settingsVisible ? children : retainedSettings.current}
+              </NavigationRouteScrollView>
+            </NavigationPrimaryActionContext.Provider>
+          </NavigationLeaveStateRegistrationProvider>
+        </RetainedRootTabPresentation>
+      )}
+      {isRootRecordsCurrent && (recordsVisible || openedRecords) && (
+        <RetainedRootTabPresentation
+          visible={recordsVisible}
+          isActionCurrent={isRootRecordsCurrent}
+        >
+          <NavigationLeaveStateRegistrationProvider
+            registerLeaveState={
+              recordsVisible ? actions.registerLeaveState : noLeaveState
+            }
+          >
+            <NavigationPrimaryActionContext.Provider
+              value={recordsVisible ? primary : null}
+            >
+              {recordsVisible ? children : retainedRecords.current}
+            </NavigationPrimaryActionContext.Provider>
+          </NavigationLeaveStateRegistrationProvider>
+        </RetainedRootTabPresentation>
       )}
       {!visible &&
+        !(retainSettings && settingsVisible) &&
+        !(isRootRecordsCurrent && recordsVisible) &&
         (activeTab !== 'records' &&
         appRouteIsScrollable(actions.route, activeTab) ? (
           <NavigationRouteScrollView key={activeTab}>
@@ -129,7 +215,4 @@ export function AppRetainedConversationTab({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // Keep the original viewport and native offset measured while another tab covers it.
-  conversation: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  hidden: { opacity: 0 },
 });

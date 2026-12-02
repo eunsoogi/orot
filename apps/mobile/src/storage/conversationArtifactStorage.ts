@@ -13,6 +13,7 @@ import { createConversationWarmLeaseReader } from './conversationWarmLease';
 import { createSavedGeneratedReportReferences } from './savedGeneratedReportReferences';
 import { registerConversationStrictReaders } from './conversationStrictReadOwner';
 import { createPlainConversationContextReader } from './plainConversationContext';
+import { createConversationStoredPhotoLinks } from './conversationStoredPhotoLinks';
 import { createDirectPhotoReplyWriter } from './conversationDirectPhotoReplies';
 import { conversationTimelinePages } from './conversationTimelinePages';
 import { continuousConversationStorage } from './continuousConversationStorage';
@@ -102,6 +103,7 @@ export function createConversationArtifactStorage(
     ),
     listTimeline,
     writeDirectPhotoReply: createDirectPhotoReplyWriter(database, ensure),
+    ...createConversationStoredPhotoLinks(database, ensure),
     ...createConversationProjectionReaders(database, ensure),
     readPlainContextPage: createPlainConversationContextReader(
       database,

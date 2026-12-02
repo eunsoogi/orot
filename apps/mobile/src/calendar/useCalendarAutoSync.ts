@@ -15,6 +15,7 @@ export interface CalendarAutoSyncActions extends CalendarAutoSyncState {
 /** Connects the shared EventKit sync owner to React without starting a second listener per screen. */
 export function useCalendarAutoSync(
   bridge: CalendarBridge,
+  enabled = true,
 ): CalendarAutoSyncActions {
   const controller = useMemo(
     () => new CalendarAutoSyncController(bridge),
@@ -27,9 +28,10 @@ export function useCalendarAutoSync(
   );
 
   useEffect(() => {
+    if (!enabled) return;
     controller.start();
     return controller.stop;
-  }, [controller]);
+  }, [controller, enabled]);
 
   return {
     ...snapshot,

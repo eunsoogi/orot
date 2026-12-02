@@ -216,9 +216,15 @@ export function createConversationRequestStorage(
       if (!recovery) {
         recovery = ensure()
           .then(async () => {
-            await database.execute(
-              "UPDATE conversation_requests SET status = 'interrupted', interruption_reason = 'process-interrupted' WHERE status = 'active'",
-            );
+            await database.transaction(async tx => {
+              const active = await tx.execute(
+                "SELECT 1 FROM conversation_requests WHERE status = 'active' LIMIT 1",
+              );
+              if (active.rows.length === 0) return;
+              await tx.execute(
+                "UPDATE conversation_requests SET status = 'interrupted', interruption_reason = 'process-interrupted' WHERE status = 'active'",
+              );
+            });
           })
           .catch(error => {
             recoveries.delete(database);

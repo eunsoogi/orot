@@ -1,0 +1,77 @@
+import { createContext, useContext } from 'react';
+import type { StartupOverviewReports } from './readStartupOverviewReports';
+import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
+
+/** This phase carries only renderable data from the exact staged owner. A
+ * normal route still owns interactive sources and the only conversation store. */
+export type StartupOverviewReportInput =
+  | { readonly state: 'loading' | 'unavailable' }
+  | { readonly state: 'checked'; readonly reports: StartupOverviewReports };
+export const StartupOverviewReportInputs = createContext<
+  StartupOverviewReportInput | undefined
+>(undefined);
+
+const ignore = () => {};
+export function useStartupOverviewReportViews() {
+  const input = useContext(StartupOverviewReportInputs);
+  if (!input) return {};
+  const trusted = input.state === 'checked' && input.reports.current();
+  const summary = trusted ? input.reports.summary : undefined;
+  const possibility = trusted ? input.reports.possibility : undefined;
+  const pending = input.state === 'loading';
+  return {
+    summary: (
+      <OverviewArtifactWidget
+        intent="health-summary"
+        displayOnly
+        onCreate={ignore}
+        state={
+          summary?.status === 'ready'
+            ? {
+                status: 'settled',
+                artifact: {
+                  summary: {
+                    result: summary.result,
+                    onOpenSource: ignore,
+                    onLinkError: ignore,
+                  },
+                },
+              }
+            : {
+                status: pending
+                  ? 'loading'
+                  : summary?.status === 'verified-empty'
+                    ? 'empty'
+                    : 'error',
+              }
+        }
+      />
+    ),
+    possibility: (
+      <OverviewPossibilityArtifact
+        displayOnly
+        verifiedEmpty={possibility?.status === 'verified-empty'}
+        artifact={
+          possibility?.status === 'ready' &&
+          possibility.result.possibilityOriginalCurrent?.() === true
+            ? {
+                state: 'ready',
+                detail: possibility.result,
+                create: ignore,
+                canCreate: false,
+              }
+            : {
+                state: pending
+                  ? 'loading'
+                  : possibility?.status === 'verified-empty'
+                    ? 'empty'
+                    : 'error',
+                create: ignore,
+                canCreate: false,
+              }
+        }
+      />
+    ),
+  };
+}
