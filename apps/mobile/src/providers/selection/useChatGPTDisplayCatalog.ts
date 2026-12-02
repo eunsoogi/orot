@@ -127,10 +127,7 @@ export function useChatGPTDisplayCatalog(accountID: string | undefined) {
     const start = () => {
       refresh().catch(() => undefined);
     };
-    const unsubscribe = chatGPTCredentialMutation.subscribe(() => {
-      scope.revision++;
-      start();
-    });
+    const unsubscribe = chatGPTCredentialMutation.subscribe(start);
     start();
     return () => {
       scope.mounted = false;
@@ -144,9 +141,13 @@ export function useChatGPTDisplayCatalog(accountID: string | undefined) {
     if (!accountID || accountID !== issuedClientID) return;
     const scope = owner.current;
     const revision = scope.revision;
-    const witness = await readChatGPTConsentCredential().catch(() => null);
-    // Even a legacy account without a durable epoch must retire a pending result on credential change.
+    // A stable legacy account can lack a durable epoch, but a pending mutation cannot publish a list.
+    const mutation = chatGPTCredentialMutation.capture();
+    const witness = mutation
+      ? await readChatGPTConsentCredential().catch(() => null)
+      : null;
     const current = () =>
+      mutation?.() === true &&
       scope.mounted &&
       scope.revision === revision &&
       scope.accountID === issuedClientID &&
