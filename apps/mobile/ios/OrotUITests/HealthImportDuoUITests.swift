@@ -45,7 +45,7 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
     func testHealthDataSettingsReflowKeepsSelectionAndPermissionDisclosure() throws {
         let app = XCUIApplication()
         let originalOrientation = XCUIDevice.shared.orientation
-        app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-OROT_TEST_UI_GEOMETRY", "YES"]
+        app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES"]
             + AppearanceUITestConditions.observationArguments
         var appearance: AppearanceUITestConditions.Snapshot?
         defer {
@@ -96,6 +96,8 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         XCTAssertEqual(feature.value as? String, selectedValue, app.debugDescription)
         XCTAssertTrue(permission.exists, app.debugDescription)
         UITestConditions.scrollTo(node(app, "health-data-save"), in: page)
+        try NavigationGeometryUITestConditions.verifyUpperRightBack(app, testCase: self)
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
     }
 
     @MainActor
