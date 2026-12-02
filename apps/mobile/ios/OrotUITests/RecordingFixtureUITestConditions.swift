@@ -152,19 +152,6 @@ enum RecordingFixtureUITestConditions {
         setReviewTools(app, open: false)
     }
 
-    /// UIKit activity geometry identifies the real share surface and a safe backdrop on both fixture routes.
-    static func dismissNativeTranscriptShare(_ app: XCUIApplication, open: () -> Void) throws {
-        let marker = UITestConditions.element(app, "navigation-test-observation")
-        let session = try ExportDismissalGeometry.session(snapshot: UITestConditions.text(marker), nowMs: Date().timeIntervalSince1970 * 1000)
-        open()
-        let point = try ExportDismissalGeometryRegression.observe(marker, diagnosticName: "transcript-share-backdrop") { snapshot, now in
-            try ExportDismissalGeometry.point(snapshot: snapshot, session: session, applicationFrame: app.frame, nowMs: now)
-        }
-        let touchStartedAtMs = Date().timeIntervalSince1970 * 1000
-        app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
-        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session, touchStartedAtMs: touchStartedAtMs, diagnosticName: "transcript-share-dismissal")
-    }
-
     /// Start only the stock analysis action, whether the route exposes it directly or in its shared menu.
     static func startSavedAnalysis(_ app: XCUIApplication) -> Bool {
         let direct = UITestConditions.element(app, "encounter-start")
