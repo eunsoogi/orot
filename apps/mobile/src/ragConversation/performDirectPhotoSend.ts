@@ -188,6 +188,10 @@ export async function performDirectPhotoSend(input: {
             publish?.({ retireRequestId: retain.id });
           } else lease.close();
         }
+        if (!admitted() || !retain.activate()) {
+          controller.abort();
+          return false;
+        }
         return admitted();
       },
     });

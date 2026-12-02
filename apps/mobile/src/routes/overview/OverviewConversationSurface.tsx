@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { t } from '../../i18n';
+import { hasOverviewDirectPhotoActivity } from '../../ragConversation/overviewLiveConversationTurn';
 import { AppText } from '../../layout/AppText';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { View, useWindowDimensions } from 'react-native';
@@ -101,6 +103,11 @@ export function OverviewConversationSurface({
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
+      profileStatus={
+        mayShowReply && hasOverviewDirectPhotoActivity(session)
+          ? t('assistantAppearance.waiting')
+          : undefined
+      }
       bottomViewportClearance={keyboardClearance}
       reply={
         floating ? (
