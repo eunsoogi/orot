@@ -119,7 +119,7 @@ extension EvidenceSourceDuoUITests {
     }
 
     private func sourceReturnVisible(_ element: XCUIElement, in scroll: XCUIElement) -> Bool {
-        guard element.exists && element.isHittable else { return false }
+        guard element.exists, element.isHittable else { return false }
         let frame = element.frame
         let viewport = scroll.frame
         return FormScrollGeometry.valid(frame) && FormScrollGeometry.valid(viewport) && viewport.intersects(frame)

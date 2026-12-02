@@ -64,3 +64,23 @@ test('source-return drag and status-bar diagnostics select their distinct native
   assert.throws(() => resolveIosTestProfileSelection('duo', [statusBar]), /dedicated/);
   assert.throws(() => resolveIosTestProfileSelection('core', [drag]), /requires Duo|require Duo/);
 });
+
+test('Recent Records outer drag selects only the explicit Duo journey', () => {
+  const recent =
+    'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack';
+  assert.ok(duoAcceptanceDiagnosticTests.includes(recent));
+  assert.ok(!iosTestInventory('duo').includes(recent));
+  assert.deepEqual(resolveIosTestProfileSelection('duo', [recent]), {
+    fixtureSelection: null,
+    hostPreparation: false,
+    isFixtureProfile: false,
+  });
+  assert.throws(
+    () => resolveIosTestProfileSelection('duo', [recent, iosTestInventory('duo')[0]]),
+    /explicit single journey/,
+  );
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [recent]),
+    /Duo or their existing fixture profile/,
+  );
+});
