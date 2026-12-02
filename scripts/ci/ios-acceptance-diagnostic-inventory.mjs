@@ -1,3 +1,6 @@
+export const compactLiveVoiceSpeechDiagnostic =
+  'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsCompactLiveStatusAndControlsInOrder';
+
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
   // This fresh-install probe reads protected Apple pages without configuring a model.
@@ -24,7 +27,7 @@ export const iosAcceptanceDiagnosticTests = [
   // Select a compact native viewport explicitly for the synthetic Live connection transition.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInCompactWindow',
   // Temporarily enable VoiceOver on the explicitly selected Core simulator.
-  'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsCompactLiveStatusAndControlsInOrder',
+  compactLiveVoiceSpeechDiagnostic,
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexOutputQueueHasFiniteBudget',
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexCallbackBudgetSurvivesGenerationReset',
   // Existing-authorized on-device recognition with checked-in PCM; never opens input hardware.
