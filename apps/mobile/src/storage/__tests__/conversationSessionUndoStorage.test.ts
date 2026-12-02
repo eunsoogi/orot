@@ -1,4 +1,4 @@
-import { retirePendingHistoryPhotoCopies } from '../../aiFeatures/integration/conversationSessionStorage';
+import { createConversationSessionStorage } from '../../aiFeatures/integration/conversationSessionStorage';
 import { protectConversationPhotosForUndo } from '../conversationPhotoUndoProtection';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
@@ -123,13 +123,18 @@ test('editing and reverting an input while hidden cannot restore its old derived
   }
 });
 
-test('cold History deletion reaps abandoned sessions, protects live Undo and shared copies, and retries native cleanup', async () => {
+test('cold History preserves valid access, exact Undo and shared copies without assuming native cleanup', async () => {
   const f = await healthContextFixture();
   const live = protectConversationPhotosForUndo('still-reversible', 1);
   try {
     const storage = createConversationArtifactStorage(f.database);
     const generation = await storage.currentGeneration();
-    for (const id of ['crash-hidden', 'still-reversible', 'neighbor'])
+    for (const id of [
+      'crash-hidden',
+      'still-reversible',
+      'neighbor',
+      'malformed-hidden',
+    ])
       await storage.createSession(id, generation);
     const owned = '1382cf16-7f62-4d2b-a854-f3f2bbfb4d06';
     const shared = '2dade5ea-9bdd-4f4d-998d-e38b297d71a6';
@@ -137,6 +142,7 @@ test('cold History deletion reaps abandoned sessions, protects live Undo and sha
       ['owned-turn', 'crash-hidden', owned],
       ['shared-turn', 'crash-hidden', shared],
       ['neighbor-turn', 'neighbor', shared],
+      ['malformed-turn', 'malformed-hidden', 'not-a-verified-opaque-file-id'],
     ];
     for (const [id, sessionId, sourceId] of seed) {
       // Model the durable output of accepted checkpoints, including a legacy shared link.
@@ -151,15 +157,22 @@ test('cold History deletion reaps abandoned sessions, protects live Undo and sha
     }
     await storage.hideSession('crash-hidden');
     await storage.hideSession('still-reversible');
-    // A new adapter reads the same encrypted store, with no live handle for crash-hidden.
+    await storage.hideSession('malformed-hidden');
+    // Open through the actual History startup boundary with a fresh archive owner.
     const reopened = createConversationArtifactStorage(f.database);
-    await reopened.finalizeHiddenSessions();
+    const fixture = localData([]);
+    fixture.data.openConversationArtifactStorage = async () => reopened;
+    const open = createConversationSessionStorage(async () => fixture.data);
+    expect(await open()).toBe(reopened);
     await expect(
       reopened.undoHiddenSession('crash-hidden', 1),
     ).rejects.toThrow();
     expect(await reopened.undoHiddenSession('still-reversible', 1)).toBe(2);
     expect(await reopened.activeSessionVersion('neighbor')).toBe(0);
-    expect(await reopened.retainedRequestSourceIds()).toEqual([shared]);
+    expect(await reopened.retainedRequestSourceIds()).toEqual([
+      shared,
+      'not-a-verified-opaque-file-id',
+    ]);
     expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([owned]);
     // A native queue slot alone cannot fence this independently committing writer.
     const forbidLateCatalogOwner = () =>
@@ -167,18 +180,9 @@ test('cold History deletion reaps abandoned sessions, protects live Undo and sha
     await expect(forbidLateCatalogOwner()).rejects.toThrow(
       'Conversation attachment was retired',
     );
-    const retire = jest
-      .fn<Promise<void>, [string]>()
-      .mockRejectedValueOnce(new Error('native protected files unavailable'))
-      .mockResolvedValueOnce(undefined);
-    await retirePendingHistoryPhotoCopies(reopened, retire);
+    // A cold reopen has no trustworthy native receipt, so the claim remains pending.
+    expect(await open()).toBe(reopened);
     expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([owned]);
-    await retirePendingHistoryPhotoCopies(reopened, retire);
-    expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([]);
-    expect(retire.mock.calls).toEqual([[owned], [owned]]);
-    await expect(forbidLateCatalogOwner()).rejects.toThrow(
-      'Conversation attachment was retired',
-    );
   } finally {
     live();
     f.close();

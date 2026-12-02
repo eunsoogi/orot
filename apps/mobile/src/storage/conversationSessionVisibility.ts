@@ -121,7 +121,7 @@ export function createConversationSessionVisibility(
             !Number.isSafeInteger(row.version) ||
             row.version < 1
           )
-            throw new Error('Invalid hidden conversation identity.');
+            continue; // Malformed identity stays hidden; it cannot deny valid History.
           if (!hasConversationPhotoUndo(row.id, row.version))
             await finalizeHiddenConversation(tx, row.id, row.version, true);
         }
@@ -145,15 +145,6 @@ export function createConversationSessionVisibility(
           throw new Error('Invalid photo cleanup identity.');
         return row.source_id;
       });
-    },
-    async acknowledgeHiddenSessionPhotoCleanup(id: string) {
-      if (!isConversationPhotoSourceId(id))
-        throw new Error('Invalid photo cleanup identity.');
-      await ensure();
-      await database.execute(
-        'UPDATE conversation_session_photo_cleanup SET pending = 0 WHERE source_id = ? AND pending = 1',
-        [id],
-      );
     },
   };
 }
@@ -185,11 +176,15 @@ async function finalizeHiddenConversation(
     [id],
   );
   if (skipLiveUndo && hasConversationPhotoUndo(id, version)) return [];
-  const ids = sources.rows.map(row => {
-    if (!isConversationPhotoSourceId(row.source_id))
+  const ids: string[] = [];
+  for (const row of sources.rows) {
+    if (!isConversationPhotoSourceId(row.source_id)) {
+      // On cold recovery quarantine this candidate, not every neighboring session.
+      if (skipLiveUndo) return [];
       throw new Error('Invalid photo source.');
-    return row.source_id;
-  });
+    }
+    ids.push(row.source_id);
+  }
   for (const sourceId of ids) {
     await tx.execute(
       'INSERT OR IGNORE INTO conversation_request_removed_sources (id) VALUES (?)',

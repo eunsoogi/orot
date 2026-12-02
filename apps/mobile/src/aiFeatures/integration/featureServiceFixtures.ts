@@ -156,6 +156,7 @@ export function localData(records: readonly PersistedMemoryRecord[]): {
     startRequest: async () => undefined,
     interruptRequest: async () => undefined,
     appendToolEvent: async () => undefined,
+    finalizeHiddenSessions: async () => undefined,
     recoverInterruptedToolEvents: async () => undefined,
     interruptRecoveredRequests: async () => undefined,
     listInterruptedRequests: async () => [],

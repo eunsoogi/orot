@@ -74,11 +74,8 @@ export function createConversationRetentionRemoval(
       if (protection?.version === handle.version)
         release(handle.id, protection);
       await Promise.allSettled([
-        ...sources.map(async source => {
-          if (!input.retirePhoto) return;
-          await input.retirePhoto(source);
-          await storage.acknowledgeHiddenSessionPhotoCleanup(source);
-        }),
+        // The legacy void discard is best-effort, never a durable removal receipt.
+        ...sources.map(source => input.retirePhoto?.(source)),
         input.reconcileStoredPhotos?.(),
       ]);
     },

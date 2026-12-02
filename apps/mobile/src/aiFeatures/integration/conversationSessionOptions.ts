@@ -22,10 +22,7 @@ export function createConversationSessionOptions(
 ): ConversationSessionOptions {
   const photo = conversationPhotoPreparationOption(input);
   const retirePhoto = photo.photoPreparation?.retirement.retire;
-  const openStorage = createConversationSessionStorage(
-    input.loadLocalData,
-    retirePhoto,
-  );
+  const openStorage = createConversationSessionStorage(input.loadLocalData);
   const storedPhotos = createConversationStoredPhotos(openStorage);
   return {
     ...photo,
