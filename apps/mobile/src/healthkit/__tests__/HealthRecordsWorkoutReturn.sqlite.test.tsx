@@ -74,7 +74,17 @@ test.each([
       await phase('inactive');
       expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy();
       if (mode === 'source revised')
-        await lane.repository.put('health_observation', lane.first);
+        await lane.repository.put('health_observation', {
+          ...lane.first,
+          provenance: {
+            ...lane.first.provenance,
+            source: {
+              ...lane.first.provenance.source,
+              system: 'healthkit',
+              sourceIdentifier: 'fixture.changed.record',
+            },
+          },
+        });
       if (mode === 'background' || mode === 'background locked') {
         await phase('background');
         expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy();
@@ -90,6 +100,14 @@ test.each([
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         mode === 'source revised' ? 2 : 1,
       );
+      if (mode === 'source revised')
+        expect(
+          lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
+        ).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ sourceBundle: 'fixture.changed.record' }),
+          ]),
+        );
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await act(() => lane.revoke());
       expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
