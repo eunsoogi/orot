@@ -87,6 +87,14 @@ export function OverviewConversationSurface({
   } | null>(null);
   // At accessibility sizes the dock and dashboard need separate hit-tested bands.
   const docked = fontScale >= 2;
+  const directPhotoActivity =
+    mayShowReply && hasOverviewDirectPhotoActivity(session);
+  // Keep spoken activity without wrapping a second visible status into the photo lane.
+  const showProfileStatusText = !(
+    docked &&
+    composerCompanion &&
+    directPhotoActivity
+  );
   const reply = overviewProfileReply(session, mayShowReply);
   const appearance = useAssistantAppearance();
   const bodyViewport =
@@ -117,10 +125,9 @@ export function OverviewConversationSurface({
       session={session}
       profileVisualLift={profileVisualLift}
       profileStatus={
-        mayShowReply && hasOverviewDirectPhotoActivity(session)
-          ? t('assistantAppearance.waiting')
-          : undefined
+        directPhotoActivity ? t('assistantAppearance.waiting') : undefined
       }
+      showProfileStatusText={showProfileStatusText}
       bottomViewportClearance={keyboardClearance}
       reply={
         floating ? (

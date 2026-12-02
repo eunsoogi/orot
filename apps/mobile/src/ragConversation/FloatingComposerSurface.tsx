@@ -13,6 +13,7 @@ import {
 import { ConversationJumpToLatest } from './ConversationJumpToLatest';
 import { StyleSheet, View } from 'react-native';
 import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
+import { useFloatingIdentityInset } from '../assistantAppearance/FloatingIdentityInset';
 
 const ComposerInset = createContext({ height: 0, passiveTop: 0 });
 export const useFloatingComposerInset = () => useContext(ComposerInset).height;
@@ -33,6 +34,7 @@ export function FloatingComposerSurface({
   docked?: boolean;
   onDockLayout?: (height: number) => void;
 }) {
+  const identityHeight = useFloatingIdentityInset();
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [frameTop, setFrameTop] = useState<number | null>(null);
@@ -59,11 +61,12 @@ export function FloatingComposerSurface({
     }),
     [reservedHeight, anchor],
   );
-  // The viewport and dock heights come from the same layout, including keyboard avoidance.
+  // The assistant profile paints above the reading surface. Keep the companion
+  // inside the measured gap so the profile cannot cover its caption or photos.
   const companionHeight =
     viewportHeight === null || height === null
       ? 0
-      : Math.max(0, viewportHeight - height);
+      : Math.max(0, viewportHeight - height - identityHeight);
   return (
     <View
       style={styles.surface}
