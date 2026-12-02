@@ -129,7 +129,8 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
     private func captureHealthLibraryDrag(_ app: XCUIApplication, page: XCUIElement, layout: String) throws {
         let capture = app.buttons["health-library-scroll-capture"]
         let result = app.staticTexts["health-library-scroll-capture-result"]
-        let scroll = page.scrollViews.firstMatch.exists ? page.scrollViews.firstMatch : page
+        let scroll = page.elementType == .scrollView ? page : page.scrollViews.firstMatch
+        guard scroll.exists else { throw unavailable("native library scroll view") }
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         let content = UITestConditions.element(app, "navigation-content-region").frame
         try NavigationUITestConditions.panelSnapshot(app, frames: ["page": scroll.frame, "content": content, "rail": back.toolbar.frame], testCase: self)
@@ -167,7 +168,8 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
     private func tapBackThroughLibraryMenu(_ app: XCUIApplication, page: XCUIElement) throws {
         let menu = UITestConditions.element(app, "health-record-category-filter")
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        let scroll = page.scrollViews.firstMatch.exists ? page.scrollViews.firstMatch : page
+        let scroll = page.elementType == .scrollView ? page : page.scrollViews.firstMatch
+        guard scroll.exists else { throw unavailable("native library scroll view") }
         let window = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: page, target: back.control))
         let origin = window.coordinate(withNormalizedOffset: .zero)
         let bounds = window.frame
