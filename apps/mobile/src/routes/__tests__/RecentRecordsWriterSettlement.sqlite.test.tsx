@@ -193,10 +193,14 @@ test.each([
         expect(screen.queryByText(file)).toBeNull();
         expect(screen.queryByTestId(retry)).toBeNull();
         if (journey === 'unsettled held writer') {
-          expect(
-            await screen.findByTestId(error, {}, { timeout: 4000 }),
-          ).toHaveTextContent(
-            /대화에서 저장한 자료를 불러오지 못했어요\.\s+최근 기록을 불러오지 못했어요\./u,
+          // Each failed reader can commit its notice independently to the same alert.
+          await waitFor(
+            () => {
+              expect(screen.getByTestId(error)).toHaveTextContent(
+                /대화에서 저장한 자료를 불러오지 못했어요\.\s+최근 기록을 불러오지 못했어요\./u,
+              );
+            },
+            { timeout: 4000 },
           );
           expect(screen.queryByText(file)).toBeNull();
           return;
