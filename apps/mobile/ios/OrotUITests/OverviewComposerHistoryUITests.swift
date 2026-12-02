@@ -139,11 +139,19 @@ import XCTest
                 }, object: nil)
                 XCTAssertEqual(UITestConditions.wait(for: [positioned]), .completed, "Restore measured reading position without another gesture")
                 XCTAssertTrue(latest.waitForExistence(timeout: 8) && latest.isHittable)
+                XCTAssertTrue(report.waitForExistence(timeout: 10))
+                let reportBottomBeforeJump = report.frame.maxY
                 latest.tap()
+                // The control hides as soon as the jump starts, even if native scrolling never moves.
                 let followed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                    MainActor.assumeIsolated { !latest.exists }
+                    MainActor.assumeIsolated {
+                        guard !latest.exists, report.exists else { return false }
+                        let bottom = report.frame.maxY
+                        let viewport = reopened.frame
+                        return bottom < reportBottomBeforeJump - 2 && bottom >= viewport.minY && bottom <= viewport.maxY
+                    }
                 }, object: nil)
-                XCTAssertEqual(UITestConditions.wait(for: [followed]), .completed)
+                XCTAssertEqual(UITestConditions.wait(for: [followed]), .completed, "Jump to Latest must scroll the report's end into view")
             }
         }
 
