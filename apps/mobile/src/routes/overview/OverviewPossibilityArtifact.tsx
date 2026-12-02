@@ -27,7 +27,7 @@ export function OverviewPossibilityArtifact({
   readonly artifact: (
     | { state: 'ready'; detail: GeneratedReportDetail }
     | { state: 'loading' | 'empty' | 'error' }
-  ) & { canCreate: boolean; create: () => void };
+  ) & { canCreate: boolean; create: () => void; readonly actionBusy?: boolean };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
   >['onOpenCitation'];
@@ -53,6 +53,7 @@ export function OverviewPossibilityArtifact({
           <GeneratedReportContent
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}
+            controlsDisabled={artifact.actionBusy}
           />
         </View>
       ) : (
@@ -72,6 +73,7 @@ export function OverviewPossibilityArtifact({
           testID="overview-create-possibility"
           onPress={artifact.create}
           disabled={!artifact.canCreate}
+          busy={artifact.state === 'loading' || artifact.actionBusy}
           variant="secondary"
         />
       )}

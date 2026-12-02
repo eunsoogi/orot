@@ -107,6 +107,7 @@ export async function readProtectedRecentMaterialPage(
     readonly isCurrent: () => boolean;
     readonly canRetry?: () => Promise<boolean>;
     readonly settledOwner?: () => boolean;
+    readonly paintOwner?: RecentMaterialReadyLease;
   },
 ) {
   const current = () =>
@@ -222,7 +223,11 @@ export async function readProtectedRecentMaterialPage(
                 'material',
                 rows,
                 more,
-                () => lease.isCurrent() && settledOwner(),
+                // The guarded request still must be current to fork the stamp.
+                // Only its paint lifetime can be independent of that request.
+                options.paintOwner?.database === lease.database
+                  ? options.paintOwner.isCurrent
+                  : () => lease.isCurrent() && settledOwner(),
               ),
           }),
         };

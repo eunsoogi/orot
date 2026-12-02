@@ -11,6 +11,7 @@ import {
   AppRetainedConversationTab,
   conversationTabAuthority,
   nonRootRouteOwnsScroll,
+  rootTabPresentationGuards,
 } from './src/routes/AppRetainedConversationTab';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -90,7 +91,6 @@ function App({
     selectActiveTab('records');
     appNavigation.push('recording');
   }
-
   const rootTabs = createNavigationRootTabs(activeTab, selectActiveTab);
   const shell = (
     <View style={styles.appShell}>
@@ -114,6 +114,13 @@ function App({
                 actions={actions}
                 activeTab={activeTab}
                 conversationOnOverview
+                {...rootTabPresentationGuards(
+                  appNavigation,
+                  actions.route,
+                  activeTabRef,
+                  !documentImportService &&
+                    loadRecordings === loadRecordingSummaries,
+                )}
                 renderConversation={(sceneActions, overviewBody) => (
                   <AppCanonicalConversationScene
                     dashboard={overviewBody}
@@ -220,7 +227,6 @@ function App({
     </overview.AppOverviewDataBoundary>
   );
 }
-
 const styles = StyleSheet.create({
   appShell: { flex: 1, backgroundColor: appColors.background },
 });

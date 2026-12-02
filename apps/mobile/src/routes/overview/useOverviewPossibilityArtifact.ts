@@ -1,4 +1,5 @@
-import { possibilityHandoffKey } from './startupCanonicalReportPresentation';
+import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
+import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
 import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
 import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
@@ -25,11 +26,6 @@ type Inputs = {
 type Display =
   | { readonly state: 'empty' | 'loading' | 'error' }
   | { readonly state: 'ready'; readonly detail: GeneratedReportDetail };
-function subscribePhase(change: () => void) {
-  const subscription = AppState.addEventListener('change', change);
-  return () => subscription.remove();
-}
-const phaseSnapshot = () => AppState.currentState;
 /** Never load saved output on render or turn a visible local record into dispatch permission. */
 export function useOverviewPossibilityArtifact({
   store,
@@ -40,7 +36,6 @@ export function useOverviewPossibilityArtifact({
   isCurrentDatabase,
   send,
 }: Inputs) {
-  const phase = useSyncExternalStore(subscribePhase, phaseSnapshot);
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const session = snapshot.sessions.find(row => row.id === snapshot.activeId);
   const lease = session && store.savedReportLease(session.id);
@@ -70,7 +65,7 @@ export function useOverviewPossibilityArtifact({
     latest?.committedOverviewPossibilityCreatedAt;
   const [display, setDisplay] = useState<Display>({ state: 'loading' });
   const settledLease = useRef<string | undefined>(undefined);
-  const displayKey = possibilityHandoffKey(session, lease);
+  const { phase, displayKey } = usePossibilityHandoff(session, lease);
   const admitted = active && phase === 'active' && !unavailable && isCurrent();
   const { denied, unlockVersion } = useColdPossibilityUnlock(
     admitted,
@@ -186,6 +181,8 @@ export function useOverviewPossibilityArtifact({
     sessionId,
     store,
   ]);
+
+  const generation = useOverviewWidgetActionProgress(session?.id);
   const canCreate = Boolean(
     admitted &&
     actionsCurrent?.() !== false &&
@@ -221,6 +218,7 @@ export function useOverviewPossibilityArtifact({
       send,
       undefined,
       current,
+      operation => generation.observe(session.id, operation),
     )?.possibilities?.();
   };
   const visible: Display = !admitted
@@ -239,6 +237,7 @@ export function useOverviewPossibilityArtifact({
       : display;
   return {
     ...visible,
+    actionBusy: admitted && generation.busy,
     settledForHandoff:
       admitted &&
       Boolean(lease) &&

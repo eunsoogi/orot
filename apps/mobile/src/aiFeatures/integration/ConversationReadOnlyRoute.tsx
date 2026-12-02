@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { QuestionCard } from '../../nextVisitQuestions/QuestionCard';
 import { VisitQuestionTemplate } from '../../nextVisitQuestions/VisitQuestionTemplate';
@@ -52,6 +52,35 @@ export function ConversationReadOnlyRoute({
   // attached transcript without resolving an account/catalog on navigation.
   const ownsCurrentSession = () =>
     isEntryCurrent?.() !== false && store.getSnapshot().activeId === session.id;
+  const lease = store.savedReportLease(session.id);
+  const id = lease?.id,
+    version = lease?.version;
+  const photoCurrent = useCallback(() => {
+    const currentLease = store.savedReportLease(session.id);
+    return Boolean(
+      navigationRouteKey &&
+      isEntryCurrent?.() === true &&
+      ownsConversationPresentation?.() === true &&
+      store.getSnapshot().activeId === session.id &&
+      currentLease?.id === id &&
+      currentLease?.version === version,
+    );
+  }, [
+    id,
+    isEntryCurrent,
+    navigationRouteKey,
+    ownsConversationPresentation,
+    session.id,
+    store,
+    version,
+  ]);
+  const photoOwner = useMemo(
+    () =>
+      id !== undefined && version !== undefined
+        ? { lease: { id, version }, current: photoCurrent }
+        : undefined,
+    [id, photoCurrent, version],
+  );
   const sources = {
     ...createConversationScreenSources(
       store,
@@ -90,6 +119,7 @@ export function ConversationReadOnlyRoute({
             routeKey={navigationRouteKey}
             photoPresentationAllowed={ownsConversationPresentation}
             photoOwnerKey={store.directPhotoDrafts}
+            storedPhotoOwner={photoOwner}
           >
             <ConversationHistory
               {...recovery}
@@ -111,6 +141,8 @@ export function ConversationReadOnlyRoute({
               previousDisplayOwner={{ store, route: isEntryCurrent }}
               sessionId={session.id}
               compact={composerLayout.compact}
+              // Saved layout changes do not express an intent to follow a live reply.
+              latestPlacement="initial-only"
               header={createConversationScreenHeader(
                 navigationRouteKey,
                 onBack,
@@ -167,7 +199,7 @@ export function ConversationReadOnlyRoute({
               footer={
                 canPaint &&
                 services.dailyReport &&
-                session.taskCards?.map(({ task, id }) => {
+                session.taskCards?.map(({ task, id: cardId }) => {
                   if (task.kind !== 'daily_report' || !task.report) return null;
                   const { report } = task;
                   if (
@@ -181,7 +213,7 @@ export function ConversationReadOnlyRoute({
                   )
                     return null;
                   return (
-                    <Fragment key={id}>
+                    <Fragment key={cardId}>
                       <ConversationSavedReportMessage
                         target={report}
                         services={services}

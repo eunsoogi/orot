@@ -7,8 +7,10 @@ import {
 } from './nativeTransactionSettlement';
 import {
   drainPhysicalReaders,
+  retireSettledRecentDisplay,
   type ProtectedReadEpoch,
 } from './protectedReadLease';
+import { observeRecentAggregateSyncCommit } from './recentAggregateSyncReceipt';
 import { markSettlementFailure } from './settlementFailureDiagnostics';
 import {
   proveStepAnchorTable,
@@ -33,7 +35,13 @@ export function createProtectedDatabaseMetadataWrite({
   epoch: ProtectedReadEpoch;
   openTransactions: Set<GuardedTransactionScope>;
   markDirty(scope: GuardedTransactionScope): void;
-  track<T>(call: () => T, trace: undefined, metadataOnly: true): T;
+  track<T>(
+    call: () => T,
+    trace: undefined,
+    metadataOnly: true,
+    owner: undefined,
+    possibleAggregateReceipt: boolean,
+  ): T;
 }): (
   write: WorkoutReadMetadataWrite,
   current: () => boolean,
@@ -50,6 +58,14 @@ export function createProtectedDatabaseMetadataWrite({
       const scope = { dirty: false };
       const exact = () =>
         current() && !scope.dirty && !epoch.detached && !epoch.unsettledFailure;
+      // Only the closed aggregate status statement under a positive driver receipt
+      // is eligible. Empty cursors and compatibility writers still retire paint.
+      const possibleAggregateReceipt =
+        Boolean(nativeSettlement) &&
+        write.kind === 'auto-sync-status' &&
+        Boolean(epoch.recentDisplayRetirements?.size);
+      let credit = false;
+      let seal: Awaited<ReturnType<typeof observeRecentAggregateSyncCommit>>;
       const revoked = new Error('HealthKit metadata owner expired.');
       await track(
         async () => {
@@ -74,6 +90,15 @@ export function createProtectedDatabaseMetadataWrite({
                 return;
               }
               if (supported && !scope.dirty) {
+                if (
+                  possibleAggregateReceipt &&
+                  write.kind === 'auto-sync-status'
+                )
+                  seal = await observeRecentAggregateSyncCommit(
+                    tx,
+                    write.status,
+                  );
+                if (!exact()) throw revoked;
                 dispatched = true;
                 advanced = await writeExactWorkoutReadMetadata(tx, write);
                 // A backgrounded observer must not commit its cursor after losing ownership.
@@ -94,6 +119,8 @@ export function createProtectedDatabaseMetadataWrite({
               );
               nativeTerminal = result.settlement !== 'unconfirmed';
               if (!result.completed) throw result.error;
+              if (advanced && seal)
+                credit = await seal(native, result.settlement, exact);
             } else await native.transaction(work);
           } catch (failure) {
             // Without an exact successful native settlement no scoped witness survives.
@@ -107,12 +134,20 @@ export function createProtectedDatabaseMetadataWrite({
             }
             throw failure;
           } finally {
+            if (possibleAggregateReceipt) {
+              if (credit)
+                epoch.recentDisplayAggregateCredits =
+                  (epoch.recentDisplayAggregateCredits ?? 0) + 1;
+              else retireSettledRecentDisplay(epoch);
+            }
             openTransactions.delete(scope);
             if (scope.dirty) epoch.dirtyTransactions--;
           }
         },
         undefined,
         true,
+        undefined,
+        possibleAggregateReceipt,
       );
       if (ownerLost || !current() || epoch.detached || epoch.unsettledFailure)
         throw new Error('Step cursor owner expired.');

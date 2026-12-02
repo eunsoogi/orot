@@ -14,11 +14,13 @@ export function PublicWebSourceLinks({
   linkStyle,
   textStyle,
   onLinkError,
+  disabled = false,
 }: {
   readonly reference: EvidenceReference;
   readonly linkStyle?: StyleProp<ViewStyle>;
   readonly textStyle?: StyleProp<TextStyle>;
   readonly onLinkError: () => void;
+  readonly disabled?: boolean;
 }) {
   const sources = publicWebSources(reference);
   if (!sources)
@@ -27,7 +29,11 @@ export function PublicWebSourceLinks({
         accessibilityRole="button"
         accessibilityLabel={t('publicWeb.unavailable')}
         style={linkStyle}
-        onPress={onLinkError}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
+        onPress={() => {
+          if (!disabled) onLinkError();
+        }}
       >
         <AppText style={textStyle}>{t('publicWeb.check')}</AppText>
       </Pressable>
@@ -41,7 +47,11 @@ export function PublicWebSourceLinks({
           accessibilityLabel={t('publicWeb.open', { title: source.title })}
           accessibilityHint={t('publicWeb.generatedHint')}
           style={linkStyle}
-          onPress={() => Linking.openURL(source.url).catch(onLinkError)}
+          disabled={disabled}
+          accessibilityState={{ disabled }}
+          onPress={() => {
+            if (!disabled) Linking.openURL(source.url).catch(onLinkError);
+          }}
         >
           <AppSymbol name="globe" size={18} color={appColors.primaryText} />
           <AppText numberOfLines={1} style={textStyle}>

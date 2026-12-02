@@ -12,7 +12,6 @@ import { formatRecordingDuration } from './recordingTypes';
 import { recordingControlStyles } from './RecordingControls.styles';
 import RecordingControlsProbe from './RecordingControlsProbe';
 import { useRecordingNavigationLeaveState } from './useRecordingNavigationLeaveState';
-import RecordingSessionPanel from './RecordingSessionPanel';
 import RecordingGuidancePanel from './RecordingGuidancePanel';
 import RecordingScreenHeader from './RecordingScreenHeader';
 import RecordingTranscriptionFeedback from './RecordingTranscriptionFeedback';
@@ -133,52 +132,53 @@ export default function RecordingControls({
       ) : null}
     </>
   ) : null;
+  const header = (
+    <View style={recordingControlStyles.header}>
+      {showLocalBack ? (
+        <View style={recordingControlStyles.back}>
+          <Button
+            accessibilityLabel={navigationText.back.accessibilityLabel}
+            onPress={onBack}
+            testID="recording-back"
+            title={navigationText.back.label}
+          />
+        </View>
+      ) : null}
+      <View style={recordingControlStyles.headerTitle}>
+        <RecordingScreenHeader
+          controlsBusy={controlsBusy}
+          onOpenSavedRecordings={onOpenSavedRecordings}
+          sourceRetryPending={sourceRetryPending}
+          stateReady={stateReady}
+          status={status}
+        />
+      </View>
+    </View>
+  );
   return (
     // Capture owns the usable route frame; start and stop never depend on page scrolling.
     <View
       style={[recordingControlStyles.container, navigationInset]}
       testID="recording-controls-fullscreen"
     >
-      <View style={recordingControlStyles.header}>
-        {showLocalBack ? (
-          <View style={recordingControlStyles.back}>
-            <Button
-              accessibilityLabel={navigationText.back.accessibilityLabel}
-              onPress={onBack}
-              testID="recording-back"
-              title={navigationText.back.label}
-            />
-          </View>
-        ) : null}
-        <View style={recordingControlStyles.headerTitle}>
-          <RecordingScreenHeader
-            controlsBusy={controlsBusy}
-            onOpenSavedRecordings={onOpenSavedRecordings}
-            sourceRetryPending={sourceRetryPending}
-            stateReady={stateReady}
-            status={status}
-          />
-        </View>
-      </View>
-      {/* Keep capture and consent together in the page without restarting their state. */}
-      {!reviewingTake && (
+      {reviewingTake ? (
+        header
+      ) : (
         <RecordingCaptureLayout
-          primary={
-            <RecordingSessionPanel
-              status={status}
-              durationMs={durationMs}
-              amplitude={amplitude}
-              controlsBusy={
-                controlsBusy || automaticTranscription?.status === 'running'
-              }
-              sourceRetryPending={sourceRetryPending}
-              consentAcknowledged={consentAcknowledged}
-              onStart={onStart}
-              onPause={onPause}
-              onResume={onResume}
-              onStop={onStop}
-            />
-          }
+          header={header}
+          session={{
+            status,
+            durationMs,
+            amplitude,
+            controlsBusy:
+              controlsBusy || automaticTranscription?.status === 'running',
+            sourceRetryPending,
+            consentAcknowledged,
+            onStart,
+            onPause,
+            onResume,
+            onStop,
+          }}
           secondary={
             <RecordingGuidancePanel
               status={status}
@@ -208,7 +208,7 @@ export default function RecordingControls({
           review
         ))}
       {showRecordingLibrary && !onOpenSavedRecordings ? (
-        // Standalone review retains its own keyboard dismissal; the capture page itself never scrolls.
+        // Standalone review retains its own keyboard dismissal; capture actions stay fixed.
         <ScrollView
           style={recordingControlStyles.review}
           keyboardDismissMode="on-drag"

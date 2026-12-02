@@ -1,4 +1,10 @@
-import { createElement, useEffect, type ReactElement } from 'react';
+import {
+  createElement,
+  useEffect,
+  useSyncExternalStore,
+  type ReactElement,
+} from 'react';
+import { AppState } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { SummaryState } from './OverviewHealthSummaryResult';
@@ -38,18 +44,37 @@ export function possibilityHandoffKey(
   ]);
 }
 
+function subscribePossibilityPhase(change: () => void) {
+  const subscription = AppState.addEventListener('change', change);
+  return () => subscription.remove();
+}
+const possibilityPhaseSnapshot = () => AppState.currentState;
+
+/** Keep the active phase and the exact live owner together for startup adoption. */
+export function usePossibilityHandoff(
+  session: Parameters<typeof possibilityHandoffKey>[0],
+  lease: Parameters<typeof possibilityHandoffKey>[1],
+) {
+  const phase = useSyncExternalStore(
+    subscribePossibilityPhase,
+    possibilityPhaseSnapshot,
+  );
+  return { phase, displayKey: possibilityHandoffKey(session, lease) };
+}
+
 /** Render the canonical Summary fallback without certifying a pending or retired lease. */
 export function startupSummaryFallbackPresentation(
   state: SummaryState,
-  busy: boolean,
+  restoring: boolean,
   key: string,
   current: () => boolean,
   admittedLease: boolean,
   create: () => void,
   disabled: boolean,
+  actionBusy: boolean,
 ) {
   const status =
-    busy ||
+    restoring ||
     state.status === 'saved' ||
     (state.status === 'source-changed' && (state.key !== key || !current()))
       ? 'loading'
@@ -60,6 +85,7 @@ export function startupSummaryFallbackPresentation(
       intent: 'health-summary',
       onCreate: create,
       disabled,
+      actionBusy,
       state: { status },
     }),
   );

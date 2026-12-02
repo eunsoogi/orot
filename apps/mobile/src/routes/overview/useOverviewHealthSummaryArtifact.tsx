@@ -220,7 +220,7 @@ export function useOverviewHealthSummaryArtifactState({
   };
   useRetireReportActionOnUnmount(start);
   if (!canAccess()) return undefined;
-  if (!busy && state.status === 'saved' && state.key === key && current())
+  if (state.status === 'saved' && state.key === key && current())
     return presentation(
       true,
       <OverviewHealthSummaryResult
@@ -229,6 +229,7 @@ export function useOverviewHealthSummaryArtifactState({
         canAct={canAct}
         create={create}
         disabled={disabled}
+        actionBusy={busy}
         validated={state.value}
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
@@ -236,11 +237,12 @@ export function useOverviewHealthSummaryArtifactState({
     );
   return startupSummaryFallbackPresentation(
     state,
-    Boolean(busy || session?.restoring),
+    Boolean(session?.restoring),
     key,
     current,
     Boolean(lease),
     create,
     disabled,
+    busy,
   );
 }

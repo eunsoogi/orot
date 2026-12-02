@@ -13,6 +13,7 @@ export function DailyReportSourceGroups({
   setOtherExpanded,
   onSelect,
   busy,
+  controlsDisabled = false,
   transcript,
   testIDPrefix,
 }: {
@@ -23,6 +24,7 @@ export function DailyReportSourceGroups({
   readonly setOtherExpanded: Dispatch<SetStateAction<boolean>>;
   readonly onSelect: (index: number) => void;
   readonly busy: boolean;
+  readonly controlsDisabled?: boolean;
   readonly transcript: boolean;
   readonly testIDPrefix?: string;
 }) {
@@ -37,9 +39,9 @@ export function DailyReportSourceGroups({
         }
         title={t('dailyReport.sourceLink', { number: position + 1 })}
         transcript={transcript}
-        disabled={busy}
+        disabled={busy || controlsDisabled}
         onPress={() => {
-          onSelect(index);
+          if (!controlsDisabled) onSelect(index);
         }}
       />
     ));
@@ -57,9 +59,11 @@ export function DailyReportSourceGroups({
             })}
             transcript={transcript}
             expanded={expanded === index}
-            onPress={() =>
-              setExpanded(value => (value === index ? undefined : index))
-            }
+            disabled={controlsDisabled}
+            onPress={() => {
+              if (!controlsDisabled)
+                setExpanded(value => (value === index ? undefined : index));
+            }}
           />
           {expanded === index
             ? sourceLinks(members, `statistic-${index}`)
@@ -76,7 +80,10 @@ export function DailyReportSourceGroups({
             })}
             transcript={transcript}
             expanded={otherExpanded}
-            onPress={() => setOtherExpanded(value => !value)}
+            disabled={controlsDisabled}
+            onPress={() => {
+              if (!controlsDisabled) setOtherExpanded(value => !value);
+            }}
           />
           {otherExpanded ? sourceLinks(sources.otherSources, 'other') : null}
         </>

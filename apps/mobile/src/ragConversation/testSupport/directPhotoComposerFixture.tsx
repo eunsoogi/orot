@@ -13,6 +13,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ConversationSteeringComposer } from '../ConversationSteeringComposer';
 import { createConversationSessions } from '../conversationSessions';
+import type { StoreDirectPhoto } from '../conversationStoredPhotos';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
@@ -27,6 +28,7 @@ export async function directPhotoComposerFixture({
   holdGrant = false,
   withWorkspace = false,
   beforeWrite,
+  storeDirectPhoto,
   isEntryCurrent = () => true,
   ownsDraftRoute,
   enableOrdinaryMemory = false,
@@ -40,6 +42,7 @@ export async function directPhotoComposerFixture({
   holdGrant?: boolean;
   withWorkspace?: boolean;
   beforeWrite?: () => Promise<void>;
+  storeDirectPhoto?: StoreDirectPhoto;
   isEntryCurrent?: () => boolean;
   ownsDraftRoute?: () => boolean;
   enableOrdinaryMemory?: boolean;
@@ -89,6 +92,7 @@ export async function directPhotoComposerFixture({
     ),
     restoreSession: strict,
     restoreSessionPage: strict,
+    storeDirectPhoto,
     async writeDirectPhotoReply(...args) {
       await beforeWrite?.();
       await storage.writeDirectPhotoReply(...args);
@@ -101,7 +105,6 @@ export async function directPhotoComposerFixture({
   });
   const store = createConversationSessions(createOptions());
   await store.attachExisting('selected', 0, date);
-
   let listener: ((event: ChatGPTPlanNativeEvent) => void) | undefined;
   let invalidate: (() => void) | undefined;
   let invalidateGrant: (() => void) | undefined;
@@ -117,11 +120,9 @@ export async function directPhotoComposerFixture({
     listener?.({ requestId, type: 'text_delta', text: photoAnswer });
     listener?.({ requestId, type: 'completed', text: photoAnswer });
   };
-  const start = jest.fn<ReturnType<Start>, Parameters<Start>>(
-    async requestId => {
-      if (!hold) publishReply(requestId);
-    },
-  );
+  const start = jest.fn(async (...[requestId]: Parameters<Start>) => {
+    if (!hold) publishReply(requestId);
+  });
   const ordinary = jest.fn(async () => {});
   const cancel = jest.fn();
   const bridge: ChatGPTPlanNativeBridge = {
@@ -220,7 +221,6 @@ export async function directPhotoComposerFixture({
       isEntryCurrent,
     });
   }
-  const renderView = () => <CurrentView />;
   return {
     store,
     createOptions,
@@ -233,8 +233,8 @@ export async function directPhotoComposerFixture({
       f.close();
     },
     session,
-    view: renderView(),
-    renderView,
+    view: <CurrentView />,
+    renderView: () => <CurrentView />,
     start,
     ordinary,
     cancel,

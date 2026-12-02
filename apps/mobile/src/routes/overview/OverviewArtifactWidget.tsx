@@ -58,6 +58,8 @@ export type OverviewArtifactWidgetProps = {
     readonly state: WidgetState<Intent>;
     readonly onCreate: (intent: OverviewArtifactIntent) => void;
     readonly disabled?: boolean;
+    /** Generation progress is action-local, never an archive read or error. */
+    readonly actionBusy?: boolean;
     readonly displayOnly?: boolean;
   };
 }[OverviewArtifactIntent];
@@ -139,7 +141,7 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
 /** Share validated artifact renderers with Conversation. This surface neither
  * creates nor loads an artifact; the one app-owned dispatch provides its state. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
-  const { intent, state, onCreate, disabled, displayOnly } = props;
+  const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const role = roles[intent];
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
@@ -218,8 +220,8 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
               : role.create,
           )}
           variant="secondary"
-          disabled={disabled}
-          busy={loading}
+          disabled={disabled || loading}
+          busy={loading || actionBusy}
           onPress={() => onCreate(intent)}
         />
       ) : null}

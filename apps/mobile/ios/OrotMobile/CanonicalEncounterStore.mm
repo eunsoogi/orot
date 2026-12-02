@@ -101,6 +101,32 @@ NSDictionary<NSString *, id> *snapshot(sqlite3 *db, NSString *source, NSInteger 
         @"dataVersion" : dataVersion[0],
     };
 }
+// Keep the same owner, tombstone and generation rules as conversationStoredPhotoLinks.
+constexpr const char *storedPhotoReplyOwner = R"sql(
+    SELECT p.id
+    FROM conversation_direct_photo_replies p
+    JOIN conversation_artifact_sessions s ON s.id = p.session_id
+    JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+    WHERE p.id = ? AND s.id = ? AND s.version = ? AND s.hidden = 0
+    AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions m WHERE m.id = s.id)
+    AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id = p.id)
+)sql";
+
+bool ownsStoredPhotoReply(sqlite3 *db, NSString *reply, NSString *session, NSInteger version) {
+    Statement statement;
+    return sqlite3_prepare_v2(db, storedPhotoReplyOwner, -1, &statement.value, nullptr) ==
+               SQLITE_OK &&
+           sqlite3_bind_text(statement.value, 1, reply.UTF8String,
+                             (int)[reply lengthOfBytesUsingEncoding:NSUTF8StringEncoding],
+                             SQLITE_TRANSIENT) == SQLITE_OK &&
+           sqlite3_bind_text(statement.value, 2, session.UTF8String,
+                             (int)[session lengthOfBytesUsingEncoding:NSUTF8StringEncoding],
+                             SQLITE_TRANSIENT) == SQLITE_OK &&
+           sqlite3_bind_int64(statement.value, 3, version) == SQLITE_OK &&
+           sqlite3_step(statement.value) == SQLITE_ROW &&
+           sqlite3_step(statement.value) == SQLITE_DONE;
+}
 } // namespace
 
 @implementation OrotCanonicalEncounterStore {
@@ -130,6 +156,18 @@ NSDictionary<NSString *, id> *snapshot(sqlite3 *db, NSString *source, NSInteger 
     return _owner->withProtectedReadFence([&](sqlite3 *db) {
         auto value = snapshot(db, source, offset);
         return value && _owner->isOpen() && inspect(value);
+    });
+}
+
+- (BOOL)withStoredPhotoReply:(NSString *)reply
+                     session:(NSString *)session
+                     version:(NSInteger)version
+                     publish:(BOOL(NS_NOESCAPE ^)(void))publish {
+    if (!_owner || !reply.length || !session.length || version < 0 || !publish)
+        return NO;
+    // Only the bounded file publication may run inside this canonical read fence.
+    return _owner->withProtectedReadFence([&](sqlite3 *db) {
+        return ownsStoredPhotoReply(db, reply, session, version) && _owner->isOpen() && publish();
     });
 }
 @end
