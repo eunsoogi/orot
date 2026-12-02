@@ -75,6 +75,8 @@ export async function readSelectedOverviewProjection(
       tx,
       now,
       snapshotOverviewMetricSelection(selection),
+      undefined,
+      'overview-display',
     ),
   };
 }

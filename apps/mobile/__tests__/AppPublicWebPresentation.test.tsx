@@ -142,6 +142,11 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
         );
         expect(completions.rows).toHaveLength(1);
       });
+      const finalText = /합성 공개 자료에는 추가 확인이 필요하다고 적혀 있어요/;
+      expect(
+        await screen.findByTestId('overview-assistant-reply'),
+      ).toHaveTextContent(finalText);
+      await fireEvent.press(screen.getByRole('button', { name: finalText }));
       expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
       expect(screen.queryByTestId('rag-conversation-answer-body')).toBeNull();
       expect(screen.queryByTestId('rag-conversation-sources')).toBeNull();

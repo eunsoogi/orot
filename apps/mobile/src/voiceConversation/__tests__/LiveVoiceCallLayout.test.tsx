@@ -4,9 +4,11 @@ import {
   Dimensions,
   ScrollView,
   StyleSheet,
+  View,
   type ViewStyle,
 } from 'react-native';
 import { RealtimeVoiceSurface } from '../RealtimeVoiceSurface';
+import { useFixedVoiceCallFrame } from '../useFixedVoiceCallFrame';
 import { t } from '../../i18n';
 import { liveModel } from '../../voiceSettings/liveVoicePreferences';
 import type { RealtimeTranscript } from '../nativeRealtimeVoiceTypes';
@@ -48,6 +50,29 @@ const insetLayout = (width: number, height: number) =>
   fireEvent(screen.getByTestId('voice-call-screen'), 'layout', {
     nativeEvent: { layout: { x: 0, y: 0, width, height } },
   });
+
+test('Live chrome changes at 680 points of measured safe height in the same wide window', async () => {
+  await windowSize(951, 760, 1);
+  function LiveFrame() {
+    const layout = useFixedVoiceCallFrame(true);
+    return (
+      <View
+        testID="voice-call-screen"
+        onLayout={layout.onLayout}
+        style={layout.contentStyle}
+      />
+    );
+  }
+  await render(<LiveFrame />);
+  const shell = screen.getByTestId('voice-call-screen');
+  expect(shell).toHaveStyle({ padding: 24 });
+
+  // Hold the window constant so only the measured safe-area height can change the layout.
+  await insetLayout(867, 679.5);
+  expect(shell).toHaveStyle({ padding: 12 });
+  await insetLayout(867, 680);
+  expect(shell).toHaveStyle({ padding: 24 });
+});
 
 function expectHeroStack(status: string) {
   const identity = screen.getByTestId('voice-call-identity');

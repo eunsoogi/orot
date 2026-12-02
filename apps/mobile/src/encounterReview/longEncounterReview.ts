@@ -16,19 +16,19 @@ import type { resolveSelectedAiProvider } from '../aiFeatures/integration/provid
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../storage/secureDatabase';
 import { openObservedEncounterPageDatabase } from './observedPageDatabase';
-import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { persistEncounterApproval } from '../agent/encounter/persistence';
 import { readLongTranscriptReview } from '../agent/encounter/longTranscriptReviewRead';
 import type { ReviewResult } from './controller';
 import { prepareLocalEncounterExtraction } from './localEncounterPageExtraction';
 import { watchEncounterNativeAdmission } from './nativeAdmission';
-import { openEncounterReviewSessions } from './openSessions';
-import { proveLongEncounterPending } from './proveLongEncounterPending';
+import { prepareLongEncounterPending } from './prepareLongEncounterPending';
+import { beginAppleTranscriptRevision } from './appleTranscriptNative';
 type Owner = {
   pending?: EncounterPending;
   readonly lease: NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
   readonly reviewIsCurrent?: () => boolean;
+  appleCurrent?: () => boolean;
 };
 
 export function createLongEncounterReview(
@@ -125,6 +125,25 @@ export function createLongEncounterReview(
           native,
           ownerCurrent: () => !signal.aborted && !lifetime.aborted && current(),
         };
+        const appleExecutionId = 'encounter-local-long-' + executionId;
+        const revisionLease = local
+          ? await beginAppleTranscriptRevision(
+              appleExecutionId,
+              sourceId,
+              lease.signal,
+              () =>
+                owners.get(sourceId) === operation &&
+                !lifetime.aborted &&
+                current(),
+            )
+          : null;
+        if (local && !revisionLease) return { status: 'unavailable' };
+        if (revisionLease) {
+          operation.appleCurrent = revisionLease.confirm;
+          revisionLease.signal.addEventListener('abort', lease.dispose, {
+            once: true,
+          });
+        }
         const result = remote
           ? await remote.extract(
               read,
@@ -132,12 +151,14 @@ export function createLongEncounterReview(
               progress,
             )
           : selected &&
+            revisionLease &&
             (await prepareLocalEncounterExtraction({
               read,
               selected,
               consent,
               progress,
-              executionId: 'encounter-local-long-' + executionId,
+              executionId: appleExecutionId,
+              revisionLease,
             }));
         if (signal.aborted) return { status: 'cancelled' };
         if (
@@ -151,49 +172,25 @@ export function createLongEncounterReview(
           return {
             status: remote?.denied() ? 'consent-denied' : 'unavailable',
           };
-        const { discovery } = await openEncounterReviewSessions(sourceId);
-        if (!(await lease.confirm()) || signal.aborted)
+        const pending = await prepareLongEncounterPending({
+          sourceId,
+          database,
+          repository,
+          result,
+          lease,
+          signal,
+          current,
+        });
+        if (!pending || (revisionLease && !revisionLease.confirm()))
           return { status: 'unavailable' };
-        const session = await discovery.begin(lease.signal);
-        const epoch = acquireIndependentReadEpoch(database);
-        if (!epoch) return { status: 'unavailable' };
-        let pending: EncounterPending;
-        try {
-          const dataVersion = async () =>
-            (await database.execute('PRAGMA data_version')).rows[0]
-              ?.data_version;
-          const version = await dataVersion();
-          if (typeof version !== 'number') return { status: 'unavailable' };
-          pending = await proveLongEncounterPending(
-            repository,
-            {
-              threadId: session.threadId,
-              sourceId,
-              segments: result.segments,
-              candidates: result.candidates,
-              conflicts: [],
-            },
-            lease.signal,
-          );
-          if (
-            (await discovery.read())?.threadId !== pending.threadId ||
-            !(await lease.confirm()) ||
-            signal.aborted
-          )
-            return { status: 'unavailable' };
-          if (
-            (await dataVersion()) !== version ||
-            !epoch.current() ||
-            !current() ||
-            lease.signal.aborted
-          )
-            return { status: 'unavailable' };
-        } finally {
-          epoch.dispose();
-        }
         operation.pending = pending;
         published = true;
-        return { status: 'pending', pending, retireSignal: lease.signal };
+        return {
+          status: 'pending',
+          pending,
+          retireSignal: lease.signal,
+          ...(revisionLease ? { canPresent: revisionLease.confirm } : {}),
+        };
       } finally {
         signal.removeEventListener('abort', cancel);
         if (!published) lease.dispose();
@@ -214,7 +211,11 @@ export function createLongEncounterReview(
       const stop = () => owner.lease.dispose();
       signal.addEventListener('abort', stop, { once: true });
       try {
-        if (signal.aborted || !(await owner.lease.confirm()))
+        if (
+          signal.aborted ||
+          !(await owner.lease.confirm()) ||
+          owner.appleCurrent?.() === false
+        )
           return { status: signal.aborted ? 'cancelled' : 'unavailable' };
         if (
           encounterCanonical(decision.pending) !== encounterCanonical(pending)

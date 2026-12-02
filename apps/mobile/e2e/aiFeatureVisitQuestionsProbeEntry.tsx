@@ -1,17 +1,10 @@
 import 'react-native-get-random-values';
 import { useEffect, useState } from 'react';
-import {
-  AppRegistry,
-  Keyboard,
-  NativeModules,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Keyboard, NativeModules, StyleSheet, Text, View } from 'react-native';
 import type { Appointment } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import App from '../App';
-import { name as appName } from '../app.json';
+import { registerEvidenceAppearanceGate } from './evidenceAppearanceGate';
 import { NextVisitQuestionsRoute } from '../src/aiFeatures/integration/NextVisitQuestionsRoute';
 import { resolveSelectedAiProvider } from '../src/aiFeatures/integration/provider';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
@@ -246,4 +239,7 @@ const styles = StyleSheet.create({
   keyboardMarkerText: { fontSize: 1 },
 });
 
-AppRegistry.registerComponent(appName, () => AiFeatureVisitQuestionsProbeEntry);
+registerEvidenceAppearanceGate(
+  launchSettings,
+  AiFeatureVisitQuestionsProbeEntry,
+);

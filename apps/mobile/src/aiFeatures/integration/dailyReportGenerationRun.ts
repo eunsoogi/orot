@@ -197,6 +197,7 @@ export async function generateDailyReportWithCalendar(
       sleepFacts,
     ),
     coverage: context.sourceSnapshot.coverage,
+    focusedPresentation: true as const,
     followUpQuestions: [],
   };
   const result = { status: 'completed' as const, report };

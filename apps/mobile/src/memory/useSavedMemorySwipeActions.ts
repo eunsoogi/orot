@@ -102,10 +102,18 @@ export function useSavedMemorySwipeActions({
     }
   }
 
-  function requestDelete(row: SavedMemory) {
-    const removal = savedMemoryRemovalTarget(row);
+  async function requestDelete(row: SavedMemory, requirePhysical = false) {
+    const removal = savedMemoryRemovalTarget(row, requirePhysical);
+    if (requirePhysical && removal.capability !== 'admitted') return;
     const target = claim(row);
     if (!target) return;
+    // A rotor event may be delivered after a native lock notification. Reprove
+    // protection before displaying the alert, then again before its write.
+    if (
+      requirePhysical &&
+      (!(await target.protection?.confirm()) || !current(target))
+    )
+      return release(target);
     const cancel = () => {
       if (!target.started) release(target);
     };

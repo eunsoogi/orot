@@ -84,7 +84,12 @@ test.each([false, true])(
           focus.filter(item => item.focus === 'change').length,
         ).toBeLessThanOrEqual(3);
       } else {
-        expect(text).toContain('눈여겨볼 변화나 예외는 찾지 못했어요');
+        expect(text).not.toContain('눈여겨볼 변화나 예외는 찾지 못했어요');
+        expect(text).toMatch(/심박수: 70 회\/분 · 시각: .+ · 출처: .+/);
+        expect(focus).toHaveLength(1);
+        expect(focus[0]?.sourceReferences).toEqual([
+          { source: 'health_observation', recordId: 'quiet-pulse' },
+        ]);
       }
     } finally {
       connection.close();
