@@ -65,7 +65,10 @@ import XCTest
                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
             if let pendingSession {
-                app.launchArguments += ["-OROT_TEST_PENDING_PHOTO_SESSION", pendingSession.uuidString]
+                app.launchArguments += [
+                    "-OROT_TEST_PENDING_PHOTO_SESSION", pendingSession.uuidString,
+                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL",
+                ]
             }
             app.launch()
         }

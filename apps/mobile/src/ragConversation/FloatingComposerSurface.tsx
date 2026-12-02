@@ -12,6 +12,7 @@ import {
 } from './HostedConversationJumpToLatest';
 import { ConversationJumpToLatest } from './ConversationJumpToLatest';
 import { StyleSheet, View } from 'react-native';
+import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 
 const ComposerInset = createContext({ height: 0, passiveTop: 0 });
 export const useFloatingComposerInset = () => useContext(ComposerInset).height;
@@ -22,14 +23,17 @@ export const useFloatingComposerPassiveTop = () =>
 export function FloatingComposerSurface({
   children,
   composer,
+  composerCompanion,
   docked = false,
   onDockLayout,
 }: {
   children: ReactNode;
   composer?: ReactNode;
+  composerCompanion?: ReactNode;
   docked?: boolean;
   onDockLayout?: (height: number) => void;
 }) {
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [height, setHeight] = useState<number | null>(null);
   const [frameTop, setFrameTop] = useState<number | null>(null);
   const [fieldTop, setFieldTop] = useState<number | null>(null);
@@ -55,10 +59,20 @@ export function FloatingComposerSurface({
     }),
     [reservedHeight, anchor],
   );
+  // The viewport and dock heights come from the same layout, including keyboard avoidance.
+  const companionHeight =
+    viewportHeight === null || height === null
+      ? 0
+      : Math.max(0, viewportHeight - height);
   return (
     <View
       style={styles.surface}
       testID="conversation-floating-composer-surface"
+      onLayout={
+        composerCompanion
+          ? event => setViewportHeight(event.nativeEvent.layout.height)
+          : undefined
+      }
     >
       <ComposerInset.Provider value={clearance}>
         <ConversationJumpHost.Provider value={composer ? setJump : null}>
@@ -78,6 +92,15 @@ export function FloatingComposerSurface({
         <ComposerFieldGeometry.Provider value={geometry}>
           {composer}
         </ComposerFieldGeometry.Provider>
+        {composerCompanion && companionHeight > 0 ? (
+          <View
+            pointerEvents="box-none"
+            testID="conversation-composer-companion"
+            style={[styles.companion, { maxHeight: companionHeight }]}
+          >
+            {composerCompanion}
+          </View>
+        ) : null}
       </View>
       {composer && jump ? (
         <ConversationJumpToLatest
@@ -95,4 +118,10 @@ const styles = StyleSheet.create({
   surface: { flex: 1, minHeight: 0, minWidth: 0 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   docked: { flexShrink: 0 },
+  companion: {
+    position: 'absolute',
+    bottom: '100%',
+    right: pageHeadingHorizontalInset,
+    maxWidth: '85%',
+  },
 });

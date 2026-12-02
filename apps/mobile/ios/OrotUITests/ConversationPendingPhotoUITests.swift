@@ -28,17 +28,20 @@ import XCTest
             pendingPhotoCommand("inspect", result: "held-1", session: session)
             pendingPhotoCommand("release", result: "released-1", session: session)
             waitForPendingPhotoToClear(app)
+            pendingPhotoCommand("inspect", result: "released-1", session: session)
 
+            let longCaption = "Synthetic pending pair." + String(repeating: " Keep the Sending receipt visible while this caption wraps.", count: 3)
             try observePendingPhotoReceipt("held-2", session: session) {
-                try submitPhotoGroup(app, caption: "Synthetic pending pair", inOrder: [.red, .blue])
+                try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue])
             }
-            assertPendingPhoto(app, caption: "Synthetic pending pair", count: 2)
-            try verifyPendingPhotoReturns(app, caption: "Synthetic pending pair", count: 2)
+            assertPendingPhoto(app, caption: longCaption, count: 2)
+            try verifyPendingPhotoReturns(app, caption: longCaption, count: 2)
             pendingPhotoCommand("inspect", result: "held-2", session: session)
 
             pendingPhotoCommand("protection-loss", result: "stopped-2", session: session)
             pendingPhotoCommand("release", result: "discarded-2", session: session)
             waitForPendingPhotoToClear(app)
+            pendingPhotoCommand("inspect", result: "stopped-2", session: session)
             XCTAssertFalse(app.staticTexts["Synthetic photo receipt"].exists)
         }
 
@@ -58,6 +61,7 @@ import XCTest
 
         private func assertPendingPhoto(_ app: XCUIApplication, caption: String, count: Int) {
             let overlay = node(app, "conversation-floating-composer-overlay")
+            let composer = node(app, "rag-conversation-composer")
             let previews = overlay.buttons.matching(identifier: "conversation-sent-photo-open")
             let receipt = overlay.staticTexts.matching(identifier: "conversation-message-receipt")
             let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -65,8 +69,10 @@ import XCTest
                     in: app, transcript: app.windows.firstMatch, bodyID: "conversation-user-message", text: caption,
                 )
                 let keyboard = app.keyboards.firstMatch
-                let bottom = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
-                return frames.count == 1 && app.frame.contains(frames[0]) && frames[0].maxY <= bottom &&
+                guard composer.exists else { return false }
+                let bottom = min(composer.frame.minY, keyboard.exists ? keyboard.frame.minY : app.frame.maxY)
+                // The caption can scroll within the bounded body. The photos and receipt must be on screen.
+                return frames.count == 1 && frames[0].minY < bottom &&
                     previews.count == count && previews.allElementsBoundByIndex.allSatisfy {
                         $0.isHittable && app.frame.contains($0.frame) && $0.frame.maxY <= bottom
                     } && receipt.count == 1 &&

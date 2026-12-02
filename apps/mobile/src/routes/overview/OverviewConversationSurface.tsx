@@ -29,12 +29,14 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 export function OverviewConversationSurface({
   session,
   composer,
+  composerCompanion,
   children,
   profileVisualLift,
   mayShowReply = false,
 }: {
   readonly session: ConversationSession;
   readonly composer: ReactNode;
+  readonly composerCompanion?: ReactNode;
   readonly children: ReactNode;
   readonly profileVisualLift?: number;
   readonly mayShowReply?: boolean;
@@ -116,6 +118,7 @@ export function OverviewConversationSurface({
       <FloatingComposerSurface
         docked={docked}
         onDockLayout={setDockHeight}
+        composerCompanion={composerCompanion}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
             <NavigationOcclusionContext.Provider value={composerOcclusion}>

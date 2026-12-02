@@ -122,8 +122,7 @@
     import CoreGraphics
     import ImageIO
 
-    /// Replace the network client only in the opted-in Simulator test binary.
-    /// Requests still cross the real decoder, response parser.
+    /// Use an offline Simulator transport with the stock request and response parsers.
     enum OwnedSentPhotoTransportFixture {
         static var requested: Bool {
             let preferences = UserDefaults.standard
@@ -166,7 +165,8 @@
             if request.httpMethod == "GET", url.path == "/v1/models" {
                 return respond(url, status: 200, body: #"{"models":[{"slug":"gpt-6.2-sol","display_name":"Synthetic Photo","visibility":"list"}]}"#)
             }
-            guard request.httpMethod == "POST", url.path == "/v1/responses", Self.matchesExactSend(request)
+            guard request.httpMethod == "POST", url.path == "/v1/responses",
+                  PendingSentPhotoFixture.admit(self, valid: Self.matchesExactSend(request))
             else { return respond(url, status: 400, body: #"{"error":{"code":"unexpected_synthetic_photo_request"}}"#) }
             let receipt = { self.respond(url, status: 200, body: """
             event: response.output_text.delta
@@ -198,7 +198,7 @@
             else { return false }
             if PendingSentPhotoFixture.current != nil {
                 return (parts.count == 2 && parts[0]["text"] == "Synthetic pending red") ||
-                    (parts.count == 3 && parts[0]["text"] == "Synthetic pending pair" && matchesColor(parts[2], red: false))
+                    (parts.count == 3 && parts[0]["text"] == PendingSentPhotoFixture.groupCaption && matchesColor(parts[2], red: false))
             }
             return parts.count == 2 && parts[0]["text"] == "Synthetic red photo"
         }

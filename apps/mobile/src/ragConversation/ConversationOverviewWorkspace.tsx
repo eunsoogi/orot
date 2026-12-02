@@ -13,7 +13,6 @@ import { sentPhotoPreview } from './conversationBubblePaint';
 import { ConversationMessage } from './ConversationMessage';
 import { ConversationMessageReceipt } from './ConversationMessageReceipt';
 import { CompactConversationPhotoPreview } from './ConversationSentPhoto';
-import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
 
@@ -54,14 +53,12 @@ export function ConversationOverviewWorkspace({
         <OverviewConversationSurface
           session={session}
           profileVisualLift={profileVisualLift}
-          composer={
-            <>
-              {composer}
-              <OverviewPendingPhoto
-                session={session}
-                sourceActions={sourceActions}
-              />
-            </>
+          composer={composer}
+          composerCompanion={
+            <OverviewPendingPhoto
+              session={session}
+              sourceActions={sourceActions}
+            />
           }
           mayShowReply={ownsPresentation()}
         >
@@ -105,17 +102,19 @@ function OverviewPendingPhoto({
   const [message] = presentDirectPhotos([pending], photos, session.id);
   if (!message || !sentPhotoPreview(message)) return null;
   return (
-    // Anchor only this pending bubble to the dock so the reading scroll stays in place.
-    <ScrollView
-      style={styles.pendingPhoto}
-      key={message.id}
-      keyboardShouldPersistTaps="handled"
-    >
-      <CompactConversationPhotoPreview.Provider value={true}>
-        <ConversationMessage message={message} {...sourceActions} />
-      </CompactConversationPhotoPreview.Provider>
+    <View style={styles.pendingPhoto} key={message.id}>
+      {/* The group and caption may scroll, but the existing Sending receipt stays in view. */}
+      <ScrollView
+        style={styles.pendingPhotoBody}
+        keyboardShouldPersistTaps="handled"
+        testID="overview-pending-photo-body"
+      >
+        <CompactConversationPhotoPreview.Provider value={true}>
+          <ConversationMessage message={message} {...sourceActions} />
+        </CompactConversationPhotoPreview.Provider>
+      </ScrollView>
       <ConversationMessageReceipt delivery={message.delivery} pending />
-    </ScrollView>
+    </View>
   );
 }
 
@@ -124,11 +123,6 @@ const ignoreDashboardLeaveRegistration = () => () => {};
 
 const styles = StyleSheet.create({
   host: { flex: 1, minHeight: 0 },
-  pendingPhoto: {
-    position: 'absolute',
-    bottom: '100%',
-    right: pageHeadingHorizontalInset,
-    maxWidth: '85%',
-    maxHeight: 200,
-  },
+  pendingPhoto: { flexShrink: 1 },
+  pendingPhotoBody: { flexGrow: 0, flexShrink: 1, maxHeight: 200 },
 });

@@ -6,7 +6,13 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, ScrollView, Text, type AppStateStatus } from 'react-native';
+import {
+  AppState,
+  ScrollView,
+  StyleSheet,
+  Text,
+  type AppStateStatus,
+} from 'react-native';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { ConversationScreen } from '../ConversationScreen';
@@ -101,7 +107,27 @@ test.each([
       .mockResolvedValue(count === 1 ? previews[0]! : previews);
     const view = await render(<Tab overview />);
     try {
-      const caption = 'Synthetic outgoing caption';
+      const caption =
+        count === 2
+          ? 'Synthetic outgoing caption '.repeat(8).trim()
+          : 'Synthetic outgoing caption';
+      const layoutComposer = async () => {
+        await fireEvent(
+          screen.getByTestId('conversation-floating-composer-surface'),
+          'layout',
+          {
+            nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 152 } },
+          },
+        );
+        await fireEvent(
+          screen.getByTestId('conversation-floating-composer-overlay'),
+          'layout',
+          {
+            nativeEvent: { layout: { x: 0, y: 72, width: 320, height: 80 } },
+          },
+        );
+      };
+      await layoutComposer();
       const reading = screen.getByTestId('navigation-route-scroll');
       await fireEvent.scroll(reading, {
         nativeEvent: {
@@ -132,6 +158,18 @@ test.each([
         );
         expect(composer.getByText(caption)).toBeVisible();
         expect(composer.getByText(/전송 중/u)).toBeVisible();
+        const body = within(
+          composer.getByTestId('overview-pending-photo-body'),
+        );
+        expect(body.getByText(caption)).toBeVisible();
+        expect(body.queryByText(/전송 중/u)).toBeNull();
+        const companion = composer.getByTestId(
+          'conversation-composer-companion',
+        );
+        expect(StyleSheet.flatten(companion.props.style)).toMatchObject({
+          bottom: '100%',
+          maxHeight: 72,
+        });
         expect(
           screen
             .getAllByTestId('conversation-sent-photo-image')
@@ -162,6 +200,7 @@ test.each([
       expect(screen.getByText('Records fixture')).toBeVisible();
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
       await view.rerender(<Tab overview />);
+      await layoutComposer();
       expectPending();
       expect(f.cancel).not.toHaveBeenCalled();
 

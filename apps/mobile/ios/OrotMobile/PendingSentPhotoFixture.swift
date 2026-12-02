@@ -5,6 +5,8 @@
     /// The opted-in URL protocol can hold one validated request. The test can
     /// release it or observe cancellation without sending a callback to a stopped task.
     final class PendingSentPhotoFixture: @unchecked Sendable {
+        static let groupCaption = "Synthetic pending pair." + String(repeating: " Keep the Sending receipt visible while this caption wraps.", count: 3)
+
         static let current: PendingSentPhotoFixture? = {
             guard OwnedSentPhotoTransportFixture.requested,
                   let raw = UserDefaults.standard.string(forKey: "OROT_TEST_PENDING_PHOTO_SESSION"),
@@ -16,6 +18,7 @@
         private let session: UUID
         private let lock = NSLock()
         private var submitted = 0
+        private var unexpected = false
         private var owner: ObjectIdentifier?
         private var response: (() -> Void)?
         private var stage = "idle"
@@ -43,25 +46,39 @@
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name(event), nil, nil, true)
         }
 
-        func hold(_ request: URLProtocol, respond: @escaping () -> Void) -> Bool {
-            let (accepted, receipt) = lock.withLock {
+        static func admit(_ request: URLProtocol, valid: Bool) -> Bool {
+            current?.recordAttempt(request, valid: valid) ?? valid
+        }
+
+        /// Count every owned responses POST, including one rejected by the JPEG/caption validator.
+        private func recordAttempt(_ request: URLProtocol, valid: Bool) -> Bool {
+            lock.withLock {
                 submitted += 1
-                guard owner == nil, submitted <= 2 else {
-                    stage = "duplicate"
-                    return (false, "duplicate-\(submitted)")
+                guard valid, !unexpected, owner == nil, submitted <= 2 else {
+                    unexpected = true
+                    return false
                 }
                 owner = ObjectIdentifier(request)
+                stage = "admitted"
+                return true
+            }
+        }
+
+        func hold(_ request: URLProtocol, respond: @escaping () -> Void) -> Bool {
+            let receipt = lock.withLock { () -> String? in
+                guard owner == ObjectIdentifier(request), response == nil else { return nil }
                 response = respond
                 stage = "held"
-                return (true, "held-\(submitted)")
+                return "held-\(submitted)"
             }
+            guard let receipt else { return false }
             signal(receipt)
-            return accepted
+            return true
         }
 
         func cancel(_ request: URLProtocol) {
             let receipt = lock.withLock { () -> String? in
-                guard owner == ObjectIdentifier(request), response != nil else { return nil }
+                guard owner == ObjectIdentifier(request) else { return nil }
                 response = nil
                 owner = nil
                 stage = "stopped"
@@ -72,11 +89,14 @@
             }
         }
 
+        private func inspection() -> String {
+            lock.withLock { "\(unexpected ? "unexpected" : stage)-\(submitted)" }
+        }
+
         private func command(_ command: Substring?) {
             switch command {
             case "inspect":
-                let receipt = lock.withLock { "\(stage)-\(submitted)" }
-                signal(receipt)
+                signal(inspection())
             case "protection-loss":
                 // A synthetic UIKit notification exercises the existing listener;
                 // the test does not claim that the Simulator's files were locked.
