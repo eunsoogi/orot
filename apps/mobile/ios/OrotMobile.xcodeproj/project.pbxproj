@@ -286,6 +286,7 @@
 		A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000002 /* AppleFoundationModelsModule.m */; };
 		A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000001 /* ConversationExecutionModule.swift */; };
 		8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */; };
+		3BC0C6193A458CD4C991A100 /* OverviewChartForegroundContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */; };
 		A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000006 /* RecordsSnapshotSurface.swift */; };
 		A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000002 /* RecordsSnapshotShield.swift */; };
 		A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000003 /* ConversationContinuedProcessing.swift */; };
@@ -827,6 +828,7 @@
 		B62F00000000000000000002 /* AppleFoundationModelsModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = AppleFoundationModelsModule.m; path = OrotMobile/AppleFoundationModelsModule.m; sourceTree = "<group>"; };
 		B7F000000000000000000001 /* ConversationExecutionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationExecutionModule.swift; path = OrotMobile/ConversationExecutionModule.swift; sourceTree = "<group>"; };
 		174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationNativeSceneOwnership.swift; path = OrotMobile/ConversationNativeSceneOwnership.swift; sourceTree = "<group>"; };
+		3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OverviewChartForegroundContinuity.swift; path = OrotMobile/OverviewChartForegroundContinuity.swift; sourceTree = "<group>"; };
 		A19740000000000000000006 /* RecordsSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotSurface.swift; path = OrotMobile/RecordsSnapshotSurface.swift; sourceTree = "<group>"; };
 		A19740000000000000000002 /* RecordsSnapshotShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotShield.swift; path = OrotMobile/RecordsSnapshotShield.swift; sourceTree = "<group>"; };
 		B7F000000000000000000003 /* ConversationContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationContinuedProcessing.swift; path = OrotMobile/ConversationContinuedProcessing.swift; sourceTree = "<group>"; };
@@ -1099,6 +1101,7 @@
 				B62F00000000000000000002 /* AppleFoundationModelsModule.m */,
 				B7F000000000000000000001 /* ConversationExecutionModule.swift */,
 				174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */,
+				3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */,
 				A19740000000000000000006 /* RecordsSnapshotSurface.swift */,
 				A19740000000000000000002 /* RecordsSnapshotShield.swift */,
 				B7F000000000000000000003 /* ConversationContinuedProcessing.swift */,
@@ -1993,6 +1996,7 @@
 				A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */,
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
 				8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */,
+				3BC0C6193A458CD4C991A100 /* OverviewChartForegroundContinuity.swift in Sources */,
 				A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */,
 				A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */,
 				A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */,
