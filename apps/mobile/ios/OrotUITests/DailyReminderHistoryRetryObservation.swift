@@ -201,7 +201,7 @@ enum DailyReminderHistoryRetryObservation {
     }
 }
 
-// Separate opt-in setup observes the real permission sheet without registering a notification.
+/// Separate opt-in setup observes the real permission sheet without registering a notification.
 extension DailyReminderDeliveryUITests {
     @MainActor
     func testPrepareNotificationPermissionWithoutScheduling() throws {
