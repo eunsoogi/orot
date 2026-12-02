@@ -220,4 +220,19 @@ test('the expanded large-text fixture supplies a long, separately scrollable tra
       'Synthetic transcript line 12 with readable content',
     ),
   );
+  // Only the endpoints need to wrap. The intervening short row is the native height comparison.
+  const longSuffix =
+    'The complete passage should remain visible when this transcript row wraps onto several lines at accessibility text sizes.';
+  expect(lines[0]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(longSuffix),
+  );
+  expect(lines[11]).toHaveProp(
+    'accessibilityLabel',
+    expect.stringContaining(longSuffix),
+  );
+  expect(lines[10]).toHaveProp(
+    'accessibilityLabel',
+    expect.not.stringContaining(longSuffix),
+  );
 });

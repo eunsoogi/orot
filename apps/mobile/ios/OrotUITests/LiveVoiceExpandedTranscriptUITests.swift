@@ -41,10 +41,13 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         let fixedName = names.element.frame
         let fixedEnd = end.frame
         XCTAssertTrue(window.contains(fixedName) && !fixedName.isEmpty)
+        let longSuffix = "The complete passage should remain visible when this transcript row wraps onto several lines at accessibility text sizes."
         func row(_ number: Int) -> XCUIElementQuery {
-            transcript.descendants(matching: .any)
+            let prefix = "Synthetic transcript line \(number) with readable content"
+            let text = number == 1 || number == 12 ? "\(prefix). \(longSuffix)" : prefix
+            return transcript.descendants(matching: .any)
                 .matching(identifier: "voice-transcript-line")
-                .matching(NSPredicate(format: "label ENDSWITH %@", "Synthetic transcript line \(number) with readable content"))
+                .matching(NSPredicate(format: "label ENDSWITH %@", text))
         }
         func isReadable(_ query: XCUIElementQuery) -> Bool {
             guard query.count == 1 else { return false }
@@ -53,7 +56,17 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         }
         let newest = row(12)
         let oldest = row(1)
+        let shortNeighbor = row(11)
         XCTAssertTrue(isReadable(newest), "Latest transcript row is clipped or missing")
+        // Compare the real text frames at the same width and Dynamic Type setting.
+        guard shortNeighbor.count == 1, newest.count == 1 else {
+            XCTFail("Expected both the long and short transcript rows")
+            return
+        }
+        let shortHeight = shortNeighbor.element.frame.height
+        XCTAssertGreaterThan(shortHeight, 0)
+        XCTAssertGreaterThan(newest.element.frame.height, shortHeight)
+        captureTranscript(app, name: "expanded-transcript-latest-wrapped-row")
         XCTAssertFalse(isReadable(oldest), "The transcript must overflow before the drag")
         // Only the transcript should move when the reader returns to its oldest row.
         for _ in 0 ..< 8 {
@@ -63,6 +76,10 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
             transcript.swipeDown()
         }
         XCTAssertTrue(isReadable(oldest), "Oldest transcript row is clipped or unreachable")
+        if oldest.count == 1 {
+            XCTAssertGreaterThan(oldest.element.frame.height, shortHeight)
+        }
+        captureTranscript(app, name: "expanded-transcript-oldest-wrapped-row")
         XCTAssertFalse(isReadable(newest), "Transcript did not scroll away from the latest row")
         XCTAssertEqual(listening.count, 1)
         XCTAssertEqual(transcript.frame, viewport)
@@ -70,5 +87,13 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         XCTAssertEqual(names.element.frame, fixedName)
         XCTAssertEqual(end.frame, fixedEnd)
         XCTAssertTrue(end.isHittable)
+    }
+
+    /// Keep pixels for reviewing truncation that the accessibility label and frame cannot expose.
+    private func captureTranscript(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

@@ -179,11 +179,13 @@ const styles = StyleSheet.create({
   receipt: { position: 'absolute', width: 1, height: 1, fontSize: 1 },
 });
 
-// Long synthetic lines exercise the independently scrollable Live transcript.
+// Long endpoint text exercises natural wrapping before and after independently scrolling the transcript.
+const longTranscriptSuffix =
+  'The complete passage should remain visible when this transcript row wraps onto several lines at accessibility text sizes.';
 const syntheticTranscript = Array.from({ length: 12 }, (_, index) => ({
   id: `synthetic-${index}`,
   role: 'user' as const,
-  text: `Synthetic transcript line ${index + 1} with readable content`,
+  text: `Synthetic transcript line ${index + 1} with readable content${index === 0 || index === 11 ? `. ${longTranscriptSuffix}` : ''}`,
 }));
 
 // The fixture can hold opening to prove that listening cannot overtake it.
