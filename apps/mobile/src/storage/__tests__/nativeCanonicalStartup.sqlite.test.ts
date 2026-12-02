@@ -53,9 +53,9 @@ test.each([true, false])(
       );
       // A ready schema cannot expose a read facade before owner publication.
       if (!accepted)
-        readAtRefusal = expect(
-          storage.openLocalAgentMemoryDatabase(),
-        ).rejects.toThrow('The native canonical database was not published.');
+        readAtRefusal = storage
+          .openLocalAgentMemoryDatabase()
+          .catch((error: unknown) => error);
       return accepted;
     });
     openNative.mockResolvedValue({
@@ -137,8 +137,9 @@ test.each([true, false])(
         await expect(first).rejects.toThrow(
           'The native canonical database was not published.',
         );
-        expect(readAtRefusal).toBeDefined();
-        await readAtRefusal;
+        await expect(readAtRefusal).resolves.toEqual(
+          new Error('The native canonical database was not published.'),
+        );
         expect(closeOwnedPhysical).toHaveBeenCalledTimes(1);
         expect(releaseAfterClose).toHaveBeenCalledTimes(1);
       }
