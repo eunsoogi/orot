@@ -8,7 +8,10 @@ import type {
 import type { ReviewDiagnostics } from './diagnostics';
 
 export type ReviewResult =
-  | (EncounterGraphResult & { readonly retireSignal?: AbortSignal })
+  | (EncounterGraphResult & {
+      readonly retireSignal?: AbortSignal;
+      readonly canPresent?: () => boolean;
+    })
   | {
       status:
         | 'idle'
@@ -116,7 +119,7 @@ export class EncounterReviewController {
         this.retirePending = () =>
           retire.removeEventListener('abort', invalidate);
       }
-      this.set({
+      const next: ReviewState = {
         status: 'pending',
         pending,
         candidates: pending.candidates.map(candidate => ({ ...candidate })),
@@ -124,7 +127,16 @@ export class EncounterReviewController {
           pending.candidates.length > 32
             ? []
             : pending.candidates.map(candidate => candidate.id),
-      });
+      };
+      // Apple supplies a synchronous same-owner fence at the state publication
+      // boundary. A queued retirement notice by itself cannot admit results.
+      if (result.canPresent && !result.canPresent()) {
+        this.retirePending?.();
+        this.retirePending = undefined;
+        this.set({ status: 'unavailable', candidates: [], selected: [] });
+      } else {
+        this.set(next);
+      }
     } else this.set({ status: result.status, candidates: [], selected: [] });
     diagnostics?.settled(this.state.status);
   }
