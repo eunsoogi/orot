@@ -1,3 +1,4 @@
+import { prepareWorkoutHeartRateEvidence } from './overviewWorkoutHeartRateEvidence';
 import { conversationHeartRateToolInput } from './conversationHeartRateToolInput';
 import type { TypedHeartRateDispatch } from './typedHeartRateReusePolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
@@ -36,12 +37,18 @@ export function createConversationHeartRateTool(input: {
   >;
   readonly dispatch: TypedHeartRateDispatch;
   readonly readOverviewHeartRate?: AiFeatureLocalData['readOverviewHeartRateSource'];
+  readonly readOverviewWorkoutHeartRate?: AiFeatureLocalData['readOverviewWorkoutHeartRateSource'];
   readonly model: NonNullable<
     ReturnType<typeof createTypedHeartRateModelOwner>
   >;
 }): EvidenceSearchTool {
   let consumed = false;
-  const { observer, owner, model } = input;
+  const {
+    observer,
+    owner,
+    model,
+    readOverviewWorkoutHeartRate: readWorkout,
+  } = input;
   return {
     id: 'local-typed-heart-rate',
     sourceKind: 'personal_record',
@@ -110,7 +117,8 @@ export function createConversationHeartRateTool(input: {
         )
       )
         return empty('typed_heart_rate_scope_not_admitted');
-      if (proposed.category === 'workout_heart_rate')
+      const workout = proposed.category === 'workout_heart_rate';
+      if (workout && (view !== 'overview_heart_rate' || !readWorkout))
         return empty('workout_heart_rate_exact_association_unavailable');
       const { category, ...window } = proposed;
       if (
@@ -130,19 +138,19 @@ export function createConversationHeartRateTool(input: {
         },
       });
       if (
-        !scope ||
+        (!workout && !scope) ||
         !observer.confirmTypedHeartRate ||
-        !(await confirmedCurrent())
+        !(await confirmedCurrent()) ||
+        consumed
       )
         return empty('typed_heart_rate_scope_not_admitted');
       // Retire this one-use authorization before awaiting the prompt or reading any records.
-      if (consumed) return empty('typed_heart_rate_scope_not_admitted');
       consumed = true;
-      let approved: boolean;
       observer.onApprovalWait?.(true);
+      let approved: boolean;
       try {
         approved = await observer.confirmTypedHeartRate(
-          proposed,
+          workout ? { ...proposed, view: 'overview_heart_rate' } : proposed,
           model.details,
           request.signal,
         );
@@ -162,9 +170,14 @@ export function createConversationHeartRateTool(input: {
       let register: (
         registry: LocalEvidenceReferenceRegistry,
       ) => EvidenceBatch['items'][number];
-      if (overview) {
-        if (!input.readOverviewHeartRate) return empty(gap);
-        const prepared = await input.readOverviewHeartRate(
+      if (category === 'workout_heart_rate') {
+        const proof = await readWorkout?.(window, request.signal, current);
+        const candidate =
+          proof && (await prepareWorkoutHeartRateEvidence(proof));
+        if (!candidate || !current()) return empty(gap);
+        register = candidate;
+      } else if (overview) {
+        const prepared = await input.readOverviewHeartRate?.(
           request.signal,
           current,
           category,
@@ -180,6 +193,7 @@ export function createConversationHeartRateTool(input: {
         register = registry =>
           registerOverviewHeartRateEvidence(registry, prepared);
       } else {
+        if (!scope) return empty(gap);
         const report = await input.read(
           scope.window,
           [scope.topic],

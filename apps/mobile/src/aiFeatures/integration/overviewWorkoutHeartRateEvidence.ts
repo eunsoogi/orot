@@ -1,3 +1,4 @@
+import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -62,4 +63,28 @@ export async function prepareWorkoutHeartRateEvidence(proof: Proof) {
           : { status: 'changed' };
       },
     });
+}
+
+/** Local workout dependencies can be retained without granting a native replay. */
+export function validOverviewWorkoutHeartRateSource(
+  source: SavedRecordSummarySource,
+) {
+  const { reference, records } = source;
+  const receipt = overviewWorkoutHeartRateReceipt(reference.locator);
+  if (!receipt) return false;
+  const id = 'overview-workout-heart-rate:' + receipt.revision;
+  return (
+    reference.sourceKind === 'personal_record' &&
+    reference.sourceId === id &&
+    reference.evidenceId === id &&
+    reference.sourceRevision === receipt.revision &&
+    reference.evidenceRevision === receipt.revision &&
+    reference.unit === 'count/min' &&
+    reference.effectiveTime === null &&
+    reference.reviewState === 'unknown' &&
+    records.length > 0 &&
+    records.length <= 512 &&
+    records.every(row => row.kind === 'health_observation') &&
+    new Set(records.map(row => row.id)).size === records.length
+  );
 }

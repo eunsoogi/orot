@@ -1,4 +1,8 @@
 import {
+  overviewWorkoutHeartRateReceipt,
+  validOverviewWorkoutHeartRateSource,
+} from './overviewWorkoutHeartRateEvidence';
+import {
   overviewHeartRateLocator as heartLocator,
   restoreOverviewHeartRateEvidence as restoreHeart,
   validOverviewHeartRateSource as validHeart,
@@ -41,11 +45,14 @@ export function overviewStepLocator(value: unknown) {
     bodyLocator(value) ||
     sleepLocator(value) ||
     durationLocator(value) ||
-    heartLocator(value)
+    heartLocator(value) ||
+    !!overviewWorkoutHeartRateReceipt(value)
   );
 }
 
 export function validOverviewStepSource(source: SavedRecordSummarySource) {
+  if (overviewWorkoutHeartRateReceipt(source.reference.locator))
+    return validOverviewWorkoutHeartRateSource(source);
   if (heartLocator(source.reference.locator)) return validHeart(source);
   if (durationLocator(source.reference.locator)) return validDuration(source);
   if (sleepLocator(source.reference.locator)) return validSleep(source);
@@ -61,6 +68,9 @@ export function restoreOverviewStepEvidence(
   data: AiFeatureLocalData,
   signal: AbortSignal,
 ) {
+  // Archived workout aggregates require a new native read and typed approval.
+  if (overviewWorkoutHeartRateReceipt(source.reference.locator))
+    return Promise.resolve(undefined);
   if (heartLocator(source.reference.locator))
     return restoreHeart(
       source,

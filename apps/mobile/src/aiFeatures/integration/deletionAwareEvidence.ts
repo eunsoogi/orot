@@ -1,3 +1,4 @@
+import { overviewWorkoutHeartRateReceipt } from './overviewWorkoutHeartRateEvidence';
 import type { DeletionRevalidationStorage } from '../../memory/deletionAwareEvidenceRevalidation';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { withLocalDeletionAwareRevalidation } from '../../memory/deletionAwareEvidenceRevalidation';
@@ -71,14 +72,21 @@ export function revalidateWithLocalDeletionGuard(
   const overviewHeartRates = (identities as EvidenceReference[]).filter(
     reference =>
       reference.sourceKind === 'personal_record' &&
-      !!decodeOverviewHeartRateReceipt(reference.locator),
+      !!(
+        decodeOverviewHeartRateReceipt(reference.locator) ||
+        overviewWorkoutHeartRateReceipt(reference.locator)
+      ),
   );
   // The receipt ID hashes canonical observations. The registry revalidates
   // those exact rows before the aggregate can leave the turn.
   if (
     overviewHeartRates.some(reference => {
-      const { revision } = decodeOverviewHeartRateReceipt(reference.locator)!;
-      const id = 'overview-heart-rate:' + revision;
+      const workout = overviewWorkoutHeartRateReceipt(reference.locator);
+      const { revision } =
+        workout ?? decodeOverviewHeartRateReceipt(reference.locator)!;
+      const id =
+        (workout ? 'overview-workout-heart-rate:' : 'overview-heart-rate:') +
+        revision;
       return (
         !resolveIdentity ||
         reference.sourceId !== id ||

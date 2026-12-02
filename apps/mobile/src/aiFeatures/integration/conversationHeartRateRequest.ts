@@ -12,6 +12,7 @@ type Category = (typeof conversationHeartRateCategories)[number];
 
 export interface ConversationHeartRateRequest {
   readonly category: Category;
+  readonly view?: 'overview_heart_rate';
   readonly fromInclusive: string;
   readonly toExclusive: string;
 }

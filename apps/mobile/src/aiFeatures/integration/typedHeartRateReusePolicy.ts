@@ -1,3 +1,4 @@
+import { overviewWorkoutHeartRateReceipt } from './overviewWorkoutHeartRateEvidence';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -10,7 +11,11 @@ export function hasTypedHeartRateSource(
 ) {
   return references.some(reference => {
     const locator = (registry?.resolve(reference) ?? reference).locator;
-    if (overviewHeartRateLocator(locator)) return true;
+    if (
+      overviewHeartRateLocator(locator) ||
+      overviewWorkoutHeartRateReceipt(locator)
+    )
+      return true;
     return Boolean(
       locator &&
       typeof locator === 'object' &&

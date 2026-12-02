@@ -1,7 +1,11 @@
 import type { HealthObservation } from '@orot/domain';
 import { importedWorkoutUUID } from '../../healthkit/workoutHeartRate';
 import { fingerprint, stableJson } from './evidenceUtils';
-import type { RecordRepository, SqlDatabase } from '@orot/storage';
+import {
+  localQueryTimestampKey,
+  type RecordRepository,
+  type SqlDatabase,
+} from '@orot/storage';
 import { readLocalConversationWorkoutPeriod } from '../../healthkit/ownedWorkoutPeriodRead';
 import type {
   PeriodWorkout,
@@ -33,8 +37,14 @@ export async function readApprovedOverviewWorkoutHeartRate(
   if (
     !owner.current() ||
     owner.signal.aborted ||
-    !(Date.parse(approved.fromInclusive) <= Date.parse(period.fromInclusive)) ||
-    !(Date.parse(approved.toExclusive) >= Date.parse(period.toExclusive))
+    !(
+      localQueryTimestampKey(approved.fromInclusive) <=
+      localQueryTimestampKey(period.fromInclusive)
+    ) ||
+    !(
+      localQueryTimestampKey(approved.toExclusive) >=
+      localQueryTimestampKey(period.toExclusive)
+    )
   )
     return;
   const epoch = acquireWorkoutReadEpoch(owner.database);
@@ -158,6 +168,8 @@ export async function prepareApprovedOverviewWorkoutHeartRate(
           fresh.membershipRevision !== initial.membershipRevision ||
           fresh.cohort !== initial.cohort ||
           fresh.dependencyRevision !== initial.dependencyRevision ||
+          fresh.fact.fromInclusive !== initial.fact.fromInclusive ||
+          fresh.fact.toExclusive !== initial.fact.toExclusive ||
           fresh.fact.meanBpm !== initial.fact.meanBpm;
         return !retired;
       } finally {
