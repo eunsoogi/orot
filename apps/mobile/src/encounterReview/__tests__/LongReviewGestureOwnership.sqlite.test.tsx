@@ -122,3 +122,52 @@ test('retired candidate callbacks cannot edit or approve the same ID in a replac
     f.controller.dispose();
   }
 });
+
+test('a native protection change withdraws the mounted review before an edit or queued Save can commit', async () => {
+  const f = await harness(9);
+  jest
+    .mocked(useInferenceConsent)
+    .mockReturnValue({ consent, disclosureSheet: null });
+  const ui = await render(
+    <EncounterReviewPanel
+      sourceId={recordingId}
+      service={f.service}
+      disabled={false}
+      onInteractionChange={() => undefined}
+    />,
+  );
+  try {
+    const candidateId = 'encounter-text-candidate-0';
+    await fireEvent.press(await screen.findByTestId('encounter-start'));
+    const candidate = await screen.findByTestId(candidateId);
+    await fireEvent.changeText(candidate, 'Synthetic edit while protected');
+    expect(screen.getByTestId(candidateId)).toHaveProp(
+      'value',
+      'Synthetic edit while protected',
+    );
+    expect(screen.getByTestId('encounter-save')).toBeEnabled();
+    const queuedSave = jest.mocked(EncounterReviewActions).mock.lastCall?.[0]
+      .onSave;
+    if (!queuedSave) throw new Error('Missing mounted Save action');
+
+    // Native generation changes before JS receives a lock event. The still
+    // visible editor and an already queued Save both belong to the old receipt.
+    f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+    await fireEvent.changeText(
+      screen.getByTestId(candidateId),
+      'Synthetic edit after protection changed',
+    );
+    expect(screen.getByTestId('encounter-status')).toHaveTextContent(
+      reviewCopy.unavailable,
+    );
+    expect(screen.queryByTestId(candidateId)).toBeNull();
+    expect(screen.queryByTestId('encounter-save')).toBeNull();
+    await act(() => queuedSave());
+    expect(screen.queryByText(reviewCopy.saved)).toBeNull();
+    expect(await fixture.rows()).toEqual([]);
+    expect(f.calls()).toBe(2);
+  } finally {
+    await ui.unmount();
+    f.controller.dispose();
+  }
+});
