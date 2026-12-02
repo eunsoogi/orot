@@ -92,9 +92,21 @@ enum NavigationBottomGapUITestConditions {
     static func verifyTopIndicatorBottomNavigation(_ app: XCUIApplication, testCase: XCTestCase) throws {
         let report = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "top-indicator-bottom-navigation"))
         let lifecycle = try XCTUnwrap(report["lifecycle"] as? [[String: Any]])
-        let native = try geometryEvent(lifecycle, name: "window-geometry", field: "nativePayload")
-        let shared = try geometryEvent(lifecycle, name: "navigation-content-frame", field: "frame")
+        // Use the last sensor event and require both committed readers to have observed it.
+        let nativeIndex = try XCTUnwrap(lifecycle.lastIndex { $0["event"] as? String == "window-geometry" },
+                                        "Missing the native window geometry event")
+        let nativeEvent = lifecycle[nativeIndex]
+        let subsequent = lifecycle.suffix(from: lifecycle.index(after: nativeIndex))
+        let committed = try XCTUnwrap(subsequent.last { $0["event"] as? String == "window-geometry-context" })
+        let normalized = try XCTUnwrap(nativeEvent["normalizedSnapshot"] as? String)
+        XCTAssertEqual(committed["normalizedSnapshot"] as? String, normalized, "The active context must consume the same native sample")
+        let frameEvent = try XCTUnwrap(subsequent.last { $0["event"] as? String == "navigation-content-frame" })
+        let native = try geometryPayload(nativeEvent, field: "nativePayload")
+        let shared = try geometryPayload(frameEvent, field: "frame")
         let window = try geometryRect(native["windowBounds"])
+        let currentUIKit = try XCTUnwrap(report["windowGeometry"] as? [String: Any])
+        XCTAssertEqual(window, try geometryRect(currentUIKit["windowBounds"]), "A previous window cannot prove the current navigation layout")
+        XCTAssertEqual(currentUIKit["hasVerticalIndicator"] as? Bool, false, "A cached top-band event cannot pass after the current scene moves the system indicator to a side")
         let top = try geometryRect(native["systemTopBarFrame"])
         XCTAssertEqual(shared["systemIndicatorAtTop"] as? Bool, true)
         XCTAssertEqual(shared["side"] as? String, "bottom")
@@ -102,7 +114,7 @@ enum NavigationBottomGapUITestConditions {
         let available = try geometryRect(shared["availableContentFrame"])
         let viewport = try geometryRect(shared["viewportFrame"])
         let insets = try XCTUnwrap(native["safeAreaInsets"] as? [String: Double])
-        let safeRight = try window.maxX - XCTUnwrap(insets["right"])
+        let safeRight = try window.maxX - CGFloat(XCTUnwrap(insets["right"]))
         XCTAssertEqual(sharedWindow.minX, window.minX, accuracy: 1)
         XCTAssertEqual(sharedWindow.minY, window.minY, accuracy: 1)
         XCTAssertEqual(sharedWindow.width, window.width, accuracy: 1)
@@ -115,16 +127,30 @@ enum NavigationBottomGapUITestConditions {
         XCTAssertGreaterThanOrEqual(available.minY, top.maxY - 1)
         XCTAssertEqual(available.maxX, min(viewport.maxX, safeRight), accuracy: 1, "Do not reserve a side rail in the top-indicator layout")
 
+        let viewportID = "navigation-visible-viewport"
+        let contentID = "navigation-content-region"
+        let owner = try FormWindowOwnership.resolveStage(app, observed: nil, required: [viewportID, contentID])
+        let screenWindow = owner.frame
+        XCTAssertEqual(screenWindow.width, window.width, accuracy: 1)
+        XCTAssertEqual(screenWindow.height, window.height, accuracy: 1)
+        // The native geometry is window-relative; XCUI frames are in screen coordinates.
+        let dx = screenWindow.minX - window.minX
+        let dy = screenWindow.minY - window.minY
+        let content = owner.descendants(matching: .any).matching(identifier: contentID).element.frame
+        XCTAssertFalse(content.isEmpty)
+        XCTAssertEqual(content.minX, available.minX + dx, accuracy: 1)
+        XCTAssertEqual(content.maxX, available.maxX + dx, accuracy: 1, "Rendered content must reach the trailing safe edge")
+        XCTAssertGreaterThanOrEqual(content.minY, top.maxY + dy - 1)
         let tab = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let toolbar = tab.toolbar.frame
-        XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(toolbar))
+        XCTAssertTrue(screenWindow.insetBy(dx: -1, dy: -1).contains(toolbar))
         XCTAssertGreaterThan(toolbar.width, toolbar.height)
-        XCTAssertGreaterThan(toolbar.midY, window.midY)
+        XCTAssertGreaterThan(toolbar.midY, screenWindow.midY)
         XCTAssertTrue(tab.control.isHittable)
     }
 
-    private static func geometryEvent(_ lifecycle: [[String: Any]], name: String, field: String) throws -> [String: Any] {
-        let text = try XCTUnwrap(lifecycle.last { $0["event"] as? String == name }?[field] as? String, "Missing measured \(name)")
+    private static func geometryPayload(_ event: [String: Any], field: String) throws -> [String: Any] {
+        let text = try XCTUnwrap(event[field] as? String, "Missing measured \(field)")
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
     }
 
