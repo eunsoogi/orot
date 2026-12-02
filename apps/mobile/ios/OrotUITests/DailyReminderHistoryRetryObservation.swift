@@ -172,10 +172,16 @@ enum DailyReminderHistoryRetryObservation {
     static func assertRetryTouch(_ app: XCUIApplication, testCase: XCTestCase) throws {
         let retry = app.buttons["conversation-history-retry"]
         let progress = UITestConditions.element(app, "conversation-history-restoring")
-        XCTAssertTrue(UITestConditions.exists(retry), app.debugDescription)
         let conversation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation")
         XCTAssertTrue(conversation.control.isSelected && conversation.control.isHittable, app.debugDescription)
         XCTAssertFalse(app.buttons["navigation-back"].exists, app.debugDescription)
+        XCTAssertFalse(retry.exists, app.debugDescription)
+        // The current Overview keeps recovery in History; use the real action before retrying.
+        let history = app.buttons["conversation-composer-history"]
+        XCTAssertTrue(UITestConditions.exists(history) && history.isHittable, app.debugDescription)
+        history.tap()
+        NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
+        XCTAssertTrue(UITestConditions.exists(retry), app.debugDescription)
         XCTAssertFalse(progress.exists, app.debugDescription)
         XCTAssertNotNil(FormUITestConditions.reveal(retry, in: app, scrollID: "navigation-route-scroll"))
         XCTAssertTrue(retry.exists && retry.isEnabled && retry.isHittable, app.debugDescription)

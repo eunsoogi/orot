@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, DeviceEventEmitter, Text } from 'react-native';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 import { ReminderGate } from '../../assistantAppearance/GatedReminderDeliveryHost';
@@ -75,13 +75,17 @@ test.each(['cold', 'warm', 'retired'])(
     let store!: ConversationSessions;
     function Conversation() {
       store = useConversationSessions();
+      const [historyOpen, setHistoryOpen] = useState(false);
       useEffect(() => store.setRootConversationVisible(true), []);
       return (
         <ConversationScreen
           onBack={jest.fn()}
           onOpenSource={jest.fn()}
           onSend={send}
-          overviewContent={<Text>Synthetic dashboard</Text>}
+          overviewContent={
+            historyOpen ? undefined : <Text>Synthetic dashboard</Text>
+          }
+          onOpenHistory={() => setHistoryOpen(true)}
         />
       );
     }
@@ -125,6 +129,10 @@ test.each(['cold', 'warm', 'retired'])(
       expect(acknowledge).not.toHaveBeenCalled();
       await act(async () => failFirstRead());
       const retryLabel = t('ragConversation.history.retryRestore');
+      expect(screen.queryByRole('button', { name: retryLabel })).toBeNull();
+      await fireEvent.press(
+        screen.getByTestId('conversation-composer-history'),
+      );
       const retry = await screen.findByRole('button', { name: retryLabel });
 
       const validate = fixture.storage.validateWarmLease;

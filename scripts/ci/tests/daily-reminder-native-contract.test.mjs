@@ -47,6 +47,10 @@ test('History fixtures keep native Retry and owned sender observations distinct 
     observation,
     /try assertRetryTouch\(app, testCase: testCase\)[\s\S]*XCTAssertEqual\(held.sends, 0[\s\S]*release\.tap\(\)/u,
   );
+  assert.match(
+    observation,
+    /XCTAssertFalse\(retry\.exists[\s\S]*conversation-composer-history[\s\S]*history\.tap\(\)[\s\S]*conversation-read-only-transcript[\s\S]*XCTAssertTrue\(UITestConditions\.exists\(retry\)/u,
+  );
   assert.match(observation, /XCTAssertEqual\(observed\.sends, 1/u);
   assert.match(observation, /XCTAssertEqual\(observed\.matchingSends, 1/u);
   assert.match(
