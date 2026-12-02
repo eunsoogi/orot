@@ -126,6 +126,16 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         }
 
         verifyComposedCanonicalOpen(app)
+        let openStatus = node(app, "settings-canonical-open-status")
+        for scenario in ["open-headless-granted", "open-headless-missing", "open-headless-stale"] {
+            XCTAssertEqual(app.alerts.count, 0)
+            tap(app, "settings-canonical-" + scenario)
+            // Observe the real app alert surface before each terminal receipt.
+            XCTAssertTrue(wait {
+                XCTAssertEqual(app.alerts.count, 0)
+                return UITestConditions.text(openStatus) == scenario + "-passed"
+            })
+        }
 
         // Retain stored pair/SQL rows deliberately while invalidating the authority witness.
         tap(app, prefix + "review")

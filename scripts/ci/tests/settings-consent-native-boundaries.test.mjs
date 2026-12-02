@@ -46,6 +46,18 @@ test('canonical queue test export remains inside the same simulator-only bridge 
   assert.match(fixture, /"OROT_SETTINGS_CONSENT_CANONICAL_QUEUE"\) == "synthetic"/u);
 });
 
+test('registered Live bridge journey observes headless consent from the app alert surface', () => {
+  const probe = read('e2e/settingsConsentCanonicalQueueProbe.ts');
+  const controls = read('e2e/NativeCanonicalQueueFixtureControls.tsx');
+  const fixture = read('ios/OrotMobile/ComposedCanonicalOpenFixture.swift');
+  const xctest = read('ios/OrotUITests/SettingsConsentUITests.swift');
+  for (const scenario of ['open-headless-granted', 'open-headless-missing', 'open-headless-stale'])
+    for (const source of [probe, fixture, xctest]) assert.ok(source.includes(scenario), scenario);
+  assert.match(controls, /headlessCanonicalScenarios\.map/u);
+  assert.match(fixture, /^#if OROT_TESTS && targetEnvironment\(simulator\)/u);
+  assert.match(xctest, /XCTAssertEqual\(app\.alerts\.count, 0\)[\s\S]*scenario \+ "-passed"/u);
+});
+
 test('registered journey retains original assertions and adds independent credential and bridge receipts', () => {
   const source = read('ios/OrotUITests/SettingsConsentUITests.swift');
   for (const value of [
