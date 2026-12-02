@@ -120,7 +120,11 @@ export async function fixture() {
     },
   } satisfies OverviewVisitQuestionsOwner;
   return {
-    phase(next = AppState.currentState === 'active' ? 'active' : 'background') {
+    phase(
+      next: 'active' | 'background' = AppState.currentState === 'active'
+        ? 'active'
+        : 'background',
+    ) {
       nativePhase = next;
       for (const observer of [...observers])
         observer({ kind: next === 'active' ? 'foreground' : 'phase' });

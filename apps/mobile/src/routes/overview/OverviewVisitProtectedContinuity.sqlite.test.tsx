@@ -80,11 +80,14 @@ for (const retire of [
       const surfaceId = 'overview-visit-snapshot-surface';
       const originalQuestion = await screen.findByTestId(marker);
       const retained = screen.getByTestId(surfaceId);
-      const regen = screen
-        .UNSAFE_getAllByType(AppButton)
-        .find(button => button.props.testID === 'inline-visit-regenerate');
-      expect(regen).toBeDefined();
-      const staleAction = regen!.props.onPress;
+      // Capture the exact handler from the rendered AppButton before its
+      // private subtree unmounts. The test renderer exposes host queries only.
+      const regen = screen.getByTestId('inline-visit-regenerate');
+      let fiber = regen.unstable_fiber;
+      while (fiber && fiber.type !== AppButton) fiber = fiber.return;
+      const staleAction: unknown = fiber?.memoizedProps?.onPress;
+      if (typeof staleAction !== 'function')
+        throw new Error('Rendered Visit regenerate action was not captured.');
       const reads = f.loadAppointment.mock.calls.length;
       await move('background');
       expect(
