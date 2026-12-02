@@ -1,7 +1,4 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
@@ -12,6 +9,14 @@ import {
   page,
 } from '../commonObservations/testSyncSupport';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
+
+// Jest provides these Node helpers without adding Node types to the iOS app.
+const { mkdtempSync, rmSync } = require('node:fs') as {
+  mkdtempSync(prefix: string): string;
+  rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
+};
+const { tmpdir } = require('node:os') as { tmpdir(): string };
+const { join } = require('node:path') as { join(...parts: string[]): string };
 
 test('retries a rejected third-party workout page without losing earlier records or its checkpoint', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'workout-invalid-page-'));
