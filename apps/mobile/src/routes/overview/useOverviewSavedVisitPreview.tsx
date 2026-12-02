@@ -15,6 +15,7 @@ import { useAppointmentReminderRuntime } from '../../appointmentReminders/Appoin
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
+import { reproveWatchedReport } from '../../navigation/confirmRetainedNativeForeground';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import {
   AppointmentPreparationSnapshotSurface,
@@ -90,7 +91,7 @@ export function useOverviewSavedVisitPreviewState({
       invalidate,
       retire,
       () => settled.current,
-      async () => (await witness.current?.confirm()) === true,
+      () => reproveWatchedReport(epoch.current, witness.current),
       actionsCurrent,
     );
   useOverviewVisitUnlock(active, canAccess, invalidate, settled);
@@ -191,9 +192,9 @@ export function useOverviewSavedVisitPreviewState({
     revision,
     runtime,
   ]);
-
   const canCertify = canAccess();
-  const covered = hasAppointmentPreparationSnapshotSurface && canPresent();
+  const covered =
+    active && hasAppointmentPreparationSnapshotSurface && canPresent();
   if (!appointment || (!canCertify && !covered)) return { status: 'pending' };
   if (!runtime || !loadSaved) return { status: 'unavailable' };
   if (
@@ -238,7 +239,7 @@ export function useOverviewSavedVisitPreviewState({
         accessibilityElementsHidden={!canAct()}
         importantForAccessibility={canAct() ? 'auto' : 'no-hide-descendants'}
       >
-        {preview}
+        {canCertify ? preview : null}
       </View>
     </AppointmentPreparationSnapshotSurface>
   ) : (

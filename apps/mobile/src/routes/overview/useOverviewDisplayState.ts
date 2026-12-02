@@ -37,6 +37,7 @@ export function useOverviewDisplayState(
     Partial<Record<OverviewMetric, OverviewMetricProjection>>
   >({});
   const [partialStep, setPartialStep] = useState(false);
+  const [chartCovered, setChartCovered] = useState(false);
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
   const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
@@ -101,6 +102,7 @@ export function useOverviewDisplayState(
       );
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
+      setChartCovered(false);
       setState('ready');
     },
     [],
@@ -135,6 +137,7 @@ export function useOverviewDisplayState(
       setStepRequest(undefined);
       setPartialStep(false);
       setQuantityTruncated(false);
+      setChartCovered(false);
       setState('loading');
     },
     [activeRead],
@@ -168,7 +171,9 @@ export function useOverviewDisplayState(
           ?.protectedDataAvailable()
           .catch(() => false)) === true &&
         currentRead() &&
-        (await proof.prove().catch(() => false)) &&
+        (await (
+          proof.prove.afterForeground?.(currentRead, signal) ?? proof.prove()
+        ).catch(() => false)) &&
         currentRead() &&
         chartContinuity.current === proof &&
         selectionGeneration.current === revision
@@ -211,6 +216,8 @@ export function useOverviewDisplayState(
     widgets,
     save,
     metrics: displayedMetrics,
+    chartCovered,
+    setChartCovered,
     stepsStatus,
     quantityTruncated,
     heart,

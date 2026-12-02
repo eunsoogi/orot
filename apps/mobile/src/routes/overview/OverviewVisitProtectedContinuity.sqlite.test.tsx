@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, View as MockView, type AppStateStatus } from 'react-native';
+import { AppButton } from '../../layout/AppButton';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   Mounted,
@@ -38,7 +39,7 @@ for (const retire of [
   'route replaced',
   'visit changed',
 ] as const) {
-  test(`settled Visit pixels survive an ordinary reproof; ${retire} retires the exact display`, async () => {
+  test(`settled Visit data survives an ordinary reproof without private paint; ${retire} retires the exact display`, async () => {
     const previous = AppState.currentState;
     AppState.currentState = 'active';
     const appListeners = new Set<(phase: AppStateStatus) => void>();
@@ -79,11 +80,19 @@ for (const retire of [
       const surfaceId = 'overview-visit-snapshot-surface';
       const originalQuestion = await screen.findByTestId(marker);
       const retained = screen.getByTestId(surfaceId);
+      // Capture the exact handler from the rendered AppButton before its
+      // private subtree unmounts. The test renderer exposes host queries only.
+      const regen = screen.getByTestId('inline-visit-regenerate');
+      let fiber = regen.unstable_fiber;
+      while (fiber && fiber.type !== AppButton) fiber = fiber.return;
+      const staleAction: unknown = fiber?.memoizedProps?.onPress;
+      if (typeof staleAction !== 'function')
+        throw new Error('Rendered Visit regenerate action was not captured.');
       const reads = f.loadAppointment.mock.calls.length;
       await move('background');
-      expect(screen.getByTestId(marker, { includeHiddenElements: true })).toBe(
-        originalQuestion,
-      );
+      expect(
+        screen.queryByTestId(marker, { includeHiddenElements: true }),
+      ).toBeNull();
       expect(retained.props.pointerEvents).toBe('none');
       expect(retained.props.accessibilityElementsHidden).toBeUndefined();
       expect(
@@ -102,19 +111,17 @@ for (const retire of [
       expect(
         screen.getByTestId(surfaceId, { includeHiddenElements: true }),
       ).toBe(retained);
-      expect(screen.getByTestId(marker, { includeHiddenElements: true })).toBe(
-        originalQuestion,
-      );
+      expect(
+        screen.queryByTestId(marker, { includeHiddenElements: true }),
+      ).toBeNull();
       expect(f.loadAppointment).toHaveBeenCalledTimes(reads);
-      // Force the mounted enabled-looking native callbacks while the JS gate is held.
-      const regenerate = screen.getByTestId('inline-visit-regenerate', {
-        includeHiddenElements: true,
-      });
-      await fireEvent.press(regenerate);
+      // Even an already captured callback cannot act while the private body is hidden.
+      await act(async () => staleAction());
       expect(f.prepare).toHaveBeenCalledTimes(1);
 
       await act(async () => affirm?.(true));
-      expect(screen.getByTestId(marker)).toBe(originalQuestion);
+      expect(screen.getByTestId(marker)).not.toBe(originalQuestion);
+      expect(f.loadAppointment).toHaveBeenCalledTimes(reads);
       expect(screen.getByTestId(surfaceId)).toBe(retained);
       expect(retained.props.pointerEvents).toBe('auto');
       await move('background');

@@ -141,14 +141,30 @@ export function OverviewMetrics({
     data.state === 'ready' ||
     data.state === 'refreshing' ||
     data.state === 'stale';
+  // While physical foreground proof is unresolved, retain geometry but
+  // do not expose the previous chart data or its accessibility actions.
+  const cover = (content: ReactElement, width?: number | '100%') => (
+    <View
+      importantForAccessibility={
+        data.chartCovered ? 'no-hide-descendants' : 'auto'
+      }
+      accessibilityElementsHidden={data.chartCovered}
+      pointerEvents={data.chartCovered ? 'none' : 'auto'}
+      style={[{ width }, data.chartCovered && styles.coveredChart]}
+    >
+      {content}
+    </View>
+  );
   return (
     <View style={styles.sections} testID="overview-health-sections">
-      <OverviewCompactChanges
-        selected={cards}
-        metrics={data.metrics}
-        available={canShowComparisons}
-        initialPending={data.state === 'loading'}
-      />
+      {cover(
+        <OverviewCompactChanges
+          selected={cards}
+          metrics={data.metrics}
+          available={canShowComparisons}
+          initialPending={data.state === 'loading'}
+        />,
+      )}
       {dailyReportTemplate}
       <View style={styles.section} testID="overview-health-overview-section">
         {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
@@ -190,14 +206,17 @@ export function OverviewMetrics({
                 {reports[metric]}
               </OverviewReportGridCard>
             ) : metric === 'heartRate' ? (
-              <OverviewHeartPanel
-                width={width}
-                metrics={data.metrics}
-                state={data.state}
-                workout={data.heart?.workout}
-              />
+              cover(
+                <OverviewHeartPanel
+                  width={width}
+                  metrics={data.metrics}
+                  state={data.state}
+                  workout={data.heart?.workout}
+                />,
+                width,
+              )
             ) : isOverviewSnapshotMetric(metric) ? (
-              metricCard(metric, width)
+              cover(metricCard(metric, width), width)
             ) : null
           }
         />

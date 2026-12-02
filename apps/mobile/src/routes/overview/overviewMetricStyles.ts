@@ -7,6 +7,7 @@ const overviewMetricCardGap = 6;
 export const overviewMetricStyles = StyleSheet.create({
   sections: { gap: 16 },
   section: { gap: 12 },
+  coveredChart: { opacity: 0 },
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
