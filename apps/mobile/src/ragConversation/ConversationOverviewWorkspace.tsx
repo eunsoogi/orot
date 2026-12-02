@@ -4,7 +4,15 @@ import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
-import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
+import {
+  DirectPhotoPresentationScope,
+  useDirectPhotoPresentation,
+} from './DirectPhotoPresentationScope';
+import { presentDirectPhotos } from './directPhotoPresentation';
+import { sentPhotoPreview } from './conversationBubblePaint';
+import { ConversationMessage } from './ConversationMessage';
+import { ConversationMessageReceipt } from './ConversationMessageReceipt';
+import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
 
@@ -12,6 +20,7 @@ import type { ConversationWorkspace } from './ConversationWorkspace';
 export function ConversationOverviewWorkspace({
   children,
   session,
+  sourceActions,
   composer,
   isEntryCurrent,
   photoPresentationAllowed,
@@ -57,6 +66,10 @@ export function ConversationOverviewWorkspace({
                 (isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent)?.() !== false
               }
             >
+              <OverviewPendingPhoto
+                session={session}
+                sourceActions={sourceActions}
+              />
               {/* Saved transcript recovery is rendered only by History. */}
               {children}
             </ConversationOverviewVisibility.Provider>
@@ -67,7 +80,37 @@ export function ConversationOverviewWorkspace({
   );
 }
 
+/** Decorate the existing pending turn with pixels from this route's live photo owner. */
+function OverviewPendingPhoto({
+  session,
+  sourceActions,
+}: Pick<
+  ComponentProps<typeof ConversationWorkspace>,
+  'session' | 'sourceActions'
+>) {
+  const photos = useDirectPhotoPresentation();
+  if (!photos.length) return null;
+  const pending = session.currentDisplayMessages?.find(
+    message =>
+      message.role === 'user' &&
+      message.deliveryPending &&
+      message.photoAttached,
+  );
+  if (!pending) return null;
+  const [message] = presentDirectPhotos([pending], photos, session.id);
+  if (!message || !sentPhotoPreview(message)) return null;
+  return (
+    <View style={styles.pendingPhoto} key={message.id}>
+      <ConversationMessage message={message} {...sourceActions} />
+      <ConversationMessageReceipt delivery={message.delivery} pending />
+    </View>
+  );
+}
+
 // The shared Conversation screen owns leave state for the unified root.
 const ignoreDashboardLeaveRegistration = () => () => {};
 
-const styles = StyleSheet.create({ host: { flex: 1, minHeight: 0 } });
+const styles = StyleSheet.create({
+  host: { flex: 1, minHeight: 0 },
+  pendingPhoto: { paddingHorizontal: pageHeadingHorizontalInset },
+});
