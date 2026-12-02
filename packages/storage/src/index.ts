@@ -132,3 +132,5 @@ export {
   singletonProvenanceValue,
 } from './periodProvenanceIndexes';
 export { isRecordRepositoryForDatabase } from './recordRepositoryOwner';
+
+export { selectDisplayStepPackets, type DisplayStepPacket } from './healthStepDisplayPackets';

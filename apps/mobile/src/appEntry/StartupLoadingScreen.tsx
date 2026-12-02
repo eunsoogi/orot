@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import {
   Platform,
   PlatformColor,
@@ -17,6 +18,8 @@ import Svg, {
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { startupMigrationProgress } from '../storage/startupMigrationProgress';
+import { StartupMigrationIndicator } from './StartupMigrationIndicator';
 
 // Match the native launch storyboard's semantic UIColor, not the route chrome.
 const launchBackground =
@@ -85,13 +88,21 @@ function StartupMark({ size }: { size: number }) {
  * A static root prevents startup swipes or overscroll from moving the mark. */
 export function StartupLoadingScreen() {
   const { width, height } = useWindowDimensions();
+  const migrating = useSyncExternalStore(
+    startupMigrationProgress.subscribe,
+    startupMigrationProgress.getSnapshot,
+    startupMigrationProgress.getSnapshot,
+  );
   const landscape = height < 500 && width >= 400;
   const spacious = width >= 600 && !landscape;
   const markSize = landscape ? 70 : spacious ? 112 : 92;
   return (
     <View style={styles.surface} testID="startup-surface">
       <StartupBackdrop />
-      <View style={styles.center} testID="startup-readable-area">
+      <View
+        style={[styles.center, migrating && styles.withMigration]}
+        testID="startup-readable-area"
+      >
         <View
           style={[styles.lockup, landscape && styles.wideLockup]}
           testID="startup-lockup"
@@ -105,6 +116,7 @@ export function StartupLoadingScreen() {
             {t('app.welcome.title')}
           </AppText>
         </View>
+        {migrating ? <StartupMigrationIndicator /> : null}
       </View>
     </View>
   );
@@ -119,6 +131,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 20,
   },
+  withMigration: { gap: 24 },
   lockup: {
     maxWidth: 440,
     alignItems: 'center',

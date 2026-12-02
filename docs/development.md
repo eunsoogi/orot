@@ -66,6 +66,14 @@ GitHub Actions runs this canonical check as the direct `Source LOC policy` job i
 
 Simulator 필요성, 테스트 선택, 증거 재사용, 자원 배정과 소유권, 보존 및 정리 규칙은 root [TEST.md](../TEST.md)를 따르세요. 이 문서는 그 정책을 실행하는 환경 준비, 빌드, 테스트, shutdown, deletion 명령을 정의합니다.
 
+시스템 화면 모드 추종과 재실행을 검증하려면 기존 Core 테스트 제품과 새 Core Simulator를 사용하세요. 전용 runner는 XCTest가 화면 모드 선택을 확인한 뒤 Apple의 [`simctl ui appearance`](https://developer.apple.com/documentation/xcode-release-notes/xcode-11_4-release-notes)로 소유 UUID의 외형을 바꾸고 즉시 시스템 값을 다시 읽습니다. XCTest는 앱이 전면에 있는 동안 실제 UIKit 창과 React Native 외형을 함께 확인하고 창 override가 없는지 검사합니다. 재실행 뒤에도 같은 창 상태와 저장된 시스템 선택을 확인합니다. runner가 종료하면 원래 외형을 확인한 뒤 소유 Simulator를 정리하세요.
+
+```bash
+node scripts/ci/ios-test-simulator.mjs prepare core build/ios-system-appearance-owner.json
+node scripts/ci/run-ios-system-appearance-test.mjs "$XCTESTRUN" build/ios-system-appearance-owner.json build/ios-system-appearance.xcresult
+node scripts/ci/ios-test-simulator.mjs cleanup core build/ios-system-appearance-owner.json
+```
+
 ## iOS 빌드
 
 Keychain entitlement를 사용하는 Simulator 검증은 저장소의 서명 기본값을 유지해야 합니다. `pnpm ios:build`와 [`scripts/ci/build-ios-simulator-app.sh`](../scripts/ci/build-ios-simulator-app.sh)는 `CODE_SIGNING_ALLOWED=NO`를 전달하므로 이 검증에는 사용하지 않습니다. CocoaPods를 준비하고, 기본값 검증을 마친 뒤 서명 설정을 따로 덮어쓰지 않고 빌드하세요.

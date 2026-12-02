@@ -71,6 +71,27 @@ enum NavigationGeometryUITestConditions {
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
+    /// Measure and activate Back after reflow. Settled frames do not establish overlay callback order.
+    static func verifyUpperRightBack(_ app: XCUIApplication, testCase: XCTestCase) throws {
+        let action = try NavigationUITestConditions.navigationAction(app, "navigation-back")
+        let back = action.control.frame
+        let report = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "health-data-back-window"))
+        let native = try XCTUnwrap(report["windowGeometry"] as? [String: Any])
+        let window = try XCTUnwrap(rect(native["windowBounds"]))
+        let insets = try XCTUnwrap(native["safeAreaInsets"] as? [String: Double])
+        let safeTop = try window.minY + XCTUnwrap(insets["top"])
+        let regions = try XCTUnwrap(native["reservedRegions"] as? [[String: Any]])
+        XCTAssertEqual(native["reservedRegionsSupported"] as? Bool, true, "Use the Duo window's real reserved geometry")
+        let blockedTop = regions.filter { $0["isActive"] as? Bool == true && $0["kind"] as? String == "occlusion" }
+            .compactMap { rect($0["frame"]) }
+            .filter { $0.minX < back.maxX && $0.maxX > back.minX && $0.minY <= safeTop + 1 }
+            .map(\.maxY).max() ?? safeTop
+        XCTAssertTrue(window.contains(back) && back.minX > window.midX)
+        XCTAssertTrue(action.control.isEnabled && action.toolbar.isHittable)
+        XCTAssertEqual(back.minY, max(safeTop, blockedTop) + 4, accuracy: 1, "Back must use the upper safe slot with the shared four-point gutter")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+    }
+
     static func expectsStacked(_ app: XCUIApplication, host: CGRect) throws -> Bool {
         let value = try snapshot(app)
         let readable = host.intersection(value.available)
