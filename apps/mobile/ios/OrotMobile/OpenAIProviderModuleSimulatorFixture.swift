@@ -154,7 +154,9 @@
             request
         }
 
-        override func stopLoading() {}
+        override func stopLoading() {
+            PendingSentPhotoFixture.current?.cancel(self)
+        }
 
         override func startLoading() {
             guard let url = request.url else { return }
@@ -166,7 +168,7 @@
             }
             guard request.httpMethod == "POST", url.path == "/v1/responses", Self.matchesExactSend(request)
             else { return respond(url, status: 400, body: #"{"error":{"code":"unexpected_synthetic_photo_request"}}"#) }
-            respond(url, status: 200, body: """
+            let receipt = { self.respond(url, status: 200, body: """
             event: response.output_text.delta
             data: {"type":"response.output_text.delta","delta":"Synthetic photo receipt"}
 
@@ -174,7 +176,14 @@
             data: {"type":"response.completed","response":{"status":"completed","output_text":"Synthetic photo receipt"}}
 
 
-            """, contentType: "text/event-stream")
+            """, contentType: "text/event-stream") }
+            if let fixture = PendingSentPhotoFixture.current {
+                if !fixture.hold(self, respond: receipt) {
+                    respond(url, status: 409, body: "{}")
+                }
+            } else {
+                receipt()
+            }
         }
 
         private static func matchesExactSend(_ request: URLRequest) -> Bool {
@@ -184,11 +193,14 @@
                   payload["store"] as? Bool == false, payload["stream"] as? Bool == true,
                   let input = payload["input"] as? [[String: Any]], input.count == 1,
                   input[0]["role"] as? String == "user",
-                  let parts = input[0]["content"] as? [[String: String]], parts.count == 2,
-                  parts[0]["type"] == "input_text",
-                  parts[0]["text"] == "Synthetic red photo"
+                  let parts = input[0]["content"] as? [[String: String]], (2 ... 3).contains(parts.count),
+                  parts[0]["type"] == "input_text", matchesColor(parts[1], red: true)
             else { return false }
-            return matchesColor(parts[1], red: true)
+            if PendingSentPhotoFixture.current != nil {
+                return (parts.count == 2 && parts[0]["text"] == "Synthetic pending red") ||
+                    (parts.count == 3 && parts[0]["text"] == "Synthetic pending pair" && matchesColor(parts[2], red: false))
+            }
+            return parts.count == 2 && parts[0]["text"] == "Synthetic red photo"
         }
 
         /// Validate the transformed JPEGs in the actual provider body.

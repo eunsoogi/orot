@@ -4,8 +4,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
-import { AppState, Text, type AppStateStatus } from 'react-native';
+import { AppState, ScrollView, Text, type AppStateStatus } from 'react-native';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { ConversationScreen } from '../ConversationScreen';
@@ -101,6 +102,15 @@ test.each([
     const view = await render(<Tab overview />);
     try {
       const caption = 'Synthetic outgoing caption';
+      const reading = screen.getByTestId('navigation-route-scroll');
+      await fireEvent.scroll(reading, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 280 },
+          layoutMeasurement: { width: 320, height: 550 },
+          contentSize: { width: 320, height: 1350 },
+        },
+      });
+      const jump = jest.spyOn(ScrollView.prototype, 'scrollTo');
       await fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
       await fireEvent.changeText(
         screen.getByTestId('rag-conversation-input'),
@@ -117,7 +127,11 @@ test.each([
       expect(pending).toMatchObject({ role: 'user', content: caption });
       const expectPending = () => {
         expect(screen.getAllByText(caption)).toHaveLength(1);
-        expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
+        const composer = within(
+          screen.getByTestId('conversation-floating-composer-overlay'),
+        );
+        expect(composer.getByText(caption)).toBeVisible();
+        expect(composer.getByText(/전송 중/u)).toBeVisible();
         expect(
           screen
             .getAllByTestId('conversation-sent-photo-image')
@@ -131,6 +145,9 @@ test.each([
         expect(f.start).toHaveBeenCalledTimes(1);
       };
       expectPending();
+      expect(within(reading).queryByText(caption)).toBeNull();
+      expect(jump).not.toHaveBeenCalled();
+      jump.mockRestore();
 
       // Foreground event alone must restore the authorized paint without another provider event.
       await act(() => phase('inactive'));

@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useConversationWorkspaceBounds } from './useConversationWorkspaceBounds';
 import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
@@ -12,6 +12,7 @@ import { presentDirectPhotos } from './directPhotoPresentation';
 import { sentPhotoPreview } from './conversationBubblePaint';
 import { ConversationMessage } from './ConversationMessage';
 import { ConversationMessageReceipt } from './ConversationMessageReceipt';
+import { CompactConversationPhotoPreview } from './ConversationSentPhoto';
 import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
@@ -53,7 +54,15 @@ export function ConversationOverviewWorkspace({
         <OverviewConversationSurface
           session={session}
           profileVisualLift={profileVisualLift}
-          composer={composer}
+          composer={
+            <>
+              {composer}
+              <OverviewPendingPhoto
+                session={session}
+                sourceActions={sourceActions}
+              />
+            </>
+          }
           mayShowReply={ownsPresentation()}
         >
           <NavigationLeaveStateRegistrationProvider
@@ -66,10 +75,6 @@ export function ConversationOverviewWorkspace({
                 (isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent)?.() !== false
               }
             >
-              <OverviewPendingPhoto
-                session={session}
-                sourceActions={sourceActions}
-              />
               {/* Saved transcript recovery is rendered only by History. */}
               {children}
             </ConversationOverviewVisibility.Provider>
@@ -100,10 +105,17 @@ function OverviewPendingPhoto({
   const [message] = presentDirectPhotos([pending], photos, session.id);
   if (!message || !sentPhotoPreview(message)) return null;
   return (
-    <View style={styles.pendingPhoto} key={message.id}>
-      <ConversationMessage message={message} {...sourceActions} />
+    // Anchor only this pending bubble to the dock so the reading scroll stays in place.
+    <ScrollView
+      style={styles.pendingPhoto}
+      key={message.id}
+      keyboardShouldPersistTaps="handled"
+    >
+      <CompactConversationPhotoPreview.Provider value={true}>
+        <ConversationMessage message={message} {...sourceActions} />
+      </CompactConversationPhotoPreview.Provider>
       <ConversationMessageReceipt delivery={message.delivery} pending />
-    </View>
+    </ScrollView>
   );
 }
 
@@ -112,5 +124,11 @@ const ignoreDashboardLeaveRegistration = () => () => {};
 
 const styles = StyleSheet.create({
   host: { flex: 1, minHeight: 0 },
-  pendingPhoto: { paddingHorizontal: pageHeadingHorizontalInset },
+  pendingPhoto: {
+    position: 'absolute',
+    bottom: '100%',
+    right: pageHeadingHorizontalInset,
+    maxWidth: '85%',
+    maxHeight: 200,
+  },
 });
