@@ -95,7 +95,7 @@ test('the mounted composer lends a fresh sticky native protection witness, not a
   }
 });
 
-test('an exact retained turn cannot substitute stale wording or question order', () => {
+test('an exact retained turn orders unchanged questions and refuses ambiguous identities', () => {
   const review = createInlineVisitReview(
     'generated-two',
     [],
@@ -119,7 +119,7 @@ test('an exact retained turn cannot substitute stale wording or question order',
     current: () => true,
   })?.select(appointment);
   const questions = review.items.map(item => item.question);
-  expect(receipt?.matchesQuestions(questions)).toBe(true);
+  expect(receipt?.orderQuestions(questions)).toEqual(questions);
 
   const replace = (items: typeof review.items) => {
     messages = [
@@ -133,8 +133,21 @@ test('an exact retained turn cannot substitute stale wording or question order',
     ];
   };
   replace([...review.items].reverse());
-  expect(receipt?.matchesQuestions(questions)).toBe(false);
+  expect(receipt?.orderQuestions(questions)).toEqual([...questions].reverse());
   const [first, second] = review.items;
+  expect(
+    receipt?.orderQuestions([questions[0]!, questions[0]!]),
+  ).toBeUndefined();
+  replace([first!, first!]);
+  expect(receipt?.orderQuestions(questions)).toBeUndefined();
+  replace([
+    first!,
+    {
+      ...second!,
+      question: { ...second!.question, identity: { id: 'missing' } },
+    },
+  ]);
+  expect(receipt?.orderQuestions(questions)).toBeUndefined();
   replace([
     {
       ...first!,
@@ -142,5 +155,5 @@ test('an exact retained turn cannot substitute stale wording or question order',
     },
     second!,
   ]);
-  expect(receipt?.matchesQuestions(questions)).toBe(false);
+  expect(receipt?.orderQuestions(questions)).toBeUndefined();
 });

@@ -1,6 +1,8 @@
 import {
   expectPreparedVisitDisplayParity,
   generatedVisitFixtureResult,
+  createGeneratedVisitDisplay,
+  secondGeneratedCandidate,
 } from '../testSupport/expectPreparedVisitDisplayParity';
 import { selectOverviewVisitDisplayReceipt } from '../../../routes/overview/overviewVisitDisplayReceipt';
 import { prepareOwnedVisitQuestionFact } from '../prepareOwnedVisitQuestionFact';
@@ -91,7 +93,7 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
     });
     let appActive = true;
     let liveDisplayed = true;
-    let displayedQuestion = candidate.questionText;
+    const displayed = createGeneratedVisitDisplay(() => appActive);
     const activeRead = jest.fn(
       (...args: Parameters<typeof storage.readSessionMany>) =>
         storage.readSessionMany(...args),
@@ -113,9 +115,7 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
               savedPreviewVisible: true,
             }),
           appointment,
-          matchesQuestions: (questions: readonly { questionText: string }[]) =>
-            questions.length === 1 &&
-            questions[0]?.questionText === displayedQuestion,
+          orderQuestions: displayed.orderQuestions,
           current: () => appActive,
           protectedDataAvailable: async () => appActive,
         },
@@ -152,10 +152,10 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
     );
     const beforeSavedEdit = await expectPreparedVisitDisplayParity(
       () => readPrepared('turn'),
-      text => {
-        displayedQuestion = text;
-      },
+      displayed.editFirstQuestion,
       candidate.questionText,
+      secondGeneratedCandidate.questionText,
+      displayed.reverse,
     );
     await saveReviewedVisitQuestions({
       ...input(repository()),
@@ -189,7 +189,7 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
     expect(
       restored?.visitQuestions?.candidates[0]?.citations[0]?.sourceId,
     ).not.toBe(citation.sourceId);
-    const review = await restoreConversationVisitQuestions({
+    const restoredReview = await restoreConversationVisitQuestions({
       appointmentId: appointment.id,
       ownerKey: 'session:turn',
       candidates: restored!.visitQuestions!.candidates,
@@ -205,11 +205,11 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
           registry: freshRegistry,
         }),
     });
-    expect(review?.review.items[0]?.question.identity?.id).toBe(
+    expect(restoredReview?.review.items[0]?.question.identity?.id).toBe(
       candidate.identity?.id,
     );
-    expect(review?.review.items).toHaveLength(1);
-    expect(review?.review.items[0]).toMatchObject({
+    expect(restoredReview?.review.items).toHaveLength(2);
+    expect(restoredReview?.review.items[0]).toMatchObject({
       selected: true,
       origin: 'saved',
       question: { questionText: '저장한 수정 질문을 확인할까요?' },

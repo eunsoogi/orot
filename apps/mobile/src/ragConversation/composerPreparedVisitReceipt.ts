@@ -46,20 +46,32 @@ export function createComposerPreparedVisitReceipt(input: {
       turnId,
       appointment,
       current,
-      matchesQuestions(questions) {
+      orderQuestions(questions) {
+        if (!current()) return;
         const items = latestOverviewVisitMessage(input.messages(), appointment)
           ?.visitQuestions?.review.items;
-        if (!current() || !items || items.length !== questions.length)
-          return false;
-        return items.every(({ question: visible, origin }, index) => {
-          const expected = questions[index];
-          return (
-            origin === 'candidate' &&
-            visible.identity?.id !== undefined &&
-            visible.identity.id === expected?.identity?.id &&
-            visible.questionText === expected?.questionText
-          );
-        });
+        if (!items || items.length !== questions.length) return;
+        const retained = new Map(
+          questions.map(question => [question.identity?.id, question] as const),
+        );
+        if (retained.has(undefined) || retained.size !== questions.length)
+          return;
+        // Consume each retained ID once. Only original validated questions may leave this boundary.
+        const ordered: (typeof questions)[number][] = [];
+        for (const { question: visible, origin } of items) {
+          const id = visible.identity?.id;
+          const expected = retained.get(id);
+          if (
+            origin !== 'candidate' ||
+            !id ||
+            !expected ||
+            visible.questionText !== expected.questionText
+          )
+            return;
+          retained.delete(id);
+          ordered.push(expected);
+        }
+        return ordered;
       },
       displayReceipt() {
         return selectOverviewVisitDisplayReceipt({
