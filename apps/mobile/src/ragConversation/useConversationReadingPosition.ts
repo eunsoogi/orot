@@ -1,4 +1,7 @@
-import { saveConversationReadingPosition } from './saveConversationReadingPosition';
+import {
+  flushConversationReadingPosition,
+  saveConversationReadingPosition,
+} from './saveConversationReadingPosition';
 import { reportRestoredTranscriptLayout } from '../providers/conversationHistoryDiagnostic';
 import {
   useEffect,
@@ -78,8 +81,10 @@ export function useConversationReadingPosition(input: {
   ) {
     state.cancelled = true;
     state.saveBottom = true;
+    state.write = undefined;
   }
   state.lastUser = lastUser;
+  if (input.focused || input.blocked) state.write = undefined;
   if (input.focused || input.failed || input.blocked || state.cancelled) {
     state.target = undefined;
     if (input.focused || input.failed) state.cancelled = true;
@@ -97,6 +102,7 @@ export function useConversationReadingPosition(input: {
       if (next !== 'active') {
         state.cancelled = true;
         state.target = undefined;
+        state.write = undefined;
         render();
       } else render();
     });
@@ -140,6 +146,7 @@ export function useConversationReadingPosition(input: {
         state.reading = false;
         if (current()) {
           state.ready = true;
+          flushConversationReadingPosition(state, current);
           render();
         }
       }
