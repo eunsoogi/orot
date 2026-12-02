@@ -69,10 +69,15 @@ final class HealthImportUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         for mode in ["linked", "empty"] {
             let fixtureLaunch = Date()
+            print("OROT_HEALTH_FIXTURE_STAGE launch-start \(mode)")
             launch(app, scenario: "common-observations", workoutFixture: mode)
+            print("OROT_HEALTH_FIXTURE_STAGE conversation-ready \(mode)")
             if mode == "linked" {
+                print("OROT_HEALTH_FIXTURE_STAGE save-start")
                 try saveAutoSyncSelection(app, features: ["workouts", "heartRate"])
+                print("OROT_HEALTH_FIXTURE_STAGE save-complete")
                 try assertCompletedSyncStatus(app)
+                print("OROT_HEALTH_FIXTURE_STAGE sync-complete")
             }
             try openHealthLibrary(app)
             if mode == "linked" {
@@ -82,6 +87,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
                 .init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true),
             ]
             try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "health-record-filter-workouts", owners: owners, testCase: self)
+            print("OROT_HEALTH_FIXTURE_STAGE chart-entry \(mode)")
             let chart = node(app, "health-records-workout-heart-rate-chart")
             if mode == "linked" {
                 XCTAssertTrue(chart.waitForAppearance(), app.debugDescription)
@@ -138,7 +144,9 @@ final class HealthImportUITests: OrotFailFastTestCase {
             message = status.exists ? UITestConditions.text(status) : ""
             return !message.isEmpty
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [completed]) == .completed ? message : nil, "자동 동기화 설정을 저장했어요.")
+        let result = UITestConditions.wait(for: [completed])
+        print("OROT_HEALTH_FIXTURE_STAGE save-outcome \(result == .completed ? (message == "자동 동기화 설정을 저장했어요." ? "complete" : "non-success") : "interrupted")")
+        XCTAssertEqual(result == .completed ? message : nil, "자동 동기화 설정을 저장했어요.")
     }
 
     @MainActor
@@ -238,13 +246,5 @@ final class HealthImportUITests: OrotFailFastTestCase {
         XCTAssertTrue(target.waitForAppearance(), app.debugDescription)
         UITestConditions.scrollTo(target, in: app)
         target.tap()
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }
