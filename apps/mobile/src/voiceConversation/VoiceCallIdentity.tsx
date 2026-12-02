@@ -23,6 +23,8 @@ export function SavedVoiceCallIdentity({
 }) {
   return (
     <View
+      // Preserve the avatar and name under the same native identity for geometry capture.
+      collapsable={false}
       style={[styles.identity, compact && styles.compactIdentity]}
       testID="voice-call-identity"
     >

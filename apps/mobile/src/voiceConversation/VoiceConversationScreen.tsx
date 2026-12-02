@@ -205,6 +205,8 @@ export function VoiceConversationScreen({
       >
         {fixedLiveLayout ? (
           <View
+            // Fabric can keep the ID while mounting children beside this view. The UIKit probe needs its subtree.
+            collapsable={false}
             testID="voice-call-screen"
             style={layout.contentStyle}
             onLayout={layout.onLayout}

@@ -38,6 +38,14 @@ test('the Live geometry fixture replaces preparing with listening and keeps call
   expect(modals.map(modal => modal.props.supportedOrientations)).toEqual([
     ['landscape-left', 'landscape-right'],
   ]);
+  expect(screen.getByTestId('voice-call-screen')).toHaveProp(
+    'collapsable',
+    false,
+  );
+  expect(screen.getByTestId('voice-call-identity')).toHaveProp(
+    'collapsable',
+    false,
+  );
   const name = await screen.findByTestId('voice-call-assistant-name');
   expect(name).toHaveTextContent('Synthetic Live assistant');
   expect(name).toHaveProp('accessibilityRole', 'header');
