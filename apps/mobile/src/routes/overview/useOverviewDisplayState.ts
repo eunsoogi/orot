@@ -1,3 +1,5 @@
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useCallback, useRef, useState } from 'react';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
@@ -38,9 +40,18 @@ export function useOverviewDisplayState(activeRead: {
   >('loading');
   const selectionGeneration = useRef(0);
   const hasSnapshot = useRef(false);
+  const chartContinuity = useRef<{
+    revision: number;
+    prove: OverviewReadContinuity;
+  }>(undefined);
 
   const publishChart = useCallback(
-    (snapshot: SelectedOverviewSnapshot, revision: number) => {
+    (
+      snapshot: SelectedOverviewSnapshot,
+      revision: number,
+      prove?: OverviewReadContinuity,
+    ) => {
+      chartContinuity.current = prove ? { revision, prove } : undefined;
       if (selectionGeneration.current === revision) {
         setSelection(snapshot.selection);
         setWidgets(snapshot.widgets);
@@ -70,6 +81,7 @@ export function useOverviewDisplayState(activeRead: {
   const clearSnapshot = useCallback(
     (abort = true, keepWorkoutReceipt = false) => {
       hasSnapshot.current = false;
+      chartContinuity.current = undefined;
       if (abort) activeRead.current?.abort();
       // An inconclusive re-admission may withdraw all paint without retiring the same receipt.
       if (!keepWorkoutReceipt) {
@@ -105,6 +117,20 @@ export function useOverviewDisplayState(activeRead: {
       const currentRead = () => !signal.aborted && current();
       if (!currentRead()) return false;
       const revision = selectionGeneration.current;
+      const proof = chartContinuity.current;
+      if (
+        proof?.revision === revision &&
+        (await conversationExecutionNative()
+          ?.protectedDataAvailable()
+          .catch(() => false)) === true &&
+        currentRead() &&
+        (await proof.prove().catch(() => false)) &&
+        currentRead() &&
+        chartContinuity.current === proof &&
+        selectionGeneration.current === revision
+      )
+        return true;
+      if (!currentRead()) return false;
       let accepted = false;
       // This lane only admits the independent SQLCipher chart receipt. It
       // neither dispatches HealthKit workout work nor falls back to a writer.
@@ -112,7 +138,7 @@ export function useOverviewDisplayState(activeRead: {
         await require('../../storage/secureDatabase').readIsolatedOverview?.(
           new Date(),
           signal,
-          snapshot => {
+          (snapshot, continuity) => {
             if (!currentRead() || revision !== selectionGeneration.current)
               return;
             setHeart(
@@ -120,7 +146,7 @@ export function useOverviewDisplayState(activeRead: {
                 ? retiredWorkout
                 : undefined,
             );
-            publishChart(snapshot, revision);
+            publishChart(snapshot, revision, continuity);
             accepted = true;
           },
         );
