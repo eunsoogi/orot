@@ -5,7 +5,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // Written before React can receive a scene or protected-data transition.
-void OrotSetAppleTranscriptProtected(BOOL available);
+FOUNDATION_EXPORT void OrotSetAppleTranscriptProtected(BOOL available);
 
 @interface OrotAppleTranscriptPages : RCTEventEmitter
 + (BOOL)validateModelReceipt:(NSDictionary *)receipt
