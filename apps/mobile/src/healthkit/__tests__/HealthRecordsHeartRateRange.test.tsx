@@ -110,7 +110,7 @@ test('keeps preview line measurements opt-in and adjustable', async () => {
   );
 });
 
-test('keeps records from different device models separately selectable', async () => {
+test('combines compatible daily BPM from different devices without losing attribution', async () => {
   const day = (hour: number) => new Date(2035, 0, 1, hour).toISOString();
   const a = healthObservation('watch-one', 'heart_rate', day(8));
   if (a.value.kind !== 'quantity' || !a.provenance.source)
@@ -159,24 +159,19 @@ test('keeps records from different device models separately selectable', async (
     includeHiddenElements: true,
   });
   expect(screen.queryByText(/count\/min/u)).toBeNull();
-  expect(screen.getByText(/phone/u)).toBeOnTheScreen();
-  expect(screen.getByText(/watch/u)).toBeOnTheScreen();
-  expect(spans).toHaveLength(2);
-  expect(spans[0]?.props.x1).not.toBe(spans[1]?.props.x1);
+  expect(spans).toHaveLength(1);
   const plot = screen.getByTestId('health-record-chart-values-heart_rate-plot');
   await fireEvent(plot, 'accessibilityAction', {
     nativeEvent: { actionName: 'increment' },
   });
   expect(plot.props.accessibilityLabel).toContain('phone');
-  expect(plot.props.accessibilityLabel).toContain('평균 95 BPM');
-  await fireEvent(plot, 'accessibilityAction', {
-    nativeEvent: { actionName: 'increment' },
-  });
   expect(plot.props.accessibilityLabel).toContain('watch');
-  expect(plot.props.accessibilityLabel).toContain('평균 70 BPM');
+  expect(plot.props.accessibilityLabel).toContain(
+    '최저 60 BPM, 최고 100 BPM, 평균 82 BPM',
+  );
 });
 
-test('monthly heart rate omits duplicate raw-unit legends while keeping measured sources selectable', async () => {
+test('monthly heart rate exposes one selectable same-unit range with all measured sources', async () => {
   const window = {
     fromInclusive: '2035-01-01T00:00:00.000Z',
     toInclusive: '2035-01-31T00:00:00.000Z',
@@ -187,17 +182,23 @@ test('monthly heart rate omits duplicate raw-unit legends while keeping measured
       window={window}
       load={async () => ({
         kind: 'quantity',
-        rows: ['synthetic-watch', 'synthetic-phone'].map((product, index) => ({
-          effectiveAt: '2035-01-11T12:00:00.000Z',
-          concept: 'heart_rate',
-          unit: 'count/min',
-          source: JSON.stringify(['sensor', 'healthkit', 'synthetic', product]),
-          sampleCount: 2,
-          min: 60 + index * 10,
-          max: 80 + index * 10,
-          mean: 70 + index * 10,
-          sum: 140 + index * 20,
-        })),
+        rows: [
+          {
+            effectiveAt: '2035-01-11T12:00:00.000Z',
+            concept: 'heart_rate',
+            unit: 'count/min',
+            source: 'combined-measured-quantity',
+            contributingSources: ['synthetic-watch', 'synthetic-phone'].map(
+              product =>
+                JSON.stringify(['sensor', 'healthkit', product, product]),
+            ),
+            sampleCount: 4,
+            min: 60,
+            max: 90,
+            mean: 75,
+            sum: 300,
+          },
+        ],
       })}
     />,
   );
@@ -212,10 +213,6 @@ test('monthly heart rate omits duplicate raw-unit legends while keeping measured
     nativeEvent: { actionName: 'increment' },
   });
   expect(plot.props.accessibilityLabel).toContain('synthetic-watch');
-  expect(plot.props.accessibilityLabel).toContain('평균 70 BPM');
-  await fireEvent(plot, 'accessibilityAction', {
-    nativeEvent: { actionName: 'increment' },
-  });
   expect(plot.props.accessibilityLabel).toContain('synthetic-phone');
-  expect(plot.props.accessibilityLabel).toContain('평균 80 BPM');
+  expect(plot.props.accessibilityLabel).toContain('평균 75 BPM');
 });

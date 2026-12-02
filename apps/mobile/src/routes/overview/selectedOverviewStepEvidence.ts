@@ -5,14 +5,18 @@ import {
   readOverviewChartHealthContext,
 } from '../../healthEvidence/healthContext/healthContextReport';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
-import { overviewMetricWindow } from './metricLoader';
+import {
+  overviewMetricWindow,
+  projectOverviewMetricSnapshot,
+} from './metricLoader';
 import {
   projectOverviewMetric,
   selectOverviewQuantitySeries,
 } from './metricProjection';
 import { readOverviewPreferenceProof } from './selectedOverviewSnapshot';
 
-export type OverviewComparisonMetric = 'steps' | 'bodyMass';
+export type OverviewComparisonMetric =
+  'steps' | 'bodyMass' | 'workouts' | 'heartRate';
 
 /** Local-only source equivalence. Run inside the current native guarded
  * snapshot, never on a cached widget or a provider-supplied period. */
@@ -21,13 +25,24 @@ export async function readSelectedOverviewComparisonEvidence(
   now: Date,
   signal: AbortSignal,
   metricName: OverviewComparisonMetric,
+  purpose: 'comparison' | 'daily-headline' = 'comparison',
 ) {
   if (signal.aborted) return;
   const { selection, witness } = await readOverviewPreferenceProof(tx);
-  if (!selection.includes(metricName) || !witness || signal.aborted) return;
+  // The default selection can display ordinary heart rate without a preference row.
+  if (
+    !selection.includes(metricName) ||
+    (!witness && metricName !== 'heartRate') ||
+    signal.aborted
+  )
+    return;
   const steps = metricName === 'steps';
-  const concept = steps ? 'step_count' : 'body_mass';
-  const unit = steps ? 'count' : 'kg';
+  const { concept, unit } = {
+    steps: { concept: 'step_count', unit: 'count' },
+    bodyMass: { concept: 'body_mass', unit: 'kg' },
+    workouts: { concept: 'workout_duration', unit: 'min' },
+    heartRate: { concept: 'heart_rate', unit: 'count/min' },
+  }[metricName];
   const window = overviewMetricWindow(now);
   const chartReport = await readOverviewChartHealthContext(tx, window);
   if (signal.aborted) return;
@@ -40,7 +55,7 @@ export async function readSelectedOverviewComparisonEvidence(
   if (!chartSeries) return;
   const capped = 'quantity_sensor_series_limit_reached';
   if (chartReport.limitations.includes(capped)) return;
-  // Body Mass already has the canonical chart series in this protected
+  // Other comparison metrics already have the canonical series in this protected
   // transaction. Do not run a broad measurements report or its heart/workout enrichment.
   const period = steps
     ? await readHealthContextReport(tx, window, ['activity'], signal)
@@ -57,8 +72,15 @@ export async function readSelectedOverviewComparisonEvidence(
   // Keep the existing independent Steps match and the exact same local sensor.
   if (chosen.length !== 1 || stableJson(chosen[0]) !== stableJson(chartSeries))
     return;
-  const metric = projectOverviewMetric(chartReport, metricName, '');
-  if (!metric || (!steps && !metric.comparison)) return;
+  // For tool comparisons, use the display's recognized source and unit
+  // compatibility. The existing daily Steps lookup still uses its own proof.
+  const comparing = purpose === 'comparison';
+  const metric = comparing
+    ? (await projectOverviewMetricSnapshot(tx, now, [], chartReport)).metrics[
+        metricName
+      ]
+    : projectOverviewMetric(chartReport, metricName, '');
+  if (signal.aborted || !metric || (comparing && !metric.comparison)) return;
   const days = steps
     ? period.days
     : period.days.filter(day => !day.partial).slice(-14);
@@ -98,6 +120,7 @@ export async function readSelectedOverviewStepEvidence(
     now,
     signal,
     'steps',
+    'daily-headline',
   );
   const period = source?.period;
   if (

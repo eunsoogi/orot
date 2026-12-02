@@ -51,6 +51,7 @@ export async function finishCanonicalLocalStartup(
   pending: PendingCanonicalLocalStartup,
   database: DB,
   repositoryCurrent: () => boolean,
+  observeUpgrade?: (running: boolean) => void,
 ) {
   const current = () => pending.isCurrent();
   // The native owner commits the ready marker only after it verifies this schema and file set.
@@ -58,6 +59,9 @@ export async function finishCanonicalLocalStartup(
     database,
     async () => {},
     current,
+    running => {
+      if (!running || current()) observeUpgrade?.(running);
+    },
   );
   const repository = await completeCanonicalLocalStorageSetup(
     database,

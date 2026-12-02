@@ -121,7 +121,8 @@ export function ConversationHistory(
     loadOlder: onLoadOlderHistory,
     messages: transcript,
     sessionId,
-    focusId: replyFocus?.canReveal() ? replyFocus.messageId : reading.targetId,
+    focusId: replyFocus?.canReveal() ? replyFocus.messageId : undefined,
+    readingTargetId: reading.targetId,
     focusGeneration: replyFocus?.generation,
     firstRowInset: styles.container.paddingTop,
     history: historyView,
@@ -161,7 +162,6 @@ export function ConversationHistory(
           window,
           userScrolling,
           expectedOffset,
-          followsBottom,
         })}
         scrollEventThrottle={16}
         testID="rag-conversation-history"

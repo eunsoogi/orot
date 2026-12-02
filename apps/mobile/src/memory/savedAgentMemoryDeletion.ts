@@ -1,7 +1,10 @@
 import type { AgentSavedMemory, SavedMemory } from './unifiedSavedMemories';
 import type { SqlDatabase } from '@orot/storage';
 
-type DeleteExpected = (current: () => boolean) => Promise<boolean>;
+type DeleteExpected = (
+  current: () => boolean,
+  requirePhysical?: boolean,
+) => Promise<boolean>;
 const deletions = new WeakMap<SavedMemory, DeleteExpected>();
 
 /** Only the admitted storage reader can attach a delete capability to this row
@@ -12,7 +15,7 @@ export function bindSavedAgentMemoryDeletion(
   serialized: string,
   storageCurrent: () => boolean,
 ) {
-  deletions.set(row, current => {
+  deletions.set(row, (current, requirePhysical) => {
     const { deleteExactAgentMemory } =
       require('../storage/agentMemoryExactDeletion') as typeof import('../storage/agentMemoryExactDeletion');
     return deleteExactAgentMemory(
@@ -20,6 +23,7 @@ export function bindSavedAgentMemoryDeletion(
       row.id,
       serialized,
       () => current() && storageCurrent(),
+      requirePhysical,
     );
   });
 }
