@@ -41,7 +41,7 @@ test('cohort tasks preserve the complete registered inventory, including every f
     ...profiles.flatMap((profile) => iosTestInventory(profile)),
     ...iosTestInventory('speech', 'preparation'),
   ]);
-  assert.equal(actual.size, 299);
+  assert.equal(actual.size, 300);
   // Both native cache cases must execute exactly once in Core integration.
   for (const identifier of [
     'OrotIntegrationTests/HermesDomainIntegrationTests/testNativePeriodStatementCachePreservesOwnerBoundaries',
