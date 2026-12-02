@@ -153,6 +153,7 @@ export function useOverviewSavedVisitPreview({
     accessVersion,
     appointment,
     canAccess,
+    displayed,
     loadSaved,
     retire,
     revision,
