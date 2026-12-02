@@ -118,6 +118,11 @@ test.each([
       );
       await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
       expect(prepare.mock.calls[0]?.[4]?.intent).toBe('visit-questions');
+      // The simulator releases this execution lease and queries SQLite using the durable ID.
+      const requestId = prepare.mock.calls[0]?.[3]?.retentionRequestId;
+      const sessionId = store.getSnapshot().activeId;
+      expect(requestId).toEqual(expect.any(String));
+      expect(leaseId).toBe(`${requestId}:lease:${sessionId}:1`);
       await act(async () => {
         phase = 'background';
         receive({ kind: 'phase' });
@@ -140,7 +145,6 @@ test.each([
         expect(confirm).toBeDefined();
         return confirm;
       }
-      const interruptedSessionId = store.getSnapshot().activeId;
       let retry = await confirmRestart();
       const current = () => store.getSnapshot().sessions[0];
       if (owner === 'stopped-while-opening') {
@@ -211,26 +215,24 @@ test.each([
         await act(() => {
           store.create();
         });
-        expect(store.getSnapshot().activeId).not.toBe(interruptedSessionId);
+        expect(store.getSnapshot().activeId).not.toBe(sessionId);
       }
       await act(async () => {
         retry?.();
         retry?.();
       });
       if (owner !== 'replaced' && !sessionReplaced) {
-        expect(store.getSnapshot().activeId).toBe(interruptedSessionId);
+        expect(store.getSnapshot().activeId).toBe(sessionId);
         await waitFor(() =>
           expect(prepare.mock.calls.length + generic.mock.calls.length).toBe(2),
         );
         expect(generic).not.toHaveBeenCalled();
         expect(prepare.mock.calls[1]?.[4]).toBe(prepare.mock.calls[0]?.[4]);
         expect(prepare.mock.calls[1]?.[0]).toBe(prepare.mock.calls[0]?.[0]);
-        expect(prepare.mock.calls[1]?.[3]?.retentionRequestId).toEqual(
-          expect.any(String),
-        );
-        expect(prepare.mock.calls[1]?.[3]?.retentionRequestId).not.toBe(
-          prepare.mock.calls[0]?.[3]?.retentionRequestId,
-        );
+        const retryRequest = prepare.mock.calls[1]?.[3]?.retentionRequestId;
+        expect(retryRequest).toEqual(expect.any(String));
+        expect(retryRequest).not.toBe(requestId);
+        expect(leaseId).toBe(`${retryRequest}:lease:${sessionId}:1`);
       } else {
         expect(prepare).toHaveBeenCalledTimes(1);
         expect(generic).not.toHaveBeenCalled();

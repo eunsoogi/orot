@@ -54,13 +54,6 @@ async function releaseInBackground(id: string) {
 // process it unchanged. The fixture never sends a phase or expiry event.
 const observedExecution = native && {
   ...native,
-  ...(native.beginPreparation && {
-    async beginPreparation(id: string) {
-      const granted = (await native.beginPreparation?.(id)) === true;
-      if (granted) observed.lease = id;
-      return granted;
-    },
-  }),
   async begin(id: string) {
     const granted = await native.begin(id);
     if (granted) observed.lease = id;
@@ -105,11 +98,12 @@ function VisitRetryConversation() {
     ConversationScreenProps['prepareVisitQuestions']
   > = async (request, history, signal, observer, context) => {
     const id = observer?.retentionRequestId;
+    // The explicit shortcut acquires its first native lease after the durable request starts.
+    const lease = `${id}:lease:${store.getSnapshot().activeId}:1`;
     if (
       !native?.bridgeAvailable ||
-      !observed.lease ||
       !id ||
-      observed.lease !== id ||
+      observed.lease !== lease ||
       !signal ||
       context !== entry
     )
@@ -117,7 +111,7 @@ function VisitRetryConversation() {
     probe.starts++;
     if (probe.starts === 1) {
       probe.original = id;
-      originalLease = id;
+      originalLease = lease;
       setStatus('visit-held');
       // No continued work or checkpoint is requested for this synthetic wait.
       // The native short lease can end it while the app is really in background.
@@ -131,8 +125,8 @@ function VisitRetryConversation() {
       probe.starts !== 2 ||
       id === probe.original ||
       (controlledRelease
-        ? releasedLease !== probe.original || observed.ended.size !== 0
-        : !observed.ended.has(probe.original) || observed.ended.size !== 1) ||
+        ? releasedLease !== originalLease || observed.ended.size !== 0
+        : !observed.ended.has(originalLease) || observed.ended.size !== 1) ||
       observed.protectedLoss
     )
       return { status: 'failure', kind: 'unavailable' };
@@ -181,7 +175,7 @@ function VisitRetryConversation() {
       ).length;
     setStatus(
       row
-        ? `starts:${probe.starts} generic:${probe.generic} expiry:${observed.ended.size} released:${Number(releasedLease === probe.original)} protectedLoss:${Number(observed.protectedLoss)} original:${row.original_status} reason:${row.original_reason} retry:${row.retry_status} completions:${row.completions} retryCompletions:${row.retry_completions} targetCards:${cards}`
+        ? `starts:${probe.starts} generic:${probe.generic} expiry:${observed.ended.size} released:${Number(releasedLease === originalLease)} protectedLoss:${Number(observed.protectedLoss)} original:${row.original_status} reason:${row.original_reason} retry:${row.retry_status} completions:${row.completions} retryCompletions:${row.retry_completions} targetCards:${cards}`
         : 'readback-unavailable',
     );
   }
