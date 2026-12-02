@@ -17,9 +17,11 @@ class RecordsSnapshotSurface: RCTView {
             publishCoveredGeneration()
         }
     }
+
     @objc var presentationGeneration: NSNumber? {
         didSet { setNeedsLayout() }
     }
+
     @objc var retireOnWindowRebind = false
     @objc var parkOnSameWindowDetach = false
     private var parkedGeneration: Int?
@@ -241,10 +243,8 @@ final class AppointmentSnapshotShields {
     }
 
     func apply(_ action: (RecordsSnapshotShield) -> Void) {
-        for shield in owners.objectEnumerator()?.allObjects ?? [] {
-            if let shield = shield as? RecordsSnapshotShield {
-                action(shield)
-            }
+        for case let shield as RecordsSnapshotShield in owners.objectEnumerator()?.allObjects ?? [] {
+            action(shield)
         }
     }
 }
