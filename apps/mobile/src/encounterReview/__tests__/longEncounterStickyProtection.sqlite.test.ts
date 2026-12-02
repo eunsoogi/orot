@@ -32,7 +32,7 @@ test('a native lock and unlock missed by JS retires held local page generation',
     await started.wait;
     // The availability Boolean and JS subscription never report the lock. Only
     // the app-owned native generation records the protected-data transition.
-    f.generation.mockResolvedValue('2686cef9-2adf-48e6-b055-c2a1777ba952');
+    f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     model.release();
     await pending;
     expect(f.controller.state.status).toBe('unavailable');
@@ -50,12 +50,12 @@ test('a native lock and unlock missed by JS retires held local page generation',
 test('the legacy Boolean cannot authorize the local page route without a native generation', async () => {
   const f = await harness();
   try {
-    f.generation.mockResolvedValue(null);
+    f.setProtectionGeneration(null);
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('unavailable');
     expect(f.calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
-    f.generation.mockResolvedValue('2686cef9-2adf-48e6-b055-c2a1777ba952');
+    f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('pending');
     expect(f.calls()).toBe(2);
@@ -70,7 +70,7 @@ test('missed native revocation also prevents saving a previously presented exact
   try {
     await f.controller.start(consent);
     expect(f.controller.state.status).toBe('pending');
-    f.generation.mockResolvedValue('2686cef9-2adf-48e6-b055-c2a1777ba952');
+    f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     await f.controller.decide('approve');
     expect(f.controller.state.status).toBe('unavailable');
     expect(f.controller.state.pending).toBeUndefined();
