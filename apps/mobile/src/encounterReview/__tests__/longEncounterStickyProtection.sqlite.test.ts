@@ -80,3 +80,28 @@ test('missed native revocation also prevents saving a previously presented exact
     f.controller.dispose();
   }
 });
+
+test('a gesture after missed native revocation cannot repaint the published Apple review', async () => {
+  const f = await harness();
+  try {
+    await f.controller.start(consent);
+    const shown = f.controller.state.pending!;
+    const [candidate] = shown.candidates;
+    // Establish that the same displayed snapshot accepts a gesture before its lease changes.
+    f.controller.toggle(candidate!.id, shown);
+    expect(f.controller.state.selected).not.toContain(candidate!.id);
+
+    f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+    f.controller.edit(candidate!.id, 'text', 'Synthetic late edit', shown);
+
+    expect(f.controller.state).toEqual({
+      status: 'unavailable',
+      selected: [],
+      candidates: [],
+    });
+    expect(f.calls()).toBe(2);
+    expect(await fixture.rows()).toEqual([]);
+  } finally {
+    f.controller.dispose();
+  }
+});
