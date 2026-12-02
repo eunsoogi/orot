@@ -3,6 +3,8 @@ import {
   type OverviewVisitDisplayReceipt,
 } from '../../routes/overview/overviewVisitDisplayReceipt';
 import type { Appointment } from '@orot/domain';
+import type { NextVisitQuestion } from '../../nextVisitQuestions/types';
+import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { AiFeatureLocalData } from './localData';
 import type { AiFeatureServices } from './featureServices';
@@ -19,6 +21,12 @@ type PreparedVisitOwner = Readonly<{
   turnId: string;
   mountedSession: number;
   displayReceipt(): OverviewVisitDisplayReceipt | undefined;
+  matchesQuestions(
+    questions: readonly Pick<
+      NextVisitQuestion<VisitQuestionEvidenceItem>,
+      'identity' | 'questionText'
+    >[],
+  ): boolean;
   appointment: Appointment;
   /** Positive current live presentation owner, not a ranked or archived row. */
   current(): boolean;
@@ -121,13 +129,17 @@ export async function prepareOwnedVisitQuestionFact(input: {
           )
             return;
       }
-      if (!(await confirm(demand))) return;
+      // Edit and reorder actions can change the displayed review without replacing the retained turn.
+      const displayedQuestions = review.review.items.map(item => item.question);
+      if (
+        !(await confirm(demand)) ||
+        !owner.matchesQuestions(displayedQuestions)
+      )
+        return;
       const content =
         'prepared_visit_questions: ' +
         JSON.stringify({
-          questions: review.review.items.map(
-            item => item.question.questionText,
-          ),
+          questions: displayedQuestions.map(item => item.questionText),
         });
       // Bind to the exact turn's actual retained lineage; IDs stay local.
       return { content, revision: fingerprint(restored) };

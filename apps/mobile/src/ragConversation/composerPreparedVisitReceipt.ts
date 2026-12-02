@@ -1,4 +1,3 @@
-import type { Appointment } from '@orot/domain';
 import type { PreparedVisitReceipt } from '../aiFeatures/integration/prepareOwnedVisitQuestionFact';
 import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
 import { conversationExecutionNative } from './conversationExecutionNative';
@@ -21,7 +20,7 @@ export function createComposerPreparedVisitReceipt(input: {
 }): PreparedVisitReceipt | undefined {
   const lease = input.lease();
   if (!lease) return;
-  const select = (appointment: Appointment) => {
+  const select: PreparedVisitReceipt['select'] = appointment => {
     const turnId = latestOverviewVisitMessage(
       input.original,
       appointment,
@@ -47,6 +46,21 @@ export function createComposerPreparedVisitReceipt(input: {
       turnId,
       appointment,
       current,
+      matchesQuestions(questions) {
+        const items = latestOverviewVisitMessage(input.messages(), appointment)
+          ?.visitQuestions?.review.items;
+        if (!current() || !items || items.length !== questions.length)
+          return false;
+        return items.every(({ question: visible, origin }, index) => {
+          const expected = questions[index];
+          return (
+            origin === 'candidate' &&
+            visible.identity?.id !== undefined &&
+            visible.identity.id === expected?.identity?.id &&
+            visible.questionText === expected?.questionText
+          );
+        });
+      },
       displayReceipt() {
         return selectOverviewVisitDisplayReceipt({
           pending: false,

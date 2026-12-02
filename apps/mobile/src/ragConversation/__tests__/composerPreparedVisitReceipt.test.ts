@@ -94,3 +94,53 @@ test('the mounted composer lends a fresh sticky native protection witness, not a
     else NativeModules.ConversationExecutionModule = original;
   }
 });
+
+test('an exact retained turn cannot substitute stale wording or question order', () => {
+  const review = createInlineVisitReview(
+    'generated-two',
+    [],
+    [candidate, { ...candidate, questionText: 'Second synthetic question' }],
+    [],
+    (() => {
+      let id = 0;
+      return () => 'synthetic-question-' + ++id;
+    })(),
+  );
+  const original = {
+    ...generated,
+    visitQuestions: { ...generated.visitQuestions, review },
+  };
+  let messages: DisplayMessage[] = [original];
+  const receipt = createComposerPreparedVisitReceipt({
+    mountedSession: 7,
+    original: messages,
+    messages: () => messages,
+    lease: () => ({ id: 'owned-session', version: 0 }),
+    current: () => true,
+  })?.select(appointment);
+  const questions = review.items.map(item => item.question);
+  expect(receipt?.matchesQuestions(questions)).toBe(true);
+
+  const replace = (items: typeof review.items) => {
+    messages = [
+      {
+        ...original,
+        visitQuestions: {
+          ...original.visitQuestions,
+          review: { ...review, items },
+        },
+      },
+    ];
+  };
+  replace([...review.items].reverse());
+  expect(receipt?.matchesQuestions(questions)).toBe(false);
+  const [first, second] = review.items;
+  replace([
+    {
+      ...first!,
+      question: { ...first!.question, questionText: 'Edited locally' },
+    },
+    second!,
+  ]);
+  expect(receipt?.matchesQuestions(questions)).toBe(false);
+});

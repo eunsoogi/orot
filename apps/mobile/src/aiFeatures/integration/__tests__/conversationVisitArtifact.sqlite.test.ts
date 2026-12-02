@@ -1,3 +1,7 @@
+import {
+  expectPreparedVisitDisplayParity,
+  generatedVisitFixtureResult,
+} from '../testSupport/expectPreparedVisitDisplayParity';
 import { selectOverviewVisitDisplayReceipt } from '../../../routes/overview/overviewVisitDisplayReceipt';
 import { prepareOwnedVisitQuestionFact } from '../prepareOwnedVisitQuestionFact';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -25,7 +29,6 @@ import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { restoreConversationVisitQuestions } from '../restoreConversationVisitQuestions';
 import { prepareConversationVisitRetention } from '../prepareConversationVisitRetention';
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
-import { createInlineVisitReview } from '../../../nextVisitQuestions/inlineVisitReview';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 
 test('reopens a source-backed visit candidate from SQLite and refuses a changed appointment', async () => {
@@ -71,29 +74,8 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
       registry,
       async () => data,
     ).registerVisitQuestionSource;
-    const generatedReview = createInlineVisitReview(
-      'session:turn',
-      [],
-      [candidate],
-      [],
-      () => candidate.identity!.id,
-    );
-    const result = {
-      status: 'ready',
-      appointment,
-      review: generatedReview,
-      selectedAi: { provider: { id: 'provider' }, modelId: 'model' },
-      generation: {
-        status: 'ready',
-        questions: [candidate],
-        caveats: [],
-        validateSource: async () => true,
-      },
-    } as unknown as Parameters<
-      typeof prepareConversationVisitRetention
-    >[0]['result'];
     const prepared = await prepareConversationVisitRetention({
-      result,
+      result: generatedVisitFixtureResult(),
       question: '진료 질문을 준비해 주세요',
       answer: '준비했어요',
       loadLocalData: async () => data,
@@ -109,6 +91,7 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
     });
     let appActive = true;
     let liveDisplayed = true;
+    let displayedQuestion = candidate.questionText;
     const activeRead = jest.fn(
       (...args: Parameters<typeof storage.readSessionMany>) =>
         storage.readSessionMany(...args),
@@ -130,6 +113,9 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
               savedPreviewVisible: true,
             }),
           appointment,
+          matchesQuestions: (questions: readonly { questionText: string }[]) =>
+            questions.length === 1 &&
+            questions[0]?.questionText === displayedQuestion,
           current: () => appActive,
           protectedDataAvailable: async () => appActive,
         },
@@ -164,13 +150,12 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
     expect(await retiredFact?.revalidate(new AbortController().signal)).toBe(
       false,
     );
-    const preparedFact = await readPrepared('turn');
-    expect(preparedFact?.content).toBe(
-      'prepared_visit_questions: ' +
-        JSON.stringify({ questions: [candidate.questionText] }),
-    );
-    expect(await preparedFact?.revalidate(new AbortController().signal)).toBe(
-      true,
+    const beforeSavedEdit = await expectPreparedVisitDisplayParity(
+      () => readPrepared('turn'),
+      text => {
+        displayedQuestion = text;
+      },
+      candidate.questionText,
     );
     await saveReviewedVisitQuestions({
       ...input(repository()),
@@ -182,9 +167,9 @@ test('reopens a source-backed visit candidate from SQLite and refuses a changed 
     });
     // A local edit is not generated-artifact-only content. Do not fall back
     // to stale generated wording or transmit the user's saved replacement.
-    expect(await preparedFact?.revalidate(new AbortController().signal)).toBe(
-      false,
-    );
+    expect(
+      await beforeSavedEdit?.revalidate(new AbortController().signal),
+    ).toBe(false);
     expect(await readPrepared('turn')).toBeUndefined();
     connection.close();
     connection = openSqliteTestDatabase(path);
