@@ -66,6 +66,22 @@ test('one exact selected overnight episode reproduces the mounted headline witho
       });
       return result;
     };
+    // A fresh install already displays Sleep using the same authoritative default.
+    const projected = await readSelectedOverviewProjection(database, now);
+    expect(projected.selection).toContain('sleep');
+    const tile = projected.chart.metrics.sleep;
+    if (!tile) throw new Error('Expected the default Sleep widget.');
+    await render(<OverviewMetricCard metric={tile} width={320} />);
+    expect(
+      screen.getByTestId('overview-metric-summary-sleep').props
+        .accessibilityLabel,
+    ).toContain('7시간 0분');
+    const defaultEpisode = await read();
+    expect(defaultEpisode).toMatchObject({
+      selectionWitness: null,
+      fact: { displayedDate: '2035-01-21', asleepMinutes: 420 },
+    });
+
     await saveOverviewMetricSelection(repository, ['steps', 'bodyMass']);
     expect(await read()).toBeUndefined();
     await saveOverviewMetricSelection(repository, ['sleep', 'steps']);
@@ -85,14 +101,7 @@ test('one exact selected overnight episode reproduces the mounted headline witho
     expect(JSON.stringify(value?.fact)).not.toMatch(
       /private-|stage-core|T00:/u,
     );
-    const tile = (await readSelectedOverviewProjection(database, now)).chart
-      .metrics.sleep;
-    if (!tile) throw new Error('Expected the stock Sleep widget.');
-    await render(<OverviewMetricCard metric={tile} width={320} />);
-    expect(
-      screen.getByTestId('overview-metric-summary-sleep').props
-        .accessibilityLabel,
-    ).toContain('7시간 0분');
+    expect(value?.fact).toEqual(defaultEpisode?.fact);
     // A newer source-less record may feed the daily summary but cannot be used
     // as that exact latest episode or fall back to one from earlier.
     await put('no-exact-device', '', 'asleepCore', day(7), day(8));
