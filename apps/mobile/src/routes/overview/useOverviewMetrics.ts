@@ -234,7 +234,7 @@ export function useOverviewMetrics() {
     selection: display.selection,
     ...(display.widgets ? { widgets: display.widgets } : {}),
     metrics: display.metrics,
-    stepsStatus: display.stepsStatus,
+    ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
     quantityTruncated: display.quantityTruncated,
     state: display.state,
     ...(display.heart ? { heart: display.heart } : {}),

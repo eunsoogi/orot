@@ -19,13 +19,6 @@ const projection = {
   latest: { date: '2026-10-01', value: 300 },
 } as unknown as OverviewMetricProjection;
 
-const plan = {
-  quantities: [],
-  days: [],
-  limitations: [],
-  window: overviewMetricWindow(new Date()),
-};
-
 function View({
   request,
   focused,
@@ -40,10 +33,24 @@ function View({
 }
 
 test('Steps wait for reveal and settled exact result does not reopen on ordinary return', async () => {
-  const appState = jest.replaceProperty(AppState, 'currentState', 'active');
+  const phase = AppState.currentState;
+  AppState.currentState = 'active';
+  const remove = jest.fn();
+  const listener = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove });
   jest.useFakeTimers();
   const revision = { current: 0 };
-  const request = { plan, confirm: async () => true, revision: 0 };
+  const request: OverviewStepRequest = {
+    plan: {
+      quantities: [],
+      days: [],
+      limitations: [],
+      window: overviewMetricWindow(new Date()),
+    },
+    confirm: async () => true,
+    revision: 0,
+  };
   const node = (active: boolean, focused = true) => (
     <AppRuntimeActivation.Provider value={active}>
       <View request={request} focused={focused} revision={revision} />
@@ -54,27 +61,32 @@ test('Steps wait for reveal and settled exact result does not reopen on ordinary
     return 'published';
   });
   try {
-    const view = render(node(false));
+    const view = await render(node(false));
     expect(view.getByText('pending')).toBeTruthy();
     await act(async () => {
       jest.runOnlyPendingTimers();
     });
     expect(mockReadDisplaySteps).not.toHaveBeenCalled();
-    view.rerender(node(true));
+    expect(listener).not.toHaveBeenCalled();
+    await view.rerender(node(true));
     await act(async () => {
       jest.runOnlyPendingTimers();
     });
     expect(view.getByText('300')).toBeTruthy();
     expect(mockReadDisplaySteps).toHaveBeenCalledTimes(1);
-    view.rerender(node(true, false));
-    view.rerender(node(true, true));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    await view.rerender(node(true, false));
+    await view.rerender(node(true, true));
     await act(async () => {
       jest.runOnlyPendingTimers();
     });
     expect(view.getByText('300')).toBeTruthy();
     expect(mockReadDisplaySteps).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
   } finally {
-    appState.restore();
+    listener.mockRestore();
+    AppState.currentState = phase;
     jest.useRealTimers();
   }
 });

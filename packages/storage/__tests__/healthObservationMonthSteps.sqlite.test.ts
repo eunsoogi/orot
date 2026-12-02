@@ -23,6 +23,7 @@ test('Records Steps monthly chart keeps disjoint packets and raw paging', async 
       const row = healthObservation(id, 'step_count', start);
       await records.put('health_observation', {
         ...row,
+        ingestedAt: start,
         ...(end ? { endedAt: end } : {}),
         value: { kind: 'quantity', amount: count, unit: 'count' },
         provenance: {
