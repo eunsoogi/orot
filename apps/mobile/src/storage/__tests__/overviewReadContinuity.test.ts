@@ -182,13 +182,14 @@ test.each(['before-away', 'after-return', 'window', 'lock', 'writer'] as const)(
         () => true,
         new AbortController().signal,
       );
-      void borrowed.then(observed);
+      const completion = borrowed.then(observed);
       releaseResume(resumed);
       await resume;
       await jest.advanceTimersByTimeAsync(5_000);
       if (outcome === 'before-away') expect(observed).not.toHaveBeenCalled();
       releaseOriginal(initial);
       expect(await borrowed).toBe(outcome === 'before-away');
+      await completion;
       expect(native).toHaveBeenCalledTimes(outcome === 'writer' ? 1 : 2);
       expect(publish).toHaveBeenCalledTimes(1);
     } finally {

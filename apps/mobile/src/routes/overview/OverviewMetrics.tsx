@@ -150,7 +150,7 @@ export function OverviewMetrics({
       }
       accessibilityElementsHidden={data.chartCovered}
       pointerEvents={data.chartCovered ? 'none' : 'auto'}
-      style={{ width, opacity: data.chartCovered ? 0 : 1 }}
+      style={[{ width }, data.chartCovered && styles.coveredChart]}
     >
       {content}
     </View>
