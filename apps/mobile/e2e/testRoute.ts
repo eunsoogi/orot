@@ -18,6 +18,7 @@ export const capabilityScenarios = [
   'ai-feature-visit-questions',
   'evidence-visual',
   'conversation-visual',
+  'conversation-saved-a2ui',
   'conversation-retention',
   'conversation-saved-report-sheet',
   'conversation-background-retention',
