@@ -196,6 +196,9 @@ test('the expanded large-text fixture supplies a long, separately scrollable tra
   expect(
     await screen.findByText(t('ragConversation.voice.listeningAutomatically')),
   ).toBeVisible();
+  expect(screen.getByTestId('voice-call-status')).toHaveTextContent(
+    t('ragConversation.voice.listeningAutomatically'),
+  );
   expect(screen.getByTestId('voice-transcript-scroll')).toBeOnTheScreen();
   expect(
     screen.getAllByTestId('voice-transcript-line', {

@@ -19,11 +19,13 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
             XCUIDevice.shared.orientation = previous
         }
         app.launch()
-        let status = app.staticTexts["듣고 있어요. 잠시 멈추면 답변을 준비해요."]
+        // Fabric can also expose a child with the listening label.
+        let statuses = app.staticTexts.matching(NSPredicate(format: "identifier == %@", "voice-call-status"))
+        let listening = statuses.matching(NSPredicate(format: "label == %@", "듣고 있어요. 잠시 멈추면 답변을 준비해요."))
         let names = app.staticTexts.matching(identifier: "voice-call-assistant-name")
         let transcript = UITestConditions.element(app, "voice-transcript-scroll")
         let end = app.buttons["voice-call-end"]
-        guard UITestConditions.exists(status), UITestConditions.exists(transcript),
+        guard UITestConditions.exists(listening.element), statuses.count == 1, UITestConditions.exists(transcript),
               UITestConditions.exists(end), names.count == 1
         else {
             XCTFail("Live transcript did not become ready in listening")
@@ -62,6 +64,7 @@ final class LiveVoiceExpandedTranscriptUITests: OrotFailFastTestCase {
         }
         XCTAssertTrue(isReadable(oldest), "Oldest transcript row is clipped or unreachable")
         XCTAssertFalse(isReadable(newest), "Transcript did not scroll away from the latest row")
+        XCTAssertEqual(listening.count, 1)
         XCTAssertEqual(transcript.frame, viewport)
         XCTAssertEqual(names.count, 1)
         XCTAssertEqual(names.element.frame, fixedName)
