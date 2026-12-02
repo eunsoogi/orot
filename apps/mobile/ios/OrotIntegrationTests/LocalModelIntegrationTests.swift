@@ -6,6 +6,8 @@ import XCTest
 final class LocalModelIntegrationTests: OrotFailFastTestCase {
     func testFreshE5RetrievalMeasurementsAndInferenceCancellation() async throws {
         try await LocalE5PreparationRegression.verify()
+        let stopObserving = beginCanonicalStartupObservation()
+        defer { stopObserving() }
         let result = try await run("local-e5", parameters: ["mode": "fresh"])
         try e5(result, mode: "fresh")
         XCTAssertGreaterThan(try number(result, "progressEvents"), 0)
