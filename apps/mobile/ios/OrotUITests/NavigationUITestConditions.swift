@@ -65,6 +65,24 @@ enum NavigationUITestConditions {
         )
     }
 
+    /// Preserve the failure boundary before any further navigation or keyboard interaction.
+    static func captureUnavailableRootTab(_ app: XCUIApplication, _ identifier: String, testCase: XCTestCase) -> String {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "root-tab-unavailable-rendered"
+        screenshot.lifetime = .keepAlways
+        testCase.add(screenshot)
+        let keyboard = app.keyboards.firstMatch
+        let matches = app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
+        let more = UITestConditions.element(app, "navigation-page-action-overflow")
+        let state = "Any-role matches: \(matches.count); More: \(more.exists); keyboard: \(keyboard.exists ? String(describing: keyboard.frame) : "absent")"
+        let hierarchy = XCTAttachment(string: "\(state)\n\(app.debugDescription)")
+        hierarchy.name = "root-tab-unavailable-accessibility"
+        hierarchy.lifetime = .keepAlways
+        testCase.add(hierarchy)
+        _ = observationSnapshot(app, testCase: testCase, attachmentName: "root-tab-unavailable-native-geometry")
+        return state
+    }
+
     static func navigationAction(_ app: XCUIApplication, _ identifier: String) throws -> NavigationAction {
         let query = app.buttons.matching(identifier: identifier)
         XCTAssertTrue(UITestConditions.exists(query.firstMatch), app.debugDescription)

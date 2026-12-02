@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { t } from '../../i18n';
+import { hasOverviewDirectPhotoActivity } from '../../ragConversation/overviewLiveConversationTurn';
 import { AppText } from '../../layout/AppText';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { View, useWindowDimensions } from 'react-native';
@@ -21,7 +23,12 @@ import {
   FloatingComposerSurface,
   useFloatingComposerInset,
 } from '../../ragConversation/FloatingComposerSurface';
-import { OverviewComposerOmitsFooter } from '../../ragConversation/ConversationOverviewContent';
+import {
+  isOverviewKeyboardAtContentBottom,
+  OverviewComposerKeyboardGap,
+  OverviewComposerOmitsFooter,
+  overviewKeyboardVisualGap,
+} from '../../ragConversation/ConversationOverviewContent';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 /** The dashboard keeps one native scroll owner between the existing profile
@@ -51,6 +58,12 @@ export function OverviewConversationSurface({
         geometry?.dockedKeyboardFrame,
       )
     : 0;
+  const keyboardAtContentBottom =
+    Boolean(composer) &&
+    isOverviewKeyboardAtContentBottom(
+      routeFrame?.availableContentFrame,
+      geometry?.dockedKeyboardFrame,
+    );
   const occlusion = useNavigationOcclusion();
   const homeEdge = occlusion.contentBottomSafeInset;
   // The side-rail composer must not also reserve the old home edge once the
@@ -101,6 +114,11 @@ export function OverviewConversationSurface({
     <FloatingAssistantSurface
       session={session}
       profileVisualLift={profileVisualLift}
+      profileStatus={
+        mayShowReply && hasOverviewDirectPhotoActivity(session)
+          ? t('assistantAppearance.waiting')
+          : undefined
+      }
       bottomViewportClearance={keyboardClearance}
       reply={
         floating ? (
@@ -108,6 +126,7 @@ export function OverviewConversationSurface({
             key={replyKey}
             text={reply.text}
             error={reply.type === 'error'}
+            floatingMaterial
             bodyViewport={bodyViewport}
             scrollable={overflowing}
             onDismiss={dismiss}
@@ -130,9 +149,13 @@ export function OverviewConversationSurface({
         onDockLayout={setDockHeight}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
-            <NavigationOcclusionContext.Provider value={composerOcclusion}>
-              {composer}
-            </NavigationOcclusionContext.Provider>
+            <OverviewComposerKeyboardGap.Provider
+              value={keyboardAtContentBottom ? overviewKeyboardVisualGap : 0}
+            >
+              <NavigationOcclusionContext.Provider value={composerOcclusion}>
+                {composer}
+              </NavigationOcclusionContext.Provider>
+            </OverviewComposerKeyboardGap.Provider>
           </OverviewComposerOmitsFooter.Provider>
         }
       >
