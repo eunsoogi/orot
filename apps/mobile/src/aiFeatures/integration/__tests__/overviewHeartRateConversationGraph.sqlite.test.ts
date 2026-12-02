@@ -199,8 +199,8 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       await f.repository.put('health_observation', metric);
       const confirm = jest.fn(async () => true);
       const retain = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
-      const observer = {
-        inputOrigin: 'composer' as const,
+      const observer: NonNullable<Parameters<typeof send>[3]> = {
+        inputOrigin: 'composer',
         suppressContextualOpening: true,
         confirmTypedHeartRate: confirm,
         retentionSession: {

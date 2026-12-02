@@ -73,8 +73,8 @@ export function revalidateWithLocalDeletionGuard(
       reference.sourceKind === 'personal_record' &&
       !!decodeOverviewHeartRateReceipt(reference.locator),
   );
-  // The receipt ID hashes multiple canonical observations. Exact membership
-  // and tombstones are re-proved in the registry before the result can travel.
+  // The receipt ID hashes canonical observations. The registry revalidates
+  // those exact rows before the aggregate can leave the turn.
   if (
     overviewHeartRates.some(reference => {
       const { revision } = decodeOverviewHeartRateReceipt(reference.locator)!;
