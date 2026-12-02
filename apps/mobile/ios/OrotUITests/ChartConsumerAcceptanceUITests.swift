@@ -2,6 +2,68 @@ import XCTest
 
 /// Exercises the actual chart consumers using only the existing synthetic test entries.
 final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
+    /// The synthetic visit and chart retain their dates at native large text in both window shapes.
+    @MainActor
+    func testOverviewNextVisitKeepsLongClinicAndScheduleReadable() throws {
+        let app = XCUIApplication()
+        let original = XCUIDevice.shared.orientation
+        defer {
+            app.terminate()
+            XCUIDevice.shared.orientation = original
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments = [
+            "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
+            "-OROT_HOME_CONVERSATION_VISIT", "long-clinic",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
+        ]
+        app.launch()
+        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
+        let compact = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width < 600 && app.frame.width < app.frame.height
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [compact]), .completed)
+        let compactTitleHeight = try verifyLongNextVisit(app, towardTop: false)
+        let chartDate = UITestConditions.element(app, "overview-metric-chart-sleep-selected-point")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(chartDate, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertNotNil(chartDate.label.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression), chartDate.label)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width >= 600 && app.frame.width > app.frame.height
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [expanded]), .completed)
+        let expandedTitleHeight = try verifyLongNextVisit(app, towardTop: true)
+        XCTAssertGreaterThanOrEqual(compactTitleHeight + 1, expandedTitleHeight)
+        let action = UITestConditions.element(app, "overview-prepare-visit")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(action, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(action.isHittable, action.debugDescription)
+        action.tap()
+        NavigationUITestConditions.route(app, markers: ["visit-day-questions"])
+    }
+
+    @MainActor
+    private func verifyLongNextVisit(_ app: XCUIApplication, towardTop: Bool) throws -> CGFloat {
+        let title = UITestConditions.element(app, "overview-next-appointment-clinic")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(title, in: app, scrollID: "navigation-route-scroll",
+                                                     towardTop: towardTop, requireHittable: false))
+        XCTAssertEqual(title.label, "합성 대학병원 심장내과 장기 추적 진료와 검사 결과 상담을 위한 통합 외래 진료센터")
+        let card = UITestConditions.element(app, "overview-next-appointment")
+        XCTAssertTrue(card.exists)
+        XCTAssertGreaterThan(title.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(title.frame.minX, card.frame.minX - 1)
+        XCTAssertLessThanOrEqual(title.frame.maxX, card.frame.maxX + 1)
+        let schedule = UITestConditions.element(app, "overview-next-visit-time")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(schedule, in: app, scrollID: "navigation-route-scroll",
+                                                     requireHittable: false))
+        XCTAssertNotNil(schedule.label.range(of: #"\d{4}년 \d{1,2}월 \d{1,2}일.*10:15.*11:15"#, options: .regularExpression), schedule.label)
+        let removedBanner = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^\d{4}년 .* · 현지 시간 .+$"#))
+        XCTAssertEqual(removedBanner.count, 0)
+        XCTAssertEqual(app.buttons.matching(identifier: "overview-prepare-visit").count, 1)
+        return title.frame.height
+    }
+
     /// The plot and one exact selected measurement remain reachable at XXXL on both iPhone layouts.
     @MainActor
     func testHomeLargeTextChartValuesRemainReachable() throws {

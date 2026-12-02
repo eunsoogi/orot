@@ -30,6 +30,7 @@ export const iosAcceptanceDiagnosticTests = [
 
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
 export const duoAcceptanceDiagnosticTests = [
+  'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
   'OrotUITests/TestHostConnectionTests/testAppointmentRotationGeometryObservation',
   'OrotUITests/ChartConsumerAcceptanceUITests/testBloodPressureValuesAndDiastolicVoiceOver',
