@@ -25,6 +25,7 @@ import { encounterReviewCopyKo } from './encounterReviewCopyKo';
 
 /** Incremental UI-copy migrations share one catalog entry point. */
 export const localizedCopyKo = {
+  'app.startup.migratingDatabase': '저장된 데이터를 업데이트하고 있어요.',
   ...realtimeToolConsentKo,
   ...calendarDisplayKo,
   ...historyDisplayKo,
