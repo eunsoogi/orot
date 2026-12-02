@@ -1,5 +1,8 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
+import { bindOverviewReadContinuity } from '../../storage/overviewReadContinuity';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import OverviewRoute from '../OverviewRoute';
@@ -48,6 +51,7 @@ test.each([
   'denied',
   'proof-current',
   'proof-mismatch',
+  'proof-late',
   'protection-denied',
 ] as const)(
   'reestablishes a visible workout after transient foreground loss (%s)',
@@ -59,6 +63,20 @@ test.each([
     const isolated = jest.mocked(readIsolatedOverview);
     isolated.mockReset();
     let chartReads = 0;
+    let releaseGeneration!: () => void;
+    const pendingGeneration = new Promise<void>(resolve => {
+      releaseGeneration = resolve;
+    });
+    const previousNative = NativeModules.ConversationExecutionModule;
+    const db = openSqliteTestDatabase(':memory:');
+    const writer = guardedNativeDatabase(db.database);
+    if (mode === 'proof-late')
+      NativeModules.ConversationExecutionModule = {
+        encounterProtectedDataGeneration: async () => {
+          await pendingGeneration;
+          return '01010101-0101-0101-0101-010101010101';
+        },
+      };
     const continuity = jest.fn(
       async () => mode === 'proof-current' || mode === 'protection-denied',
     );
@@ -69,21 +87,34 @@ test.each([
         (mode === 'protection-denied' && chartReads > 1)
       )
         return 'discarded';
-      publish(
-        {
-          selection: ['sleep', 'heartRate'],
-          chart: {
-            metrics: {
-              heartRate: metric('heartRate', 74),
-              sleep: metric('sleep', 410),
-            },
-            quantityTruncated: false,
+      const snapshot = {
+        selection: ['sleep', 'heartRate'] as const,
+        chart: {
+          metrics: {
+            heartRate: metric('heartRate', 74),
+            sleep: metric('sleep', 410),
           },
+          quantityTruncated: false,
         },
-        mode.startsWith('proof-') || mode === 'protection-denied'
-          ? continuity
-          : undefined,
-      );
+      };
+      if (mode === 'proof-late') {
+        bindOverviewReadContinuity<typeof snapshot>(
+          {
+            owner: writer,
+            ownerIsCurrent: () => true,
+            protectedChart: true,
+            publish,
+          },
+          async () => true,
+        ).publish(snapshot);
+      } else {
+        publish(
+          snapshot,
+          mode.startsWith('proof-') || mode === 'protection-denied'
+            ? continuity
+            : undefined,
+        );
+      }
       return 'published';
     });
     lane.queryWorkoutPeriodHeartRate.mockImplementation(async q => ({
@@ -107,6 +138,12 @@ test.each([
     try {
       expect(await screen.findByText('122 BPM')).toBeVisible();
       expect(screen.getByText('74 BPM')).toBeVisible();
+      const recent = () => screen.getByTestId('overview-recent-change-sleep');
+      const before = recent().props.accessibilityLabel;
+      if (mode === 'proof-late') {
+        expect(recent()).toBeVisible();
+        await act(async () => releaseGeneration());
+      }
       const proof = lane.holdFirstProtectionProbe();
       await move('background');
       await move('active');
@@ -132,15 +169,29 @@ test.each([
       expect(await screen.findByText('122 BPM')).toBeVisible();
       expect(screen.getByText('74 BPM')).toBeVisible();
       expect(chartReads).toBe(
-        mode === 'proof-current' ? 1 : mode === 'denied' ? 3 : 2,
+        mode === 'proof-current' || mode === 'proof-late'
+          ? 1
+          : mode === 'denied'
+            ? 3
+            : 2,
       );
       expect(continuity).toHaveBeenCalledTimes(
-        mode.startsWith('proof-') ? 1 : 0,
+        mode === 'proof-current' || mode === 'proof-mismatch' ? 1 : 0,
       );
+      if (mode === 'proof-late') {
+        expect(recent()).toBeVisible();
+        expect(recent().props.accessibilityLabel).toBe(before);
+        expect(
+          screen.queryByTestId('overview-recent-changes-skeleton'),
+        ).toBeNull();
+      }
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     } finally {
+      releaseGeneration();
+      NativeModules.ConversationExecutionModule = previousNative;
+      db.close();
       await view.unmount();
       app.restore();
       AppState.currentState = originalPhase;

@@ -26,7 +26,7 @@ class RecordsSnapshotSurface: RCTView {
     /// A retained protected view may not paint in any window after its first detach.
     @objc var retireOnWindowRebind = false
 
-    // Only the Overview saved preview retains the same data owner across tabs.
+    // Only admitted local presentation owners opt into same-window parking.
     @objc var parkOnSameWindowDetach = false
     private var parkedGeneration: Int?
 
@@ -40,21 +40,10 @@ class RecordsSnapshotSurface: RCTView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         stopObserving()
-        if let parked = parkedGeneration {
+        if parkedGeneration != nil {
             guard let window else { return }
-            parkedGeneration = nil
-            if parkOnSameWindowDetach, attachedWindow === window,
-               let scene = window.windowScene,
-               let delegate = scene.delegate as? SceneDelegate,
-               delegate.window === window,
-               shield?.resumeParkedOwner(self, generation: parked) == true
-            {
-                isHidden = false
-                observe(scene)
-                return
-            }
-            // Even a return to the same window can fail its protection proof.
-            retireWindowBinding()
+            if let scene = window.windowScene { observe(scene) }
+            if reconcileParkedWindow() { return }
         } else if parkOnSameWindowDetach, window == nil,
                   let previous = attachedWindow,
                   let stamp = shield?.parkUncoveredOwner(self, in: previous)
@@ -74,7 +63,33 @@ class RecordsSnapshotSurface: RCTView {
         attachIfCurrent()
     }
 
+    private func reconcileParkedWindow() -> Bool {
+        guard let parked = parkedGeneration else { return false }
+        guard let window else { return true }
+        guard parkOnSameWindowDetach, attachedWindow === window,
+              let scene = window.windowScene,
+              let delegate = scene.delegate as? SceneDelegate,
+              delegate.window === window,
+              let shield
+        else {
+            retireWindowBinding()
+            return false
+        }
+        switch shield.resumeParkedOwner(self, generation: parked) {
+        case .waitingForActivation:
+            isHidden = true
+            return true
+        case .resumed:
+            parkedGeneration = nil
+            isHidden = false
+            return true
+        case .retired:
+            retireWindowBinding()
+            return false
+        }
+    }
     private func retireWindowBinding() {
+        parkedGeneration = nil
         shield?.ownerDetached(self)
         if let boundGeneration {
             if retireOnWindowRebind {
@@ -89,7 +104,6 @@ class RecordsSnapshotSurface: RCTView {
         lastCoverage = nil
         boundGeneration = nil
     }
-
     private func observe(_ scene: UIWindowScene) {
         activeObserver = NotificationCenter.default.addObserver(
             forName: UIScene.didActivateNotification,
@@ -97,6 +111,7 @@ class RecordsSnapshotSurface: RCTView {
             queue: .main,
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                _ = self?.reconcileParkedWindow()
                 self?.attachIfCurrent()
                 self?.publishCoveredGeneration()
                 self?.setNeedsLayout()
@@ -106,6 +121,7 @@ class RecordsSnapshotSurface: RCTView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        _ = reconcileParkedWindow()
         shield?.keepLocalCoverInFront(of: self)
         attachIfCurrent()
         guard !isHidden, let value = presentationGeneration,
@@ -150,23 +166,19 @@ class RecordsSnapshotSurface: RCTView {
         publishBound()
         publishCoveredGeneration()
     }
-
     private func publishCoveredGeneration() {
         if let generation = shield?.coveredGeneration(for: self) {
             publish(generation, local: shield?.mayPresentLocalCover(for: self) == true)
         }
     }
-
     private func publishDetached(_ generation: Int) {
         onRecordsCoverage?(["kind": "detached", "generation": generation])
     }
-
     private func publishBound() {
         if let boundGeneration {
             onRecordsCoverage?(["kind": "bound", "generation": boundGeneration])
         }
     }
-
     private func publish(_ generation: Int, local: Bool) {
         let kind = local ? "localized" : "covered"
         let stamp = "\(kind):\(generation)"
