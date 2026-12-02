@@ -28,9 +28,18 @@ export function parseDailyConversationReport(content: string) {
   const prefix = `# ${title}\n\n`;
   if (!content.startsWith(prefix)) return undefined;
   const parts = content.slice(prefix.length).split('\n\n## ');
-  if (parts.length < 2) return undefined;
+
   const introduction = parts.shift()!;
   if (/(?:^|\n)#{1,6} /u.test(introduction)) return undefined;
+  if (!parts.length) {
+    const cutoff = t('dailyReport.reportCutoff', { time: '' });
+    if (
+      !introduction.startsWith(cutoff) ||
+      !introduction.slice(cutoff.length).trim() ||
+      introduction.includes('\n')
+    )
+      return undefined;
+  }
   const allowed = new Set(dailyConversationReportHeadings());
   const sections = [];
   for (const part of parts) {

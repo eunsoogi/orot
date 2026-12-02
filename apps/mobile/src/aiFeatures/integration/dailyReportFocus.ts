@@ -1,4 +1,4 @@
-import type { DailyReportOutput, DailyReportSourceRecord } from '@orot/domain';
+import type { DailyReportOutput } from '@orot/domain';
 import type { dailyReportActionCandidates } from './dailyReportActions';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
@@ -27,10 +27,11 @@ function uniqueClaims(claims: readonly Claim[]) {
 
 export function dailyReportMainClaims(
   claims: DailyReportOutput['supportedContext'],
+  focused = false,
 ) {
   const rank = { takeaway: 0, change: 1, follow_up: 2 };
   const concise = claims.filter(item => item.focus !== undefined);
-  return concise.length
+  return focused || concise.length
     ? concise.sort((left, right) => rank[left.focus!] - rank[right.focus!])
     : claims;
 }
@@ -62,9 +63,9 @@ export function composeDailyReportFocus(input: {
   candidates: ReturnType<typeof dailyReportActionCandidates>;
   comparisons: readonly Claim[];
   generated: readonly ProjectedReportModelClaim[];
-  firstSource: DailyReportSourceRecord | undefined;
+  routineObservation?: Claim;
 }): Claim[] {
-  const { candidates, priority, comparisons, generated, firstSource } = input;
+  const { candidates, priority, comparisons, generated } = input;
   const exceptions = candidates.filter(item => item.role === 'exception');
   const grouped = exceptions.length
     ? [
@@ -105,14 +106,7 @@ export function composeDailyReportFocus(input: {
     ...(interpretation ? [interpretation] : []),
   ]);
   const takeaway =
-    priority[0] ??
-    highlights.shift() ??
-    (firstSource && {
-      text: t('dailyReport.analysis.routineTakeaway'),
-      sourceReferences: [
-        { source: firstSource.source, recordId: firstSource.recordId },
-      ],
-    });
+    priority[0] ?? highlights.shift() ?? input.routineObservation;
   if (!takeaway) return [];
   const followUps = uniqueClaims(
     candidates

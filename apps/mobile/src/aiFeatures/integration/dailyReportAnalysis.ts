@@ -1,5 +1,9 @@
 import { isRecordedWorkout } from '../../healthEvidence/healthContext/dailyReportBehaviorHistory';
-import type { DailyReportOutput, DailyReportSourceRecord } from '@orot/domain';
+import {
+  compareTimestamps,
+  type DailyReportOutput,
+  type DailyReportSourceRecord,
+} from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import { dailyReportGuidance } from './dailyReportGuidance';
 import { dailyReportActionCandidates } from './dailyReportActions';
@@ -7,6 +11,8 @@ import {
   applyDailyReportFocus,
   composeDailyReportFocus,
 } from './dailyReportFocus';
+import { baselineMeasurement } from '../../healthEvidence/healthContext/dailyReportBaseline';
+import { dailyReportFacts } from './dailyReportFacts';
 import { dailyReportSynthesis } from './dailyReportSynthesis';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
@@ -24,10 +30,14 @@ export function dailyReportAnalysis(
   history: readonly (Claim & {
     materialComparison?: boolean;
     focusText?: string;
+    routineObservation?: true;
   })[],
   plans: readonly Claim[],
   generated: readonly ProjectedReportModelClaim[] = [],
-  sleep: readonly (Claim & { materialConflict?: true })[] = [],
+  sleep: readonly (Claim & {
+    materialConflict?: true;
+    routineObservation?: true;
+  })[] = [],
 ): Claim[] {
   const section = (
     items: readonly Claim[],
@@ -97,6 +107,28 @@ export function dailyReportAnalysis(
         },
       ]
     : [];
+  const pointIndex = values.findIndex(value => {
+    if (baselineMeasurement(value)) return true;
+    if (value.kind !== 'health_observation') return false;
+    const { record } = value;
+    return (
+      record.concept === 'heart_rate' &&
+      record.observationKind === 'measurement' &&
+      record.value.kind === 'quantity' &&
+      Number.isFinite(record.value.amount) &&
+      record.value.amount > 0 &&
+      (!record.endedAt ||
+        compareTimestamps(record.endedAt, record.effectiveAt) === 0)
+    );
+  });
+  const point =
+    pointIndex < 0
+      ? undefined
+      : dailyReportFacts([values[pointIndex]!], [sources[pointIndex]!])[0];
+  const baseline = history.find(item => item.routineObservation === true);
+  const routineObservation = baseline?.focusText
+    ? { text: baseline.focusText, sourceReferences: baseline.sourceReferences }
+    : (sleep.find(item => item.routineObservation === true) ?? point);
   return applyDailyReportFocus(
     [
       ...reviewedSection(priority, 'priority'),
@@ -132,7 +164,7 @@ export function dailyReportAnalysis(
         ...dailyReportSynthesis(values, sources, selected, true),
       ],
       generated,
-      firstSource: sources[0],
+      routineObservation,
     }),
   );
 }

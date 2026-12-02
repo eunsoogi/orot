@@ -14,20 +14,20 @@ import type { ConversationReport } from '../../ragConversation/conversationRepor
 import type { DailyReportLookup } from '../../storage/dailyReportStorageTypes';
 import { formatDateTime, t } from '../../i18n';
 
-/** Assemble the display structure from validated fields, never from prose markers. */
-export function dailyReportPresentation(
+/** Report actual source errors without exposing missingness or counts on new reports. */
+export function dailyReportVisibleSourceErrors(
   saved: Extract<DailyReportLookup, { status: 'saved' }>,
-): ConversationReport {
+) {
   const counts = dailyReportCoverageCounts(
     saved.context.sourceSnapshot?.records,
   );
-  const coverage = saved.report.coverage.flatMap(item => {
+  return saved.report.coverage.flatMap(item => {
     const meaning = dailyReportCoverageMeaning(item);
     // A concrete failed or stale source is not a generic data-sufficiency judgement.
     if (meaning !== 'failed' && meaning !== 'stale') return [];
     const count = counts?.get(item.source);
     const details = [
-      ...(count === undefined
+      ...(saved.report.focusedPresentation || count === undefined
         ? []
         : [t('dailyReport.coverage.count', { count })]),
       statusLabel(meaning),
@@ -39,6 +39,13 @@ export function dailyReportPresentation(
     ];
     return [`${sourceLabel(item.source)}: ${[...new Set(details)].join('. ')}`];
   });
+}
+
+/** Assemble the display structure from validated fields, never from prose markers. */
+export function dailyReportPresentation(
+  saved: Extract<DailyReportLookup, { status: 'saved' }>,
+): ConversationReport {
+  const coverage = dailyReportVisibleSourceErrors(saved);
   const sections: { title: string; content: string }[] = [];
   function add(title: string, paragraphs: readonly string[]) {
     if (paragraphs.length)
@@ -46,7 +53,10 @@ export function dailyReportPresentation(
   }
   let claims: string[] = [];
   let heading = t('dailyReport.supportedContext');
-  const primary = dailyReportMainClaims(saved.report.supportedContext);
+  const primary = dailyReportMainClaims(
+    saved.report.supportedContext,
+    saved.report.focusedPresentation,
+  );
   for (const [index, claim] of primary.entries()) {
     if (
       (claim.focus && claim.focus !== primary[index - 1]?.focus) ||
