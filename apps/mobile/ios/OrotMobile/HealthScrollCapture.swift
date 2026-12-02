@@ -26,10 +26,17 @@
             default:
                 throw NSError(domain: "HealthScrollCapture", code: 1)
             }
-            guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow),
-                  let owner = descendants(window).first(where: { $0.accessibilityIdentifier == ownerID }),
-                  let scroll = (descendants(owner).compactMap { $0 as? UIScrollView }.first ?? owner as? UIScrollView)
-            else { throw NSError(domain: "HealthScrollCapture", code: 1) }
+            // Each scene can have a key window. Bind the capture to the one containing the tagged scroll.
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows).filter { $0.isKeyWindow && !$0.isHidden }
+            let owners: [(UIWindow, UIScrollView)] = windows.flatMap { window in
+                descendants(window).filter { $0.accessibilityIdentifier == ownerID }.compactMap { owner in
+                    descendants(owner).compactMap { $0 as? UIScrollView }.first.map { (window, $0) }
+                }
+            }
+            guard owners.count == 1, let (window, scroll) = owners.first else {
+                throw NSError(domain: "HealthScrollCapture", code: 1)
+            }
             // Bounce is not overflow: refuse to arm unless this actual owner can scroll.
             guard scroll.isScrollEnabled, scroll.contentSize.height > scroll.bounds.height + 1 else {
                 throw NSError(domain: "HealthScrollCapture", code: 3)
@@ -45,20 +52,29 @@
         }
 
         @objc private func sample() {
-            guard let window, let scroll, let directory, scroll.isDragging, records.count < 48 else { return }
+            guard let window, let scene = window.windowScene, let scroll, scroll.window === window,
+                  let directory, scroll.isDragging, records.count < 48 else { return }
+            let screen = scene.screen
+            let bounds = window.bounds
+            let orientation = scene.effectiveGeometry.interfaceOrientation.rawValue
+            let viewport = scroll.convert(scroll.bounds, to: window).intersection(bounds)
             let format = UIGraphicsImageRendererFormat.default()
-            format.scale = window.screen.scale
-            let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+            format.scale = screen.scale
+            let renderer = UIGraphicsImageRenderer(bounds: bounds, format: format)
             var rendered = false
-            let image = renderer.image { _ in rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
-            guard rendered else { return }
+            let image = renderer.image { _ in rendered = window.drawHierarchy(in: bounds, afterScreenUpdates: false) }
+            guard rendered, let pixels = image.cgImage else { return }
             let filename = String(format: "frame-%03d.png", records.count)
             guard let data = image.pngData(), (try? data.write(to: directory.appendingPathComponent(filename))) != nil else { return }
-            let viewport = scroll.convert(scroll.bounds, to: window).intersection(window.bounds)
             records.append(["file": filename, "time": Date().timeIntervalSince1970,
                             "offsetY": scroll.contentOffset.y, "contentHeight": scroll.contentSize.height,
-                            "viewportHeight": scroll.bounds.height, "windowWidth": window.bounds.width,
-                            "windowHeight": window.bounds.height, "scale": window.screen.scale,
+                            "viewportHeight": scroll.bounds.height, "windowWidth": bounds.width,
+                            "windowHeight": bounds.height, "scale": image.scale,
+                            // The drawable PNG scale may differ from the display's physical pixel scale.
+                            "display": ["role": scene.session.role.rawValue, "orientation": orientation,
+                                        "nativeWidth": screen.nativeBounds.width, "nativeHeight": screen.nativeBounds.height,
+                                        "nativeScale": screen.nativeScale] as [String: Any],
+                            "pixelWidth": pixels.width, "pixelHeight": pixels.height,
                             // These bounds share the PNG's source window; a separate AX snapshot can lag a reflow.
                             "viewport": ["x": viewport.minX, "y": viewport.minY, "width": viewport.width, "height": viewport.height],
                             // Keep the app window and the scroll owner separate so an inherited trait can be checked.
