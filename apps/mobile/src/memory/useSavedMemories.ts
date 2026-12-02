@@ -1,5 +1,9 @@
 import { resumeStatementMemoryAfterRead } from './resumeStatementMemoryAfterRead';
 import { reportSavedMemoryRead } from './savedMemoryReadDiagnostics';
+import {
+  observeSavedMemoryReadOwnership,
+  type ReadySavedMemoryRead,
+} from './savedMemoryReadOwnership';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SavedMemoryLoaderContext } from './SavedMemoryLoaderContext';
 import { AppState } from 'react-native';
@@ -10,38 +14,37 @@ import {
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import {
+  isGeneratedReportMemory,
+  isHistoryMemory,
   loadUnifiedLocalMemories,
   type SavedMemory,
 } from './unifiedSavedMemories';
 export type { SavedMemory } from './unifiedSavedMemories';
-type ReadyRead = {
-  readonly rows: SavedMemory[];
-  readonly request: number;
-  readonly historicalDetailId?: string;
-  readonly load: () => Promise<SavedMemory[]>;
-  readonly isCurrent: () => boolean;
-};
 const READ_WAIT_MS = 10_000;
 /** Shared protected read lifecycle for list and detail. Invalidations erase text before cleanup settles. */
 export function useSavedMemories(
   suppliedLoad?: () => Promise<SavedMemory[]>,
   enabled = true,
   ownership?: NavigationRouteOwnership,
-  historicalDetailId?: string,
+  target: 'list' | { readonly detailId: string | undefined } = 'list',
 ) {
+  // Distinguish a detail without a selection from the browser in read snapshots.
+  const historicalDetailId =
+    target === 'list' ? undefined : (target.detailId ?? null);
   const contextLoad = useContext(SavedMemoryLoaderContext);
   const load = suppliedLoad ?? contextLoad;
-  const [loadedSnapshot, setRead] = useState<ReadyRead | null>(null);
+  const [loadedSnapshot, setRead] = useState<ReadySavedMemoryRead | null>(null);
   const [state, setState] = useState<
     'idle' | 'loading' | 'ready' | 'failed' | 'invalidated'
   >('idle');
   const [readOnlyRequest, setReadOnlyRequest] = useState<{
     readonly load: typeof load;
     readonly ownership: NavigationRouteOwnership | undefined;
-    readonly detailId: string | undefined;
+    readonly detailId: typeof historicalDetailId;
   } | null>(null);
   const generation = useRef(0);
   const active = useRef(AppState.currentState === 'active');
+  const canRetainManualDetail = useRef<() => boolean>(() => false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearReadTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -88,31 +91,29 @@ export function useSavedMemories(
       }, READ_WAIT_MS);
       try {
         const rows = await load();
-        const isCurrent = () => generation.current === request && canRead();
+        const isLive = () => generation.current === request && active.current;
+        const isCurrent = () => isLive() && canRead();
         if (!isCurrent()) return;
         // Historical read-only access is a selected-detail capability, never a list,
         // evidence, export, or injected fixture loader capability.
+        const selectedDetail = rows.find(row => row.id === historicalDetailId);
         const missingCurrentSource =
           load === loadUnifiedLocalMemories &&
-          historicalDetailId &&
-          rows.find(
-            row =>
-              row.id === historicalDetailId &&
-              'unavailableReason' in row &&
-              row.unavailableReason,
-          );
+          selectedDetail &&
+          'unavailableReason' in selectedDetail &&
+          selectedDetail.unavailableReason;
         let result = rows;
         if (missingCurrentSource) {
           const { readHistoricalSavedMemory } =
             await import('../storage/readHistoricalSavedMemory');
           if (!isCurrent()) return;
           const snapshot = await readHistoricalSavedMemory(
-            missingCurrentSource.id,
+            selectedDetail.id,
             isCurrent,
           );
           if (snapshot) {
             result = rows.map(row =>
-              row === missingCurrentSource
+              row === selectedDetail
                 ? { ...row, ...snapshot, historicalSnapshot: true as const }
                 : row,
             );
@@ -120,12 +121,34 @@ export function useSavedMemories(
         }
         if (!isCurrent()) return;
         reportSavedMemoryRead('saved_memory_wait', 'completed');
-        setRead({ rows: result, request, load, isCurrent, historicalDetailId });
+        const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
+        const isHealthSummary =
+          selectedDetail &&
+          isGeneratedReportMemory(selectedDetail) &&
+          selectedDetail.reportKind === 'health_summary';
+        const isRetained =
+          selectedDetail && isHistoryMemory(selectedDetail)
+            ? () => isLive() && ownership?.isRouteActive?.() === true
+            : () => false;
+        canRetainManualDetail.current = isRetained;
+        setRead({
+          rows: result,
+          request,
+          load,
+          isCurrent,
+          canDisplay: () => isCurrent() || isRetained(),
+          historicalDetailId,
+          // The detail reader can resume only after its current-reference read succeeds.
+          resumeCurrentHealthSummary:
+            resume && isHealthSummary
+              ? resumeStatementMemoryAfterRead
+              : undefined,
+        });
         setState('ready');
         if (
-          resumeMaintenance &&
-          load === loadUnifiedLocalMemories &&
-          !missingCurrentSource
+          resume &&
+          (historicalDetailId === undefined ||
+            (selectedDetail && !missingCurrentSource && !isHealthSummary))
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {
@@ -153,15 +176,12 @@ export function useSavedMemories(
     };
     const unsubscribeClear = subscribeLocalDataClear(invalidate);
     const unsubscribeSource = subscribeLocalSourceDeletion(invalidate);
-    let owned = ownership?.isCurrent();
-    const unsubscribeOwner = ownership?.subscribe(() => {
-      const next = ownership.isCurrent();
-      if (next === owned) return;
-      owned = next;
-      // A route transition immediately revokes an issued read or row action.
-      if (!next) close();
-      else refresh();
-    });
+    const unsubscribeOwner = observeSavedMemoryReadOwnership(
+      ownership,
+      canRetainManualDetail,
+      close,
+      refresh,
+    );
     // A lock can arrive while React Native still reports active and the keyed
     // connection is warm. Revoke rendered or pending local historical text.
     const protection =
@@ -210,7 +230,7 @@ export function useSavedMemories(
     enabled &&
     loadedSnapshot?.load === load &&
     loadedSnapshot.historicalDetailId === historicalDetailId &&
-    loadedSnapshot.isCurrent()
+    loadedSnapshot.canDisplay()
       ? loadedSnapshot
       : null;
   return {

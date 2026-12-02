@@ -26,6 +26,7 @@ export async function projectOverviewDerivedHeartRate(
   tx: SqlExecutor,
   report: OverviewChartHealthContext,
   metric: keyof typeof concepts,
+  captureContributors?: (value: unknown) => void,
 ) {
   const concept = concepts[metric];
   const at = localQueryTimestampKeyExpression('r.effective_at');
@@ -90,10 +91,13 @@ export async function projectOverviewDerivedHeartRate(
         max(CASE WHEN newest = 1 THEN bpm END) AS latest,
         max(CASE WHEN newest = 1 THEN at END) AS last_at,
         max(CASE WHEN oldest = 1 THEN at END) AS first_at, min(name) AS name
+        ${captureContributors ? ', CASE WHEN count(*) <= 4096 THEN json_group_array(id ORDER BY id) END AS contributor_ids' : ''}
       FROM ranked GROUP BY date ORDER BY date)`,
     [healthContextCalendarParameter(report.days)],
   );
   if (result.rows.length === 0) return null;
+  // Only the protected lookup needs the exact winning latest-day membership.
+  captureContributors?.(result.rows.at(-1)?.contributor_ids);
   const days: HealthQuantityDay[] = [];
   const sources = new Set<string>();
   for (const row of result.rows) {

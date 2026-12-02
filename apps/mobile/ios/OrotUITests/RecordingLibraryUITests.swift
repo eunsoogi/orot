@@ -96,7 +96,8 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
     /// Keeps the native keyboard, accessibility text size, scroll and save path under XCTest.
     @MainActor
     func testLargeTextKeepsTranscriptSaveReachableWithKeyboardVisible() throws {
-        try inspect(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], suffix: "xxxl", dark: true, liveTheme: false, editTranscript: true, allowTallRow: true)
+        try inspect(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], suffix: "xxxl", dark: true, liveTheme: false, editTranscript: true)
+        try RecordingTranscriptEditingUITestConditions.exerciseSavedRoute(testCase: self)
     }
 
     @MainActor
@@ -160,7 +161,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func inspect(extra: [String], suffix: String, dark: Bool, liveTheme: Bool, editTranscript: Bool, allowTallRow: Bool = false) throws {
+    private func inspect(extra: [String], suffix: String, dark: Bool, liveTheme: Bool, editTranscript: Bool) throws {
         let app = XCUIApplication()
         RecordingFixtureUITestConditions.launch(app, extra: extra + AppearanceUITestConditions.observationArguments)
         var appearance: AppearanceUITestConditions.Snapshot?
@@ -173,12 +174,14 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             app.terminate()
         }
         _ = try AppearanceUITestConditions.select(dark, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
-        let row = try RecordingFixtureUITestConditions.select(app, testCase: self, allowTallRow: allowTallRow)
-        // The accessible row groups its metadata; UIKit need not expose each visual label separately.
-        let rowLabel = row.label
-        XCTAssertTrue(rowLabel.contains("Synthetic transcription test recording"), rowLabel)
-        XCTAssertTrue(rowLabel.contains("전사 전"), rowLabel)
-        XCTAssertTrue(rowLabel.contains("00:02"), rowLabel)
+        let row = try RecordingFixtureUITestConditions.select(app, testCase: self, allowTallRow: editTranscript)
+        XCTAssertTrue(row.label.contains("Synthetic transcription test recording"))
+        if editTranscript {
+            XCTAssertTrue(row.label.contains("전사 전") && row.label.contains("00:02"), row.debugDescription)
+        } else {
+            XCTAssertTrue(app.staticTexts["전사 전"].exists)
+            XCTAssertTrue(app.staticTexts["00:02"].exists)
+        }
         if suffix == "320pt" {
             XCTAssertEqual(UITestConditions.element(app, "recording-review-scroll").frame.width, 320, accuracy: 0.5)
         }
@@ -195,7 +198,6 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         if liveTheme || editTranscript {
             reveal(app, "transcript-create").tap()
             _ = reveal(app, "transcript-text-0")
-            // Generated machine text is unreviewed; only an explicit review state gets a chip.
             XCTAssertFalse(UITestConditions.element(app, "transcript-review-0").exists)
             XCTAssertFalse(UITestConditions.element(app, "transcript-engine-0").exists)
             XCTAssertFalse(UITestConditions.element(app, "transcript-runtime-0").exists)
@@ -214,18 +216,11 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
         if editTranscript {
             reveal(app, "transcript-edit-0").tap()
             let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
-            FormUITestConditions.replace(input, with: "수정됨", in: app, scrollID: "recording-review-scroll")
+            try RecordingTranscriptEditingUITestConditions.replaceTallTranscript(input, with: "수정됨", in: app, scrollID: "recording-review-scroll")
             XCTAssertTrue(app.keyboards.firstMatch.waitForAppearance())
             capture(app, "recording-transcript-editor-\(suffix)")
             let save = UITestConditions.element(app, "transcript-save-0")
-            // Keep the scroll gesture outside the oversized editor while its keyboard is open.
-            FormUITestConditions.reveal(
-                save,
-                in: app,
-                scrollID: "recording-review-scroll",
-                horizontalPosition: 0.9,
-            )
-            save.tap()
+            try RecordingTranscriptEditingUITestConditions.tapSave(save, input: input, app: app, scrollID: "recording-review-scroll")
             XCTAssertEqual(UITestConditions.text(reveal(app, "transcript-text-0")), "수정됨")
         }
         // Use a wider measured step for this tall control while retaining full-frame and hit-testing checks.

@@ -1,5 +1,6 @@
 import { localQueryTimestampKey } from '@orot/storage';
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
+import { overviewComparisonFactMetrics } from '../../routes/overview/overviewComparisonMetrics';
 import type { readSelectedOverviewStepChange } from '../../routes/overview/selectedOverviewStepChange';
 import { fingerprint, stableJson } from './evidenceUtils';
 
@@ -7,13 +8,32 @@ type Source = NonNullable<
   Awaited<ReturnType<typeof readSelectedOverviewStepChange>>
 >;
 type Input = {
+  kind?: OverviewComparisonKind;
   read(asOf: Date, signal: AbortSignal): Promise<Source | undefined>;
   signal: AbortSignal;
   owner: { current(): boolean; protectedDataAvailable(): Promise<boolean> };
 };
 
+export const overviewHeartRateComparisonView = 'overview_heart_rate_comparison';
+
+export const overviewComparisonMetrics = {
+  overview_steps_comparison: 'steps',
+  overview_body_mass_comparison: 'bodyMass',
+  overview_workout_duration_comparison: 'workouts',
+  overview_sleep_comparison: 'sleep',
+  [overviewHeartRateComparisonView]: 'heartRate',
+} as const;
+export type OverviewComparisonKind = keyof typeof overviewComparisonMetrics;
+
+export function isOverviewComparisonKind(
+  value: unknown,
+): value is OverviewComparisonKind {
+  return (
+    typeof value === 'string' && Object.hasOwn(overviewComparisonMetrics, value)
+  );
+}
 type StepChangeReceipt = Readonly<{
-  kind: 'overview_steps_comparison';
+  kind: OverviewComparisonKind;
   version: 1;
   asOf: string;
   revision: string;
@@ -26,7 +46,7 @@ export function decodeOverviewStepChangeReceipt(
   if (!value || typeof value !== 'object' || Array.isArray(value)) return;
   const v = value as Record<string, unknown>;
   if (
-    v.kind !== 'overview_steps_comparison' ||
+    !isOverviewComparisonKind(v.kind) ||
     v.version !== 1 ||
     Object.keys(v).length !== 4 ||
     typeof v.asOf !== 'string' ||
@@ -37,7 +57,7 @@ export function decodeOverviewStepChangeReceipt(
   const asOf = new Date(v.asOf);
   if (!Number.isFinite(asOf.getTime()) || asOf.toISOString() !== v.asOf) return;
   return Object.freeze({
-    kind: 'overview_steps_comparison',
+    kind: v.kind,
     version: 1,
     asOf: v.asOf,
     revision: v.revision,
@@ -45,7 +65,7 @@ export function decodeOverviewStepChangeReceipt(
 }
 
 function comparisonMembers({ source }: Source) {
-  const { metric, matchedSeries, period } = source;
+  const { metric, period } = source;
   const change = metric.comparison;
   if (!change) return;
   const dates = new Set([...change.previousDates, ...change.recentDates]);
@@ -59,20 +79,39 @@ function comparisonMembers({ source }: Source) {
   }));
   for (const row of source.observations) {
     const time = localQueryTimestampKey(row.record.effectiveAt);
-    members.find(day => day.from <= time && time < day.to)?.records.push(row);
+    if ('intervalEvidence' in source) {
+      if (!row.record.endedAt) return;
+      const end = localQueryTimestampKey(row.record.endedAt);
+      for (const day of members) {
+        if (time < day.to && end > day.from) day.records.push(row);
+      }
+    } else {
+      members.find(day => day.from <= time && time < day.to)?.records.push(row);
+    }
   }
-  // Daily membership must agree with the same selected chart series exactly,
-  // including missing days. Today and every other tracker are not parents.
+  // Point observations must match the selected series' daily counts. Sleep
+  // intervals can contribute to multiple days but have one retained row ID.
   if (
+    'matchedSeries' in source &&
     members.some(
       day =>
         day.records.length !==
-        (matchedSeries.days.find(seriesDay => seriesDay.date === day.date)
-          ?.samples ?? 0),
+        (source.matchedSeries.days.find(
+          seriesDay => seriesDay.date === day.date,
+        )?.samples ?? 0),
     )
   )
     return;
-  const observations = members.flatMap(day => day.records);
+  const dayRecords = members.flatMap(day => day.records);
+  const observations =
+    'intervalEvidence' in source
+      ? [...new Map(dayRecords.map(row => [row.record.id, row])).values()]
+      : dayRecords;
+  if (
+    'intervalEvidence' in source &&
+    observations.length !== source.observations.length
+  )
+    return;
   if (
     !observations.length ||
     observations.length > 4096 ||
@@ -87,7 +126,7 @@ function comparisonMembers({ source }: Source) {
 export async function prepareOverviewStepChangeFact(
   input: Input & { asOf: Date },
 ) {
-  const { owner, signal, read } = input;
+  const { owner, signal, read, kind = 'overview_steps_comparison' } = input;
   if (!Number.isFinite(input.asOf.getTime())) return;
   const asOf = input.asOf.toISOString();
   const current = (demand: AbortSignal) =>
@@ -109,12 +148,20 @@ export async function prepareOverviewStepChangeFact(
       const membership = comparisonMembers(projected);
       if (!membership) return;
       const { source, fact } = projected;
+      if (
+        fact.metric !==
+        overviewComparisonFactMetrics[overviewComparisonMetrics[kind]]
+      )
+        return;
       const digest = await fingerprintConsentSnapshot(
         stableJson({
           asOf,
           selectionWitness: source.selectionWitness,
           timeZone: source.metric.timeZone,
-          tracker: source.matchedSeries.source,
+          tracker:
+            'matchedSeries' in source
+              ? source.matchedSeries.source
+              : 'sleep_intervals',
           days: membership.members.map(({ date, from, to, records }) => ({
             date,
             from,
@@ -129,13 +176,18 @@ export async function prepareOverviewStepChangeFact(
       );
       if (!(await protectedCurrent(demand))) return;
       const retained = decodeOverviewStepChangeReceipt({
-        kind: 'overview_steps_comparison',
+        kind,
         version: 1,
         asOf,
         revision: 'sha256:' + digest,
       });
       return (
-        retained && { retained, fact, observations: membership.observations }
+        retained && {
+          retained,
+          fact,
+          sourceWindow: source.period.window,
+          observations: membership.observations,
+        }
       );
     } catch {
       // Unknown protection, timestamp or source identity never becomes a fact.
@@ -161,7 +213,8 @@ export async function restoreOverviewStepChangeFact(
   input: Input & { now?: () => number },
 ) {
   const receipt = decodeOverviewStepChangeReceipt(value);
-  if (!receipt) return;
+  if (!receipt || receipt.kind !== (input.kind ?? 'overview_steps_comparison'))
+    return;
   const asOf = new Date(receipt.asOf);
   if (asOf.getTime() > (input.now ?? Date.now)()) return;
   const fresh = await prepareOverviewStepChangeFact({ ...input, asOf });

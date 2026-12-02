@@ -211,6 +211,15 @@ final class NavigationRailFrameIntegrationTests: OrotFailFastTestCase {
     }
 
     @MainActor
+    func testFullHeightRailClipsOnePixelWithoutAdmittingContractedRoot() {
+        let root = CGRect(x: 0, y: 0, width: 466, height: 677 + 2.0 / 3)
+        let target = CGRect(x: 394 + 1.0 / 6, y: 0, width: 71 + 5.0 / 6, height: 678)
+        XCTAssertEqual(NavigationWindowRailHost.admittedTarget(target, in: root, screenScale: 3), target.intersection(root))
+        XCTAssertNil(NavigationWindowRailHost.admittedTarget(target, in: CGRect(x: 0, y: 0, width: 466, height: 677), screenScale: 3))
+        XCTAssertNil(NavigationWindowRailHost.admittedTarget(target, in: root, screenScale: nil))
+    }
+
+    @MainActor
     private func verify(_ frame: CGRect, in window: UIWindow, avoiding systemRegion: CGRect, content: CGRect) {
         XCTAssertFalse(frame.isEmpty)
         XCTAssertTrue(window.bounds.contains(frame))

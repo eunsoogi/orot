@@ -7,11 +7,12 @@ import {
 } from './recentSourceReader';
 import type { useRecentSavedMaterial } from './useRecentSavedMaterial';
 
-export function openRecentRecord(
+export async function openRecentRecord(
   record: RecentRecordEntry,
   props: RecordsRecentSourcesProps,
   reports: ReturnType<typeof useRecentSavedMaterial<RecentMaterialRow>>,
   media: ReturnType<typeof useRecentSavedMaterial<RecentMediaRow>>,
+  reprovePaint?: () => Promise<boolean>,
 ) {
   const {
     recordings,
@@ -21,7 +22,23 @@ export function openRecentRecord(
     onOpenReport,
     onOpenSavedRecordings,
   } = props;
-  if (!reports.isRouteCurrent()) return;
+  const routeCurrent = reports.isRouteCurrent;
+  if (!routeCurrent()) return;
+  if (reprovePaint) {
+    if (!(await reprovePaint()) || !routeCurrent()) return;
+    if (record.source?.kind === 'medical_document') {
+      onOpenMedicalDocument(record.source.id);
+    } else if (record.source) {
+      const source = await readSelectedRecentRecording(record.source.id).catch(
+        () => undefined,
+      );
+      if (source && (await reprovePaint()) && routeCurrent())
+        onOpenRecording?.(source);
+    } else if (record.material?.origin === 'memory') {
+      onOpenMemory?.(record.material.id);
+    } else if (record.material) onOpenReport?.(record.material);
+    return;
+  }
   if (record.source) {
     media.open(record.source, async (row, revalidate, current) => {
       if (row.kind === 'medical_document') {
@@ -49,4 +66,24 @@ export function openRecentRecord(
     if (source && onOpenRecording) onOpenRecording(source);
     else onOpenSavedRecordings();
   }
+}
+
+/** Only the exact currently revealed object may opt into the fresh tap-only proof. */
+export function bindRecentRecordOpen(
+  props: Parameters<typeof openRecentRecord>[1],
+  reports: Parameters<typeof openRecentRecord>[2],
+  media: Parameters<typeof openRecentRecord>[3],
+  warm?: {
+    records: readonly RecentRecordEntry[];
+    reprove?: () => Promise<boolean>;
+  },
+) {
+  return (record: RecentRecordEntry) =>
+    openRecentRecord(
+      record,
+      props,
+      reports,
+      media,
+      warm?.records.includes(record) ? warm.reprove : undefined,
+    );
 }

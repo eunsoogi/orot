@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { iosTestConfig } from './ios-test-config.mjs';
 import { iosTestCohort, verifyIosSimulatorOwnerContract } from './ios-test-cohorts.mjs';
+import { confirmIosBootStatus, observeIosBootMigrationMarker } from './ios-test-boot-readiness.mjs';
 import { iosTestResourceSampler } from './ios-test-resources.mjs';
 import { verifyIosCleanupInventory } from './ios-test-cleanup-evidence.mjs';
 import {
@@ -42,7 +43,7 @@ function simctl(...args) {
 }
 
 /** Keep Apple's boot progress visible while reserving process snapshots for the boot boundaries. */
-async function bootOwnedSimulator(owner, ownerPath) {
+async function bootOwnedSimulator(owner, profile, ownerPath) {
   // A periodic `ps` can outlive bootstatus and hold shutdown; retain the initial and failure snapshots.
   const stopSampling = await iosTestResourceSampler(ownerPath + '.boot.resources.jsonl', {
     skipDuringProcessSnapshot: true,
@@ -59,24 +60,12 @@ async function bootOwnedSimulator(owner, ownerPath) {
     console.error(
       JSON.stringify({ ...operation, timestamp: new Date().toISOString(), phase: 'started' }),
     );
-    // Keep progress visible while detecting UIKit's reported failure even when simctl exits zero.
     const command = spawn('xcrun', ['simctl', ...args], { stdio: ['inherit', 'pipe', 'pipe'] });
-    const migrationFailure = 'Data Migration Failed';
-    let failedMigration = false;
-    for (const [stream, destination] of [
-      [command.stdout, process.stdout],
-      [command.stderr, process.stderr],
-    ]) {
-      let previous = '';
-      stream.setEncoding('utf8');
-      stream.on('data', (chunk) => {
-        destination.write(chunk);
-        const text = previous + chunk;
-        if (text.includes(migrationFailure)) failedMigration = true;
-        // A marker may cross chunks; retain only the prefix needed to detect it.
-        previous = text.slice(-(migrationFailure.length - 1));
-      });
-    }
+    const sawMigrationMarker = observeIosBootMigrationMarker(
+      command,
+      process.stdout,
+      process.stderr,
+    );
     const outcome = await new Promise((accept, reject) => {
       command.once('error', reject);
       command.once('close', (status, signal) => accept({ status, signal }));
@@ -88,14 +77,24 @@ async function bootOwnedSimulator(owner, ownerPath) {
         phase: 'finished',
         elapsedMs: Math.round((performance.now() - started) * 1000) / 1000,
         ...outcome,
+        migrationFailed: sawMigrationMarker(),
       }),
     );
-    if (outcome.status !== 0 || outcome.signal)
-      throw Object.assign(
-        new Error(`iOS bootstatus failed: ${outcome.signal ?? outcome.status}`),
-        outcome,
-      );
-    if (failedMigration) throw new Error('iOS bootstatus failed: Data Migration Failed');
+    if (sawMigrationMarker() && outcome.status === 0 && !outcome.signal) stage = 'boot-readiness';
+    confirmIosBootStatus(outcome, {
+      migrationFailed: sawMigrationMarker(),
+      verifyOwner: (options) => verifyIosTestSimulator(owner, profile, options),
+      run: runIosSimulatorCommand,
+      // Validate the public response without emitting app metadata in preparation diagnostics.
+      lintInventory: (input, options) =>
+        execFileSync('plutil', ['-lint', '--', '-'], {
+          ...options,
+          input,
+          stdio: ['pipe', 'ignore', 'ignore'],
+        }),
+      diagnose: (record) =>
+        recordIosPreparationDiagnostic(record, ownerPath + '.preparation.jsonl'),
+    });
     bootReadinessConfirmed = true;
   } catch (error) {
     failure = error;
@@ -219,7 +218,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     verifyIosTestSimulator(owner, cohort?.profiles[0] ?? profile, {
       diagnosticPath: ownerPath + '.preparation.jsonl',
     });
-    await bootOwnedSimulator(owner, ownerPath);
+    await bootOwnedSimulator(owner, cohort?.profiles[0] ?? profile, ownerPath);
     if (process.env.GITHUB_ENV)
       writeFileSync(process.env.GITHUB_ENV, `OROT_IOS_TEST_SIMULATOR_UDID=${owner.udid}\n`, {
         flag: 'a',

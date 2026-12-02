@@ -1,8 +1,10 @@
 import { fireEvent, render, within } from '@testing-library/react-native';
+import type { ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import { useNavigationRouteScrollSuspension } from '../../navigation/NavigationRouteScrollView';
 import { ScheduleMonthGrid } from '../ScheduleMonthGrid';
 import { event } from '../calendarTestUtils';
+import { scheduleWeekDays, scheduleWeekIndex } from '../scheduleWeekLayout';
 
 jest.mock('../../navigation/NavigationRouteScrollView', () => ({
   useNavigationRouteScrollSuspension: jest.fn(),
@@ -28,7 +30,10 @@ const point = (identifier: number, pageX: number, pageY: number) => ({
 const touch = (...touches: ReturnType<typeof point>[]) => ({
   nativeEvent: { touches, changedTouches: touches },
 });
-function setup(largeText = false) {
+function setup(
+  largeText = false,
+  overrides: Partial<ComponentProps<typeof ScheduleMonthGrid>> = {},
+) {
   const release = jest.fn();
   const suspend = jest.fn(() => release);
   const page = jest.fn();
@@ -48,10 +53,56 @@ function setup(largeText = false) {
       selectionDisabled={false}
       selectEvent={select}
       onSwipeMonth={page}
+      {...overrides}
     />
   );
   return { tree, release, suspend, page, focus, select };
 }
+
+it.each([320, 361, 362, 363, 430])(
+  'gives the continuous week seven ordered flex columns at %i points',
+  async width => {
+    const week = scheduleWeekDays(scheduleWeekIndex(date));
+    const { tree } = setup(false, {
+      days: week,
+      eventsForDay: key => (key === date ? items : []),
+      width,
+      weekHeight: 92,
+    });
+    const screen = await render(tree);
+    const grid = screen.getByTestId('calendar-date-grid');
+    expect(StyleSheet.flatten(grid.props.style)).toMatchObject({
+      flexDirection: 'row',
+      flexWrap: 'nowrap',
+      height: 92,
+    });
+    const cells = within(grid).getAllByTestId(/^schedule-date-events-/);
+    expect(cells.map(cell => cell.props.testID)).toEqual(
+      week.map(day => `schedule-date-events-${day.dateKey}`),
+    );
+    for (const cell of cells) {
+      const style = StyleSheet.flatten(cell.props.style);
+      expect(style).toMatchObject({ flexBasis: 0, flexGrow: 1, minWidth: 0 });
+      expect(style.width).toBeUndefined();
+    }
+    const clinicCell = within(
+      screen.getByTestId(`schedule-date-events-${date}`),
+    );
+    expect(
+      StyleSheet.flatten(
+        clinicCell.getByTestId(`calendar-day-${date}`).props.style,
+      ).minHeight,
+    ).toBe(44);
+    for (const id of [
+      `schedule-event-bar-${date}-clinic`,
+      'schedule-date-event-overflow',
+    ]) {
+      expect(
+        StyleSheet.flatten(clinicCell.getByTestId(id).props.style).minHeight,
+      ).toBe(18);
+    }
+  },
+);
 
 it('starts compact, follows vertical finger span in layout, and releases route scroll', async () => {
   const { tree, suspend, release, page, select } = setup();

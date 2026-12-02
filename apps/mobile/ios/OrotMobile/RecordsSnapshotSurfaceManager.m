@@ -8,5 +8,6 @@ RCT_EXPORT_VIEW_PROPERTY(onRecordsCoverage, RCTDirectEventBlock)
 @interface RCT_EXTERN_MODULE (AppointmentPreparationSnapshotSurfaceManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(presentationGeneration, NSNumber)
 RCT_EXPORT_VIEW_PROPERTY(retireOnWindowRebind, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(parkOnSameWindowDetach, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(onRecordsCoverage, RCTDirectEventBlock)
 @end

@@ -122,6 +122,8 @@ final class HermesDomainIntegrationTests: OrotFailFastTestCase {
     }
 
     func testEncryptedSourceEvidenceAndRagRelationships() async throws {
+        let stopObserving = beginCanonicalStartupObservation()
+        defer { stopObserving() }
         let parameters = ["storageIdentifier": "test-storage-\(UUID().uuidString)"]
         let created = try await operation("storage-create", parameters: parameters)
         XCTAssertEqual(created["encrypted"] as? Bool, true)

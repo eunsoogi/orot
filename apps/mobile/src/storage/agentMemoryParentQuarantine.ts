@@ -1,3 +1,4 @@
+import { exactAgentMemoryDeletionRevision } from './agentMemoryDeletionMarkers';
 import { directMemoryParentsAvailable } from './agentMemoryDirectParents';
 import {
   reviewedMemoryRevision as revision,
@@ -105,7 +106,10 @@ export async function memoryParentQuarantineRevision(tx: SqlExecutor) {
   return JSON.stringify([[...ids].sort(), marked]);
 }
 
-export async function unavailableMemoryMetadata(tx: SqlExecutor) {
+export async function unavailableMemoryMetadata(
+  tx: SqlExecutor,
+  observe?: (id: string, serialized: string) => void,
+) {
   const rows = await tx.execute(
     'SELECT id, record_json FROM agent_memory_records ORDER BY id',
   );
@@ -115,15 +119,20 @@ export async function unavailableMemoryMetadata(tx: SqlExecutor) {
     reason: 'unverifiable_parent';
     recovery: 'review_again';
   }[] = [];
+  const retired = new Set(await exactAgentMemoryDeletionRevision(tx));
   for (const row of rows.rows) {
+    if (retired.has(row.id)) continue;
     const record = decodeAgentMemoryRecord(row.record_json);
-    if (!(await memoryParentAvailable(tx, record)))
+    if (!(await memoryParentAvailable(tx, record))) {
+      if (row.id === record.id && typeof row.record_json === 'string')
+        observe?.(record.id, row.record_json);
       result.push({
         id: record.id,
         createdAt: record.createdAt,
         reason: 'unverifiable_parent',
         recovery: 'review_again',
       });
+    }
   }
   return result;
 }

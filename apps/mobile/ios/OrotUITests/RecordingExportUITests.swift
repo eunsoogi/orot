@@ -55,49 +55,33 @@ final class RecordingExportUITests: OrotFailFastTestCase {
         let session = try ExportDismissalGeometry.session(snapshot: UITestConditions.text(marker), nowMs: Date().timeIntervalSince1970 * 1000)
         tap(app, "recording-export-audio")
         let backgroundRow = app.buttons["recording-details-" + backgroundSource]
-        let dismissal = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "dismiss popup")).firstMatch
-        var ready: (frame: CGRect, application: CGRect, snapshot: String, point: CGVector)?
-        let presented = NSPredicate { _, _ in
-            guard dismissal.exists else { return false }
-            let frame = dismissal.frame
-            let application = app.frame
-            let snapshot = UITestConditions.text(marker)
-            guard frame.width > 0, frame.height > 0,
-                  backgroundRow.exists,
-                  let point = try? ExportDismissalGeometry.point(snapshot: snapshot, session: session, applicationFrame: application,
-                                                                 nowMs: Date().timeIntervalSince1970 * 1000,
-                                                                 preferredFrame: backgroundRow.frame) else { return false }
-            ready = (frame, application, snapshot, point)
-            return true
+        let controller = try ExportDismissalGeometryRegression.observe(marker) { snapshot, now in
+            try ExportDismissalGeometry.controller(snapshot: snapshot, session: session, applicationFrame: app.frame, nowMs: now)
         }
-        // AX exposes the dismissal element before UIKit finishes presenting it. Await both presentation boundaries.
-        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: presented, object: nil)]), .completed)
-        XCTAssertNotNil(ready)
         try assertCurrentWindowAnchor(app, marker: marker)
-        add(ExportDismissalGeometryRegression.verifyModalRemainsOpenAcrossOrientationChanges(app: app, dismissal: dismissal))
-        let resizedSnapshot = UITestConditions.text(marker)
-        let resizedFrame = dismissal.frame
-        let resizedApplicationFrame = app.frame
-        let resizedPoint = try ExportDismissalGeometry.point(
-            snapshot: resizedSnapshot,
-            session: session,
-            applicationFrame: resizedApplicationFrame,
-            nowMs: Date().timeIntervalSince1970 * 1000,
-            preferredFrame: backgroundRow.frame,
-        )
+        try add(ExportDismissalGeometryRegression.verifyModalRemainsOpenAcrossOrientationChanges(app: app, marker: marker, session: session, controller: controller))
+        let (resizedSnapshot, resizedFrame, resizedApplicationFrame, resizedPoint): (String, CGRect, CGRect, CGVector) = try ExportDismissalGeometryRegression.observe(marker) { snapshot, now in
+            let application = app.frame
+            let frame = try ExportDismissalGeometry.presentedFrame(snapshot: snapshot, session: session, applicationFrame: application, nowMs: now)
+            guard backgroundRow.exists else { return nil }
+            let point = try ExportDismissalGeometry.point(snapshot: snapshot, session: session, applicationFrame: application,
+                                                          nowMs: now, preferredFrame: backgroundRow.frame)
+            return (snapshot, frame, application, point)
+        }
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "actual-audio-share-sheet"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        // The AX dismissal frame covers the whole screen. Require a fresh safe corridor outside public presented geometry.
+        // Tap the real background row through the measured safe corridor while the native sheet owns dismissal.
         // The audio path never consumes the synthetic cancellation hook.
         captureDismissalGeometry(app, "before-audio-dismissal-touch", frame: resizedFrame, point: resizedPoint,
                                  snapshot: resizedSnapshot, applicationFrame: resizedApplicationFrame)
+        let touchStartedAtMs = Date().timeIntervalSince1970 * 1000
         app.coordinate(withNormalizedOffset: .zero).withOffset(resizedPoint).tap()
         captureDismissalGeometry(app, "after-audio-dismissal-touch", frame: resizedFrame, point: resizedPoint)
         XCTAssertFalse(element(app, "recording-detail").exists, "Dismissing the native share must not select its obscured recording row")
         value(app, "recording-export-status", "내보내기를 취소했어요.")
-        XCTAssertFalse(dismissal.exists)
+        try ExportDismissalGeometryRegression.waitForDismissal(marker, session: session, touchStartedAtMs: touchStartedAtMs)
         let result = try json(element(app, "recording-export-result"))
         XCTAssertEqual(result["residueCount"] as? Int, 0)
         XCTAssertEqual(result["sourceUnchanged"] as? Bool, true)
@@ -115,7 +99,7 @@ final class RecordingExportUITests: OrotFailFastTestCase {
         // Bridge snapshots can lag. Keep their timestamp separate from the captured tap geometry, in UIKit points.
         let observation: [String: Any] = [
             "stage": stage, "atMs": Date().timeIntervalSince1970 * 1000,
-            "applicationFrame": rectObservation(applicationFrame ?? app.frame), "dismissRegionFrameBeforeTouch": rectObservation(frame),
+            "applicationFrame": rectObservation(applicationFrame ?? app.frame), "presentedSheetFrameBeforeTouch": rectObservation(frame),
             "tapPointInApplication": ["x": point.dx, "y": point.dy],
             "authorizationSnapshotAtMs": authorization?["atMs"] ?? NSNull(), "observerID": authorization?["observerID"] ?? NSNull(),
             "presentations": authorization?["presentations"] ?? NSNull(),

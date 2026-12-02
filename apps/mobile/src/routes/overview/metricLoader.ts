@@ -1,3 +1,5 @@
+import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
+import { overviewMetricWindow } from './overviewMetricWindow';
 import { readOverviewSleepEpisode } from './readOverviewSleepEpisode';
 import { t } from '../../i18n';
 import {
@@ -20,17 +22,7 @@ import {
   type OverviewMetricProjection,
 } from './metricProjection';
 
-/** The calendar window includes fourteen completed days and today's partial day, including DST changes. */
-export function overviewMetricWindow(now: Date) {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - 14);
-  return {
-    fromInclusive: start.toISOString(),
-    toExclusive: now.toISOString(),
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  };
-}
+export { overviewMetricWindow } from './overviewMetricWindow';
 
 /** Local-only snapshot: aggregate and source metadata share one transaction and never initiate a sync. */
 export async function loadOverviewMetrics(
@@ -55,10 +47,12 @@ export async function projectOverviewMetricSnapshot(
   tx: SqlExecutor,
   now: Date,
   selection: readonly OverviewMetric[] = [],
+  chartReport?: Awaited<ReturnType<typeof readOverviewChartHealthContext>>,
 ) {
   const window = overviewMetricWindow(now);
   const results: Partial<Record<OverviewMetric, OverviewMetricProjection>> = {};
-  const report = await readOverviewChartHealthContext(tx, window);
+  const report =
+    chartReport ?? (await readOverviewChartHealthContext(tx, window));
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -88,10 +82,8 @@ export async function projectOverviewMetricSnapshot(
     ), sleep_candidates AS (
       SELECT ${sourceFields}, r.effective_at AS measured_at, ${at} AS at_key
       FROM health_observations r WHERE ${current}
-        AND json_extract(r.payload_json, '$.concept') IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep')
+        AND ${overviewAsleepIntervalCondition}
         AND ${at} < ? AND ${end} > ?
-        AND julianday(json_extract(r.payload_json, '$.endedAt')) > julianday(r.effective_at)
-        AND json_extract(r.payload_json, '$.value.text') IN ('1','3','4','5','asleepUnspecified','asleepCore','asleepDeep','asleepREM')
     ), ranked_sleep AS (
       SELECT *, row_number() OVER (PARTITION BY concept, unit, sensor, name, identifier ORDER BY at_key DESC) AS rank
       FROM sleep_candidates
@@ -125,9 +117,7 @@ export async function projectOverviewMetricSnapshot(
        FROM health_observations r JOIN (SELECT 'previous' AS period, ? AS start_key, ? AS end_key UNION ALL SELECT 'recent', ?, ?) w
          ON ${at} < w.end_key AND ${end} > w.start_key
        WHERE ${currentEvidenceCondition('health_observation')}
-         AND json_extract(r.payload_json, '$.concept') IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep')
-         AND julianday(json_extract(r.payload_json, '$.endedAt')) > julianday(r.effective_at)
-         AND json_extract(r.payload_json, '$.value.text') IN ('1','3','4','5','asleepUnspecified','asleepCore','asleepDeep','asleepREM')`,
+         AND ${overviewAsleepIntervalCondition}`,
       [
         previous[0]!.fromInclusive,
         previous.at(-1)!.toExclusive,

@@ -12,6 +12,10 @@ import { AppRouteContent } from './AppRouteContent';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
 import { useAppOverviewData } from './useAppOverviewData';
+import {
+  createOverviewVisitSelection,
+  OverviewVisitSelectionContext,
+} from './overview/overviewVisitSelection';
 import { loadRecordingSummaries } from '../recording/loadRecordingSummaries';
 import { RecordsSourcePaging } from './RecordsSourcePagingContext';
 import { useOverviewActivity } from './useOverviewActivity';
@@ -31,7 +35,6 @@ type RecordingData = Pick<
 >;
 const Appointments = createContext<AppointmentData | null>(null);
 const Recordings = createContext<RecordingData | null>(null);
-
 type Inputs = Parameters<typeof useAppOverviewData>;
 
 /** A data refresh publishes only to route subscribers, not the navigation shell. */
@@ -62,7 +65,8 @@ export function AppOverviewDataBoundary({
     loadAppointments,
     loadRecordings,
     active.overview,
-    useIndexForRecords ? active.overview : active.recordings,
+    // The stock index owns audio; no root or child consumes the legacy list.
+    !useIndexForRecords && active.recordings,
     !useIndexForRecords,
   );
   const appointmentData = useMemo(
@@ -87,14 +91,19 @@ export function AppOverviewDataBoundary({
     }),
     [recordings, recordingState, refreshRecordings],
   );
+  const visitSelection = useMemo(createOverviewVisitSelection, []);
   return (
-    <Appointments.Provider value={appointmentData}>
-      <Recordings.Provider value={recordingData}>
-        <RecordsSourcePaging.Provider value={useIndexForRecords}>
-          {children}
-        </RecordsSourcePaging.Provider>
-      </Recordings.Provider>
-    </Appointments.Provider>
+    <OverviewVisitSelectionContext.Provider
+      value={active.overview ? visitSelection : null}
+    >
+      <Appointments.Provider value={appointmentData}>
+        <Recordings.Provider value={recordingData}>
+          <RecordsSourcePaging.Provider value={useIndexForRecords}>
+            {children}
+          </RecordsSourcePaging.Provider>
+        </Recordings.Provider>
+      </Appointments.Provider>
+    </OverviewVisitSelectionContext.Provider>
   );
 }
 

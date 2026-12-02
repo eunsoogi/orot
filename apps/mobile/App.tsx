@@ -1,3 +1,4 @@
+import { useAppAuxiliaryRuntime } from './src/appEntry/useAppAuxiliaryRuntime';
 import { AppCanonicalConversationScene } from './src/routes/AppCanonicalConversationScene';
 import {
   defaultReminderAppointmentLoader,
@@ -10,13 +11,12 @@ import {
   AppRetainedConversationTab,
   conversationTabAuthority,
   nonRootRouteOwnsScroll,
+  rootTabPresentationGuards,
 } from './src/routes/AppRetainedConversationTab';
-import { useEffect, useMemo, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
-import { useRecapRecovery } from './src/transcription/useRecapRecovery';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { RecentMaterialReadinessHost } from './src/routes/RecentMaterialReadinessContext';
 import { eventKitCalendarBridge } from './src/calendar/calendarBridge';
-import { useCalendarAutoSync } from './src/calendar/useCalendarAutoSync';
 import { loadRecordingSummaries } from './src/recording/loadRecordingSummaries';
 import { AiFeatureSharedNavigationStateProvider } from './src/aiFeatures/integration/AiFeatureSharedNavigationState';
 import { useAppAiServices } from './src/routes/AppConversationScene';
@@ -31,10 +31,7 @@ import { createNavigationRootTabs } from './src/navigation/rootTabs';
 import type { AppNavigationRoute } from './src/routes/AppRouteContent';
 import * as overview from './src/routes/AppOverviewDataBoundary';
 import type { AppProps } from './src/routes/AppEntryProps';
-import { useBackupPreparation } from './src/backup/useBackupPreparation';
 import { appColors } from './src/layout/appColors';
-import { syncLocalPreviouslyRequestedHealthKit } from './src/healthkit/autoSyncLocal';
-import { observeForegroundWorkoutChanges } from './src/healthkit/foregroundWorkoutObservation';
 import { listLocalHealthObservationPage } from './src/healthkit/healthObservationLibrary';
 import { healthObservationFixturePages } from './src/healthkit/healthObservationFixturePages';
 import type { HealthRecordsDetailSelection } from './src/healthkit/healthRecordsLibraryModel';
@@ -74,12 +71,14 @@ function App({
     ),
   );
   const ai = useAppAiServices(aiFeatureServiceDependencies);
-  useRecapRecovery(ai.consent);
+  const { calendarSync, backupPreparation } = useAppAuxiliaryRuntime(
+    ai.consent,
+    calendarBridge,
+  );
   const conversationSessionOptions = useMemo(
     () => ai.services.conversationSessionOptions(),
     [ai.services],
   );
-  const calendarSync = useCalendarAutoSync(calendarBridge);
   const root = useAppRootTab();
   const { activeTab, activeTabRef, selectActiveTab, capturePromptTab } = root;
   const [selectedProvider, setSelectedProvider] = useState('');
@@ -88,26 +87,10 @@ function App({
   const [appNavigation] = useState(() =>
     createNavigationController<AppNavigationRoute>('root'),
   );
-  const backupPreparation = useBackupPreparation();
-  useEffect(() => {
-    let previousState = AppState.currentState;
-    // Launch and foreground refreshes query only categories with a prior explicit import request.
-    syncLocalPreviouslyRequestedHealthKit();
-    const subscription = AppState.addEventListener('change', nextState => {
-      const returnedToForeground =
-        (previousState === 'background' || previousState === 'inactive') &&
-        nextState === 'active';
-      previousState = nextState;
-      if (returnedToForeground) syncLocalPreviouslyRequestedHealthKit();
-    });
-    return () => subscription.remove();
-  }, []);
-  useEffect(observeForegroundWorkoutChanges, []);
   function openRecording() {
     selectActiveTab('records');
     appNavigation.push('recording');
   }
-
   const rootTabs = createNavigationRootTabs(activeTab, selectActiveTab);
   const shell = (
     <View style={styles.appShell}>
@@ -131,6 +114,13 @@ function App({
                 actions={actions}
                 activeTab={activeTab}
                 conversationOnOverview
+                {...rootTabPresentationGuards(
+                  appNavigation,
+                  actions.route,
+                  activeTabRef,
+                  !documentImportService &&
+                    loadRecordings === loadRecordingSummaries,
+                )}
                 renderConversation={(sceneActions, overviewBody) => (
                   <AppCanonicalConversationScene
                     dashboard={overviewBody}
@@ -237,7 +227,6 @@ function App({
     </overview.AppOverviewDataBoundary>
   );
 }
-
 const styles = StyleSheet.create({
   appShell: { flex: 1, backgroundColor: appColors.background },
 });

@@ -1,3 +1,4 @@
+import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
@@ -124,15 +125,29 @@ export function OverviewHeartPanel({
   readonly workout?: WorkoutPeriodResult;
 }) {
   const focused = useIsFocused();
+  // Refreshing is emitted only for an admitted ordinary snapshot. Its missing
+  // rows are settled empty, unlike the rows of an initial or failed read.
+  const hasSettled =
+    state === 'ready' || state === 'refreshing' || state === 'stale';
   const ordinary = (metric: OrdinaryHeartReading) =>
     resolveHeartReading(
       state,
-      projectHeartReading(
-        metric,
-        metrics[metric],
-        state === 'ready' || state === 'stale',
-      ),
+      projectHeartReading(metric, metrics[metric], hasSettled),
     );
+  const workoutReading = resolveHeartReading(
+    state,
+    projectWorkoutReading(workout),
+  );
+  useStartupOverviewGroupReceipt(
+    'workoutHeart',
+    workoutReading.status === 'loading'
+      ? undefined
+      : workoutReading.status === 'failed'
+        ? 'unavailable'
+        : workoutReading.status === 'value'
+          ? 'ready'
+          : 'verified-empty',
+  );
   return (
     <View
       style={[
@@ -169,7 +184,7 @@ export function OverviewHeartPanel({
         <HeartPanelRule />
         <HeartReadingValue
           metric="workoutHeartRate"
-          reading={resolveHeartReading(state, projectWorkoutReading(workout))}
+          reading={workoutReading}
           focused={focused}
         />
       </View>

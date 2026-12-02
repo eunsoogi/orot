@@ -12,6 +12,7 @@ export function run(
   blockedDiagnostic = false,
   bootStatusCode = 0,
   migrationFailure = false,
+  readiness = 'unavailable',
 ) {
   const root = mkdtempSync(join(tmpdir(), 'orot-boot-observation-'));
   const ownerPath = join(root, 'owner.json');
@@ -21,6 +22,9 @@ export function run(
   const runtimes = [
     { identifier: config.runtime, buildversion: config.runtimeBuild, isAvailable: true },
   ];
+  const bootedDevice = { ...device, state: 'Booted', isAvailable: true };
+  if (readiness === 'foreign') bootedDevice.name = 'foreign-device';
+  const afterBoot = { runtimes, devices: { [config.runtime]: [bootedDevice] }, pairs: {} };
   const snapshot = { runtimes, devices: { [config.runtime]: [device] }, pairs: {} };
   if (blockedDiagnostic) mkdirSync(ownerPath + '.preparation.jsonl');
   const environment = join(root, 'github-env');
@@ -31,9 +35,21 @@ export function run(
 const fs=require('node:fs'); const args=process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify(args)+'\\n');
 const command=args[1];
-if(command==='list')console.log(${JSON.stringify(JSON.stringify(snapshot))});
+if(command==='list') {
+ const recovery = ${JSON.stringify(readiness)} !== 'unavailable' && args[2] === '-j' &&
+   fs.readFileSync(${JSON.stringify(calls)},'utf8').includes('"bootstatus"');
+ console.log(recovery ? ${JSON.stringify(JSON.stringify(afterBoot))} : ${JSON.stringify(JSON.stringify(snapshot))});
+}
 else if(command==='create')console.log('owned-device');
 else if(command==='runtime') { console.log('Runtime shared cache ready'); process.exit(${cacheStatus}); }
+else if(command==='spawn') {
+ if (args.slice(2).join(' ') !== 'owned-device launchctl list') process.exit(99);
+ console.log('172\t0\tcom.apple.SpringBoard');
+}
+else if(command==='listapps') {
+ if (args[2] !== 'owned-device') process.exit(99);
+ console.log('{\\n  CFBundleIdentifier = "test.app";\\n}');
+}
 else if(command==='boot')process.exit(${bootStatusCode});
 else if(command==='bootstatus') {
  console.log('Waiting for Data Migration');
@@ -44,6 +60,15 @@ else if(command==='bootstatus') {
 }
 
 else if(command!=='boot')process.exit(99);
+`,
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    join(root, 'plutil'),
+    `#!${process.execPath}
+const fs=require('node:fs'); const args=process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify(['plutil',...args])+'\\n');
+if (args.join(' ') !== '-lint -- -' || !fs.readFileSync(0,'utf8').includes('CFBundleIdentifier')) process.exit(99);
 `,
     { mode: 0o755 },
   );
