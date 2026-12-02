@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 import {
   act,
   fireEvent,
@@ -18,17 +18,34 @@ import { createConversationSessionRetention } from '../conversationSessionRetent
 import { selectConversationChoice } from '../selectConversationChoice';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
+import { t } from '../../i18n';
 
-test.each(['still-selected', 'replaced'] as const)(
+test.each([
+  'still-selected',
+  'replaced',
+  'storage-blocked',
+  'session-replaced-after-storage-blocked',
+  'stopped-while-opening',
+] as const)(
   'confirmed restart is bound to the exact interrupted Visit shortcut (%s)',
   async owner => {
     const connection = openSqliteTestDatabase(':memory:');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    // Use the supported reduced-motion path for host visibility of the stopped row.
+    const motion =
+      owner === 'stopped-while-opening'
+        ? jest
+            .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+            .mockResolvedValue(true)
+        : undefined;
     await runMigrations(connection.database);
     const storage = createConversationArtifactStorage(connection.database);
     let receive!: (event: ConversationExecutionEvent) => void;
     let leaseId = '';
     let phase: 'active' | 'background' = 'active';
+    const openStorage = jest.fn(async () => storage);
+    const lateError = new Error('Synthetic retry storage unavailable');
+    let rejectOpening: ((error: Error) => void) | undefined;
     let finish!: () => void;
     const held = new Promise<void>(resolve => {
       finish = resolve;
@@ -66,7 +83,7 @@ test.each(['still-selected', 'replaced'] as const)(
       <ConversationSessionsProvider
         options={{
           retention: createConversationSessionRetention({
-            openStorage: async () => storage,
+            openStorage,
             now: () => '2026-11-29T00:00:00.000Z',
             createId: (() => {
               let value = 0;
@@ -107,23 +124,94 @@ test.each(['still-selected', 'replaced'] as const)(
         phase = 'active';
         receive({ kind: 'foreground' });
       });
-      await fireEvent.press(await screen.findByText('다시 요청'));
-      const buttons = alert.mock.calls.at(-1)?.[2];
-      const retry = buttons?.find(
-        button => button.text === '다시 요청',
-      )?.onPress;
-      expect(retry).toBeDefined();
+      async function confirmRestart() {
+        await fireEvent.press(await screen.findByText('다시 요청'));
+        const buttons = alert.mock.calls.at(-1)?.[2];
+        const confirm = buttons?.find(
+          button => button.text === '다시 요청',
+        )?.onPress;
+        expect(confirm).toBeDefined();
+        return confirm;
+      }
+      const interruptedSessionId = store.getSnapshot().activeId;
+      let retry = await confirmRestart();
+      const current = () => store.getSnapshot().sessions[0];
+      if (owner === 'stopped-while-opening') {
+        const interruptedId = current()?.messages.at(-1)?.id;
+        openStorage.mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              rejectOpening = reject;
+            }),
+        );
+        await act(async () => retry?.());
+        await waitFor(() =>
+          expect(rejectOpening).toEqual(expect.any(Function)),
+        );
+        const retryId = current()?.pendingMessage?.id;
+        expect(retryId).toEqual(expect.any(Number));
+        expect(retryId).not.toBe(interruptedId);
+        // Stop the retry through the composer while protected storage still owns the deferred read.
+        await fireEvent(
+          screen.getByTestId('rag-conversation-cancel'),
+          'composerPress',
+        );
+        const stopped = current();
+        expect(stopped).toMatchObject({
+          busy: false,
+          error: '',
+          pendingMessage: null,
+        });
+        expect(stopped?.messages.at(-1)).toMatchObject({
+          id: retryId,
+          incomplete: true,
+          activity: t('ragConversation.progressCancelled'),
+        });
+        expect(
+          screen.getByText(t('ragConversation.progressCancelled')),
+        ).toBeVisible();
+        await act(async () => rejectOpening?.(lateError));
+        expect(current()).toBe(stopped);
+        expect(screen.queryByText('다시 요청')).toBeNull();
+        expect(screen.queryByTestId('rag-conversation-error')).toBeNull();
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(generic).not.toHaveBeenCalled();
+        return;
+      }
+      const sessionReplaced =
+        owner === 'session-replaced-after-storage-blocked';
+      if (owner === 'storage-blocked' || sessionReplaced) {
+        const interrupted = current()?.messages.at(-1);
+        const before = openStorage.mock.calls.length;
+        openStorage.mockRejectedValueOnce(lateError);
+        await act(async () => retry?.());
+        await waitFor(() => expect(current()?.busy).toBe(false));
+        expect(openStorage).toHaveBeenCalledTimes(before + 1);
+        expect(current()?.error).toBeTruthy();
+        expect(current()?.messages.at(-1)).toBe(interrupted);
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(generic).not.toHaveBeenCalled();
+        // A second confirmation belongs to the same interrupted shortcut after recovery.
+        retry = await confirmRestart();
+      }
       if (owner === 'replaced')
         await act(() => {
           expect(
             selectConversationChoice(store, 'health-summary', () => true),
           ).toBe(true);
         });
+      if (sessionReplaced) {
+        await act(() => {
+          store.create();
+        });
+        expect(store.getSnapshot().activeId).not.toBe(interruptedSessionId);
+      }
       await act(async () => {
         retry?.();
         retry?.();
       });
-      if (owner === 'still-selected') {
+      if (owner !== 'replaced' && !sessionReplaced) {
+        expect(store.getSnapshot().activeId).toBe(interruptedSessionId);
         await waitFor(() =>
           expect(prepare.mock.calls.length + generic.mock.calls.length).toBe(2),
         );
@@ -142,9 +230,11 @@ test.each(['still-selected', 'replaced'] as const)(
         expect(store.getSnapshot().sessions[0]?.busy).toBe(false);
       }
     } finally {
+      rejectOpening?.(lateError);
       finish();
       await view.unmount();
       alert.mockRestore();
+      motion?.mockRestore();
       connection.close();
     }
   },
