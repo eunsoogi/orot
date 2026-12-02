@@ -30,7 +30,10 @@ import {
 } from '../testSupport/fakeLiveCommonNative';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
-import { muteAndResumeLiveCall } from '../testSupport/muteAndResumeLiveCall';
+import {
+  cancelFakeLiveChallenge,
+  muteAndResumeLiveCall,
+} from '../testSupport/muteAndResumeLiveCall';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -47,6 +50,7 @@ jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
     preferences: { schema: 1, language: 'auto', voice: 'default' },
   }),
 }));
+
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
   liveConversationToolsAuthorization: (
     _settings: unknown,
@@ -168,16 +172,11 @@ test.each(['stock-read', 'prepare-settlement', 'mute-during-read'] as const)(
         screen.getByText(t('ragConversation.voice.processing')),
       ).toBeVisible();
       const cancel = (challengeId: string) =>
-        DeviceEventEmitter.emit('VoiceRealtimeCommonToolCancelled', {
-          callId,
-          challengeId,
-        });
-      await act(() => {
-        cancel('foreign');
-      });
+        cancelFakeLiveChallenge(callId, challengeId);
+      await act(() => cancel('foreign'));
       expect(signal?.aborted).toBe(false);
       if (held === 'mute-during-read')
-        await muteAndResumeLiveCall(bridge, callId, () => signal, cancel);
+        await muteAndResumeLiveCall(bridge, callId, () => signal);
       await act(() => {
         challenge = 'retired';
         cancel('current');
