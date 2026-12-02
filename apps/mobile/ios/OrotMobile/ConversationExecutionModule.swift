@@ -183,11 +183,11 @@ final class ConversationExecutionModule: RCTEventEmitter {
         resolve(pauseWarnings[requestId]?.uuidString == warning)
     }
 
-    #if OROT_TESTS && targetEnvironment(simulator)
-        func ownsShortLease(_ requestId: String) -> Bool {
-            nativeOwnership.hasShortLease(requestId)
-        }
+    func shortLeaseWitness(_ requestId: String, original: Bool = false) -> ConversationShortLeaseWitness? {
+        nativeOwnership.shortLeaseWitness(requestId, original: original)
+    }
 
+    #if OROT_TESTS && targetEnvironment(simulator)
         /// Read-only fixture access; the original UIKit lease must have been released.
         func continuedGrantWithoutShortLease(_ requestId: String) -> Any? {
             !nativeOwnership.hasShortLease(requestId) ? continued[requestId] : nil

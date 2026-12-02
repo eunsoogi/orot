@@ -1,3 +1,4 @@
+import { createConversationRetentionRemoval } from './conversationRetentionRemoval';
 import { createConversationRetentionReadActions } from './conversationRetentionReadActions';
 import { refreshConversationRetentionLease } from './refreshConversationRetentionLease';
 import type { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -16,6 +17,7 @@ export function createConversationSessionRetention(input: {
   createId: () => string;
   now: () => string;
   retirePhoto?: (sourceId: string) => Promise<void>;
+  reconcileStoredPhotos?: () => Promise<void>;
   captureToolSources?: (
     event: ConversationToolEvent,
     sessionId: string,
@@ -29,6 +31,10 @@ export function createConversationSessionRetention(input: {
   ) => Promise<void>;
 }) {
   const slots = new Map<number, Slot>();
+  const { releaseProtections, ...removal } = createConversationRetentionRemoval(
+    input,
+    slots,
+  );
   let lifecycle = 0;
   async function ensureSession(id: number, signal: AbortSignal) {
     let slot = slots.get(id);
@@ -83,6 +89,7 @@ export function createConversationSessionRetention(input: {
       for (const slot of slots.values())
         for (const turn of slot.turns) turn.discardRetry();
       slots.clear();
+      releaseProtections();
     },
     activeIdentity(id: number) {
       const slot = slots.get(id);
@@ -205,41 +212,6 @@ export function createConversationSessionRetention(input: {
       ensureSession,
       slot: id => slots.get(id),
     }),
-    async hide(id: number) {
-      const slot = slots.get(id);
-      if (!slot) return null;
-      slot.hidden = true;
-      const storage = await input.openStorage();
-      const version = await storage.hideSession(slot.id, slot.version);
-      for (const turn of slot.turns) turn.discardRetry();
-      return { id: slot.id, version };
-    },
-    async undo(
-      id: number,
-      handle: { id: string; version: number | null } | null,
-    ) {
-      if (!handle) return;
-      const slot = slots.get(id);
-      if (!slot || !slot.hidden || slot.id !== handle.id)
-        throw new Error('Conversation is unavailable.');
-      if (handle.version === null) {
-        slots.delete(id);
-        return;
-      }
-      const storage = await input.openStorage();
-      slot.version = await storage.undoHiddenSession(slot.id, handle.version);
-      slot.hidden = false;
-    },
-    async finalize(handle: { id: string; version: number | null } | null) {
-      if (handle?.version == null) return;
-      const storage = await input.openStorage();
-      const sources = await storage.finalizeHiddenSession(
-        handle.id,
-        handle.version,
-      );
-      await Promise.allSettled(
-        sources.map(source => input.retirePhoto?.(source)),
-      );
-    },
+    ...removal,
   };
 }

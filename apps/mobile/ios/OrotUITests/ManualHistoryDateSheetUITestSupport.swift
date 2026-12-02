@@ -123,6 +123,24 @@ enum ManualHistoryUITestSupport {
     }
 
     @MainActor
+    static func verifyUnifiedList(_ app: XCUIApplication, original title: String, label: String) throws {
+        try openMemory(app)
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved-memory-entry-"))
+        let original = rows.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+                                                 "saved-memory-entry-manual-history:", title)).firstMatch
+        let retained = rows.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+                                                 "saved-memory-entry-manual-history:", "Synthetic retained dated original")).firstMatch
+        let preference = rows.matching(NSPredicate(format: "label BEGINSWITH %@", "Synthetic independent preference.")).firstMatch
+        XCTAssertTrue(UITestConditions.exists(original), app.debugDescription)
+        XCTAssertTrue(UITestConditions.exists(retained), app.debugDescription)
+        XCTAssertTrue(UITestConditions.exists(preference), app.debugDescription)
+        // Both originals and the independent memory are listed, while the retained projection stays hidden.
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertTrue(original.label.hasSuffix(label), original.label)
+        XCTAssertTrue(retained.label.hasSuffix("기준일: 2024-01-07 · 직접 입력 · 미확인"), retained.label)
+    }
+
+    @MainActor
     static func backFromMemory(_ app: XCUIApplication) throws {
         NavigationUITestConditions.route(app, markers: ["saved-memory-browser"])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")

@@ -63,11 +63,14 @@ export function ConversationSources({
   onOpenSource,
   onLinkError,
   archived,
+  controlsDisabled = false,
 }: {
   readonly testIDPrefix?: string;
   readonly references: readonly EvidenceReference[];
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly onLinkError: () => void;
+  /** Disable this report's controls without changing its source authority. */
+  readonly controlsDisabled?: boolean;
   readonly archived?: {
     readonly citations: readonly SavedArchivedCitation[];
     readonly open: (citation: SavedArchivedCitation) => void;
@@ -109,7 +112,10 @@ export function ConversationSources({
                         ? 'book'
                         : 'doc.text'
                   }
-                  onPress={() => archived.open(citation)}
+                  disabled={controlsDisabled}
+                  onPress={() => {
+                    if (!controlsDisabled) archived.open(citation);
+                  }}
                 />
               );
             },
@@ -123,6 +129,7 @@ export function ConversationSources({
                   linkStyle={styles.source}
                   textStyle={styles.sourceText}
                   onLinkError={onLinkError}
+                  disabled={controlsDisabled}
                 />
               );
             return (
@@ -137,7 +144,9 @@ export function ConversationSources({
                     ? 'book'
                     : 'doc.text'
                 }
+                disabled={controlsDisabled}
                 onPress={() => {
+                  if (controlsDisabled) return;
                   if (reference.sourceKind !== 'external_medical') {
                     onOpenSource(reference);
                     return;
@@ -165,7 +174,11 @@ export function ConversationSources({
           accessibilityLabel={t('ragConversation.conversation.moreEvidence', {
             count: count - 2,
           })}
-          onPress={() => setExpanded(true)}
+          disabled={controlsDisabled}
+          accessibilityState={{ disabled: controlsDisabled }}
+          onPress={() => {
+            if (!controlsDisabled) setExpanded(true);
+          }}
           style={styles.source}
         >
           <Text style={styles.sourceText}>+{count - 2}</Text>

@@ -42,9 +42,21 @@ enum ComposerGlassSurfaceTestAssertions {
         surface.updateMaterial(reduceTransparencyEnabled: false)
         XCTAssertNil(surface.mask)
 
-        surface.taperedMaterialHeight = 54
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 600, height: 240))
+        let grid = UIView(frame: host.bounds)
+        host.addSubview(grid)
+        // High-contrast tiles move under the fixed material; their colors are generated here.
+        for index in 0 ..< 8 {
+            let tile = UIView(frame: CGRect(x: (index % 4) * 150, y: (index / 4) * 150, width: 150, height: 150))
+            tile.backgroundColor = index.isMultiple(of: 2) ? .white : .black
+            grid.addSubview(tile)
+        }
+        host.addSubview(surface)
+        surface.taperedMaterialHeight = 118
+        surface.solidTaperBottomInset = 40
         surface.updateMaterial(reduceTransparencyEnabled: false)
-        surface.frame.size = CGSize(width: 600, height: 120)
+        surface.frame = CGRect(x: 0, y: 0, width: 600, height: 178)
+        surface.setNeedsLayout()
         surface.layoutIfNeeded()
         XCTAssertTrue(surface.effect is UIBlurEffect)
         XCTAssertEqual(surface.layer.cornerRadius, 0)
@@ -56,21 +68,50 @@ enum ComposerGlassSurfaceTestAssertions {
         else {
             return XCTFail("The material must use a progressive alpha mask")
         }
-        XCTAssertEqual(stops[1], 0.55, accuracy: 0.001)
-        XCTAssertEqual(stops[2], 0.73, accuracy: 0.001)
-        XCTAssertEqual(stops[3], 0.82, accuracy: 0.001)
-        XCTAssertEqual(stops[4], 0.9235, accuracy: 0.001)
-        XCTAssertEqual(stops.last, 1)
-        for (color, alpha) in zip(colors, [CGFloat(1), 1, 1, 0.85, 0.45, 0]) {
+        let safeTop = 60.0
+        let taper = 118.0
+        let positions = [0.0, safeTop, safeTop + taper * 0.18, safeTop + taper * 0.4, safeTop + taper * 0.72, 178.0]
+        for (stop, position) in zip(stops, positions) {
+            XCTAssertEqual(stop, position / 178, accuracy: 0.001)
+        }
+        for (color, alpha) in zip(colors, [CGFloat(1), 1, 0.88, 0.67, 0.34, 0]) {
             XCTAssertEqual(color.alpha, alpha, accuracy: 0.001)
         }
+        let firstRowY = safeTop + 66 + 12
+        XCTAssertGreaterThan(positions[4], firstRowY)
+        XCTAssertEqual(positions[5], firstRowY + 40, accuracy: 0.001)
+        XCTAssertEqual(surface.contentView.backgroundColor?.cgColor.alpha ?? 0, 0.18, accuracy: 0.001)
+        grid.frame.origin.y -= 40
+        host.layoutIfNeeded()
+        XCTAssertEqual(surface.frame, CGRect(x: 0, y: 0, width: 600, height: 178))
+        XCTAssertEqual(gradient.locations?.map(\.doubleValue), stops)
         XCTAssertEqual(surface.mask?.frame, surface.bounds)
-        XCTAssertEqual(surface.contentView.backgroundColor?.cgColor.alpha ?? 0, 0.48, accuracy: 0.001)
         surface.updateMaterial(reduceTransparencyEnabled: true)
         XCTAssertNil(surface.effect)
         XCTAssertEqual(surface.backgroundColor, UIColor.secondarySystemBackground)
         XCTAssertEqual(surface.contentView.backgroundColor, UIColor.clear)
         XCTAssertEqual(surface.mask?.frame, surface.bounds)
+        let solidPositions = [0.0, safeTop, safeTop + 78 * 0.4, safeTop + 78 * 0.6, safeTop + 78 * 0.83, firstRowY, 178]
+        let solidStops = gradient.locations?.map(\.doubleValue) ?? []
+        let solidColors = (gradient.colors as? [CGColor]) ?? []
+        XCTAssertEqual(solidStops.count, solidPositions.count)
+        XCTAssertEqual(solidColors.count, solidPositions.count)
+        for (color, alpha) in zip(solidColors, [CGFloat(1), 1, 1, 0.85, 0.45, 0, 0]) {
+            XCTAssertEqual(color.alpha, alpha, accuracy: 0.001)
+        }
+        for (stop, position) in zip(solidStops, solidPositions) {
+            XCTAssertEqual(stop, position / 178, accuracy: 0.001)
+        }
+        // Both profiles are full-width and touch-transparent in the safe area and on tiles.
+        for point in [CGPoint(x: 1, y: 30), CGPoint(x: 599, y: 30), CGPoint(x: 10, y: firstRowY + 1)] {
+            XCTAssertNil(surface.hitTest(point, with: nil))
+        }
+        XCTAssertFalse(surface.isAccessibilityElement)
+        XCTAssertEqual(surface.mask?.bounds.width, host.bounds.width)
+        surface.updateMaterial(reduceTransparencyEnabled: false)
+        XCTAssertTrue(surface.effect is UIBlurEffect)
+        XCTAssertEqual(gradient.locations?.map(\.doubleValue), stops)
+        XCTAssertNil(surface.hitTest(CGPoint(x: 10, y: firstRowY + 1), with: nil))
     }
 }
 

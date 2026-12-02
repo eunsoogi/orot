@@ -7,7 +7,6 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedReportAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
-import { ConversationDailyReportIdentity } from '../../ragConversation/ConversationMessageReceipt';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
@@ -209,37 +208,41 @@ export function useOverviewDailyReportArtifact(
       intent="daily-report"
       onCreate={start}
       disabled={!canCreate}
+      actionBusy={busy}
       state={
-        busy
-          ? { status: 'loading' }
-          : target && read.status === 'saved'
-            ? {
-                status: 'settled',
-                artifact: {
-                  report: dailyReportPresentation(read.value),
-                  metadata: <ConversationDailyReportIdentity report={target} />,
-                  sources: onOpenSource ? (
-                    <DailyReportSourceLinks
-                      identity={target.identity}
-                      runId={target.runId}
-                      revision={target.revision}
-                      resolve={dailyReportSources}
-                      allowAction={canAct}
-                      onOpen={source => {
-                        if (
-                          canAct() &&
-                          displaying.current?.signal.aborted === false &&
-                          allowed.current
-                        )
-                          onOpenSource(source);
-                      }}
-                      onStale={invalidate}
-                      testIDPrefix="overview-daily-report-source"
-                    />
-                  ) : undefined,
+        target && read.status === 'saved'
+          ? {
+              status: 'settled',
+              artifact: {
+                report: {
+                  ...dailyReportPresentation(read.value),
+                  introduction: undefined,
                 },
-              }
-            : { status: read.status === 'saved' ? 'error' : read.status }
+                reportDate: target.identity.localDate,
+                sources: onOpenSource ? (
+                  <DailyReportSourceLinks
+                    transcript
+                    identity={target.identity}
+                    runId={target.runId}
+                    revision={target.revision}
+                    resolve={dailyReportSources}
+                    allowAction={canAct}
+                    controlsDisabled={busy}
+                    onOpen={source => {
+                      if (
+                        canAct() &&
+                        displaying.current?.signal.aborted === false &&
+                        allowed.current
+                      )
+                        onOpenSource(source);
+                    }}
+                    onStale={invalidate}
+                    testIDPrefix="overview-daily-report-source"
+                  />
+                ) : undefined,
+              },
+            }
+          : { status: read.status === 'saved' ? 'error' : read.status }
       }
     />
   );

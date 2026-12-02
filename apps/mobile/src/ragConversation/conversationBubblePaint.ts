@@ -22,6 +22,21 @@ export function sentPhotoPreview(message: DisplayMessage) {
     : uri;
 }
 
+/** Only owned message IDs are candidates; the protected read still proves the exact link. */
+export function storedPhotoReplyForMessage(message: DisplayMessage) {
+  if (message.role !== 'user' || !message.photoAttached) return undefined;
+  if (message.savedHistoryDisplayOnly && message.restoredHistory)
+    return message.archivedDirectPhotoId;
+  if (
+    !message.savedHistoryDisplayOnly &&
+    !message.restoredHistory &&
+    !message.deliveryPending &&
+    message.directPhotoStorageSettled
+  )
+    return message.directPhotoTurnId;
+  return undefined;
+}
+
 export type ConversationBubblePresentation = {
   readonly showCitations: boolean;
   readonly showToolActivity: boolean;
@@ -76,7 +91,8 @@ export function projectTranscript(
     if (
       hasSentPhoto(message) &&
       !message.content.trim() &&
-      !sentPhotoPreview(message)
+      !sentPhotoPreview(message) &&
+      !storedPhotoReplyForMessage(message)
     )
       return false;
     if (

@@ -1,3 +1,4 @@
+import { isExactDeletableAgentMemory } from '../storage/agentMemoryExactDeletion';
 import { savedBookmarkRemovalAdapter } from './savedBookmarkRemovalTarget';
 import { savedAgentMemoryDeletion } from './savedAgentMemoryDeletion';
 import type { SavedBookmarkRemoval } from './savedBookmarkRemoval';
@@ -19,8 +20,20 @@ export type SavedMemoryRemovalTarget = Readonly<{
 
 const admittedTargets = new WeakMap<SavedMemoryRemovalTarget, StockAdapter>();
 
+export function supportsPhysicalSavedMemoryDeletion(row: SavedMemory) {
+  if (isHistoryMemory(row)) return true;
+  if (isConversationAnswerMemory(row) || isGeneratedReportMemory(row))
+    return false;
+  return (
+    !row.unavailableReason &&
+    Boolean(savedAgentMemoryDeletion(row)) &&
+    isExactDeletableAgentMemory(row)
+  );
+}
+
 export function savedMemoryRemovalTarget(
   row: SavedMemory,
+  requirePhysical = false,
 ): SavedMemoryRemovalTarget {
   let execute: StockAdapter | undefined;
   if (isHistoryMemory(row)) {
@@ -35,10 +48,14 @@ export function savedMemoryRemovalTarget(
       );
     };
   } else if (isConversationAnswerMemory(row) || isGeneratedReportMemory(row)) {
-    execute = savedBookmarkRemovalAdapter(row);
+    if (!requirePhysical) execute = savedBookmarkRemovalAdapter(row);
   } else {
     const removeAgent = savedAgentMemoryDeletion(row);
-    if (removeAgent) execute = guard => removeAgent(guard.current);
+    if (
+      removeAgent &&
+      (!requirePhysical || supportsPhysicalSavedMemoryDeletion(row))
+    )
+      execute = guard => removeAgent(guard.current, requirePhysical);
   }
   const target: SavedMemoryRemovalTarget = {
     row,

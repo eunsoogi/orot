@@ -114,6 +114,9 @@ test.each(['Settings', 'joint Calendar', 'non-Settings picker'] as const)(
         );
         expect(details).toHaveTextContent(/Europe PMC/);
         expect(details).toHaveTextContent(/사진 원본은 저장하지 않습니다/);
+        expect(details).toHaveTextContent(
+          /크기를 줄인 사본만 이 기기에 보관하며, 사진 사본은 iOS 기기 백업에 포함되지 않습니다/,
+        );
         expect(details).toHaveTextContent(/iOS 기기 백업에 포함될 수 있습니다/);
         expect(details).toHaveTextContent(
           /사진에서 읽은 정보가 포함될 수 있는 답변/,

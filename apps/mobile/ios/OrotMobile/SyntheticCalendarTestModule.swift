@@ -52,7 +52,33 @@
             resolve(["access": "fullAccess", "event": event ?? NSNull()] as NSDictionary)
         }
 
-        private static let events: [[String: Any]] = [
+        /// The opt-in dense day leaves existing calendar journeys and their expectations unchanged.
+        private static var events: [[String: Any]] {
+            var result = baseEvents
+            if UserDefaults.standard.bool(forKey: "OROT_CALENDAR_DENSE_DAY") {
+                result.append(event(
+                    identifier: "calendar-synthetic-followup",
+                    title: "합성 후속 방문",
+                    effectiveAt: "2035-06-02T02:00:00.000Z",
+                    endsAt: "2035-06-02T03:00:00.000Z",
+                ))
+                result.append(event(
+                    identifier: "calendar-synthetic-third",
+                    title: "합성 세 번째 일정",
+                    effectiveAt: "2035-06-02T04:00:00.000Z",
+                    endsAt: "2035-06-02T05:00:00.000Z",
+                ))
+                result.append(event(
+                    identifier: "calendar-synthetic-fourth",
+                    title: "합성 네 번째 일정",
+                    effectiveAt: "2035-06-02T06:00:00.000Z",
+                    endsAt: "2035-06-02T07:00:00.000Z",
+                ))
+            }
+            return result
+        }
+
+        private static let baseEvents: [[String: Any]] = [
             event(
                 identifier: "calendar-synthetic-unrelated",
                 title: "팀 회의 테스트 데이터",

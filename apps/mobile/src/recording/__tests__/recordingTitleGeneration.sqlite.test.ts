@@ -15,16 +15,20 @@ import {
 } from '../../transcription/testSupport/transcriptEvidenceServiceFixtures';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
 import type { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { subscribeRecordingTitleCommitted } from '../recordingTitleCommit';
 import { createRecordingTitleGeneration } from '../recordingTitleGeneration';
 
 test.each([
   'save',
+  'same-title',
   'correction',
   'deleted source',
   'provider changed',
   'locked',
   'remote',
 ] as const)('exact current app-owned recording title: %s', async scenario => {
+  const committed = jest.fn();
+  const unsubscribe = subscribeRecordingTitleCommitted(committed);
   const connection = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(connection.database);
@@ -60,6 +64,8 @@ test.each([
     };
     let current = true;
     let selectionChange: (() => void) | undefined;
+    const suggested =
+      scenario === 'same-title' ? source.title! : '가벼운 운동 상담';
     const generate = jest.fn(async (request: LanguageModelRequest) => {
       const wire = JSON.stringify(request);
       expect(wire).toContain('Synthetic topic 16');
@@ -67,7 +73,7 @@ test.each([
       expect(wire).not.toContain(source.title);
       expect(request.tools).toBeUndefined();
       return providerSuccess({
-        text: '{"title":"가벼운 운동 상담"}',
+        text: JSON.stringify({ title: suggested }),
         toolCalls: [],
         finishReason: 'complete' as const,
       });
@@ -111,9 +117,10 @@ test.each([
     if (scenario === 'remote') {
       expect(result).toBeUndefined();
       expect(generate).not.toHaveBeenCalled();
+      expect(committed).not.toHaveBeenCalled();
       return;
     }
-    expect(result?.title).toBe('가벼운 운동 상담');
+    expect(result?.title).toBe(suggested);
     expect(generate).toHaveBeenCalledTimes(1);
     expect((await repo.get('source_record', source.id))?.title).toBe(
       source.title,
@@ -149,6 +156,7 @@ test.each([
       expect(await screen.findByText(source.title!)).toBeVisible();
       oldList.unmount();
       expect(await result?.save()).toBe(true);
+      expect(committed).toHaveBeenCalledWith(source.id);
       const reopened = await render(
         createElement(RecordingLibraryPanel, { service }),
       );
@@ -156,15 +164,17 @@ test.each([
       expect(screen.queryByText(source.title!)).toBeNull();
       reopened.unmount();
     } else {
-      expect(await result?.save()).toBe(false);
+      expect(await result?.save()).toBe(scenario === 'same-title');
     }
     expect(await result?.save()).toBe(false);
     if (scenario !== 'deleted source')
       expect((await repo.get('source_record', source.id))?.title).toBe(
         scenario === 'save' ? '가벼운 운동 상담' : source.title,
       );
+    expect(committed).toHaveBeenCalledTimes(Number(scenario === 'save'));
     expect(handlers.size).toBe(0);
   } finally {
+    unsubscribe();
     connection.close();
   }
 });

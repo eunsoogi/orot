@@ -65,7 +65,8 @@ test('one playback control and owned whole-source seek survive native clock upda
     );
   }
   const view = await render(<Route active />);
-  const slider = () => screen.getByTestId('recording-playback-progress');
+  const indicator = () => screen.getByTestId('recording-playback-progress');
+  const slider = () => screen.getByTestId('recording-playback-seek');
   const thumb = () =>
     screen.queryByTestId('recording-playback-thumb', {
       includeHiddenElements: true,
@@ -80,7 +81,8 @@ test('one playback control and owned whole-source seek survive native clock upda
   });
   try {
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    await fireEvent(slider(), 'slidingComplete', 15_000);
+    expect(screen.queryByTestId('recording-playback-seek')).toBeNull();
+    await fireEvent(indicator(), 'slidingComplete', 15_000);
     expect(native.playRange).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('recording-playback-button'));
     expect(screen.getAllByRole('button')).toHaveLength(1);
@@ -90,8 +92,9 @@ test('one playback control and owned whole-source seek survive native clock upda
     );
 
     await act(async () => publish?.(reading(5_000)));
-    expect(slider().props.accessibilityRole).toBe('progressbar'); // Range-only/legacy.
+    expect(indicator().props.accessibilityRole).toBe('progressbar'); // Range-only/legacy.
     await act(async () => publish?.(reading(5_000, 'exact-player')));
+    expect(screen.queryByTestId('recording-playback-progress')).toBeNull();
     expect(slider().props.accessibilityRole).toBe('adjustable');
     // v5.2.2 on iOS produces its first ValueChange before SlidingStart.
     // Keep that order so the old app's early native seek is a real failure.

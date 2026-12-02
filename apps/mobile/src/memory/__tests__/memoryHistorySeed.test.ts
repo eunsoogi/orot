@@ -1,4 +1,5 @@
 import { runMigrations, createRecordRepository } from '@orot/storage';
+import { listSavedMemories } from '@orot/agent-memory';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import {
   openLocalAgentMemoryDatabase,
@@ -7,6 +8,7 @@ import {
 import { seedMemoryHistory } from '../../../e2e/memoryHistorySeed';
 import { createAppearanceStore } from '../../assistantAppearance/appearanceStore';
 import { selectTestRoute } from '../../../e2e/testRoute';
+import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 jest.unmock('../../assistantAppearance/appearanceStore');
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -86,6 +88,49 @@ it('rolls back the original when its once marker cannot be committed', async () 
       'SELECT name FROM memory_native_fixture_seed',
     );
     expect(markers.rows).toEqual([]);
+  } finally {
+    close();
+  }
+});
+
+it('commits an eligible projection alongside its original and an independent saved preference', async () => {
+  const { database, close } = createHealthEvidenceTestDatabase();
+  try {
+    await runMigrations(database);
+    const storage = createRecordRepository(database);
+    jest.mocked(openLocalStorage).mockResolvedValue(storage);
+    jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
+    await seedMemoryHistory('unified');
+    await seedMemoryHistory('unified');
+
+    const originals = await storage.manualHistory.list();
+    expect(originals).toHaveLength(2);
+    const retained = originals.find(
+      row => row.title === 'Synthetic retained dated original',
+    );
+    expect(retained?.effectiveDate).toEqual({
+      status: 'known',
+      date: '2024-01-07',
+    });
+    // Read before unification so a missing or quarantined projection cannot satisfy the native oracle.
+    const rows = await listSavedMemories(
+      new SqlCipherAgentMemoryStorage(database),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          memoryKey: 'manual-history-memory:' + retained?.id,
+          provenance: expect.objectContaining({
+            sourceReferences: [{ kind: 'manual_history', id: retained?.id }],
+            reviewState: 'user_stated',
+          }),
+        }),
+        expect.objectContaining({
+          text: 'Synthetic independent preference.',
+        }),
+      ]),
+    );
   } finally {
     close();
   }

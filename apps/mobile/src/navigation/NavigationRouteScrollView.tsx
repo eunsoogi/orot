@@ -88,12 +88,14 @@ export function NavigationRouteScrollView({
   }, []);
   const preservedOffset = useRef<number | null>(null);
   const restoreFrame = useRef<number | null>(null);
+  const capturedFrames = useRef(new Set<number>());
+  const mounted = useRef(true);
   const preserve = useCallback(() => {
     preservedOffset.current = currentOffset.current;
   }, []);
   const restore = useCallback(() => {
     const offset = preservedOffset.current;
-    if (offset === null) return;
+    if (!mounted.current || offset === null) return;
     if (restoreFrame.current !== null)
       cancelAnimationFrame(restoreFrame.current);
     restoreFrame.current = requestAnimationFrame(() => {
@@ -108,7 +110,9 @@ export function NavigationRouteScrollView({
     const offset = currentOffset.current;
     const revision = touchRevision.current;
     return (current: () => boolean) => {
-      requestAnimationFrame(() => {
+      if (!mounted.current) return;
+      const frame = requestAnimationFrame(() => {
+        capturedFrames.current.delete(frame);
         // Programmatic clamping may move the viewport while its content is hidden,
         // but a new touch or drag wins over an old presentation offset.
         if (
@@ -119,6 +123,7 @@ export function NavigationRouteScrollView({
         scrollViewRef.current?.scrollTo({ x: 0, y: offset, animated: false });
         currentOffset.current = offset;
       });
+      capturedFrames.current.add(frame);
     };
   }, []);
   const position = useMemo(
@@ -132,13 +137,21 @@ export function NavigationRouteScrollView({
     [],
   );
 
-  useEffect(
-    () => () => {
-      if (restoreFrame.current !== null)
+  useEffect(() => {
+    mounted.current = true;
+    const frames = capturedFrames.current;
+    return () => {
+      mounted.current = false;
+      if (restoreFrame.current !== null) {
         cancelAnimationFrame(restoreFrame.current);
-    },
-    [],
-  );
+        restoreFrame.current = null;
+      }
+      // Foreground recovery can queue a captured offset immediately before
+      // unmount. The route owns those frames as well as regular restoration.
+      frames.forEach(frame => cancelAnimationFrame(frame));
+      frames.clear();
+    };
+  }, []);
 
   return (
     <NavigationRouteScrollPositionContext.Provider value={position}>

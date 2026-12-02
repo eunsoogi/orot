@@ -136,7 +136,7 @@ test('cold Records URL wins explicit entry once and retires an unfinished Overvi
   }
   const started = Date.now();
   const view = await render(
-    <AssistantAppearanceProvider>
+    <AssistantAppearanceProvider holdForInitialOverview>
       <AppointmentReminderProvider runtime={runtime}>
         <Shell />
       </AppointmentReminderProvider>
@@ -160,6 +160,10 @@ test('cold Records URL wins explicit entry once and retires an unfinished Overvi
     });
     await waitFor(() => expect(screen.getByText('records')).toBeVisible());
     expect(screen.queryByTestId('startup-surface')).toBeNull();
+    expect(screen.getByTestId('startup-retained-scene')).toHaveProp(
+      'pointerEvents',
+      'auto',
+    );
     expect(mounted).toHaveBeenCalledTimes(1);
     expect(switched.mock.calls).toEqual([['records']]);
     expect(rootURLBridge.acknowledge).toHaveBeenCalledTimes(1);

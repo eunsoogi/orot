@@ -34,6 +34,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func applicationProtectedDataWillBecomeUnavailable(_: UIApplication) {
         // Retire before consulting any window or depending on a React listener.
         OrotSetCanonicalStartupProtected(false)
+        OrotSetAppleTranscriptProtected(false)
         encounterProtectionDenied = true
         encounterProtectionGeneration = UUID()
         guard let window, let scene = window.windowScene,
@@ -46,6 +47,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
         encounterProtectionDenied = false
         OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
+        OrotSetAppleTranscriptProtected(application.isProtectedDataAvailable && application.applicationState == .active)
         guard let window, let scene = window.windowScene,
               let delegate = scene.delegate as? SceneDelegate
         else { return }
@@ -116,17 +118,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     #endif
 
     func sceneWillResignActive(_ scene: UIScene) {
+        OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
         foregroundDiagnosticEpoch = nil
         concealRecords(in: scene)
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
+        OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
         if let windowScene = scene as? UIWindowScene {
             recordsSnapshotShield.disconnect(windowScene)
@@ -143,6 +148,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
         let application = UIApplication.shared
+        OrotSetAppleTranscriptProtected(application.isProtectedDataAvailable)
         (application.delegate as? AppDelegate)?.refreshCanonicalStartupProtection(in: application)
         if NativeForegroundDiagnostics.enabled {
             NativeForegroundDiagnostics.observe(.active, window: window, scene: scene)

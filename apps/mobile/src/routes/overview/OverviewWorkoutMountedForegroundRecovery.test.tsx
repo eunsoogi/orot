@@ -8,6 +8,7 @@ import {
 import { AppState, ScrollView } from 'react-native';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import OverviewRoute from '../OverviewRoute';
 import type { OverviewMetricProjection } from './metricProjection';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
@@ -49,8 +50,8 @@ function metric(
   };
 }
 
-test.each(['restore', 'new-drag', 'locked'] as const)(
-  'returns from a genuine workout failure without moving a newer gesture [%s]',
+test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
+  'foreground respects settled content, its scroll witness, and source changes: %s',
   async outcome => {
     const lane = await setup();
     const originalPhase = AppState.currentState;
@@ -73,7 +74,9 @@ test.each(['restore', 'new-drag', 'locked'] as const)(
     lane.queryWorkoutPeriodHeartRate
       .mockImplementationOnce(async q => ({
         ...resultFor(q),
-        status: 'unavailable',
+        ...(outcome === 'terminal'
+          ? { status: 'unavailable' as const }
+          : { mean: 121 }),
       }))
       .mockImplementationOnce(async q => ({ ...resultFor(q), mean: 123 }));
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
@@ -96,42 +99,61 @@ test.each(['restore', 'new-drag', 'locked'] as const)(
     try {
       expect(
         await screen.findByTestId('overview-workout-heart-rate-result'),
-      ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+      ).toHaveTextContent(
+        outcome === 'terminal' ? '건강 기록을 불러오지 못했어요.' : '121 BPM',
+      );
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       expect(screen.getByText('74 BPM')).toBeVisible();
-      await move('inactive');
-      await move('active');
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      if (outcome === 'terminal') {
+        await move('inactive');
+        await move('active');
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        await move('background');
+        await move('active');
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        expect(isolated).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('74 BPM')).toBeVisible();
+        expect(
+          screen.getByTestId('overview-workout-heart-rate-result'),
+        ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+        await act(async () => {
+          await lane.repository.delete('health_observation', lane.second.id);
+          notifyLocalSourceDeleted('local', new Set([lane.second.id]));
+        });
+        expect(await screen.findByText('123 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        expect(isolated).toHaveBeenCalledTimes(2);
+        return;
+      }
       const scroller = screen.getByTestId('navigation-route-scroll');
       await fireEvent.scroll(scroller, {
         nativeEvent: { contentOffset: { x: 0, y: 420 } },
       });
       const probe = lane.holdFirstProtectionProbe();
       await move('inactive');
-      // A native layout clamp can deliver a scroll event without a new user drag.
       await fireEvent.scroll(scroller, {
         nativeEvent: { contentOffset: { x: 0, y: 0 } },
       });
       await move('background');
       await move('active');
-      await probe.entered;
+      await waitFor(() => expect(probe.probes()).toBeGreaterThan(0));
       expect(scrollTo).not.toHaveBeenCalled();
       if (outcome === 'new-drag') await fireEvent(scroller, 'scrollBeginDrag');
       if (outcome === 'locked') {
         await act(async () => lane.revoke());
         await act(async () => probe.release(true));
-        expect(screen.queryByText('123 BPM')).toBeNull();
+        expect(screen.queryByText('121 BPM')).toBeNull();
         expect(screen.queryByText('74 BPM')).toBeNull();
         expect(scrollTo).not.toHaveBeenCalled();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         return;
       }
       await act(async () => probe.release(true));
-      expect(await screen.findByText('123 BPM')).toBeVisible();
+      expect(await screen.findByText('121 BPM')).toBeVisible();
       expect(screen.getByText('74 BPM')).toBeVisible();
       expect(screen.getByTestId('overview-metric-sleep')).toBeVisible();
       expect(isolated).toHaveBeenCalledTimes(1);
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       if (outcome === 'restore')
         await waitFor(() =>
@@ -152,7 +174,7 @@ test.each(['restore', 'new-drag', 'locked'] as const)(
       }
     } finally {
       scrollTo.mockRestore();
-      view.unmount();
+      await view.unmount();
       app.restore();
       AppState.currentState = originalPhase;
       lane.close();

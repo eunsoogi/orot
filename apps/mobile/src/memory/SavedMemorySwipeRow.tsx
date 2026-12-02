@@ -15,6 +15,7 @@ export function SavedMemorySwipeRow({
   onReveal,
   divider,
   onDelete,
+  onAccessibleDelete,
   onOpen,
 }: {
   row: SavedMemory;
@@ -24,11 +25,12 @@ export function SavedMemorySwipeRow({
   onReveal: (open: boolean) => void;
   divider: boolean;
   onDelete: () => void;
+  onAccessibleDelete?: () => void;
   onOpen?: () => void;
 }) {
   const history = isHistoryMemory(row);
   const swipable = enabled;
-  const canDelete = swipable && !disabled;
+  const canDelete = swipable && !disabled && !!onAccessibleDelete;
   const entry = (
     <MaterialLibraryRow
       testID={`saved-memory-entry-${row.id}`}
@@ -55,7 +57,8 @@ export function SavedMemorySwipeRow({
       onAccessibilityAction={
         canDelete
           ? event => {
-              if (event.nativeEvent.actionName === 'delete') onDelete();
+              if (event.nativeEvent.actionName === 'delete')
+                onAccessibleDelete();
             }
           : undefined
       }
