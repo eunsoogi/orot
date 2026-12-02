@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, Text } from 'react-native';
 import { MeasuredCatalogRow } from '../MeasuredCatalogRow';
-import { MedicalDocumentLibraryGrid } from '../MedicalDocumentLibraryGrid';
+import { MedicalDocumentSourceLibrary } from '../MedicalDocumentSourceView';
 import type { MedicalDocumentSourceRecord } from '../medicalDocumentImportService';
 
 test('maximum text keeps same-prefix titles fully wrapped and opens each selected source', async () => {
@@ -34,14 +34,45 @@ test('maximum text keeps same-prefix titles fully wrapped and opens each selecte
       }),
     );
     const open = jest.fn();
+    const admits = jest.fn(() => false);
     await render(
-      <MedicalDocumentLibraryGrid
+      <MedicalDocumentSourceLibrary
         documents={rows}
-        disabled={false}
+        loading={false}
+        openingSource={false}
+        message={null}
+        thumbnailScope={{ protectionGeneration: 'synthetic', admits }}
         onOpenDocument={open}
-        viewport={{ height: 400, y: 0 }}
       />,
     );
+    const scroll = screen.getByTestId('medical-document-library-scroll');
+    const header = within(scroll).getByTestId(
+      'medical-document-library-header',
+    );
+    const grid = within(scroll).getByTestId('medical-document-catalog-grid');
+    expect(header.parent).toBe(grid.parent);
+    expect(header.parent!.children.indexOf(header)).toBeLessThan(
+      header.parent!.children.indexOf(grid),
+    );
+    expect(header).toHaveStyle({ position: 'relative', marginBottom: 12 });
+    await fireEvent(header, 'layout', {
+      nativeEvent: { layout: { width: size.width, height: 435 } },
+    });
+    // The grid's viewport origin follows the measured heading plus its gap,
+    // including when the catalog is scrolled to reveal the second document.
+    await fireEvent(scroll, 'layout', {
+      nativeEvent: { layout: { height: 400 } },
+    });
+    await fireEvent(screen.getByTestId('medical-document-source-0'), 'layout', {
+      nativeEvent: { layout: { y: 0, height: 190 } },
+    });
+    expect(admits).not.toHaveBeenCalled();
+    await fireEvent.scroll(scroll, {
+      nativeEvent: { contentOffset: { x: 0, y: 96 } },
+    });
+    expect(admits).toHaveBeenCalledWith(rows[0]);
+    expect(scroll.props.contentContainerStyle.paddingTop).toBe(0);
+    expect(scroll.props.scrollIndicatorInsets.top).toBe(0);
     for (const [index, row] of rows.entries()) {
       const tile = screen.getByTestId('medical-document-source-' + index);
       expect(tile).toHaveStyle({ width: size.width });

@@ -5,7 +5,12 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
@@ -33,7 +38,7 @@ interface MedicalDocumentSourceLibraryProps {
   readonly onOpenDocument: (sourceId: string) => void;
 }
 
-/** One scroll owner for the protected catalog, underneath the pinned material. */
+/** One scroll owner for the protected catalog and its accessible reading layout. */
 export function MedicalDocumentSourceLibrary({
   heading,
   footer,
@@ -55,12 +60,21 @@ export function MedicalDocumentSourceLibrary({
   const [viewport, setViewport] = useState({ height: 0, y: 0 });
   const { scrollContentInsets } = useNavigationOcclusion();
   const hasRows = !loading && documents.length > 0;
-  // This space moves with the scroll content: the first row is complete at
-  // rest and can pass behind the pinned title once the user scrolls.
+  // A wrapped accessibility heading scrolls with its rows so revealing a later
+  // document cannot move the first title underneath the heading.
+  const scrollsWithRows = useWindowDimensions().fontScale >= 2;
   const contentTop = headerHeight + medicalDocumentLibraryTitleGap;
+  const contentPaddingTop = scrollsWithRows ? 0 : contentTop;
   useLayoutEffect(() => {
     if (!hasRows) restoringPosition.current = true;
   }, [hasRows]);
+  const header = (
+    <MedicalDocumentLibraryHeader
+      title={heading ?? t('medicalDocument.source.libraryTitle')}
+      onHeight={setHeaderHeight}
+      scrollsWithRows={scrollsWithRows}
+    />
+  );
   return (
     <View style={styles.library} testID="medical-document-source-library">
       <ScrollView
@@ -70,11 +84,11 @@ export function MedicalDocumentSourceLibrary({
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         scrollIndicatorInsets={{
-          top: headerHeight,
+          top: scrollsWithRows ? 0 : headerHeight,
           bottom: scrollContentInsets.bottom,
         }}
         contentContainerStyle={{
-          paddingTop: contentTop,
+          paddingTop: contentPaddingTop,
           paddingBottom: scrollContentInsets.bottom + 12,
         }}
         onLayout={({ nativeEvent }) => {
@@ -111,6 +125,7 @@ export function MedicalDocumentSourceLibrary({
         }}
         scrollEventThrottle={16}
       >
+        {scrollsWithRows && header}
         {loading ? (
           <Text style={styles.status} testID="medical-document-source-loading">
             {t('medicalDocument.source.loading')}
@@ -145,10 +160,7 @@ export function MedicalDocumentSourceLibrary({
         ) : null}
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
-      <MedicalDocumentLibraryHeader
-        title={heading ?? t('medicalDocument.source.libraryTitle')}
-        onHeight={setHeaderHeight}
-      />
+      {!scrollsWithRows && header}
     </View>
   );
 }
