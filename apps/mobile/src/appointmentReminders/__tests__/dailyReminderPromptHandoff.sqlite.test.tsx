@@ -1,4 +1,10 @@
-import { act, render, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { setGenericPassword } from 'react-native-keychain';
 import { AppState, DeviceEventEmitter } from 'react-native';
@@ -47,16 +53,17 @@ jest.mock('../../replyNotifications/nativeReplyNotifications', () => ({
   nativeReplyNotifications: () => ({ consumeTarget: async () => null }),
 }));
 
-test.each(['same', 'different'] as const)(
+test.each(['same', 'different', 'retry'] as const)(
   'dispatches only to the same protected owner across reminder consumption (%s owner)',
   async ownerChange => {
-    const { fixture, original, history, options, generate } =
+    const { fixture, original, history, options, generate, failFirstRead } =
       await createDailyReminderHistoryFixture();
-    history
-      .mockReset()
-      .mockImplementation(
-        conversationSavedHistoryDisplayOption(async () => fixture.storage),
-      );
+    if (ownerChange !== 'retry')
+      history
+        .mockReset()
+        .mockImplementation(
+          conversationSavedHistoryDisplayOption(async () => fixture.storage),
+        );
     const { tap, inbox, acknowledge } = installDailyReminderBridge(false);
     tap.deliveryTimestamp = String((Date.now() - 5) / 1000);
     const runtime = createAppointmentReminderRuntime(
@@ -134,6 +141,24 @@ test.each(['same', 'different'] as const)(
       DeviceEventEmitter.emit('appointmentReminderOpened');
     };
     try {
+      if (ownerChange === 'retry') {
+        await waitFor(() => expect(history).toHaveBeenCalledTimes(1));
+        await act(async () => emitTap());
+        await waitFor(async () =>
+          expect(await dailyReminderIntentStore.read()).toMatchObject({
+            active: true,
+            entry: {
+              conversationOwner: { id: original.id, version: original.version },
+            },
+          }),
+        );
+        await act(async () => failFirstRead());
+        const retry = await screen.findByRole('button', {
+          name: t('ragConversation.history.retryRestore'),
+        });
+        expect(sender).not.toHaveBeenCalled();
+        await fireEvent.press(retry);
+      }
       await waitFor(() => {
         const snapshot = store.getSnapshot();
         const ready = snapshot.sessions.find(
@@ -145,7 +170,7 @@ test.each(['same', 'different'] as const)(
       });
       const owner = store.getSnapshot().activeId;
       const lease = { id: original.id, version: original.version };
-      await act(async () => emitTap());
+      if (ownerChange !== 'retry') await act(async () => emitTap());
       await waitFor(async () =>
         expect(await dailyReminderIntentStore.read()).toMatchObject({
           active: false,
@@ -188,7 +213,7 @@ test.each(['same', 'different'] as const)(
       await waitFor(() =>
         expect(acknowledge).toHaveBeenCalledWith(tap.deliveryTimestamp),
       );
-      const count = ownerChange === 'same' ? 1 : 0;
+      const count = ownerChange === 'different' ? 0 : 1;
       expect(sender).toHaveBeenCalledTimes(count);
       if (count) {
         expect(sender.mock.calls[0]?.[0]).toBe(t('dailyReport.title'));
