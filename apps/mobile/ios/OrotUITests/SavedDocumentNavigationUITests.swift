@@ -60,6 +60,12 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
 
         let scroll = UITestConditions.element(app, "medical-document-library-scroll")
         XCTAssertTrue(scroll.waitForAppearance(), app.debugDescription)
+        // The marker starts with an empty payload until the app window publishes its traits.
+        let traitMarker = UITestConditions.element(app, "navigation-test-observation")
+        let traitsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            traitMarker.exists && UITestConditions.text(traitMarker).contains("contentSizeCategory")
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [traitsReady]), .completed)
         let observation = try XCTUnwrap(NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "imported-catalog-large-text-traits"))
         let window = try XCTUnwrap(observation["windowGeometry"] as? [String: Any])
         let dock = try XCTUnwrap(window["dockControls"] as? [String: Any])
