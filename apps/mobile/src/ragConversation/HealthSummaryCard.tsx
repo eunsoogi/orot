@@ -20,6 +20,7 @@ export function HealthSummaryCard({
   showCitations = true,
   presentation = 'conversation',
   openArchivedCitation,
+  controlsDisabled = false,
 }: {
   result: HealthSummaryResult;
   testIDPrefix?: string;
@@ -27,6 +28,7 @@ export function HealthSummaryCard({
   onLinkError: () => void;
   onRetry?: () => void;
   showCitations?: boolean;
+  controlsDisabled?: boolean;
   presentation?: 'conversation' | 'reader';
   openArchivedCitation?: (
     citation: import('./savedArchivedCitations').SavedArchivedCitation,
@@ -107,6 +109,7 @@ export function HealthSummaryCard({
                   ]}
                   onOpenSource={onOpenSource}
                   onLinkError={onLinkError}
+                  controlsDisabled={controlsDisabled}
                 />
               )
             : undefined
@@ -129,7 +132,11 @@ export function HealthSummaryCard({
         <Pressable
           accessibilityRole="button"
           testID="health-summary-retry"
-          onPress={onRetry}
+          disabled={controlsDisabled}
+          accessibilityState={{ disabled: controlsDisabled }}
+          onPress={() => {
+            if (!controlsDisabled) onRetry();
+          }}
           style={styles.retry}
         >
           <AppText>

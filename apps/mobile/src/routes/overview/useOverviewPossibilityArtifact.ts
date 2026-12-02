@@ -1,3 +1,4 @@
+import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
 import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
 import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { SqlDatabase } from '@orot/storage';
@@ -184,6 +185,7 @@ export function useOverviewPossibilityArtifact({
     store,
   ]);
 
+  const generation = useOverviewWidgetActionProgress(session?.id);
   const canCreate = Boolean(
     admitted &&
     actionsCurrent?.() !== false &&
@@ -219,6 +221,7 @@ export function useOverviewPossibilityArtifact({
       send,
       undefined,
       current,
+      operation => generation.observe(session.id, operation),
     )?.possibilities?.();
   };
   const visible: Display = !admitted
@@ -237,6 +240,7 @@ export function useOverviewPossibilityArtifact({
       : display;
   return {
     ...visible,
+    actionBusy: admitted && generation.busy,
     canCreate,
     create,
   };

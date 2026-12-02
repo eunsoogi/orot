@@ -8,6 +8,7 @@ import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData
 import { conversationExecutionNative } from './conversationExecutionNative';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import { readStoredConversationPhoto } from './conversationStoredPhotos';
+import { storedPhotoReplyForMessage } from './conversationBubblePaint';
 
 export type StoredPhotoRoute = Readonly<{
   lease: { id: string; version: number };
@@ -19,13 +20,7 @@ export const StoredPhotoRouteContext = createContext<
 
 export function useStoredConversationPhoto(message: DisplayMessage) {
   const owner = useContext(StoredPhotoRouteContext);
-  const reply =
-    message.role === 'user' &&
-    message.savedHistoryDisplayOnly &&
-    message.restoredHistory &&
-    message.photoAttached
-      ? message.archivedDirectPhotoId
-      : undefined;
+  const reply = storedPhotoReplyForMessage(message);
   const [photo, setPhoto] = useState<{
     owner: StoredPhotoRoute;
     reply: string;

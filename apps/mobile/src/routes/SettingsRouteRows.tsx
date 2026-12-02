@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ColorValue } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
@@ -5,6 +6,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { settingsListColors } from './settingsListColors';
+import { RootTabPresentationAction } from './RetainedRootTabPresentation';
 
 type SettingsRowTone = 'blue' | 'green' | 'pink' | 'purple' | 'neutral';
 
@@ -26,11 +28,14 @@ export function SettingsRouteRow({
   tone = 'blue',
   last = false,
 }: SettingsRouteRowProps) {
+  const isActionCurrent = useContext(RootTabPresentationAction);
   return (
     <Pressable
       accessibilityLabel={title}
       accessibilityRole="button"
-      onPress={onPress}
+      onPress={() => {
+        if (isActionCurrent?.() !== false) onPress();
+      }}
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
