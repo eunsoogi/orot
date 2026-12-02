@@ -36,6 +36,7 @@ export default function OverviewRoute(props: OverviewRouteProps) {
   return (
     <OverviewVisitArtifactBoundary
       appointment={props.appointment}
+      appointmentState={props.appointmentState}
       loadSaved={props.loadSavedVisitQuestions}
       render={visit => (
         <OverviewRouteBody

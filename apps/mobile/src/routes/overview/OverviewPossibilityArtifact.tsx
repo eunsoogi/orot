@@ -1,3 +1,4 @@
+import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { View } from 'react-native';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
 import { generatedReportCopy as copy } from '../../generatedReports/text';
@@ -7,7 +8,7 @@ import { t } from '../../i18n';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import type { ComponentProps } from 'react';
-import type { useOverviewPossibilityArtifact } from './useOverviewPossibilityArtifact';
+import type { GeneratedReportDetail } from '../../generatedReports/types';
 
 const possibilityStatus = {
   loading: '저장한 질병 가능성 보고서를 확인하고 있어요.',
@@ -18,18 +19,31 @@ const possibilityStatus = {
 export function OverviewPossibilityArtifact({
   artifact,
   onOpenCitation,
+  displayOnly,
+  verifiedEmpty,
 }: {
-  readonly artifact: ReturnType<
-    typeof useOverviewPossibilityArtifact
-  > extends infer Artifact
-    ? Artifact extends { actionBusy: boolean }
-      ? Omit<Artifact, 'actionBusy'> & { readonly actionBusy?: boolean }
-      : never
-    : never;
+  readonly displayOnly?: boolean;
+  readonly verifiedEmpty?: boolean;
+  readonly artifact: (
+    | { state: 'ready'; detail: GeneratedReportDetail }
+    | { state: 'loading' | 'empty' | 'error' }
+  ) & { canCreate: boolean; create: () => void; readonly actionBusy?: boolean };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
   >['onOpenCitation'];
 }) {
+  // The current presentation also uses empty before it has positive local
+  // proof. Only the protected owner may later authorize an empty receipt.
+  useStartupOverviewGroupReceipt(
+    'possibility',
+    artifact.state === 'ready'
+      ? 'ready'
+      : artifact.state === 'error'
+        ? 'unavailable'
+        : artifact.state === 'empty' && verifiedEmpty
+          ? 'verified-empty'
+          : undefined,
+  );
   return (
     <View style={styles.contained} testID="overview-possibility-artifact">
       <OverviewArtifactHeading intent="possibilities" />
@@ -53,14 +67,16 @@ export function OverviewPossibilityArtifact({
           {possibilityStatus[artifact.state]}
         </AppText>
       )}
-      <AppButton
-        title={t('conversationActions.possibilities')}
-        testID="overview-create-possibility"
-        onPress={artifact.create}
-        disabled={!artifact.canCreate}
-        busy={artifact.state === 'loading' || artifact.actionBusy}
-        variant="secondary"
-      />
+      {!displayOnly && (
+        <AppButton
+          title={t('conversationActions.possibilities')}
+          testID="overview-create-possibility"
+          onPress={artifact.create}
+          disabled={!artifact.canCreate}
+          busy={artifact.state === 'loading' || artifact.actionBusy}
+          variant="secondary"
+        />
+      )}
     </View>
   );
 }

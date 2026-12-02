@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { act, render, screen } from '@testing-library/react-native';
 import {
   AppState,
@@ -97,6 +99,13 @@ test.each(['tab round trip', 'app return'] as const)(
     };
     const current = () => selected;
     const retainedPresentation = () => true;
+    function StartupReceipt() {
+      return (
+        <Text testID="synthetic-startup-visit-receipt">
+          {useContext(StartupVisitPreviewReceipt) ?? 'pending'}
+        </Text>
+      );
+    }
     function Mounted({ selectedTab }: { selectedTab: boolean }) {
       return (
         <AppointmentReminderProvider runtime={runtime}>
@@ -111,8 +120,14 @@ test.each(['tab round trip', 'app return'] as const)(
             <Text>{selectedTab ? 'Overview' : 'Records'}</Text>
             <OverviewVisitArtifactBoundary
               appointment={{ ...appointment }}
+              appointmentState="ready"
               loadSaved={reads}
-              render={visit => <>{visit}</>}
+              render={visit => (
+                <>
+                  <StartupReceipt />
+                  {visit}
+                </>
+              )}
             />
           </OverviewOwnedArtifacts>
         </AppointmentReminderProvider>
@@ -124,6 +139,9 @@ test.each(['tab round trip', 'app return'] as const)(
       view = await render(<Mounted selectedTab />);
       const original = await screen.findByText(f.question.questionText);
       expect(reads).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByTestId('synthetic-startup-visit-receipt'),
+      ).toHaveTextContent('ready');
       if (transition === 'tab round trip') {
         await act(async () => {
           selected = false;
@@ -150,6 +168,9 @@ test.each(['tab round trip', 'app return'] as const)(
       await screen.findByText(f.question.questionText);
       expect(reads).toHaveBeenCalledTimes(1);
       expect(screen.getByText(f.question.questionText) === original).toBe(true);
+      expect(
+        screen.getByTestId('synthetic-startup-visit-receipt'),
+      ).toHaveTextContent('ready');
       await act(async () => {
         for (const notify of [...native])
           notify({ kind: 'protectedData', available: true });
@@ -165,6 +186,9 @@ test.each(['tab round trip', 'app return'] as const)(
           includeHiddenElements: true,
         }),
       ).toBeNull();
+      expect(
+        screen.getByTestId('synthetic-startup-visit-receipt'),
+      ).toHaveTextContent('unavailable');
       authorized = true;
       await act(async () => {
         for (const notify of [...native])

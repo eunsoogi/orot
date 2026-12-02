@@ -13,6 +13,7 @@ final class RecordsSnapshotShield {
     private var generation = 0
     private var suspended = false
     private var locked = false
+    private var parkedGeneration: Int?
     private var coverChanged: ((Int, Bool) -> Void)?
 
     init(localOnly: Bool = false) {
@@ -40,7 +41,30 @@ final class RecordsSnapshotShield {
         return generation
     }
 
-    /// Called synchronously by UIKit, without dispatching to the React bridge.
+    /// An uncovered detached tab may reattach only to its exact surviving owner and protection generation.
+    func parkUncoveredOwner(_ view: UIView, in window: UIWindow) -> Int? {
+        guard localOnly, self.owner === view, self.window === window,
+              let scene, window.windowScene === scene, view.window == nil,
+              cover == nil, !suspended, !locked, parkedGeneration == nil,
+              scene.activationState == .foregroundActive,
+              UIApplication.shared.isProtectedDataAvailable
+        else { return nil }
+        parkedGeneration = generation
+        return generation
+    }
+
+    func resumeParkedOwner(_ view: UIView, generation stamp: Int) -> Bool {
+        guard parkedGeneration == stamp, generation == stamp,
+              self.owner === view, let window, view.window === window,
+              let scene, window.windowScene === scene,
+              cover == nil, !suspended, !locked,
+              scene.activationState == .foregroundActive,
+              UIApplication.shared.isProtectedDataAvailable
+        else { return false }
+        parkedGeneration = nil
+        return true
+    }
+
     func conceal(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene,
               window.windowScene === scene,
@@ -79,6 +103,7 @@ final class RecordsSnapshotShield {
     func protectionWillLock(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene else { return }
         locked = true
+        if parkedGeneration != nil { generation += 1 }
         conceal(in: window, scene: scene)
     }
 
@@ -88,8 +113,7 @@ final class RecordsSnapshotShield {
         localizeOrRetire()
     }
 
-    /// Obtain only the epoch of the still-attached owner. UIKit activity by
-    /// itself does not acknowledge that React has committed safe rows.
+    /// UIKit activity alone does not acknowledge a safe React frame.
     func coveredGeneration(for owner: UIView) -> Int? {
         guard self.owner === owner, let window, owner.window === window,
               cover?.superview === window || cover?.superview === owner
@@ -128,6 +152,7 @@ final class RecordsSnapshotShield {
         coverChanged = nil
         suspended = false
         locked = false
+        parkedGeneration = nil
         if hadCover {
             diagnoseCover(.released)
         }
@@ -143,6 +168,8 @@ final class RecordsSnapshotShield {
               window.windowScene === scene, scene.activationState == .foregroundActive,
               UIApplication.shared.isProtectedDataAvailable
         else { return }
+        // A parked tab has no pixels; real protection loss advances its generation.
+        if parkedGeneration != nil { return }
         guard let owner, owner.window === window else {
             retireDetachedOwnerIfSafe()
             return
@@ -218,28 +245,5 @@ final class RecordsSnapshotShield {
         result.isAccessibilityElement = false
         result.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         return result
-    }
-}
-
-/// Preparation may be pushed above a retained Records route or another preparation.
-@MainActor
-final class AppointmentSnapshotShields {
-    private let owners = NSMapTable<UIView, RecordsSnapshotShield>.weakToStrongObjects()
-
-    func shield(for owner: UIView) -> RecordsSnapshotShield {
-        if let existing = owners.object(forKey: owner) {
-            return existing
-        }
-        let shield = RecordsSnapshotShield(localOnly: true)
-        owners.setObject(shield, forKey: owner)
-        return shield
-    }
-
-    func apply(_ action: (RecordsSnapshotShield) -> Void) {
-        for shield in owners.objectEnumerator()?.allObjects ?? [] {
-            if let shield = shield as? RecordsSnapshotShield {
-                action(shield)
-            }
-        }
     }
 }
