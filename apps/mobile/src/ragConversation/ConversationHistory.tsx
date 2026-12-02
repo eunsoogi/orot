@@ -162,7 +162,6 @@ export function ConversationHistory(
           window,
           userScrolling,
           expectedOffset,
-          followsBottom,
         })}
         scrollEventThrottle={16}
         testID="rag-conversation-history"

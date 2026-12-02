@@ -21,6 +21,7 @@ export const swiftSuiteExtensions = new Map([
   ],
   ['OrotUITests/OverviewComposerHistoryUITests.swift', 'ConversationHistoryDuoUITests'],
   ['OrotUITests/ConversationPendingPhotoUITests.swift', 'ConversationSentPhotoRestoreUITests'],
+  ['OrotUITests/ConversationSourceReturnUITests.swift', 'EvidenceSourceDuoUITests'],
   ['OrotUITests/HealthRecordsDetailDuoUITests.swift', 'HealthImportDuoUITests'],
   ['OrotUITests/SettingsBackupDuoUITests.swift', 'RootNavigationUITests'],
   ['OrotUITests/SettingsDisplayModeUITests.swift', 'RootNavigationUITests'],

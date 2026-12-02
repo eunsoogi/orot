@@ -18,6 +18,20 @@ import {
   selectAiFeatureProbeDependencies,
 } from '../e2e/evidenceSourceDuoProbeFixture';
 
+test('the scroll probe adds a bounded transcript below the citation without fetching evidence', async () => {
+  const runner =
+    createEvidenceSourceDuoServiceDependencies(undefined).ragRunner;
+  const result = await runner!({
+    question: 'Synthetic transcript scroll filler',
+    workflow: { tools: [] },
+  } as never);
+  expect(result).toMatchObject({ status: 'answer', citations: [] });
+  if (result.status !== 'answer')
+    throw new Error('Expected a local fixture answer');
+  expect(result.answer.split('\n\n')).toHaveLength(25);
+  expect(result.answer).toContain('Synthetic transcript end marker.');
+});
+
 test('seeds the reserved source and excerpt idempotently in local storage', async () => {
   const opened = createHealthEvidenceTestDatabase();
   try {
