@@ -67,6 +67,49 @@ final class RecordsReadingUITests: OrotFailFastTestCase {
         XCTAssertTrue(prose.label.contains("Synthetic summary ending."))
     }
 
+    /// Open the quarantined row by touch and verify its original only on the selected detail.
+    @MainActor
+    func testHistoricalMemoryReopensSameOriginalAfterForegroundReturn() throws {
+        let app = XCUIApplication()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        ManualHistoryUITestSupport.launch(app, seed: "historical")
+        try ManualHistoryUITestSupport.openMemory(app)
+        let matches = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+            "saved-memory-entry-", "이 기억의 저장된 내용을 표시할 수 없어요.",
+        ))
+        let row = matches.firstMatch
+        _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertEqual(matches.count, 1)
+        XCTAssertTrue(row.isHittable)
+        XCTAssertFalse(row.label.contains("합성 기록을 다음 진료에서 어떻게 확인할까요?"))
+        let rowIdentifier = row.identifier
+        row.tap()
+        assertHistoricalOriginal(app)
+
+        XCUIDevice.shared.press(.home)
+        let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.state == .runningBackground || app.state == .runningBackgroundSuspended
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        app.activate()
+        assertHistoricalOriginal(app)
+
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["saved-memory-browser"])
+        XCTAssertTrue(UITestConditions.exists(app.buttons[rowIdentifier]))
+        XCTAssertFalse(UITestConditions.element(app, "saved-memory-verbatim").exists)
+    }
+
+    @MainActor
+    private func assertHistoricalOriginal(_ app: XCUIApplication) {
+        let original = UITestConditions.element(app, "saved-memory-verbatim")
+        XCTAssertTrue(UITestConditions.exists(original))
+        let words = original.label.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        XCTAssertEqual(words, "사용자가 2026-11-01T09:00:00+09:00 예약을 위해 검토한 질문: 1. 합성 기록을 다음 진료에서 어떻게 확인할까요?")
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "saved-memory-historical-context")))
+    }
+
     /// Resolve the identified text inside the current route scroll before using its label or frame.
     @MainActor
     private func readerText(_ identifier: String, in scroll: XCUIElement) throws -> XCUIElement {
