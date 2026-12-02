@@ -25,6 +25,9 @@ react="$(node -p "require('path').dirname(require.resolve('react-native/package.
 includes=(-I "$package/cpp" -I "$work" -I "$react/ReactCommon/callinvoker" -I "$react/ReactCommon/jsi")
 flags=(-std=c++20 -Wall -Wextra -Werror)
 if [[ "$focused" == false ]]; then
+  "${CXX:-c++}" "${flags[@]}" "${includes[@]}" -pthread \
+    scripts/native-cache/canonicalRetirement.test.cpp -o "$work/canonical-retirement"
+  "$work/canonical-retirement"
   # The installed vendor candidate is the only implementation under test. Query data
   # is static generated source, never a saved user database or runtime bindings.
   node - "$package" "$work" <<'JS'
@@ -39,6 +42,13 @@ fs.writeFileSync(path.join(process.argv[3], 'PeriodRemovalAllowlist.hpp'),
 JS
   link=(-lsqlite3)
   if [[ "$platform" == Linux ]]; then link=(-l:libsqlite3.so.0); fi
+  "${CXX:-c++}" "${flags[@]}" scripts/native-cache/appleTranscriptRevisionRead.test.cpp "${link[@]}" -o "$work/apple-transcript-revision"
+  "$work/apple-transcript-revision"
+  if [[ "$platform" == Darwin ]]; then
+    swiftc apps/mobile/ios/OrotMobile/AppleTranscriptPageProjection.swift \
+      scripts/native-cache/appleTranscriptPageProjection.test.swift -o "$work/apple-transcript-projection"
+    "$work/apple-transcript-projection"
+  fi
   for suite in Safety Failure Allocation; do
     "${CXX:-c++}" "${flags[@]}" "${includes[@]}" "scripts/native-cache/cache${suite}.test.cpp" "${link[@]}" -o "$work/$suite"
     "$work/$suite"
@@ -82,7 +92,7 @@ if [[ "$focused" == false ]]; then
       "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/$suite"
     "$work/$suite"
   done
-  printf 'Native storage host suites: 6 passed (4 system SQLite, 2 installed SQLCipher)\n'
+  printf 'Native storage host suites: 8 passed (5 system SQLite, 2 installed SQLCipher, 1 canonical retirement)\n'
 fi
 if [[ "$platform" == Darwin ]]; then
   # Link the application factory with the pinned driver's real JSI bridge.
