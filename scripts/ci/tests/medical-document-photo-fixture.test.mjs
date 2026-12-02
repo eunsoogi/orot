@@ -19,9 +19,10 @@ test('seeds only the selected photo journey after verifying the owned booted des
     calls.push('verified');
     return { state: 'Booted' };
   };
-  const run = (args) => {
+  const run = (args, options) => {
     assert.deepEqual(args.slice(0, 2), ['addmedia', owner.udid]);
     assert.ok(existsSync(args[2]));
+    assert.deepEqual(options, { timeout: 120_000, killSignal: 'SIGKILL' });
     calls.push('seeded');
   };
   prepareMedicalDocumentPhoto('fixtures', owner, 'unrelated', verify, run);
@@ -76,6 +77,7 @@ for (const journey of [photoCatalogJourney, photoCatalogRotationJourney]) {
       );
       const execution = run.calls.findIndex((call) => call.name === 'xcodebuild');
       assert.equal(seeds.length, 1);
+      assert.match(run.outcome.stderr, /"arguments":\["addmedia".*"phase":"finished".*"status":0/);
       assert.ok(run.calls.indexOf(seeds[0]) < execution);
       assert.equal(seeds[0].args[2], 'fixture-udid');
       assert.ok(run.calls[execution].args.includes(`-only-testing:${journey}`));
@@ -84,6 +86,20 @@ for (const journey of [photoCatalogJourney, photoCatalogRotationJourney]) {
     }
   });
 }
+
+test('a failed Photos seed stops the Gallery runner before XCTest', () => {
+  const run = fixture(0, 'core', 'all', [photoCatalogRotationJourney], {
+    OROT_RUNNER_FIXTURE_ADD_MEDIA_FAILURE: '1',
+  });
+  try {
+    assert.notEqual(run.outcome.status, 0);
+    assert.match(run.outcome.stderr, /"arguments":\["addmedia".*"phase":"finished".*"status":71/);
+    assert.equal(run.calls.filter((call) => call.args[1] === 'addmedia').length, 1);
+    assert.ok(!run.calls.some((call) => call.name === 'xcodebuild'));
+  } finally {
+    rmSync(run.directory, { recursive: true, force: true });
+  }
+});
 
 test('fixture runner seeds its owned Photos library before the selected photo journey', () => {
   const run = fixture(0, 'fixtures', 'all', [photoDocumentJourney]);

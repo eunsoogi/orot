@@ -44,5 +44,10 @@ export function prepareMedicalDocumentPhoto(
   if (verify(owner, profile).state !== 'Booted') {
     throw new Error('Photo fixture requires its booted owned destination');
   }
-  run(['addmedia', owner.udid, resolve('scripts/ci/fixtures/synthetic-medical-document.png')]);
+  // A booted device can still leave CoreSimulator's Photos bridge waiting indefinitely.
+  // An unconfirmed seed must stop preparation before XCTest can open the picker.
+  run(['addmedia', owner.udid, resolve('scripts/ci/fixtures/synthetic-medical-document.png')], {
+    timeout: 120_000,
+    killSignal: 'SIGKILL',
+  });
 }
