@@ -11,7 +11,7 @@ import {
 } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { ChartPlot } from '../../ui/charts';
+import * as monthChart from '../healthRecordsMonthChart';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 
 test('the Records Workouts tab plots one daily series, retaining all original sessions', async () => {
@@ -50,6 +50,7 @@ test('the Records Workouts tab plots one daily series, retaining all original se
       { readMonthChart: repository.listHealthObservationMonthChart },
     );
     const onOpenDetail = jest.fn();
+    const buildChart = jest.spyOn(monthChart, 'buildHealthRecordsMonthChart');
     const view = await render(
       <HealthRecordsLibraryScreen
         loadObservations={loadObservations}
@@ -63,13 +64,22 @@ test('the Records Workouts tab plots one daily series, retaining all original se
         screen.getByTestId('health-record-filter-workouts'),
       );
       await waitFor(() => {
-        const plot = screen
-          .UNSAFE_getAllByType(ChartPlot)
+        expect(
+          screen.getByTestId('health-record-chart-values-workouts'),
+        ).toBeVisible();
+        const plot = buildChart.mock.results
+          .map(
+            result =>
+              result.value as
+                | ReturnType<typeof monthChart.buildHealthRecordsMonthChart>
+                | undefined,
+          )
           .find(
-            item => item.props.testID === 'health-record-chart-values-workouts',
+            result =>
+              result?.data.metric === 'workouts' &&
+              result.data.coverage.status === 'ready',
           );
-        expect(plot?.props.data.coverage.status).toBe('ready');
-        const series = plot?.props.data.series;
+        const series = plot?.data.series;
         expect(series).toHaveLength(1);
         expect(series?.[0]).toMatchObject({
           unit: 'min',
@@ -94,6 +104,7 @@ test('the Records Workouts tab plots one daily series, retaining all original se
       );
     } finally {
       await view.unmount();
+      buildChart.mockRestore();
     }
   } finally {
     close();
