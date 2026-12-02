@@ -1,33 +1,28 @@
-import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useIsFocused } from '@react-navigation/native';
-import { AppState } from 'react-native';
-import { createOverviewHeartGeneration } from './overviewHeartGeneration';
-import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
-import { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
+import {
+  createScopedOverviewReadRetry,
+  loadOverviewCompatibilityProjection,
+  settleOverviewRead,
+  useOverviewPresentationInvalidators,
+  overviewTabPublicationGate,
+  useOverviewPendingTabRead as useTabRead,
+  useOverviewReadRefs,
+} from './useOverviewPendingTabRead';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createOverviewInterruptedWorkout,
+  type OverviewInterruptedWorkout,
+} from './overviewInterruptedWorkout';
+import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
+import { useOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
-import {
-  useOverviewMetricDayBoundary,
-  deferOverviewRead,
-} from './overviewForegroundReadPolicy';
-import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../../storage/localDataClearEvents';
-import { loadSelectedOverviewSnapshot } from './selectedOverviewSnapshot';
-import {
-  readStartupOrCanonicalOverview,
-  StartupOverviewContext,
-} from './startupOverviewHandoff';
+import { createStartupOverviewProtection } from './startupOverviewProtection';
+import { deferOverviewRead } from './overviewForegroundReadPolicy';
+import { readStartupOrCanonicalOverview } from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
-declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
-const discardedReadRetryDelays = [100, 300] as const;
 /** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
-  const focusedRoute = useIsFocused();
-  const focused = useContext(ConversationOverviewVisibility) && focusedRoute;
-  const startup = useContext(StartupOverviewContext);
+  const { focused, visible, tabRead, readOwner, claimStartup } = useTabRead();
   const activeRead = useRef<AbortController | undefined>(undefined);
   const {
     selection,
@@ -52,34 +47,31 @@ export function useOverviewMetrics() {
   } = useOverviewDisplayState(activeRead);
   const [attempt, setAttempt] = useState(0);
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
-  const loadGeneration = useRef(0);
-  const reads = useRef(0);
-  const startupProtection = useRef({ generation: -1, woke: false });
-  const workoutRefreshPending = useRef(false);
-  const workoutFocus = useRef(false);
-  const deferredRead = useRef<number | undefined>(undefined);
+  const readRefs = useOverviewReadRefs(activeRead);
+  const { loadGeneration, reads, deferredRead } = readRefs;
+  const startupProtection = useRef(createStartupOverviewProtection());
+  const interruptedWorkout = useRef<OverviewInterruptedWorkout>(undefined);
   const retry = useCallback(() => {
+    tabRead.current = null;
     loadGeneration.current += 1;
     setAttempt(value => value + 1);
-  }, []);
+  }, [loadGeneration, tabRead]);
   const invalidateSnapshot = useCallback(() => {
     clearSnapshot();
     retry();
   }, [clearSnapshot, retry]);
-  useEffect(() => {
-    const unsubscribeClear = subscribeLocalDataClear(invalidateSnapshot);
-    const unsubscribeSourceDeletion =
-      subscribeLocalSourceDeletion(invalidateSnapshot);
-    return () => {
-      unsubscribeClear();
-      unsubscribeSourceDeletion();
-    };
-  }, [invalidateSnapshot]);
+  useOverviewPresentationInvalidators(
+    focused,
+    attempt,
+    retry,
+    invalidateSnapshot,
+  );
   useOverviewProtectedParentActivity({
     focused,
     protectedDataLocked,
     loadGeneration,
     activeRead,
+    interruptedWorkout,
     heartReceipt,
     deferredRead,
     retry,
@@ -89,29 +81,11 @@ export function useOverviewMetrics() {
     publishWorkout,
     reportUnavailable,
     setProtectedDataLocked,
-    startupProtection,
+    startupProtection: startupProtection.current,
   });
-  useEffect(
-    () =>
-      subscribeOverviewHeartImports({
-        focused,
-        protectedDataLocked,
-        isForeground: () => AppState.currentState === 'active',
-        retry,
-        refs: {
-          workoutFocus,
-          workoutRefreshPending,
-          reads,
-          activeRead,
-          loadGeneration,
-          deferredRead,
-        },
-      }),
-    [focused, protectedDataLocked, retry],
-  );
-  useOverviewMetricDayBoundary(focused, attempt, retry);
+  useOverviewHeartImports(readOwner, protectedDataLocked, retry, readRefs);
   useEffect(() => {
-    if (!focused || protectedDataLocked) return;
+    if (!readOwner || !visible.current || protectedDataLocked) return;
     if (deferOverviewRead()) {
       deferredRead.current ??= 0;
       return;
@@ -119,79 +93,90 @@ export function useOverviewMetrics() {
     const resumeAttempt = deferredRead.current ?? 0;
     deferredRead.current = undefined;
     let active = true;
+    tabRead.current = 'pending';
+    let withheld = false;
+    let accepted = false;
     const controller = (activeRead.current = new AbortController());
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    const selectionReadGeneration = selectionGeneration.current;
+    const selectionStart = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
     setState(hasSnapshot.current ? 'refreshing' : 'loading');
     const current = () =>
       active &&
       !controller.signal.aborted &&
       currentLoadGeneration === loadGeneration.current;
-    const warm = startup?.take(controller.signal, current, retry);
-    const heartRead = createOverviewHeartGeneration(
-      controller.signal,
+    const selectionCurrent = () =>
+      current() && selectionGeneration.current === selectionStart;
+    const { warm, reborrowScope } = claimStartup(controller, current, retry);
+    const now = warm?.now ?? new Date();
+    const mayPublish = overviewTabPublicationGate(
+      now,
+      visible,
       current,
-      warm?.now,
+      () => {
+        withheld = true;
+      },
+      invalidateSnapshot,
     );
-    const workoutChart = bindWorkoutChartDiscard({
-      current: () =>
-        current() && selectionGeneration.current === selectionReadGeneration,
-      publish: publishWorkout,
-      decline: retireWorkout,
-    });
-    const publish = (snapshot: Parameters<typeof publishChart>[0]) => {
-      if (!current()) return;
-      startupProtection.current = { generation: -1, woke: false };
-      publishChart(snapshot, selectionReadGeneration);
+    const { interruption, heartRead, workoutChart, finish } =
+      createOverviewInterruptedWorkout({
+        signal: controller.signal,
+        now,
+        current,
+        publish: snapshot => {
+          if (mayPublish()) publishWorkout(snapshot);
+        },
+        selectionCurrent,
+        invalidate: invalidateSnapshot,
+        decline: retireWorkout,
+      });
+    interruptedWorkout.current = interruption;
+    const publish = (
+      snapshot: Parameters<typeof publishChart>[0],
+      continuity?: OverviewReadContinuity,
+    ) => {
+      if (!mayPublish()) {
+        heartRead.acceptOrdinary(false);
+        return;
+      }
+      startupProtection.current.clear();
+      accepted = true;
+      publishChart(snapshot, selectionStart);
       const selected = snapshot.selection.includes('heartRate');
+      interruption.accept(selected, continuity);
       heartRead.acceptOrdinary(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) setHeart(undefined);
     };
-    const finish = workoutChart.follow(heartRead.settled);
     const load = async (discardRetries: number) => {
       if (!current()) return;
+      if (!visible.current) return retry();
       reads.current++;
       try {
-        const storage = require('../../storage/secureDatabase');
+        const storage: SecureDatabase = require('../../storage/secureDatabase');
         const result = await readStartupOrCanonicalOverview(
           warm,
           storage.readIsolatedOverview,
           heartRead.now,
           controller.signal,
           publish,
-          () => {
-            if (current() && !hasSnapshot.current)
-              startupProtection.current.generation = currentLoadGeneration;
-          },
+          startupProtection.current.observe(
+            currentLoadGeneration,
+            () => current() && visible.current && !hasSnapshot.current,
+          ),
+          () => reborrowScope(selectionCurrent),
         );
-        if (result === 'published' || controller.signal.aborted)
-          return await finish();
-        if (result === 'discarded' || discardRetries > 0) {
-          if (!current()) return;
-          const delay = discardedReadRetryDelays[discardRetries];
-          if (delay === undefined) {
-            clearSnapshot(false);
-            controller.abort();
-            setState('failed');
-          } else {
-            discardOrdinaryChart(workoutChart.discard());
-            retryTimer = setTimeout(() => {
-              if (!deferOverviewRead()) load(discardRetries + 1);
-              else if (current()) deferredRead.current = discardRetries + 1;
-            }, delay);
-          }
-          return;
-        }
-        if (!current()) return;
-        const database = await storage.openLocalAgentMemoryDatabase();
-        const snapshot = await loadSelectedOverviewSnapshot(
-          database,
-          heartRead.now,
-          controller.signal,
+        const done = result === 'published' || controller.signal.aborted;
+        if (done) return await finish();
+        if (result === 'discarded' || discardRetries > 0)
+          return retries.discard(discardRetries);
+        if (!mayPublish()) return;
+        publish(
+          await loadOverviewCompatibilityProjection(
+            storage.openLocalAgentMemoryDatabase,
+            heartRead.now,
+            controller.signal,
+          ),
         );
-        publish(snapshot);
         await finish();
       } catch {
         if (current()) {
@@ -199,33 +184,46 @@ export function useOverviewMetrics() {
           setState(hasSnapshot.current ? 'stale' : 'failed');
         }
       } finally {
-        reads.current--;
-        if (
-          (hasSnapshot.current || controller.signal.aborted) &&
-          activeRead.current === controller
-        )
-          activeRead.current = undefined;
-        if (reads.current === 0 && workoutRefreshPending.current) {
-          workoutRefreshPending.current = false;
-          if (workoutFocus.current) {
-            if (AppState.currentState === 'active') retry();
-            else deferredRead.current ??= 0;
-          }
+        if (active && !retries.pending()) {
+          tabRead.current =
+            accepted && current() && !withheld ? mayPublish : null;
+          if (withheld || (!tabRead.current && !visible.current)) retry();
         }
+        settleOverviewRead(readRefs, controller, hasSnapshot.current, retry);
       }
     };
+    const retries = createScopedOverviewReadRetry(
+      current,
+      deferredRead,
+      load,
+      () => discardOrdinaryChart(workoutChart.discard()),
+      () => {
+        clearSnapshot(false);
+        controller.abort();
+        setState('failed');
+      },
+    );
     Promise.resolve().then(() => load(resumeAttempt));
     return () => {
       active = false;
-      clearTimeout(retryTimer);
+      tabRead.current = null;
+      retries.cancel();
+      if (interruptedWorkout.current === interruption)
+        interruptedWorkout.current = undefined;
       controller.abort();
       if (activeRead.current === controller) activeRead.current = undefined;
     };
   }, [
-    startup,
-    focused,
+    claimStartup,
+    readOwner,
     protectedDataLocked,
     attempt,
+    readRefs,
+    deferredRead,
+    loadGeneration,
+    reads,
+    tabRead,
+    visible,
     retry,
     publishChart,
     clearSnapshot,
@@ -236,6 +234,7 @@ export function useOverviewMetrics() {
     publishWorkout,
     retireWorkout,
     discardOrdinaryChart,
+    invalidateSnapshot,
   ]);
   return {
     selection,

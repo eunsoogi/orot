@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -7,7 +8,7 @@ import { freshSecureDatabaseOpenFixture } from '../__fixtures__/secureDatabaseOp
 test.each([true, false])(
   'stock existing-file startup never opens a second connection when native publication is %s',
   async accepted => {
-    const { storage, health, open, openNative } =
+    const { storage, health, open, openNative, readKeychain } =
       freshSecureDatabaseOpenFixture();
     const sql = openSqliteTestDatabase(':memory:');
     const selectOwnedTransactions = jest.fn();
@@ -71,6 +72,35 @@ test.each([true, false])(
         const repository = await first;
         expect(await second).toBe(repository);
         expect(closeOwnedPhysical).not.toHaveBeenCalled();
+        const oldPhase = AppState.currentState;
+        AppState.currentState = 'active';
+        try {
+          // The published native writer does not supply the independently
+          // keyed Overview reader. A denied second lookup cannot open a
+          // generic writer or replace the canonical native offer.
+          readKeychain.mockRejectedValueOnce(
+            Object.assign(new Error('Synthetic locked Keychain'), {
+              code: '-25308',
+            }),
+          );
+          const publishOverview = jest.fn();
+          const observeRefusal = jest.fn<void, [() => boolean]>();
+          await expect(
+            storage.readIsolatedOverview(
+              new Date(),
+              new AbortController().signal,
+              publishOverview,
+              observeRefusal,
+            ),
+          ).resolves.toBe('discarded');
+          expect(observeRefusal).toHaveBeenCalledTimes(1);
+          expect(observeRefusal.mock.calls[0]?.[0]()).toBe(true);
+          expect(publishOverview).not.toHaveBeenCalled();
+          expect(open).not.toHaveBeenCalled();
+          expect(openNative).toHaveBeenCalledTimes(1);
+        } finally {
+          AppState.currentState = oldPhase;
+        }
         startupCurrent = false; // a background/foreground cycle replaces the old operation epoch
         const now = () => '2026-12-01T00:00:00.000Z';
         const stale = health.tryAdvanceEmptyWorkoutAnchor(

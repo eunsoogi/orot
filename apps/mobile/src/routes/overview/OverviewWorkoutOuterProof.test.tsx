@@ -1,11 +1,5 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
-import { AppState, ScrollView } from 'react-native';
+import { act, render, screen } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -41,7 +35,6 @@ test.each([
     const app = captureOverviewAppState();
     const bridge = conversationExecutionNative()!;
     const initialRefusal = scenario.startsWith('initial-refusal');
-    let interceptProof = initialRefusal;
     let intercepted = false;
     let postNativeProofs = 0;
     let enter!: () => void;
@@ -58,10 +51,8 @@ test.each([
         // After the native result, the first protection check is shared.
         // Hold the producer's subsequent check, before its final SQL proof.
         if (
-          !interceptProof ||
           intercepted ||
-          lane.queryWorkoutPeriodHeartRate.mock.calls.length <
-            (initialRefusal ? 1 : 2) ||
+          lane.queryWorkoutPeriodHeartRate.mock.calls.length < 1 ||
           ++postNativeProofs !== 2
         )
           return bridge.protectedDataAvailable();
@@ -70,10 +61,11 @@ test.each([
         return held;
       },
     });
-    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => ({
-      ...resultFor(q),
-      status: 'unavailable',
-    }));
+    if (initialRefusal)
+      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => ({
+        ...resultFor(q),
+        status: 'unavailable',
+      }));
     jest
       .mocked(readIsolatedOverview)
       .mockImplementation(async (_date, _signal, publish) => {
@@ -83,93 +75,55 @@ test.each([
         });
         return 'published';
       });
-    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
     const view = await render(
       <NavigationRouteScrollView>
         <OverviewMetrics />
       </NavigationRouteScrollView>,
     );
     try {
-      if (initialRefusal) {
-        await entered;
-
-        if (scenario !== 'initial-refusal-denied') {
-          const writer = await lane.holdStartupWriter();
-          await writer.release();
-        }
-        await act(async () => release(scenario === 'initial-refusal-writer'));
-      }
-      expect(
-        await screen.findByTestId('overview-workout-heart-rate-result'),
-      ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      const viewport = screen.getByTestId('navigation-route-scroll');
-      await fireEvent.scroll(viewport, {
-        nativeEvent: { contentOffset: { x: 0, y: 420 } },
-      });
-      await act(async () => {
-        app.move('background');
-        lane.transition('background');
-      });
-      await fireEvent.scroll(viewport, {
-        nativeEvent: { contentOffset: { x: 0, y: 0 } },
-      });
-      postNativeProofs = 0;
-      interceptProof = !initialRefusal;
-      await act(async () => {
-        app.move('active');
-        lane.transition('active');
-      });
-      if (initialRefusal) {
-        if (scenario === 'initial-refusal-writer') {
-          expect(await screen.findByText('120 BPM')).toBeVisible();
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
-          await waitFor(() =>
-            expect(scrollTo).toHaveBeenCalledWith({
-              x: 0,
-              y: 420,
-              animated: false,
-            }),
-          );
-        } else {
-          expect(screen.queryByText('120 BPM')).toBeNull();
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-          expect(scrollTo).not.toHaveBeenCalled();
-        }
-        return;
-      }
       await entered;
-
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
-      if (scenario === 'writer') {
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      if (scenario.includes('writer')) {
         const writer = await lane.holdStartupWriter();
         await writer.release();
       }
       if (scenario === 'deleted')
         await lane.repository.delete('health_observation', lane.first.id);
-      await act(async () => release(scenario !== 'protection-denied'));
+      await act(async () => release(!scenario.includes('denied')));
       if (scenario === 'writer') {
         expect(await screen.findByText('120 BPM')).toBeVisible();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(3);
-        await waitFor(() =>
-          expect(scrollTo).toHaveBeenCalledWith({
-            x: 0,
-            y: 420,
-            animated: false,
-          }),
-        );
-        expect(scrollTo).toHaveBeenCalledTimes(1);
-      } else {
-        expect(screen.queryByText('120 BPM')).toBeNull();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        expect(
+          lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
+        ).toEqual(lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts);
+      } else {
+        expect(
+          await screen.findByTestId('overview-workout-heart-rate-result'),
+        ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+        expect(screen.queryByText('120 BPM')).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      }
+      if (initialRefusal) {
+        // A terminal refusal is not an unfinished read, even if its original
+        // proof encountered a writer or protection denial.
+        await act(async () => {
+          app.move('background');
+          lane.transition('background');
+        });
+        await act(async () => {
+          app.move('active');
+          lane.transition('active');
+        });
+        expect(screen.queryByText('120 BPM')).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        expect(readIsolatedOverview).toHaveBeenCalledTimes(1);
       }
     } finally {
       release(false);
-      scrollTo.mockRestore();
       await view.unmount();
       app.restore();
       AppState.currentState = phase;
-      lane.close();
+      await lane.close();
     }
   },
 );

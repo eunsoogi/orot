@@ -34,6 +34,7 @@ import { recoverRecentRead } from './recentReadRecovery';
 export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   ports: {
     readonly publishSettled?: (receipt?: SettledRecentReceipt) => void;
+    readonly settledOwner?: () => boolean;
     readonly captureCurrent: () => () => boolean;
     readonly canAccess: () => boolean;
     readonly requireBridge: boolean;
@@ -54,6 +55,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
 ) {
   const {
     publishSettled,
+    settledOwner,
     captureCurrent,
     canAccess,
     requireBridge,
@@ -84,7 +86,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   let witness: RecentPageWitness | undefined;
   const settlement = createRecentPublicationStage(
     !before && !epoch,
-    inTab,
+    settledOwner ?? inTab,
     publishSettled,
   );
   const release = () => {

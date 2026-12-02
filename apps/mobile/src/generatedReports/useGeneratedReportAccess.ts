@@ -14,6 +14,7 @@ export function useGeneratedReportAccess(
   abort: () => void,
   retainOnBlur = false,
   onAppSuspended?: () => void,
+  onOrdinaryCover?: () => void,
 ) {
   const live = useRef({ active, ownership });
   live.current = { active, ownership };
@@ -35,14 +36,15 @@ export function useGeneratedReportAccess(
   useLayoutEffect(() => {
     foreground.current = AppState.currentState === 'active';
     // Old rows cannot survive replacement of the route's ownership object.
-    if (!retainOnBlur || !foreground.current) invalidate();
+    if (!retainOnBlur || !foreground.current) (onOrdinaryCover ?? invalidate)();
     let ready = canAccess();
     const sync = (appTransition = false) => {
       const next = canAccess();
       if (ready === next) return;
       ready = next;
       if (!next) {
-        if (
+        if (onOrdinaryCover) onOrdinaryCover();
+        else if (
           appTransition &&
           !foreground.current &&
           onAppSuspended &&
@@ -58,14 +60,15 @@ export function useGeneratedReportAccess(
     const leave = ownership?.subscribe(() => {
       // Losing the actual route while suspended must disarm any pending return.
       if (onAppSuspended && !foreground.current && !ownership.isCurrent())
-        invalidate();
+        (onOrdinaryCover ?? invalidate)();
       sync();
     });
     const clear = subscribeLocalDataClear(invalidate);
     const deleted = subscribeLocalSourceDeletion(invalidate);
     const appState = AppState.addEventListener('change', value => {
       foreground.current = value === 'active';
-      if (retainOnBlur && !foreground.current && !ready) invalidate();
+      if (retainOnBlur && !foreground.current && !ready)
+        (onOrdinaryCover ?? invalidate)();
       sync(true);
     });
     return () => {
@@ -83,6 +86,7 @@ export function useGeneratedReportAccess(
     ownership,
     retainOnBlur,
     onAppSuspended,
+    onOrdinaryCover,
   ]);
 
   return { accessVersion, canAccess };

@@ -24,8 +24,10 @@ const doNotOpenLiveSource = () => {};
 export function GeneratedReportContent({
   detail,
   onOpenCitation,
+  controlsDisabled,
 }: {
   readonly detail: GeneratedReportDetail;
+  readonly controlsDisabled?: boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
     citation: SavedArchivedCitation,
@@ -104,6 +106,7 @@ export function GeneratedReportContent({
           references={[]}
           onOpenSource={doNotOpenLiveSource}
           onLinkError={doNotOpenLiveSource}
+          controlsDisabled={controlsDisabled}
           archived={{
             citations: sources.citations,
             open: citation => {
