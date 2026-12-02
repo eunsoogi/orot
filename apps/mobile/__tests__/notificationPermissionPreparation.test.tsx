@@ -54,3 +54,30 @@ test('missing test admission never calls the native permission service', async (
       .accessibilityState.disabled,
   ).toBe(true);
 });
+
+test('a synchronous native status failure leaves the permission request disabled', async () => {
+  NativeModules.SettingsManager = {
+    settings: {
+      OROT_TEST_SCENARIO: 'notification-permission-preparation',
+      OROT_NOTIFICATION_PERMISSION_PREP: 'synthetic',
+    },
+  };
+  NativeModules.OrotTestControl = {};
+  NativeModules.AppointmentReminderModule = {
+    authorizationStatus() {
+      throw new Error('Native permission bridge unavailable');
+    },
+    requestAuthorization: jest.fn(),
+  };
+
+  // A bridge failure must terminate the initial probe without enabling an OS request.
+  await render(<NotificationPermissionPreparation />);
+  await waitFor(() => expect(screen.getByText('error')).toBeTruthy());
+  expect(
+    screen.getByTestId('notification-permission-request').props
+      .accessibilityState.disabled,
+  ).toBe(true);
+  expect(
+    NativeModules.AppointmentReminderModule.requestAuthorization,
+  ).not.toHaveBeenCalled();
+});

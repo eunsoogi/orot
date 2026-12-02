@@ -24,7 +24,10 @@ export function NotificationPermissionPreparation() {
       setStatus('unavailable');
       return;
     }
-    NativeModules.AppointmentReminderModule.authorizationStatus()
+    // A bridge lookup can throw before returning a promise. Expose that failure
+    // as a terminal diagnostic status so XCTest can stop before the OS prompt.
+    Promise.resolve()
+      .then(() => NativeModules.AppointmentReminderModule.authorizationStatus())
       .then((value: string) => setStatus(value))
       .catch(() => setStatus('error'));
   }, [admitted]);
