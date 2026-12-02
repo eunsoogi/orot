@@ -20,6 +20,7 @@ test('combines raw BPM sources only in the protected chart presentation', async 
       );
       await records.put('health_observation', {
         ...sample,
+        ingestedAt: now.toISOString(),
         value: { kind: 'quantity', amount, unit: 'count/min' },
         provenance: {
           ...sample.provenance,

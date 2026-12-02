@@ -20,8 +20,8 @@ const concepts = {
 
 /** Load only a selected Apple-derived metric from the owning chart snapshot.
  * The exact importer predicate rejects generic BPM, unverified provenance and
- * spoofed category labels. Evidence retains exact sensor rows; display alone
- * may combine independent measurements without summing BPM or treating absence as zero.
+ * spoofed category labels. A display receipt captures every exact contributing
+ * record in the same pooled chart scope, never a substituted sensor.
  */
 export async function projectOverviewDerivedHeartRate(
   tx: SqlExecutor,
@@ -31,7 +31,7 @@ export async function projectOverviewDerivedHeartRate(
   presentation?: 'overview-display',
 ) {
   const concept = concepts[metric];
-  const combined = presentation === 'overview-display' && !captureContributors;
+  const combined = presentation === 'overview-display';
   const intervalGroup = combined ? 'date' : 'date, sensor';
   const at = localQueryTimestampKeyExpression('r.effective_at');
   const end = localQueryTimestampKeyExpression(
