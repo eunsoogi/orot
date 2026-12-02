@@ -44,9 +44,14 @@ const messages = [
   { id: 4, role: 'assistant' as const, content: 'Synthetic latest answer' },
 ];
 
-test.each(['drag', 'momentum'] as const)(
-  'a delayed source dismissal cannot replace the final %s position',
-  async gesture => {
+test.each([
+  { gesture: 'drag', geometry: 'same size' },
+  { gesture: 'drag', geometry: 'remeasured' },
+  { gesture: 'momentum', geometry: 'same size' },
+  { gesture: 'momentum', geometry: 'remeasured' },
+] as const)(
+  'a delayed source dismissal cannot replace the final $gesture position ($geometry)',
+  async ({ gesture, geometry }) => {
     const priorPhase = AppState.currentState;
     const priorPlatform = Platform.OS;
     AppState.currentState = 'active';
@@ -165,8 +170,12 @@ test.each(['drag', 'momentum'] as const)(
       );
       const finish = gesture === 'drag' ? 'scrollEndDrag' : 'momentumScrollEnd';
       await fireEvent(history, finish, position(186));
-      // The closing sheet can also publish its old bottom after the gesture settles.
-      await fireEvent.scroll(history, position(600));
+      // Closing can deliver either the old bottom at the current size or a
+      // transient bottom from another viewport size after the gesture settles.
+      await fireEvent.scroll(
+        history,
+        geometry === 'same size' ? position(600) : position(500, 500),
+      );
       const jumpAfterStaleFrame = screen.queryByTestId(
         'conversation-jump-latest',
       );
@@ -182,6 +191,15 @@ test.each(['drag', 'momentum'] as const)(
       expect(move).not.toHaveBeenCalled();
       expect(screen.getByTestId('conversation-reading-row-1')).toBe(row);
       expect(jumpAfterStaleFrame).toBeVisible();
+
+      if (geometry === 'remeasured') {
+        // A real resize can clamp offset 186 to the new maximum of 150.
+        await fireEvent.scroll(history, position(150, 400, 550));
+        expect(screen.queryByTestId('conversation-jump-latest')).toBeNull();
+        await fireEvent(history, 'contentSizeChange', 300, 1050);
+        expect(screen.getByTestId('conversation-jump-latest')).toBeVisible();
+        expect(follow).not.toHaveBeenCalled();
+      }
 
       // A later real drag to the bottom still hands following back to the reader.
       const bottom = position(650, 400, 1050);
