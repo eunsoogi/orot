@@ -18,7 +18,9 @@ export async function readSelectedOverviewSleepEpisode(
 ) {
   if (signal.aborted) return;
   const { selection, witness } = await readOverviewPreferenceProof(tx);
-  if (!selection.includes('sleep') || !witness || signal.aborted) return;
+  // A null preference witness represents the same built-in selection that
+  // Overview renders. Protected-read admission remains independent of it.
+  if (!selection.includes('sleep') || signal.aborted) return;
   // With no episode requested this returns the same source-specific latest
   // timestamp but doesn't repeat the bounded episode query.
   const { metrics } = await projectOverviewMetricSnapshot(tx, now);
