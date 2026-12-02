@@ -1,11 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, AppState, Text } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
+import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
-import { unifySavedMemories } from '../unifiedSavedMemories';
+import {
+  type AgentSavedMemory,
+  unifySavedMemories,
+} from '../unifiedSavedMemories';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -26,6 +30,38 @@ const original: ManualHistoryScreenRecord = {
   provenance: { origin: 'user_reported' },
   reviewState: { status: 'unreviewed' },
 };
+const retained: ManualHistoryScreenRecord = {
+  ...original,
+  id: 'synthetic-retained',
+  title: 'Synthetic retained original',
+  effectiveDate: { status: 'known', date: '2025-12-31' },
+};
+const preference: AgentSavedMemory = {
+  id: 'synthetic-preference',
+  kind: 'preference',
+  text: 'Synthetic independent preference',
+  createdAt: Date.parse('2026-01-02T00:00:00Z'),
+  provenance: { sourceIds: [], reviewState: 'user_confirmed' },
+};
+const projection: AgentSavedMemory = {
+  id: 'synthetic-retained-projection',
+  kind: 'task_context',
+  text: 'Synthetic retained original projection',
+  createdAt: Date.parse(retained.recordedAt),
+  memoryKey: 'manual-history-memory:' + retained.id,
+  provenance: {
+    sourceIds: [retained.id],
+    sourceReferences: [{ kind: 'manual_history', id: retained.id }],
+    reviewState: 'user_stated',
+  },
+};
+
+function readFixtureRows() {
+  // Rebuild each protected read from both stored agent rows and both originals.
+  return Promise.resolve(
+    unifySavedMemories([projection, preference], [original, retained]),
+  );
+}
 
 test('canceling route departure preserves the editor until the draft is discarded', async () => {
   AppState.currentState = 'active';
@@ -41,11 +77,16 @@ test('canceling route departure preserves the editor until the draft is discarde
     delete: jest.fn(),
   };
   jest.mocked(openLocalManualHistoryRepository).mockResolvedValue(repository);
-  const load = jest.fn().mockResolvedValue(unifySavedMemories([], [original]));
+  const loadDetail = jest.fn(readFixtureRows);
+  const loadBrowser = jest.fn(readFixtureRows);
   const controller = createNavigationController<'home' | 'saved-memory-detail'>(
     'home',
   );
-  controller.push('saved-memory-detail');
+  const originalId = 'manual-history:' + original.id;
+  const originalRow = 'saved-memory-entry-' + originalId;
+  const retainedRow = 'saved-memory-entry-manual-history:' + retained.id;
+  const preferenceRow = 'saved-memory-entry-' + preference.id;
+  const projectionRow = 'saved-memory-entry-' + projection.id;
   const input = 'manual-history-title-input';
   try {
     await render(
@@ -54,16 +95,27 @@ test('canceling route departure preserves the editor until the draft is discarde
           route.name === 'saved-memory-detail' ? (
             <SavedMemoryDetail
               active={controller.getSnapshot().currentRoute.key === route.key}
-              load={load}
-              memoryId={'manual-history:' + original.id}
+              load={loadDetail}
+              memoryId={originalId}
               ownership={ownership}
             />
           ) : (
-            <Text>Memory list</Text>
+            <SavedMemoryBrowser
+              active={controller.getSnapshot().currentRoute.key === route.key}
+              load={loadBrowser}
+              ownership={ownership}
+              onOpenMemory={id => {
+                if (id === originalId) controller.push('saved-memory-detail');
+              }}
+            />
           )
         }
       </NavigationRouteAdapter>,
     );
+    expect(await screen.findByTestId(preferenceRow)).toBeTruthy();
+    expect(screen.getByTestId(retainedRow)).toBeTruthy();
+    expect(screen.queryByTestId(projectionRow)).toBeNull();
+    await fireEvent.press(screen.getByTestId(originalRow));
     await fireEvent.press(await screen.findByTestId('manual-history-correct'));
     await fireEvent.changeText(screen.getByTestId(input), 'Z');
     expect(screen.getByDisplayValue('Z')).toBeTruthy();
@@ -87,7 +139,8 @@ test('canceling route departure preserves the editor until the draft is discarde
       expect(await pending).toBe(false);
     });
     expect(screen.getByDisplayValue('Z')).toBeTruthy();
-    expect(load).toHaveBeenCalledTimes(1);
+    expect(loadDetail).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId(preferenceRow)).toBeNull();
 
     await act(async () => {
       pending = controller.requestBack();
@@ -103,10 +156,12 @@ test('canceling route departure preserves the editor until the draft is discarde
     });
     expect(controller.getSnapshot().currentRoute.name).toBe('home');
     expect(screen.queryByTestId(input)).toBeNull();
+    expect(await screen.findByTestId(preferenceRow)).toBeTruthy();
+    expect(screen.getByTestId(retainedRow)).toBeTruthy();
+    expect(screen.queryByTestId(projectionRow)).toBeNull();
+    expect(loadBrowser).toHaveBeenCalledTimes(2);
 
-    await act(async () => {
-      controller.push('saved-memory-detail');
-    });
+    await fireEvent.press(screen.getByTestId(originalRow));
     expect(await screen.findByText(original.title)).toBeTruthy();
     await fireEvent.press(await screen.findByTestId('manual-history-correct'));
     expect(screen.getByTestId(input)).toHaveDisplayValue(original.title);

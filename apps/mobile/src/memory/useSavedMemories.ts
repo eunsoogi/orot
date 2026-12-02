@@ -44,7 +44,7 @@ export function useSavedMemories(
   } | null>(null);
   const generation = useRef(0);
   const active = useRef(AppState.currentState === 'active');
-  const canRetainManualDetail = useRef(() => false);
+  const canRetainManualDetail = useRef<() => boolean>(() => false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearReadTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
