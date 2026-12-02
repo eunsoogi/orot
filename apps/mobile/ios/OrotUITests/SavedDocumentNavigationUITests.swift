@@ -46,10 +46,12 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
             "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
             "-OROT_TEST_SAVED_DOCUMENT_NAVIGATION", "synthetic",
             "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
+            "-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES",
             "-UIPreferredContentSizeCategoryName", textSize,
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
+        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let destination = UITestConditions.element(app, "records-open-imported-medical-documents")
         _ = try XCTUnwrap(FormUITestConditions.reveal(destination, in: app, scrollID: "navigation-route-scroll"))
