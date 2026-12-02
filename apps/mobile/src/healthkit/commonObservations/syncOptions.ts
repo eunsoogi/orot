@@ -1,7 +1,7 @@
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
-import type { RecordRepository } from '@orot/storage';
+import type { RecordRepository, SqlExecutor } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
   HealthKitNativeModule,
@@ -94,16 +94,22 @@ export type SyncCommonObservationChangesOptions =
         }
     );
 
-/** Starting a fresh historical query after a rejected anchor requires the
- * durable workout opt-in to still authorize a previously requested sync. */
-export async function permitsWorkoutAnchorRecovery(
-  options: SyncCommonObservationChangesOptions,
-): Promise<boolean> {
-  if (!options.permissionPreviouslyRequested) return true;
-  const optIn = await options.repository.getSyncCheckpoint(
-    healthKitAutoSyncCheckpointKey('workouts'),
-  );
-  return optIn?.value === 'requested';
+/** Use the page transaction when checking whether a queued recovery write is still authorized. */
+export async function requireWorkoutAnchorRecovery(
+  reader: Pick<RecordRepository, 'getSyncCheckpoint'> | SqlExecutor | undefined,
+  rejection: Error,
+): Promise<void> {
+  const key = healthKitAutoSyncCheckpointKey('workouts');
+  const value =
+    reader && 'getSyncCheckpoint' in reader
+      ? (await reader.getSyncCheckpoint(key))?.value
+      : (
+          await reader?.execute(
+            'SELECT value FROM healthkit_sync_checkpoints WHERE checkpoint_key = ?',
+            [key],
+          )
+        )?.rows[0]?.value;
+  if (value !== 'requested') throw rejection;
 }
 
 export function commonSyncResult(
