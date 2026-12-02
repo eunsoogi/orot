@@ -68,10 +68,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
     const f = await dailyArtifactFixture(join(dir, 'overview.sqlite'));
     const opened = jest.fn();
     const refreshed = { ...reference, evidenceId: 'refreshed-evidence' };
-    const resolve = jest
-      .fn()
-      .mockResolvedValueOnce({ status: 'current', sources: [reference] })
-      .mockResolvedValueOnce({ status: 'current', sources: [refreshed] });
+    const resolve = jest.fn(f.services.dailyReportSources);
     const view = await render(
       <Mounted
         active
@@ -178,11 +175,13 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       if (before.status !== 'saved')
         throw new Error('No protected daily head.');
       const modelCalls = f.generate.mock.calls.length;
-      expect(resolve).not.toHaveBeenCalled();
-      const strip = screen.getByTestId(
-        'overview-daily-report-source-citation-strip',
-      );
-      expect(strip).toHaveProp('horizontal', true);
+      // Initial display proves the saved report's source graph, not pill presentation.
+      expect(resolve.mock.calls.map(args => args.length)).toEqual([4]);
+      resolve
+        .mockResolvedValueOnce({ status: 'current', sources: [reference] })
+        .mockResolvedValueOnce({ status: 'current', sources: [refreshed] });
+      const strip = 'overview-daily-report-source-citation-strip';
+      expect(screen.getByTestId(strip)).toHaveProp('horizontal', true);
       await fireEvent.press(
         screen.getByRole('button', { name: '기록 출처 확인' }),
       );
@@ -190,7 +189,8 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         screen.getByRole('button', { name: '기록 출처 1 열기' }),
       );
       expect(opened).toHaveBeenCalledWith(refreshed);
-      expect(resolve).toHaveBeenCalledTimes(2);
+      const modes = resolve.mock.calls.map(args => args[4]);
+      expect(modes).toEqual([undefined, 'presentation', undefined]);
       expect(modelCalls).toBe(2);
       expect(unsettledReads).toBe(fault === 'clean' ? 0 : 1);
       const items = await get();
