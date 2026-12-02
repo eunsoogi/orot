@@ -1,4 +1,5 @@
-import { prepareWorkoutHeartRateEvidence } from './overviewWorkoutHeartRateEvidence';
+import { admitOverviewHeartRateComparison } from './overviewHeartRateComparisonRead';
+import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
 import { conversationHeartRateToolInput } from './conversationHeartRateToolInput';
 import type { TypedHeartRateDispatch } from './typedHeartRateReusePolicy';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
@@ -13,11 +14,9 @@ import {
   parseConversationHeartRateRequest,
   conversationHeartRateScope,
 } from './conversationHeartRateRequest';
-import { registerHealthContextEvidence } from './healthContextEvidence';
+import { prepareConversationHeartRateCandidate } from './prepareConversationHeartRateCandidate';
 import type { createTypedHeartRateModelOwner } from './conversationHeartRateModelOwner';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { registerOverviewHeartRateEvidence } from './overviewHeartRateEvidence';
-import { localQueryTimestampKey } from '@orot/storage';
 import type { AiFeatureLocalData } from './localData';
 
 /** Model input proposes a metric and period. Only the current composer can grant the protected read. */
@@ -36,19 +35,15 @@ export function createConversationHeartRateTool(input: {
     'onApprovalWait' | 'expectedConversationModel' | 'confirmTypedHeartRate'
   >;
   readonly dispatch: TypedHeartRateDispatch;
-  readonly readOverviewHeartRate?: AiFeatureLocalData['readOverviewHeartRateSource'];
   readonly readOverviewWorkoutHeartRate?: AiFeatureLocalData['readOverviewWorkoutHeartRateSource'];
+  readonly readOverviewComparison?: AiFeatureLocalData['readOverviewStepChangeSource'];
+  readonly readOverviewHeartRate?: AiFeatureLocalData['readOverviewHeartRateSource'];
   readonly model: NonNullable<
     ReturnType<typeof createTypedHeartRateModelOwner>
   >;
 }): EvidenceSearchTool {
   let consumed = false;
-  const {
-    observer,
-    owner,
-    model,
-    readOverviewWorkoutHeartRate: readWorkout,
-  } = input;
+  const { observer, owner, model } = input;
   return {
     id: 'local-typed-heart-rate',
     sourceKind: 'personal_record',
@@ -78,10 +73,17 @@ export function createConversationHeartRateTool(input: {
         !request.signal.aborted &&
         model.current() &&
         observer.expectedConversationModel?.isCurrent?.() !== false;
+      let comparison: Awaited<
+        ReturnType<typeof admitOverviewHeartRateComparison>
+      >;
       const confirmNativeProtection = async () => {
         if (!current()) return false;
         try {
-          return (await input.protectedDataAvailable()) === true && current();
+          return (
+            (await input.protectedDataAvailable()) === true &&
+            (!comparison || (await comparison.confirm())) &&
+            current()
+          );
         } catch {
           return false;
         }
@@ -94,6 +96,7 @@ export function createConversationHeartRateTool(input: {
             (await model.recheck()) &&
             (await observer.expectedConversationModel?.isDurablyCurrent?.()) !==
               false &&
+            (!comparison || (await comparison.confirm())) &&
             current()
           );
         } catch {
@@ -102,7 +105,8 @@ export function createConversationHeartRateTool(input: {
       };
       const { view, ...scopeInput } = request.input;
       const proposed = parseConversationHeartRateRequest(scopeInput);
-      if (view !== undefined && view !== 'overview_heart_rate')
+      const comparing = view === overviewHeartRateComparisonView;
+      if (view !== undefined && view !== 'overview_heart_rate' && !comparing)
         return empty('typed_heart_rate_scope_not_admitted');
       if (
         !proposed ||
@@ -118,12 +122,13 @@ export function createConversationHeartRateTool(input: {
       )
         return empty('typed_heart_rate_scope_not_admitted');
       const workout = proposed.category === 'workout_heart_rate';
-      if (workout && (view !== 'overview_heart_rate' || !readWorkout))
-        return empty('workout_heart_rate_exact_association_unavailable');
-      const { category, ...window } = proposed;
       if (
-        !supportedTypedHeartRatePeriod(window.fromInclusive, window.toExclusive)
+        workout &&
+        (view !== 'overview_heart_rate' || !input.readOverviewWorkoutHeartRate)
       )
+        return empty('workout_heart_rate_exact_association_unavailable');
+      const { fromInclusive, toExclusive } = proposed;
+      if (!supportedTypedHeartRatePeriod(fromInclusive, toExclusive))
         return empty(
           'typed_heart_rate_scope_too_large_request_narrower_period',
         );
@@ -131,14 +136,23 @@ export function createConversationHeartRateTool(input: {
       if (
         (!workout && !scope) ||
         !observer.confirmTypedHeartRate ||
-        !(await confirmedCurrent()) ||
-        consumed
+        !(await confirmedCurrent())
       )
         return empty('typed_heart_rate_scope_not_admitted');
+      const comparisonGap = 'overview_heart_rate_comparison_unavailable';
+      comparison = comparing
+        ? await admitOverviewHeartRateComparison(
+            proposed,
+            input.readOverviewComparison,
+            current,
+          )
+        : undefined;
+      if (comparing && !comparison) return empty(comparisonGap);
       // Retire this one-use authorization before awaiting the prompt or reading any records.
+      if (consumed) return empty('typed_heart_rate_scope_not_admitted');
       consumed = true;
-      observer.onApprovalWait?.(true);
       let approved: boolean;
+      observer.onApprovalWait?.(true);
       try {
         approved = await observer.confirmTypedHeartRate(
           workout ? { ...proposed, view: 'overview_heart_rate' } : proposed,
@@ -154,63 +168,27 @@ export function createConversationHeartRateTool(input: {
       }
       if (!(await confirmedCurrent()))
         return empty('typed_heart_rate_scope_not_admitted');
-      const overview = view === 'overview_heart_rate';
-      const gap = overview
-        ? 'overview_heart_rate_unavailable'
-        : 'typed_heart_rate_proof_unavailable';
-      let register: (
-        registry: LocalEvidenceReferenceRegistry,
-      ) => EvidenceBatch['items'][number];
-      let confirmRelease = confirmNativeProtection;
-      if (category === 'workout_heart_rate') {
-        const proof = await readWorkout?.(window, request.signal, current);
-        if (!proof) return empty(gap);
-        const candidate = await prepareWorkoutHeartRateEvidence(proof);
-        if (!candidate || !current()) return empty(gap);
-        register = candidate;
-        confirmRelease = async () =>
-          (await confirmNativeProtection()) &&
-          (await proof.confirmProtection());
-      } else if (overview) {
-        const prepared = await input.readOverviewHeartRate?.(
-          request.signal,
-          current,
-          category,
-        );
-        if (
-          !prepared ||
-          localQueryTimestampKey(prepared.interval.fromInclusive) <
-            localQueryTimestampKey(proposed.fromInclusive) ||
-          localQueryTimestampKey(prepared.interval.toExclusive) >
-            localQueryTimestampKey(proposed.toExclusive)
-        )
-          return empty(gap);
-        register = registry =>
-          registerOverviewHeartRateEvidence(registry, prepared);
-      } else {
-        if (!scope) return empty(gap);
-        const report = await input.read(
-          scope.window,
-          [scope.topic],
-          request.signal,
-        );
-        if (report.limitations.includes('typed_heart_rate_scope_too_large'))
-          return empty(
-            'typed_heart_rate_scope_too_large_request_narrower_period',
-          );
-        if (
-          report.typedHeartRate?.category !== category ||
-          !(await confirmedCurrent())
-        )
-          return empty(gap);
-        register = registry =>
-          registerHealthContextEvidence({
-            read: input.read,
-            scope,
-            report,
-            registry,
-          });
-      }
+      const gap = comparing
+        ? comparisonGap
+        : view === 'overview_heart_rate'
+          ? 'overview_heart_rate_unavailable'
+          : 'typed_heart_rate_proof_unavailable';
+      const candidate = await prepareConversationHeartRateCandidate({
+        sources: input,
+        proposed,
+        scope,
+        comparison,
+        overview: view === 'overview_heart_rate',
+        signal: request.signal,
+        current,
+        confirmedCurrent,
+      });
+      if (!candidate || 'gap' in candidate) return empty(candidate?.gap ?? gap);
+      const { register, confirmProtection } = candidate;
+      const confirmRelease = confirmProtection
+        ? async () =>
+            (await confirmNativeProtection()) && (await confirmProtection())
+        : confirmNativeProtection;
       const staged = new LocalEvidenceReferenceRegistry();
       const proof = register(staged);
       // Protect the tool's local result as well as the later provider dispatch.

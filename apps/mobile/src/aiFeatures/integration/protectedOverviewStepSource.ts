@@ -13,6 +13,8 @@ import {
 } from './overviewBodyMassFact';
 import {
   decodeOverviewStepChangeReceipt,
+  overviewComparisonMetrics,
+  overviewHeartRateComparisonView,
   prepareOverviewStepChangeFact,
   restoreOverviewStepChangeFact,
   type OverviewComparisonKind,
@@ -171,7 +173,10 @@ export function createProtectedOverviewStepSource(
             signal: AbortSignal,
             active: () => boolean,
             kind: OverviewComparisonKind = 'overview_steps_comparison',
+            approvedAsOf?: Date,
           ) {
+            if (kind === overviewHeartRateComparisonView && !approvedAsOf)
+              return;
             const admitted = owner(
               signal,
               active,
@@ -180,14 +185,14 @@ export function createProtectedOverviewStepSource(
                   asOf,
                   demand,
                   publish,
-                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                  overviewComparisonMetrics[kind],
                 ),
             );
             return (
               admitted &&
               prepareOverviewStepChangeFact({
                 ...admitted,
-                asOf: new Date(),
+                asOf: approvedAsOf ?? new Date(),
                 kind,
               })
             );
@@ -197,7 +202,9 @@ export function createProtectedOverviewStepSource(
             signal: AbortSignal,
           ) {
             const decoded = decodeOverviewStepChangeReceipt(receipt);
-            if (!decoded) return;
+            // Typed comparison receipts cannot become a fresh conversation grant.
+            if (!decoded || decoded.kind === overviewHeartRateComparisonView)
+              return;
             const { kind } = decoded;
             const admitted = owner(
               signal,
@@ -207,7 +214,7 @@ export function createProtectedOverviewStepSource(
                   asOf,
                   demand,
                   publish,
-                  kind === 'overview_steps_comparison' ? 'steps' : 'bodyMass',
+                  overviewComparisonMetrics[kind],
                 ),
             );
             return (
