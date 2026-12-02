@@ -1,5 +1,8 @@
 import { fingerprintConsentSnapshot } from '../../agent/execution/consentFingerprint';
-import type { readSelectedOverviewHeartRate } from '../../routes/overview/selectedOverviewHeartRate';
+import type {
+  OverviewHeartRateCategory,
+  readSelectedOverviewHeartRate,
+} from '../../routes/overview/selectedOverviewHeartRate';
 import { fingerprint, stableJson } from './evidenceUtils';
 
 type Source = NonNullable<
@@ -16,6 +19,7 @@ type HeartRateReceipt = Readonly<{
   version: 1;
   asOf: string;
   revision: string;
+  category?: 'resting_heart_rate' | 'walking_heart_rate_average';
 }>;
 
 /** Heart rate receipts cannot alias another selected metric or a broad period. */
@@ -27,7 +31,10 @@ export function decodeOverviewHeartRateReceipt(
   if (
     v.kind !== 'overview_heart_rate' ||
     v.version !== 1 ||
-    Object.keys(v).length !== 4 ||
+    Object.keys(v).length !== (v.category === undefined ? 4 : 5) ||
+    (v.category !== undefined &&
+      v.category !== 'resting_heart_rate' &&
+      v.category !== 'walking_heart_rate_average') ||
     typeof v.asOf !== 'string' ||
     typeof v.revision !== 'string' ||
     !/^sha256:[0-9a-f]{64}$/.test(v.revision)
@@ -39,6 +46,7 @@ export function decodeOverviewHeartRateReceipt(
     kind: 'overview_heart_rate',
     version: 1,
     asOf: v.asOf,
+    ...(v.category ? { category: v.category } : {}),
     revision: v.revision,
   });
 }
@@ -81,6 +89,7 @@ export async function prepareOverviewHeartRateFact(
         version: 1,
         asOf,
         revision: 'sha256:' + digest,
+        ...(fact.metric !== 'heart_rate' ? { category: fact.metric } : {}),
       });
       return (
         retained && {
@@ -119,4 +128,35 @@ export async function restoreOverviewHeartRateFact(
   if (asOf.getTime() > (input.now ?? Date.now)()) return;
   const fresh = await prepareOverviewHeartRateFact({ ...input, asOf });
   if (fresh?.retained.revision === receipt.revision) return fresh;
+}
+
+/** Bind the original category to the same protected owner on live and restored reads. */
+export function overviewHeartRateSources(
+  owner: (
+    signal: AbortSignal,
+    active: () => boolean,
+    category?: OverviewHeartRateCategory,
+  ) => Input | undefined,
+) {
+  return {
+    async readOverviewHeartRateSource(
+      signal: AbortSignal,
+      active: () => boolean,
+      category?: OverviewHeartRateCategory,
+    ) {
+      const admitted = owner(signal, active, category);
+      return (
+        admitted &&
+        prepareOverviewHeartRateFact({ ...admitted, asOf: new Date() })
+      );
+    },
+    async restoreOverviewHeartRateSource(
+      receipt: unknown,
+      signal: AbortSignal,
+    ) {
+      const decoded = decodeOverviewHeartRateReceipt(receipt);
+      const admitted = decoded && owner(signal, () => true, decoded.category);
+      return admitted && restoreOverviewHeartRateFact(receipt, admitted);
+    },
+  };
 }

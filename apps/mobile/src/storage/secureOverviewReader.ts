@@ -178,8 +178,13 @@ export function createSecureOverviewReader(
     publish: (
       value: Awaited<ReturnType<typeof readSelectedOverviewHeartRate>>,
     ) => void,
+    category?: Parameters<typeof readSelectedOverviewHeartRate>[3],
   ) =>
-    run(tx => readSelectedOverviewHeartRate(tx, now, signal), signal, publish);
+    run(
+      tx => readSelectedOverviewHeartRate(tx, now, signal, category),
+      signal,
+      publish,
+    );
   return Object.assign(readOverview, {
     readHeartRate,
     readSleepEpisode,

@@ -163,14 +163,11 @@ export function createConversationHeartRateTool(input: {
         registry: LocalEvidenceReferenceRegistry,
       ) => EvidenceBatch['items'][number];
       if (overview) {
-        if (
-          proposed.category !== 'ordinary_average' ||
-          !input.readOverviewHeartRate
-        )
-          return empty(gap);
+        if (!input.readOverviewHeartRate) return empty(gap);
         const prepared = await input.readOverviewHeartRate(
           request.signal,
           current,
+          category,
         );
         if (
           !prepared ||

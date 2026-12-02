@@ -2,10 +2,7 @@ import {
   prepareOverviewWorkoutDurationFact,
   restoreOverviewWorkoutDurationFact,
 } from './overviewWorkoutDurationFact';
-import {
-  prepareOverviewHeartRateFact,
-  restoreOverviewHeartRateFact,
-} from './overviewHeartRateFact';
+import { overviewHeartRateSources } from './overviewHeartRateFact';
 import {
   prepareOverviewSleepEpisodeFact,
   restoreOverviewSleepEpisodeFact,
@@ -84,28 +81,20 @@ export function createProtectedOverviewStepSource(
       },
     };
   }
+  const heartOwner = (
+    signal: AbortSignal,
+    active: () => boolean,
+    category: Parameters<NonNullable<typeof heartReader>>[3],
+  ) =>
+    heartReader &&
+    owner(
+      signal,
+      active,
+      (asOf, demand, publish: Parameters<NonNullable<typeof heartReader>>[2]) =>
+        heartReader(asOf, demand, publish, category),
+    );
   return {
-    ...(typeof heartReader === 'function'
-      ? {
-          async readOverviewHeartRateSource(
-            signal: AbortSignal,
-            active: () => boolean,
-          ) {
-            const admitted = owner(signal, active, heartReader);
-            return (
-              admitted &&
-              prepareOverviewHeartRateFact({ ...admitted, asOf: new Date() })
-            );
-          },
-          async restoreOverviewHeartRateSource(
-            receipt: unknown,
-            signal: AbortSignal,
-          ) {
-            const admitted = owner(signal, () => true, heartReader);
-            return admitted && restoreOverviewHeartRateFact(receipt, admitted);
-          },
-        }
-      : {}),
+    ...overviewHeartRateSources(heartOwner),
     ...(typeof durationReader === 'function'
       ? {
           async readOverviewWorkoutDurationSource(
