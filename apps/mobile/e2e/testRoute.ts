@@ -32,6 +32,7 @@ export const capabilityScenarios = [
   'settings-accounts-layout',
   'settings-scroll-indicator',
   'settings-provider-layout',
+  'settings-voice-catalog',
   'visit-questions',
   'openai-tools',
   'chart-foundation',
