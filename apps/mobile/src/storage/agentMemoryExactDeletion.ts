@@ -71,64 +71,71 @@ export async function deleteExactAgentMemory(
   id: string,
   serialized: string,
   current: () => boolean,
+  requirePhysical = false,
 ) {
   let changed = false;
   const requireCurrent = () => {
     if (!current()) throw new Error('Saved Memory deletion owner retired.');
   };
-  await database.transaction(async tx => {
-    requireCurrent();
-    const exact = await tx.execute(
-      'SELECT record_json FROM agent_memory_records WHERE id = ? AND record_json = ?',
-      [id, serialized],
-    );
-    if (exact.rows.length !== 1 || (await isExactAgentMemoryRetired(tx, id)))
-      return;
-    const record = decodeAgentMemoryRecord(exact.rows[0]?.record_json);
-    const projected = projectDefaultSavedMemory(record);
-    if (record.id !== id) return;
-    // An exact admitted projection with unverifiable provenance may be hidden,
-    // but it must not dispatch physical deletion and trigger source cascades.
-    let physical =
-      !!projected &&
-      isExactDeletableAgentMemory(projected) &&
-      (await exactMemoryParentsPresent(tx, projected)) &&
-      (await memoryParentAvailable(tx, record)) &&
-      !referencesDeletedSymptom(record, await deletedSymptomIds(tx)) &&
-      !referencesAnySource(
-        record,
-        await listSupersededTranscriptRevisionIds(tx),
-      );
-    if (physical) {
-      const removed = new Set(
-        (
-          await tx.execute(
-            'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
-          )
-        ).rows.flatMap(row =>
-          typeof row.source_id === 'string' ? [row.source_id] : [],
-        ),
-      );
-      physical = !removed.has(id) && !referencesAnySource(record, removed);
-    }
-    requireCurrent();
-    if (physical && projected && authoredMemorySource(projected))
-      physical = await retireAuthoredMemorySource(tx, projected);
-    requireCurrent();
-    // Use the existing saved-Agent namespace, never a source-ID tombstone.
-    await writeExactAgentMemoryDeletion(tx, id);
-    requireCurrent();
-    if (physical) {
-      const deleted = await tx.execute(
-        'DELETE FROM agent_memory_records WHERE id = ? AND record_json = ?',
+  const unavailable = new Error('Physical deletion unavailable.');
+  try {
+    await database.transaction(async tx => {
+      requireCurrent();
+      const exact = await tx.execute(
+        'SELECT record_json FROM agent_memory_records WHERE id = ? AND record_json = ?',
         [id, serialized],
       );
-      if (deleted.rowsAffected !== 1)
-        throw new Error('Saved Memory revision did not delete exactly once.');
+      if (exact.rows.length !== 1 || (await isExactAgentMemoryRetired(tx, id)))
+        return;
+      const record = decodeAgentMemoryRecord(exact.rows[0]?.record_json);
+      const projected = projectDefaultSavedMemory(record);
+      if (record.id !== id) return;
+      // An exact admitted projection with unverifiable provenance may be hidden,
+      // but it must not dispatch physical deletion and trigger source cascades.
+      let physical =
+        !!projected &&
+        isExactDeletableAgentMemory(projected) &&
+        (await exactMemoryParentsPresent(tx, projected)) &&
+        (await memoryParentAvailable(tx, record)) &&
+        !referencesDeletedSymptom(record, await deletedSymptomIds(tx)) &&
+        !referencesAnySource(
+          record,
+          await listSupersededTranscriptRevisionIds(tx),
+        );
+      if (physical) {
+        const removed = new Set(
+          (
+            await tx.execute(
+              'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id',
+            )
+          ).rows.flatMap(row =>
+            typeof row.source_id === 'string' ? [row.source_id] : [],
+          ),
+        );
+        physical = !removed.has(id) && !referencesAnySource(record, removed);
+      }
       requireCurrent();
-    }
-    changed = true;
-  });
+      if (physical && projected && authoredMemorySource(projected))
+        physical = await retireAuthoredMemorySource(tx, projected);
+      requireCurrent();
+      if (requirePhysical && !physical) throw unavailable;
+      // Use the existing saved-Agent namespace, never a source-ID tombstone.
+      await writeExactAgentMemoryDeletion(tx, id);
+      requireCurrent();
+      if (physical) {
+        const deleted = await tx.execute(
+          'DELETE FROM agent_memory_records WHERE id = ? AND record_json = ?',
+          [id, serialized],
+        );
+        if (deleted.rowsAffected !== 1)
+          throw new Error('Saved Memory revision did not delete exactly once.');
+        requireCurrent();
+      }
+      changed = true;
+    });
+  } catch (error) {
+    if (error !== unavailable) throw error;
+  }
   if (changed) notifyCommittedAgentMemoryVisibility(database);
   return changed;
 }
