@@ -1,3 +1,4 @@
+import { startStartupMigrationObservation } from './startupMigrationProgress';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
@@ -38,6 +39,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
     );
   }
   if (!opening) {
+    const migration = startStartupMigrationObservation();
     let retireOpenedDatabase: (() => Promise<void>) | undefined;
     opening = (async () => {
       // If eligibility migration fails, retain the existing key path so the current device can still read its database.
@@ -63,6 +65,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
           pending,
           owner,
           () => database === owner,
+          state === 'present' ? migration.report : undefined,
         );
         database = owner;
         return records;
@@ -73,6 +76,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
         keyStore,
         randomBytes: fillSecureRandomBytes,
         databaseFileState: () => Promise.resolve(state),
+        observeUpgrade: migration.report,
         openDatabase(name, encryptionKey, allowCreate = true) {
           repositoryOwner = guardCanonicalConnection(
             open({
@@ -97,20 +101,22 @@ export function openLocalStorage(): Promise<RecordRepository> {
         records,
         () => database === owner,
       );
-    })().catch(async error => {
-      reportSecureDatabaseOpenFailure(error);
-      database = null;
-      if (retireOpenedDatabase) {
-        // No caller may open a successor while retirement is pending or failed.
-        try {
-          await retireOpenedDatabase();
-        } catch {
-          throw error;
+    })()
+      .catch(async error => {
+        reportSecureDatabaseOpenFailure(error);
+        database = null;
+        if (retireOpenedDatabase) {
+          // No caller may open a successor while retirement is pending or failed.
+          try {
+            await retireOpenedDatabase();
+          } catch {
+            throw error;
+          }
         }
-      }
-      opening = null;
-      throw error;
-    });
+        opening = null;
+        throw error;
+      })
+      .finally(migration.retire);
   }
   return opening;
 }
