@@ -3,6 +3,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { withLocalDeletionAwareRevalidation } from '../../memory/deletionAwareEvidenceRevalidation';
 import { compoundEvidenceReferences } from './compoundEvidenceReferences';
 import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
+import { decodeOverviewHeartRateReceipt } from './overviewHeartRateFact';
 
 type EvidenceRevalidator = (
   references: readonly EvidenceReference[],
@@ -67,6 +68,30 @@ export function revalidateWithLocalDeletionGuard(
         : reference,
   );
   if (identities.some(reference => !reference)) return Promise.resolve(false);
+  const overviewHeartRates = (identities as EvidenceReference[]).filter(
+    reference =>
+      reference.sourceKind === 'personal_record' &&
+      !!decodeOverviewHeartRateReceipt(reference.locator),
+  );
+  // The receipt ID hashes multiple canonical observations. Exact membership
+  // and tombstones are re-proved in the registry before the result can travel.
+  if (
+    overviewHeartRates.some(reference => {
+      const { revision } = decodeOverviewHeartRateReceipt(reference.locator)!;
+      const id = 'overview-heart-rate:' + revision;
+      return (
+        !resolveIdentity ||
+        reference.sourceId !== id ||
+        reference.evidenceId !== id ||
+        reference.sourceRevision !== revision ||
+        reference.evidenceRevision !== revision ||
+        reference.unit !== 'count/min' ||
+        reference.effectiveTime !== null ||
+        reference.reviewState !== 'unknown'
+      );
+    })
+  )
+    return Promise.resolve(false);
   const photos = (identities as EvidenceReference[]).filter(reference => {
     const locator = reference.locator;
     return (
@@ -94,6 +119,7 @@ export function revalidateWithLocalDeletionGuard(
     const locator = reference.locator;
     return (
       !photos.includes(reference) &&
+      !overviewHeartRates.includes(reference) &&
       !(
         reference.sourceKind === 'personal_record' &&
         locator &&
@@ -104,7 +130,10 @@ export function revalidateWithLocalDeletionGuard(
     );
   });
   const periods = (identities as EvidenceReference[]).filter(
-    reference => !ordinary.includes(reference) && !photos.includes(reference),
+    reference =>
+      !ordinary.includes(reference) &&
+      !photos.includes(reference) &&
+      !overviewHeartRates.includes(reference),
   );
   // Only registry-resolved, validated period locators use generation and aggregate-revision guards.
   // Unknown locators remain fail-closed; a synthetic ID is never passed off as a stored source row.
