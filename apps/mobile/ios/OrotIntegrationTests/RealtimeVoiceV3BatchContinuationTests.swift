@@ -7,7 +7,7 @@ import XCTest
         @MainActor
         func testV3BatchContinuationRequiresAllOwnedWireReceipts() async throws {
             let rejected = ["missing-announcement", "missing-done", "output-gap", "duplicate-output", "conflicting-replay",
-                            "foreign-output", "foreign-terminal", "cancel-before-close", "replace-before-close"]
+                            "foreign-output", "foreign-terminal", "cancel-before-close", "replace-before-close", "no-terminal-call-list"]
             for mode in ["success", "conflicting-continuation-replay", "first-failed", "second-failed", "continuation-failed", "partial", "stop", "replaced"] + rejected {
                 let wire = V3BatchFixtureWire(), replacement = V3BatchFixtureWire()
                 var replaceSocket = false
@@ -25,7 +25,7 @@ import XCTest
                     ownsRequest: { bridge?.ownsCompleted($0) == true }, sourceTicketCurrent: { _, _ in false },
                 ))
                 let base = transport.bridge(pins: LiveCommonV3SourcePins()) { _, _ in XCTFail("No production bridge tool event") }
-                var admission = LiveResponsesAdmission(
+                var admission = mode == "no-terminal-call-list" ? base : LiveResponsesAdmission(
                     backendModel: base.backendModel, functionName: base.functionName, backendAllowed: base.backendAllowed,
                     mayRun: base.mayRun, approve: { requests, finish in
                         let response = requests[0].responseID
@@ -44,8 +44,10 @@ import XCTest
                 )
                 let recipient = LiveNativeResultBatch.Recipient(provider: "openai-live-responses", model: selected.backendModel,
                                                                 accountEpoch: selected.credentialEpoch, grantGeneration: selected.generation)
-                admission.useFixtureBatch(owner: owner, mode: "owned", currentRecipient: { recipient },
-                                          sourceCurrent: { currentSource }, release: { releases += 1 })
+                if mode != "no-terminal-call-list" {
+                    admission.useFixtureBatch(owner: owner, mode: "owned", currentRecipient: { recipient },
+                                              sourceCurrent: { currentSource }, release: { releases += 1 })
+                }
                 let registry = try XCTUnwrap(LiveNativeToolRegistry(admission: admission))
                 XCTAssertNotNil(registry.configuration(for: admission))
                 bridge = LiveResponsesToolBridge(admission: admission, registry: registry, sendBatch: {
@@ -173,8 +175,9 @@ import XCTest
             }
             events.append(duplicate)
             var terminal = try XCTUnwrap(base.last)
-            if mode == "foreign-terminal" {
-                terminal["event"] = ["type": "response.completed", "response": ["id": "foreign-response", "status": "completed"]]
+            if ["foreign-terminal", "no-terminal-call-list"].contains(mode) {
+                let response = mode == "foreign-terminal" ? "foreign-response" : "response-a"
+                terminal["event"] = ["type": "response.completed", "response": ["id": response, "status": "completed", "output": [] as [String]]]
             }
             events.append(terminal)
             return events
