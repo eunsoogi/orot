@@ -44,7 +44,7 @@ export function createGeneratedReportReader(
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
       ...(await dependencies.data()),
-      // Resolve and recheck the same protected database that admitted the report.
+      isCurrentDatabase: owns ? () => owns(database) : undefined,
       openConversationArtifactStorage: async () => bookmarks,
     })),
     async readBookmarkedDiseasePossibilities(id, current) {
