@@ -1,5 +1,6 @@
 import {
   runOwnedLiveGraphTool,
+  createLiveToolManifest,
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import { withNativeTools } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeTools';
@@ -207,3 +208,54 @@ test('a context-free Live turn cannot inherit the write admitted by an owned tex
   expect(select).not.toHaveBeenCalled();
   expect(f.noIO).not.toHaveBeenCalled();
 });
+
+test.each([false, true])(
+  'the full prepared text manifest round trips without tool I/O (recording selector: %s)',
+  selector => {
+    const f = fixture(selector);
+    const workflow = f.workflow(f.text);
+    const options = {
+      ...workflow,
+      actions: conversationHistoryAction({
+        data: f.data,
+        registry: f.registry,
+        observer: {
+          ...f.observer,
+          retentionSession: { id: 'synthetic-owner', version: 1 },
+          retentionRequestId: 'synthetic-request',
+          confirmHistorySave: f.noIO,
+        },
+        question: workflow.request,
+        admittedQuestions: [],
+      }),
+    };
+    const request = withNativeTools(
+      {
+        options,
+        signal: new AbortController().signal,
+        timedOut: () => false,
+        currentEvidence: options.initialEvidence,
+      },
+      { ...initialState(options), modelCalls: 1 },
+      { messages: [] },
+    );
+    const definitions = request.tools ?? [];
+    expect(definitions.map(tool => tool.name)).toContain(
+      'save-past-health-history',
+    );
+    expect(definitions.some(tool => tool.name === toolName.selector)).toBe(
+      selector,
+    );
+
+    const manifest = createLiveToolManifest(definitions)!;
+    expect(
+      manifest.declarations.map(({ name, description, parameters }) => ({
+        name: manifest.canonicalName(name),
+        description,
+        inputSchema: parameters,
+      })),
+    ).toEqual(definitions);
+    expect(f.noIO).not.toHaveBeenCalled();
+    expect(f.search).not.toHaveBeenCalled();
+  },
+);

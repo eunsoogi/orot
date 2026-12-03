@@ -34,11 +34,17 @@ const sameOwner = (a: LiveDelegation, b: LiveDelegation) =>
 
 /** Keep native-safe names canonical. Reserve all existing names before
  * assigning aliases; both directions are exact within this owned manifest. */
-function wireNames(definitions: readonly ToolDefinition[]) {
+export function createLiveToolManifest<Definition extends ToolDefinition>(
+  definitions: readonly Definition[],
+) {
   const canonical = new Set(definitions.map((tool) => tool.name));
-  if (canonical.size !== definitions.length || canonical.has('')) return;
+  if (canonical.size !== definitions.length || canonical.has('') || !canonical.size) return;
   const reverse = new Map<string, string>();
-  const names: string[] = [];
+  const declarations: {
+    name: string;
+    description: Definition['description'];
+    parameters: JsonObject;
+  }[] = [];
   let next = 0;
   for (const tool of definitions) {
     let wire = tool.name;
@@ -48,9 +54,13 @@ function wireNames(definitions: readonly ToolDefinition[]) {
       } while (canonical.has(wire));
     }
     reverse.set(wire, tool.name);
-    names.push(wire);
+    declarations.push({
+      name: wire,
+      description: tool.description,
+      parameters: tool.inputSchema,
+    });
   }
-  return { reverse, names };
+  return { declarations, canonicalName: (wire: string) => reverse.get(wire) };
 }
 
 function inputObject(raw: string, limit: number): JsonObject | undefined {
@@ -115,9 +125,9 @@ export function bindOwnedLiveConversationTools<TResult>(input: {
   const definitions = () => withNativeTools(context, state, { messages: [] }).tools;
   const offered = definitions();
   if (!offered?.length) return;
-  const table = wireNames(offered);
-  if (!table) return;
   const stamp = canonicalJson(offered);
+  const manifest = createLiveToolManifest(JSON.parse(stamp) as ToolDefinition[]);
+  if (!manifest) return;
   let spent = false;
   const activeManifest = () =>
     !spent &&
@@ -126,11 +136,8 @@ export function bindOwnedLiveConversationTools<TResult>(input: {
     canonicalJson(definitions() ?? []) === stamp;
   const advertise = () => {
     if (!activeManifest()) return;
-    return (JSON.parse(stamp) as ToolDefinition[]).map((definition, i) => ({
-      name: table.names[i]!,
-      description: definition.description,
-      parameters: definition.inputSchema,
-    }));
+    // A transport consumer cannot mutate the retained declaration snapshot.
+    return JSON.parse(JSON.stringify(manifest.declarations)) as typeof manifest.declarations;
   };
   return {
     advertise,
@@ -147,7 +154,7 @@ export function bindOwnedLiveConversationTools<TResult>(input: {
       )
         return { status: 'refused' as const };
       const call = Object.freeze({ ...batch.calls[0]! });
-      const name = table.reverse.get(call.name);
+      const name = manifest.canonicalName(call.name);
       const args = inputObject(call.args, executionLimit(state.budget, 'maxPayloadBytes'));
       if (
         !sameOwner(owner, call) ||

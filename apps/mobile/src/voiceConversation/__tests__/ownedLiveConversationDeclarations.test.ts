@@ -25,3 +25,22 @@ test('uses the complete exact neutral declarations in Chat order', () => {
     matchesOwnedLiveConversationDeclarations([a, a], [native[0]!, native[0]!]),
   ).toBe(false);
 });
+
+test('attests encoded names without shadowing an existing canonical name', () => {
+  const dotted = { ...a, id: 'conversation.action' };
+  const reserved = { ...b, id: 'orot_live_tool_1' };
+  const native = [
+    { ...declaration(dotted), name: 'orot_live_tool_2' },
+    declaration(reserved),
+  ];
+
+  expect(
+    matchesOwnedLiveConversationDeclarations([dotted, reserved], native),
+  ).toBe(true);
+  expect(
+    matchesOwnedLiveConversationDeclarations(
+      [dotted, reserved],
+      [declaration(dotted), declaration(reserved)],
+    ),
+  ).toBe(false);
+});
