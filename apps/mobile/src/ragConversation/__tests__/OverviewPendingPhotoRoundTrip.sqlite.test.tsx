@@ -112,20 +112,16 @@ test.each([
           ? 'Synthetic outgoing caption '.repeat(8).trim()
           : 'Synthetic outgoing caption';
       const layoutComposer = async () => {
-        await fireEvent(
-          screen.getByTestId('conversation-floating-composer-surface'),
-          'layout',
-          {
-            nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 152 } },
-          },
-        );
-        await fireEvent(
-          screen.getByTestId('conversation-floating-composer-overlay'),
-          'layout',
-          {
-            nativeEvent: { layout: { x: 0, y: 72, width: 320, height: 80 } },
-          },
-        );
+        for (const [surface, y, height] of [
+          ['surface', 0, 152],
+          ['overlay', 72, 80],
+        ] as const) {
+          await fireEvent(
+            screen.getByTestId(`conversation-floating-composer-${surface}`),
+            'layout',
+            { nativeEvent: { layout: { x: 0, y, width: 320, height } } },
+          );
+        }
       };
       await layoutComposer();
       const reading = screen.getByTestId('navigation-route-scroll');
