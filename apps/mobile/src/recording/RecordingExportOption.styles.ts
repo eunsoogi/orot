@@ -4,7 +4,7 @@ import { appColors } from '../layout/appColors';
 export const recordingExportOptionStyles = StyleSheet.create({
   option: { alignItems: 'center', flexDirection: 'row', gap: 14 },
   listRow: { minHeight: 64, paddingVertical: 14 },
-  listIconTile: { width: 44, height: 44, borderRadius: 10 },
+  compactIconTile: { width: 44, height: 44, borderRadius: 10 },
   card: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
@@ -13,6 +13,14 @@ export const recordingExportOptionStyles = StyleSheet.create({
     minHeight: 112,
     padding: 16,
   },
+  stackedCard: { alignItems: 'stretch', flexDirection: 'column', gap: 8 },
+  // Keep the share glyph beside the compact icon, not in the scaled copy column.
+  stackedHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  stackedCopy: { gap: 5 },
   disabled: { opacity: 0.55 },
   iconTile: {
     alignItems: 'center',

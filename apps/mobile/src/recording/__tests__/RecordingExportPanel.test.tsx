@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, act } from '@testing-library/react-native';
-import { ActionSheetIOS } from 'react-native';
+import { ActionSheetIOS, Dimensions } from 'react-native';
 import {
   NavigationPrimaryActionContext,
   type NavigationPrimaryActionHost,
@@ -35,6 +35,53 @@ test('separates the two share options and explains their destination', async () 
   );
   expect(exportService.shareAudio).not.toHaveBeenCalled();
   expect(exportService.shareTranscript).not.toHaveBeenCalled();
+});
+test('gives both inline export descriptions full card width at accessible text sizes', async () => {
+  const initial = Dimensions.get('window');
+  const { transcriptService, exportService } = createServices([original]);
+  try {
+    await act(async () =>
+      Dimensions.set({ window: { ...initial, width: 390, fontScale: 3.571 } }),
+    );
+    const view = await render(
+      <RecordingExportPanel
+        recordingSourceId={source.id}
+        transcriptService={transcriptService}
+        exportService={exportService}
+      />,
+    );
+    for (const kind of ['audio', 'transcript']) {
+      const action = await screen.findByTestId('recording-export-' + kind);
+      expect(action).toHaveStyle({
+        flexDirection: 'column',
+        alignItems: 'stretch',
+      });
+      expect(
+        action
+          .queryAll(node => typeof node.props.symbolName === 'string')
+          .map(symbol => symbol.props.symbolName),
+      ).toEqual([
+        kind === 'audio' ? 'waveform' : 'doc.text',
+        'square.and.arrow.up',
+        'chevron.right',
+      ]);
+    }
+    expect(
+      screen.getByText('녹음한 원본 음성 파일을 선택한 앱으로 공유해요.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('최신 전사 텍스트를 선택한 앱으로 공유해요.'),
+    ).toBeTruthy();
+    await act(async () =>
+      Dimensions.set({ window: { ...initial, fontScale: 1 } }),
+    );
+    expect(screen.getByTestId('recording-export-audio')).toHaveStyle({
+      flexDirection: 'row',
+    });
+    await view.unmount();
+  } finally {
+    await act(async () => Dimensions.set({ window: initial }));
+  }
 });
 test('exports the current transcript revision only after an explicit press', async () => {
   const { transcriptService, exportService } = createServices([
