@@ -117,7 +117,9 @@ export function OverviewMetrics({
         ? 'loading'
         : steps === 'unavailable'
           ? 'error'
-          : placeholderStatus;
+          : steps === 'partial-empty'
+            ? 'partial'
+            : placeholderStatus;
     return data.metrics[metric] ? (
       <OverviewMetricCard
         metric={data.metrics[metric]!}
@@ -132,14 +134,14 @@ export function OverviewMetrics({
         initialPending={metricStatus === 'loading'}
         width={width}
         emptyMessage={
-          metricStatus === 'empty' &&
-          (data.state === 'ready' || data.state === 'refreshing')
-            ? steps === 'partial-empty'
-              ? t('chart.state.partial')
-              : metric !== 'sleep' && data.quantityTruncated
+          metricStatus === 'partial'
+            ? t('chart.state.partial')
+            : metricStatus === 'empty' &&
+                (data.state === 'ready' || data.state === 'refreshing')
+              ? metric !== 'sleep' && data.quantityTruncated
                 ? t('overview.metricTruncated')
                 : t('overview.metricWindowEmpty')
-            : undefined
+              : undefined
         }
       />
     );

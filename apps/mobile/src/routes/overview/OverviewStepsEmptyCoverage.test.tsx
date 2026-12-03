@@ -45,6 +45,9 @@ test.each([
 
     expect(screen.getByText(shown)).toBeVisible();
     expect(screen.queryByText(hidden)).toBeNull();
+    if (stepsStatus === 'partial-empty')
+      expect(screen.queryByText('표시할 기록이 없어요.')).toBeNull();
+    else expect(screen.getByText('표시할 기록이 없어요.')).toBeVisible();
     expect(screen.queryByText('0걸음')).toBeNull();
   },
 );

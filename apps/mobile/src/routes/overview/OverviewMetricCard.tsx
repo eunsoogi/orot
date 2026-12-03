@@ -180,7 +180,7 @@ export function OverviewMetricChartPlaceholder({
   readonly width: number | '100%';
   readonly status: Extract<
     ChartStatus,
-    'loading' | 'stale' | 'error' | 'empty'
+    'loading' | 'stale' | 'error' | 'empty' | 'partial'
   >;
   readonly emptyMessage?: string;
   readonly initialPending?: boolean;
