@@ -69,6 +69,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     warmPaint,
     warmInteractive,
     holdingMountedList,
+    retainedReadIsCurrent,
     shieldRecords,
     presentationRevision,
     canAdvance,
@@ -93,7 +94,10 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   // The focused native list stays readable to VoiceOver during reproof.
   // Its row actions still wait for the live source lease.
   const readableRetained =
-    !suspension.hidden && !hidePaint && holdingMountedList;
+    !suspension.hidden &&
+    !hidePaint &&
+    holdingMountedList &&
+    retainedReadIsCurrent;
   const hideAccessibility = inert && !readableRetained;
   // A source failure must not add an error banner to records that are already usable.
   const hasRecords = records.length > 0;
