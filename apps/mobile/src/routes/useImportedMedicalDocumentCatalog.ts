@@ -9,6 +9,7 @@ import {
   prepareMedicalDocumentThumbnailScope,
   type MedicalDocumentThumbnailScope,
 } from '../medicalDocuments/medicalDocumentThumbnailOwnership';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -129,8 +130,6 @@ export function useImportedMedicalDocumentCatalog(input: {
       }
     }
     const suspend = (settled: Ticket, keepThumbnail = false) => {
-      // Keep the admitted layout and row identity while another route takes
-      // focus. Covered rows are inert until the same owner passes reproof.
       settled.phaseEpoch++;
       if (!keepThumbnail) setThumbnailScope(undefined);
       settled.readyToOpen = false;
@@ -138,29 +137,30 @@ export function useImportedMedicalDocumentCatalog(input: {
       setCanOpen(false);
       setOpening(false);
     };
+    const reprove = async (settled: Ticket) => {
+      const epoch = settled.phaseEpoch;
+      const native = conversationExecutionNative();
+      if (!native?.bridgeAvailable || native.currentPhase?.() !== 'active')
+        return;
+      const available = await native.protectedDataAvailable();
+      if (
+        ticket.current !== settled ||
+        settled.phaseEpoch !== epoch ||
+        !settled.owns() ||
+        native.currentPhase?.() !== 'active'
+      )
+        return;
+      if (available === false) reset('unavailable');
+      if (available !== true) return;
+      settled.readyToOpen = true;
+      setCanOpen(true);
+      await prepareThumbnails(settled);
+    };
     const reenter = () => {
       if (!visible()) return;
       const settled = ticket.current;
-      if (!settled) {
-        load().catch(() => undefined);
-      } else if (!settled.readyToOpen) {
-        const epoch = settled.phaseEpoch;
-        settled
-          .confirm()
-          .then(positive => {
-            if (
-              positive &&
-              ticket.current === settled &&
-              settled.phaseEpoch === epoch &&
-              settled.owns()
-            ) {
-              settled.readyToOpen = true;
-              setCanOpen(true);
-              prepareThumbnails(settled).catch(() => undefined);
-            }
-          })
-          .catch(() => undefined);
-      }
+      if (!settled) load().catch(() => undefined);
+      else if (!settled.readyToOpen) reprove(settled).catch(() => undefined);
     };
     const reconcile = () => {
       const current = routeOwned();

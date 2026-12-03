@@ -75,7 +75,7 @@ test('only exact visible saved photo owners issue native views and Back reproofs
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
   Dimensions.set({ window: dimensions, screen: dimensions });
   let generation = firstGeneration;
-  let unlocked = true;
+  let unlocked: boolean | null = true;
   const emit = protection(() => unlocked);
   const witness = jest.fn(async () => (unlocked ? generation : null));
   NativeModules.ConversationExecutionModule = {
@@ -161,6 +161,14 @@ test('only exact visible saved photo owners issue native views and Back reproofs
       ownerRevision: firstRevision,
       allowRead: false,
     });
+    unlocked = null;
+    await act(() => app.move('active'));
+    expect(host(photoId)).toBe(firstHost);
+    expect(
+      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
+    ).toMatchObject({ ownerRevision: firstRevision, allowRead: false });
+    await act(() => app.move('inactive'));
+    unlocked = true;
     await act(() => app.move('active'));
     expect(host(photoId)).toBe(firstHost);
     expect(
