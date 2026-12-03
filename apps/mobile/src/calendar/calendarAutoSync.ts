@@ -54,7 +54,6 @@ export class CalendarAutoSyncController {
   }
 
   readonly getSnapshot = (): CalendarAutoSyncState => this.snapshot;
-
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -85,7 +84,6 @@ export class CalendarAutoSyncController {
     });
     return this.refresh();
   };
-
   readonly stop = (): void => {
     if (!this.started) return;
     this.started = false;
@@ -98,9 +96,7 @@ export class CalendarAutoSyncController {
     this.appStateSubscription = undefined;
     this.refreshAgain = false;
   };
-
   readonly refresh = (): Promise<void> => this.enqueueRefresh(null);
-
   /** Probe permission and source identity without replacing a settled event view. */
   private async revalidateForeground(): Promise<void> {
     const readSource = this.bridge.readEventSourceState;
@@ -164,6 +160,7 @@ export class CalendarAutoSyncController {
       do {
         this.refreshAgain = false;
         const queryIntent = this.refreshIntent;
+        const phase = this.phaseRevision;
         const parkedReceipt = this.preservation;
         const previousEvents = this.snapshot.events;
         this.update({ ...this.snapshot, loading: true, error: false });
@@ -172,7 +169,6 @@ export class CalendarAutoSyncController {
           const result = listScheduleUpcomingEvents
             ? await listScheduleUpcomingEvents(window.from, window.to)
             : await listUpcomingEvents!();
-          // A later trigger makes this response stale; its queued read will publish the current view.
           if (this.started && queryIntent === this.refreshIntent) {
             this.settledSource = result.sourceState;
             this.update(settledCalendarState(this.snapshot, result));
@@ -186,11 +182,15 @@ export class CalendarAutoSyncController {
                 parkedReceipt &&
                 parkedReceipt === this.timelineAuthority.getSnapshot() &&
                 sameCalendarEvents(previousEvents, result.events);
-              if (retained) this.timelineAuthority.resumeRead();
-              else {
-                this.timelineAuthority.invalidate();
-                if (this.previousAppState === 'active')
-                  this.timelineAuthority.admit(queryIntent, result);
+              if (!retained) this.timelineAuthority.invalidate();
+              const foreground = this.previousAppState;
+              if (
+                phase === this.phaseRevision &&
+                foreground !== 'inactive' &&
+                foreground !== 'background'
+              ) {
+                if (retained) this.timelineAuthority.resumeRead();
+                else this.timelineAuthority.admit(queryIntent, result);
               }
             }
           }

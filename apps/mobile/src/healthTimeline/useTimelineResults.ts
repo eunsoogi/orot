@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { timelineIdentity } from './healthTimelinePresentation';
 import {
   readTimelinePage,
@@ -61,6 +62,24 @@ export function useTimelineResults(
     session: TimelineReadSession;
     settled: boolean;
   } | null>(null);
+  const discardReplacedOwner = useCallback(() => {
+    const scope = scopeRef.current;
+    if (!scope || isCurrentTimelineReadSession(scope.session)) return;
+    // Calendar permission can still be pending or inconclusive on return.
+    // A different local database retires all rendered content immediately.
+    if (lifetime.current) lifetime.current.active = false;
+    scope.session = {};
+    scope.settled = false;
+    setPage(initialPage);
+    setDetail(null);
+    onDetailState('retired');
+  }, [onDetailState]);
+  useLayoutEffect(() => {
+    const phase = AppState.addEventListener('change', value => {
+      if (value === 'active') discardReplacedOwner();
+    });
+    return () => phase.remove();
+  }, [discardReplacedOwner]);
   useLayoutEffect(() => {
     if (!ready) {
       if (detail === 'loading') {
@@ -88,13 +107,7 @@ export function useTimelineResults(
       scope = { query, read, attempt, session: {}, settled: false };
       scopeRef.current = scope;
     }
-    if (!isCurrentTimelineReadSession(scope.session)) {
-      scope.session = {};
-      scope.settled = false;
-      setPage(initialPage);
-      setDetail(null);
-      onDetailState('retired');
-    }
+    discardReplacedOwner();
     const generation = { active: true, session: scope.session };
     lifetime.current = generation;
     if (!scope.settled)
@@ -122,7 +135,7 @@ export function useTimelineResults(
       generation.active = false;
       reading.current = false;
     };
-  }, [access, attempt, onDetailState, query, read, ready]);
+  }, [access, attempt, discardReplacedOwner, query, read, ready]);
 
   async function loadMore() {
     const generation = lifetime.current;

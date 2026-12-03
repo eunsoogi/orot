@@ -73,7 +73,7 @@ export function TimelineResults({
   const dateTarget = useRef<'start' | 'end' | null>(null);
   const [dateError, setDateError] = useState(false);
   function openDate(target: 'start' | 'end') {
-    if (dateTarget.current) return;
+    if (!ready || dateTarget.current) return;
     dateTarget.current = target;
     setDateError(false);
     setPicker(previous => ({ id: previous.id + 1, date: dates[target] }));
@@ -136,11 +136,13 @@ export function TimelineResults({
             <AppButton
               variant="secondary"
               title={t('healthTimeline.start', { day: dates.start })}
+              disabled={!ready}
               onPress={() => openDate('start')}
             />
             <AppButton
               variant="secondary"
               title={t('healthTimeline.end', { day: dates.end })}
+              disabled={!ready}
               onPress={() => openDate('end')}
             />
             {dateError ? (
@@ -155,7 +157,10 @@ export function TimelineResults({
                   title={label(filter)}
                   variant={kind === filter ? 'neutral' : 'secondary'}
                   accessibilityState={{ selected: kind === filter }}
-                  onPress={() => onFilterChange(filter)}
+                  disabled={!ready}
+                  onPress={() => {
+                    if (ready) onFilterChange(filter);
+                  }}
                 />
               ))}
             </View>

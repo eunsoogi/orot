@@ -28,10 +28,7 @@ export function isCurrentTimelineReadSession(session: TimelineReadSession) {
   if (!session.owner) return true;
   const { isCurrentLocalAgentMemoryDatabase } =
     require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
-  return (
-    isCurrentLocalAgentMemoryDatabase(session.owner) &&
-    session.mutation === independentReadMutation(session.owner)
-  );
+  return isCurrentLocalAgentMemoryDatabase(session.owner);
 }
 
 /** Read through the canonical encrypted owner. A retired owner or write
