@@ -37,7 +37,7 @@ export async function projectOverviewDisplaySteps(
   const originals = report.quantities.filter(
     item => item.concept === 'step_count' && item.unit === 'count',
   );
-  if (originals.length < 2) return undefined;
+  if (!originals.length) return undefined;
   const start = localQueryTimestampKeyExpression('r.effective_at');
   const endedAt = "json_extract(r.payload_json, '$.endedAt')";
   const end = `CASE WHEN typeof(${endedAt}) = 'text'

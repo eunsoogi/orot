@@ -3,7 +3,12 @@ import { readHealthObservationMonthChart } from '../src/healthObservationMonthCh
 import { healthObservation } from './localQueryTestSupport';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
 
-test('Records Steps monthly chart keeps disjoint packets and raw paging', async () => {
+test.each(['phone', 'watch'])(
+  'Records keeps disjoint Steps packets and raw observations (%s)',
+  checkPackets,
+);
+
+async function checkPackets(second: string) {
   const fixture = openSqliteTestDatabase(':memory:');
   try {
     const db = fixture.database;
@@ -33,8 +38,8 @@ test('Records Steps monthly chart keeps disjoint packets and raw paging', async 
       });
     };
     await packet('watch', date(14, '07:00'), date(14, '08:00'), 'watch', 100);
-    await packet('overlap', date(14, '07:30'), date(14, '09:00'), 'phone', 120);
-    await packet('later', date(14, '09:00'), date(14, '10:00'), 'phone', 200);
+    await packet('overlap', date(14, '07:30'), date(14, '09:00'), second, 120);
+    await packet('later', date(14, '09:00'), date(14, '10:00'), second, 200);
     await packet('night', date(14, '23:55'), date(15, '00:05'), 'watch', 999);
     await packet('next', date(15, '07:00'), undefined, 'watch', 101);
     const result = await readHealthObservationMonthChart(db, 'steps', {
@@ -53,4 +58,4 @@ test('Records Steps monthly chart keeps disjoint packets and raw paging', async 
   } finally {
     fixture.close();
   }
-});
+}

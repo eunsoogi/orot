@@ -30,7 +30,10 @@ export async function mergeHealthObservationMonthSteps(
   for (const row of baseline)
     if (row.unit === 'count')
       priorities.set(row.source, (priorities.get(row.source) ?? 0) + row.sampleCount);
-  if (priorities.size < 2) return { rows: baseline };
+  // A single tracker can write overlapping packets on the same day.
+  // Keep the fast path when one source has at most one packet per day.
+  if (priorities.size < 2 && !baseline.some((row) => row.unit === 'count' && row.sampleCount > 1))
+    return { rows: baseline };
   const days = healthObservationMonthBoundaries(window);
   const lower = days[0]!.lower;
   const upper = days.at(-1)!.upper;
@@ -119,7 +122,7 @@ export async function mergeHealthObservationMonthSteps(
           effectiveAt,
           concept: 'step_count',
           unit: 'count',
-          source: 'combined-step-packets',
+          source: priorities.size > 1 ? 'combined-step-packets' : packets[0]!.source,
           sampleCount: packets.length,
           min: packets.reduce((min, item) => Math.min(min, item.count), Infinity),
           max: packets.reduce((max, item) => Math.max(max, item.count), 0),
