@@ -28,19 +28,21 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
       WHERE a.id = s.artifact_id AND CASE WHEN json_valid(a.result_json) THEN
         json_type(a.result_json, '$.possibilityOriginal') = 'object' OR
         json_type(a.result_json, '$.visitQuestions') = 'object' ELSE 0 END`;
+    const correctionExists = `EXISTS (
+      SELECT 1 FROM conversation_quantity_corrections q
+      WHERE q.artifact_id = s.artifact_id AND q.record_id = s.record_id)`;
+    // The enclosing record UPSERT overrides a trigger's conflict policy.
+    // Exclude existing receipts before inserting so corrections can repeat.
     const recordedCorrection = quantity
-      ? `INSERT OR IGNORE INTO conversation_quantity_corrections
+      ? `INSERT INTO conversation_quantity_corrections
           SELECT s.artifact_id, s.record_id FROM conversation_artifact_sources s
           WHERE s.record_kind = 'health_observation' AND s.record_id = OLD.id
             AND (${healthObservationQuantityCorrection})
-            AND EXISTS (${committedDisplay});`
+            AND EXISTS (${committedDisplay}) AND NOT ${correctionExists};`
       : '';
     // Appointment edits use their existing same-ID display contract.
     const preserveDisplay = quantity
-      ? `AND NOT (
-          (${healthObservationQuantityCorrection}) AND EXISTS (
-            SELECT 1 FROM conversation_quantity_corrections q
-            WHERE q.artifact_id = s.artifact_id AND q.record_id = s.record_id))`
+      ? `AND NOT ((${healthObservationQuantityCorrection}) AND ${correctionExists})`
       : kind === 'appointment'
         ? `AND (OLD.id IS NOT NEW.id OR NOT EXISTS (${committedDisplay}))`
         : '';

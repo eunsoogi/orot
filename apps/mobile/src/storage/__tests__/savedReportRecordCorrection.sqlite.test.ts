@@ -40,7 +40,7 @@ async function verifySavedReports(
   });
   const corrected = {
     ...f.inside,
-    value: { kind: 'quantity' as const, amount: 92, unit: 'bpm' },
+    value: { kind: 'quantity' as const, amount: 82, unit: 'bpm' },
   };
   try {
     await f.save('possibility', {
@@ -93,6 +93,10 @@ async function verifySavedReports(
           },
         ],
       },
+    });
+    await f.repository.put('health_observation', {
+      ...corrected,
+      value: { ...corrected.value, amount: 81 },
     });
     await f.repository.put('health_observation', corrected);
   } finally {
