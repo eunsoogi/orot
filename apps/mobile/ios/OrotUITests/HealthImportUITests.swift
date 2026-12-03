@@ -69,12 +69,45 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func launch(_ app: XCUIApplication, scenario: String, updated: Bool = false) {
+    func testOverviewWorkoutHeartRateRecoversOnForegroundAfterBusyBridge() throws {
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        launch(app, scenario: "common-observations", arguments: ["-OROT_HEALTH_FIXTURE_WORKOUT_RECOVERY", "YES"])
+        try saveAutoSyncSelection(app, features: ["heartRate", "workouts"])
+        try assertCompletedSyncStatus(app)
+        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
+
+        let ordinary = node(app, "overview-fixture-ordinary-heart-value")
+        let workout = node(app, "overview-workout-heart-rate-result")
+        UITestConditions.value(workout, equals: "건강 기록을 불러오지 못했어요.")
+        XCTAssertTrue(ordinary.waitForAppearance())
+        FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll",
+                                    requireHittable: false, keyboardMayBeVisible: false)
+        XCTAssertTrue(ordinary.isHittable && workout.isHittable)
+        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        capture(app, "overview-workout-heart-before-foreground")
+
+        XCUIDevice.shared.press(.home)
+        let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.state == .runningBackground || app.state == .runningBackgroundSuspended
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        app.activate()
+        XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
+        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM")
+        XCTAssertTrue(ordinary.isHittable && workout.isHittable)
+        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        capture(app, "overview-workout-heart-after-foreground")
+    }
+
+    @MainActor
+    private func launch(_ app: XCUIApplication, scenario: String, updated: Bool = false, arguments: [String] = []) {
         // This journey tests health import, not first-run appearance onboarding.
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", scenario,
             "-OROT_HEALTH_IMPORT_APPEARANCE", "synthetic",
-        ]
+        ] + arguments
         if updated {
             app.launchArguments.append("-OROT_HEALTH_FIXTURE_UPDATED")
         }

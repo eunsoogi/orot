@@ -12,7 +12,12 @@ public extension HealthKitModule {
         WorkoutPeriodDiagnostics.report(.bridgeReceived)
         #if DEBUG && targetEnvironment(simulator)
             if hasSyntheticFixture {
-                resolve(["status": "unavailable"])
+                fixtureLock.lock()
+                let response = syntheticFixtureFeatures.isSuperset(of: ["heartRate", "workouts"])
+                    ? WorkoutPeriodSimulatorFixture.response(request, didRefuse: &didRefuseSyntheticWorkoutPeriod)
+                    : ["status": "unavailable"]
+                fixtureLock.unlock()
+                resolve(response)
                 return
             }
         #endif
