@@ -93,7 +93,7 @@ test('full integration execution preserves profile observations and every regist
   // Visit preparation adds one native accessibility fixture; fade lifecycle adds six cases.
   // The ticketed voice continuation completion case is in the core schedule once.
   // Daily reminder reconciliation and Records history each add one distinct observation.
-  assert.equal(scheduled.length, 310);
+  assert.equal(scheduled.length, 311);
   assert.equal(
     scheduled.filter(
       (identifier) =>
@@ -103,7 +103,7 @@ test('full integration execution preserves profile observations and every regist
     1,
   );
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 303);
+  assert.equal(identifiers.size, 304);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);

@@ -20,6 +20,7 @@ export const recordingCohorts = {
     cases: [
       'RecordingLibraryUITests/testSavedMetadataAndTranscriptReviewRemainReadableAcrossLiveAppearanceChanges',
       'RecordingLibraryUITests/testLargeTextKeepsTranscriptSaveReachableWithKeyboardVisible',
+      'RecordingLibraryUITests/testLargeTextSavedRecordingCorrectionSurvivesReopening',
     ],
   },
   'recordings-playback': { ...recordingFixture, classes: ['RecordingPlaybackUITests'] },
