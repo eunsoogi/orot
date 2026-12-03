@@ -7,6 +7,10 @@ import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import * as lineageIndex from '../conversationToolLineage';
 
+const { hrtime } = require('node:process') as {
+  hrtime: { bigint: () => bigint };
+};
+
 // Synthetic full terminal-event writes must retain every dependency with constant SQL call count.
 // Timing is diagnostic only; assertions do not depend on host speed.
 test('profiles terminal tool writes with all retained record dependencies', async () => {
@@ -18,9 +22,9 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
     const report = jest.fn(
       (_feature: string, stage: string, outcome: string) => {
         if (stage === 'tool_event_write_body' && outcome === 'started')
-          acquiredAt = process.hrtime.bigint();
+          acquiredAt = hrtime.bigint();
         if (stage === 'tool_event_write_settlement' && outcome === 'completed')
-          acquiredMs = Number(process.hrtime.bigint() - acquiredAt) / 1e6;
+          acquiredMs = Number(hrtime.bigint() - acquiredAt) / 1e6;
       },
     );
     NativeModules.OrotProviderDiagnostics = { enabled: true, report };
