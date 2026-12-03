@@ -5,25 +5,20 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { AppState, DeviceEventEmitter } from 'react-native';
+import {
+  createManualHistoryRepository,
+  createRecordRepository,
+  runMigrations,
+} from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { t } from '../../i18n';
-import { ConversationScreen } from '../../ragConversation/ConversationScreen';
-import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
-import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { directPhotoComposerFixture } from '../../ragConversation/testSupport/directPhotoComposerFixture';
 import { notifyRecentSourceSaved } from '../../storage/recentSourceEvents';
 import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
-import { ConversationModelSelectorControl } from '../../aiFeatures/integration/ConversationModelSelectorControl';
-import { AppRouteContent } from '../AppRouteContent';
-import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
-import { createNavigationController } from '../../navigation/navigationController';
-import type { AppNavigationRoute } from '../appNavigationRoute';
+import { setupOverviewFirstUse } from './testSupport/overviewFirstUseFixture';
 
 jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
@@ -51,90 +46,9 @@ jest.mock('./OverviewMetrics', () => ({ OverviewMetrics: () => null }));
 const title = t('overview.firstUse.title');
 const example = t('overview.firstUse.visitExample');
 
-async function setup() {
-  const sqlite = createHealthEvidenceTestDatabase();
-  await runMigrations(sqlite.database);
-  const { store, close } = await directPhotoComposerFixture({ hold: true });
-  const protectedEvents = new Set<
-    (event: ConversationExecutionEvent) => void
-  >();
-  let allowed = true;
-  jest.mocked(useConversationSessions).mockReturnValue(store);
-  jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(true);
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(sqlite.database);
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => allowed,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe(listener) {
-      protectedEvents.add(listener);
-      return () => {
-        protectedEvents.delete(listener);
-      };
-    },
-  });
-  const nav = createNavigationController<AppNavigationRoute>('root');
-  const push = jest.fn();
-  const send = jest.fn(async (_question: string) => {
-    throw new Error('Synthetic explicit send');
-  });
-  const openModel = jest.fn();
-  const previousPhase = AppState.currentState;
-  AppState.currentState = 'active';
-  return {
-    sqlite,
-    push,
-    send,
-    openModel,
-    render: () =>
-      render(
-        <ConversationScreen
-          isEntryCurrent={() => true}
-          onBack={jest.fn()}
-          onOpenSource={jest.fn()}
-          onSend={send}
-          providerSelection={
-            <ConversationModelSelectorControl
-              embedded
-              shown={{ status: 'selection-required' }}
-              onPress={openModel}
-            />
-          }
-          overviewContent={
-            <AppRouteContent
-              {...recordsRouteTestProps()}
-              activeTab="overview"
-              actions={{
-                route: nav.getSnapshot().currentRoute,
-                push,
-                replace: jest.fn(),
-                onBack: jest.fn(),
-                onHome: jest.fn(),
-                registerLeaveState: () => () => {},
-              }}
-            />
-          }
-        />,
-      ),
-    revoke() {
-      allowed = false;
-      for (const listener of protectedEvents)
-        listener({ kind: 'protectedData', available: false });
-    },
-    dispose() {
-      close();
-      sqlite.close();
-      AppState.currentState = previousPhase;
-    },
-  };
-}
-
 test('confirmed empty Overview offers optional model settings, draft-only examples and the existing recording route', async () => {
-  const f = await setup();
-  const ui = await f.render();
+  const f = await setupOverviewFirstUse();
+  const ui = await render(f.dashboard());
   try {
     await screen.findByRole('header', { name: title });
     await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
@@ -165,7 +79,7 @@ test('confirmed empty Overview offers optional model settings, draft-only exampl
 });
 
 test('loading, failed and revoked reads never publish empty; a retry and committed insert recheck actual SQLite', async () => {
-  const f = await setup();
+  const f = await setupOverviewFirstUse();
   let fail!: (reason: Error) => void;
   jest.mocked(openLocalAgentMemoryDatabase).mockImplementationOnce(
     () =>
@@ -173,7 +87,7 @@ test('loading, failed and revoked reads never publish empty; a retry and committ
         fail = reject;
       }),
   );
-  const ui = await f.render();
+  const ui = await render(f.dashboard());
   try {
     expect(screen.getByText(t('overview.firstUse.loading'))).toBeVisible();
     expect(screen.queryByText(title)).toBeNull();
@@ -207,7 +121,7 @@ test('loading, failed and revoked reads never publish empty; a retry and committ
 });
 
 test('a read that finishes after access is revoked cannot show the empty guidance', async () => {
-  const f = await setup();
+  const f = await setupOverviewFirstUse();
   let release!: () => void;
   jest.mocked(openLocalAgentMemoryDatabase).mockImplementationOnce(
     () =>
@@ -215,7 +129,7 @@ test('a read that finishes after access is revoked cannot show the empty guidanc
         release = () => resolve(f.sqlite.database);
       }),
   );
-  const ui = await f.render();
+  const ui = await render(f.dashboard());
   try {
     await waitFor(() => expect(release).toBeDefined());
     await act(() => f.revoke());
@@ -223,6 +137,91 @@ test('a read that finishes after access is revoked cannot show the empty guidanc
     expect(screen.getByText(t('overview.firstUse.locked'))).toBeVisible();
     expect(screen.queryByText(title)).toBeNull();
     expect(f.send).not.toHaveBeenCalled();
+  } finally {
+    await ui.unmount();
+    f.dispose();
+  }
+});
+
+test('rechecks the captured database after the final native protection wait', async () => {
+  const f = await setupOverviewFirstUse();
+  const replacement = createHealthEvidenceTestDatabase();
+  await runMigrations(replacement.database);
+  await createManualHistoryRepository(replacement.database).create({
+    kind: 'note',
+    title: 'Synthetic health history',
+    details: 'Synthetic health note',
+    effectiveDate: { status: 'unknown' },
+  });
+  let release!: () => void;
+  f.nativeAccess.mockResolvedValueOnce(true).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        release = () => resolve(true);
+      }),
+  );
+  const ui = await render(f.dashboard());
+  try {
+    await waitFor(() => expect(release).toBeDefined());
+    jest
+      .mocked(openLocalAgentMemoryDatabase)
+      .mockResolvedValue(replacement.database);
+    jest
+      .mocked(isCurrentLocalAgentMemoryDatabase)
+      .mockImplementation(owner => owner === replacement.database);
+    await act(() => release());
+    expect(screen.getByText(t('overview.firstUse.failed'))).toBeVisible();
+    expect(screen.queryByText(title)).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: t('overview.firstUse.retry') }),
+    );
+    expect(screen.queryByText(t('overview.firstUse.loading'))).toBeNull();
+    expect(screen.queryByText(t('overview.firstUse.failed'))).toBeNull();
+    expect(screen.queryByText(title)).toBeNull();
+  } finally {
+    await ui.unmount();
+    replacement.close();
+    f.dispose();
+  }
+});
+
+test('conversation preferences alone leave the saved health record inventory empty', async () => {
+  const f = await setupOverviewFirstUse();
+  const history = createManualHistoryRepository(f.sqlite.database, {
+    createId: () => 'conversation-local-memory:synthetic-preference',
+  });
+  await history.create({
+    kind: 'note',
+    title: 'Prefer short answers',
+    details: 'Synthetic conversation preference',
+    effectiveDate: { status: 'unknown' },
+  });
+  expect(await history.listEvidence()).toEqual([]);
+  const ui = await render(f.dashboard());
+  try {
+    expect(await screen.findByText(title)).toBeVisible();
+  } finally {
+    await ui.unmount();
+    f.dispose();
+  }
+});
+
+test('rereads foreground phase when the retained dashboard missed the active event', async () => {
+  const f = await setupOverviewFirstUse();
+  const ui = await render(f.dashboard());
+  const setPhase = (phase: 'active' | 'background') => {
+    AppState.currentState = phase;
+    DeviceEventEmitter.emit('appStateDidChange', { app_state: phase });
+  };
+  try {
+    await screen.findByText(title);
+    await act(() => setPhase('background'));
+    f.setVisible(false);
+    await ui.rerender(f.dashboard());
+    await act(() => setPhase('active'));
+    f.setVisible(true);
+    await ui.rerender(f.dashboard());
+    expect(await screen.findByText(title)).toBeVisible();
   } finally {
     await ui.unmount();
     f.dispose();

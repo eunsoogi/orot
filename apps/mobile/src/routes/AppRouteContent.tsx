@@ -20,7 +20,8 @@ import { HealthRecordsRoute } from './HealthRecordsRoute';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import { useRootTabPresentation } from './RetainedRootTabPresentation';
 import type { AppRouteContentProps } from './AppProps';
-export type { AppNavigationRoute } from './appNavigationRoute';
+import type { AppNavigationRoute } from './appNavigationRoute';
+export type { AppNavigationRoute };
 export function AppRouteContent({
   documentImportService,
   loadSavedVisitQuestions,
@@ -207,7 +208,6 @@ export function AppRouteContent({
     case 'generated-reports':
     case 'generated-report-detail':
     case 'generated-report-source': {
-      // Keep the shared source callbacks and their precedence on all four routes.
       const props = { actions, onOpenMemory: openMemory, ...recordNav };
       return <RecordsMaterialDestination {...props} />;
     }

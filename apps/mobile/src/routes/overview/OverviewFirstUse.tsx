@@ -1,10 +1,4 @@
-import {
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useReducer,
-  useState,
-} from 'react';
+import { useContext, useLayoutEffect, useReducer, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { t } from '../../i18n';
@@ -44,8 +38,10 @@ export function OverviewFirstUse({
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
   const enabled = composer !== null && visible;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return;
+    // A retained dashboard can miss foreground events while another route covers it.
+    setPhase(AppState.currentState);
     const app = AppState.addEventListener('change', next => {
       setPhase(next);
       if (next === 'active') refresh();
@@ -91,9 +87,11 @@ export function OverviewFirstUse({
       try {
         if (!protection || !(await protection.confirm()) || signal.aborted)
           return;
-        const present = await readOverviewRecordPresence(signal);
-        if ((await protection.confirm()) && !signal.aborted)
-          setState(present ? 'populated' : 'empty');
+        const records = await readOverviewRecordPresence(signal);
+        if (!(await protection.confirm()) || signal.aborted) return;
+        if (!records.isCurrent())
+          throw new Error('Record presence owner changed.');
+        setState(records.present ? 'populated' : 'empty');
       } catch {
         if (!signal.aborted) setState('failed');
       }
