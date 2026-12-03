@@ -41,7 +41,10 @@ export function ConversationSessionsProvider({
   subscribeRootConversationVisibility?: SubscribeRootConversationVisibility;
 }) {
   // Standalone callers retain memory-only behavior; the app owner supplies durable options.
-  const [store] = useState(() => createConversationSessions(options));
+  const [{ store, retryConfirmedPhotoCleanup }] = useState(() => ({
+    store: createConversationSessions(options),
+    retryConfirmedPhotoCleanup: options?.retryConfirmedPhotoCleanup,
+  }));
   useLayoutEffect(
     () =>
       subscribeRootConversationVisibility?.(store.setRootConversationVisible),
@@ -50,6 +53,7 @@ export function ConversationSessionsProvider({
   useEffect(() => {
     const reconcile = () => {
       reconcileStoredConversationPhotos().catch(() => {});
+      retryConfirmedPhotoCleanup?.().catch(() => {});
     };
     reconcile();
     const clear = subscribeLocalDataClear(() => {
@@ -65,7 +69,7 @@ export function ConversationSessionsProvider({
       visibility();
       foreground.remove();
     };
-  }, [store]);
+  }, [store, retryConfirmedPhotoCleanup]);
   useEffect(
     () => subscribeLocalSourceDeletion(store.refreshAfterSourceDeletion),
     [store],

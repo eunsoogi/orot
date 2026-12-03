@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { beginSourceOpenTiming } from '../../providers/sourceOpenDiagnostic';
 import { waitForSourcePresentation } from '../../ragConversation/publicSourcePresentation';
 import type { ColdConversationSourceOwner } from './coldConversationSourceResolvers';
+import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 
 export type ScreenState =
@@ -54,6 +55,22 @@ export function useEvidenceSourceDetailRead({
     );
     timing.current = observation;
     setResult(undefined);
+    // A Conversation citation owns a separate screen. Drop an admitted
+    // document on revocation even after the source query has settled.
+    let protection: ReturnType<typeof watchSavedReportNativeProtection>;
+    if (sourceOwner?.archiveCitation) {
+      protection = watchSavedReportNativeProtection(controller.signal, () => {
+        if (!protection || !active()) return;
+        controller.abort();
+        setResult({
+          reference,
+          sourceOwner,
+          attempt,
+          reader,
+          state: { status: 'unavailable' },
+        });
+      });
+    }
     const readable = firstPresentationAdmitted.current
       ? undefined
       : waitForSourcePresentation(controller.signal, localHeaderFallbackMs);

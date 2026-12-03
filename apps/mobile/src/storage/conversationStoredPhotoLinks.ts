@@ -1,9 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import { ownedDirectPhotoSession } from './conversationDirectPhotoReplies';
-import {
-  conversationPhotoUndoRevision,
-  hasConversationPhotoUndo,
-} from './conversationPhotoUndoProtection';
+import { conversationPhotoUndoRevision } from './conversationPhotoUndoProtection';
 
 export const storedPhotoReplyID = /^photo-reply:[0-9a-f]{32}$/;
 const notDeleted = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = p.id)
@@ -31,8 +28,8 @@ export function createConversationStoredPhotoLinks(
     },
     async listStoredPhotoReplies() {
       await ensure();
-      // A hide or Undo may commit while SQLite is returning the inventory. Retry
-      // if protection changed so a stale hidden row cannot discard restored bytes.
+      // A durable hidden row still owns its file after process-local Undo is
+      // gone. This inventory cannot authorize reading a hidden attachment.
       for (;;) {
         const revision = conversationPhotoUndoRevision();
         const { rows } = await database.execute(
@@ -43,10 +40,10 @@ export function createConversationStoredPhotoLinks(
          AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id = s.id)`,
         );
         if (revision !== conversationPhotoUndoRevision()) continue;
-        return rows.flatMap(({ id, session_id, hidden, version }) =>
+        return rows.flatMap(({ id, hidden }) =>
           typeof id === 'string' &&
           storedPhotoReplyID.test(id) &&
-          (hidden === 0 || hasConversationPhotoUndo(session_id, version))
+          (hidden === 0 || hidden === 1)
             ? [id]
             : [],
         );

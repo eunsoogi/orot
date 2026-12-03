@@ -15,7 +15,7 @@ import { RecordsRoute } from './RecordsRoute';
 import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
 import { SettingsRoute } from './SettingsRoute';
 import { SettingsDetailsRoute } from './SettingsDetailsRoute';
-import { HealthRecordsRoute } from './HealthRecordsRoute';
+import { HealthRecordsDestination } from './HealthRecordsRoute';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import { useRootTabPresentation } from './RetainedRootTabPresentation';
 import type { AppRouteContentProps } from './AppProps';
@@ -42,10 +42,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     onProviderSelectionCommitted,
     openProviderSettings,
     openRecording,
-    loadHealthObservations,
-    loadHealthRecordMedications,
-    healthRecordDetailSelection,
-    onHealthRecordDetailSelectionChange,
+    ...healthRecords
   } = routeProps;
   const { actions, visible, guard } = useRootTabPresentation(routeActions);
   const active = useIsFocused() && visible;
@@ -75,14 +72,13 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenSavedRecordings={() => actions.push('saved-recordings')}
             onOpenRecording={guard(openRecording)}
             onOpenHealthLibrary={() => actions.push('health-records')}
+            onOpenHealthTimeline={() => actions.push('health-timeline')}
             onOpenManualHistory={() => actions.push('manual-history')}
           />
         );
       case 'conversation':
-        // AppConversationScene owns the root AI conversation and its app-lifetime sessions.
         return null;
       case 'settings':
-        // Share the persisted selection and account services used by provider settings.
         return (
           <SettingsRoute
             selectedProvider={selectedProvider}
@@ -172,23 +168,21 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
           transcriptService={transcriptEvidenceService}
         />
       );
+    case 'health-timeline':
     case 'health-records':
     case 'health-records-detail':
       return (
-        <HealthRecordsRoute
+        <HealthRecordsDestination
+          {...healthRecords}
           actions={actions}
-          loadObservations={loadHealthObservations}
-          loadMedicationData={loadHealthRecordMedications}
-          route={actions.route.name}
-          selection={healthRecordDetailSelection}
-          onSelectionChange={onHealthRecordDetailSelectionChange}
+          active={active}
+          calendarBridge={calendarBridge}
         />
       );
     case 'manual-history':
     case 'generated-reports':
     case 'generated-report-detail':
     case 'generated-report-source': {
-      // Keep the shared source callbacks and their precedence on all four routes.
       const props = { actions, onOpenMemory: openMemory, ...recordNav };
       return <RecordsMaterialDestination {...props} />;
     }

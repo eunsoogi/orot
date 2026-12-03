@@ -183,3 +183,37 @@ test('Records Steps uses the shared day line and keeps its floating total toolti
   });
   expect(load).toHaveBeenCalledWith('steps', window);
 });
+
+test.each([true, false])(
+  'shows Steps month coverage when incomplete=%s without daily points',
+  async incomplete => {
+    const load: HealthObservationMonthChartLoader = async () => ({
+      kind: 'quantity',
+      ...(incomplete ? { incomplete: true as const } : {}),
+      rows: [],
+    });
+    const view = await render(
+      <HealthRecordsMonthChartPanel
+        category="steps"
+        load={load}
+        window={{
+          fromInclusive: '2026-11-01T00:00:00.000Z',
+          toInclusive: '2026-11-30T12:00:00.000Z',
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      const plot = view.getByTestId('health-record-chart-values-steps');
+      expect(JSON.parse(plot.props.children).data).toMatchObject({
+        coverage: { status: incomplete ? 'partial' : 'empty' },
+        series: [],
+      });
+    });
+    if (incomplete) {
+      expect(view.getByText('일부 기록만 표시하고 있어요.')).toBeVisible();
+    } else {
+      expect(view.queryByText('일부 기록만 표시하고 있어요.')).toBeNull();
+    }
+  },
+);

@@ -14,6 +14,7 @@ import { appColors } from '../layout/appColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { OverviewNextVisitCard } from './OverviewNextVisitCard';
 import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
+import { OverviewFirstUse } from './overview/OverviewFirstUse';
 import { OverviewMetrics } from './overview/OverviewMetrics';
 import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 
@@ -29,6 +30,7 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly onPrepareVisit: () => void;
   readonly onOpenSchedule: () => void;
+  readonly onAddFirstRecord?: () => void;
   readonly onEditMetricSelection: () => void;
 }
 
@@ -56,6 +58,7 @@ function OverviewRouteBody({
   quickActions,
   onOpenSchedule,
   onEditMetricSelection,
+  onAddFirstRecord,
   discoverManualVisits,
   visitQuestionsTemplate,
   dailyReportTemplate,
@@ -77,6 +80,9 @@ function OverviewRouteBody({
       <PageHeading testID="overview-title">{t('overview.title')}</PageHeading>
       {/* The shell consumes system/navigation geometry once and owns the only vertical scroll. */}
       <View style={styles.sections} testID="overview-overview-sections">
+        {onAddFirstRecord && (
+          <OverviewFirstUse onAddRecord={onAddFirstRecord} />
+        )}
         {quickActions}
         <OverviewNextVisitCard
           appointment={appointment}

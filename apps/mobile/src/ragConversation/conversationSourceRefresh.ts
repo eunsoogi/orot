@@ -124,11 +124,6 @@ export function refreshConversationSources(input: {
     if (reload && durableId && options.restoreSession)
       restoration.start(session.id, durableId).catch(() => {});
   }
-  // Undo snapshots may hold deleted source text even when their session is hidden.
-  if (snapshot.deleted) {
-    const handle = snapshot.deleted.handle;
-    input.apply({ deleted: null });
-    if (handle !== undefined)
-      options.retention?.finalize(handle).catch(() => {});
-  }
+  // Withdraw the stale Undo view, not the independent conversation record.
+  if (snapshot.deleted) input.apply({ deleted: null });
 }

@@ -56,10 +56,9 @@ export function AppOverviewRoute({
       }
       onPrepareVisit={openOverviewPreparation}
       onOpenSchedule={() => actions.push('schedule')}
+      onAddFirstRecord={() => pushFromOverview('recording')}
       onEditMetricSelection={() =>
-        active &&
-        actions.ownership?.isCurrent() !== false &&
-        actions.push('overview-metric-selection')
+        pushFromOverview('overview-metric-selection')
       }
       loadSavedVisitQuestions={loadSavedVisitQuestions}
       discoverManualVisits={discoverManualVisits}

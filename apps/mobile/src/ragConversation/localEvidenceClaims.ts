@@ -10,6 +10,17 @@ export type LocalClaimIdentity = Pick<
   | 'evidenceRevision'
 >;
 
+export interface LocalClaimPassage {
+  readonly text: string;
+  readonly identity: LocalClaimIdentity;
+}
+
+/** Optional app-validated projections for answers composed from record evidence. */
+export interface LocalClaimAnswer {
+  readonly localReferences?: readonly LocalClaimIdentity[];
+  readonly localClaimPassages?: readonly LocalClaimPassage[];
+}
+
 /** Every rendered record must have an exact validated citation, and vice versa. */
 export function localClaimsMatch(
   rendered: readonly LocalClaimIdentity[],
@@ -18,16 +29,8 @@ export function localClaimsMatch(
   const records = citations.filter(
     item => item.sourceKind === 'personal_record',
   );
-  const key = (item: LocalClaimIdentity) =>
-    JSON.stringify([
-      item.sourceKind,
-      item.sourceId,
-      item.sourceRevision,
-      item.evidenceId,
-      item.evidenceRevision,
-    ]);
-  const left = rendered.map(key);
-  const right = records.map(key);
+  const left = rendered.map(localClaimKey);
+  const right = records.map(localClaimKey);
   return (
     left.length === new Set(left).size &&
     right.length === new Set(right).size &&
@@ -36,14 +39,30 @@ export function localClaimsMatch(
   );
 }
 
+export function localClaimKey(item: LocalClaimIdentity): string {
+  return JSON.stringify([
+    item.sourceKind,
+    item.sourceId,
+    item.sourceRevision,
+    item.evidenceId,
+    item.evidenceRevision,
+  ]);
+}
+
 /** Render complete source text only, so model prose cannot alter a personal record. */
 export function renderLocalClaims(
   value: unknown,
   items: readonly EvidenceItem[],
-): { answer: string; references: LocalClaimIdentity[] } | undefined {
+):
+  | {
+      answer: string;
+      references: LocalClaimIdentity[];
+      passages: LocalClaimPassage[];
+    }
+  | undefined {
   if (!Array.isArray(value) || value.length === 0 || value.length > 5)
     return undefined;
-  const lines: string[] = [];
+  const passages: LocalClaimPassage[] = [];
   const references: LocalClaimIdentity[] = [];
   for (const candidate of value) {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate))
@@ -65,16 +84,22 @@ export function renderLocalClaims(
     )
       return undefined;
     const item = matches[0]!;
-    references.push({
+    const identity = {
       sourceKind: item.sourceKind,
       sourceId: item.sourceId,
       sourceRevision: item.sourceRevision,
       evidenceId: item.evidenceId,
       evidenceRevision: item.evidenceRevision,
+    };
+    references.push(identity);
+    passages.push({
+      identity,
+      text: t('ragConversation.literature.recordSourceText', { span: c.span }),
     });
-    lines.push(
-      t('ragConversation.literature.recordSourceText', { span: c.span }),
-    );
   }
-  return { answer: lines.join('\n\n'), references };
+  return {
+    answer: passages.map(passage => passage.text).join('\n\n'),
+    references,
+    passages,
+  };
 }

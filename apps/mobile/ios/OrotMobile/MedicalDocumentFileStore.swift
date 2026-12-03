@@ -3,7 +3,7 @@ import Foundation
 /// Keeps imported originals under UUID-only names with device-lock protection and no backup copy.
 struct MedicalDocumentFileStore {
     static let supportedExtensions: Set<String> = ["pdf", "txt", "jpg", "heic", "png"]
-    private static let pendingPrefix = ".pending-delete-"
+    static let pendingPrefix = ".pending-delete-"
     static let recoveryPrefix = ".recovery-"
     let fileManager: FileManager
     private let rootOverride: URL?
