@@ -13,7 +13,7 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         try checkOptIn(expectedSeed: "ready-with-native-workout")
         let mean = try XCTUnwrap(
             ProcessInfo.processInfo.environment["OROT_TEST_OVERVIEW_WORKOUT_MEAN_BPM"].flatMap(Int.init),
-            "Supply the expected displayed mean from the associated native fixture"
+            "Supply the expected displayed mean from the associated native fixture",
         )
         XCTAssertGreaterThan(mean, 0)
         try assertTwoColdLaunches(workoutReading: "\(mean) BPM")
@@ -91,7 +91,7 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
     private func observe(
         _ element: XCUIElement, text: String? = nil, name: String,
         app: XCUIApplication, scroll: XCUIElement, startedAt: TimeInterval,
-        observations: inout [String]
+        observations: inout [String],
     ) throws {
         _ = try XCTUnwrap(FormUITestConditions.reveal(element, in: app, scroll: scroll,
                                                       requireHittable: false, keyboardMayBeVisible: false),
