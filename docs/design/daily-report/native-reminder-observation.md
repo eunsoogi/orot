@@ -75,6 +75,36 @@ delivery at the chosen minute; expiry of the intended observation is not a
 pass. After preserving evidence, the owner cleans up only its allocated
 Simulator and confirms its UDID is absent according to `TEST.md`.
 
+## Sender and Visit Questions observations with synthetic History
+
+Use the same explicit selector and one disposable installation. Run cold and
+warm separately for each of the two fixture flags, with a new result bundle
+for each combination.
+
+- `TEST_RUNNER_OROT_DAILY_REMINDER_HISTORY_READY=YES` uses the normal protected
+  History read. It requires a successful read, zero injected failures, no
+  Retry action after entry, and exactly one Daily Report sender call.
+- `TEST_RUNNER_OROT_DAILY_REMINDER_HISTORY_RETRY=YES` injects an owned first-page
+  failure. It requires a real, hittable Retry button, visible progress after
+  touching it, and zero sends while the proof is held. The test releases the
+  held proof through a fixture control, then requires a successful protected
+  read and exactly one Daily Report sender call.
+
+Both modes check that the sender receives today's reminder request for the
+original durable Conversation and that the canonical root remains selected.
+The synthetic sender returns before any model or report generator runs. Save the
+pre-delivery observation and the sender observation, which names the current Visit
+Questions read phase. A saved Visit Questions read qualifies only when it starts at
+or after the banner tap and its own settlement is observed for the same synthetic
+appointment. The sender receipt identifies whether a second matching read had
+already started after the tap. A pre-tap result or a carried pending read that settles after the tap
+cannot satisfy that check. Compare the Retry release, successful History read, and
+sender sequence from the same protected Conversation. These observations do not
+reproduce the device's repeated card rendering.
+Cold mode carries the chosen fixture across one OS-owned launch without
+XCTest arguments. The host SQLite tests retain duplicate and owner-retirement
+coverage. Device behavior remains a separate observation.
+
 ## Model and transfer observation remains separate
 
 Neither prepared XCTest exposes a complete counter for model calls or

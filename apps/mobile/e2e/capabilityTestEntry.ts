@@ -102,6 +102,15 @@ export function registerCapabilityTestEntry(
     case 'summary-visual':
       require('./summaryVisualProbeEntry');
       break;
+    case 'notification-permission-preparation':
+      require('./notificationPermissionPreparationEntry');
+      break;
+    case 'daily-reminder-history-ready':
+    case 'daily-reminder-history-retry':
+      require('./dailyReminderHistoryRetryEntry').registerDailyReminderHistoryFixture(
+        route === 'daily-reminder-history-retry',
+      );
+      break;
     case 'daily-report-visual':
       if (settings.OROT_DAILY_RECOVERY === 'synthetic')
         require('./dailyRecoveryNativeProbeEntry');

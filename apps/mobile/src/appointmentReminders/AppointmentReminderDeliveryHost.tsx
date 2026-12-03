@@ -9,6 +9,7 @@ import type { NavigationController } from '../navigation/navigationController';
 import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import { useAppointmentReminderRuntime } from './AppointmentReminderContext';
 import { registerDailyReminderConsumer } from './dailyReminderDelivery';
+import { observeDailyReminderHistory } from './dailyReminderHistoryRecovery';
 import { createReminderNavigationDecisions } from './reminderNavigationDecisions';
 import { dailyReminderIntentStore } from './dailyReminderIntentStore';
 import { pruneClosedReminderRoutes } from './dailyReminderRouteCleanup';
@@ -155,6 +156,7 @@ export function AppointmentReminderDeliveryHost(
       onInitialResult: result => pass.record('daily', result),
     });
     const drainDaily = () => execute(dailyDrain).catch(() => undefined);
+    const stopHistory = observeDailyReminderHistory(sessions, drainDaily);
     const drain = () => {
       const previous = appointmentQueue;
       appointmentQueue = execute(async () => {
@@ -221,6 +223,7 @@ export function AppointmentReminderDeliveryHost(
       if (runtime.dailyReportSelection.selectReminder === destination.select)
         runtime.dailyReportSelection.selectReminder = null;
       unregisterDaily();
+      stopHistory();
       unsubscribe();
       subscription.remove();
       navigation();

@@ -1,3 +1,5 @@
+import { notificationTriggerClassDiagnosticTests } from './ios-test-trigger-class-diagnostic.mjs';
+
 export const systemDisplayModeTest =
   'OrotUITests/RootNavigationUITests/testDisplayModeSystemFollowsDeviceAcrossColdRelaunch';
 
@@ -53,6 +55,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotIntegrationTests/AutomaticRecapPersistenceIntegrationTests/testSyntheticTranscriptionAutomaticallySavesOfficialRecap',
   'OrotIntegrationTests/AutomaticRecapPersistenceIntegrationTests/testOfficialRecapReadbackMatchesAfterNewProcess',
   'OrotIntegrationTests/DailyReminderSystemCenterTests/testDailyPreferenceRegistersPrivacySafeRequestWithSystemCenter',
+  'OrotIntegrationTests/DailyReminderSystemCenterTests/testDailyCalendarTriggerRegistrationComparedWithOneShot',
+  ...notificationTriggerClassDiagnosticTests,
   'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testSavedAudioReopensAfterBackgroundAndRelaunch',
   'OrotUITests/ChartFoundationUITests/testDenseChartPagesKeepOutlierReachable',
@@ -82,4 +86,6 @@ export const duoAcceptanceDiagnosticTests = [
   // Explicitly observe long-content bounds beside the native rail; keep default suites unchanged.
   'OrotUITests/RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testCancelAndSaveReopenExactRecordingAfterWindowReflow',
+  // Compare scheduled registration on the Duo destination without running the banner journey.
+  ...notificationTriggerClassDiagnosticTests,
 ];

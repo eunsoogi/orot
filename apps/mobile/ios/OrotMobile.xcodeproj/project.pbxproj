@@ -108,6 +108,7 @@
 		075691B923F74861CF38AF97 /* RecordingPlaybackUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56193BCDFC252774044F643A /* RecordingPlaybackUITests.swift */; };
 		33A558BEDCD0FEDDD2F84E4E /* RecordingBackgroundRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D0958D88C7DACC50305B2F /* RecordingBackgroundRecoveryUITests.swift */; };
 		9A7C8AAE9E62B5477FF3CD29 /* DailyReminderDeliveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5A0E10C3AC43AF78DF8AF5 /* DailyReminderDeliveryUITests.swift */; };
+		301D8FCCAE8422C202C18C67 /* DailyReminderHistoryRetryObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA02CC71DC6BF2EFF3A34010 /* DailyReminderHistoryRetryObservation.swift */; };
 		0C2288C598E4BFD070081E6E /* PagedHealthRecordsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4072596F23B5863BD750A84B /* PagedHealthRecordsUITests.swift */; };
 		0C80B921A6F3F58F76C31292 /* libPods-OrotMobile.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-OrotMobile.a */; };
 		12D0939BEAED8755996F1E07 /* ProviderSelectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F162445FF500226AAD110A3 /* ProviderSelectionUITests.swift */; };
@@ -673,6 +674,7 @@
 		56193BCDFC252774044F643A /* RecordingPlaybackUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingPlaybackUITests.swift; sourceTree = "<group>"; };
 		C7D0958D88C7DACC50305B2F /* RecordingBackgroundRecoveryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingBackgroundRecoveryUITests.swift; sourceTree = "<group>"; };
 		BE5A0E10C3AC43AF78DF8AF5 /* DailyReminderDeliveryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReminderDeliveryUITests.swift; sourceTree = "<group>"; };
+		BA02CC71DC6BF2EFF3A34010 /* DailyReminderHistoryRetryObservation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReminderHistoryRetryObservation.swift; sourceTree = "<group>"; };
 		5685BC3FF0207DC9692FAE7A /* TestOperationBrokerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TestOperationBrokerTests.swift; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-OrotMobile.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OrotMobile.release.xcconfig"; path = "Target Support Files/Pods-OrotMobile/Pods-OrotMobile.release.xcconfig"; sourceTree = "<group>"; };
 		57B3B1D586B849E5B681F225 /* ConversationHistoryUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationHistoryUITestConditions.swift; sourceTree = "<group>"; };
@@ -1647,6 +1649,7 @@
 				56193BCDFC252774044F643A /* RecordingPlaybackUITests.swift */,
 				C7D0958D88C7DACC50305B2F /* RecordingBackgroundRecoveryUITests.swift */,
 				BE5A0E10C3AC43AF78DF8AF5 /* DailyReminderDeliveryUITests.swift */,
+				BA02CC71DC6BF2EFF3A34010 /* DailyReminderHistoryRetryObservation.swift */,
 				B9FACEC716BCC3F92395DE35 /* SafeAreaNavigationUITests.swift */,
 				46208A52F4674EE1936A196A /* SummaryAndLiteratureUITests.swift */,
 				E137A8BCA000000000000003 /* LiteratureActionGeometry.swift */,
@@ -2337,6 +2340,7 @@
 				075691B923F74861CF38AF97 /* RecordingPlaybackUITests.swift in Sources */,
 				33A558BEDCD0FEDDD2F84E4E /* RecordingBackgroundRecoveryUITests.swift in Sources */,
 				9A7C8AAE9E62B5477FF3CD29 /* DailyReminderDeliveryUITests.swift in Sources */,
+				301D8FCCAE8422C202C18C67 /* DailyReminderHistoryRetryObservation.swift in Sources */,
 				332AA54B93E428EC915A3358 /* SafeAreaNavigationUITests.swift in Sources */,
 				F26700000000000000000002 /* WindowGeometryUITests.swift in Sources */,
 				B86E17D32A304AA18B994826 /* NavigationWindowGeometryUITestConditions.swift in Sources */,

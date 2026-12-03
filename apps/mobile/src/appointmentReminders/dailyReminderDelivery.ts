@@ -24,13 +24,11 @@ export interface DailyReminderEntry {
  * restarts: navigation and acknowledgement are not atomic. An observed timezone
  * is evidence for display, not proof of the timezone when delivery occurred.
  */
+export type DailyReminderDeliveryResult =
+  'opened' | 'busy' | 'deferred' | 'unavailable';
 export type DailyReminderConsumer = (
   entry: DailyReminderEntry,
-) =>
-  | 'opened'
-  | 'busy'
-  | 'unavailable'
-  | Promise<'opened' | 'busy' | 'unavailable'>;
+) => DailyReminderDeliveryResult | Promise<DailyReminderDeliveryResult>;
 let consumer: DailyReminderConsumer | undefined;
 
 /** Register only while the destination can synchronously accept an entry. */
@@ -102,12 +100,12 @@ export function createDailyReminderDelivery(port: {
     const next = queue.then(async () => {
       while (true) {
         const raw = await port.consume();
-        if (raw === null) return;
+        if (raw === null) return true;
         const timestamp = (raw as { deliveryTimestamp?: unknown })
           ?.deliveryTimestamp;
         if (typeof timestamp !== 'string') {
           port.unavailable();
-          return;
+          return true;
         }
         const parsed = parseDailyReminderEntry(raw);
         if (!parsed) {
@@ -123,30 +121,31 @@ export function createDailyReminderDelivery(port: {
               continue;
             }
           } catch {
-            port.onBusy();
-            return;
+            // Protected storage failures wait for a lifecycle wake.
+            return false;
           }
           const destination = consumer;
           if (!destination) {
             port.unavailable();
           } else {
             const decision = await port.confirm();
-            if (decision === 'busy') return;
+            if (decision === 'busy') return false;
             if (decision === 'approved') {
               // A leave prompt can outlive the registered destination.
-              let result: 'opened' | 'busy' | 'unavailable';
+              let result: DailyReminderDeliveryResult;
               try {
                 result =
                   consumer === destination
                     ? await destination(parsed)
                     : 'unavailable';
               } catch {
-                result = 'busy';
+                result = 'deferred';
               }
               if (result === 'busy') {
                 port.onBusy();
-                return;
+                return false;
               }
+              if (result === 'deferred') return false;
               if (result === 'unavailable') port.unavailable();
               else {
                 lastOpened = parsed.entryKey;
@@ -158,7 +157,10 @@ export function createDailyReminderDelivery(port: {
         await port.acknowledge(timestamp);
       }
     });
-    queue = next.catch(() => undefined);
+    queue = next.then(
+      () => undefined,
+      () => undefined,
+    );
     return next;
   };
 }
