@@ -25,7 +25,6 @@ export default function MedicalAppointmentClassificationScreen({
   onOpenCalendarSettings,
   onOpenProviderSelection,
 }: MedicalAppointmentClassificationScreenProps) {
-  // Every remote request retains its own disclosure and authorization boundary.
   const { consent, disclosureSheet } = useInferenceConsent();
   const [candidates, setCandidates] = useState<CandidateReview[]>([]);
   const [accessAvailable, setAccessAvailable] = useState(false);
@@ -62,7 +61,9 @@ export default function MedicalAppointmentClassificationScreen({
       setSavedIds(new Set());
     }
     retire();
-    const unsubscribe = subscribeClassificationRevocation(bridge, retire);
+    const unsubscribe = subscribeClassificationRevocation(bridge, retire, () =>
+      activeRun.current?.abort(),
+    );
     return () => {
       unsubscribe();
       activeRun.current?.abort();
@@ -86,7 +87,6 @@ export default function MedicalAppointmentClassificationScreen({
       : '';
 
   async function importAppointments() {
-    // Synchronous ownership prevents double taps before React renders busy state.
     if (activeRun.current) return;
     if (!providerReady || !selectedProvider || !recipient) {
       setMessage(selectedProvider ? copy.providerUnavailable : copy.noProvider);
