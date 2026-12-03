@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch } from 'react-native';
+import { StyleSheet, Switch } from 'react-native';
 import { t } from '../i18n';
 import {
   SettingsMemoryControl,
   settingsMemorySwitchStyle,
 } from './SettingsMemoryControl';
+import { SettingsMemoryAction } from './SettingsMemoryAction';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
@@ -210,7 +211,7 @@ export function SettingsAutomaticMemorySection({
         <Text style={styles.body}>{t(`${settingsKey}.recovery`)}</Text>
       ) : null}
       {isError(displayStatus) && routeOwner.current?.connection ? (
-        <MemoryAction
+        <SettingsMemoryAction
           settingsKey={settingsKey}
           testId={testId}
           action="disable"
@@ -218,7 +219,7 @@ export function SettingsAutomaticMemorySection({
         />
       ) : null}
       {isError(displayStatus) && ownership ? (
-        <MemoryAction
+        <SettingsMemoryAction
           settingsKey={settingsKey}
           testId={testId}
           action="retry"
@@ -229,31 +230,6 @@ export function SettingsAutomaticMemorySection({
   );
 }
 
-function MemoryAction({
-  action,
-  settingsKey,
-  testId,
-  onPress,
-}: {
-  readonly action: 'disable' | 'retry';
-  readonly settingsKey: MemorySettingsKeys;
-  readonly testId: string;
-  readonly onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={styles.action}
-      testID={`${testId}-${action}`}
-    >
-      <Text style={styles.actionText}>{t(`${settingsKey}.${action}`)}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   body: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
-  action: { justifyContent: 'center', minHeight: 44 },
-  actionText: { color: appColors.primary, fontSize: 15, fontWeight: '600' },
 });

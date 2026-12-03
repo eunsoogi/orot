@@ -1,14 +1,9 @@
 import { readVisitProtectionGeneration } from '../encounterReview/localEncounterProtection';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import type { Appointment } from '@orot/storage';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
-import type { SavedVisitQuestionsLoadState } from '../aiFeatures/integration/savedVisitQuestions';
-import {
-  AppointmentPreparationSnapshotSurface,
-  hasAppointmentPreparationSnapshotSurface,
-} from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import { hasAppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { useAppointmentReminderRuntime } from '../appointmentReminders/AppointmentReminderContext';
 import {
   subscribeLocalDataClear,
@@ -17,13 +12,11 @@ import {
 import { subscribeAppointmentChanges } from '../appointments/appointmentChangeEvents';
 import { subscribeReviewedQuestionCommit } from '../agent/visitQuestions/reviewedQuestionCommits';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import { AppText } from '../layout/AppText';
-import { AppButton } from '../layout/AppButton';
-import { t } from '../i18n';
-import { VisitDayQuestionsContent } from './VisitDayQuestionsContent';
-import { appColors } from '../layout/appColors';
+import {
+  VisitDayQuestionsPresentation,
+  type VisitDayQuestionsSnapshot,
+} from './VisitDayQuestionsPresentation';
 /** Read only the route-bound appointment; never send saved questions to a model. */
 export function VisitDayQuestionsRoute({
   routeKey,
@@ -40,10 +33,7 @@ export function VisitDayQuestionsRoute({
   const [foreground, setForeground] = useState(
     AppState.currentState === 'active',
   );
-  const [state, setState] = useState<{
-    appointment: Appointment;
-    saved: SavedVisitQuestionsLoadState;
-  } | null>(null);
+  const [state, setState] = useState<VisitDayQuestionsSnapshot | null>(null);
   const latestCoverage = useRef(0);
   const [actionAdmitted, setActionAdmitted] = useState(false);
   const [coverageGeneration, setCoverageGeneration] = useState<number>();
@@ -220,79 +210,19 @@ export function VisitDayQuestionsRoute({
       subscription.remove();
     };
   }, [protectedBridge, invalidate]);
-  const blocked = !foreground || !focused || locked;
-  const owned = settledOwner.current === owner;
-  // UIKit protects an admitted body during a real lock. Until a foreground
-  // witness returns, keep its layout and accessibility but withhold new actions.
-  const admitted = owned && !locked && state;
-  const visible =
-    admitted && (!blocked || hasAppointmentPreparationSnapshotSurface)
-      ? admitted
-      : null;
   return (
-    <NavigationRouteScrollView>
-      <AppointmentPreparationSnapshotSurface
-        testID="visit-day-questions"
-        style={styles.container}
-        onLocalized={onLocalized}
-        presentationGeneration={paintGeneration}
-        pointerEvents={blocked ? 'none' : 'auto'}
-        accessibilityElementsHidden={!focused}
-        importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
-      >
-        <View style={styles.header}>
-          <AppText accessibilityRole="header" style={styles.title}>
-            {t('visitDayQuestions.title')}
-          </AppText>
-          <AppText style={styles.subtitle}>
-            {t('visitDayQuestions.readOnly')}
-          </AppText>
-        </View>
-        {blocked && !visible ? null : (failed && owned) ||
-          visible?.saved.status === 'error' ? (
-          <>
-            <AppText accessibilityRole="alert">
-              {visible?.saved.status === 'error'
-                ? visible.saved.message
-                : t('appointments.preparation.changed')}
-            </AppText>
-            <AppButton
-              title={t('appointments.preparation.retry')}
-              onPress={invalidate}
-              testID="visit-day-questions-retry"
-            />
-          </>
-        ) : visible?.saved.status === 'ready' ? (
-          <>
-            <VisitDayQuestionsContent
-              appointment={visible.appointment}
-              saved={visible.saved}
-            />
-            {onOpenPreparation ? (
-              <AppButton
-                title={t('appointments.preparation.preparationTitle')}
-                disabled={blocked || !actionAdmitted}
-                onPress={() => {
-                  if (
-                    !blocked &&
-                    actionAdmitted &&
-                    AppState.currentState === 'active'
-                  )
-                    onOpenPreparation();
-                }}
-              />
-            ) : null}
-          </>
-        ) : (
-          <AppText>{t('appointments.preparation.loading')}</AppText>
-        )}
-      </AppointmentPreparationSnapshotSurface>
-    </NavigationRouteScrollView>
+    <VisitDayQuestionsPresentation
+      blocked={!foreground || !focused || locked}
+      owned={settledOwner.current === owner}
+      locked={locked}
+      focused={focused}
+      state={state}
+      failed={failed}
+      actionAdmitted={actionAdmitted}
+      onLocalized={onLocalized}
+      paintGeneration={paintGeneration}
+      onRetry={invalidate}
+      onOpenPreparation={onOpenPreparation}
+    />
   );
 }
-const styles = StyleSheet.create({
-  container: { padding: 24, gap: 16 },
-  header: { gap: 8 },
-  title: { fontSize: 26, fontWeight: '700', lineHeight: 34 },
-  subtitle: { color: appColors.secondary, fontSize: 15, lineHeight: 22 },
-});

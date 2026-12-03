@@ -76,7 +76,7 @@ export function ConversationTranscriptMessages({
       ?.get(before)
       ?.[side].map(card => (
         <ConversationVoiceEndMarker
-          key={card.id}
+          key={JSON.stringify([card.id, card.revision])}
           task={card.task}
           readObserved={card.observedQuote}
         />
