@@ -6,7 +6,7 @@ import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import { useAppointmentReminderRuntime } from './AppointmentReminderContext';
 import { createAppointmentReminderDelivery } from './reminderCoordinator';
 import { createReminderVisitOpener } from './reminderVisitOpener';
-import { createTrackedDailyReminderDelivery } from './trackedDailyReminderDelivery';
+import { createDailyReminderDelivery } from './dailyReminderDelivery';
 import { createDailyReminderDestination } from './dailyReminderDestination';
 import { createReminderNavigationDecisions } from './reminderNavigationDecisions';
 import { dailyReminderIntentStore } from './dailyReminderIntentStore';
@@ -73,7 +73,7 @@ export function createReminderHostDeliveries(input: {
       capturePromptRoot,
     }),
   });
-  const deliverDaily = createTrackedDailyReminderDelivery({
+  const deliverDaily = createDailyReminderDelivery({
     consume: consumeDailyReminderTarget,
     acknowledge: acknowledgeDailyReminderTarget,
     alreadyHandled: destination.alreadyHandled,

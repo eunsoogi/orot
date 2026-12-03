@@ -57,6 +57,7 @@ struct DailyReminderPreference {
 protocol DailyReminderCenter {
     func authorizationStatus() async -> String
     func requestAuthorization() async throws -> String
+    func pendingRequest(_ identifier: String) async -> UNNotificationRequest?
     func add(_ request: UNNotificationRequest) async throws
     func cancel(_ identifier: String)
 }
@@ -71,6 +72,10 @@ private struct SystemDailyReminderCenter: DailyReminderCenter {
         try await AppointmentReminderNotifications.shared.requestAuthorization()
     }
 
+    func pendingRequest(_ identifier: String) async -> UNNotificationRequest? {
+        await center.pendingNotificationRequests().first { $0.identifier == identifier }
+    }
+
     func add(_ request: UNNotificationRequest) async throws {
         #if OROT_TESTS
             try await DailyReminderDiagnostic.aroundAdd { try await center.add(request) }
@@ -83,6 +88,25 @@ private struct SystemDailyReminderCenter: DailyReminderCenter {
         recordDailyReminderDiagnostic(.cancel)
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
+    }
+}
+
+private extension UNNotificationRequest {
+    /// An older title, payload or wall-clock trigger still needs replacement.
+    func matchesDailyReminder(_ expected: UNNotificationRequest) -> Bool {
+        guard identifier == expected.identifier,
+              let current = trigger as? UNCalendarNotificationTrigger,
+              let desired = expected.trigger as? UNCalendarNotificationTrigger,
+              current.repeats == desired.repeats,
+              current.dateComponents == desired.dateComponents
+        else { return false }
+        return content.title == expected.content.title &&
+            content.subtitle == expected.content.subtitle &&
+            content.body == expected.content.body &&
+            content.sound == expected.content.sound &&
+            content.badge == expected.content.badge &&
+            content.attachments.isEmpty &&
+            (content.userInfo as NSDictionary).isEqual(expected.content.userInfo as NSDictionary)
     }
 }
 
@@ -146,7 +170,11 @@ actor DailyReminderNotifications {
                 return ["status": authorization == "denied" ? "denied" : "error",
                         "authorization": authorization, "requestIdentifiers": []]
             }
-            try await center.add(preference.request())
+            let request = preference.request()
+            // Avoid replacing an already valid request on foreground reconciliation.
+            if await center.pendingRequest(request.identifier)?.matchesDailyReminder(request) != true {
+                try await center.add(request)
+            }
             return ["status": "scheduled", "authorization": authorization,
                     "requestIdentifiers": [Self.requestIdentifier]]
         } catch {

@@ -40,7 +40,8 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         try ReminderJourneyObservation.verifyDailyWheelOptions()
         let app = XCUIApplication()
         try ReminderJourneyObservation.configureDailyDiagnostic(app)
-        app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+        let fixture = try DailyReminderHistoryRetryObservation.mode(environment)
+        app.launchArguments = DailyReminderHistoryRetryObservation.launchArguments(fixture: fixture, cold: mode == "cold")
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         try ReminderJourneyObservation.prepareAppearance(app)
@@ -62,11 +63,13 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         FormUITestConditions.reveal(notifications, in: app, scrollID: "navigation-route-scroll")
         notifications.tap()
         NavigationUITestConditions.route(app, markers: ["settings-notifications-title"])
-        let status = UITestConditions.element(app, "settings-daily-reminder-status")
-        UITestConditions.scrollTo(status, in: app.scrollViews.firstMatch)
-        XCTAssertTrue(UITestConditions.exists(status), app.debugDescription)
-        try scheduleReminder(app, status: status)
+        let scroll = UITestConditions.element(app, "settings-notifications-scroll").scrollViews.firstMatch
+        XCTAssertTrue(UITestConditions.exists(scroll), app.debugDescription)
+        try scheduleReminder(app, in: scroll)
         attach(app, name: "daily-reminder-scheduled")
+        let beforeDelivery = try fixture.map { fixture in
+            try DailyReminderHistoryRetryObservation.assertBeforeDelivery(app, fixture: fixture, testCase: self)
+        }
 
         if mode == "cold" {
             app.terminate()
@@ -101,18 +104,19 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         guard titleReadiness == .completed else { return }
         XCTAssertTrue(banner.appIcon.exists && banner.appIcon.label == "오롯", springboard.debugDescription)
         attach(springboard, name: "daily-reminder-system-banner")
-        notification.tap()
-        let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
-        // Reminder taps open the report task inside the AI conversation; its date is visible before explicit generation.
+        let tappedAt = DailyReminderHistoryRetryObservation.tapBanner(notification, app: app)
+        if let fixture, let beforeDelivery {
+            try DailyReminderHistoryRetryObservation.assertDispatch(app, fixture: fixture, before: beforeDelivery, tappedAt: tappedAt, cold: mode == "cold", testCase: self)
+            try assertOverviewRoot(app)
+            return
+        }
         let reportDate = UITestConditions.element(app, "daily-report-date")
         XCTAssertTrue(UITestConditions.exists(reportDate), app.debugDescription)
         let displayedIdentity = UITestConditions.text(reportDate)
         XCTAssertFalse(displayedIdentity.isEmpty, app.debugDescription)
-        try assertConversationRoot(app)
+        try assertOverviewRoot(app)
         attach(app, name: "daily-reminder-preparation")
-        // A real foreground return must preserve the same displayed identity and canonical root.
-        // This is not a duplicate notification, a historical-day receipt, or a provider-call counter.
+        // A foreground return must preserve the displayed identity and canonical root.
         XCUIDevice.shared.press(.home)
         let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
@@ -123,15 +127,15 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [returned]), .completed, app.debugDescription)
         XCTAssertTrue(UITestConditions.exists(reportDate), app.debugDescription)
         XCTAssertEqual(UITestConditions.text(reportDate), displayedIdentity)
-        try assertConversationRoot(app)
+        try assertOverviewRoot(app)
         attach(app, name: "daily-reminder-conversation-return")
     }
 
-    /// Native selected state and the missing contextual Back distinguish the root from a pushed report pane.
-    private func assertConversationRoot(_ app: XCUIApplication) throws {
-        let conversation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-conversation")
-        XCTAssertTrue(conversation.control.isSelected, app.debugDescription)
-        XCTAssertTrue(conversation.control.isHittable, app.debugDescription)
+    /// Reminder entry uses the shared Overview tab and must keep one conversation surface without a pushed pane.
+    private func assertOverviewRoot(_ app: XCUIApplication) throws {
+        let overview = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
+        XCTAssertTrue(overview.control.isSelected, app.debugDescription)
+        XCTAssertTrue(overview.control.isHittable, app.debugDescription)
         XCTAssertFalse(app.buttons["navigation-back"].exists, app.debugDescription)
         let screens = app.descendants(matching: .any).matching(identifier: "rag-conversation-screen")
         XCTAssertEqual(screens.count, 1, app.debugDescription)
@@ -139,13 +143,13 @@ final class DailyReminderDeliveryUITests: XCTestCase {
     }
 
     /// Use observed localized picker values; unknown AX wheels fail rather than select a guessed control.
-    private func scheduleReminder(_ app: XCUIApplication, status: XCUIElement) throws {
-        let toggle = UITestConditions.element(app, "settings-daily-reminder-switch")
-        UITestConditions.scrollTo(toggle, in: app.scrollViews.firstMatch)
+    private func scheduleReminder(_ app: XCUIApplication, in scroll: XCUIElement) throws {
+        let toggle = scroll.switches["settings-daily-reminder-switch"]
+        UITestConditions.scrollTo(toggle, in: scroll)
         XCTAssertTrue(toggle.exists && toggle.isHittable, toggle.debugDescription)
         // Settings disables the switch until both saved preference and scheduler reads settle.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in toggle.isEnabled }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, status.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, toggle.debugDescription)
         let toggleValue = try XCTUnwrap(toggle.value as? String)
         guard toggleValue == "0" || toggleValue == "1" else {
             throw NSError(domain: "DailyReminderSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown reminder switch value: \(toggleValue)"])
@@ -154,7 +158,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             toggle.tap()
         } else {
             let time = UITestConditions.element(app, "settings-daily-reminder-time")
-            UITestConditions.scrollTo(time, in: app.scrollViews.firstMatch)
+            UITestConditions.scrollTo(time, in: scroll)
             XCTAssertTrue(time.exists && time.isHittable, time.debugDescription)
             time.tap()
         }
@@ -201,6 +205,7 @@ final class DailyReminderDeliveryUITests: XCTestCase {
         let save = UITestConditions.element(app, "settings-daily-reminder-save-time")
         XCTAssertTrue(save.exists && save.isHittable, save.debugDescription)
         save.tap()
+        let status = UITestConditions.element(app, "settings-daily-reminder-status")
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let prompt = springboard.alerts.firstMatch
@@ -227,7 +232,9 @@ final class DailyReminderDeliveryUITests: XCTestCase {
             let text = UITestConditions.text(status)
             return text.contains(successText) || failed(text)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [scheduled]), .completed, status.debugDescription)
+        let result = UITestConditions.wait(for: [scheduled])
+        XCTContext.runActivity(named: DailyReminderHistoryRetryObservation.scheduleOutcome(status.exists ? UITestConditions.text(status) : "", successText: successText)) { _ in }
+        XCTAssertEqual(result, .completed, status.debugDescription)
         XCTAssertTrue(UITestConditions.text(status).contains(successText), status.debugDescription)
     }
 
@@ -238,13 +245,6 @@ final class DailyReminderDeliveryUITests: XCTestCase {
     }
 
     private func attach(_ app: XCUIApplication, name: String) {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
-        let hierarchy = XCTAttachment(string: app.debugDescription)
-        hierarchy.name = "\(name)-accessibility"
-        hierarchy.lifetime = .keepAlways
-        add(hierarchy)
+        DailyReminderHistoryRetryObservation.capture(app, name, testCase: self)
     }
 }

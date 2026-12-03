@@ -7,6 +7,7 @@ private final class DailyReminderCenterFixture: DailyReminderCenter {
     var authorization = "authorized"
     var fail = false
     var prompts = 0
+    var adds = 0
     var promptResult = "authorized"
     var requests: [String: UNNotificationRequest] = [:]
     var cancelled: [String] = []
@@ -20,7 +21,12 @@ private final class DailyReminderCenterFixture: DailyReminderCenter {
         return authorization
     }
 
+    func pendingRequest(_ identifier: String) async -> UNNotificationRequest? {
+        requests[identifier]
+    }
+
     func add(_ request: UNNotificationRequest) async throws {
+        adds += 1
         if fail {
             throw NSError(domain: "fixture", code: 1)
         }
@@ -126,6 +132,23 @@ final class DailyReminderNotificationTests: XCTestCase {
         XCTAssertTrue(trigger.repeats)
         XCTAssertEqual(trigger.dateComponents.hour, 9)
         XCTAssertEqual(trigger.dateComponents.minute, 30)
+    }
+
+    func testReconcileKeepsAnAlreadyMatchingAuthorizedRequest() async throws {
+        let suite = "daily-reminder-current-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let center = DailyReminderCenterFixture()
+        let scheduler = DailyReminderNotifications(defaults: defaults, center: center)
+        let initial = await scheduler.save(["enabled": true, "hour": 9, "minute": 30])
+        XCTAssertEqual(initial["status"] as? String, "scheduled")
+        center.fail = true
+
+        let foreground = await scheduler.reconcile()
+        XCTAssertEqual(foreground["status"] as? String, "scheduled")
+        XCTAssertEqual(center.adds, 1)
+        XCTAssertEqual(center.requests.count, 1)
+        XCTAssertTrue(center.cancelled.isEmpty)
     }
 
     func testFailureAndDisableRemoveOnlyDailyRequest() async throws {

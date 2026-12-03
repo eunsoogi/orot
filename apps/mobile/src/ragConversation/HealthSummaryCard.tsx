@@ -1,5 +1,5 @@
 import { HealthSummarySections } from './HealthSummarySections';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { AppText } from '../layout/AppText';
@@ -21,6 +21,7 @@ export function HealthSummaryCard({
   presentation = 'conversation',
   openArchivedCitation,
   controlsDisabled = false,
+  renderSavedSections,
 }: {
   result: HealthSummaryResult;
   testIDPrefix?: string;
@@ -29,6 +30,7 @@ export function HealthSummaryCard({
   onRetry?: () => void;
   showCitations?: boolean;
   controlsDisabled?: boolean;
+  renderSavedSections?: (sections: ReactNode) => ReactNode;
   presentation?: 'conversation' | 'reader';
   openArchivedCitation?: (
     citation: import('./savedArchivedCitations').SavedArchivedCitation,
@@ -39,6 +41,36 @@ export function HealthSummaryCard({
   const { window } = result.reference;
   // Archived bodies remain historical; this flag only applies to live evidence reuse.
   const saved = result.analysis.savedSummary;
+  const sections = (
+    <HealthSummarySections
+      sections={result.analysis.hypotheses}
+      bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
+      renderSectionTail={
+        showCitations
+          ? (section, index) => (
+              <ConversationSources
+                testIDPrefix={`${identity}-section-${index}`}
+                archived={
+                  result.archivedSectionCitations && openArchivedCitation
+                    ? {
+                        citations: result.archivedSectionCitations[index] ?? [],
+                        open: openArchivedCitation,
+                      }
+                    : undefined
+                }
+                references={[
+                  ...section.supportingEvidence,
+                  ...section.contraryEvidence,
+                ]}
+                onOpenSource={onOpenSource}
+                onLinkError={onLinkError}
+                controlsDisabled={controlsDisabled}
+              />
+            )
+          : undefined
+      }
+    />
+  );
   return (
     <View
       style={presentation === 'reader' ? styles.reader : styles.card}
@@ -87,35 +119,9 @@ export function HealthSummaryCard({
             </AppText>
           ))
         : null}
-      <HealthSummarySections
-        sections={result.analysis.hypotheses}
-        bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
-        renderSectionTail={
-          showCitations
-            ? (section, index) => (
-                <ConversationSources
-                  testIDPrefix={`${identity}-section-${index}`}
-                  archived={
-                    result.archivedSectionCitations && openArchivedCitation
-                      ? {
-                          citations:
-                            result.archivedSectionCitations[index] ?? [],
-                          open: openArchivedCitation,
-                        }
-                      : undefined
-                  }
-                  references={[
-                    ...section.supportingEvidence,
-                    ...section.contraryEvidence,
-                  ]}
-                  onOpenSource={onOpenSource}
-                  onLinkError={onLinkError}
-                  controlsDisabled={controlsDisabled}
-                />
-              )
-            : undefined
-        }
-      />
+      {renderSavedSections && result.analysis.hypotheses.length
+        ? renderSavedSections(sections)
+        : sections}
       <AppText testID="health-summary-save-status">
         {saved?.status === 'saved'
           ? saved.sourceChanged && !result.archivedSummaryRevision

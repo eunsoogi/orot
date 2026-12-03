@@ -25,7 +25,7 @@ import {
 } from '../../ragConversation/ConversationSessionsContext';
 import { useConversationVisibility } from './useConversationVisibility';
 import type { AiFeatureFlowProps } from './AiFeatureFlowProps';
-export type { AiFeatureFlowProps } from './AiFeatureFlowProps';
+export type { AiFeatureFlowProps };
 
 /** Keeps source/provider overlays over the live feature route so drafts survive navigation. */
 export function AiFeatureFlow({
@@ -38,6 +38,7 @@ export function AiFeatureFlow({
   services,
   isEntryCurrent,
   isRouteCurrent,
+  isOwnHistorySourceCover,
   canonicalConversationRoot,
   onOpenConversationModelSettings,
 }: AiFeatureFlowProps) {
@@ -49,6 +50,7 @@ export function AiFeatureFlow({
   const {
     articleOpenError,
     handleOpenArticle,
+    historySource,
     openProviderSelection,
     openSource,
     providerSelectionOpen,
@@ -62,7 +64,11 @@ export function AiFeatureFlow({
     setSelectedAiRevision,
     sourceDetailOpen,
     sourceReference,
-  } = useAiFeatureFlowNavigation(navigation, onOpenArticle);
+  } = useAiFeatureFlowNavigation(
+    navigation,
+    onOpenArticle,
+    isOwnHistorySourceCover,
+  );
   const openPersonalSource = useOpenPendingPersonalSource(
     navigation,
     isEntryCurrent ?? isRouteCurrent,
@@ -70,6 +76,7 @@ export function AiFeatureFlow({
   const pendingSheet =
     shared.pendingPersonalSource?.routeKey === navigation.route.key;
   const covered = sourceDetailOpen || providerSelectionOpen;
+  const originInert = pendingSheet || historySource.historyBehindOwnSource;
   const rootVisibility = useRootConversationVisibilitySubscription();
   const isConversationVisible = useConversationVisibility(
     isEntryCurrent ?? isRouteCurrent,
@@ -108,16 +115,17 @@ export function AiFeatureFlow({
   return (
     <View style={styles.container} testID="ai-feature-flow">
       <View style={styles.screen}>
-        <View {...sourceOriginPresentation(covered, pendingSheet)}>
+        <View {...sourceOriginPresentation(covered, originInert)}>
           <NavigationPrimaryActionContext.Provider
-            value={covered || pendingSheet ? null : primaryActionHost}
+            value={covered || originInert ? null : primaryActionHost}
           >
             <PersonalToolSourceRoute.Provider value={openPersonalSource}>
               <AiFeatureFlowScreen
                 isEntryCurrent={isConversationVisible}
                 ownsConversationPresentation={ownsConversationPresentation}
+                {...historySource}
                 route={screenRoute}
-                reportOwnsOperation={!covered && !pendingSheet}
+                reportOwnsOperation={!covered && !originInert}
                 onOpenSavedAnalysis={() => pushFeatureRoute('saved-analysis')}
                 onOpenSavedVisitQuestions={
                   renderVisitQuestions

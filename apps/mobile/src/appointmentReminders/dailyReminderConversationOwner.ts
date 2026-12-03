@@ -5,6 +5,10 @@ import {
   dailyReminderIntentStore,
   validDailyReminderConversationOwner,
 } from './dailyReminderIntentStore';
+import {
+  DailyReminderHistoryPending,
+  reminderHistoryPending,
+} from './dailyReminderHistoryRecovery';
 
 /** Bind before card persistence so a retry cannot move one notification into another session. */
 export function createDailyReminderConversationOwner(input: {
@@ -19,19 +23,24 @@ export function createDailyReminderConversationOwner(input: {
     if (input.signal.aborted || !input.isCurrent())
       throw new Error('Reminder owner is no longer current.');
   }
-  function available(id: number) {
+  function sessionFor(id: number) {
     assertCurrent();
     const session = input.sessions
       .getSnapshot()
       .sessions.find(value => value.id === id);
     if (
       !session ||
-      session.restoring ||
-      session.restoreFailed ||
       session.quarantined ||
+      session.leaseRefreshRequired ||
       session.busy
     )
       throw new Error('Reminder conversation is unavailable.');
+    return session;
+  }
+  function available(id: number) {
+    const session = sessionFor(id);
+    if (reminderHistoryPending(session))
+      throw new DailyReminderHistoryPending();
     return session;
   }
   return async (entry: DailyReminderEntry): Promise<number> => {
@@ -51,29 +60,35 @@ export function createDailyReminderConversationOwner(input: {
     }
     if (!owner) {
       const id = input.sessions.getSnapshot().activeId;
-      const session = available(id);
-      if (!retention.beginSession)
-        throw new Error('Protected reminder storage is unavailable.');
-      const lease = await retention.beginSession(id, input.signal);
-      available(id);
+      const session = sessionFor(id);
+      let lease = retention.activeLease(id);
+      if (!lease) {
+        available(id);
+        if (!retention.beginSession)
+          throw new Error('Protected reminder storage is unavailable.');
+        lease = await retention.beginSession(id, input.signal);
+      }
+      sessionFor(id);
       const activeLease = retention.activeLease(id);
       if (activeLease?.id !== lease.id || activeLease.version !== lease.version)
         throw new Error('Reminder conversation lease changed.');
       owner = { ...lease, createdAt: session.createdAt };
       if (!validDailyReminderConversationOwner(owner))
         throw new Error('Invalid reminder conversation owner');
-      // Called inside the destination's serial transaction, before any task card can be saved.
+      // Retain the exact lease even during a held read, before another active
+      // session can capture this intent or any preparation card can be saved.
       await dailyReminderIntentStore.write({
         entry: { ...entry, conversationOwner: owner },
         active: true,
       });
-      available(id);
+      sessionFor(id);
       const committedLease = retention.activeLease(id);
       if (
         committedLease?.id !== owner.id ||
         committedLease.version !== owner.version
       )
         throw new Error('Reminder conversation lease changed.');
+      available(id);
       return id;
     }
     const existing = input.sessions.getSnapshot().sessions.find(session => {

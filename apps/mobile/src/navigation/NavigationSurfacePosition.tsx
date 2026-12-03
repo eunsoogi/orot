@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import type { ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { ROOT_TAB_SAFE_AREA_TRANSLATION } from './navigationLayout';
 
@@ -44,3 +44,22 @@ export function NavigationSurfacePosition({
     </View>
   );
 }
+
+/** Use the same measured safe inset when a rail renders React controls. */
+export function NavigationRailBackPosition({
+  insets,
+  children,
+}: {
+  readonly insets: { railBackTopInset?: number; railRightInset?: number };
+  readonly children: ReactNode;
+}) {
+  const { railBackTopInset: top, railRightInset: right } = insets;
+  if (top === undefined || !children) return null;
+  return (
+    <View pointerEvents="box-none" style={[styles.railBack, { top, right }]}>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ railBack: { position: 'absolute' } });

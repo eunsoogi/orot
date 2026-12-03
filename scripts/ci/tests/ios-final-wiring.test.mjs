@@ -92,8 +92,8 @@ test('full integration execution preserves profile observations and every regist
   // Nine host regressions run outside iOS; seven picker journeys still repeat across cohorts.
   // Visit preparation adds one native accessibility fixture; fade lifecycle adds six cases.
   // The ticketed voice continuation completion case is in the core schedule once.
-  // The native workout chart adds one Debug case to the full schedule.
-  assert.equal(scheduled.length, 310);
+  // Daily reminder, Records history, and the native workout chart each add an observation.
+  assert.equal(scheduled.length, 312);
   assert.equal(
     scheduled.filter(
       (identifier) =>
@@ -111,7 +111,7 @@ test('full integration execution preserves profile observations and every regist
     1,
   );
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 303);
+  assert.equal(identifiers.size, 305);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
@@ -124,6 +124,18 @@ test('full integration execution preserves profile observations and every regist
   assert.equal(
     frequencies.get(
       'OrotUITests/ConversationToolEventsUITests/testSyntheticToolCallsExpandIndependentlyWithNativeTargets',
+    ),
+    1,
+  );
+  assert.equal(
+    frequencies.get(
+      'OrotIntegrationTests/DailyReminderNotificationTests/testReconcileKeepsAnAlreadyMatchingAuthorizedRequest',
+    ),
+    1,
+  );
+  assert.equal(
+    frequencies.get(
+      'OrotUITests/RecordsReadingUITests/testHistoricalMemoryReopensSameOriginalAfterForegroundReturn',
     ),
     1,
   );

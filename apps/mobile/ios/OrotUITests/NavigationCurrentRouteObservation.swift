@@ -37,6 +37,29 @@ enum NavigationCurrentRouteObservation {
                       windowID: window, sceneID: scene, startedAtMs: start, endedAtMs: end)
     }
 
+    /// Overview owns a stable leave registration while mounted, even as window geometry changes.
+    static func hasSameMountedRoot(before: [String: Any], after: [String: Any]) -> Bool {
+        guard let baseline = sample(before), let current = sample(after),
+              baseline.routeName == "root", current.routeName == "root",
+              baseline.stackID == current.stackID, baseline.routeKey == current.routeKey,
+              baseline.logicalKeys == current.logicalKeys, baseline.observerID == current.observerID,
+              baseline.windowID == current.windowID, baseline.sceneID == current.sceneID,
+              let registration = activeLeaveRegistration(in: before, routeKey: baseline.routeKey)
+        else { return false }
+        return activeLeaveRegistration(in: after, routeKey: current.routeKey) == registration
+    }
+
+    private static func activeLeaveRegistration(in report: [String: Any], routeKey: String) -> Double? {
+        guard let events = report["lifecycle"] as? [[String: Any]],
+              let latest = events.last(where: { event in
+                  event["routeKey"] as? String == routeKey &&
+                      ["leave-state-register", "leave-state-cleanup"].contains(event["event"] as? String ?? "")
+              }), latest["event"] as? String == "leave-state-register",
+              let received = latest["receivedAtMs"] as? Double, received.isFinite
+        else { return nil }
+        return received
+    }
+
     static func isSourceReady(_ report: [String: Any], baseline: Sample, tappedAtMs: Double) -> Bool {
         guard let current = sample(report), current.stackID == baseline.stackID,
               current.observerID == baseline.observerID, current.windowID == baseline.windowID, current.sceneID == baseline.sceneID,

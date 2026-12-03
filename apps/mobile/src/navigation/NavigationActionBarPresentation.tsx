@@ -4,7 +4,10 @@ import { Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { NavigationGlassSurface } from './NavigationGlassSurface';
 import { navigationActionBarStyles as styles } from './navigationActionBarStyles';
 import { NavigationRootLayoutContext } from './navigationRootLayout';
-import { NavigationSurfacePosition } from './NavigationSurfacePosition';
+import {
+  NavigationSurfacePosition,
+  NavigationRailBackPosition,
+} from './NavigationSurfacePosition';
 import { NavigationPageActionDock } from './NavigationPageActionDock';
 import { NavigationBottomPageActions } from './NavigationBottomPageActions';
 import { useBottomNavigationRow } from './useBottomNavigationRow';
@@ -21,6 +24,7 @@ import type { NavigationActionBarPresentationProps } from './NavigationActionBar
 export function NavigationActionBarPresentation({
   actions,
   bottomActions,
+  fallbackRailBack,
   isDarkAppearance,
   keyboardHeight,
   keyboardVisible,
@@ -213,7 +217,13 @@ export function NavigationActionBarPresentation({
         onPageMetrics={managedBottom ? row.onMetrics : undefined}
         {...railProps}
       >
-        {isRightRail ? null : bottomActions}
+        {isRightRail ? (
+          <NavigationRailBackPosition insets={railProps}>
+            {fallbackRailBack}
+          </NavigationRailBackPosition>
+        ) : (
+          bottomActions
+        )}
       </Surface>
     </NavigationSurfacePosition>
   );
