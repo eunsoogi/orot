@@ -221,6 +221,7 @@ test('passage source detail Back leaves the previously mounted older transcript 
       screen.getByRole('button', { name: '1번째 문단의 기록 출처 열기' }),
     );
     expect(await screen.findByTestId('ai-feature-source-detail')).toBeVisible();
+    await fireEvent(screen.getByTestId('ai-feature-source-heading'), 'layout');
     expect(
       await screen.findByTestId('ai-feature-source-unavailable'),
     ).toBeVisible();
