@@ -36,7 +36,6 @@ import type { SqlDatabase, SqlExecutor } from './sql';
 import { hasExactSourceDeletionReferences } from './sourceDeletionMembership';
 import { clearResearchArtifacts } from './researchDeletion';
 import { readSyncCheckpoint } from './syncCheckpointRead';
-
 export interface DeletedLocalDataReferences {
   readonly sourceRecordIds: readonly string[];
 }
@@ -182,6 +181,7 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
             await transaction.execute('DELETE FROM ' + STORAGE_TABLES[kind].table);
           }
         }
+        await transaction.execute('DELETE FROM visit_preparations');
         await transaction.execute('DELETE FROM healthkit_sync_checkpoints');
         // The all-local wipe also removes retained question revision identities.
         await transaction.execute('DELETE FROM visit_question_revisions');

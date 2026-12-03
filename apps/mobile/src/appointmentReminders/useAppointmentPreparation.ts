@@ -7,7 +7,6 @@ import { subscribeReviewedQuestionCommit } from '../agent/visitQuestions/reviewe
 import { subscribeAppointmentChanges } from '../appointments/appointmentChangeEvents';
 import { bindLocalEncounterProtection } from '../encounterReview/localEncounterProtection';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { selectNextAppointment } from '../routes/nextAppointment';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -57,11 +56,11 @@ export function useAppointmentPreparation({
       | undefined;
     const target = (appointments: readonly Appointment[]) => {
       const homeId = runtime?.overviewPreparationTargets.get(routeKey);
-      // Home can show an already-started visit through its known end.
+      // An explicitly selected appointment remains the workspace owner after the visit.
       if (homeId)
-        return selectNextAppointment(
-          appointments.filter(appointment => appointment.id === homeId),
-          Date.now(),
+        return appointments.find(
+          appointment =>
+            appointment.id === homeId && appointment.status !== 'cancelled',
         );
       return resolveAppointmentReminderTarget(
         runtime?.targets.get(routeKey),
@@ -90,7 +89,11 @@ export function useAppointmentPreparation({
         if (!current()) return;
         // A local edit or expiry may race the restoration; never publish for another visit.
         const latest = target(await runtime.list());
-        if (!latest || saved.appointmentId !== appointment.id)
+        if (
+          !latest ||
+          latest.effectiveAt !== appointment.effectiveAt ||
+          saved.appointmentId !== appointment.id
+        )
           throw new Error('Stale preparation.');
         if (!(await confirm()))
           throw new Error('Preparation protection changed.');

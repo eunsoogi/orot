@@ -44,3 +44,17 @@ export function bindLocalProtectedDataGeneration() {
     return false;
   };
 }
+
+/** A native lock/unlock cycle can retire a settled display even when JS was suspended. */
+export async function readVisitProtectionGeneration() {
+  const bridge = NativeModules.ConversationExecutionModule as
+    { encounterProtectedDataGeneration?: () => Promise<unknown> } | undefined;
+  try {
+    const value = await bridge?.encounterProtectedDataGeneration?.();
+    return typeof value === 'string' && nativeGeneration.test(value)
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}

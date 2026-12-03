@@ -1,4 +1,6 @@
-import type { RecordKind } from '@orot/storage';
+import type { DailyReportContext } from '@orot/domain';
+import type { DailyReportSaveStatus } from './dailyReportSaveCancellation';
+import type { RecordKind, SqlExecutor } from '@orot/storage';
 import type { validateDailyReportCompletion } from './dailyReportValidation';
 
 /** Bind every snapshot source to the local row whose fingerprint is its revision. */
@@ -18,6 +20,25 @@ export interface DailyReportSave {
   readonly mode:
     | { readonly kind: 'initial' }
     | { readonly kind: 'revise'; readonly expectedRunId: string | null };
+}
+
+/** Optional DB-owned refresh supplies proof from the current write transaction. */
+export interface DailyReportSaveOptions {
+  readonly mutationReproof?: true;
+  /** The owner is read synchronously at the native commit boundary. */
+  readonly current?: () => boolean;
+  readonly refreshInsideSave?: (
+    tx: SqlExecutor,
+  ) => Promise<Pick<
+    DailyReportContext['sourceSnapshot'],
+    'mutationGeneration' | 'revision'
+  > | null>;
+}
+
+export interface DailyReportSaveResult {
+  readonly status: DailyReportSaveStatus;
+  readonly mutationOnly?: true;
+  readonly refreshedContext?: DailyReportContext;
 }
 
 type ValidatedDailyReport = NonNullable<

@@ -19,7 +19,7 @@ func observeConversationExecution(_ stage: ConversationExecutionStage) {
 /// System cancellation, resource pressure and force quit remain terminal; no silent retry.
 @available(iOS 26.0, *)
 final class ConversationContinuedProcessing {
-    private let identifier = "com.orot.mobile.conversation.\(UUID().uuidString)"
+    private let identifier = "\(Bundle.main.bundleIdentifier ?? "com.orot.mobile").conversation.\(UUID().uuidString)"
     private var task: BGContinuedProcessingTask?
     private var finished = false
     private enum Stage: String {
@@ -40,7 +40,7 @@ final class ConversationContinuedProcessing {
         task != nil && !finished
     }
 
-    #if OROT_TESTS && targetEnvironment(simulator)
+    #if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
         // A submitted or queued task has no witness. Only the real launched BG task does.
         private var fixtureGrantWitness: UUID?
         var activeFixtureGrant: String? {
@@ -62,7 +62,7 @@ final class ConversationContinuedProcessing {
                 return
             }
             self.task = continued
-            #if OROT_TESTS && targetEnvironment(simulator)
+            #if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
                 fixtureGrantWitness = UUID()
             #endif
             continued.expirationHandler = { [weak self] in
@@ -90,6 +90,9 @@ final class ConversationContinuedProcessing {
             observeConversationExecution(.submitted)
         } catch {
             observeConversationExecution(.submissionRefused)
+            #if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
+                observeConversationSubmissionFailure(error)
+            #endif
             finished = true
             let code = (error as NSError).code
             status("continued-refused", (1 ... 4).contains(code) ? code : 0)
@@ -194,25 +197,29 @@ func conversationContinuedWorkIsActive(_ work: Any?) -> Bool {
     return false
 }
 
-#if OROT_TESTS && targetEnvironment(simulator)
+#if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
     extension ConversationExecutionModule {
         private func fixtureContinuedGrant(_ requestId: String, token: String) -> String? {
             let settings = UserDefaults.standard
             let app = UIApplication.shared
-            guard #available(iOS 26.0, *),
+            guard conversationBackgroundFixtureAllowed(settings), #available(iOS 26.0, *),
                   settings.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
                   settings.string(forKey: "OROT_TEST_BACKGROUND_TOKEN") == token,
                   settings.string(forKey: "OROT_TEST_CONTINUED_GRANT") == "1",
                   UUID(uuidString: token) != nil, app.applicationState == .background,
                   app.isProtectedDataAvailable
             else { return nil }
-            return (continuedGrantWithoutShortLease(requestId) as? ConversationContinuedProcessing)?.activeFixtureGrant
+            let grant = (continued[requestId] as? ConversationContinuedProcessing)?.activeFixtureGrant
+            let routing = settings.string(forKey: "OROT_TEST_BACKGROUND_ROUTING") == "1"
+            return conversationFixtureGrant(routing: routing, owned: !routing || ownsContinuedWork(requestId),
+                                            shortLease: ownsShortLease(requestId), grant: grant)
         }
 
         /// A test failure wakes the host without exposing request text or changing production behavior.
         @objc(signalBackgroundFailure:)
         func signalBackgroundFailure(_ token: String) {
-            guard UserDefaults.standard.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
+            let settings = UserDefaults.standard
+            guard conversationBackgroundFixtureAllowed(settings), settings.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
                   UUID(uuidString: token) != nil else { return }
             let name = CFNotificationName("com.orot.tests.conversation-background-failure.\(token)" as CFString)
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)

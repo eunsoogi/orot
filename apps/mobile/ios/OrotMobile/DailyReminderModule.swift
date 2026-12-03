@@ -1,5 +1,6 @@
 import Foundation
 import React
+import UIKit
 
 /// Exposes configuration and reconciliation without coupling notification delivery to AI.
 @objc(DailyReminderModule)
@@ -9,8 +10,14 @@ final class DailyReminderModule: NSObject {
     }
 
     @objc(read:rejecter:)
-    func read(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
-        Task { await resolve(DailyReminderNotifications.shared.read() as Any? ?? NSNull()) }
+    func read(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        Task { @MainActor in
+            guard UIApplication.shared.isProtectedDataAvailable else {
+                reject("E_PROTECTED_DATA_UNAVAILABLE", "Protected data is unavailable.", nil)
+                return
+            }
+            await resolve(DailyReminderNotifications.shared.read() as Any? ?? NSNull())
+        }
     }
 
     @objc(save:resolver:rejecter:)
@@ -19,8 +26,14 @@ final class DailyReminderModule: NSObject {
     }
 
     @objc(reconcile:rejecter:)
-    func reconcile(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
-        Task { await resolve(DailyReminderNotifications.shared.reconcile()) }
+    func reconcile(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        Task { @MainActor in
+            guard UIApplication.shared.isProtectedDataAvailable else {
+                reject("E_PROTECTED_DATA_UNAVAILABLE", "Protected data is unavailable.", nil)
+                return
+            }
+            await resolve(DailyReminderNotifications.shared.reconcile())
+        }
     }
 }
 

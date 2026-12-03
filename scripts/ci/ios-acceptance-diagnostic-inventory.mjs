@@ -73,6 +73,8 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitShowsEmptyAfterScheduleRetry',
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
+  // A held synthetic proposal observes one real continued grant and protected commit.
+  'OrotUITests/ConversationBackgroundRoutingUITests/testOrdinaryProposalCommitsUnderContinuedBackgroundGrant',
   'OrotUITests/TestHostConnectionTests/testAppointmentRotationGeometryObservation',
   'OrotUITests/ChartConsumerAcceptanceUITests/testBloodPressureValuesAndDiastolicVoiceOver',
   // This speech test temporarily owns VoiceOver on the explicitly selected Duo simulator.

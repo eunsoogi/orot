@@ -32,6 +32,7 @@ import { keyStore, fillSecureRandomBytes } from './canonicalDatabaseKeys';
 const DATABASE_NAME = 'orot-secure.db';
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
+let currentRepository: RecordRepository | null = null;
 export function openLocalStorage(): Promise<RecordRepository> {
   if (!isSQLCipher()) {
     return Promise.reject(
@@ -102,9 +103,14 @@ export function openLocalStorage(): Promise<RecordRepository> {
         () => database === owner,
       );
     })()
+      .then(records => {
+        currentRepository = records;
+        return records;
+      })
       .catch(async error => {
         reportSecureDatabaseOpenFailure(error);
         database = null;
+        currentRepository = null;
         if (retireOpenedDatabase) {
           // No caller may open a successor while retirement is pending or failed.
           try {
@@ -141,6 +147,13 @@ export function isCurrentLocalAgentMemoryDatabase(owner: SqlDatabase): boolean {
     opening !== null &&
     agentMemoryDatabaseFacade(database) === owner
   );
+}
+
+/** Check the captured repository without opening a successor connection. */
+export function isCurrentLocalRecordRepository(
+  records: RecordRepository,
+): boolean {
+  return database !== null && currentRepository === records;
 }
 
 export async function openLocalAppointmentRepository(): Promise<AppointmentRepository> {

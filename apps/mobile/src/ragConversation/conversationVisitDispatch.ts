@@ -121,7 +121,7 @@ export function sendConversationMessage(
   id: number,
   onSend: ConversationScreenProps['onSend'],
   prepare?: ConversationScreenProps['prepareVisitQuestions'],
-  isEntryCurrent?: () => boolean,
+  isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean },
 ) {
   const session = store.getSnapshot().sessions.find(item => item.id === id);
   const priorVisit = prepare ? currentVisitCard(session) : undefined;
@@ -146,6 +146,13 @@ export function sendConversationMessage(
   ) {
     // The day and entry owner belong to the send, never to the model output or a delayed response.
     const today = todayIdentity();
+    const sameEntry = () =>
+      store.getSnapshot().activeId === id &&
+      conversationEntryForSession(store, id) === selectedAtSend &&
+      (!priorVisit ||
+        currentVisitCard(
+          store.getSnapshot().sessions.find(item => item.id === id),
+        ) === priorVisit);
     return store.send(
       id,
       allowWarmConversationSender((question, history, signal, observer) =>
@@ -162,14 +169,11 @@ export function sendConversationMessage(
                 }
               : {}),
             current: () =>
+              !signal?.aborted && (isEntryCurrent?.() ?? true) && sameEntry(),
+            retainedRouteCurrent: () =>
               !signal?.aborted &&
-              (isEntryCurrent?.() ?? true) &&
-              store.getSnapshot().activeId === id &&
-              conversationEntryForSession(store, id) === selectedAtSend &&
-              (!priorVisit ||
-                currentVisitCard(
-                  store.getSnapshot().sessions.find(item => item.id === id),
-                ) === priorVisit),
+              isEntryCurrent?.routeOwnsDraft?.() === true &&
+              sameEntry(),
           },
         }),
       ),
