@@ -2,8 +2,8 @@ import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
 import {
   createWorkoutProofRecovery,
   resumeUnavailableWorkout,
+  type WorkoutProofVerdict,
 } from './restoreOverviewWorkoutProof';
-import type { WorkoutProofVerdict } from './restoreOverviewWorkoutProof';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
@@ -111,6 +111,13 @@ export function useOverviewProtectedParentActivity(
       } else if (phase === 'active' && !resumed && foreground()) {
         const generation = loadGeneration.current;
         const revision = phaseRevision;
+        const phaseCurrent = () =>
+          mounted &&
+          generation === loadGeneration.current &&
+          !sawLock &&
+          revision === phaseRevision &&
+          foreground() &&
+          presentationFocused.current;
         if (deferredRead.current !== undefined || takeStartupWake()) {
           offset = undefined;
           recovery.clear();
@@ -125,16 +132,8 @@ export function useOverviewProtectedParentActivity(
           markResumed();
         } else if (parked && receipt?.revalidate) {
           markResumed();
-          const stillOwned = () =>
-            mounted && generation === loadGeneration.current && !sawLock;
           const finish = (verdict: WorkoutProofVerdict) => {
-            if (
-              receipt !== heartReceipt.current ||
-              !stillOwned() ||
-              revision !== phaseRevision ||
-              !foreground()
-            )
-              return;
+            if (receipt !== heartReceipt.current || !phaseCurrent()) return;
             if (verdict === 'unchanged') {
               restoreOffset(
                 () =>
@@ -154,17 +153,14 @@ export function useOverviewProtectedParentActivity(
             }
             retireWorkout(true);
             const current = () =>
-              stillOwned() &&
-              foreground() &&
-              receipt.recoveryOwnerCurrent?.() === true;
+              phaseCurrent() && receipt.recoveryOwnerCurrent?.() === true;
             recovery.request({
               current,
               async confirm(signal) {
                 const accepted = await readOrdinary(signal, current);
                 if (
                   !signal.aborted &&
-                  stillOwned() &&
-                  foreground() &&
+                  phaseCurrent() &&
                   receipt.recoveryOwnerCurrent?.() !== true
                 )
                   clearSnapshot();
@@ -187,27 +183,11 @@ export function useOverviewProtectedParentActivity(
           receipt.revalidate().then(finish, () => finish('unavailable'));
         } else if (parked && parkedRefusal && receipt === parkedRefusal) {
           markResumed();
-          const current = (owner: typeof receipt) =>
-            owner === heartReceipt.current &&
-            mounted &&
-            !sawLock &&
-            foreground() &&
-            presentationFocused.current &&
-            generation === loadGeneration.current &&
-            revision === phaseRevision;
-          if (receipt.recoverWorkoutOnForeground) {
-            resumeUnavailableWorkout(
-              receipt,
-              current,
-              publishWorkout,
-              restoreOffset,
-            );
-            return;
-          }
-          restoreOffset(
-            () =>
-              receipt === heartReceipt.current &&
-              (receipt.recoveryOwnerCurrent?.() ?? true),
+          resumeUnavailableWorkout(
+            receipt,
+            owner => owner === heartReceipt.current && phaseCurrent(),
+            publishWorkout,
+            restoreOffset,
           );
         } else offset = undefined;
       }
