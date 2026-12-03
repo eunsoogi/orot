@@ -138,6 +138,8 @@ export async function admitRemoteLongEncounter(input: {
         signal: read.signal,
         pages,
         selectionCurrent: authority.current,
+        // A rejected candidate is reportable only while the same page owner is current.
+        reportInvalidCandidates: true,
         // Report only the same validated, current batches as the on-device route.
         progress,
         extract,
