@@ -5,6 +5,11 @@ import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests_
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import * as lineageIndex from '../conversationToolLineage';
+
+const { hrtime } = require('node:process') as {
+  hrtime: { bigint: () => bigint };
+};
 
 // Synthetic full terminal-event writes must retain every dependency with constant SQL call count.
 // Timing is diagnostic only; assertions do not depend on host speed.
@@ -12,8 +17,19 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
   for (const count of [1000, 4000]) {
     const { database, close } = openSqliteTestDatabase(':memory:');
     const prior = NativeModules.OrotProviderDiagnostics;
-    const report = jest.fn();
+    let acquiredAt = 0n;
+    let acquiredMs = 0;
+    const report = jest.fn(
+      (_feature: string, stage: string, outcome: string) => {
+        if (stage === 'tool_event_write_body' && outcome === 'started')
+          acquiredAt = hrtime.bigint();
+        if (stage === 'tool_event_write_settlement' && outcome === 'completed')
+          acquiredMs = Number(hrtime.bigint() - acquiredAt) / 1e6;
+      },
+    );
     NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const prepare = lineageIndex.prepareToolLineageIndex;
+    const preparation = jest.spyOn(lineageIndex, 'prepareToolLineageIndex');
     try {
       await runMigrations(database);
       const records: {
@@ -123,6 +139,15 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
       };
       active = true;
       report.mockClear();
+      preparation.mockImplementation((...args) => {
+        expect(activeTransactions).toBe(0);
+        expect(report.mock.calls).toContainEqual([
+          'storage',
+          'tool_event_write_decode',
+          'started',
+        ]);
+        return prepare(...args);
+      });
       const start = performance.now();
       await storage.appendToolEvent({
         ...identity,
@@ -157,11 +182,13 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
         'TERMINAL_WRITE_PROFILE',
         JSON.stringify({
           count,
+          acquiredMs,
           totalMs: performance.now() - start,
           profile: Object.fromEntries(profile),
           schemaCalls,
         }),
       );
+      expect(preparation).toHaveBeenCalledTimes(2);
       expect(profile.get('deletion-fence')?.calls).toBe(1);
       expect(profile.get('record-read')?.calls).toBe(1);
       expect(profile.get('dependency-index')?.calls).toBe(1);
@@ -175,6 +202,7 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
       );
       expect(indexed.rows[0]?.count).toBe(count + 2);
     } finally {
+      preparation.mockRestore();
       NativeModules.OrotProviderDiagnostics = prior;
       close();
     }

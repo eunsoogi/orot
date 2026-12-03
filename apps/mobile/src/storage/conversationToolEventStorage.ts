@@ -19,7 +19,7 @@ import {
 import {
   assertToolLineage,
   decodeToolLineage,
-  indexToolLineage,
+  prepareToolLineageIndex,
   type ToolLineage,
 } from './conversationToolLineage';
 
@@ -98,13 +98,15 @@ export function createConversationToolEventStorage(
       event: ConversationToolEvent;
       dependencies?: ToolLineage;
     }) {
+      const { sessionId, sessionVersion, messageId, createdAt } = input;
+      const identity = { sessionId, messageId, createdAt };
       const event = projectConversationToolEvent(input.event);
       if (
         !event ||
-        !input.messageId ||
-        input.messageId.length > 200 ||
-        !Number.isFinite(Date.parse(input.createdAt)) ||
-        new Date(input.createdAt).toISOString() !== input.createdAt
+        !messageId ||
+        messageId.length > 200 ||
+        !Number.isFinite(Date.parse(createdAt)) ||
+        new Date(createdAt).toISOString() !== createdAt
       )
         throw new Error('Invalid conversation tool identity.');
       const finishSetup = beginToolEventWriteStage('setup');
@@ -117,8 +119,18 @@ export function createConversationToolEventStorage(
       }
       const finishDecode = beginToolEventWriteStage('decode');
       let lineage;
+      let indexLineage;
+      let lineageJson;
       try {
-        lineage = decodeToolLineage(input.dependencies ?? [], event, input);
+        lineage = decodeToolLineage(input.dependencies ?? [], event, identity);
+        // These detached bindings depend only on the decoded event. Prior event
+        // ownership, freshness and all writes still share the same transaction.
+        lineageJson = JSON.stringify(lineage.sources);
+        indexLineage = prepareToolLineageIndex(
+          sessionId,
+          event,
+          lineage.sources,
+        );
         finishDecode?.('completed');
       } catch (error) {
         finishDecode?.('failed');
@@ -140,9 +152,9 @@ export function createConversationToolEventStorage(
           [
             event.operationRunId,
             event.callId,
-            input.sessionId,
-            input.sessionVersion,
-            input.messageId,
+            sessionId,
+            sessionVersion,
+            messageId,
             event.operationRunId,
             event.callId,
           ],
@@ -152,8 +164,7 @@ export function createConversationToolEventStorage(
         const row = admitted.message_id === null ? undefined : admitted;
         if (
           row &&
-          (row.message_id !== input.messageId ||
-            row.created_at !== input.createdAt)
+          (row.message_id !== messageId || row.created_at !== createdAt)
         )
           throw new Error('Tool call belongs to a different message.');
         const old = row
@@ -164,11 +175,11 @@ export function createConversationToolEventStorage(
           old &&
           !(await legacyToolPeriodAvailable(
             tx,
-            [input.sessionId, event.operationRunId, event.callId],
+            [sessionId, event.operationRunId, event.callId],
             decodeToolLineage(
               JSON.parse(String(row?.sources_json ?? '[]')),
               old,
-              input,
+              identity,
             ).sources,
             { status: row?.period_policy },
           ))
@@ -190,9 +201,9 @@ export function createConversationToolEventStorage(
         await tx.execute(
           'INSERT INTO conversation_tool_events (session_id, message_id, created_at, run_id, call_id, event_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (session_id, run_id, call_id) DO UPDATE SET event_json = excluded.event_json',
           [
-            input.sessionId,
-            input.messageId,
-            input.createdAt,
+            sessionId,
+            messageId,
+            createdAt,
             event.operationRunId,
             event.callId,
             JSON.stringify(merged),
@@ -208,20 +219,15 @@ export function createConversationToolEventStorage(
         )
           await tx.execute(
             'INSERT OR REPLACE INTO conversation_tool_lineage (session_id, run_id, call_id, sources_json) VALUES (?, ?, ?, ?)',
-            [
-              input.sessionId,
-              event.operationRunId,
-              event.callId,
-              JSON.stringify(lineage.sources),
-            ],
+            [sessionId, event.operationRunId, event.callId, lineageJson],
           );
         if (!old || (old.status === 'started' && event.status !== 'started'))
-          await indexToolLineage(tx, input.sessionId, event, lineage.sources);
+          await indexLineage(tx);
         // Existing events read this marker above, and legacy backfill writes it.
         if (!old)
           await markToolPeriodPolicy(
             tx,
-            [input.sessionId, event.operationRunId, event.callId],
+            [sessionId, event.operationRunId, event.callId],
             true,
           );
       });
