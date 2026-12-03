@@ -109,6 +109,7 @@ export async function setupOverviewFirstUse() {
             push,
             replace: jest.fn(),
             onBack,
+            ownership: { isCurrent: () => true, subscribe: () => () => {} },
             onHome: jest.fn(),
             registerLeaveState: () => () => {},
           }}

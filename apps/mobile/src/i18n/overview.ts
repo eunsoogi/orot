@@ -26,6 +26,7 @@ export const overviewKo = {
   'overview.firstUse.add': '기록 추가',
   'overview.firstUse.import': '문서·사진 가져오기',
   'overview.firstUse.record': '진료 녹음',
+  'overview.firstUse.dismissImportFeedback': '저장 안내 닫기',
   'overview.firstUse.loading': '저장된 건강 기록 확인 중',
   'overview.firstUse.failed': '저장된 건강 기록을 확인하지 못했어요.',
   'overview.firstUse.locked':

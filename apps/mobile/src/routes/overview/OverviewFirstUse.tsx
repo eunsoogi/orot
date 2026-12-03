@@ -17,6 +17,7 @@ import {
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
 import { subscribeRecentSourceSaved } from '../../storage/recentSourceEvents';
+import { useOverviewImportFeedback } from './OverviewImportFeedback';
 import { readOverviewRecordPresence } from './readOverviewRecordPresence';
 
 type State = 'loading' | 'failed' | 'locked' | 'empty' | 'populated';
@@ -33,6 +34,7 @@ export function OverviewFirstUse({
   readonly onImportRecord: () => void;
   readonly onRecordVisit: () => void;
 }) {
+  const { setResult } = useOverviewImportFeedback();
   const composer = useContext(OverviewFirstUseComposerContext);
   const visible = useContext(ConversationOverviewVisibility);
   const [phase, setPhase] = useState(AppState.currentState);
@@ -137,6 +139,7 @@ export function OverviewFirstUse({
             label={t('overview.firstUse.import')}
             onPress={() => {
               setChoicesExpanded(false);
+              setResult();
               onImportRecord();
             }}
           />

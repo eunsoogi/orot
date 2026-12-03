@@ -14,6 +14,7 @@ import { appColors } from '../layout/appColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { OverviewNextVisitCard } from './OverviewNextVisitCard';
 import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
+import { OverviewImportFeedback } from './overview/OverviewImportFeedback';
 import { OverviewFirstUse } from './overview/OverviewFirstUse';
 import { OverviewMetrics } from './overview/OverviewMetrics';
 import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
@@ -78,6 +79,7 @@ function OverviewRouteBody({
   return (
     <ChartTooltipHost style={styles.container} testID="overview-screen">
       <PageHeading testID="overview-title">{t('overview.title')}</PageHeading>
+      <OverviewImportFeedback />
       {/* The shell consumes system/navigation geometry once and owns the only vertical scroll. */}
       <View style={styles.sections} testID="overview-overview-sections">
         {onImportFirstRecord && onRecordFirstVisit && (

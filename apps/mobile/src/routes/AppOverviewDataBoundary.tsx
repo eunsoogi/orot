@@ -9,6 +9,7 @@ import type { NavigationController } from '../navigation/navigationController';
 import type { AppRootTab } from '../navigation/rootTabs';
 import { RecordsHubSection } from './RecordsHubSection';
 import { AppRouteContent } from './AppRouteContent';
+import { OverviewImportFeedbackProvider } from './overview/OverviewImportFeedback';
 import { MedicalDocumentImportRoute } from './MedicalDocumentImportRoute';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -100,7 +101,9 @@ export function AppOverviewDataBoundary({
       <Appointments.Provider value={appointmentData}>
         <Recordings.Provider value={recordingData}>
           <RecordsSourcePaging.Provider value={useIndexForRecords}>
-            {children}
+            <OverviewImportFeedbackProvider>
+              {children}
+            </OverviewImportFeedbackProvider>
           </RecordsSourcePaging.Provider>
         </Recordings.Provider>
       </Appointments.Provider>
@@ -130,7 +133,7 @@ export function AppOverviewDataRouteContent(props: RouteProps) {
     return (
       <MedicalDocumentImportRoute
         service={props.documentImportService}
-        onBack={props.actions.onBack}
+        actions={props.actions}
       />
     );
   const root = route === 'root' ? props.activeTab : undefined;

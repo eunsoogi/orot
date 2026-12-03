@@ -168,7 +168,7 @@ export function useMedicalDocumentImport(
           : t('medicalDocument.review.saved'),
       );
       await loadSavedDocuments();
-      return true;
+      return result;
     } catch (error) {
       setMessage(errorMessage(error));
     } finally {
