@@ -29,10 +29,10 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(recentAnswer))
 
         let observations = try [
-            verifyTimestamp(app, transcript: transcript, name: "older-question", expected: "Jan 2, 2035", receipt: true),
-            verifyTimestamp(app, transcript: transcript, name: "older-answer", expected: "Jan 3, 2035", receipt: false),
-            verifyTimestamp(app, transcript: transcript, name: "recent-question", expected: "9:15 AM", receipt: true),
-            verifyTimestamp(app, transcript: transcript, name: "recent-answer", expected: "9:25 AM", receipt: false),
+            verifyTimestamp(app, transcript: transcript, name: "older-question", body: "Older saved question", expected: "Jan 2, 2035", receipt: true),
+            verifyTimestamp(app, transcript: transcript, name: "older-answer", body: "Older saved answer", expected: "Jan 3, 2035", receipt: false),
+            verifyTimestamp(app, transcript: transcript, name: "recent-question", body: "Recent saved question", expected: "9:15 AM", receipt: true),
+            verifyTimestamp(app, transcript: transcript, name: "recent-answer", body: "Recent saved answer", expected: "9:25 AM", receipt: false),
         ]
         // Report AX value and label independently of OCR. This test does not sample synthesized audio.
         let data = try JSONSerialization.data(withJSONObject: observations, options: [.sortedKeys])
@@ -42,16 +42,21 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         add(attachment)
     }
 
-    private func verifyTimestamp(_ app: XCUIApplication, transcript: XCUIElement, name: String, expected: String, receipt: Bool) throws -> [String: Any] {
+    private func verifyTimestamp(_ app: XCUIApplication, transcript: XCUIElement, name: String, body: String, expected: String, receipt: Bool) throws -> [String: Any] {
         let identifier = receipt ? "conversation-message-receipt" : "conversation-answer-timestamp"
         let spoken = receipt ? "질문 제출 시각 \(expected) · 보냄 \(expected)" : expected
         let visible = receipt ? "\(expected) · 보냄" : expected
-        let pattern = words(expected).map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s+")
-        let matches = transcript.staticTexts.matching(identifier: identifier)
-            .matching(NSPredicate(format: "label MATCHES %@", ".*\(pattern).*"))
-        let element = matches.element
-        XCTAssertTrue(UITestConditions.exists(element))
-        XCTAssertEqual(matches.count, 1)
+        // Resolve the message row by its body so swapped timestamps cannot satisfy this check.
+        let rows = transcript.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "conversation-reading-row-"))
+            .containing(.staticText, identifier: body)
+        let row = rows.element
+        XCTAssertTrue(UITestConditions.exists(row), body)
+        XCTAssertEqual(rows.count, 1, body)
+        let timestamps = row.staticTexts.matching(identifier: identifier)
+        let element = timestamps.element
+        XCTAssertTrue(UITestConditions.exists(element), body)
+        XCTAssertEqual(timestamps.count, 1, body)
         let frame = try XCTUnwrap(FormUITestConditions.reveal(element, in: app, scroll: transcript, towardTop: name.hasPrefix("older-"), requireHittable: false))
         XCTAssertTrue(app.frame.intersection(transcript.frame).contains(frame))
         let snapshot = try element.snapshot()

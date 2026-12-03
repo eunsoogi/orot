@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import {
   AccessibilityInfo,
   AppRegistry,
@@ -67,20 +72,37 @@ test('the native timestamp fixture opens History and renders its four iOS observ
       const answers = screen.getAllByTestId('conversation-answer-timestamp');
       expect(receipts).toHaveLength(2);
       expect(answers).toHaveLength(2);
-      receipts.forEach((node, i) => {
-        const timestamp = ['Jan 2, 2035', '9:15 AM'][i];
-        expect(node).toHaveTextContent(timestamp + ' · 보냄');
-        expect(node.props.accessibilityLabel.replace(/\s+/g, ' ')).toBe(
-          '질문 제출 시각 ' + timestamp + ' · 보냄 ' + timestamp,
+      const rows = screen.getAllByTestId(/^conversation-reading-row-/);
+      for (const { body, timestamp, question } of [
+        {
+          body: 'Older saved question',
+          timestamp: 'Jan 2, 2035',
+          question: true,
+        },
+        {
+          body: 'Older saved answer',
+          timestamp: 'Jan 3, 2035',
+          question: false,
+        },
+        { body: 'Recent saved question', timestamp: '9:15 AM', question: true },
+        { body: 'Recent saved answer', timestamp: '9:25 AM', question: false },
+      ]) {
+        const owningRows = rows.filter(row => within(row).queryByText(body));
+        expect(owningRows).toHaveLength(1);
+        const timestampNode = within(owningRows[0]).getByTestId(
+          question
+            ? 'conversation-message-receipt'
+            : 'conversation-answer-timestamp',
         );
-      });
-      answers.forEach((node, i) => {
-        const timestamp = ['Jan 3, 2035', '9:25 AM'][i];
-        expect(node).toHaveTextContent(timestamp);
-        expect(node.props.accessibilityLabel.replace(/\s+/g, ' ')).toBe(
-          timestamp,
-        );
-      });
+        const visible = question ? timestamp + ' · 보냄' : timestamp;
+        const label = question
+          ? '질문 제출 시각 ' + visible + ' ' + timestamp
+          : visible;
+        expect(timestampNode).toHaveTextContent(visible);
+        expect(
+          timestampNode.props.accessibilityLabel.replace(/\s+/g, ' '),
+        ).toBe(label);
+      }
     } finally {
       await app.unmount();
     }
