@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import { t } from '../i18n';
 import {
@@ -15,6 +15,8 @@ import type {
 import { emptyCalendarAutoSyncState } from './calendarAutoSync';
 import type { CalendarAutoSyncState } from './calendarAutoSync';
 
+const noSubscription = () => () => undefined;
+const unrestrictedFallback = () => true;
 const MAX_TIME_REFRESH_DELAY_MS = 24 * 60 * 60 * 1000;
 
 type PendingCalendarChange =
@@ -62,6 +64,11 @@ export function useCalendarLinking(
   const [notice, setNotice] = useState('');
   const linkedAppointment = selectLinkedAppointment(appointments);
   const access = calendarSync.access ?? verifiedAccess;
+  const authority = calendarSync.timelineAuthority;
+  const canConfirm = useSyncExternalStore(
+    authority?.subscribe ?? noSubscription,
+    authority?.canRead ?? unrestrictedFallback,
+  );
   const events = calendarSync.events;
   const hasLoadedCandidates =
     calendarSync.access === 'fullAccess' && calendarSync.updatedAt !== null;
@@ -147,7 +154,6 @@ export function useCalendarLinking(
       if (state === 'active') {
         // EventKit can be unchanged after time passes, so refresh the time-derived visit filter too.
         setNow(Date.now());
-        verifyLinkedEvent(linkedAppointment).catch(() => undefined);
       }
     });
     verifyLinkedEvent(linkedAppointment).catch(() => undefined);
@@ -158,7 +164,8 @@ export function useCalendarLinking(
   }, [bridge, linkedAppointment, verifyLinkedEvent]);
 
   async function confirmSelectedEvent() {
-    if (!selectedEvent) return;
+    const current = authority?.captureRead() ?? unrestrictedFallback;
+    if (!selectedEvent || !current()) return;
     setSaving(true);
     setError('');
     try {
@@ -168,6 +175,7 @@ export function useCalendarLinking(
         selectedEvent.calendarEventSnapshot.occurrenceDate,
         selectedEvent.calendarEventSnapshot.floatingOccurrenceAt ?? null,
       );
+      if (!current()) return;
       setVerifiedAccess(latest.access);
       if (latest.access !== 'fullAccess') {
         setError(t('calendar.verifyError'));
@@ -205,6 +213,7 @@ export function useCalendarLinking(
   return {
     access,
     confirmSelectedEvent,
+    canConfirm,
     error,
     events,
     hasLoadedCandidates,
