@@ -39,6 +39,7 @@ export type {
 } from './encounter/contracts';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
 export {
+  bindOwnedLiveFinalizedRequest,
   runOwnedLiveGraphTool,
   type OwnedLiveGraphToolOptions,
 } from './multiAgent/ownedLiveGraphTool';

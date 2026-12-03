@@ -14,14 +14,48 @@ import { observeUntilAbort } from './operationObservation';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 
+type FinalizedRequest = Readonly<{
+  kind: 'app-finalized';
+  owner: LiveDelegation;
+  request: string;
+  current(): boolean;
+}>;
+
+const finalizedRequests = new WeakSet<FinalizedRequest>();
+
+/** Called by the trusted app owner after it finalizes the current user input.
+ * Socket captions and model tool arguments can never issue this receipt. */
+export function bindOwnedLiveFinalizedRequest(input: {
+  readonly kind: 'confirmed-user-request';
+  readonly owner: LiveDelegation;
+  readonly request: string;
+  readonly signal: AbortSignal;
+  readonly current: () => boolean;
+}): FinalizedRequest | undefined {
+  if (
+    input.kind !== 'confirmed-user-request' ||
+    !input.request.trim() ||
+    input.signal.aborted ||
+    input.current() !== true
+  )
+    return;
+  const { request, signal, current } = input;
+  const receipt: FinalizedRequest = Object.freeze({
+    kind: 'app-finalized',
+    owner: Object.freeze({ ...input.owner }),
+    request,
+    current: () => !signal.aborted && current() === true,
+  });
+  finalizedRequests.add(receipt);
+  return receipt;
+}
+
 export interface OwnedLiveGraphToolOptions<TResult> {
   readonly workflow: MultiAgentWorkflowOptions<TResult>;
   readonly owner: LiveDelegation;
   readonly signal: AbortSignal;
   /** Deltas and model tool arguments cannot stand in for a finalized user request. */
-  readonly utterance:
-    | { readonly kind: 'context-free'; current(): boolean }
-    | { readonly kind: 'app-finalized'; readonly request: string; current(): boolean };
+  readonly utterance: { readonly kind: 'context-free'; current(): boolean } | FinalizedRequest;
   readonly current: () => boolean;
   readonly nativeChallengeCurrent: (call: LiveToolCall) => boolean;
   readonly select: (
@@ -38,14 +72,20 @@ export interface OwnedLiveGraphToolOptions<TResult> {
  * returns a local handoff. This function never sends a provider result. */
 export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOptions<TResult>) {
   const { workflow, utterance } = input;
+  const finalized = utterance.kind === 'app-finalized';
   const exactUtterance = () =>
     utterance.current() === true &&
-    (utterance.kind === 'context-free'
-      ? !workflow.actions?.length
-      : Boolean(utterance.request.trim()) && utterance.request === workflow.request);
+    (finalized
+      ? utterance.request === workflow.request &&
+        utterance.owner.callId === input.owner.callId &&
+        utterance.owner.sessionId === input.owner.sessionId &&
+        utterance.owner.delegationId === input.owner.delegationId &&
+        utterance.owner.responseId === input.owner.responseId
+      : utterance.kind === 'context-free' && !workflow.actions?.length);
   if (
     input.signal.aborted ||
     !input.current() ||
+    (finalized && !finalizedRequests.has(utterance)) ||
     !exactUtterance() ||
     !validIdentity(workflow, utterance.kind === 'context-free') ||
     !validBudget(workflow) ||
@@ -60,6 +100,8 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     workflow.tools.some((tool) => tool.execution !== 'local_read_only' || tool.additionalModelCalls)
   )
     return;
+  // An approval denial or uncertain completion cannot replay this input receipt.
+  if (finalized && !finalizedRequests.delete(utterance)) return;
   const control = createWorkflowRunControl(input.signal, workflow.execution.budget.timeoutMs);
   let selected: LiveToolCall | undefined;
   const current = () =>
@@ -67,13 +109,25 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     input.current() &&
     exactUtterance() &&
     (!selected || input.nativeChallengeCurrent(selected) === true);
-  const fence = () => {
+  const assertCurrent = () => {
     if (!current()) throw new Error('The owned Live operation retired.');
-    return Promise.resolve();
   };
+  const fence = async () => assertCurrent();
   const context: RuntimeContext<TResult> = {
     options: {
       ...workflow,
+      actions: workflow.actions?.map((action) => ({
+        ...action,
+        async authorize(...args) {
+          assertCurrent();
+          return (await action.authorize(...args)) && current();
+        },
+        async execute(...args) {
+          // Sidecar and ordinary actions need the same owner proof at dispatch.
+          assertCurrent();
+          return action.execute(...args);
+        },
+      })),
       // A terminal local action must keep its domain's own proof before dispatch.
       beforeLocalAction: async (state, signal) => {
         await fence();
@@ -111,13 +165,13 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     selected = Object.freeze({ ...batch.calls[0]! });
     if (!current()) return;
     currentState = undefined;
-    await makeGraph(context, { endAfterOwnedTool: true }).invoke({
+    const settled = await makeGraph(context, { endAfterOwnedTool: true }).invoke({
       ...state,
       ...admitted.handoff,
     });
     if (!current()) return;
     if (admitted.handoff.phase === 'local_action')
-      return context.outcome?.status === 'result'
+      return context.outcome?.status === 'result' || (!context.outcome && settled.committedAction)
         ? { status: 'local_action' as const, call: selected }
         : undefined;
     const message = nativeToolMessagesForRequest(context.nativeToolMessages).find(
