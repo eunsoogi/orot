@@ -4,9 +4,7 @@ import {
   localClaim,
   paperClaim,
 } from '../testSupport/mixedEvidenceReportFixture';
-import { render, screen } from '@testing-library/react-native';
-import { createElement } from 'react';
-import { ConversationMessage } from '../ConversationMessage';
+import { verifyMixedEvidenceReportSources } from '../testSupport/verifyMixedEvidenceReportSources';
 import { parseConversationReport } from '../conversationReportTemplate';
 import { t } from '../../i18n';
 import { runRagConversationTurn } from '../service';
@@ -112,18 +110,7 @@ test.each([
           t('conversationTemplate.possibilities.literature'),
           t('conversationTemplate.possibilities.comparisonLimits'),
         ]);
-        await render(
-          createElement(ConversationMessage, {
-            message: { id: 1, role: 'assistant', content: result.answer },
-            onOpenSource: jest.fn(),
-            onLinkError: jest.fn(),
-          }),
-        );
-        expect(screen.getAllByRole('header')).toHaveLength(4);
-        expect(screen.getByText(local.content, { exact: false })).toBeTruthy();
-        expect(
-          screen.getByText(paperClaim.resultSpan, { exact: false }),
-        ).toBeTruthy();
+        await verifyMixedEvidenceReportSources(result);
       }
     }
   },

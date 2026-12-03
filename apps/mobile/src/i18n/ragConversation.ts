@@ -194,6 +194,9 @@ export const ragConversationKo = {
     '대화를 복원하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.conversation.toolActivitySaveFailed':
     '도구 실행 기록을 저장하지 못했어요.',
+  'ragConversation.conversation.passageSource': '기록 출처',
+  'ragConversation.conversation.passageSourceLabel':
+    '{number}번째 문단의 기록 출처 열기',
   'ragConversation.conversation.linkEvidenceSource':
     '원문 근거 열기 · {title}{provenance}{date}',
   'ragConversation.conversation.moreEvidence': '근거 {count}개 더 보기',

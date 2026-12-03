@@ -68,6 +68,7 @@ export function renderMixedEvidenceAnswer(
     answer: [local?.answer, literature?.answer, limitations]
       .filter(Boolean)
       .join('\n\n'),
+    localClaimPassages: local?.passages,
     localReferences: local?.references ?? [],
     literatureReferences: literature?.references ?? [],
   };
