@@ -111,6 +111,9 @@ final class BackupPersistenceUITests: OrotFailFastTestCase {
             success.exists || failure.exists
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [finished]), .completed, app.debugDescription)
+        if mode == "rollback", failure.exists {
+            attachRollbackFailureStep(app)
+        }
         XCTAssertTrue(success.exists, app.debugDescription)
         let output = UITestConditions.text(UITestConditions.element(app, "backup-probe-result"))
         let data = Data(output.utf8)
@@ -120,6 +123,21 @@ final class BackupPersistenceUITests: OrotFailFastTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         return result
+    }
+
+    @MainActor
+    private func attachRollbackFailureStep(_ app: XCUIApplication) {
+        // Attach only the allowlisted phase before the fail-fast success assertion.
+        let result = UITestConditions.text(UITestConditions.element(app, "backup-probe-result"))
+        let receipt = (try? JSONSerialization.jsonObject(with: Data(result.utf8))) as? [String: String]
+        let allowed = ["storage-preparation", "keychain-state", "fault-injection", "rollback-verification"]
+        let step = receipt?["stage"] == "rollback" ? receipt?["rollbackStep"] : nil
+        let fixedStep = step.flatMap { allowed.contains($0) ? $0 : nil } ?? "unclassified"
+        let sanitized = Data("{\"stage\":\"rollback\",\"rollbackStep\":\"\(fixedStep)\"}".utf8)
+        let attachment = XCTAttachment(data: sanitized, uniformTypeIdentifier: "public.json")
+        attachment.name = "backup-rollback-failure-step"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func truths(_ result: [String: Any], _ fields: [String]) {

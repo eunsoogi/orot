@@ -1,5 +1,9 @@
 type Stamp = Readonly<{ lock: string; window: string; active: number }>;
 type StampBridge = { overviewChartForegroundStamp?: () => Promise<unknown> };
+export type WaitForOverviewChartForeground = (
+  signal: AbortSignal,
+  current: () => boolean,
+) => Promise<boolean>;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 
 function stamped(value: unknown): Stamp | undefined {
@@ -23,6 +27,7 @@ function stamped(value: unknown): Stamp | undefined {
 export function bindOverviewForegroundStamp(
   bridge: StampBridge | undefined,
   current: () => boolean,
+  resumeReady?: WaitForOverviewChartForeground,
 ) {
   if (typeof bridge?.overviewChartForegroundStamp !== 'function') return;
   const read = bridge.overviewChartForegroundStamp.bind(bridge);
@@ -34,6 +39,8 @@ export function bindOverviewForegroundStamp(
     }
   }
   let anchor: Stamp | undefined;
+  let acceptedActive = 0;
+  const activeByRequest = new WeakMap<AbortSignal, number>();
   const initial = sample().then(stamp => {
     if (current()) anchor = stamp;
     return anchor;
@@ -50,19 +57,30 @@ export function bindOverviewForegroundStamp(
     signal.addEventListener('abort', cancel, { once: true });
     if (signal.aborted) cancel();
     try {
-      const pair = await Promise.race([
-        Promise.all([initial, sample()]),
-        cancelled,
-      ]);
-      if (!pair || signal.aborted || !ownsRequest() || !current()) return false;
-      const [captured, resumed] = pair;
-      return (
-        !!captured &&
-        !!resumed &&
-        resumed.lock === captured.lock &&
-        resumed.window === captured.window &&
-        resumed.active > captured.active
-      );
+      const exact = () => !signal.aborted && ownsRequest() && current();
+      const resume = async () => {
+        try {
+          if (resumeReady && (await resumeReady(signal, exact)) !== true)
+            return undefined;
+          if (exact()) return sample();
+        } catch {
+          // A rejected readiness request never authorizes the native stamp.
+        }
+      };
+      const resumed = await Promise.race([resume(), cancelled]);
+      if (!resumed || !exact()) return false;
+      const captured = await Promise.race([initial, cancelled]);
+      if (!captured || !exact()) return false;
+      if (resumed.lock !== captured.lock || resumed.window !== captured.window)
+        return false;
+      const previous = activeByRequest.get(signal);
+      if (previous !== undefined)
+        return resumed.active === previous && previous === acceptedActive;
+      if (resumed.active <= Math.max(captured.active, acceptedActive))
+        return false;
+      activeByRequest.set(signal, resumed.active);
+      acceptedActive = resumed.active;
+      return true;
     } finally {
       signal.removeEventListener('abort', cancel);
     }

@@ -1,35 +1,30 @@
-import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
+import { createOverviewReportSceneReceipt } from '../../generatedReports/overviewReportSceneReceipt';
+import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
+import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
+import {
+  overviewPossibilityStamp,
+  ownsOverviewPossibilitySelection,
+} from './overviewPossibilityOwnership';
+import { overviewPossibilityVisible } from './overviewPossibilityVisible';
+import { useOverviewPossibilityGeneration } from './useOverviewPossibilityGeneration';
 import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
 import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
 import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
-import type { SqlDatabase } from '@orot/storage';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { AppState } from 'react-native';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import type { GeneratedReportDetail } from '../../generatedReports/types';
-import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
-import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { immediateConversationChoices } from '../../ragConversation/immediateConversationChoices';
-import {
-  canSelectConversationChoice,
-  selectConversationChoice,
-} from '../../ragConversation/selectConversationChoice';
-type Inputs = {
-  readonly store: ConversationSessions;
-  readonly active: boolean;
-  readonly isCurrent: () => boolean;
-  readonly actionsCurrent?: () => boolean;
-  readonly openDatabase: (signal: AbortSignal) => Promise<SqlDatabase>;
-  readonly isCurrentDatabase: (database: SqlDatabase) => boolean;
-  readonly send?: ConversationScreenProps['onSend'];
-};
-type Display =
-  | { readonly state: 'empty' | 'loading' | 'error' }
-  | { readonly state: 'ready'; readonly detail: GeneratedReportDetail };
-/** Never load saved output on render or turn a visible local record into dispatch permission. */
+import type { Display, Inputs } from './overviewPossibilityArtifactTypes';
+export type { Display } from './overviewPossibilityArtifactTypes';
 export function useOverviewPossibilityArtifact({
   store,
   active,
+  ownership,
   isCurrent,
   actionsCurrent,
   openDatabase,
@@ -51,74 +46,82 @@ export function useOverviewPossibilityArtifact({
     session?.modelSelectionFailed ||
     session?.leaseRefreshRequired,
   );
-  const latest = session?.messages
-    .slice()
-    .reverse()
-    .find(
-      row =>
-        row.committedPossibilityOriginal ||
-        row.committedOverviewPossibilityCreatedAt,
-    );
-  const artifactId = latest?.retainedTurnId;
-  const createdAt =
-    latest?.committedPossibilityCreatedAt ??
-    latest?.committedOverviewPossibilityCreatedAt;
+  const { artifactId, createdAt } = overviewPossibilityStamp(session);
   const [display, setDisplay] = useState<Display>({ state: 'loading' });
   const settledLease = useRef<string | undefined>(undefined);
-  const { phase, displayKey } = usePossibilityHandoff(session, lease);
-  const admitted = active && phase === 'active' && !unavailable && isCurrent();
+  const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
+  const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
+  const operation = useRef<AbortController | undefined>(undefined);
+  const continuity =
+    useRef<ReturnType<typeof holdOverviewSavedReportContinuity>>(undefined);
+  const openingReady = useRef(false);
+  const [revision, refresh] = useState(0);
+  const retireOperation = useCallback(() => {
+    operation.current?.abort();
+    openingReady.current = false;
+    operation.current = undefined;
+    continuity.current = undefined;
+  }, []);
+  const invalidate = useCallback(() => {
+    retireOperation();
+    setDisplay({ state: 'loading' });
+    refresh(value => value + 1);
+  }, [retireOperation]);
+  const { canAccess, accessVersion, actionVersion } =
+    useOverviewSavedReportAccess(
+      active,
+      ownership,
+      invalidate,
+      retireOperation,
+      continuity,
+      actionsCurrent,
+    );
+  const admitted = canAccess() && !unavailable && isCurrent();
   const { denied, unlockVersion } = useColdPossibilityUnlock(
     admitted,
     isCurrent,
   );
   useEffect(() => {
     if (
-      !admitted ||
+      !canAccess() ||
+      unavailable ||
+      !isCurrent() ||
       sessionId === undefined ||
       !leaseId ||
       leaseVersion === undefined
     ) {
-      setDisplay({ state: active && leaseId ? 'loading' : 'empty' });
+      settledLease.current = displayKey;
+      setDisplay({ state: leaseId ? 'loading' : 'empty' });
       return;
     }
     settledLease.current = undefined;
     const owner = new AbortController();
-    const current = () => {
-      if (
-        owner.signal.aborted ||
-        AppState.currentState !== 'active' ||
-        !isCurrent()
-      )
-        return false;
-      const now = store.getSnapshot();
-      const row = now.sessions.find(item => item.id === sessionId);
-      const attached = store.savedReportLease(sessionId);
-      return (
-        store.ownsActiveSession(sessionId) &&
-        now.activeId === sessionId &&
-        Boolean(row) &&
-        !row?.quarantined &&
-        !row?.restoring &&
-        !row?.restoreFailed &&
-        !row?.modelSelectionPending &&
-        !row?.modelSelectionFailed &&
-        row?.modelSelectionAdmissionRevision === modelAdmission &&
-        !row?.leaseRefreshRequired &&
-        attached?.id === leaseId &&
-        attached.version === leaseVersion
-      );
-    };
+    operation.current = owner;
+    let pending: typeof continuity.current;
+    const owns = () =>
+      operation.current === owner &&
+      !owner.signal.aborted &&
+      ownership?.isCurrent() !== false &&
+      isCurrent() &&
+      ownsOverviewPossibilitySelection(store, {
+        sessionId,
+        leaseId,
+        leaseVersion,
+        modelAdmission,
+        artifactId,
+        createdAt,
+      });
+    const current = () => owns() && canAccess();
     const retire = () => {
       if (owner.signal.aborted) return;
-      owner.abort();
+      retireOperation();
       settledLease.current = displayKey;
-      // A normal phase change retires protected pixels, not the report.
       setDisplay({
         state: AppState.currentState === 'active' ? 'error' : 'loading',
       });
     };
     const release = store.subscribe(() => {
-      if (!current()) retire();
+      if (!owns()) retire();
     });
     setDisplay({ state: 'loading' });
     let initialCheck = true;
@@ -126,47 +129,66 @@ export function useOverviewPossibilityArtifact({
       owner.signal,
       retire,
       undefined,
-      undefined,
+      () => continuity.current !== undefined && owns(),
       () => {
         if (initialCheck && current()) denied.current = true;
       },
     );
-    if (opening?.current() && current()) {
-      openDatabase(owner.signal)
-        .then(async database => {
-          if (!current() || !(await opening.confirm()) || !current()) return;
-          initialCheck = false;
-          return loadOverviewPossibilityFollowingWriters({
-            database,
-            activeLease: { id: leaseId, version: leaseVersion },
-            signal: owner.signal,
-            current,
-            isCurrentDatabase,
-            confirmProtected: opening.confirm,
-            stamp:
-              artifactId && createdAt ? { artifactId, createdAt } : undefined,
-            waiting: () => setDisplay({ state: 'loading' }),
-            retire,
-            publish: detail => {
-              settledLease.current = displayKey;
-              setDisplay(
-                detail ? { state: 'ready', detail } : { state: 'empty' },
-              );
-            },
-          });
-        })
-        .catch(() => {
-          if (current()) retire();
-        });
-    } else retire();
+    const scene = createOverviewReportSceneReceipt(owner.signal, owns);
+    const read = async () => {
+      if (!opening?.current() || !current()) return;
+      if (!(await scene.open()) || !current()) return retire();
+      const database = await openDatabase(owner.signal);
+      // Opening binds no report data. A retired opener must not reach the probe
+      // or start SQL; both positive witnesses still gate the first report read.
+      if (!current() || !(await opening.confirm()) || !current()) return;
+      if (!(await scene.confirmRead()) || !current()) return retire();
+      openingReady.current = true;
+      initialCheck = false;
+      await loadOverviewPossibilityFollowingWriters({
+        database,
+        activeLease: { id: leaseId, version: leaseVersion },
+        signal: owner.signal,
+        current,
+        isCurrentDatabase,
+        overviewContinuity: {
+          scene,
+          owns: candidate => owns() && isCurrentDatabase(candidate),
+          retained: proof => {
+            pending = proof;
+          },
+        },
+        confirmProtected: async () =>
+          (await opening.confirm()) && (await scene.confirmRead()),
+        stamp: artifactId && createdAt ? { artifactId, createdAt } : undefined,
+        waiting: () => {
+          pending = undefined;
+          continuity.current = undefined;
+          setDisplay({ state: 'loading' });
+        },
+        retire,
+        publish: detail => {
+          continuity.current = detail ? pending : undefined;
+          settledLease.current = displayKey;
+          setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
+        },
+      });
+    };
+    read().catch(() => {
+      if (current()) retire();
+    });
     return () => {
       denied.current = false;
       release();
-      owner.abort();
+      if (operation.current === owner) retireOperation();
+      else owner.abort();
     };
   }, [
-    active,
-    admitted,
+    accessVersion,
+    canAccess,
+    unavailable,
+    revision,
+    retireOperation,
     denied,
     unlockVersion,
     isCurrent,
@@ -178,72 +200,44 @@ export function useOverviewPossibilityArtifact({
     leaseVersion,
     modelAdmission,
     openDatabase,
+    ownership,
     sessionId,
     store,
   ]);
-
-  const generation = useOverviewWidgetActionProgress(session?.id);
-  const canCreate = Boolean(
-    admitted &&
-    actionsCurrent?.() !== false &&
-    send &&
-    lease &&
-    session &&
-    !session.dailyReport &&
-    canSelectConversationChoice(store, session),
-  );
-  const create = () => {
-    if (!canCreate || !send || !session || !lease) return;
-    const current = () => {
-      const attached = store.savedReportLease(session.id);
-      return (
-        isCurrent() &&
-        actionsCurrent?.() !== false &&
-        AppState.currentState === 'active' &&
-        store.ownsActiveSession(session.id) &&
-        attached?.id === lease.id &&
-        attached.version === lease.version &&
-        !store.getSnapshot().sessions.find(row => row.id === session.id)
-          ?.dailyReport
-      );
-    };
-    immediateConversationChoices(
-      store,
-      session.id,
-      {
-        possibilities: () => {
-          selectConversationChoice(store, 'possibilities', current);
-        },
-      },
-      send,
-      undefined,
-      current,
-      operation => generation.observe(session.id, operation),
-    )?.possibilities?.();
-  };
-  const visible: Display = !admitted
-    ? {
-        state:
-          active &&
-          (session?.restoring ||
-            session?.modelSelectionPending ||
-            (phase !== 'active' && lease))
-            ? 'loading'
-            : 'empty',
-      }
-    : display.state === 'ready' &&
-        display.detail.possibilityOriginalCurrent?.() !== true
-      ? { state: 'error' }
-      : display;
+  const renderAction = actionVersion.current;
+  const generationActionsCurrent = () =>
+    openingReady.current &&
+    actionVersion.current === renderAction &&
+    actionsCurrent?.() !== false;
+  const generation = useOverviewPossibilityGeneration({
+    store,
+    session,
+    lease,
+    admitted,
+    isCurrent,
+    actionsCurrent: generationActionsCurrent,
+    send,
+  });
+  const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
+  const visible = overviewPossibilityVisible({
+    admitted,
+    display,
+    active,
+    session,
+    phase,
+    lease,
+    sameKey: settledLease.current === displayKey,
+  });
   return {
     ...visible,
+    canAct,
     actionBusy: admitted && generation.busy,
     settledForHandoff:
       admitted &&
       Boolean(lease) &&
       visible.state !== 'loading' &&
       settledLease.current === displayKey,
-    canCreate,
-    create,
+    canCreate: generation.canCreate,
+    create: generation.create,
   };
 }

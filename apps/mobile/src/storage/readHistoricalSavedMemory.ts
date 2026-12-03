@@ -59,16 +59,18 @@ export async function readHistoricalSavedMemory(
     // A cached encrypted handle alone does not prove the device can currently reveal data.
     const database = await openLocalAgentMemoryDatabase();
     if (!current()) return null;
-    let epoch = acquireIndependentReadEpoch(database);
-    if (!epoch) {
-      // A legitimate write on this owner can delay the initial witness. Only
-      // retry admission, not a failed historical proof or a selected stale row.
-      const budget = 2_500;
-      const deadline = performance.now() + budget;
+    let deadline: number | undefined;
+    const acquireAfterSettlement = async () => {
+      // The initial witness and one fresh proof share an admission budget.
+      // Settlement proves neither that this owner is still selected nor that
+      // the old bytes may be returned.
+      deadline ??= performance.now() + 2_500;
+      const remaining = deadline - performance.now();
       if (
+        remaining <= 0 ||
         !(await awaitIndependentReadSettlement(
           database,
-          budget,
+          remaining,
           lifetime.signal,
         )) ||
         !current() ||
@@ -78,10 +80,12 @@ export async function readHistoricalSavedMemory(
         !current() ||
         performance.now() >= deadline
       )
-        return null;
-      epoch = acquireIndependentReadEpoch(database);
-      if (!epoch) return null;
-    }
+        return undefined;
+      return acquireIndependentReadEpoch(database);
+    };
+    let epoch =
+      acquireIndependentReadEpoch(database) ?? (await acquireAfterSettlement());
+    if (!epoch) return null;
     // A same-owner commit can retire the witness after the SQLite snapshot
     // settles or during the UIKit check. Never return those first bytes:
     // allow one fresh exact proof, not a retry of missing or revoked content.
@@ -109,7 +113,9 @@ export async function readHistoricalSavedMemory(
         epoch.dispose();
       }
       if (attempt !== 0) return null;
-      epoch = acquireIndependentReadEpoch(database);
+      epoch =
+        acquireIndependentReadEpoch(database) ??
+        (await acquireAfterSettlement());
       if (!epoch) return null;
     }
     return null;

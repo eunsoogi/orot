@@ -17,6 +17,7 @@ const names = [
   'Duo',
   'Duo-actions',
   'reading',
+  'historical',
 ] as const;
 
 /** Test-product-only, once per scenario. A deletion must stay deleted after relaunch.
@@ -45,12 +46,13 @@ export async function seedMemoryHistory(name: unknown): Promise<void> {
     );
     if (prior.rows.length) return;
     const repository = createManualHistoryRepository(scoped);
-    await repository.create({
-      kind: 'note',
-      title: `Synthetic ${String(name)} original`,
-      details: 'Synthetic previously stored user statement.',
-      effectiveDate: { status: 'unknown' },
-    });
+    if (name !== 'historical')
+      await repository.create({
+        kind: 'note',
+        title: `Synthetic ${String(name)} original`,
+        details: 'Synthetic previously stored user statement.',
+        effectiveDate: { status: 'unknown' },
+      });
     if (name === 'unified') {
       // This second original keeps its projection through the first original's correction and relaunch.
       const retained = await repository.create({
