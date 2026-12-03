@@ -21,13 +21,20 @@ function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
 }
 
-test.each(['older retained', 'older removed'] as const)(
-  'the saved Summary card selects the latest exact archived turn with a stale history page: %s',
+test.each([
+  'older retained',
+  'older removed',
+  'last removed with hint',
+  'last removed without hint',
+  'protected data denied',
+  'selected body missing',
+] as const)(
+  'the saved Summary card distinguishes a stale page from durable selection outcomes: %s',
   async mode => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const scene = installOverviewNativeSceneFixture();
-    installProtection(true);
+    const protection = installProtection(true);
     const f = await overviewHealthSummaryFixture();
     const options = f.services.conversationSessionOptions!;
     const original = createConversationSessions(options());
@@ -72,20 +79,23 @@ test.each(['older retained', 'older removed'] as const)(
         throw new Error('Missing archived projection fixture');
       await unmount();
       unmount = undefined;
+      const hasHint = mode !== 'last removed without hint';
       restored = createConversationSessions({
         ...options(),
         // A history page captured before another saved turn completed.
         readSavedHistoryDisplay: async () => ({
-          rows: [
-            {
-              kind: 'answer',
-              id: pageRow.id,
-              createdAt: pageRow.createdAt,
-              question: pageRow.question,
-              answer: pageRow.answer,
-              healthSummary: pageRow.healthSummary,
-            },
-          ],
+          rows: hasHint
+            ? [
+                {
+                  kind: 'answer',
+                  id: pageRow.id,
+                  createdAt: pageRow.createdAt,
+                  question: pageRow.question,
+                  answer: pageRow.answer,
+                  healthSummary: pageRow.healthSummary,
+                },
+              ]
+            : [],
           nextCursor: null,
         }),
       });
@@ -97,7 +107,9 @@ test.each(['older retained', 'older removed'] as const)(
       expect(
         restored.getSnapshot().sessions.find(row => row.id === selected)
           ?.savedHistoryDisplay?.[0]?.row.id,
-      ).toBe(older.id);
+      ).toBe(hasHint ? older.id : undefined);
+      const hasNewer = mode === 'older retained' || mode === 'older removed';
+      const lastRemoved = mode === 'last removed with hint' || !hasHint;
       const latest = {
         id: 'synthetic-newer-summary-turn',
         sessionId: lease.id,
@@ -105,14 +117,34 @@ test.each(['older retained', 'older removed'] as const)(
         createdAt: new Date(Date.parse(older.createdAt) + 1000).toISOString(),
         question: older.question,
       };
-      await f.artifactStorage.startRequest(latest);
-      await f.artifactStorage.append({ ...older, ...latest });
-      if (mode === 'older removed')
+      if (hasNewer) {
+        await f.artifactStorage.startRequest(latest);
+        await f.artifactStorage.append({ ...older, ...latest });
+      }
+      if (mode === 'older removed' || lastRemoved)
         await f.database.execute(
           'DELETE FROM conversation_artifacts WHERE id = ?',
           [older.id],
         );
+      if (mode === 'protected data denied')
+        protection.probe.mockResolvedValue(false);
+      if (mode === 'selected body missing')
+        await f.database.execute(
+          'DELETE FROM symptom_summary_runs WHERE id = ?',
+          [older.healthSummary.summaryId],
+        );
       ({ unmount } = await render(<Mounted {...props} store={restored} />));
+      if (!hasNewer) {
+        const empty = '건강 기록의 주요 내용을 요약할 수 있어요.';
+        const error = '결과를 준비하지 못했어요.';
+        expect(
+          await screen.findByText(lastRemoved ? empty : error),
+        ).toBeVisible();
+        expect(screen.queryByText(lastRemoved ? error : empty)).toBeNull();
+        expect(screen.queryByTestId('health-summary-card')).toBeNull();
+        expect(f.synthesize).toHaveBeenCalledTimes(1);
+        return;
+      }
       expect(await screen.findByTestId('health-summary-card')).toBeVisible();
       await fireEvent.press(
         screen.getByTestId(

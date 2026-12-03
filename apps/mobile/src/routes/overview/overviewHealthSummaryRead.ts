@@ -182,6 +182,8 @@ export async function readOverviewHealthSummary(
   const discover = locate && (!candidate || candidate.revision !== undefined);
   const selected = discover ? await locate(lease) : candidate?.id;
   if (!current()) return;
+  // Only the authoritative locator can certify absence despite a stale hint.
+  if (selected === null) return null;
   if (!selected) return candidate ? undefined : null;
   const expected = candidate?.id === selected ? candidate : undefined;
   const [row] = await storage.readSessionPresentationMany(
