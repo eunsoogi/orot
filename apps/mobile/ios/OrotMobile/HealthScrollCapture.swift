@@ -18,8 +18,9 @@
             let scale: CGFloat
         }
 
-        private func signature(_ window: UIWindow, _ scene: UIWindowScene) -> Geometry {
-            Geometry(bounds: window.bounds, orientation: scene.effectiveGeometry.interfaceOrientation.rawValue, scale: scene.screen.scale)
+        private func signature(_ window: UIWindow, _ scene: UIWindowScene) -> Geometry? {
+            guard #available(iOS 16.0, *) else { return nil }
+            return Geometry(bounds: window.bounds, orientation: scene.effectiveGeometry.interfaceOrientation.rawValue, scale: scene.screen.scale)
         }
 
         private var records: [[String: Any]] = []
@@ -53,6 +54,10 @@
             guard owners.count == 1, let (window, scroll) = owners.first, let scene = window.windowScene else {
                 throw NSError(domain: "HealthScrollCapture", code: 1)
             }
+            guard let geometry = signature(window, scene) else {
+                // The capture requires a genuine same-scene orientation receipt.
+                throw NSError(domain: "HealthScrollCapture", code: 6)
+            }
             // Bounce is not overflow: refuse to arm unless this actual owner can scroll.
             guard scroll.isScrollEnabled, scroll.contentSize.height > scroll.bounds.height + 1 else {
                 throw NSError(domain: "HealthScrollCapture", code: 3)
@@ -63,7 +68,7 @@
             self.scroll = scroll
             self.directory = directory
             self.scene = scene
-            geometry = signature(window, scene)
+            self.geometry = geometry
             records = []
             lostOwner = false
             let link = CADisplayLink(target: self, selector: #selector(sample))
@@ -78,10 +83,10 @@
                 lostOwner = true
                 return
             }
-            guard scroll.isDragging, records.count < 48 else { return }
+            guard let geometry, scroll.isDragging, records.count < 48 else { return }
             let screen = scene.screen
             let bounds = window.bounds
-            let orientation = scene.effectiveGeometry.interfaceOrientation.rawValue
+            let orientation = geometry.orientation
             let viewport = scroll.convert(scroll.bounds, to: window).intersection(bounds)
             let format = UIGraphicsImageRendererFormat.default()
             format.scale = screen.scale
