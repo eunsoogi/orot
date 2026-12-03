@@ -76,13 +76,22 @@ export function GeneratedReportSourceDestination({
     };
     async function resolve() {
       const { target, ordinal } = selection;
-      if ('standaloneSummaryRevision' in target) {
+      {
         // The destination owns the witness through display, including after the
         // source query has finished and released its own protection watcher.
-        const protection = watchSavedReportNativeProtection(signal, () => {
-          if (pending.current === controller) clear();
+        let protection: ReturnType<typeof watchSavedReportNativeProtection>;
+        protection = watchSavedReportNativeProtection(signal, () => {
+          if (
+            (protection || 'standaloneSummaryRevision' in target) &&
+            pending.current === controller
+          )
+            clear();
         });
-        if (!protection || !(await protection.confirm()) || signal.aborted)
+        if (
+          (protection && !(await protection.confirm())) ||
+          (!protection && 'standaloneSummaryRevision' in target) ||
+          signal.aborted
+        )
           return settle(null);
       }
       const reader = await openGeneratedReportReader();

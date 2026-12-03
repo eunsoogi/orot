@@ -62,6 +62,7 @@ export async function assertRetainedRecordsCurrent(
   records: SavedRecordSummarySource['records'],
   manualHistory: ManualHistoryRepository,
   reference?: EvidenceReference,
+  savedDisplay = false,
 ) {
   const batch = await readRetainedRecordRows(tx, records);
   // Only symptoms and reviewed memories can reference the legacy symptom quarantine.
@@ -109,6 +110,14 @@ export async function assertRetainedRecordsCurrent(
       current!.stale ||
       (current!.superseded === true &&
         !transcriptAncestors(record.id, serialized));
+    // These records can be corrected in place. Keep existence and stale
+    // fences for display, and retain revision checks for evidence consumers.
+    if (
+      savedDisplay &&
+      !stale &&
+      (record.kind === 'health_observation' || record.kind === 'appointment')
+    )
+      continue;
     const digest = writeTypedFingerprint(tx, record, serialized);
     if (digest === undefined)
       assertRetainedRecordRevision(serialized, record.revision, stale, memory);

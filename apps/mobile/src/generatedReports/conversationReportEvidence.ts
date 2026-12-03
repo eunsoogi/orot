@@ -75,13 +75,20 @@ export async function readConversationReportEvidence(
   try {
     if (typed && (!proof || !(await proof.confirm()) || !proof.current()))
       return null;
+    const exact =
+      proof &&
+      (await storage.readSavedPossibilityDetail({
+        artifactId: row.id,
+        createdAt: row.createdAt,
+        lease: { id: sessionId, version: sessionVersion },
+        current: proof.current,
+        confirmProtected: proof.confirm,
+      }));
     let saved: Awaited<ReturnType<typeof storage.read>>;
     try {
-      [saved = null] = await storage.readSessionMany(
-        sessionId,
-        sessionVersion,
-        [row.id],
-      );
+      [saved = null] = typed
+        ? [exact ? (exact.savedArtifact ?? null) : null]
+        : await storage.readSessionMany(sessionId, sessionVersion, [row.id]);
     } catch (error) {
       // A hide/clear/undo cannot rebind to whichever version happens to be active now.
       if ((await storage.activeSessionVersion(sessionId)) !== sessionVersion)
@@ -101,15 +108,6 @@ export async function readConversationReportEvidence(
     )
       return null;
     if (Boolean(saved.possibilityOriginal) !== typed) return null;
-    const exact =
-      proof &&
-      (await storage.readPossibilityOriginal({
-        artifactId: row.id,
-        createdAt: row.createdAt,
-        lease: { id: sessionId, version: sessionVersion },
-        current: proof.current,
-        confirmProtected: proof.confirm,
-      }));
     if (
       proof &&
       (!exact ||
