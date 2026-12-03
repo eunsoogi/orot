@@ -122,6 +122,7 @@ export const fixtureTests = [
   'OrotUITests/ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
   'OrotUITests/ConversationHealthSummaryUITests/testSyntheticSummaryCardSourceRetryAndVoiceOver',
   'OrotUITests/RecordsReadingUITests/testCompactSavedMemoryAndSummaryRemainReadableAtLargeText',
+  'OrotUITests/RecordsReadingUITests/testHistoricalMemoryReopensSameOriginalAfterForegroundReturn',
   // Keep the visit-entry review, long question, large text and native keyboard boundary in the fixture suite.
   'OrotUITests/ConversationVisitPreparationUITests/testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard',
   'OrotUITests/KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes',

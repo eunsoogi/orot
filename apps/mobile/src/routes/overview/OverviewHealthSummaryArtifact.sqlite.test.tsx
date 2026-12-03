@@ -1,3 +1,4 @@
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -176,3 +177,10 @@ test('native protection denial stops a Home Create tap before any selected gener
     f.close();
   }
 });
+
+// Exercise the stock admission reader with the same native scene contract.
+let restoreOverviewScene: (() => void) | undefined;
+beforeEach(() => {
+  restoreOverviewScene = installOverviewNativeSceneFixture().restore;
+});
+afterEach(() => restoreOverviewScene?.());

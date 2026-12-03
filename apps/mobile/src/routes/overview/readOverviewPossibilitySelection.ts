@@ -72,7 +72,11 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
         ...input,
         isCurrentDatabase: currentDatabase,
         retireSelection: reason => {
-          if (!current()) return;
+          if (attempt !== generation || input.signal.aborted) return;
+          if (!input.current()) {
+            input.retire();
+            return;
+          }
           if (reason !== 'writer' || !currentDatabase(input.database)) {
             input.retire();
             return;
@@ -83,7 +87,14 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
           load();
         },
       });
-      if (current()) input.publish(detail);
+      if (!current()) return;
+      const protectedReady = await input.confirmProtected();
+      if (!current()) return;
+      if (!protectedReady || detail?.possibilityOriginalCurrent?.() === false) {
+        input.retire();
+        return;
+      }
+      input.publish(detail);
     } catch {
       if (current()) input.retire();
     }

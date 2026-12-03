@@ -232,7 +232,10 @@ test.each([
     const document = screen.getByTestId('medical-document-source-1');
     const documentTitle = within(document).getByText('Synthetic document last');
     expect(documentTitle.props.allowFontScaling).toBe(true);
-    expect(documentTitle.props.numberOfLines).toBe(2);
+    // Accessibility rows grow with the title; compact grid tiles reserve two lines.
+    expect(documentTitle.props.numberOfLines).toBe(
+      fontScale >= 2 ? undefined : 2,
+    );
     expect(screen.getByTestId('medical-document-catalog-grid')).toHaveStyle({
       flexWrap: 'wrap',
     });

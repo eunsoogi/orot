@@ -4,6 +4,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
+  appendDefaultOverviewArtifacts,
+  coalesceOverviewHeartSelection,
   defaultOverviewMetrics,
   saveOverviewMetricSelection,
   type OverviewMetric,
@@ -85,7 +87,14 @@ export function useOverviewDisplayState(
       );
       if (selectionGeneration.current === revision) {
         setSelection(snapshot.selection);
-        setWidgets(snapshot.widgets);
+        // Even legacy defaults become an admitted configuration after this
+        // read. Clearing protected values must not drop the enabled slots.
+        setWidgets(
+          snapshot.widgets ??
+            appendDefaultOverviewArtifacts(
+              coalesceOverviewHeartSelection(snapshot.selection),
+            ),
+        );
         setStepRequest(existing =>
           !read
             ? undefined
