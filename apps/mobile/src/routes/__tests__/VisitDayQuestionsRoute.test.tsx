@@ -10,6 +10,13 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { captureOverviewAppState } from '../overview/testSupport/overviewHeartForegroundFixture';
 import { VisitDayQuestionsRoute } from '../VisitDayQuestionsRoute';
 
+jest.mock(
+  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () => ({
+    hasAppointmentPreparationSnapshotSurface: true,
+    AppointmentPreparationSnapshotSurface: require('react-native').View,
+  }),
+);
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: jest.fn(() => true),
@@ -164,6 +171,7 @@ test('keeps a settled visit through unchanged child and app returns and reloads 
   const view = await render(f.view());
   try {
     expect(await screen.findByText('Synthetic question')).toBeVisible();
+    const settledNode = screen.getByText('Synthetic question');
     const settledNative = stamp.mock.calls.length;
     jest.mocked(useIsFocused).mockReturnValue(false);
     await view.rerender(f.view());
@@ -174,9 +182,19 @@ test('keeps a settled visit through unchanged child and app returns and reloads 
     expect(f.runtime.list).toHaveBeenCalledTimes(2);
     expect(stamp).toHaveBeenCalledTimes(settledNative);
     await act(() => app.move('background'));
-    expect(screen.queryByText('Synthetic question')).toBeNull();
+    let completeProof!: (value: string) => void;
+    stamp.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          completeProof = resolve;
+        }),
+    );
     await act(() => app.move('active'));
-    expect(screen.getByText('Synthetic question')).toBeVisible();
+    expect(screen.getByText('Synthetic question')).toBe(settledNode);
+    expect(settledNode).toBeVisible();
+    expect(f.load).toHaveBeenCalledTimes(1);
+    await act(() => completeProof(generation));
+    expect(settledNode).toBeVisible();
     expect(stamp).toHaveBeenCalledTimes(settledNative + 1);
     expect(protectedDataAvailable).toHaveBeenCalledTimes(1);
     expect(f.load).toHaveBeenCalledTimes(1);

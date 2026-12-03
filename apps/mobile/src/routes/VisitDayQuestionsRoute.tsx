@@ -5,6 +5,10 @@ import { useIsFocused } from '@react-navigation/native';
 import type { Appointment } from '@orot/storage';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import type { SavedVisitQuestionsLoadState } from '../aiFeatures/integration/savedVisitQuestions';
+import {
+  AppointmentPreparationSnapshotSurface,
+  hasAppointmentPreparationSnapshotSurface,
+} from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { useAppointmentReminderRuntime } from '../appointmentReminders/AppointmentReminderContext';
 import {
   subscribeLocalDataClear,
@@ -40,6 +44,9 @@ export function VisitDayQuestionsRoute({
     appointment: Appointment;
     saved: SavedVisitQuestionsLoadState;
   } | null>(null);
+  const latestCoverage = useRef(0);
+  const [coverageGeneration, setCoverageGeneration] = useState<number>();
+  const [paintGeneration, setPaintGeneration] = useState<number>();
   const [failed, setFailed] = useState(false);
   const [locked, setLocked] = useState(false);
   const id = runtime?.overviewPreparationTargets.get(routeKey);
@@ -58,9 +65,20 @@ export function VisitDayQuestionsRoute({
     settledOwner.current = undefined;
     generation.current = undefined;
     setState(null);
+    setPaintGeneration(undefined);
     setFailed(false);
     setAttempt(value => value + 1);
   }, []);
+  const onLocalized = useCallback(
+    (next: number) => {
+      // Only a fresh read may acknowledge a cover installed after real lock.
+      if (next <= latestCoverage.current) return;
+      latestCoverage.current = next;
+      setCoverageGeneration(next);
+      invalidate();
+    },
+    [invalidate],
+  );
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -130,6 +148,7 @@ export function VisitDayQuestionsRoute({
         generation.current = stamp;
         setFailed(false);
         setState({ appointment, saved });
+        setPaintGeneration(coverageGeneration);
       }
     };
     read().catch(() => {
@@ -152,6 +171,7 @@ export function VisitDayQuestionsRoute({
     invalidate,
     loadSavedQuestions,
     attempt,
+    coverageGeneration,
   ]);
   useEffect(() => {
     let phase = AppState.currentState;
@@ -173,7 +193,11 @@ export function VisitDayQuestionsRoute({
       }
       readVisitProtectionGeneration().then(current => {
         if (disposed || version !== exact) return;
-        if (generation.current === expected && current !== expected)
+        if (
+          generation.current === expected &&
+          current !== expected &&
+          (current !== undefined || !hasAppointmentPreparationSnapshotSurface)
+        )
           invalidate();
         setForeground(true);
       });
@@ -193,10 +217,24 @@ export function VisitDayQuestionsRoute({
   }, [protectedBridge, invalidate]);
   const blocked = !foreground || !focused || locked;
   const owned = settledOwner.current === owner;
-  const visible = !blocked && owned ? state : null;
+  // UIKit protects an admitted body during a real lock. Until a foreground
+  // witness returns, keep its layout and accessibility but withhold new actions.
+  const admitted = owned && !locked && state;
+  const visible =
+    admitted && (!blocked || hasAppointmentPreparationSnapshotSurface)
+      ? admitted
+      : null;
   return (
     <NavigationRouteScrollView>
-      <View testID="visit-day-questions" style={styles.container}>
+      <AppointmentPreparationSnapshotSurface
+        testID="visit-day-questions"
+        style={styles.container}
+        onLocalized={onLocalized}
+        presentationGeneration={paintGeneration}
+        pointerEvents={blocked ? 'none' : 'auto'}
+        accessibilityElementsHidden={!focused}
+        importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
+      >
         <View style={styles.header}>
           <AppText accessibilityRole="header" style={styles.title}>
             {t('visitDayQuestions.title')}
@@ -205,7 +243,7 @@ export function VisitDayQuestionsRoute({
             {t('visitDayQuestions.readOnly')}
           </AppText>
         </View>
-        {blocked ? null : (failed && owned) ||
+        {blocked && !visible ? null : (failed && owned) ||
           visible?.saved.status === 'error' ? (
           <>
             <AppText accessibilityRole="alert">
@@ -228,14 +266,16 @@ export function VisitDayQuestionsRoute({
             {onOpenPreparation ? (
               <AppButton
                 title={t('appointments.preparation.preparationTitle')}
-                onPress={onOpenPreparation}
+                onPress={() => {
+                  if (!blocked) onOpenPreparation();
+                }}
               />
             ) : null}
           </>
         ) : (
           <AppText>{t('appointments.preparation.loading')}</AppText>
         )}
-      </View>
+      </AppointmentPreparationSnapshotSurface>
     </NavigationRouteScrollView>
   );
 }

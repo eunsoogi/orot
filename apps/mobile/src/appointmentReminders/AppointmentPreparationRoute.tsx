@@ -63,6 +63,9 @@ export function AppointmentPreparationRoute({
         style={styles.container}
         testID="appointment-preparation"
         onLocalized={onLocalized}
+        pointerEvents={focused ? 'auto' : 'none'}
+        accessibilityElementsHidden={!focused}
+        importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
         presentationGeneration={state?.coverageGeneration}
       >
         <AppText accessibilityRole="header" style={styles.title}>
@@ -86,7 +89,7 @@ export function AppointmentPreparationRoute({
               />
             ) : null}
           </>
-        ) : focused && state ? (
+        ) : state ? (
           <>
             <AppText>
               {state.appointment.clinicLabel ??

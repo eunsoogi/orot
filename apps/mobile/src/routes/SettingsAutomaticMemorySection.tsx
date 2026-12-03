@@ -59,6 +59,7 @@ export function SettingsAutomaticMemorySection({
       ? 'settings-routine-memory'
       : 'settings-automatic-memory';
   const [status, setStatus] = useState<Status>('checking');
+  const [rechecking, setRechecking] = useState(false);
   const routeOwner = useRef<{
     connection?: Connection;
     attempt?: object;
@@ -68,6 +69,7 @@ export function SettingsAutomaticMemorySection({
 
   useLayoutEffect(() => {
     if (!ownership) return;
+    setStatus('checking');
     let active = false;
     const current = (): boolean =>
       routeOwner.current === scope && active && ownership.isCurrent();
@@ -78,7 +80,12 @@ export function SettingsAutomaticMemorySection({
         const attempt = {};
         scope.attempt = attempt;
         const live = () => current() && scope.attempt === attempt;
-        setStatus('checking');
+        // Logical Back admission must fence writes while the store reopens.
+        // Keep the settled preference and its Switch mounted during that check.
+        setRechecking(true);
+        setStatus(previous =>
+          previous === 'on' || previous === 'off' ? previous : 'checking',
+        );
         try {
           // Do not load the native storage bridge for an unowned route.
           const ports =
@@ -101,7 +108,10 @@ export function SettingsAutomaticMemorySection({
         } catch {
           if (live()) setStatus('unavailable');
         } finally {
-          if (live()) scope.attempt = undefined;
+          if (live()) {
+            scope.attempt = undefined;
+            setRechecking(false);
+          }
         }
       },
     };
@@ -159,6 +169,7 @@ export function SettingsAutomaticMemorySection({
 
   const displayStatus = ownership ? status : 'unavailable';
   const writing = displayStatus === 'enabling' || displayStatus === 'disabling';
+  const disabled = writing || rechecking;
   const available = displayStatus === 'on' || displayStatus === 'off';
   return (
     <SettingsMemoryControl
@@ -175,8 +186,8 @@ export function SettingsAutomaticMemorySection({
             style={settingsMemorySwitchStyle}
             accessibilityLabel={t(`${settingsKey}.title`)}
             testID={`${testId}-toggle`}
-            accessibilityState={{ disabled: writing }}
-            disabled={writing}
+            accessibilityState={{ disabled }}
+            disabled={disabled}
             value={displayStatus === 'on' || displayStatus === 'disabling'}
             onValueChange={next => {
               if (available && next !== (displayStatus === 'on')) change(next);
