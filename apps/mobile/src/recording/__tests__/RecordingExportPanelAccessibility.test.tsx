@@ -1,7 +1,11 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import RecordingExportPanel from '../RecordingExportPanel';
-import { createServices, original, source } from '../recordingExportTestFixtures';
+import {
+  createServices,
+  original,
+  source,
+} from '../recordingExportTestFixtures';
 
 test('gives both inline export descriptions full card width at accessible text sizes', async () => {
   const initial = Dimensions.get('window');
