@@ -8,7 +8,7 @@ const second = {
   ...local,
   evidenceId: 'other',
   sourceId: 'other-record',
-  content: '합성 운동 기록이에요.',
+  content: '합성 **운동** 기록이에요.',
 };
 const rendered = renderLocalClaims(
   [
@@ -41,6 +41,7 @@ test('each source button opens the owning record and disappears when that citati
     />
   );
   const renderedRow = await render(display([second, local]));
+  expect(screen.getByText('운동')).toHaveStyle({ fontWeight: '700' });
   const firstAction = '1번째 문단의 기록 출처 열기';
   const secondAction = '2번째 문단의 기록 출처 열기';
   await fireEvent.press(screen.getByRole('button', { name: firstAction }));

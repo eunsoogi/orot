@@ -6,6 +6,7 @@ type Heading = {
 };
 type Paragraph = {
   readonly kind: 'paragraph';
+  readonly originalText?: string;
   readonly runs: readonly MarkdownRun[];
 };
 type Code = { readonly kind: 'code'; readonly text: string };
@@ -28,6 +29,7 @@ const item = /^ {0,3}([-+*]|\d{1,9}[.)])[ \t]+(.+)$/u;
 /** Presentation-only admission. Over-budget/plain content keep the existing text path. */
 export function parseAssistantMarkdown(
   content: string,
+  includeOriginalParagraphs = false,
 ): readonly MarkdownBlock[] | undefined {
   if (content.length > maxLength || !/[\n\\`_*#[+~-]/u.test(content))
     return undefined;
@@ -50,7 +52,13 @@ export function parseAssistantMarkdown(
   };
   const flush = () => {
     if (!paragraph.length) return;
-    blocks.push({ kind: 'paragraph', runs: runs(paragraph.join('\n')) });
+    const originalText = paragraph.join('\n');
+    blocks.push({
+      kind: 'paragraph',
+      runs: runs(originalText),
+      // Source attribution matches the complete pre-render paragraph, never its formatted runs.
+      ...(includeOriginalParagraphs ? { originalText } : {}),
+    });
     paragraph = [];
   };
   for (let i = 0; i < lines.length; i += 1) {

@@ -145,10 +145,8 @@ export const ConversationMessageText = memo(
       !user &&
       assistantFormat &&
       (!allowReport || !hasConversationReportTitle(content))
-        ? parseAssistantMarkdown(content)
+        ? parseAssistantMarkdown(content, Boolean(passageActions))
         : undefined;
-    // For source-composed plain prose, keep the existing Markdown renderer
-    // whenever the answer needs formatting that a passage block cannot preserve.
     if (passageActions && !markdown)
       return (
         <ConversationPassageText
@@ -162,6 +160,7 @@ export const ConversationMessageText = memo(
       return (
         <AssistantMarkdown
           blocks={markdown}
+          passageActions={passageActions}
           testID={testID}
           selectable={selectable}
           onLinkError={onLinkError}

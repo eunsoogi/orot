@@ -30,31 +30,45 @@ export function ConversationPassageText({
         .trimEnd()
         .split(passageBreak)
         .map((text, index) => {
-          const source = actions.sources.get(text);
-          const caption = t('ragConversation.conversation.passageSource');
           return (
             <View key={index} style={styles.sourcedPassage}>
               <AppText selectable={selectable} style={styles.messageText}>
                 {text}
               </AppText>
-              {source ? (
-                <View style={styles.passageSourceControl}>
-                  <ConversationSourcePill
-                    caption={caption}
-                    label={t(
-                      'ragConversation.conversation.passageSourceLabel',
-                      {
-                        number: index + 1,
-                      },
-                    )}
-                    icon="doc.text"
-                    onPress={() => actions.open(source)}
-                  />
-                </View>
-              ) : null}
+              <ConversationPassageSource
+                actions={actions}
+                text={text}
+                index={index}
+              />
             </View>
           );
         })}
+    </View>
+  );
+}
+
+/** Only the exact bound paragraph can supply the adjacent source action. */
+export function ConversationPassageSource({
+  actions,
+  text,
+  index,
+}: {
+  readonly actions: ConversationPassageActions;
+  readonly text: string;
+  readonly index: number;
+}) {
+  const source = actions.sources.get(text);
+  if (!source) return null;
+  return (
+    <View style={styles.passageSourceControl}>
+      <ConversationSourcePill
+        caption={t('ragConversation.conversation.passageSource')}
+        label={t('ragConversation.conversation.passageSourceLabel', {
+          number: index + 1,
+        })}
+        icon="doc.text"
+        onPress={() => actions.open(source)}
+      />
     </View>
   );
 }
