@@ -1,5 +1,6 @@
 import {
-  nativeToolParameterSchema,
+  conversationNativeToolDefinition,
+  createLiveToolManifest,
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
@@ -18,19 +19,8 @@ export function matchesOwnedLiveConversationDeclarations(
   prepared: readonly Definition[],
   registered: Registration,
 ) {
-  if (
-    !prepared.length ||
-    prepared.length !== registered.length ||
-    new Set(prepared.map(tool => tool.id)).size !== prepared.length
-  )
-    return false;
-  return (
-    stable(
-      prepared.map(tool => ({
-        name: tool.id,
-        description: tool.description,
-        parameters: nativeToolParameterSchema(tool.inputSchema),
-      })),
-    ) === stable(registered)
+  const manifest = createLiveToolManifest(
+    prepared.map(conversationNativeToolDefinition),
   );
+  return !!manifest && stable(manifest.declarations) === stable(registered);
 }
