@@ -19,6 +19,7 @@ import {
   hasCurrentSavedReportSourceTrip,
   prepareSavedReportReturnRead,
   useSavedReportTrips,
+  suspendSavedReportBrowserTrip,
   type SavedReportSourceTrip,
 } from './useSavedReportBrowserReturn';
 import {
@@ -60,13 +61,7 @@ export function GeneratedReportDetailDestination({
   const suspend = useCallback(() => {
     const trip = sourceTrip.current;
     if (trip?.surface === 'browser') {
-      if (trip.phase !== 'leaving' && trip.phase !== 'covered') {
-        invalidate();
-        return;
-      }
-      trip.suspended = true;
-      abort();
-      setState({ status: 'loading' });
+      suspendSavedReportBrowserTrip(trip, abort, invalidate, setState);
       return;
     }
     if (!renewable.current) {
@@ -78,16 +73,15 @@ export function GeneratedReportDetailDestination({
     abort();
     setState({ status: 'loading' });
   }, [abort, invalidate, row]);
-  const canPark = useCallback(() => !sourceTrip.current, []);
-  const { accessVersion, admit, blocked, canAccess, mayPark, retire } =
-    useSavedReportBodyReturn(
-      active,
-      ownership,
-      invalidate,
-      abort,
-      suspend,
-      canPark,
-    );
+  const continuity = useSavedReportBodyReturn(
+    active,
+    ownership,
+    invalidate,
+    abort,
+    suspend,
+    sourceTrip,
+  );
+  const { accessVersion, admit, blocked, canAccess, mayPark } = continuity;
   const browserReturn = useSavedReportTrips(
     sourceTrip,
     started,
@@ -96,6 +90,8 @@ export function GeneratedReportDetailDestination({
     canAccess,
     scroll,
     invalidate,
+    continuity.keepStack,
+    blocked,
   );
   const read = useCallback(
     async (refresh?: RefreshSelection) => {
@@ -198,7 +194,8 @@ export function GeneratedReportDetailDestination({
     read,
     hasSourceTrip: () => hasCurrentSavedReportSourceTrip(sourceTrip),
   });
-  if (!active || (ownership && !ownership.isCurrent())) return null;
+  const visible = active && ownership?.isCurrent() !== false;
+  if (!visible && !continuity.keepStack()) return null;
   const owner = request.current;
   const isCurrent = () =>
     Boolean(
@@ -211,9 +208,10 @@ export function GeneratedReportDetailDestination({
   return (
     <GeneratedReportDetailPresentation
       row={row}
-      state={state}
+      state={continuity.canDisplay() ? state : { status: 'unavailable' }}
       controlsDisabled={blocked}
-      onProtectionLost={retire}
+      visible={visible}
+      onProtectionLost={continuity.retire}
       onRetry={() => {
         if (
           state.status === 'failed' &&

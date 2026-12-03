@@ -1,7 +1,14 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { AppState } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import type { SavedReportSourceTrip } from './useSavedReportBrowserReturn';
 import { useGeneratedReportAccess } from './useGeneratedReportAccess';
 import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 
@@ -17,7 +24,7 @@ export function useSavedReportBodyReturn(
   invalidate: () => void,
   abort: () => void,
   suspend: () => void,
-  canPark: () => boolean,
+  sourceTrip: RefObject<SavedReportSourceTrip | undefined>,
 ) {
   const body = useRef<BodyOwner | undefined>(undefined);
   const epoch = useRef(0);
@@ -29,31 +36,53 @@ export function useSavedReportBodyReturn(
   }, []);
   const retire = useCallback(() => {
     ++epoch.current;
+    if (parked.current && sourceTrip.current?.surface === 'stack')
+      sourceTrip.current = undefined;
     body.current = undefined;
     resume();
     invalidate();
-  }, [invalidate, resume]);
+  }, [invalidate, resume, sourceTrip]);
   const mayPark = useCallback(() => {
     const exact = body.current;
     return Boolean(
-      exact && !exact.controller.signal.aborted && exact.current() && canPark(),
+      exact &&
+      !exact.controller.signal.aborted &&
+      exact.current() &&
+      sourceTrip.current?.surface !== 'browser',
     );
-  }, [canPark]);
+  }, [sourceTrip]);
+  const keepStack = useCallback(
+    () => sourceTrip.current?.surface === 'stack' && mayPark(),
+    [sourceTrip, mayPark],
+  );
+  const park = useCallback(() => {
+    ++epoch.current;
+    parked.current = true;
+    setBlocked(true);
+  }, []);
+  const ordinaryCover = useCallback(() => {
+    if (keepStack()) park();
+    else retire();
+  }, [keepStack, park, retire]);
+  const abortCovered = useCallback(() => {
+    if (!keepStack()) abort();
+  }, [abort, keepStack]);
+  useLayoutEffect(() => abort, [abort]);
   const cover = useCallback(() => {
     ++epoch.current;
     const phase = AppState.currentState;
     if ((phase === 'inactive' || phase === 'background') && mayPark()) {
-      parked.current = true;
-      setBlocked(true);
+      park();
     } else suspend();
-  }, [mayPark, suspend]);
+  }, [mayPark, park, suspend]);
   const { accessVersion, canAccess: focused } = useGeneratedReportAccess(
     active,
     ownership,
     retire,
-    abort,
+    abortCovered,
     false,
     cover,
+    ordinaryCover,
   );
   useLayoutEffect(() => {
     if (!focused() || !parked.current) return;
@@ -71,7 +100,7 @@ export function useSavedReportBodyReturn(
         resume();
     };
     reprove().catch(() => undefined);
-  }, [accessVersion, focused, mayPark, resume, retire]);
+  }, [accessVersion, active, focused, mayPark, resume, retire]);
   const admit = useCallback(
     (controller: AbortController, current?: () => boolean) => {
       if (!current) return true;
@@ -96,5 +125,14 @@ export function useSavedReportBodyReturn(
       (!exact || exact.controller.signal.aborted || exact.current())
     );
   }, [focused]);
-  return { accessVersion, admit, blocked, canAccess, mayPark, retire };
+  return {
+    accessVersion,
+    admit,
+    blocked,
+    canAccess,
+    canDisplay: () => body.current?.current() !== false,
+    keepStack,
+    mayPark,
+    retire,
+  };
 }

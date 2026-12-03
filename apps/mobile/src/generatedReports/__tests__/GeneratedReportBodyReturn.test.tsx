@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
@@ -129,5 +135,71 @@ test.each([true, false])(
     expect(
       Boolean(screen.queryByTestId('generated-report-source-citation-0')),
     ).toBe(sameDatabase);
+  },
+);
+
+test.each(['same database', 'replacement'])(
+  'Back from an open citation retains only the exact owned report: %s',
+  async scenario => {
+    AppState.currentState = 'active';
+    const move = installReportAppState();
+    const witness = reportNativeWitness();
+    jest.mocked(conversationExecutionNative).mockReturnValue(witness.adapter);
+    let databaseCurrent = true;
+    const body = 'Synthetic report underneath the source';
+    const report: GeneratedReportDetail = {
+      paragraphs: [body],
+      conversationSources: {
+        target: {
+          sessionId: 'session',
+          sessionVersion: 0,
+          turnId: row.id,
+          createdAt: row.createdAt,
+        },
+        citations: [{ ordinal: 0, kind: 'personal_record' }],
+      },
+    };
+    const read = jest.fn().mockResolvedValue(report);
+    jest.mocked(openGeneratedReportReader).mockResolvedValue({
+      list: jest.fn(),
+      read,
+      readBookmarkedDiseasePossibilities: jest.fn(),
+      catalogOwnerCurrent: () => databaseCurrent,
+    });
+    const child = jest.fn(() => true);
+    const route = (active: boolean) => (
+      <GeneratedReportDetailDestination
+        row={row}
+        active={active}
+        openReportSource={child}
+      />
+    );
+    const view = await render(route(true));
+    const original = await screen.findByText(body);
+    await fireEvent.press(
+      screen.getByTestId('generated-report-source-citation-0'),
+    );
+    expect(child).toHaveBeenCalledTimes(1);
+    await view.rerender(route(false));
+    expect(screen.queryByText(body)).toBeNull();
+    databaseCurrent = scenario === 'same database';
+    if (databaseCurrent)
+      jest
+        .mocked(witness.adapter.protectedDataAvailable)
+        .mockResolvedValueOnce(null);
+    await view.rerender(route(true));
+    if (databaseCurrent) {
+      expect(screen.getByText(body)).toBe(original);
+      expect(
+        screen.getByTestId('generated-report-source-citation-0'),
+      ).toBeDisabled();
+      await move('background');
+      await move('active');
+      expect(screen.getByText(body)).toBe(original);
+      expect(
+        screen.getByTestId('generated-report-source-citation-0'),
+      ).toBeEnabled();
+    } else expect(screen.queryByText(body)).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
   },
 );

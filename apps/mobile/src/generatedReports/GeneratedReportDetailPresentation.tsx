@@ -50,6 +50,7 @@ export function GeneratedReportDetailPresentation({
   onOpenCitation,
   sourceOpenFailed,
   controlsDisabled,
+  visible = true,
   onProtectionLost,
 }: {
   readonly row: GeneratedReportRow;
@@ -62,13 +63,20 @@ export function GeneratedReportDetailPresentation({
   ) => void;
   readonly sourceOpenFailed?: boolean;
   readonly controlsDisabled?: boolean;
+  readonly visible?: boolean;
   readonly onProtectionLost?: () => void;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
   const [coverage, setCoverage] = useState<number>();
   const created = new Date(row.createdAt);
   const contents = (
-    <View testID="generated-material-detail" style={styles.reader}>
+    <View
+      testID="generated-material-detail"
+      style={[styles.reader, !visible && styles.hidden]}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+      pointerEvents={visible ? 'auto' : 'none'}
+    >
       <View style={styles.header}>
         <AppText
           accessibilityRole="header"
@@ -188,6 +196,7 @@ export function GeneratedReportDetailPresentation({
 }
 
 const styles = StyleSheet.create({
+  hidden: { display: 'none' },
   reader: {
     alignSelf: 'center',
     width: '100%',
