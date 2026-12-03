@@ -80,8 +80,8 @@ export function holdOverviewSavedReportContinuity({
           async () =>
             admitted &&
             current() &&
-            (await native.confirm()) &&
-            (await scene.confirmRetained()) &&
+            (await native.confirm('retained')) &&
+            (await scene.confirmRetained(() => lost('protection'))) &&
             admitted &&
             current(),
         )

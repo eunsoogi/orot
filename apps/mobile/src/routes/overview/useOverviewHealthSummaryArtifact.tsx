@@ -74,7 +74,7 @@ export function useOverviewHealthSummaryArtifactState({
     setState({ status: 'loading' });
     wake();
   }, [abort]);
-  const { canAccess, accessVersion, actionVersion } =
+  const { canAccess, canPresent, accessVersion, actionVersion } =
     useOverviewSavedReportAccess(
       active,
       ownership,
@@ -210,9 +210,14 @@ export function useOverviewHealthSummaryArtifactState({
     },
   );
   if (!active) return undefined;
-  if (canAccess() && state.status === 'saved' && state.key === key && current())
+  const viewing = current();
+  if (
+    (viewing || canPresent()) &&
+    state.status === 'saved' &&
+    state.key === key
+  )
     return presentation(
-      true,
+      viewing,
       <OverviewHealthSummaryResult
         {...navigation}
         current={current}

@@ -90,16 +90,14 @@ for (const retire of [
         throw new Error('Rendered Visit regenerate action was not captured.');
       const reads = f.loadAppointment.mock.calls.length;
       await move('background');
-      expect(
-        screen.queryByTestId(marker, { includeHiddenElements: true }),
-      ).toBeNull();
-      expect(retained.props.pointerEvents).toBe('none');
+      expect(screen.getByTestId(marker)).toBe(originalQuestion);
+      expect(retained.props.pointerEvents).toBeUndefined();
       expect(retained.props.accessibilityElementsHidden).toBeUndefined();
       expect(
         screen.getByTestId('overview-visit-snapshot-content', {
           includeHiddenElements: true,
         }).props.accessibilityElementsHidden,
-      ).toBe(true);
+      ).toBeUndefined();
       f.confirmProtection.mockImplementationOnce(
         () =>
           new Promise(resolve => {
@@ -111,19 +109,17 @@ for (const retire of [
       expect(
         screen.getByTestId(surfaceId, { includeHiddenElements: true }),
       ).toBe(retained);
-      expect(
-        screen.queryByTestId(marker, { includeHiddenElements: true }),
-      ).toBeNull();
+      expect(screen.getByTestId(marker)).toBe(originalQuestion);
       expect(f.loadAppointment).toHaveBeenCalledTimes(reads);
-      // Even an already captured callback cannot act while the private body is hidden.
+      // Even an already captured callback cannot act while foreground permission is pending.
       await act(async () => staleAction());
       expect(f.prepare).toHaveBeenCalledTimes(1);
 
       await act(async () => affirm?.(true));
-      expect(screen.getByTestId(marker)).not.toBe(originalQuestion);
+      expect(screen.getByTestId(marker)).toBe(originalQuestion);
       expect(f.loadAppointment).toHaveBeenCalledTimes(reads);
       expect(screen.getByTestId(surfaceId)).toBe(retained);
-      expect(retained.props.pointerEvents).toBe('auto');
+      expect(retained.props.pointerEvents).toBeUndefined();
       await move('background');
       f.confirmProtection.mockImplementationOnce(
         () =>

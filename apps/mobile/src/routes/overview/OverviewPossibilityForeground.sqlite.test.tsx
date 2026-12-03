@@ -32,7 +32,10 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
   const { send, generate } = stockSender(f);
   const store = newStore();
   await store.attachExisting('selected', 0, now);
-  const mounted = await render(<Screen store={store} send={send} />);
+  const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+  const mounted = await render(
+    <Screen store={store} send={send} ownership={ownership} />,
+  );
   const hidden = { includeHiddenElements: true };
 
   try {
@@ -42,7 +45,8 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     const create = screen.getByTestId('overview-create-possibility');
     await waitFor(() => expect(create).toBeEnabled());
     await fireEvent.press(create);
-    expect(await screen.findByText(answer.observations)).toBeVisible();
+    const displayed = await screen.findByText(answer.observations);
+    expect(displayed).toBeVisible();
     expect(generate).toHaveBeenCalledTimes(1);
 
     // Both the archive opener and the existing core SQL transaction runner
@@ -56,19 +60,37 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
       app.move('background');
       protection.phase();
     });
-    expect(screen.queryByText(answer.observations, hidden)).toBeNull();
-    expect(
-      screen.queryByTestId('generated-report-source-citation-0', hidden),
-    ).toBeNull();
+    expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
+    expect(displayed).toBeVisible();
 
     await act(async () => app.move('active'));
-    expect(screen.queryByText(answer.observations, hidden)).toBeNull();
+    expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
+    expect(displayed).toBeVisible();
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     await act(async () => scene.status('ready'));
-    expect(await screen.findByText(answer.observations)).toBeVisible();
+    expect(await screen.findByText(answer.observations)).toBe(displayed);
+    expect(displayed).toBeVisible();
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     expect(tx).toHaveBeenCalledTimes(transactions);
     expect(generate).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      scene.status('pending');
+      app.move('background');
+      protection.phase();
+    });
+    protection.probe.mockRejectedValueOnce(
+      new Error('temporary bridge failure'),
+    );
+    await act(async () => {
+      app.move('active');
+      scene.status('ready');
+    });
+    expect(screen.getByText(answer.observations)).toBe(displayed);
+    expect(displayed).toBeVisible();
+    await act(async () => protection.protect(false));
+    expect(screen.queryByText(answer.observations, hidden)).toBeNull();
+    expect(openDatabase).toHaveBeenCalledTimes(opened);
+    expect(tx).toHaveBeenCalledTimes(transactions);
   } finally {
     await mounted.unmount();
     store.dispose();

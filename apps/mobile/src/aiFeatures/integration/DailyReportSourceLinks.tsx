@@ -44,6 +44,8 @@ export function DailyReportSourceLinks({
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
+  // Resolving a source requires permission; expanding already loaded groups does not.
+  const disabled = controlsDisabled || !resolve || allowAction?.() === false;
   useLayoutEffect(() => {
     setSources(undefined);
     setError(false);
@@ -129,7 +131,7 @@ export function DailyReportSourceLinks({
           transcript={transcript}
           initial
           busy={busy}
-          disabled={controlsDisabled || !resolve || allowAction?.() === false}
+          disabled={disabled}
           onPress={() => {
             load().catch(() => undefined);
           }}
@@ -143,6 +145,7 @@ export function DailyReportSourceLinks({
             setOtherExpanded,
             busy,
             controlsDisabled,
+            sourceActionsDisabled: disabled,
             transcript,
             testIDPrefix,
           }}

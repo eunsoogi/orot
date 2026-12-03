@@ -46,7 +46,7 @@ type ValidatedDailyReport = NonNullable<
 >;
 
 /** Only a current report exposes prose and its source lineage to readers. */
-export type DailyReportLookup =
+export type DailyReportLookup = (
   | { status: 'missing' | 'deleted' | 'error' }
   | {
       status: 'stale';
@@ -59,4 +59,8 @@ export type DailyReportLookup =
       runId: string;
       revision: number;
       lineage: DailyReportLineage[];
-    });
+    })
+) & {
+  /** Exact database for a saved or verified-empty Overview presentation. */
+  readonly presentationOwner?: () => boolean;
+};

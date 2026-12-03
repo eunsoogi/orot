@@ -1,8 +1,9 @@
 import type { Display } from './useOverviewPossibilityArtifact';
 
-/** Render the exact report only after foreground access is confirmed. */
+/** Allow an already-admitted original to park inside its native protection surface. */
 export function overviewPossibilityVisible({
   admitted,
+  retained,
   display,
   active,
   session,
@@ -11,6 +12,7 @@ export function overviewPossibilityVisible({
   sameKey,
 }: {
   admitted: boolean;
+  retained: boolean;
   display: Display;
   active: boolean;
   session: { restoring?: boolean; modelSelectionPending?: boolean } | undefined;
@@ -18,7 +20,7 @@ export function overviewPossibilityVisible({
   lease: unknown;
   sameKey: boolean;
 }): Display {
-  if (!admitted)
+  if (!admitted && !retained)
     return {
       state:
         active &&
@@ -30,6 +32,7 @@ export function overviewPossibilityVisible({
     };
   if (!sameKey) return { state: 'loading' };
   return display.state === 'ready' &&
+    !retained &&
     display.detail.possibilityOriginalCurrent?.() !== true
     ? { state: 'error' }
     : display;
