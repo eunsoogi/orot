@@ -7,6 +7,8 @@ export function createReminderNavigationDecisions(
   controller: NavigationController<AppNavigationRoute>,
   runtime: AppointmentReminderRuntime,
   onBusy: () => void,
+  confirmDaily: NavigationController<AppNavigationRoute>['requestTabSwitchDecision'] = () =>
+    controller.requestTabSwitchDecision(),
 ) {
   let queue = Promise.resolve();
   let approvedAppointmentRoute: string | null = null;
@@ -58,9 +60,13 @@ export function createReminderNavigationDecisions(
       }),
     daily: (expectedRouteKey: string) =>
       serial(async () => {
-        if (controller.getSnapshot().currentRoute.key !== expectedRouteKey)
+        const snapshot = controller.getSnapshot();
+        if (
+          snapshot.isTransitioning ||
+          snapshot.currentRoute.key !== expectedRouteKey
+        )
           return 'busy' as const;
-        const result = await controller.requestTabSwitchDecision();
+        const result = await confirmDaily();
         return result === 'unavailable' ? ('busy' as const) : result;
       }),
   };
