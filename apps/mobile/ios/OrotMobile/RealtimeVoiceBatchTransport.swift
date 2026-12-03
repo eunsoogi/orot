@@ -10,6 +10,7 @@ final class LiveNativeResultBatch {
         let epoch: UUID
         let delegation: String
         let response: String
+        let recipient: Recipient
     }
 
     /// Capture the authority's exact owned output, not a caller-supplied proof ID.

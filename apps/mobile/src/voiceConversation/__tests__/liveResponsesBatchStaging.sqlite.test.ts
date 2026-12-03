@@ -221,7 +221,14 @@ test.each(['owner replaced', 'result revoked', 'stop'] as const)(
       await Promise.resolve();
       if (mode === 'owner replaced') ownerCurrent = false;
       if (mode === 'result revoked') secondCurrent = false;
-      if (mode === 'stop') stop.abort();
+      if (mode === 'stop') {
+        expect(dispose).not.toHaveBeenCalled();
+        stop.abort();
+        expect(dispose).toHaveBeenCalledTimes(1);
+        // The handoff is still active when Stop releases the protected lease.
+        await Promise.resolve();
+        expect(dispose).toHaveBeenCalledTimes(1);
+      }
       if (current()) continuation();
     });
     expect(continuation).not.toHaveBeenCalled();

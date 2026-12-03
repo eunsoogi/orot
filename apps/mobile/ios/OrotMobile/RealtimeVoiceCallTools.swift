@@ -164,7 +164,7 @@ final class LiveResponsesToolBridge {
                 }
                 return
             }
-            guard pending.isEmpty || (admission.batchProof != nil && sendBatch != nil && pending.count < 8),
+            guard pending.isEmpty || (admission.canQueueProofBatch && sendBatch != nil && pending.count < 8),
                   admission.serialV3?.rememberFunction(request.functionID) != false else { retire(); return }
             pending.append(request)
             return
@@ -209,14 +209,14 @@ final class LiveResponsesToolBridge {
     {
         guard !retired, current(), admission.backendAllowed() else { retire(); return }
         if results.count == pending.count {
+            let expected = pending, expectedCycle = cycle
             let permitted = { [weak self] in
                 guard let self, !retired, current(), admission.backendAllowed() else { return false }
-                return results.allSatisfy { self.admission.mayDisclose($0.0, $0.1) } && current()
+                return results.allSatisfy { self.admission.mayDisclose($0.0, $0.1) } && current() && cycle == expectedCycle && pending == expected
             }
             guard permitted() else { retire(); return }
             if results.count != 1 {
-                let queued = admission.queueProofBatch(results, current: permitted, send: sendBatch)
-                if !queued {
+                if !admission.queueProofBatch(results, expected: expected, current: permitted, send: sendBatch) {
                     retire()
                 }
                 return

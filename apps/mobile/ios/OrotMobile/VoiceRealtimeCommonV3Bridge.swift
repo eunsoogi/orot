@@ -161,3 +161,81 @@ extension LiveResponsesToolBridge {
         return envelope["delegation_id"] as? String == delegation && envelope["client_event_id"] as? String == continuation
     }
 }
+
+extension LiveNativeResultBatch {
+    /// Destination from the app-owned grant, kept local to the protected batch.
+    struct Recipient: Equatable {
+        let provider: String
+        let model: String
+        let accountEpoch: String
+        let grantGeneration: String
+
+        func matches(_ backendModel: String) -> Bool {
+            model == backendModel &&
+                [provider, accountEpoch, grantGeneration].allSatisfy(RealtimeVoiceToolLease.validID)
+        }
+    }
+
+    struct PreparedOutput {
+        let id: String
+        let output: String
+    }
+}
+
+extension LiveResponsesAdmission {
+    var canQueueProofBatch: Bool {
+        batchProof != nil && batchRecipient != nil && serialV3 == nil
+    }
+
+    func queueProofBatch(_ results: [(Request, String)], expected: [Request], current: @escaping () -> Bool,
+                         send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> Bool
+    {
+        guard results.map(\.0) == expected else { return false }
+        return queuePreparedProofBatch(results.map { .init(id: $0.0.functionID, output: $0.1) },
+                                       expected: expected, current: current, send: send)
+    }
+
+    /// The native response owns the expected order; prepared output cannot choose its scope.
+    func queuePreparedProofBatch(_ results: [LiveNativeResultBatch.PreparedOutput], expected: [Request],
+                                 current: @escaping () -> Bool, send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> Bool
+    {
+        guard let send, canQueueProofBatch, Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated {
+            guard let batch = makeProofBatch(results, expected: expected, current: current) else { return false }
+            guard send(batch) else { batch.retire(); return false }
+            return true
+        }
+    }
+
+    @MainActor
+    private func makeProofBatch(_ results: [LiveNativeResultBatch.PreparedOutput], expected: [Request],
+                                current: @escaping () -> Bool) -> LiveNativeResultBatch?
+    {
+        let functions = expected.map(\.functionID)
+        guard let batchProof, let batchRecipient, let first = expected.first,
+              (2 ... 8).contains(expected.count), results.map(\.id) == functions,
+              functions.allSatisfy(RealtimeVoiceToolLease.validID), Set(functions).count == functions.count,
+              expected.allSatisfy({ $0.owner == first.owner && $0.delegationID == first.delegationID && $0.responseID == first.responseID }),
+              current(), let recipient = batchRecipient(), recipient.matches(backendModel)
+        else { return nil }
+        let owner = LiveNativeResultBatch.Owner(call: first.owner.callID, session: first.owner.sessionID, epoch: first.owner.epoch,
+                                                delegation: first.delegationID, response: first.responseID, recipient: recipient)
+        let owned = { current() && batchRecipient() == recipient && current() }
+        var proofs: [LiveNativeResultBatch.Proof] = []
+        var prepared: LiveNativeResultBatch?
+        defer {
+            if prepared == nil {
+                proofs.forEach { $0.retire(reservedByBatch: false) }
+            }
+        }
+        for (request, result) in zip(expected, results) {
+            guard owned(), let proof = batchProof(request, result.output) else { return nil }
+            proofs.append(proof)
+            guard proof.owner == owner, proof.function == result.id,
+                  Data(proof.text.utf8) == Data(result.output.utf8)
+            else { return nil }
+        }
+        prepared = LiveNativeResultBatch(owner: owner, functions: functions, outputs: proofs, owns: { $0 == owner && owned() })
+        return prepared
+    }
+}

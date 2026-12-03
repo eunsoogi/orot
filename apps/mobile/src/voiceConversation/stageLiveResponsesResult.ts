@@ -29,12 +29,9 @@ export function stageLiveResponsesResults(
   );
   let consumed = false;
   let disposed = false;
-  const clear = () => {
+  const retire = () => {
     staged = undefined;
     signal.removeEventListener('abort', retire);
-  };
-  const retire = () => {
-    clear();
     if (disposed) return;
     disposed = true;
     proof.dispose();
@@ -87,8 +84,8 @@ export function stageLiveResponsesResults(
           candidate.map(({ id, output }) => Object.freeze({ id, output })),
         );
         if (!current()) return;
-        clear();
-        // Preserve the guard for each native output and continuation callback.
+        // Retain the abort observer while the native handoff is pending.
+        staged = undefined;
         await handoff(approved, current);
       } finally {
         retire();
