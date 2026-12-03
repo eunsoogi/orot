@@ -95,6 +95,8 @@ export function conversationExecutionNative(): ConversationExecutionAdapter | nu
             });
           else if (event.kind === 'foreground')
             listener({ kind: 'foreground' });
+          else if (event.kind === 'overview-scene-retired')
+            listener({ kind: 'overview-scene-retired' });
           else if (event.kind === 'continuation-foreground')
             listener({ kind: 'continuation-foreground' });
           else if (
