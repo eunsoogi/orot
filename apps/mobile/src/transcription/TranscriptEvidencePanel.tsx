@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { AppText as Text } from '../layout/AppText';
@@ -6,6 +6,7 @@ import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import type { RecordingSegmentPlayback } from '../recording/useRecordingDetailPlayback';
 import { useTranscriptPanelPlayback } from './useTranscriptPanelPlayback';
+import { useTranscriptEditorMount } from './useTranscriptEditorMount';
 import TranscriptEvidenceItem from './TranscriptEvidenceItem';
 import TranscriptReviewHeader from './TranscriptReviewHeader';
 import TranscriptCorrectionEditor from './TranscriptCorrectionEditor';
@@ -13,6 +14,7 @@ import {
   latestRevisions,
   errorLabel,
   transcriptionCreationError,
+  transcriptionCreationLabel,
   type TranscriptError,
 } from './transcriptReviewPresentation';
 import TranscriptReviewSummary from './TranscriptReviewSummary';
@@ -66,14 +68,10 @@ export default function TranscriptEvidencePanel({
   const matchesEdit = (segment: TranscriptEvidenceSegment) =>
     segment.id === editingSegmentId;
   const editingSegment = latest.find(matchesEdit);
-  const editorMounted =
-    editingSegment !== undefined && (!savedDetail || expanded);
-  useLayoutEffect(() => {
-    // Release the enclosing scroll policy when the exact editor leaves the view.
-    if (!editorMounted || !onEditingChange) return;
-    onEditingChange(true);
-    return () => onEditingChange(false);
-  }, [editorMounted, onEditingChange]);
+  useTranscriptEditorMount(
+    Boolean(editingSegment) && (!savedDetail || expanded),
+    onEditingChange,
+  );
   const originalText = view?.segments.find(matchesEdit)?.text;
   const dirty = editingSegmentId !== null && draft !== originalText;
   useEffect(() => {
@@ -180,11 +178,7 @@ export default function TranscriptEvidencePanel({
             disabled={busy}
             onPress={createTranscript}
             testID="transcript-create"
-            title={
-              busy
-                ? t('recording.transcript.creating')
-                : t('recording.transcript.create')
-            }
+            title={transcriptionCreationLabel(busy)}
           />
         </>
       ) : null}
@@ -200,7 +194,6 @@ export default function TranscriptEvidencePanel({
               })}
             </Text>
           ) : null}
-          {/* The recording screen owns scrolling so nested transcript lists do not trap review actions on compact screens. */}
           <View
             style={[styles.segments, savedDetail && styles.savedSegments]}
             testID="transcript-segment-list"

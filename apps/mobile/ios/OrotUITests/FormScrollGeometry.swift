@@ -230,6 +230,13 @@ struct FormScrollGeometry {
         size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0
     }
 
+    /// A large multiline input exposes its leading touch band, never a proxy for a clipped button.
+    static func leadingTranscriptTouchBand(_ frame: CGRect, isTextView: Bool) -> CGRect {
+        let side: CGFloat = 44
+        guard isTextView, frame.width >= side, frame.height >= side else { return .null }
+        return CGRect(x: frame.minX, y: frame.minY, width: side, height: side)
+    }
+
     /// Finite components can still overflow their calculated frame edges.
     static func valid(_ rect: CGRect) -> Bool {
         !rect.isNull && !rect.isInfinite && rect.size.width > 0 && rect.size.height > 0 &&

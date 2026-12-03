@@ -24,7 +24,6 @@ enum FormUITestConditions {
         for attempt in 0 ... 16 {
             // Read-only stages can skip this global AX snapshot when no action can present a keyboard.
             let keyboard = keyboardMayBeVisible ? app.keyboards.firstMatch : nil
-            // AX queries are independent. Read each frame once and fail before synthesizing an invalid gesture.
             guard let window = windowResolver == nil ? FormWindowOwnership.resolve(app, scroll: scroll, target: target) : windowResolver?() else { return nil }
             let applicationFrame = window.frame
             // AX can include the Duo action rail in the scroll frame. A recording editor drag must also fit its primary panel.
@@ -41,10 +40,7 @@ enum FormUITestConditions {
             lastObservation += ", usableViewport=\(geometry.viewport), focusedViewport=\(String(describing: focusedViewport))"
             let projectedFrame = targetFrame.map { frame -> CGRect in
                 if multilineTouchBand {
-                    // Use a real leading text-input target, not a clipped substitute for a button.
-                    let side: CGFloat = 44
-                    guard target.elementType == .textView, frame.width >= side, frame.height >= side else { return .null }
-                    return CGRect(x: frame.minX, y: frame.minY, width: side, height: side)
+                    return FormScrollGeometry.leadingTranscriptTouchBand(frame, isTextView: target.elementType == .textView)
                 }
                 return readingEdgeBottom.map { geometry.readingBounds(frame, bottom: $0) } ?? frame
             }
