@@ -15,6 +15,21 @@ extension HealthImportUITests {
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
     }
 
+    /// The chart wrapper owns measured geometry; its unique adjustable child owns spoken data and selection.
+    @MainActor
+    func assertWorkoutChartPlot(_ app: XCUIApplication) -> XCUIElement {
+        let plots = app.descendants(matching: .any).matching(identifier: "health-records-workout-heart-rate-chart-plot")
+        let plot = plots.firstMatch
+        XCTAssertTrue(plot.waitForAppearance(), app.debugDescription)
+        XCTAssertEqual(plots.count, 1)
+        let label = plot.label
+        for text in ["운동 심박수. 측정값 104 BPM. 출처", "최저 90 BPM, 최고 150 BPM, 평균 120 BPM", "측정되지 않음", "건강 앱이 운동에 연결한"] {
+            XCTAssertTrue(label.contains(text), "Missing \(text): \(label)")
+        }
+        XCTAssertFalse(label.contains("195 BPM"), label)
+        return plot
+    }
+
     /// The accessibility summary can exist before the SVG plot paints. Check its actual labeled scale.
     @MainActor
     func assertRenderedWorkoutChartScale(_ chart: XCUIElement, in app: XCUIApplication) throws {

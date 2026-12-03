@@ -91,13 +91,11 @@ final class HealthImportUITests: OrotFailFastTestCase {
             let chart = node(app, "health-records-workout-heart-rate-chart")
             if mode == "linked" {
                 XCTAssertTrue(chart.waitForAppearance(), app.debugDescription)
-                FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll")
-                for text in ["운동 심박수. 104 BPM. 출처", "최저 90 BPM, 최고 150 BPM, 평균 120 BPM", "측정되지 않음", "건강 앱이 운동에 연결한"] {
-                    XCTAssertTrue(chart.label.contains(text), chart.label)
-                }
-                XCTAssertFalse(chart.label.contains("195 BPM"), chart.label)
+                // Measure visible plot geometry before VoiceOver independently tests focus and speech.
+                FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll", requireHittable: false)
+                let plot = assertWorkoutChartPlot(app)
                 try assertRenderedWorkoutChartScale(chart, in: app)
-                try assertWorkoutChartVoiceOver(chart, fixtureLaunch: fixtureLaunch)
+                try assertWorkoutChartVoiceOver(plot, fixtureLaunch: fixtureLaunch)
             } else {
                 XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)
                 XCTAssertFalse(chart.exists)
