@@ -14,6 +14,7 @@ export function DailyReportSourceGroups({
   onSelect,
   busy,
   controlsDisabled = false,
+  expandWhenBlocked = false,
   transcript,
   testIDPrefix,
 }: {
@@ -25,9 +26,11 @@ export function DailyReportSourceGroups({
   readonly onSelect: (index: number) => void;
   readonly busy: boolean;
   readonly controlsDisabled?: boolean;
+  readonly expandWhenBlocked?: boolean;
   readonly transcript: boolean;
   readonly testIDPrefix?: string;
 }) {
+  const expandDisabled = controlsDisabled && !expandWhenBlocked;
   const sourceLinks = (indices: readonly number[], group: string) =>
     indices.map((index, position) => (
       <DailyReportCitationControl
@@ -59,9 +62,9 @@ export function DailyReportSourceGroups({
             })}
             transcript={transcript}
             expanded={expanded === index}
-            disabled={controlsDisabled}
+            disabled={expandDisabled}
             onPress={() => {
-              if (!controlsDisabled)
+              if (!expandDisabled)
                 setExpanded(value => (value === index ? undefined : index));
             }}
           />
@@ -80,9 +83,9 @@ export function DailyReportSourceGroups({
             })}
             transcript={transcript}
             expanded={otherExpanded}
-            disabled={controlsDisabled}
+            disabled={expandDisabled}
             onPress={() => {
-              if (!controlsDisabled) setOtherExpanded(value => !value);
+              if (!expandDisabled) setOtherExpanded(value => !value);
             }}
           />
           {otherExpanded ? sourceLinks(sources.otherSources, 'other') : null}
