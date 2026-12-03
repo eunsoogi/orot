@@ -86,6 +86,12 @@ export function createConversationArtifactStorage(
       database,
       isCurrentDatabase,
     ),
+    readSavedPossibilityDetail: createConversationPossibilityOriginalReader(
+      database,
+      isCurrentDatabase,
+      undefined,
+      true,
+    ),
     captureRichTextDisplayRevision() {
       if (!isCurrentDatabase?.(database)) return;
       const revision = captureIndependentReadRevision(database);

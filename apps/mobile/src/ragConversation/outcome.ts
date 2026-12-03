@@ -52,6 +52,7 @@ export type RagConversationOutcome =
       readonly a2uiLocalDraft?: import('./conversationA2UILocalDraft').ConversationA2UILocalDraft;
       readonly dailyReport?: import('./conversationDisplayMessage').DisplayMessage['dailyReport'];
       readonly completion?: 'partial';
+      readonly localClaimPassages?: readonly import('./localEvidenceClaims').LocalClaimPassage[];
       readonly citations: readonly import('@orot/agent-runtime').EvidenceReference[];
       /** Local input lineage may include sources omitted from visible citations. */
       readonly healthSources?: import('./conversationHealthDeletion').HealthSourceDependencies;

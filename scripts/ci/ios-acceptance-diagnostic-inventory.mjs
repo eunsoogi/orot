@@ -83,6 +83,8 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
   // Opt-in synthetic Health Data capture saves native drag frames for visual inspection.
   'OrotUITests/HealthScrollIndicatorUITests/testExpandedDarkHealthDataMovingIndicator',
+  // The stock Health Records viewport supplies its own drag PNGs and actual rail overlap tap.
+  'OrotUITests/HealthScrollIndicatorUITests/testHealthLibraryMovingIndicatorAndOverlappingRailBack',
   // A populated stock Recent Records list exercises its outer drag strip and the shared Back target.
   'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack',
   // Explicitly observe long-content bounds beside the native rail; keep default suites unchanged.

@@ -16,15 +16,22 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { createConversationSessionStorage } from './conversationSessionStorage';
 import { createConversationStoredPhotos } from '../../ragConversation/conversationStoredPhotos';
 import { conversationPhotoPreparationOption } from './conversationPhotoPreparation';
+import { discardConfirmedConversationPhoto } from '../../medicalDocuments/discardConfirmedConversationPhoto';
+import { createConversationConfirmedPhotoCleanup } from '../../ragConversation/conversationConfirmedPhotoCleanup';
 /** Bind the app-owned session store to encrypted writes and source-checked restoration. */
 export function createConversationSessionOptions(
   input: ConversationSessionOptionInput,
 ): ConversationSessionOptions {
-  const openStorage = createConversationSessionStorage(input.loadLocalData);
   const photo = conversationPhotoPreparationOption(input);
+  const openStorage = createConversationSessionStorage(input.loadLocalData);
   const storedPhotos = createConversationStoredPhotos(openStorage);
+  const retryConfirmedPhotoCleanup = createConversationConfirmedPhotoCleanup(
+    openStorage,
+    discardConfirmedConversationPhoto,
+  );
   return {
     ...photo,
+    retryConfirmedPhotoCleanup,
     ordinaryMemory: input.ordinaryMemory,
     useProtectedPromptHistory: true,
     writeDirectPhotoReply: async (...args) =>
@@ -53,7 +60,7 @@ export function createConversationSessionOptions(
       openStorage,
       createId: createConversationDurableIdentity,
       now: () => new Date().toISOString(),
-      retirePhoto: photo.photoPreparation?.retirement.retire,
+      retryConfirmedPhotoCleanup,
       reconcileStoredPhotos: storedPhotos.reconcile,
       captureToolSources: async (event, sessionId) =>
         captureConversationToolSources(

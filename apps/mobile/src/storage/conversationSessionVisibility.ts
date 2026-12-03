@@ -1,6 +1,14 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { readConversationGeneration } from './conversationGeneration';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { listConversationSessionPage } from './conversationSessionPages';
+import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
+
+// Match the native deletion fence. Completed claims keep the ownership ban.
+const pendingPhotoClaim = `p.pending = 1
+  AND EXISTS (SELECT 1 FROM conversation_request_removed_sources m WHERE m.id = p.source_id)
+  AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id = p.source_id)
+  AND NOT EXISTS (SELECT 1 FROM conversation_request_sources x WHERE x.source_id = p.source_id)`;
 
 /** Hide immediately from discovery while keeping one recoverable undo until finalization. */
 export function createConversationSessionVisibility(
@@ -31,7 +39,11 @@ export function createConversationSessionVisibility(
       await ensure();
       return listConversationSessionPage(database, cursor, limit);
     },
-    async hideSession(id: string, expectedVersion = 0) {
+    async hideSession(
+      id: string,
+      expectedVersion = 0,
+      expectedGeneration?: number,
+    ) {
       if (
         !Number.isSafeInteger(expectedVersion) ||
         expectedVersion < 0 ||
@@ -42,8 +54,13 @@ export function createConversationSessionVisibility(
       let version: number | null = null;
       let changed = false;
       await database.transaction(async tx => {
+        if (
+          expectedGeneration !== undefined &&
+          (await readConversationGeneration(tx)) !== expectedGeneration
+        )
+          throw new Error('Conversation generation changed.');
         const session = await tx.execute(
-          'SELECT hidden, version FROM conversation_artifact_sessions WHERE id = ?',
+          'SELECT hidden, version, generation FROM conversation_artifact_sessions WHERE id = ?',
           [id],
         );
         if (!session.rows.length) {
@@ -56,6 +73,8 @@ export function createConversationSessionVisibility(
         }
         const row = session.rows[0]!;
         if (
+          (expectedGeneration !== undefined &&
+            row.generation !== expectedGeneration) ||
           typeof row.version !== 'number' ||
           !Number.isSafeInteger(row.version) ||
           row.version < 0 ||
@@ -76,7 +95,11 @@ export function createConversationSessionVisibility(
       if (changed) notifyConversationVisibilityChanged();
       return version;
     },
-    async undoHiddenSession(id: string, expectedVersion: number) {
+    async undoHiddenSession(
+      id: string,
+      expectedVersion: number,
+      expectedGeneration?: number,
+    ) {
       if (
         !Number.isSafeInteger(expectedVersion) ||
         expectedVersion < 1 ||
@@ -86,8 +109,8 @@ export function createConversationSessionVisibility(
       await ensure();
       await database.transaction(async tx => {
         const result = await tx.execute(
-          'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ?',
-          [id, expectedVersion],
+          'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ? AND g.generation = COALESCE(?, g.generation)',
+          [id, expectedVersion, expectedGeneration ?? null],
         );
         if (!result.rows.length)
           throw new Error('The deleted conversation is no longer recoverable.');
@@ -105,43 +128,83 @@ export function createConversationSessionVisibility(
       notifyConversationVisibilityChanged();
       return expectedVersion + 1;
     },
-    async finalizeHiddenSessions() {
+    /** Null means the exact hidden revision was absent. An empty list means no files were claimed. */
+    async finalizeHiddenSession(
+      id: string,
+      version: number,
+      generation?: number,
+    ): Promise<string[] | null> {
       await ensure();
+      let sources: string[] | null = null;
       await database.transaction(async tx => {
-        await tx.execute(
-          'DELETE FROM conversation_artifact_sessions WHERE hidden = 1',
-        );
+        sources = await finalizeHiddenConversation(tx, id, version, generation);
+      });
+      return sources;
+    },
+    async pendingHiddenSessionPhotoCleanup() {
+      await ensure();
+      const result = await database.execute(
+        `SELECT p.source_id FROM conversation_session_photo_cleanup p WHERE ${pendingPhotoClaim}`,
+      );
+      return result.rows.map(row => {
+        if (!isConversationPhotoSourceId(row.source_id))
+          throw new Error('Invalid photo cleanup identity.');
+        return row.source_id;
       });
     },
-    async finalizeHiddenSession(id: string, version: number) {
+    async completeHiddenSessionPhotoCleanup(sourceId: string) {
+      if (!isConversationPhotoSourceId(sourceId))
+        throw new Error('Invalid photo cleanup identity.');
       await ensure();
-      let ids: string[] = [];
-      await database.transaction(async tx => {
-        const found = await tx.execute(
-          'SELECT id FROM conversation_artifact_sessions WHERE id = ? AND hidden = 1 AND version = ?',
-          [id, version],
-        );
-        if (!found.rows.length) return;
-        const sources = await tx.execute(
-          'SELECT DISTINCT x.source_id FROM conversation_request_sources x JOIN conversation_requests r ON r.id = x.request_id WHERE r.session_id = ?',
-          [id],
-        );
-        ids = sources.rows.map(row => {
-          if (typeof row.source_id !== 'string')
-            throw new Error('Invalid photo source.');
-          return row.source_id;
-        });
-        for (const sourceId of ids)
-          await tx.execute(
-            'INSERT OR IGNORE INTO conversation_request_removed_sources (id) VALUES (?)',
-            [sourceId],
-          );
-        await tx.execute(
-          'DELETE FROM conversation_artifact_sessions WHERE id = ? AND hidden = 1 AND version = ?',
-          [id, version],
-        );
-      });
-      return ids;
+      await database.execute(
+        `UPDATE conversation_session_photo_cleanup AS p SET pending = 0 WHERE p.source_id = ? AND ${pendingPhotoClaim}`,
+        [sourceId],
+      );
     },
   };
+}
+
+/** Fence only an app-owned request copy with no neighbor or independent catalog owner. */
+async function finalizeHiddenConversation(
+  tx: SqlExecutor,
+  id: string,
+  version: number,
+  generation?: number,
+) {
+  const found = await tx.execute(
+    'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ? AND g.generation = COALESCE(?, g.generation)',
+    [id, version, generation ?? null],
+  );
+  if (!found.rows.length) return null;
+  const sources = await tx.execute(
+    `SELECT DISTINCT x.source_id FROM conversation_request_sources x
+     JOIN conversation_requests r ON r.id = x.request_id
+     WHERE r.session_id = ?
+       AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id = x.source_id)
+       AND NOT EXISTS (SELECT 1 FROM conversation_request_sources linked
+         JOIN conversation_requests other ON other.id = linked.request_id
+         WHERE linked.source_id = x.source_id AND other.session_id <> r.session_id)`,
+    [id],
+  );
+  const ids: string[] = [];
+  for (const row of sources.rows) {
+    if (!isConversationPhotoSourceId(row.source_id))
+      throw new Error('Invalid photo source.');
+    ids.push(row.source_id);
+  }
+  for (const sourceId of ids) {
+    await tx.execute(
+      'INSERT OR IGNORE INTO conversation_request_removed_sources (id) VALUES (?)',
+      [sourceId],
+    );
+    await tx.execute(
+      'INSERT OR IGNORE INTO conversation_session_photo_cleanup (source_id, pending) VALUES (?, 1)',
+      [sourceId],
+    );
+  }
+  await tx.execute(
+    'DELETE FROM conversation_artifact_sessions WHERE id = ? AND hidden = 1 AND version = ?',
+    [id, version],
+  );
+  return ids;
 }

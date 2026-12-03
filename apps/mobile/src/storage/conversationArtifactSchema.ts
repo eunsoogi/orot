@@ -1,6 +1,7 @@
+import { setupConversationRecordGuards } from './conversationRecordGuards';
 import { installAuthoredMemoryRetirementCleanup } from './authoredMemoryRetirementSchema';
 import { setupSavedGeneratedReportReferences } from './savedGeneratedReportReferences';
-import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import { type SqlExecutor } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { healthPeriodDeletionGuards } from './healthPeriodDependencies';
 import { ensureConversationPeriodCutoff } from './conversationPeriodCutoff';
@@ -9,10 +10,7 @@ import {
   indexedMarkerPeriodTables,
   markerPeriodContributorMatches,
 } from './markerPeriodContributors';
-import {
-  jsonValueChangedPredicate,
-  memoryContentChangedPredicate,
-} from './memoryContentChange';
+import { memoryContentChangedPredicate } from './memoryContentChange';
 import { setupVisitQuestionGeneratedSourceGuards } from './visitQuestionGeneratedSources';
 import { generatedSummaryDescendants } from './generatedArtifactDescendants';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
@@ -162,13 +160,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_artifact_removed AFTER DELETE ON conversation_artifacts BEGIN
     DELETE FROM conversation_artifact_sources WHERE artifact_id = OLD.id;
     DELETE FROM conversation_artifact_periods WHERE artifact_id = OLD.id; END`);
-  for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`);
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_source_changed_${kind} AFTER UPDATE ON ${table}
-      WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`);
-  }
+  await setupConversationRecordGuards(tx);
   for (const [kind, table] of [
     ['manual_history', 'manual_history_entries'],
     ['reviewed_memory', 'agent_memory_records'],

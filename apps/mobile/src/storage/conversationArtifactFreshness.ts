@@ -46,6 +46,7 @@ export async function assertConversationArtifactCurrent(
   boundParentDigest?: BoundParentDigest,
   boundParentDecode?: typeof decodeConversationArtifact,
   sharedAncestry?: ConversationSharedAncestry,
+  savedDisplay = false,
 ) {
   const history = createManualHistoryRepository(database);
   // New report-bound turns must still belong to the active revision at commit.
@@ -175,6 +176,9 @@ export async function assertConversationArtifactCurrent(
             requireGeneration && ancestry.depth === 1,
             undefined,
             validatePeriod,
+            savedDisplay && !requireGeneration && ancestry.depth === 1
+              ? current.id
+              : undefined,
           );
           finishRead?.('completed');
         } catch (error) {
@@ -194,4 +198,28 @@ export async function assertConversationArtifactCurrent(
     collectValidated?.(current);
   };
   await visit(artifact);
+}
+
+/** A committed report view can survive an in-place record correction. Strict
+ * reads, bookmark writes and model ancestry still require the saved revision. */
+export function assertSavedReportDisplayCurrent(
+  tx: SqlExecutor,
+  database: SqlDatabase,
+  artifact: ConversationArtifact,
+  validatePeriod: ReadOnlyPeriodValidation,
+) {
+  return assertConversationArtifactCurrent(
+    tx,
+    database,
+    artifact,
+    false,
+    validatePeriod,
+    undefined,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
 }

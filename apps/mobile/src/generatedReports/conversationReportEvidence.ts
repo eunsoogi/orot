@@ -10,6 +10,18 @@ import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedC
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import type { GeneratedReportDetail, GeneratedReportRow } from './types';
+import type { ArchivedCitationTarget } from '../ragConversation/useArchivedCitationOpen';
+
+type ConversationGeneratedReportDetail = Omit<
+  GeneratedReportDetail,
+  'conversationSources'
+> & {
+  readonly conversationSources?: NonNullable<
+    GeneratedReportDetail['conversationSources']
+  > & {
+    readonly target: ArchivedCitationTarget;
+  };
+};
 import {
   holdSelectedPossibilityAdmission,
   type SelectedPossibilityAdmission,
@@ -23,7 +35,7 @@ export async function readConversationReportEvidence(
   row: GeneratedReportRow,
   signal: AbortSignal,
   admission?: SelectedPossibilityAdmission,
-): Promise<GeneratedReportDetail | null> {
+): Promise<ConversationGeneratedReportDetail | null> {
   if (
     row.kind !== 'possibilities' ||
     row.key !== `conversation:${row.id}` ||
@@ -63,13 +75,20 @@ export async function readConversationReportEvidence(
   try {
     if (typed && (!proof || !(await proof.confirm()) || !proof.current()))
       return null;
+    const exact =
+      proof &&
+      (await storage.readSavedPossibilityDetail({
+        artifactId: row.id,
+        createdAt: row.createdAt,
+        lease: { id: sessionId, version: sessionVersion },
+        current: proof.current,
+        confirmProtected: proof.confirm,
+      }));
     let saved: Awaited<ReturnType<typeof storage.read>>;
     try {
-      [saved = null] = await storage.readSessionMany(
-        sessionId,
-        sessionVersion,
-        [row.id],
-      );
+      [saved = null] = typed
+        ? [exact ? (exact.savedArtifact ?? null) : null]
+        : await storage.readSessionMany(sessionId, sessionVersion, [row.id]);
     } catch (error) {
       // A hide/clear/undo cannot rebind to whichever version happens to be active now.
       if ((await storage.activeSessionVersion(sessionId)) !== sessionVersion)
@@ -89,15 +108,6 @@ export async function readConversationReportEvidence(
     )
       return null;
     if (Boolean(saved.possibilityOriginal) !== typed) return null;
-    const exact =
-      proof &&
-      (await storage.readPossibilityOriginal({
-        artifactId: row.id,
-        createdAt: row.createdAt,
-        lease: { id: sessionId, version: sessionVersion },
-        current: proof.current,
-        confirmProtected: proof.confirm,
-      }));
     if (
       proof &&
       (!exact ||
@@ -149,7 +159,7 @@ export function projectConversationPossibility(
   sessionVersion: number,
   report: NonNullable<GeneratedReportDetail['conversationPossibility']>,
   possibilityOriginalCurrent?: () => boolean,
-): GeneratedReportDetail {
+): ConversationGeneratedReportDetail {
   // Only one exact non-photo match may be offered to the archived selector.
   const matches = new Map<string, number>();
   for (const source of saved.sources) {

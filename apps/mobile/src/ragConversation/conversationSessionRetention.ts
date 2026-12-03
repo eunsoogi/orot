@@ -16,7 +16,7 @@ export function createConversationSessionRetention(input: {
   openStorage: () => Promise<Storage>;
   createId: () => string;
   now: () => string;
-  retirePhoto?: (sourceId: string) => Promise<void>;
+  retryConfirmedPhotoCleanup?: () => Promise<void>;
   reconcileStoredPhotos?: () => Promise<void>;
   captureToolSources?: (
     event: ConversationToolEvent,

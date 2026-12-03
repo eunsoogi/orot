@@ -14,6 +14,7 @@ import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
 import OverviewRoute from '../OverviewRoute';
 import { saveOverviewMetricSelection } from './metricSelection';
 import {
+  deferOverviewDisplaySteps,
   gate,
   readonlyOpen,
   seed,
@@ -68,6 +69,8 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
       addListener: jest.fn(),
       removeListeners: jest.fn(),
       protectedDataAvailable: protection,
+      encounterProtectedDataGeneration: async () =>
+        '00000000-0000-4000-8000-000000000001',
     };
     jest.mocked(useIsFocused).mockReturnValue(true);
     jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -95,9 +98,15 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
       'synthetic.sqlite',
     );
 
+    const { releaseSteps, readDisplaySteps } = deferOverviewDisplaySteps(
+      isolated.readDisplaySteps,
+    );
+    Object.assign(readIsolatedOverview, { readDisplaySteps });
     let isolatedFailure: unknown;
     let admittedFallbackQueries = 0;
-    f.delayWorker(async sql => {
+    let writerQueries = 0;
+    f.observeSubmit(sql => {
+      writerQueries++;
       if (sql === 'SELECT temp_store FROM pragma_temp_store')
         admittedFallbackQueries++;
     });
@@ -184,11 +193,24 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
         expect(
           await screen.findByTestId('overview-metric-summary-sleep'),
         ).toBeVisible();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('overview-recent-change-steps')).toBeNull();
+        // A settled chart must enrich Steps without borrowing the writer.
+        const writerConnections = jest.mocked(openLocalAgentMemoryDatabase).mock
+          .calls.length;
+        const submitted = writerQueries;
+        await act(async () => releaseSteps.release());
         expect(
           await screen.findByTestId('overview-recent-change-steps'),
         ).toBeVisible();
         expect(protection.mock.calls.length).toBeGreaterThan(priorChecks);
-        expect(open).toHaveBeenCalledTimes(1);
+        expect(jest.mocked(readIsolatedOverview)).toHaveBeenCalledTimes(2);
+        expect(readDisplaySteps).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(openLocalAgentMemoryDatabase).toHaveBeenCalledTimes(
+          writerConnections,
+        );
+        expect(writerQueries).toBe(submitted);
       } else {
         if (mode === 'native denial')
           await waitFor(() =>
@@ -201,6 +223,7 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
             ),
           );
         expect(open).not.toHaveBeenCalled();
+        expect(readDisplaySteps).not.toHaveBeenCalled();
         expect(
           screen.queryByTestId('overview-metric-summary-steps'),
         ).toBeNull();
@@ -210,6 +233,7 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
     } finally {
       preReleased.release();
       releaseWriter.release();
+      releaseSteps.release();
       await Promise.allSettled([writing]);
       appState.mockRestore();
       AppState.currentState = before;

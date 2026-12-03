@@ -23,6 +23,7 @@ import {
 } from './ConversationSentPhoto';
 import { AppText } from '../layout/AppText';
 import { styles as conversationStyles } from './ConversationScreen.styles';
+import { OverviewFirstUseComposer } from './OverviewFirstUseComposer';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
 
@@ -37,9 +38,14 @@ export function ConversationOverviewWorkspace({
   photoOwnerKey,
   routeKey,
   dismissOverviewPlainFinal,
+  firstUse,
 }: Omit<ComponentProps<typeof ConversationWorkspace>, 'isEntryCurrent'> & {
   isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   overviewContent?: ReactNode;
+  firstUse?: Pick<
+    ComponentProps<typeof OverviewFirstUseComposer>,
+    'store' | 'providerSelection'
+  >;
   dismissOverviewPlainFinal?: (sessionId: number, messageId: number) => void;
 }) {
   const { ref, measure, profileVisualLift } =
@@ -89,7 +95,17 @@ export function ConversationOverviewWorkspace({
               }
             >
               {/* Saved transcript recovery is rendered only by History. */}
-              {children}
+              {firstUse ? (
+                <OverviewFirstUseComposer
+                  {...firstUse}
+                  session={session}
+                  isCurrent={isEntryCurrent}
+                >
+                  {children}
+                </OverviewFirstUseComposer>
+              ) : (
+                children
+              )}
             </ConversationOverviewVisibility.Provider>
           </NavigationLeaveStateRegistrationProvider>
         </OverviewConversationSurface>

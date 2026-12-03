@@ -125,10 +125,21 @@ export function createConversationToolEventStorage(
         throw error;
       }
       await observeToolEventTransaction(database, async tx => {
-        // A late callback must not recreate events after a retained turn was removed.
-        const session = await tx.execute(
-          'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0 AND s.version = ? AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?) AND NOT EXISTS (SELECT 1 FROM conversation_tool_removed_calls r WHERE r.session_id = s.id AND r.run_id = ? AND r.call_id = ?)',
+        // A missing row denies the owner. An admitted owner with no prior event
+        // has a null event ID from the left join, so it can start a new call.
+        const prior = await tx.execute(
+          `SELECT e.message_id, e.created_at, e.event_json, l.sources_json, p.status AS period_policy
+           FROM conversation_artifact_sessions s
+           JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+           LEFT JOIN conversation_tool_events e ON e.session_id = s.id AND e.run_id = ? AND e.call_id = ?
+           LEFT JOIN conversation_tool_lineage l ON l.session_id = e.session_id AND l.run_id = e.run_id AND l.call_id = e.call_id
+           LEFT JOIN tool_period_policy p ON p.session_id = e.session_id AND p.run_id = e.run_id AND p.call_id = e.call_id
+           WHERE s.id = ? AND s.hidden = 0 AND s.version = ?
+             AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?)
+             AND NOT EXISTS (SELECT 1 FROM conversation_tool_removed_calls r WHERE r.session_id = s.id AND r.run_id = ? AND r.call_id = ?)`,
           [
+            event.operationRunId,
+            event.callId,
             input.sessionId,
             input.sessionVersion,
             input.messageId,
@@ -136,13 +147,9 @@ export function createConversationToolEventStorage(
             event.callId,
           ],
         );
-        if (!session.rows.length)
-          throw new Error('Conversation is unavailable.');
-        const prior = await tx.execute(
-          'SELECT e.message_id, e.created_at, e.event_json, l.sources_json, p.status AS period_policy FROM conversation_tool_events e LEFT JOIN conversation_tool_lineage l USING(session_id,run_id,call_id) LEFT JOIN tool_period_policy p USING(session_id,run_id,call_id) WHERE e.session_id = ? AND e.run_id = ? AND e.call_id = ?',
-          [input.sessionId, event.operationRunId, event.callId],
-        );
-        const row = prior.rows[0];
+        const admitted = prior.rows[0];
+        if (!admitted) throw new Error('Conversation is unavailable.');
+        const row = admitted.message_id === null ? undefined : admitted;
         if (
           row &&
           (row.message_id !== input.messageId ||

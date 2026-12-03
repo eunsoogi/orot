@@ -84,6 +84,9 @@ function validate(
         answer: rendered.answer,
         answerKind: 'grounded' as const,
         literatureReferences: rendered.literatureReferences,
+        ...(rendered.localClaimPassages
+          ? { localClaimPassages: rendered.localClaimPassages }
+          : {}),
         localReferences: rendered.localReferences,
       },
     } as const;

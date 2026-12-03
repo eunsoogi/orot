@@ -114,12 +114,25 @@ export function useRecordNav(
             if (!isCurrent()) return false;
             const route = actions.push('generated-report-source');
             if (!route) return false;
-            const { sessionId, sessionVersion, turnId, createdAt } =
-              selection.target;
+            const target = selection.target;
+            const { turnId, createdAt } = target;
             sources.selectReportSource({
               routeKey: route.key,
               selected: {
-                target: { sessionId, sessionVersion, turnId, createdAt },
+                target:
+                  'standaloneSummaryRevision' in target
+                    ? {
+                        turnId,
+                        createdAt,
+                        standaloneSummaryRevision:
+                          target.standaloneSummaryRevision,
+                      }
+                    : {
+                        turnId,
+                        createdAt,
+                        sessionId: target.sessionId,
+                        sessionVersion: target.sessionVersion,
+                      },
                 ordinal: selection.ordinal,
               },
             });

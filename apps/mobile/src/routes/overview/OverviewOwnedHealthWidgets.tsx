@@ -44,7 +44,11 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     artifact.state === 'ready'
       ? artifact.detail.conversationSources?.target
       : undefined;
-  const open = useArchivedCitationOpen(target, owner.onOpenSource, onLinkError);
+  const open = useArchivedCitationOpen(
+    target && !('standaloneSummaryRevision' in target) ? target : undefined,
+    owner.onOpenSource,
+    onLinkError,
+  );
   return {
     summary: summary?.view,
     summarySettled: summary?.settled === true,

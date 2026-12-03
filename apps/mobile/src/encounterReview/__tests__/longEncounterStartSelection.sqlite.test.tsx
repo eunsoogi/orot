@@ -124,10 +124,10 @@ test('a long review cannot adopt a newer selection after its initial protected r
   }
 });
 
-test.each(['plan', 'unsupported'] as const)(
+test.each(['plan', 'plan-no-bridge', 'unsupported'] as const)(
   'the recording panel distinguishes native issuer readiness from an unsupported selection (%s)',
   async lane => {
-    const review = await harness(9, lane);
+    const review = await harness(9, lane === 'plan-no-bridge' ? 'plan' : lane);
     const authorize = jest.fn(async () => 'authorized' as const);
     jest.mocked(useInferenceConsent).mockReturnValue({
       consent: { ...consent, authorize },
@@ -143,6 +143,9 @@ test.each(['plan', 'unsupported'] as const)(
     );
     NativeModules.OrotSelectedEncounterPageOwner.hasSelectedEncounterPageIssuer =
       probe;
+    if (lane === 'plan-no-bridge') {
+      delete NativeModules.OrotSelectedEncounterPageOwner;
+    }
     const ui = await render(
       <EncounterReviewPanel
         sourceId={recordingId}
@@ -159,6 +162,8 @@ test.each(['plan', 'unsupported'] as const)(
           reviewCopy.running,
         );
         release(false);
+      }
+      if (lane !== 'unsupported') {
         expect(await screen.findByText(reviewCopy.unavailable)).toBeTruthy();
         expect(
           screen.queryByText(reviewCopy['transcript-too-long']),
@@ -167,8 +172,8 @@ test.each(['plan', 'unsupported'] as const)(
         expect(
           await screen.findByText(reviewCopy['transcript-too-long']),
         ).toBeTruthy();
-        expect(probe).not.toHaveBeenCalled();
       }
+      if (lane !== 'plan') expect(probe).not.toHaveBeenCalled();
       expect(screen.queryByTestId('encounter-save')).toBeNull();
       expect(review.prepare).not.toHaveBeenCalled();
       expect(review.ordinaryGenerate).not.toHaveBeenCalled();

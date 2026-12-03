@@ -5,7 +5,8 @@ import {
   type HealthObservationMonthWindow,
 } from '@orot/storage';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
+import { t } from '../i18n';
 import { ChartPlot } from '../ui/charts';
 import {
   subscribeLocalDataClear,
@@ -74,6 +75,12 @@ export function HealthRecordsMonthChartPanel({
       onLayout={event => setMeasuredWidth(event.nativeEvent.layout.width)}
       testID="health-record-month-chart"
     >
+      {/* The compact plot hides coverage details, including when there is no selectable point. */}
+      {category === 'steps' && data.coverage.status === 'partial' ? (
+        <Text testID="health-record-steps-coverage">
+          {t('chart.state.partial')}
+        </Text>
+      ) : null}
       <ChartPlot
         data={data}
         compact
