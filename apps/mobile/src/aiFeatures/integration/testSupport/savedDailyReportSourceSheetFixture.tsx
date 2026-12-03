@@ -26,6 +26,16 @@ type SourceResult = Awaited<
   ReturnType<NonNullable<AiFeatureServices['dailyReportSources']>>
 >;
 
+export function ownedResult(
+  presentationOwnerCurrent: () => boolean,
+): SourceResult {
+  return {
+    ...baseResult,
+    presentation: { statistics: [], directSources: [0], otherSources: [] },
+    presentationOwnerCurrent,
+  };
+}
+
 export async function mount(testStatus: ReactNode = null) {
   AppState.currentState = 'active';
   const move = installReportAppState();

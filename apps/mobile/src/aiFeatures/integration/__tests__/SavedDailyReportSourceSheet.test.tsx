@@ -7,6 +7,7 @@ import {
   fresh,
   loadingID,
   mount,
+  ownedResult,
   sheetID,
 } from '../testSupport/savedDailyReportSourceSheetFixture';
 
@@ -43,7 +44,7 @@ test.each(['initial', 'return', 'new database'])(
     expect(screen.getByTestId(loadingID)).toBeVisible();
     expect(screen.queryByText('기록 출처 1 열기')).toBeNull();
     let owner = true;
-    await f.settle({ ...baseResult, presentationOwnerCurrent: () => owner });
+    await f.settle(ownedResult(() => owner));
     const member = screen.getByText('기록 출처 1 열기');
     if (scenario !== 'initial') {
       await f.move('background');
@@ -134,7 +135,7 @@ test('a replaced database retires a pending handoff and permits reopening', asyn
   const f = await mount();
   await f.tap();
   let owner = true;
-  await f.settle({ ...baseResult, presentationOwnerCurrent: () => owner });
+  await f.settle(ownedResult(() => owner));
   let finish!: (result: typeof baseResult) => void;
   f.resolve.mockImplementationOnce(
     async () =>
@@ -152,7 +153,7 @@ test('a replaced database retires a pending handoff and permits reopening', asyn
   expect(f.signal()?.aborted).toBe(true);
 
   await f.tap();
-  await f.settle({ ...baseResult, presentationOwnerCurrent: () => true });
+  await f.settle(ownedResult(() => true));
   expect(screen.getByText('기록 출처 1 열기')).toBeEnabled();
 });
 
@@ -160,7 +161,7 @@ test('old native dismissal cannot keep or retire the replacement sheet', async (
   const f = await mount();
   await f.tap();
   let owner = true;
-  await f.settle({ ...baseResult, presentationOwnerCurrent: () => owner });
+  await f.settle(ownedResult(() => owner));
   const dismiss = screen.getByTestId(sheetID).props.onDismiss;
   await fireEvent.press(screen.getByText('기록 출처 1 열기'));
   owner = false;
@@ -170,7 +171,7 @@ test('old native dismissal cannot keep or retire the replacement sheet', async (
   expect(f.signal()?.aborted).toBe(true);
 
   await f.tap();
-  await f.settle({ ...baseResult, presentationOwnerCurrent: () => true });
+  await f.settle(ownedResult(() => true));
   const member = screen.getByText('기록 출처 1 열기');
   await act(() => dismiss());
   expect(screen.getByText('기록 출처 1 열기')).toBe(member);
@@ -181,7 +182,7 @@ test('late handoff completion cannot close an already reopened sheet', async () 
   const f = await mount();
   await f.tap();
   let owner = true;
-  await f.settle({ ...baseResult, presentationOwnerCurrent: () => owner });
+  await f.settle(ownedResult(() => owner));
   let finish!: (result: typeof baseResult) => void;
   f.resolve.mockImplementationOnce(
     async () =>
@@ -197,7 +198,7 @@ test('late handoff completion cannot close an already reopened sheet', async () 
   owner = false;
   await act(() => dismiss());
   await f.tap();
-  await f.settle({ ...baseResult, presentationOwnerCurrent: () => true });
+  await f.settle(ownedResult(() => true));
   const member = screen.getByText('기록 출처 1 열기');
 
   await act(() => finish(baseResult));
