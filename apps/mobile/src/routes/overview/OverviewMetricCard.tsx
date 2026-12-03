@@ -89,14 +89,12 @@ export function OverviewMetricCard({
   metric,
   width,
   chartStatus,
-  partialStepSource = false,
   heartPlacement,
 }: {
   readonly metric: OverviewMetricProjection;
   readonly width: number | '100%';
   readonly chartStatus?: Extract<ChartStatus, 'loading' | 'stale'>;
   readonly heartPlacement?: HeartPlacement;
-  readonly partialStepSource?: boolean;
 }) {
   const chartData = overviewMetricChartData(metric, chartStatus);
   const statistic =
@@ -114,7 +112,6 @@ export function OverviewMetricCard({
     : t('overview.measurementUnknown');
   const accessibilityLabel = [
     overviewMetricTitle(metric.metric),
-    ...(partialStepSource ? [t('chart.state.partial')] : []),
     `${metric.latest.date} ${statistic}: ${latestValue}`,
     measuredAt,
   ].join('. ');
@@ -148,11 +145,6 @@ export function OverviewMetricCard({
         >
           <OverviewReadingValue formatted={latestValue} />
         </Text>
-        {partialStepSource ? (
-          <Text testID="overview-step-source-partial">
-            {t('chart.state.partial')}
-          </Text>
-        ) : null}
       </View>
       {metric.metric === 'sleep' ? (
         <OverviewSleepStageTimeline
@@ -180,7 +172,7 @@ export function OverviewMetricChartPlaceholder({
   readonly width: number | '100%';
   readonly status: Extract<
     ChartStatus,
-    'loading' | 'stale' | 'error' | 'empty'
+    'loading' | 'stale' | 'error' | 'empty' | 'partial'
   >;
   readonly emptyMessage?: string;
   readonly initialPending?: boolean;
