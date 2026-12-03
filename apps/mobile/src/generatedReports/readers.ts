@@ -23,7 +23,7 @@ import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { listGeneratedReports } from './catalog';
 import { protectedConversationCatalogRemoval } from './protectedConversationCatalogRemoval';
 import type {
-  GeneratedReportReader,
+  BookmarkedGeneratedReportReader,
   GeneratedReportRow,
   GeneratedReportDetail,
 } from './types';
@@ -32,12 +32,7 @@ export function createGeneratedReportReader(
   database: SqlDatabase,
   dependencies = { data: openAiFeatureLocalData, records: openLocalStorage },
   owns?: SelectedPossibilityAdmission['isCurrentDatabase'],
-): GeneratedReportReader & {
-  readBookmarkedDiseasePossibilities(
-    id: string,
-    current: () => boolean,
-  ): Promise<GeneratedReportDetail | null>;
-} {
+): BookmarkedGeneratedReportReader {
   const bookmarks = createConversationArtifactStorage(database);
   return {
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
@@ -86,11 +81,15 @@ export function createGeneratedReportReader(
       ),
     }),
     list: before => listGeneratedReports(database, before, Boolean(owns)),
-    async read(row, signal, onHistoricalProtectionLost) {
+    async read(row, signal, onHistoricalProtectionLost, parkSettledBody) {
       if (signal.aborted) return null;
       const admission =
         onHistoricalProtectionLost &&
-        savedHistoricalReadAdmission(signal, onHistoricalProtectionLost);
+        savedHistoricalReadAdmission(
+          signal,
+          onHistoricalProtectionLost,
+          parkSettledBody,
+        );
       let displayed = false;
       try {
         const result = await readSelected(
@@ -103,6 +102,7 @@ export function createGeneratedReportReader(
             ? {
                 isCurrentDatabase: owns,
                 retireSelection: onHistoricalProtectionLost,
+                parkSettledBody,
               }
             : undefined,
         );

@@ -66,11 +66,13 @@ export function useRetainedReportCatalog(
       return;
     }
     const epoch = accessEpoch.current;
+    let canceled = false;
     const confirm = async () => {
       const native = conversationExecutionNative();
       if (!native?.bridgeAvailable) return;
       const available = await native.protectedDataAvailable().catch(() => null);
       if (
+        canceled ||
         accessEpoch.current !== epoch ||
         catalog.current !== owner ||
         !focused()
@@ -82,7 +84,7 @@ export function useRetainedReportCatalog(
     };
     confirm().catch(() => undefined);
     return () => {
-      ++accessEpoch.current;
+      canceled = true;
     };
   }, [accessVersion, focused, invalidate, update]);
   useLayoutEffect(

@@ -95,12 +95,18 @@ export function watchSavedReportNativeProtection(
 export function savedHistoricalReadAdmission(
   signal: AbortSignal,
   onLost: () => void,
+  parkSettledBody?: () => boolean,
 ) {
   let watcher: ReturnType<typeof watchSavedReportNativeProtection>;
   return {
     async confirm() {
       if (signal.aborted) return false;
-      watcher ??= watchSavedReportNativeProtection(signal, onLost);
+      watcher ??= watchSavedReportNativeProtection(
+        signal,
+        onLost,
+        undefined,
+        parkSettledBody,
+      );
       return watcher ? watcher.confirm() : false;
     },
     dispose() {

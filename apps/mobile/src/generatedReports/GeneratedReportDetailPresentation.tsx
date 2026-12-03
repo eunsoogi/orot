@@ -1,4 +1,5 @@
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
+import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { formatDateTime } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -48,6 +49,8 @@ export function GeneratedReportDetailPresentation({
   isCurrent,
   onOpenCitation,
   sourceOpenFailed,
+  controlsDisabled,
+  onProtectionLost,
 }: {
   readonly row: GeneratedReportRow;
   readonly state: GeneratedReportDetailPresentationState;
@@ -58,10 +61,13 @@ export function GeneratedReportDetailPresentation({
     citation: SavedArchivedCitation,
   ) => void;
   readonly sourceOpenFailed?: boolean;
+  readonly controlsDisabled?: boolean;
+  readonly onProtectionLost?: () => void;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
+  const [coverage, setCoverage] = useState<number>();
   const created = new Date(row.createdAt);
-  return (
+  const contents = (
     <View testID="generated-material-detail" style={styles.reader}>
       <View style={styles.header}>
         <AppText
@@ -96,6 +102,7 @@ export function GeneratedReportDetailPresentation({
             <GeneratedReportContent
               detail={state.detail}
               savedReader
+              controlsDisabled={controlsDisabled}
               onOpenCitation={
                 onOpenCitation &&
                 ((selection, citation) => {
@@ -115,6 +122,7 @@ export function GeneratedReportDetailPresentation({
                 key={`${row.key}:${state.generation}`}
                 bookmark={state.detail.bookmarkOriginal}
                 current={isCurrent}
+                blocked={controlsDisabled}
               />
             </View>
           ) : null}
@@ -163,6 +171,19 @@ export function GeneratedReportDetailPresentation({
         </View>
       )}
     </View>
+  );
+  return onProtectionLost ? (
+    <AppointmentPreparationSnapshotSurface
+      onLocalized={generation => {
+        onProtectionLost();
+        setCoverage(generation);
+      }}
+      presentationGeneration={coverage}
+    >
+      {contents}
+    </AppointmentPreparationSnapshotSurface>
+  ) : (
+    contents
   );
 }
 
