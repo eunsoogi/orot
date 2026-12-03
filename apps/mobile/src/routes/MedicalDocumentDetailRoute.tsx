@@ -85,8 +85,10 @@ export function MedicalDocumentDetailRoute({
         ownsRoute() &&
         (!manual || AppState.currentState === 'active');
       setLoading(true);
-      if (!manual) setDocument(null);
-      setMessage(null);
+      if (!manual) {
+        setDocument(null);
+        setMessage(null);
+      }
       try {
         // Refresh the one route-owned saved source, never the picker or import workflow.
         const readExact = async () => {
@@ -117,7 +119,7 @@ export function MedicalDocumentDetailRoute({
         if (result === canceled || !canPublish()) return;
         const exact = result?.id === sourceId ? result : null;
         setDocument(exact ?? null);
-        if (!exact) setMessage(t('medicalDocument.source.notFound'));
+        setMessage(exact ? null : t('medicalDocument.source.notFound'));
       } catch {
         if (canPublish()) {
           // A failed read cannot establish that an old snapshot is still readable.
@@ -205,7 +207,7 @@ export function MedicalDocumentDetailRoute({
         {t('medicalDocument.source.libraryTitle')}
       </AppText>
       <AppText accessibilityRole={message ? 'alert' : undefined}>
-        {loading ? t('medicalDocument.source.loading') : message}
+        {message ?? (loading ? t('medicalDocument.source.loading') : null)}
       </AppText>
       {!loading && !deleted ? (
         <AppButton
