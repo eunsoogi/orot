@@ -25,9 +25,15 @@ export function HealthKitFixtureApp({
 }: {
   readonly features: readonly HealthKitAutoSyncFeature[];
 }) {
-  const [status, setStatus] = useState<'preparing' | 'ready' | 'failed'>(
-    'preparing',
-  );
+  const [status, setStatus] = useState<
+    | 'preparing'
+    | 'ready'
+    | 'synthetic-fixture-failed'
+    | 'appearance-preparation-failed'
+  >('preparing');
+  const failed =
+    status === 'synthetic-fixture-failed' ||
+    status === 'appearance-preparation-failed';
 
   const [diagnostics, setDiagnostics] = useState<HealthImportDiagnostic[]>([]);
   const settings =
@@ -77,7 +83,15 @@ export function HealthKitFixtureApp({
         if (active) setStatus('ready');
         else await healthKitFixture.removeSyntheticFixture();
       })
-      .catch(() => active && setStatus('failed'));
+      .catch(() => {
+        // The UI test needs a fixed stage, without storage details or caught error text.
+        if (active)
+          setStatus(
+            prepared
+              ? 'appearance-preparation-failed'
+              : 'synthetic-fixture-failed',
+          );
+      });
 
     return () => {
       active = false;
@@ -99,8 +113,14 @@ export function HealthKitFixtureApp({
       {status === 'ready' ? (
         <App />
       ) : (
-        <Text accessibilityRole="alert" testID="healthkit-fixture-status">
-          {status}
+        <Text
+          accessibilityRole="alert"
+          accessibilityLabel={failed ? status : undefined}
+          testID={
+            failed ? 'healthkit-fixture-failure' : 'healthkit-fixture-status'
+          }
+        >
+          {failed ? 'failed' : status}
         </Text>
       )}
     </View>

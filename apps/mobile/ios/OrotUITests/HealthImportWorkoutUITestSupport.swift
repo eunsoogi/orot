@@ -1,7 +1,6 @@
 import XCTest
 
 extension HealthImportUITests {
-    /// Prove the general pulse reached Records before checking whether it contributes to the workout chart.
     @MainActor
     func launch(
         _ app: XCUIApplication, scenario: String, updated: Bool = false,
@@ -16,10 +15,19 @@ extension HealthImportUITests {
                 ["-OROT_RECORDS_WORKOUT_FIXTURE", $0.mode, "-OROT_RECORDS_WORKOUT_UTC_MIDNIGHT", String($0.utcMidnight)]
             } ?? [])
         app.launch()
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        let failure = "healthkit-fixture-failure"
+        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen", failure])
+        let failedFixture = UITestConditions.element(app, failure)
+        // The fixture renders a terminal state when startup cannot mount the app.
+        if failedFixture.exists {
+            capture(app, "health-import-fixture-failure")
+            XCTFail("Health import startup: \(failedFixture.label)")
+            return
+        }
         DebugUITestConditions.dismissWarningToast(app)
     }
 
+    /// Prove the general pulse reached Records before checking whether it contributes to the workout chart.
     @MainActor
     func assertGeneralHeartRateDetail(_ app: XCUIApplication, bpm: Int) {
         tap(app, "health-record-filter-heart_rate")
