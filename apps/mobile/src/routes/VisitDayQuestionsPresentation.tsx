@@ -57,7 +57,7 @@ export function VisitDayQuestionsPresentation({
         style={styles.container}
         onLocalized={onLocalized}
         presentationGeneration={paintGeneration}
-        pointerEvents={blocked ? 'none' : 'auto'}
+        pointerEvents={focused ? 'auto' : 'none'}
         accessibilityElementsHidden={!focused}
         importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
       >
@@ -79,7 +79,10 @@ export function VisitDayQuestionsPresentation({
             </AppText>
             <AppButton
               title={t('appointments.preparation.retry')}
-              onPress={onRetry}
+              disabled={blocked}
+              onPress={() => {
+                if (!blocked && AppState.currentState === 'active') onRetry();
+              }}
               testID="visit-day-questions-retry"
             />
           </>
@@ -93,6 +96,7 @@ export function VisitDayQuestionsPresentation({
               <AppButton
                 title={t('appointments.preparation.preparationTitle')}
                 disabled={blocked || !actionAdmitted}
+                busy={focused && blocked && !locked}
                 onPress={() => {
                   if (
                     !blocked &&

@@ -60,7 +60,6 @@ function fixture(
   );
   return { runtime, load, view };
 }
-
 test('reads the exact visit and refreshes safely after a source deletion', async () => {
   const f = fixture();
   await render(f.view());
@@ -76,7 +75,6 @@ test('reads the exact visit and refreshes safely after a source deletion', async
     await screen.findByText(/이 진료에 저장한 질문이 아직 없어요/),
   ).toBeTruthy();
 });
-
 test('reports failures and retries without generating or changing records', async () => {
   const f = fixture(
     jest
@@ -91,7 +89,6 @@ test('reports failures and retries without generating or changing records', asyn
   ).toBeTruthy();
   expect(f.load).toHaveBeenCalledTimes(2);
 });
-
 test('rejects a cancelled appointment while its question read was pending', async () => {
   let finish!: (value: ReturnType<typeof savedOverviewQuestions>) => void;
   const f = fixture(
@@ -110,7 +107,6 @@ test('rejects a cancelled appointment while its question read was pending', asyn
   expect(await screen.findByTestId('visit-day-questions-retry')).toBeTruthy();
   expect(screen.queryByText('Late private question')).toBeNull();
 });
-
 test('does not display another appointment result or late unmounted content', async () => {
   const f = fixture(
     jest.fn(async () => savedOverviewQuestions('other', ['Wrong visit'])),
@@ -120,7 +116,6 @@ test('does not display another appointment result or late unmounted content', as
   expect(screen.queryByText('Wrong visit')).toBeNull();
   await rendered.unmount();
 });
-
 test('does not publish a late question result after the route is unmounted', async () => {
   let finish!: (value: ReturnType<typeof savedOverviewQuestions>) => void;
   const f = fixture(
@@ -138,7 +133,6 @@ test('does not publish a late question result after the route is unmounted', asy
   );
   expect(f.load).toHaveBeenCalledTimes(1);
 });
-
 test('never reads questions when the bound visit has been removed', async () => {
   const f = fixture();
   f.runtime.list.mockResolvedValue([]);
@@ -146,7 +140,6 @@ test('never reads questions when the bound visit has been removed', async () => 
   expect(await screen.findByTestId('visit-day-questions-retry')).toBeTruthy();
   expect(f.load).not.toHaveBeenCalled();
 });
-
 test('keeps a settled visit through unchanged child and app returns and reloads only on committed or protection changes', async () => {
   const initialNative = NativeModules.ConversationExecutionModule;
   const app = captureOverviewAppState();
@@ -204,7 +197,14 @@ test('keeps a settled visit through unchanged child and app returns and reloads 
     expect(screen.getByText('Synthetic question')).toBe(settledNode);
     expect(settledNode).toBeVisible();
     expect(f.load).toHaveBeenCalledTimes(1);
-    expect(preparation()).toBeDisabled();
+    expect(screen.getByTestId('visit-day-questions')).toHaveProp(
+      'pointerEvents',
+      'auto',
+    );
+    expect(preparation()).toHaveProp('accessibilityState', {
+      disabled: true,
+      busy: true,
+    });
     await fireEvent.press(preparation());
     expect(onOpen).not.toHaveBeenCalled();
     await act(() => completeProof(generation));
