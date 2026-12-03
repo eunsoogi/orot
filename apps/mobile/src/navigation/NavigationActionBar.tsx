@@ -102,6 +102,20 @@ export function NavigationActionBar<Name extends string>({
     rootTabs,
   });
 
+  const fallbackBack = {
+    accessibilityLabel: navigationText.back.accessibilityLabel,
+    disabled: backDisabled,
+    isDarkAppearance,
+    symbol: 'chevron.backward',
+    onPress: () =>
+      settleNavigationRequest(
+        routeBackAction
+          ? Promise.resolve(routeBackAction.onPress())
+          : controller.requestBack(),
+      ),
+    testID: 'navigation-back',
+  };
+
   const actions = (
     <View
       style={rootTabs ? styles.rootTabs : styles.actions}
@@ -109,22 +123,7 @@ export function NavigationActionBar<Name extends string>({
     >
       {/* Keep contextual Back first, ahead of persistent root tabs in the rail. */}
       {routeBackAction || (snapshot.canGoBack && !rootTabs) ? (
-        <NavigationActionButton
-          accessibilityLabel={navigationText.back.accessibilityLabel}
-          disabled={backDisabled}
-          isDarkAppearance={isDarkAppearance}
-          symbol="chevron.backward"
-          onPress={() => {
-            if (routeBackAction) {
-              settleNavigationRequest(
-                Promise.resolve(routeBackAction.onPress()),
-              );
-            } else {
-              settleNavigationRequest(controller.requestBack());
-            }
-          }}
-          testID="navigation-back"
-        />
+        <NavigationActionButton {...fallbackBack} />
       ) : null}
       {rootTabs ? (
         <RootTabActions
@@ -142,6 +141,7 @@ export function NavigationActionBar<Name extends string>({
     <NavigationActionBarPresentation
       actions={nativeBindings.actions}
       bottomActions={actions}
+      fallbackRailBack={<NavigationActionButton {...fallbackBack} rail />}
       isDarkAppearance={isDarkAppearance}
       keyboardHeight={isKeyboardVisible ? systemKeyboardHeight : 0}
       keyboardVisible={isKeyboardVisible}

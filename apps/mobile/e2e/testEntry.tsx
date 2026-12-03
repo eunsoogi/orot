@@ -2,6 +2,7 @@ import '../src/agent/polyfills';
 import {
   AppRegistry,
   NativeModules,
+  Settings,
   StyleSheet,
   Text,
   View,
@@ -44,6 +45,21 @@ const {
   NativeModules.SettingsManager as TestEntrySettingsManager | undefined,
   selectTestRoute,
 );
+// Arm one OS-owned cold launch in the disposable test product and consume it
+// at startup even if iOS did not carry the original XCTest arguments forward.
+const pendingReminder = settings.OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING;
+if (pendingReminder === 'YES' || pendingReminder === 'ready') {
+  Settings.set({ OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING: 'NO' });
+} else if (
+  (route === 'daily-reminder-history-retry' ||
+    route === 'daily-reminder-history-ready') &&
+  settings.OROT_TEST_DAILY_REMINDER_HISTORY_COLD === 'YES'
+) {
+  Settings.set({
+    OROT_TEST_DAILY_REMINDER_HISTORY_COLD_PENDING:
+      route === 'daily-reminder-history-ready' ? 'ready' : 'YES',
+  });
+}
 const lifecycleObservation = initialSettingsObservation.lifecycleObservation;
 const geometryObservation = initialSettingsObservation.geometryObservation;
 // Keep the selected route beside the one initial flag snapshot for the AI diagnostic case.

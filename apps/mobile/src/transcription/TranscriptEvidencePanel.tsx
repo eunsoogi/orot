@@ -6,6 +6,7 @@ import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import type { RecordingSegmentPlayback } from '../recording/useRecordingDetailPlayback';
 import { useTranscriptPanelPlayback } from './useTranscriptPanelPlayback';
+import { useTranscriptEditorMount } from './useTranscriptEditorMount';
 import TranscriptEvidenceItem from './TranscriptEvidenceItem';
 import TranscriptReviewHeader from './TranscriptReviewHeader';
 import TranscriptCorrectionEditor from './TranscriptCorrectionEditor';
@@ -13,6 +14,7 @@ import {
   latestRevisions,
   errorLabel,
   transcriptionCreationError,
+  transcriptionCreationLabel,
   type TranscriptError,
 } from './transcriptReviewPresentation';
 import TranscriptReviewSummary from './TranscriptReviewSummary';
@@ -32,6 +34,7 @@ interface TranscriptEvidencePanelProps {
   automaticTranscriptionStatus?: 'running' | 'failed' | 'complete';
   onRequestDelete?: (sourceId: string) => void;
   onInteractionChange?: (state: { busy: boolean; dirty: boolean }) => void;
+  onEditingChange?: (editing: boolean) => void;
 }
 export default function TranscriptEvidencePanel({
   recordingSourceId,
@@ -43,6 +46,7 @@ export default function TranscriptEvidencePanel({
   automaticTranscriptionStatus,
   onRequestDelete,
   onInteractionChange,
+  onEditingChange,
 }: TranscriptEvidencePanelProps) {
   const [view, setView] = useState<TranscriptRecordingView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,6 +68,10 @@ export default function TranscriptEvidencePanel({
   const matchesEdit = (segment: TranscriptEvidenceSegment) =>
     segment.id === editingSegmentId;
   const editingSegment = latest.find(matchesEdit);
+  useTranscriptEditorMount(
+    Boolean(editingSegment) && (!savedDetail || expanded),
+    onEditingChange,
+  );
   const originalText = view?.segments.find(matchesEdit)?.text;
   const dirty = editingSegmentId !== null && draft !== originalText;
   useEffect(() => {
@@ -170,11 +178,7 @@ export default function TranscriptEvidencePanel({
             disabled={busy}
             onPress={createTranscript}
             testID="transcript-create"
-            title={
-              busy
-                ? t('recording.transcript.creating')
-                : t('recording.transcript.create')
-            }
+            title={transcriptionCreationLabel(busy)}
           />
         </>
       ) : null}
@@ -190,7 +194,6 @@ export default function TranscriptEvidencePanel({
               })}
             </Text>
           ) : null}
-          {/* The recording screen owns scrolling so nested transcript lists do not trap review actions on compact screens. */}
           <View
             style={[styles.segments, savedDetail && styles.savedSegments]}
             testID="transcript-segment-list"

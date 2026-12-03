@@ -1,3 +1,4 @@
+import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import { possibilityReportTemplate } from '../ragConversation/conversationReportTemplate';
 import { GeneratedVisitQuestionPreview } from './GeneratedVisitQuestionPreview';
 import { conversationDailyReportText } from '../aiFeatures/integration/conversationDailyReportText';
@@ -192,13 +193,15 @@ export function SavedGeneratedReportDetail({
           {t('savedMemory.generatedReportUnavailable')}
         </AppText>
       ) : typeof result === 'string' ? (
-        <AppText selectable>{result}</AppText>
+        <SavedTemplateTextSurface>
+          <AppText selectable>{result}</AppText>
+        </SavedTemplateTextSurface>
       ) : 'bookmarkedVisitQuestions' in result ? (
         <GeneratedVisitQuestionPreview
           questions={result.bookmarkedVisitQuestions}
         />
       ) : 'paragraphs' in result ? (
-        <GeneratedReportContent detail={result} />
+        <GeneratedReportContent detail={result} savedReader />
       ) : (
         <>
           {'historicalSnapshot' in result && (
@@ -208,6 +211,9 @@ export function SavedGeneratedReportDetail({
             result={result}
             testIDPrefix="saved-health-summary"
             presentation="reader"
+            renderSavedSections={sections => (
+              <SavedTemplateTextSurface>{sections}</SavedTemplateTextSurface>
+            )}
             showCitations={false}
             onOpenSource={() => {}}
             onLinkError={() => {}}

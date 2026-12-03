@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, NativeModules, Text, View } from 'react-native';
+import { Button, NativeModules, StyleSheet, Text, View } from 'react-native';
 import type { createCanonicalSettingsConsentFixture } from './settingsConsentCanonicalHealthFixture';
 import {
   runCanonicalSettingsQueueProbe,
   composedCanonicalScenarios,
+  headlessCanonicalScenarios,
   runComposedCanonicalOpenProbe,
   type CanonicalQueueScenario,
+  type ComposedCanonicalScenario,
 } from './settingsConsentCanonicalQueueProbe';
 
 export type CanonicalQueueFixture = {
@@ -33,14 +35,13 @@ export function NativeCanonicalQueueFixtureControls({
     },
     [],
   );
-  const openComposed = async (
-    scenario: (typeof composedCanonicalScenarios)[number],
-  ) => {
+  const openComposed = async (scenario: ComposedCanonicalScenario) => {
     if (running.current || !fixture.owner()) return;
     const controller = new AbortController();
     running.current = controller;
     const owner = () => fixture.owner() && running.current === controller;
     setComposed('running');
+    let dispatched = false;
     try {
       const ok = await fixture.coordinator.invoke(
         {
@@ -50,9 +51,20 @@ export function NativeCanonicalQueueFixtureControls({
             (await NativeModules.ConversationExecutionModule?.protectedDataAvailable?.()) ===
             true,
         },
-        () => runComposedCanonicalOpenProbe(fixture.identifier, scenario),
+        () => {
+          dispatched = true;
+          return runComposedCanonicalOpenProbe(fixture.identifier, scenario);
+        },
       );
-      if (owner()) setComposed(ok ? scenario + '-passed' : 'failed');
+      // A native failure cannot stand in for rejection before the bridge call.
+      if (owner())
+        setComposed(
+          ok
+            ? scenario + '-passed'
+            : dispatched
+              ? 'failed'
+              : scenario + '-blocked',
+        );
     } catch {
       if (owner()) setComposed('failed');
     } finally {
@@ -115,6 +127,18 @@ export function NativeCanonicalQueueFixtureControls({
           }}
         />
       ))}
+      <View style={styles.headlessActions}>
+        {headlessCanonicalScenarios.map(scenario => (
+          <Button
+            key={scenario}
+            testID={'settings-canonical-' + scenario}
+            title={scenario.replace('open-headless-', '')}
+            onPress={() => {
+              openComposed(scenario);
+            }}
+          />
+        ))}
+      </View>
       <Text testID="settings-canonical-queue-status">{status}</Text>
       <Text testID="settings-canonical-queue-invocations">{invocations}</Text>
       <Text testID="settings-canonical-queue-completed">{completed}</Text>
@@ -152,3 +176,7 @@ export function NativeCanonicalQueueFixtureControls({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  headlessActions: { flexDirection: 'row' },
+});

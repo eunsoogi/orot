@@ -43,6 +43,10 @@ export function createDailyReminderDrain(input: {
             input.onInitialResult?.('unavailable');
             return;
           }
+          if (result === 'deferred') {
+            input.onInitialResult?.('unavailable');
+            return;
+          }
           restorePending = false;
         }
         input.onInitialResult?.('settled');

@@ -4,9 +4,15 @@ import XCTest
 enum RecordingFixtureUITestConditions {
     /// The standalone fixture keeps saved rows in the review scroller, not the non-scrolling capture frame.
     /// Select only the disposable synthetic source; the verified host removes this independent case's app container after success or failure.
-    static func select(_ app: XCUIApplication, testCase: XCTestCase) throws -> XCUIElement {
+    static func select(_ app: XCUIApplication, testCase: XCTestCase, allowTallRow: Bool = false) throws -> XCUIElement {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic transcription test recording")).firstMatch
-        FormUITestConditions.reveal(row, in: app, scrollID: "recording-review-scroll")
+        if allowTallRow {
+            let scroll = UITestConditions.element(app, "recording-review-scroll")
+            _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scroll: scroll, readingEdgeBottom: false))
+            XCTAssertTrue(row.isEnabled && row.isHittable, row.debugDescription)
+        } else {
+            FormUITestConditions.reveal(row, in: app, scrollID: "recording-review-scroll")
+        }
         let prefix = "recording-details-"
         XCTAssertTrue(row.identifier.hasPrefix(prefix), row.debugDescription)
         let source = String(row.identifier.dropFirst(prefix.count))
