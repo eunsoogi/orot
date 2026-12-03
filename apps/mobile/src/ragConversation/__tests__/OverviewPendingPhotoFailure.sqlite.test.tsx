@@ -65,20 +65,7 @@ test('a native photo send failure while Overview is away clears the pending turn
     />
   );
   const ui = await render(overview());
-  const layoutComposer = async () => {
-    for (const [surface, y, height] of [
-      ['surface', 0, 152],
-      ['overlay', 72, 80],
-    ] as const) {
-      await fireEvent(
-        screen.getByTestId(`conversation-floating-composer-${surface}`),
-        'layout',
-        { nativeEvent: { layout: { x: 0, y, width: 320, height } } },
-      );
-    }
-  };
   try {
-    await layoutComposer();
     await fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
     await fireEvent.changeText(
       screen.getByTestId('rag-conversation-input'),
@@ -93,9 +80,7 @@ test('a native photo send failure while Overview is away clears the pending turn
       .session()
       .currentDisplayMessages?.find(row => row.deliveryPending);
     expect(pending).toMatchObject({ content: caption, photoAttached: true });
-    expect(screen.getAllByTestId('conversation-sent-photo-image')).toHaveLength(
-      2,
-    );
+    expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
     await fireEvent.changeText(
       screen.getByTestId('rag-conversation-input'),
       nextDraft,
@@ -111,11 +96,9 @@ test('a native photo send failure while Overview is away clears the pending turn
     await act(() => rejectNativeStart?.());
     await waitFor(() => expect(end).toHaveBeenCalledTimes(1));
     await ui.rerender(overview());
-    await layoutComposer();
     expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
       nextDraft,
     );
-    expect(screen.queryByTestId('overview-pending-photo-body')).toBeNull();
     expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
     expect(screen.queryByText(/전송 중/u)).toBeNull();
     expect(

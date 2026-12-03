@@ -37,7 +37,6 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 export function OverviewConversationSurface({
   session,
   composer,
-  composerCompanion,
   children,
   profileVisualLift,
   mayShowReply = false,
@@ -45,7 +44,6 @@ export function OverviewConversationSurface({
 }: {
   readonly session: ConversationSession;
   readonly composer: ReactNode;
-  readonly composerCompanion?: ReactNode;
   readonly children: ReactNode;
   readonly profileVisualLift?: number;
   readonly mayShowReply?: boolean;
@@ -90,9 +88,8 @@ export function OverviewConversationSurface({
   const docked = fontScale >= 2;
   const directPhotoActivity =
     mayShowReply && hasOverviewDirectPhotoActivity(session);
-  const compactPendingComposer =
-    docked && Boolean(composerCompanion) && directPhotoActivity;
-  // Keep spoken activity without wrapping a second visible status into the photo lane.
+  const compactPendingComposer = docked && directPhotoActivity;
+  // Preserve the docked composer and its spoken profile status during photo work.
   const showProfileStatusText = !compactPendingComposer;
   const reply = overviewProfileReply(session, mayShowReply);
   const appearance = useAssistantAppearance();
@@ -155,7 +152,6 @@ export function OverviewConversationSurface({
       <FloatingComposerSurface
         docked={docked}
         onDockLayout={setDockHeight}
-        composerCompanion={composerCompanion}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
             <OverviewComposerKeyboardGap.Provider

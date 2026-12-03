@@ -5,7 +5,7 @@ import XCTest
     extension ConversationSentPhotoRestoreUITests {
         /// Run on a disposable Core Simulator seeded with the generated red and blue assets.
         /// Keep the same app process, route owner, and authenticated synthetic transport throughout.
-        func testPendingPhotoAppearsAboveComposerAndSurvivesTabAndForeground() throws {
+        func testPendingPhotoStaysInHistoryAcrossTabsAndForeground() throws {
             let app = XCUIApplication()
             let session = UUID()
             launchStockPhotoApp(app, pendingSession: session)
@@ -25,18 +25,17 @@ import XCTest
                                   "Send must start from a scrolled dashboard after picking and typing.")
                 }
             }
-            assertPendingPhoto(app, caption: "Synthetic pending red", colors: [.red], phase: "after Send")
             try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", colors: [.red])
             pendingPhotoCommand("inspect", result: "held-1", session: session)
             pendingPhotoCommand("release", result: "released-1", session: session)
-            waitForPendingPhotoToClear(app)
+            assertCompletedPhoto(app, caption: "Synthetic pending red")
+            try returnToOverview(app, caption: "Synthetic pending red")
             pendingPhotoCommand("inspect", result: "released-1", session: session)
 
-            let longCaption = "Synthetic pending pair." + String(repeating: " Keep the Sending receipt visible while this caption wraps.", count: 3)
+            let longCaption = "Synthetic pending pair." + String(repeating: " This caption wraps across multiple lines in the transcript.", count: 3)
             try observePendingPhotoReceipt("held-2", session: session) {
                 try submitPhotoGroup(app, caption: longCaption, inOrder: [.red, .blue], selectPhoto: tapPendingPickerPhoto)
             }
-            assertPendingPhoto(app, caption: longCaption, colors: [.red, .blue], phase: "after Send")
             try verifyPendingPhotoReturns(app, caption: longCaption, colors: [.red, .blue])
             pendingPhotoCommand("inspect", result: "held-2", session: session)
 
@@ -45,7 +44,7 @@ import XCTest
             pendingPhotoCommand("release", result: "discarded-2", session: session)
             waitForPendingPhotoToClear(app, revokedCaption: longCaption, phase: "after late response")
             pendingPhotoCommand("inspect", result: "stopped-2", session: session)
-            XCTAssertFalse(app.staticTexts["Synthetic photo receipt"].exists)
+            try returnToOverview(app, caption: longCaption)
         }
 
         /// At large text, the private-access notice can push the first row behind the picker controls.
@@ -84,115 +83,128 @@ import XCTest
             button.tap()
         }
 
-        private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, colors: [Color]) throws {
-            try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        private func openPendingHistory(_ app: XCUIApplication) throws {
+            let history = app.buttons["conversation-composer-history"]
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                history.exists && history.isEnabled && history.isHittable
+            }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "History must be reachable during Send.")
+            history.tap()
+            NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
+        }
+
+        private func returnToOverview(_ app: XCUIApplication, caption: String) throws {
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+            XCTAssertTrue(node(app, "overview-title").waitForAppearance())
+            assertNoOutgoingPhoto(app, caption: caption)
+        }
+
+        private func assertNoOutgoingPhoto(_ app: XCUIApplication, caption: String) {
+            XCTAssertFalse(node(app, "conversation-read-only-transcript").exists)
             XCTAssertFalse(app.buttons["conversation-sent-photo-open"].exists)
+            XCTAssertFalse(captionElement(app, caption).exists)
+            XCTAssertFalse(sendingReceipts(app).firstMatch.exists)
+        }
+
+        private func verifyPendingPhotoReturns(_ app: XCUIApplication, caption: String, colors: [Color]) throws {
+            let draft = node(app, "rag-conversation-input")
+            let cleared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard draft.exists, let value = draft.value as? String else { return false }
+                return value.isEmpty || value == draft.placeholderValue
+            }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [cleared]), .completed, "The accepted caption should leave the composer.")
+            assertNoOutgoingPhoto(app, caption: caption)
+            try openPendingHistory(app)
+            try assertPendingPhoto(app, caption: caption, colors: colors)
+
+            try returnToOverview(app, caption: caption)
+            try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+            assertNoOutgoingPhoto(app, caption: caption)
             try openOverview(app)
-            assertPendingPhoto(app, caption: caption, colors: colors, phase: "after Records return")
+            assertNoOutgoingPhoto(app, caption: caption)
+            try openPendingHistory(app)
+            try assertPendingPhoto(app, caption: caption, colors: colors)
 
             XCUIDevice.shared.press(.home)
             let suspended = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningBackground || app.state == .runningBackgroundSuspended || app.state == .notRunning }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [suspended]), .completed)
             XCTAssertNotEqual(app.state, .notRunning, "This journey must keep the original process.")
             app.activate()
-            assertPendingPhoto(app, caption: caption, colors: colors, phase: "after foreground return")
+            try assertPendingPhoto(app, caption: caption, colors: colors)
         }
 
-        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color], phase: String) {
-            let companion = node(app, "conversation-composer-companion")
-            let composer = node(app, "rag-conversation-composer")
-            let draft = node(app, "rag-conversation-input")
-            let previews = companion.buttons.matching(identifier: "conversation-sent-photo-open")
-            let receipt = companion.staticTexts.matching(identifier: "conversation-message-receipt")
-            let window = app.windows.firstMatch
-            let captionScrolls = window.scrollViews.containing(.any, identifier: "conversation-user-message")
-            var recorded = Set<String>()
-            /// Save the first sample at each boundary even if XCTest is interrupted inside the wait.
-            func record(_ boundary: String, _ sample: @autoclosure () -> String) {
-                guard recorded.insert(boundary).inserted else { return }
-                XCTContext.runActivity(named: "Pending photo \(colors.count) \(phase): \(boundary)") { activity in
-                    let attachment = XCTAttachment(string: sample())
-                    attachment.lifetime = .keepAlways
-                    activity.add(attachment)
-                }
+        private func sendingReceipts(_ owner: XCUIElement) -> XCUIElementQuery {
+            owner.staticTexts.matching(identifier: "conversation-message-receipt").matching(
+                NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "전송 중", "Sending"),
+            )
+        }
+
+        private func captionQuery(_ owner: XCUIElement, _ caption: String) -> XCUIElementQuery {
+            owner.descendants(matching: .any).matching(identifier: "conversation-user-message").matching(
+                NSPredicate(format: "label == %@ OR value == %@", caption, caption),
+            )
+        }
+
+        private func captionElement(_ owner: XCUIElement, _ caption: String) -> XCUIElement {
+            captionQuery(owner, caption).firstMatch
+        }
+
+        private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color]) throws {
+            let transcript = node(app, "conversation-read-only-transcript")
+            let scroll = node(app, "rag-conversation-history")
+            let receipts = sendingReceipts(scroll)
+            XCTAssertTrue(receipts.firstMatch.waitForAppearance())
+            XCTAssertEqual(receipts.count, 1)
+            // The new row owns its receipt and previews. An earlier completed row cannot satisfy this check.
+            let rows = scroll.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "conversation-reading-row-"),
+            ).containing(.staticText, identifier: "conversation-message-receipt").allElementsBoundByIndex
+            let outgoing = rows.filter { self.sendingReceipts($0).count == 1 }
+            let row = try XCTUnwrap(outgoing.count == 1 ? outgoing.first : nil, "Expected one Sending row inside History's scroll.")
+            let thumbnails = row.buttons.matching(identifier: "conversation-sent-photo-open")
+            XCTAssertEqual(thumbnails.count, colors.count)
+            for (index, color) in colors.enumerated() {
+                let thumbnail = thumbnails.element(boundBy: index)
+                UITestConditions.scrollTo(thumbnail, in: scroll)
+                XCTAssertTrue(thumbnail.exists && thumbnail.isHittable && transcript.frame.intersects(thumbnail.frame))
+                XCTAssertTrue(color.matchesCenter(of: thumbnail), "Expected the generated photo in submission order.")
             }
-            let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                guard draft.exists, let draftValue = draft.value as? String,
-                      draftValue.isEmpty || draftValue == draft.placeholderValue,
-                      composer.exists, companion.exists, window.exists
-                else {
-                    record("ownership not visible", "companion=\(companion.exists), composer=\(composer.exists)")
-                    return false
-                }
-                let frames = SentPhotoObservation.exactVisibleMessageFrames(
-                    in: app, transcript: window, bodyID: "conversation-user-message", text: caption,
-                )
-                // The painted caption can outlive its wrapper's AX identifier. Require its actual native scroll owner.
-                let candidates = captionScrolls.allElementsBoundByIndex.map { scroll in
-                    (frame: scroll.frame, captions: SentPhotoObservation.exactVisibleMessageFrames(
-                        in: app, transcript: scroll, bodyID: "conversation-user-message", text: caption, ownerScope: scroll,
-                    ))
-                }
-                let companionFrame = companion.frame
-                guard frames.count == 1, let scrollFrame = pendingCaptionScrollFrame(
-                    containing: frames[0], in: companionFrame, candidates: candidates,
-                ) else {
-                    record("caption scroll owner unresolved",
-                           "exact caption frames=\(frames), companion=\(companionFrame), scroll candidates=\(candidates)")
-                    return false
-                }
-                let keyboard = app.keyboards.firstMatch
-                let bounds = window.frame
-                let composerFrame = composer.frame
-                let keyboardFrame = keyboard.exists ? keyboard.frame : nil
-                let bottom = min(composerFrame.minY, keyboardFrame?.minY ?? bounds.maxY)
-                let unobscured = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width,
-                                        height: max(0, bottom - bounds.minY))
-                let viewport = scrollFrame.intersection(unobscured)
-                let captionFits = captionFrameIsVisible(frames[0], in: viewport, fully: colors.count == 1)
-                record(captionFits ? "caption geometry accepted" : "caption geometry rejected",
-                       "exact caption frames=\(frames), scroll=\(scrollFrame), viewport=\(viewport), window=\(bounds), composer=\(composerFrame), keyboard=\(String(describing: keyboardFrame))")
-                guard captionFits else { return false }
-                let thumbnails = previews.allElementsBoundByIndex.sorted { $0.frame.midX < $1.frame.midX }
-                // The pinned photos and receipt must be fully visible above the independent caption scroll.
-                let geometryMatches = thumbnails.count == colors.count && thumbnails.allSatisfy {
-                    $0.isHittable && unobscured.contains($0.frame) && $0.frame.maxY <= viewport.minY
-                } && receipt.count == 1 &&
-                    (receipt.firstMatch.label.contains("전송 중") || receipt.firstMatch.label.contains("Sending")) &&
-                    unobscured.contains(receipt.firstMatch.frame) && receipt.firstMatch.frame.maxY <= viewport.minY
-                // A hittable placeholder cannot satisfy the synthetic red/blue image check.
-                guard geometryMatches else {
-                    record("pinned row geometry rejected",
-                           "thumbnails=\(thumbnails.map(\.frame)), receipt count=\(receipt.count), receipt frame=\(receipt.firstMatch.exists ? receipt.firstMatch.frame : .null), viewport=\(viewport), unobscured=\(unobscured)")
-                    return false
-                }
-                let painted = colors.indices.allSatisfy {
-                    colors[$0].matchesCenter(of: thumbnails[$0])
-                }
-                record(painted ? "photo centers accepted" : "photo centers rejected",
-                       "thumbnails=\(thumbnails.map(\.frame)), receipt=\(receipt.firstMatch.frame), viewport=\(viewport)")
-                return painted
+            let body = captionElement(row, caption)
+            UITestConditions.scrollTo(body, in: scroll)
+            XCTAssertEqual(SentPhotoObservation.exactVisibleMessageFrames(
+                in: app, transcript: transcript, bodyID: "conversation-user-message", text: caption, ownerScope: scroll,
+            ).count, 1)
+            let receipt = receipts.firstMatch
+            UITestConditions.scrollTo(receipt, in: scroll)
+            XCTAssertTrue(receipt.exists && transcript.frame.intersects(receipt.frame))
+        }
+
+        private func assertCompletedPhoto(_ app: XCUIApplication, caption: String) {
+            let transcript = node(app, "conversation-read-only-transcript")
+            let scroll = node(app, "rag-conversation-history")
+            let photo = scroll.buttons["conversation-sent-photo-open"]
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !self.sendingReceipts(scroll).firstMatch.exists &&
+                    self.captionQuery(scroll, caption).count == 1 &&
+                    scroll.staticTexts["Synthetic photo receipt"].exists &&
+                    photo.exists
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed,
-                           "Expected an empty editor and an outgoing caption, Sending receipt, and painted photos above it.")
+            XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+            XCTAssertEqual(scroll.buttons.matching(identifier: "conversation-sent-photo-open").count, 1)
+            UITestConditions.scrollTo(photo, in: scroll)
+            XCTAssertTrue(photo.isHittable && transcript.frame.intersects(photo.frame))
+            XCTAssertTrue(Color.red.matchesCenter(of: photo))
         }
 
-        private func waitForPendingPhotoToClear(
-            _ app: XCUIApplication, revokedCaption: String? = nil, phase: String = "after completion",
-        ) {
-            // A completed send may keep its caption in history. A revoked send must clear it everywhere.
-            let caption = revokedCaption.map {
-                app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR value == %@", $0, $0)).firstMatch
-            }
+        private func waitForPendingPhotoToClear(_ app: XCUIApplication, revokedCaption: String, phase: String) {
+            let scroll = node(app, "rag-conversation-history")
             let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                !app.buttons["conversation-sent-photo-open"].exists &&
-                    !self.node(app, "conversation-message-receipt").exists &&
-                    !self.node(app, "rag-conversation-cancel").exists &&
-                    !self.node(app, "overview-pending-photo-lane").exists &&
-                    caption?.exists != true
+                scroll.exists && !self.captionElement(scroll, revokedCaption).exists &&
+                    !self.sendingReceipts(scroll).firstMatch.exists &&
+                    scroll.buttons.matching(identifier: "conversation-sent-photo-open").count <= 1
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed,
-                           "Expected the pending row and any revoked caption to clear \(phase).")
+                           "Expected only the earlier committed photo to be eligible for display \(phase).")
         }
 
         private func pendingPhotoCommand(_ command: String, result: String, session: UUID) {
@@ -212,26 +224,6 @@ import XCTest
                 XCTAssertEqual(UITestConditions.wait(for: [arrived]), .completed, "Fixture did not report \(result)")
             }
         }
-    }
-
-    /// Geometry alone cannot give the scroll ownership of a caption exposed only in a sibling.
-    private func pendingCaptionScrollFrame(containing caption: CGRect, in companion: CGRect, candidates: [(frame: CGRect, captions: [CGRect])]) -> CGRect? {
-        let owned = candidates.filter { frame, captions in
-            FormScrollGeometry.valid(frame) && companion.contains(frame) && frame.intersects(caption) &&
-                captions.count == 1 && SentPhotoObservation.samePaintedFrame(captions[0], caption)
-        }
-        return owned.count == 1 ? owned[0].frame : nil
-    }
-
-    /// The short caption must fit. The deliberately long caption may extend below its scroll viewport.
-    private func captionFrameIsVisible(_ caption: CGRect, in viewport: CGRect, fully: Bool) -> Bool {
-        guard FormScrollGeometry.valid(caption), FormScrollGeometry.valid(viewport) else { return false }
-        guard fully else { return !viewport.intersection(caption).isEmpty }
-        // Match the one-point allowance used by the Overview reading-edge check.
-        // Here the AX overhang is on the bottom only, so keep the other three edges exact.
-        var textViewport = viewport
-        textViewport.size.height += 1
-        return textViewport.contains(caption)
     }
 
     private final class PendingPhotoReceipt: @unchecked Sendable {

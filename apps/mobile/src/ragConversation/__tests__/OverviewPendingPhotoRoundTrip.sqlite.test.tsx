@@ -6,13 +6,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import {
-  AppState,
-  ScrollView,
-  StyleSheet,
-  Text,
-  type AppStateStatus,
-} from 'react-native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
+import { ConversationReadOnlyRoute } from '../../aiFeatures/integration/ConversationReadOnlyRoute';
+import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import * as nativeProtection from '../../storage/nativeProtectedData';
+import * as storedPhotos from '../conversationStoredPhotos';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { ConversationScreen } from '../ConversationScreen';
@@ -36,11 +34,23 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
 }));
 jest.mock('../conversationExecutionNative');
 
-function Tab({ overview }: { overview: boolean }) {
-  const route = () => overview;
+function Tab({ surface }: { surface: 'overview' | 'history' | 'records' }) {
+  const route = () => surface !== 'records';
   const canAct = useConversationVisibility(route, false, false, true);
   const canPaint = useConversationVisibility(route, false, false);
-  return overview ? (
+  if (surface === 'history') {
+    return (
+      <ConversationReadOnlyRoute
+        navigationRouteKey="test-history"
+        isEntryCurrent={canAct}
+        ownsConversationPresentation={canPaint}
+        onBack={jest.fn()}
+        onOpenSource={jest.fn()}
+        services={{} as AiFeatureServices}
+      />
+    );
+  }
+  return surface === 'overview' ? (
     <ConversationScreen
       navigationRouteKey="test-overview"
       isEntryCurrent={canAct}
@@ -58,8 +68,9 @@ function Tab({ overview }: { overview: boolean }) {
 test.each([
   { count: 1, terminal: 'reply' },
   { count: 2, terminal: 'protection loss' },
+  { count: 2, terminal: 'cancel' },
 ] as const)(
-  'the active Overview shows the same accepted $count-photo turn across foreground and tab transitions before $terminal',
+  'only History shows the same $count-photo send across tab transitions and $terminal',
   async ({ count, terminal }) => {
     const previousPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -98,14 +109,42 @@ test.each([
         };
       },
     });
-    const f = await directPhotoComposerFixture({ hold: true, holdGrant: true });
+    const witness = jest
+      .spyOn(nativeProtection, 'createNativeProtectedDataWitness')
+      .mockReturnValue({
+        isForeground: () => AppState.currentState === 'active',
+        readAvailability: async () => protectedData,
+        confirmAvailable: async () => protectedData,
+        subscribeToLoss: () => () => {},
+      });
+    const stored = new Map<string, readonly string[]>();
+    let local!: ReturnType<typeof storedPhotos.createConversationStoredPhotos>;
+    const f = await directPhotoComposerFixture({
+      hold: true,
+      holdGrant: true,
+      storeDirectPhoto: (...args) => local.store(...args),
+    });
+    local = storedPhotos.createConversationStoredPhotos(
+      async () => f.storage,
+      () => ({
+        save: async (reply, _session, _version, images) => {
+          stored.set(reply, images);
+          return true;
+        },
+        read: async reply => stored.get(reply),
+        reconcile: async () => true,
+      }),
+    );
+    const readStored = jest
+      .spyOn(storedPhotos, 'readStoredConversationPhoto')
+      .mockImplementation(local.read);
     jest.mocked(useConversationSessions).mockReturnValue(f.store);
     const previews =
       count === 1 ? [syntheticDirectJPEG] : [syntheticDirectJPEG, '/9j/C//Z'];
     jest
       .mocked(ports.pick)
       .mockResolvedValue(count === 1 ? previews[0]! : previews);
-    const view = await render(<Tab overview />);
+    const view = await render(<Tab surface="overview" />);
     try {
       const caption =
         count === 2
@@ -124,15 +163,6 @@ test.each([
         }
       };
       await layoutComposer();
-      const reading = screen.getByTestId('navigation-route-scroll');
-      await fireEvent.scroll(reading, {
-        nativeEvent: {
-          contentOffset: { x: 0, y: 280 },
-          layoutMeasurement: { width: 320, height: 550 },
-          contentSize: { width: 320, height: 1350 },
-        },
-      });
-      const jump = jest.spyOn(ScrollView.prototype, 'scrollTo');
       await fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
       await fireEvent.changeText(
         screen.getByTestId('rag-conversation-input'),
@@ -147,87 +177,91 @@ test.each([
         .session()
         .currentDisplayMessages?.find(row => row.deliveryPending);
       expect(pending).toMatchObject({ role: 'user', content: caption });
-      const expectPending = () => {
-        expect(screen.getAllByText(caption)).toHaveLength(1);
-        expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
-          '',
-        );
-        const dock = screen.getByTestId(
-          'conversation-floating-composer-overlay',
-        );
-        const companion = screen.getByTestId('conversation-composer-companion');
-        // Overflow can paint without being a hittable native descendant.
-        expect(dock).not.toContainElement(companion);
+      const expectNoOutgoingPhoto = () => {
+        expect(screen.queryByText(caption)).toBeNull();
         expect(
-          screen.getByTestId('conversation-floating-composer-surface'),
-        ).toContainElement(companion);
-        const pendingPhoto = within(companion);
-        expect(pendingPhoto.getByText(caption)).toBeVisible();
-        expect(pendingPhoto.getByText(/전송 중/u)).toBeVisible();
-        const body = within(
-          pendingPhoto.getByTestId('overview-pending-photo-body'),
-        );
-        expect(body.getByText(caption)).toBeVisible();
-        expect(body.queryByText(/전송 중/u)).toBeNull();
-        expect(StyleSheet.flatten(companion.props.style)).toMatchObject({
-          bottom: 80,
-          maxHeight: 72,
-        });
-        expect(
-          screen
-            .getAllByTestId('conversation-sent-photo-image')
-            .map(image => image.props.source.uri),
-        ).toEqual(previews.map(image => 'data:image/jpeg;base64,' + image));
-        expect(
-          f
-            .session()
-            .currentDisplayMessages?.filter(row => row.deliveryPending),
-        ).toEqual([pending]);
+          screen.queryAllByTestId('conversation-sent-photo-image'),
+        ).toHaveLength(0);
+        expect(screen.queryByText(/전송 중/u)).toBeNull();
       };
+      const history = () =>
+        within(screen.getByTestId('conversation-read-only-transcript'));
+      const expectHistoryPhoto = (sending: boolean) => {
+        expect(history().getAllByText(caption)).toHaveLength(1);
+        expect(history().getByText(caption)).toBeVisible();
+        const images = history().getAllByTestId(
+          'conversation-sent-photo-image',
+        );
+        expect(images.map(image => image.props.source.uri)).toEqual(
+          previews.map(image => 'data:image/jpeg;base64,' + image),
+        );
+        expect(history().queryAllByText(/전송 중/u)).toHaveLength(
+          sending ? 1 : 0,
+        );
+      };
+      expect(screen.getByTestId('rag-conversation-input').props.value).toBe('');
       expect(f.start).not.toHaveBeenCalled();
-      expectPending();
+      expectNoOutgoingPhoto();
       await act(async () => f.release());
       await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
-      expectPending();
-      expect(within(reading).queryByText(caption)).toBeNull();
-      expect(jump).not.toHaveBeenCalled();
-      jump.mockRestore();
+      expectNoOutgoingPhoto();
+      await view.rerender(<Tab surface="history" />);
+      expectHistoryPhoto(true);
       await act(() => phase('inactive'));
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
       await act(() => phase('background'));
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
       await act(() => phase('active'));
-      expectPending();
-      await view.rerender(<Tab overview={false} />);
+      expectHistoryPhoto(true);
+      await view.rerender(<Tab surface="records" />);
       expect(screen.getByText('Records fixture')).toBeVisible();
-      expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
-      await view.rerender(<Tab overview />);
+      expectNoOutgoingPhoto();
+      await view.rerender(<Tab surface="overview" />);
       await layoutComposer();
-      expectPending();
+      expectNoOutgoingPhoto();
+      await view.rerender(<Tab surface="history" />);
+      expectHistoryPhoto(true);
+      expect(
+        f.session().currentDisplayMessages?.filter(row => row.deliveryPending),
+      ).toEqual([pending]);
       expect(f.cancel).not.toHaveBeenCalled();
       expect(f.start).toHaveBeenCalledTimes(1);
       if (terminal === 'reply') {
         await act(() => f.completePhoto());
-        await waitFor(() =>
-          expect(
-            f
-              .session()
-              .currentDisplayMessages?.find(row => row.id === pending?.id),
-          ).toMatchObject({ content: caption, deliveryPending: undefined }),
-        );
+        await waitFor(() => expectHistoryPhoto(false));
+        expect(
+          f
+            .session()
+            .currentDisplayMessages?.filter(row => row.role === 'user'),
+        ).toEqual([
+          {
+            ...pending,
+            deliveryPending: undefined,
+            directPhotoStorageSettled: true,
+          },
+        ]);
+        await view.rerender(<Tab surface="overview" />);
+        await layoutComposer();
+        expectNoOutgoingPhoto();
+        await view.rerender(<Tab surface="history" />);
+        await waitFor(() => expectHistoryPhoto(false));
       } else {
-        await act(() => {
-          protectedData = false;
-          for (const listener of [...native])
-            listener({ kind: 'protectedData', available: false });
-        });
-        expect(f.cancel).toHaveBeenCalledWith('image-request');
-        // Revocation must remove the row before a provider response can settle it.
+        if (terminal === 'protection loss') {
+          await act(() => {
+            protectedData = false;
+            for (const listener of [...native])
+              listener({ kind: 'protectedData', available: false });
+          });
+        } else {
+          await view.rerender(<Tab surface="overview" />);
+          await fireEvent.press(screen.getByTestId('rag-conversation-cancel'));
+          await view.rerender(<Tab surface="history" />);
+        }
+        await waitFor(() =>
+          expect(f.cancel).toHaveBeenCalledWith('image-request'),
+        );
         const expectRevokedPhotoGone = () => {
-          expect(screen.queryByText(caption)).toBeNull();
-          expect(
-            screen.queryByTestId('overview-pending-photo-lane'),
-          ).toBeNull();
+          expectNoOutgoingPhoto();
           expect(f.session().currentDisplayMessages ?? []).not.toContainEqual(
             expect.objectContaining({ id: pending?.id }),
           );
@@ -236,8 +270,6 @@ test.each([
         await act(() => f.completePhoto());
         expectRevokedPhotoGone();
       }
-      expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
-      expect(screen.queryByText(/전송 중/u)).toBeNull();
       expect(f.ordinary).not.toHaveBeenCalled();
       expect(end).toHaveBeenCalledTimes(1);
     } finally {
@@ -245,6 +277,8 @@ test.each([
       f.close();
       AppState.currentState = previousPhase;
       appStateSubscription.mockRestore();
+      readStored.mockRestore();
+      witness.mockRestore();
     }
   },
 );
