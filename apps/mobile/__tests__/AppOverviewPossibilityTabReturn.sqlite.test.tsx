@@ -6,6 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { useLayoutEffect } from 'react';
+import * as possibilityCard from '../src/routes/overview/OverviewPossibilityArtifact';
 import { AppState } from 'react-native';
 import App from '../App';
 import * as AppAi from '../src/routes/AppConversationScene';
@@ -70,6 +72,17 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
     .mocked(isCurrentLocalAgentMemoryDatabase)
     .mockImplementation(candidate => candidate === data.database);
   const read = jest.spyOn(possibility, 'readLatestOwnedPossibility');
+  const OriginalPossibilityCard = possibilityCard.OverviewPossibilityArtifact;
+  const committedStates: string[] = [];
+  const card = jest
+    .spyOn(possibilityCard, 'OverviewPossibilityArtifact')
+    .mockImplementation(function ObservedPossibilityCard(props) {
+      // Record each committed state, including transient commits flushed by act.
+      useLayoutEffect(() => {
+        committedStates.push(props.artifact.state);
+      });
+      return <OriginalPossibilityCard {...props} />;
+    });
   let view: Awaited<ReturnType<typeof render>> | undefined;
   try {
     view = await render(<App loadRecordings={async () => []} />);
@@ -85,6 +98,7 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
 
     await fireEvent.press(screen.getByTestId('navigation-tab-records'));
     expect(screen.getByTestId('records-title')).toBeVisible();
+    committedStates.length = 0;
     await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     expect(within(overview).getByText(answer.observations)).toBeVisible();
     expect(
@@ -92,6 +106,8 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
         '저장한 질병 가능성 보고서를 확인하고 있어요.',
       ),
     ).toBeNull();
+    expect(committedStates[0]).toBe('ready');
+    expect(committedStates).not.toContain('loading');
     expect(read).toHaveBeenCalledTimes(reads);
     expect(generate).toHaveBeenCalledTimes(1);
 
@@ -103,6 +119,7 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
   } finally {
     await view?.unmount();
     supplied.mockRestore();
+    card.mockRestore();
     read.mockRestore();
     fixture.close();
     AppState.currentState = phase;
