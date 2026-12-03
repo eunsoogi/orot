@@ -6,6 +6,11 @@ import { SettingsRoute } from '../src/routes/SettingsRoute';
 import { SettingsProviderRoute } from '../src/routes/SettingsProviderRoute';
 import type { AppNavigationRoute } from '../src/routes/appNavigationRoute';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
+import {
+  NavigationGlassSurface,
+  type NavigationGlassSurfaceProps,
+} from '../src/navigation/NavigationGlassSurface';
+import { NavigationGlassFallbackSurface } from '../src/navigation/NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../src/navigation/navigationController';
 import type { NavigationRouteActions } from '../src/navigation/NavigationRouteAdapter';
@@ -87,8 +92,25 @@ const serviceDependencies: AiFeatureServiceDependencies = {
   },
 };
 
+/** Switch only the contextual right rail and its dock in this opt-in fixture. */
+function ProviderReactRail(props: NavigationGlassSurfaceProps) {
+  if (
+    props.layoutMode !== 'right' ||
+    props.actions?.some(action => action.rootTab)
+  ) {
+    return <NavigationGlassSurface {...props} />;
+  }
+
+  return (
+    <NavigationGlassFallbackSurface
+      {...props}
+      testID={`react-${props.testID}`}
+    />
+  );
+}
+
 // Host the real Settings provider route under the production adapter and geometry policy.
-function SettingsProviderLayoutProbe() {
+function SettingsProviderLayoutProbe({ reactRail }: { reactRail: boolean }) {
   const controller = useMemo(
     () => createNavigationController<AppNavigationRoute>('root'),
     [],
@@ -116,6 +138,7 @@ function SettingsProviderLayoutProbe() {
           : undefined
       }
       scrollable={route => route.name === 'root'}
+      surface={reactRail ? ProviderReactRail : undefined}
     >
       {actions => renderRoute(actions, selectedProvider, onSelectionCommitted)}
     </NavigationRouteAdapter>
@@ -164,13 +187,18 @@ function SettingsVoiceCatalogProbe() {
     <ModelSettingsServicesContext.Provider
       value={{ ...services, voice: cachedVoice }}
     >
-      <SettingsProviderLayoutProbe />
+      <SettingsProviderLayoutProbe reactRail={false} />
     </ModelSettingsServicesContext.Provider>
   );
 }
 
-export function registerSettingsProviderLayoutProbe(voiceCatalog = false) {
+/** Keep the synthetic Voice catalog independent from the contextual React rail. */
+export function registerSettingsProviderLayoutProbe(
+  mode: 'standard' | 'react-rail' | 'voice-catalog',
+) {
   AppRegistry.registerComponent(appName, () =>
-    voiceCatalog ? SettingsVoiceCatalogProbe : SettingsProviderLayoutProbe,
+    mode === 'voice-catalog'
+      ? SettingsVoiceCatalogProbe
+      : () => <SettingsProviderLayoutProbe reactRail={mode === 'react-rail'} />,
   );
 }

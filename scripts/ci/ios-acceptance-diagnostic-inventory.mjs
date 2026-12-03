@@ -1,3 +1,7 @@
+// This opt-in diagnostic waits for a continuous operator touch on the owned Simulator.
+export const materialSwipeReversalTest =
+  'OrotUITests/AiFeatureNavigationUITests/testGeneratedMaterialClosesAfterOneContinuousReversal';
+
 export const systemDisplayModeTest =
   'OrotUITests/RootNavigationUITests/testDisplayModeSystemFollowsDeviceAcrossColdRelaunch';
 
@@ -6,6 +10,7 @@ export const compactLiveVoiceSpeechDiagnostic =
 
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
+  materialSwipeReversalTest,
   // This fresh-install probe reads protected Apple pages without configuring a model.
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
   // Seed one generated photo on a fresh owned Simulator before selecting this case.

@@ -3,7 +3,6 @@ import test from 'node:test';
 import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import { iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
-// This suite pins the Duo selectors and keeps other profile memberships explicit.
 test('Duo remains opt-in with its exact native test inventory', () => {
   const duoInventory = iosTestInventory('duo');
   const iPhoneFixtures = iosTestInventory('fixtures');
@@ -31,6 +30,8 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/RootNavigationUITests/testSettingsAccountsLayoutTracksMeasuredPanels';
   const settingsProvider =
     'OrotUITests/RootNavigationUITests/testSettingsProviderLayoutTracksMeasuredPanels';
+  const reactProviderRail =
+    'OrotUITests/RootNavigationUITests/testExpandedReactProviderRailKeepsBackAboveSave';
   const providerAuthReflow =
     'OrotUITests/ProviderSelectionUITests/testAuthSessionCancellationRouteExitRetryAndCallbackKeepSelectionExplicit';
   const providerSelectionReflow =
@@ -105,8 +106,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/NextVisitReviewUITests/testSaveRemainsAboveTheActualKeyboardWhileEditingTheThirdQuestion';
   const providerSelectionTests = iosTestInventory('provider-selection');
   const speechTests = iosTestInventory('speech');
-  // Keep Duo-only cohorts explicit so the exact inventory cannot drift silently.
-  assert.equal(duoInventory.length, 69);
   assert.deepEqual(duoInventory, [
     'OrotUITests/ChartConsumerAcceptanceUITests/testHomeLargeTextChartValuesRemainReachable',
     'OrotUITests/DailyReportEntryUITests/testSavedReportAndFollowUpFitPortraitDuoAtLargeTextInBothAppearances',
@@ -128,6 +127,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/RootNavigationUITests/testSettingsLargeTextTargetsRemainReachableBesideDuoRail',
     settingsAccounts,
     settingsProvider,
+    reactProviderRail,
     providerAuthReflow,
     providerSelectionReflow,
     settingsBackup,
@@ -178,8 +178,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     activeTranscriptionReflow,
     savedRecordingsSelectionSummary,
   ]);
-  // Home stays in iPhone fixtures; privacy, feature-entry, manual-appointment,
-  // manual-history, records, and Duo-only health-import regressions use the dedicated destination.
+  // Only cases with an iPhone counterpart also belong to Core or fixtures.
   assert.ok(iPhoneFixtures.includes(homeSummary));
   assert.ok(iPhoneFixtures.includes(homeLargeText));
   assert.ok(iPhoneFixtures.includes(homeBottom));
@@ -203,6 +202,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     manualHistoryRecovery,
     manualHistoryOpenActions,
     settingsAccounts,
+    reactProviderRail,
     privacySettingsReflow,
     healthLibraryReflow,
     healthDataSettingsReflow,
