@@ -6,6 +6,7 @@ import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import type { RecordingSegmentPlayback } from '../recording/useRecordingDetailPlayback';
 import { useTranscriptPanelPlayback } from './useTranscriptPanelPlayback';
+import { useTranscriptRead } from './useTranscriptRead';
 import { useTranscriptEditorMount } from './useTranscriptEditorMount';
 import TranscriptEvidenceItem from './TranscriptEvidenceItem';
 import TranscriptReviewHeader from './TranscriptReviewHeader';
@@ -20,7 +21,6 @@ import {
 import TranscriptReviewSummary from './TranscriptReviewSummary';
 import {
   type TranscriptEvidenceService,
-  type TranscriptRecordingView,
   transcriptEvidenceService,
 } from './transcriptEvidenceService';
 import { transcriptEvidenceStyles as styles } from './TranscriptEvidencePanel.styles';
@@ -48,12 +48,16 @@ export default function TranscriptEvidencePanel({
   onInteractionChange,
   onEditingChange,
 }: TranscriptEvidencePanelProps) {
-  const [view, setView] = useState<TranscriptRecordingView | null>(null);
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranscriptError | null>(null);
   const [editingSegmentId, setEditingSegmentId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const { view, prepareReload, loading } = useTranscriptRead(
+    recordingSourceId,
+    service,
+    automaticTranscriptionStatus,
+    setError,
+  );
   const playback = useTranscriptPanelPlayback(
     segmentPlayback,
     playSegment,
@@ -77,34 +81,9 @@ export default function TranscriptEvidencePanel({
   useEffect(() => {
     onInteractionChange?.({ busy, dirty });
   }, [busy, dirty, onInteractionChange]);
-  async function reload(): Promise<void> {
-    const next = await service.load(recordingSourceId);
-    setView(next);
-  }
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setView(null);
-    setError(null);
-    service
-      .load(recordingSourceId)
-      .then(
-        next => {
-          if (active) setView(next);
-        },
-        () => {
-          if (active) setError('load');
-        },
-      )
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [recordingSourceId, service, automaticTranscriptionStatus]);
   async function createTranscript(): Promise<void> {
     if (!view) return;
+    const reload = prepareReload();
     setBusy(true);
     setError(null);
     try {
@@ -118,6 +97,7 @@ export default function TranscriptEvidencePanel({
   }
   async function saveCorrection(): Promise<void> {
     if (!editingSegmentId) return;
+    const reload = prepareReload();
     setBusy(true);
     setError(null);
     try {
@@ -149,7 +129,7 @@ export default function TranscriptEvidencePanel({
           variant="secondary"
         />
       ) : null}
-      {loading ? (
+      {loading && !view ? (
         <Text style={styles.copy}>{t('recording.transcript.loading')}</Text>
       ) : null}
       {automaticTranscriptionStatus === 'running' ? (
