@@ -41,6 +41,7 @@ export function createConversationTimestampHistoryFixture(): ConversationSession
   const updatedAt = local(6, 9, 25);
   const now = new Date(2035, 0, 6, 12).getTime();
   installConversationMessageTimestampFixture({
+    identifyMessages: true,
     capture: () => undefined,
     displayNow: timestamp => (timestamps.has(timestamp) ? now : undefined),
   });
