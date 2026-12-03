@@ -77,8 +77,9 @@ test('dispose during a durable hide does not finalize a conversation without a l
 
 test('a rejected confirmation preserves Undo and does not retire the draft', async () => {
   const f = await healthContextFixture();
+  const other = await healthContextFixture();
   const original = createConversationArtifactStorage(f.database);
-  const replacement = createConversationArtifactStorage(f.database);
+  const replacement = createConversationArtifactStorage(other.database);
   const finalize = jest.spyOn(original, 'finalizeHiddenSession');
   let owner = original;
   const retention = createConversationSessionRetention({
@@ -94,7 +95,11 @@ test('a rejected confirmation preserves Undo and does not retire the draft', asy
   const session = 'synthetic-owner-changed';
   const slot = store.getSnapshot().activeId;
   try {
-    await original.createSession(session, await original.currentGeneration());
+    const generation = await original.currentGeneration();
+    expect(await replacement.currentGeneration()).toBe(generation);
+    await original.createSession(session, generation);
+    await replacement.createSession(session, generation);
+    await replacement.hideSession(session, 0);
     await retention.attachExisting(slot, session, 0);
     await store.remove(slot);
     const pending = store.getSnapshot().deleted!;
@@ -104,9 +109,56 @@ test('a rejected confirmation preserves Undo and does not retire the draft', asy
     expect(retire).not.toHaveBeenCalled();
     expect(store.getSnapshot().deleted).toBe(pending);
     expect(store.getSnapshot().sessions[0]?.deletionError).toBeTruthy();
+    await store.undoRemove();
+    expect(store.getSnapshot().deleted).toBe(pending);
+    expect(retire).not.toHaveBeenCalled();
+    expect(await original.activeSessionVersion(session)).toBeNull();
+    expect(await replacement.activeSessionVersion(session)).toBeNull();
     owner = original;
     await store.undoRemove();
     expect(await original.activeSessionVersion(session)).toBe(2);
+    expect(await replacement.undoHiddenSession(session, 1)).toBe(2);
+  } finally {
+    store.dispose();
+    f.close();
+    other.close();
+  }
+});
+
+test('Undo rejects a newer generation behind the same storage object', async () => {
+  const f = await healthContextFixture();
+  const storage = createConversationArtifactStorage(f.database);
+  const retention = createConversationSessionRetention({
+    openStorage: async () => storage,
+    createId: () => 'unused',
+    now: () => '2026-12-03T00:00:00.000Z',
+  });
+  const store = createConversationSessions({
+    retention,
+    restoreSession: async () => [],
+  });
+  const session = 'synthetic-generation-changed';
+  const id = store.getSnapshot().activeId;
+  try {
+    const generation = await storage.currentGeneration();
+    await storage.createSession(session, generation);
+    await retention.attachExisting(id, session, 0);
+    await store.remove(id);
+    const pending = store.getSnapshot().deleted!;
+    // Model a restored row that reuses the same ID and hidden revision.
+    await f.database.transaction(async tx => {
+      await tx.execute(
+        'UPDATE conversation_artifact_generation SET generation = generation + 1 WHERE singleton = 1',
+      );
+      await tx.execute(
+        'UPDATE conversation_artifact_sessions SET generation = ? WHERE id = ?',
+        [generation + 1, session],
+      );
+    });
+    await store.undoRemove();
+    expect(store.getSnapshot().deleted).toBe(pending);
+    expect(await storage.activeSessionVersion(session)).toBeNull();
+    expect(await storage.undoHiddenSession(session, 1, generation + 1)).toBe(2);
   } finally {
     store.dispose();
     f.close();

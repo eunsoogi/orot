@@ -113,3 +113,41 @@ test('History submits the exact hidden entry only from the destructive alert act
     fixture.close();
   }
 });
+
+test('History offers only Undo when the hidden lease never had a stored row', async () => {
+  const fixture = await healthContextFixture();
+  const storage = createConversationArtifactStorage(fixture.database);
+  const owner = {
+    ...storage,
+    createSession: jest.fn().mockRejectedValue(new Error('create failed')),
+  };
+  const retention = createConversationSessionRetention({
+    openStorage: async () => owner,
+    createId: () => 'synthetic-uncreated-history-entry',
+    now: () => '2026-12-03T00:00:00.000Z',
+  });
+  const store = createConversationSessions({ retention });
+  const id = store.getSnapshot().activeId;
+  const finalize = jest.spyOn(owner, 'finalizeHiddenSession');
+  try {
+    await expect(
+      retention.beginSession(id, new AbortController().signal),
+    ).rejects.toThrow('create failed');
+    await store.remove(id);
+    expect(store.getSnapshot().deleted?.handle?.version).toBeNull();
+    await render(
+      <ConversationHistoryContent store={store} onBack={jest.fn()} />,
+    );
+    expect(
+      screen.queryByTestId('conversation-history-confirm-delete'),
+    ).toBeNull();
+    await fireEvent.press(screen.getByTestId('conversation-history-undo'));
+    expect(store.getSnapshot().deleted).toBeNull();
+    expect(store.getSnapshot().sessions.some(row => row.id === id)).toBe(true);
+    expect(finalize).not.toHaveBeenCalled();
+    expect(await storage.pendingHiddenSessionPhotoCleanup()).toEqual([]);
+  } finally {
+    store.dispose();
+    fixture.close();
+  }
+});

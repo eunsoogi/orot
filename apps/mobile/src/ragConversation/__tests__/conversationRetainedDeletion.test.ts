@@ -17,16 +17,17 @@ test('removal aborts a held retry and prevents it from restoring a deleted outpu
     });
     let attempts = 0;
     let sequence = 0;
+    const owner = {
+      ...storage,
+      async append(...args: Parameters<typeof storage.append>) {
+        if (++attempts === 1) throw new Error('write failed');
+        started();
+        await gate;
+        await storage.append(...args);
+      },
+    };
     const retention = createConversationSessionRetention({
-      openStorage: async () => ({
-        ...storage,
-        async append(...args) {
-          if (++attempts === 1) throw new Error('write failed');
-          started();
-          await gate;
-          await storage.append(...args);
-        },
-      }),
+      openStorage: async () => owner,
       createId: () => `id-${++sequence}`,
       now: () => '2026-10-05T00:00:00.000Z',
     });
@@ -84,15 +85,16 @@ test('removal revokes a held save so undo cannot receive its late UI completion'
       saved = resolve;
     });
     let sequence = 0;
+    const owner = {
+      ...storage,
+      async append(...args: Parameters<typeof storage.append>) {
+        await storage.append(...args);
+        saved();
+        await gate;
+      },
+    };
     const retention = createConversationSessionRetention({
-      openStorage: async () => ({
-        ...storage,
-        async append(...args) {
-          await storage.append(...args);
-          saved();
-          await gate;
-        },
-      }),
+      openStorage: async () => owner,
       createId: () => `id-${++sequence}`,
       now: () => '2026-10-05T00:00:00.000Z',
     });

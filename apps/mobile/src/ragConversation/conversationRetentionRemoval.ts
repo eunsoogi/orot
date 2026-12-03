@@ -5,9 +5,8 @@ import type { ConversationRetentionSlot } from './conversationSessionTurns';
 type Storage = ReturnType<typeof createConversationArtifactStorage>;
 type Handle = Readonly<{ id: string; version: number | null }> | null;
 type Protection = {
-  version: number;
   release: () => void;
-  finalization?: {
+  receipt?: {
     readonly handle: NonNullable<Handle>;
     readonly storage: Storage;
     readonly generation: number;
@@ -40,7 +39,6 @@ export function createConversationRetentionRemoval(
       // Register the next version before SQLite can expose the hidden row.
       const version = slot.version + 1;
       const protection: Protection = {
-        version,
         release: protectConversationPhotosForUndo(slot.id, version),
       };
       release(slot.id, protections.get(slot.id));
@@ -49,14 +47,18 @@ export function createConversationRetentionRemoval(
       try {
         const storage = await input.openStorage();
         const generation = await storage.currentGeneration();
-        hiddenVersion = await storage.hideSession(slot.id, slot.version);
+        hiddenVersion = await storage.hideSession(
+          slot.id,
+          slot.version,
+          generation,
+        );
         for (const turn of slot.turns) turn.discardRetry();
         const handle = { id: slot.id, version: hiddenVersion };
         if (
           hiddenVersion === version &&
           protections.get(slot.id) === protection
         )
-          protection.finalization = { handle, storage, generation };
+          protection.receipt = { handle, storage, generation };
         return handle;
       } finally {
         if (hiddenVersion !== version) release(slot.id, protection);
@@ -72,16 +74,29 @@ export function createConversationRetentionRemoval(
         return;
       }
       const protection = protections.get(slot.id);
-      const storage = await input.openStorage();
-      slot.version = await storage.undoHiddenSession(slot.id, handle.version);
+      const receipt = protection?.receipt;
+      // A replacement archive may reuse the same ID and revision. Only the
+      // original hide receipt can restore this entry, including its generation.
+      if (
+        !receipt ||
+        receipt.handle !== handle ||
+        (await input.openStorage()) !== receipt.storage ||
+        protections.get(slot.id) !== protection
+      )
+        throw new Error('Conversation is unavailable.');
+      slot.version = await receipt.storage.undoHiddenSession(
+        slot.id,
+        handle.version,
+        receipt.generation,
+      );
       slot.hidden = false;
-      if (protection?.version === handle.version) release(slot.id, protection);
+      release(slot.id, protection);
     },
     async finalize(handle: Handle): Promise<boolean> {
       if (!handle) return true;
       if (handle.version == null) return false;
       const protection = protections.get(handle.id);
-      const receipt = protection?.finalization;
+      const receipt = protection?.receipt;
       if (!receipt || receipt.handle !== handle) return false;
       const current = () => protections.get(handle.id) === protection;
       // Keep the Undo capability if SQLite has not committed finalization.

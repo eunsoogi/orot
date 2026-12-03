@@ -122,23 +122,24 @@ export function ConversationHistoryContent({
           undo: () => {
             if (canAct?.() !== false) store.undoRemove();
           },
-          ...(deletedLabel && {
-            title: deletedLabel,
-            confirm: () => {
-              if (canAct?.() === false) return;
-              const label = t('ragConversation.history.confirmDelete');
-              Alert.alert(label, deletedLabel, [
-                { text: navigationText.cancel.label, style: 'cancel' },
-                {
-                  text: label,
-                  style: 'destructive',
-                  onPress: () => {
-                    if (canAct?.() !== false) void store.confirmRemove(deleted);
+          title: deletedLabel,
+          ...(deletedLabel &&
+            deleted.handle?.version !== null && {
+              confirm: () => {
+                if (canAct?.() === false) return;
+                const label = t('ragConversation.history.confirmDelete');
+                Alert.alert(label, deletedLabel, [
+                  { text: navigationText.cancel.label, style: 'cancel' },
+                  {
+                    text: label,
+                    style: 'destructive',
+                    onPress: () => {
+                      if (canAct?.() !== false) store.confirmRemove(deleted);
+                    },
                   },
-                },
-              ]);
-            },
-          }),
+                ]);
+              },
+            }),
         }
       }
       onBack={onBack}

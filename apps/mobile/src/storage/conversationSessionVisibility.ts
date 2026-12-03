@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { readConversationGeneration } from './conversationGeneration';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
@@ -38,7 +39,11 @@ export function createConversationSessionVisibility(
       await ensure();
       return listConversationSessionPage(database, cursor, limit);
     },
-    async hideSession(id: string, expectedVersion = 0) {
+    async hideSession(
+      id: string,
+      expectedVersion = 0,
+      expectedGeneration?: number,
+    ) {
       if (
         !Number.isSafeInteger(expectedVersion) ||
         expectedVersion < 0 ||
@@ -49,8 +54,13 @@ export function createConversationSessionVisibility(
       let version: number | null = null;
       let changed = false;
       await database.transaction(async tx => {
+        if (
+          expectedGeneration !== undefined &&
+          (await readConversationGeneration(tx)) !== expectedGeneration
+        )
+          throw new Error('Conversation generation changed.');
         const session = await tx.execute(
-          'SELECT hidden, version FROM conversation_artifact_sessions WHERE id = ?',
+          'SELECT hidden, version, generation FROM conversation_artifact_sessions WHERE id = ?',
           [id],
         );
         if (!session.rows.length) {
@@ -63,6 +73,8 @@ export function createConversationSessionVisibility(
         }
         const row = session.rows[0]!;
         if (
+          (expectedGeneration !== undefined &&
+            row.generation !== expectedGeneration) ||
           typeof row.version !== 'number' ||
           !Number.isSafeInteger(row.version) ||
           row.version < 0 ||
@@ -83,7 +95,11 @@ export function createConversationSessionVisibility(
       if (changed) notifyConversationVisibilityChanged();
       return version;
     },
-    async undoHiddenSession(id: string, expectedVersion: number) {
+    async undoHiddenSession(
+      id: string,
+      expectedVersion: number,
+      expectedGeneration?: number,
+    ) {
       if (
         !Number.isSafeInteger(expectedVersion) ||
         expectedVersion < 1 ||
@@ -93,8 +109,8 @@ export function createConversationSessionVisibility(
       await ensure();
       await database.transaction(async tx => {
         const result = await tx.execute(
-          'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ?',
-          [id, expectedVersion],
+          'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ? AND g.generation = COALESCE(?, g.generation)',
+          [id, expectedVersion, expectedGeneration ?? null],
         );
         if (!result.rows.length)
           throw new Error('The deleted conversation is no longer recoverable.');
