@@ -40,7 +40,7 @@ const reference: EvidenceReference = {
   locator: { title: 'Synthetic source' },
 };
 
-test.each(['retain', 'revoke'] as const)(
+test.each(['retain', 'revoke', 'late-layout'] as const)(
   'History keeps only its still-owned source-covered layout: %s',
   async outcome => {
     const phase = AppState.currentState;
@@ -84,20 +84,21 @@ test.each(['retain', 'revoke'] as const)(
       const loaded = restore.mock.calls.length;
       const layout = (height: number) =>
         fireEvent(history, 'layout', { nativeEvent: { layout: { height } } });
-      await layout(400);
-      await fireEvent(history, 'contentSizeChange', 300, 1000);
-      await fireEvent(history, 'scrollBeginDrag');
-      await fireEvent.scroll(history, {
-        nativeEvent: {
-          contentOffset: { x: 0, y: 155 },
-          contentSize: { width: 300, height: 1000 },
-          layoutMeasurement: { width: 300, height: 400 },
-        },
-      });
-      await fireEvent(history, 'scrollEndDrag');
+      if (outcome !== 'late-layout') {
+        await layout(400);
+        await fireEvent(history, 'contentSizeChange', 300, 1000);
+        await fireEvent(history, 'scrollBeginDrag');
+        await fireEvent.scroll(history, {
+          nativeEvent: {
+            contentOffset: { x: 0, y: 155 },
+            contentSize: { width: 300, height: 1000 },
+            layoutMeasurement: { width: 300, height: 400 },
+          },
+        });
+        await fireEvent(history, 'scrollEndDrag');
+      }
       scrollTo.mockClear();
       scrollToEnd.mockClear();
-
       await fireEvent.press(
         within(route).getByRole('button', { name: /건강 기록/u }),
       );
@@ -119,7 +120,6 @@ test.each(['retain', 'revoke'] as const)(
               hidden,
             ) === route,
         );
-      expect(origin).toBeDefined();
       // The native scroll view must keep real layout but not action or AX ownership.
       expect(StyleSheet.flatten(origin?.props.style).display).not.toBe('none');
       expect(origin).toHaveProp('accessibilityElementsHidden', true);
@@ -128,7 +128,25 @@ test.each(['retain', 'revoke'] as const)(
         within(route).getByText('Synthetic earlier reply', hidden) === older,
       ).toBe(true);
       expect(restore).toHaveBeenCalledTimes(loaded);
-
+      const nativeGeometry = async () => {
+        // Native layout can be delivered after route changes despite pointerEvents=none.
+        // Call the mounted callbacks directly rather than simulate user interaction.
+        const tail = within(history).getByTestId(
+          'rag-conversation-message-end',
+          hidden,
+        );
+        await act(() => {
+          history.props.onLayout({ nativeEvent: { layout: { height: 400 } } });
+          tail.props.onLayout({ nativeEvent: { layout: { y: 1000 } } });
+          history.props.onContentSizeChange(300, 1000);
+        });
+      };
+      if (outcome === 'late-layout') {
+        await nativeGeometry();
+        expect(scrollTo.mock.calls.length + scrollToEnd.mock.calls.length).toBe(
+          0,
+        );
+      }
       if (outcome === 'revoke') {
         // The authoritative clear signal must still retire the covered session.
         restore.mockResolvedValue({
@@ -144,7 +162,6 @@ test.each(['retain', 'revoke'] as const)(
         );
         return;
       }
-
       await fireEvent.press(screen.getByTestId('navigation-back'));
       await waitFor(() =>
         expect(screen.queryByTestId('ai-feature-source-detail')).toBeNull(),
@@ -158,6 +175,13 @@ test.each(['retain', 'revoke'] as const)(
       expect(
         within(route).getByTestId('rag-conversation-history') === history,
       ).toBe(true);
+      if (outcome === 'late-layout') {
+        await nativeGeometry();
+        expect(scrollTo.mock.calls.length + scrollToEnd.mock.calls.length).toBe(
+          1,
+        );
+        return;
+      }
       await layout(400);
       await fireEvent(history, 'contentSizeChange', 300, 1000);
       expect(restore).toHaveBeenCalledTimes(loaded);

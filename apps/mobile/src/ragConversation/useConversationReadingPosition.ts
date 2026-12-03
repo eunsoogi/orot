@@ -26,6 +26,7 @@ export function useConversationReadingPosition(input: {
   messages: readonly DisplayMessage[];
   blocked?: boolean;
   suspended?: boolean;
+  ownsViewport?: () => boolean;
   hasMore?: boolean;
   loading?: boolean;
   failed?: boolean;
@@ -68,7 +69,8 @@ export function useConversationReadingPosition(input: {
     state.alive &&
     AppState.currentState === 'active' &&
     !latest.current.blocked &&
-    !latest.current.suspended;
+    !latest.current.suspended &&
+    latest.current.ownsViewport?.() !== false;
   const cancel = () => {
     state.cancelled = true;
     state.target = undefined;

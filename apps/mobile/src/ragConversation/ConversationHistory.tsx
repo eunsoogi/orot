@@ -10,7 +10,7 @@ import { useConversationLatestPlacement } from './useConversationLatestPlacement
 import { useSeparatedConversationActivity } from './ConversationWorkspaceContext';
 import { projectTranscript } from './conversationBubblePaint';
 import { useRef, type ComponentRef } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { styles } from './ConversationScreen.styles';
 import { ConversationTranscriptMessages } from './ConversationTranscriptMessages';
 import { ConversationHistoryStatus } from './ConversationHistoryStatus';
@@ -32,10 +32,6 @@ export function ConversationHistory(
     coldResumeBusy,
     onLinkError,
     bottomInset = 0,
-    header,
-    beforeMessages,
-    footer,
-    entryChoices,
     compact = false,
     unsavedCount = 0,
     retryingSave = false,
@@ -48,7 +44,6 @@ export function ConversationHistory(
     historyHasMore,
     historyLoading,
     historyLoadFailed,
-    onLoadOlderHistory,
     toolSourceSessionId,
     resolveToolSource,
     resolveColdToolSource,
@@ -58,6 +53,9 @@ export function ConversationHistory(
   const composerInset = useFloatingComposerInset();
   const edge = useTranscriptEdgeScroll(bottomInset, compact, props);
   const separatedActivity = useSeparatedConversationActivity();
+  const { canApplyGeometry, guard } = scrollEvents.conversationViewportGuard(
+    props.ownsViewport,
+  );
   const historyView = useRef<ComponentRef<typeof ScrollView>>(null);
   const followsBottom = useRef(true);
   const userScrolling = useRef(false);
@@ -105,6 +103,7 @@ export function ConversationHistory(
     messages: visibleMessages,
     blocked: (restoring && !props.readingPositionSuspended) || restoreFailed,
     suspended: props.readingPositionSuspended,
+    ownsViewport: props.ownsViewport,
     hasMore: historyHasMore,
     loading: historyLoading,
     failed: historyLoadFailed,
@@ -119,7 +118,7 @@ export function ConversationHistory(
     hasMore: historyHasMore,
     loading: historyLoading,
     failed: historyLoadFailed,
-    loadOlder: onLoadOlderHistory,
+    loadOlder: props.onLoadOlderHistory,
     messages: transcript,
     sessionId,
     focusId: replyFocus?.canReveal() ? replyFocus.messageId : undefined,
@@ -133,6 +132,7 @@ export function ConversationHistory(
   });
   const { followLatest, cancelInitialPlacement } =
     useConversationLatestPlacement({
+      canApplyGeometry,
       initialOnly: props.latestPlacement === 'initial-only',
       sessionId,
       reading,
@@ -156,6 +156,7 @@ export function ConversationHistory(
         keyboardShouldPersistTaps="handled"
         {...scrollEvents.conversationHistoryScrollEvents({
           reading,
+          canApplyGeometry,
           viewportHeight,
           followLatest,
           cancelInitialPlacement,
@@ -167,31 +168,31 @@ export function ConversationHistory(
         scrollEventThrottle={16}
         testID="rag-conversation-history"
       >
-        {header}
-        {beforeMessages}
+        {props.header}
+        {props.beforeMessages}
         {window.control}
         <View
           style={styles.container}
           testID="conversation-message-container"
-          onLayout={event => {
+          onLayout={guard((event: LayoutChangeEvent) => {
             replyScroll.container(event.nativeEvent.layout.y);
             reading.container(event.nativeEvent.layout.y);
-          }}
+          })}
         >
           <RestoreIndicator {...{ restoringHistory, restoreFailed }} />
           <ConversationTranscriptMessages
-            onReadingLayout={reading.row}
+            onReadingLayout={guard(reading.row)}
             messages={window.messages}
             voiceEndCards={voiceEndCards}
             {...{ sessionId, availableMessages: visibleMessages }}
             showPendingBubble={showActivityBubble}
-            entryChoices={entryChoices}
+            entryChoices={props.entryChoices}
             anchorId={window.anchorId}
-            onAnchorLayout={window.onAnchorLayout}
+            onAnchorLayout={guard(window.onAnchorLayout)}
             pendingId={pendingMessage?.id}
             instructions={steeringInstructions}
             replyFocus={replyFocus}
-            onLayout={replyScroll.message}
+            onLayout={guard(replyScroll.message)}
             messageProps={{
               onContinueCold,
               coldResumeBusy,
@@ -222,26 +223,27 @@ export function ConversationHistory(
         </View>
         <View
           collapsable={false}
-          onLayout={scrollEvents.tailLayout(
+          onLayout={scrollEvents.tailLayout({
             messageEnd,
-            jumpControl.refresh,
-            compact ? followLatest : undefined,
-          )}
+            guard,
+            jumpControl,
+            followLatest: compact ? followLatest : undefined,
+          })}
           testID="rag-conversation-message-end"
         />
-        {footer}
+        {props.footer}
       </ScrollView>
       <HostedConversationJumpToLatest
         key={sessionId}
         sessionId={sessionId}
         visible={jumpControl.away}
-        onPress={() => {
+        onPress={guard(() => {
           cancelInitialPlacement();
           reading.cancel();
           window.cancelAnchor();
           jumpControl.jump();
           reading.save({ bottom: true });
-        }}
+        })}
       />
     </View>
   );

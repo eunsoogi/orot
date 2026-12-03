@@ -57,11 +57,10 @@ export function ConversationReadOnlyRoute({
   const ownsCurrentSession = () =>
     isEntryCurrent?.() !== false && store.getSnapshot().activeId === session.id;
   const lease = store.savedReportLease(session.id);
-  const id = lease?.id,
-    version = lease?.version;
+  const { id, version } = lease ?? {};
   const retainHistory = useHistorySourceRetention(
     session,
-    lease,
+    lease ?? undefined,
     canPaint,
     historyBehindOwnSource === true,
   );
@@ -140,6 +139,7 @@ export function ConversationReadOnlyRoute({
                   ? visibleSavedHistoryDisplay(session)
                   : recovery.savedHistoryDisplay
               }
+              ownsViewport={ownsCurrentSession}
               readingPositionSuspended={retainHistory}
               {...sources}
               onLoadOlderHistory={signal =>

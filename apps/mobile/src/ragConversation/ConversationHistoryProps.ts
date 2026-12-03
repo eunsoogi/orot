@@ -21,6 +21,8 @@ export interface ConversationHistoryProps {
   readonly restoringHistory?: boolean;
   /** Pause protected position activity under this History scene's own source. */
   readonly readingPositionSuspended?: boolean;
+  /** Resolve ownership when native events arrive; a captured render can be stale. */
+  readonly ownsViewport?: () => boolean;
   readonly messages: readonly DisplayMessage[];
   readonly previousDisplayOwner?: import('./usePreviousConversationDisplay').PreviousDisplayOwner;
   readonly savedHistoryDisplay?: ConversationSession['savedHistoryDisplay'];
