@@ -67,12 +67,12 @@ export function emitFakeLiveCommonBatch(
   registration: LiveCommonRegistration,
   challengeId: string,
   sessionId = 'native-session',
-  socketEpoch = 'native-socket',
+  callSocketEpoch = 'native-socket',
 ) {
   const owner = {
     callId,
     sessionId,
-    socketEpoch,
+    socketEpoch: 'native-socket',
     delegationId: 'delegation-' + challengeId,
     responseId: 'response-' + challengeId,
   };
@@ -82,6 +82,7 @@ export function emitFakeLiveCommonBatch(
     calls: [
       {
         ...owner,
+        socketEpoch: callSocketEpoch,
         name: 'local-health-context',
         challengeId,
         toolCallId: 'tool-' + challengeId,
@@ -90,7 +91,6 @@ export function emitFakeLiveCommonBatch(
     ],
   });
 }
-
 export async function assertFakeLiveCommonSuccessor(input: {
   mode: 'successor-before-promise' | 'successor-revoked' | 'predecessor-failed';
   callId: string;
