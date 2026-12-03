@@ -215,3 +215,26 @@ test('native protected-data loss removes already settled document text', async (
   expect(screen.getByTestId('medical-document-detail-retry')).toBeTruthy();
   expect(getDocument).toHaveBeenCalledTimes(1);
 });
+
+test('inconclusive protection on a pull keeps the original detail mounted', async () => {
+  const { getDocument, refresh } = await mount();
+  const original = screen.getByText('Original saved document');
+  const check = jest
+    .fn()
+    .mockResolvedValueOnce(null)
+    .mockRejectedValueOnce(new Error('Probe failed'))
+    .mockResolvedValueOnce(true)
+    .mockResolvedValueOnce(null);
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    ...recentTestExecution,
+    protectedDataAvailable: check,
+  });
+  await act(refresh);
+  await act(refresh);
+  expect(getDocument).toHaveBeenCalledTimes(1);
+  getDocument.mockResolvedValueOnce(saved('Unproved detail'));
+  await act(refresh);
+  expect(getDocument).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Original saved document')).toBe(original);
+  expect(screen.queryByText('Unproved detail')).toBeNull();
+});
