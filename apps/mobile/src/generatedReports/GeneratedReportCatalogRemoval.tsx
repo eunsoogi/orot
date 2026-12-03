@@ -31,7 +31,6 @@ export function GeneratedReportCatalogRemoval({
   };
   return (
     <MaterialLibrarySwipeRow
-      actionPresentation="fixed-circle"
       disabled={false}
       divider={divider}
       revealed={revealed}
