@@ -69,7 +69,9 @@ test.each(['answer', 'report'])(
         ({
           readSavedConversationAnswer: answer,
           readSavedVisitQuestionReference: report,
-        }) as Awaited<ReturnType<typeof openSavedGeneratedReportReferences>>,
+        }) as unknown as Awaited<
+          ReturnType<typeof openSavedGeneratedReportReferences>
+        >,
     );
     const load = async () => rows;
     await render(<SavedMemoryDetail memoryId="saved" load={load} />);
