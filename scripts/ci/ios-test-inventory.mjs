@@ -90,6 +90,7 @@ export const fixtureTests = [
   'OrotUITests/RecordingLibraryUITests/testRecordingConsentAndSeparateLibraryAcrossAppearanceChanges',
   'OrotUITests/RecordingLibraryUITests/testActiveAndPausedRecordingControlsAcrossAppearanceChanges',
   'OrotUITests/RecordingLibraryUITests/testLargeTextKeepsTranscriptSaveReachableWithKeyboardVisible',
+  'OrotUITests/RecordingLibraryUITests/testLargeTextSavedRecordingCorrectionSurvivesReopening',
   'OrotUITests/RecordingLibraryUITests/testSavedRecordingRowsRemainReadableInA320PointViewport',
   // This disposable fixture records the production confirmation-to-refresh timing distribution.
   'OrotUITests/RecordingDeletionLatencyUITests/testSyntheticRecordingDeletionTimingDistribution',

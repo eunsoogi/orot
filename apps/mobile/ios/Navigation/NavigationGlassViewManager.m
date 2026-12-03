@@ -3,9 +3,9 @@
 #import <React/RCTView.h>
 #import <React/UIView+React.h>
 #import <UIKit/UIKit.h>
+#import "MaterialSwipeActionArtwork.h"
 #import "MaterialSwipeTableGeometry.h"
 #import "SharedTrailingSwipe.h"
-
 // React retains the actual row and its accessibility children. The one-row
 // non-scrolling table owns only UIKit's trailing action presentation.
 @interface MaterialSwipeSurface : RCTView <UITableViewDataSource, UITableViewDelegate>
@@ -95,7 +95,6 @@
         enumerateObjectsWithOptions:NSEnumerationReverse
                          usingBlock:^(NSDictionary *descriptor, NSUInteger index, BOOL *stop) {
                            NSString *label = descriptor[@"label"];
-                           NSString *symbol = descriptor[@"symbol"];
                            BOOL destructive = [descriptor[@"tone"] isEqual:@"destructive"];
                            NSString *title = destructive ? descriptor[@"caption"] : label;
                            __weak MaterialSwipeSurface *weakSelf = self;
@@ -119,7 +118,7 @@
                                                        });
                                                    complete(YES);
                                                  }];
-                           action.image = [UIImage systemImageNamed:symbol];
+                           OrotApplyMaterialSwipeArtwork(action, descriptor, tableView, indexPath);
                            if (destructive)
                                action.accessibilityLabel = label;
                            else

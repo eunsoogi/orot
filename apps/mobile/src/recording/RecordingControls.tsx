@@ -57,6 +57,7 @@ export default function RecordingControls({
   }, [error]);
   const reviewingTake = lastRecording !== null && !newTake;
   const [deletingRecording, setDeletingRecording] = useState(false);
+  const [editingTranscript, setEditingTranscript] = useState(false);
   const controlsBusy = busy || deletingRecording;
   // The selected saved-recording detail owns the transcript editor and delete action.
   const showRecordingLibrary = status === 'idle' || status === 'completed';
@@ -161,7 +162,8 @@ export default function RecordingControls({
       style={[recordingControlStyles.container, navigationInset]}
       testID="recording-controls-fullscreen"
     >
-      {reviewingTake ? (
+      {/* Keep navigation, but give the active transcript editor the capture body’s space. */}
+      {reviewingTake || editingTranscript ? (
         header
       ) : (
         <RecordingCaptureLayout
@@ -208,10 +210,11 @@ export default function RecordingControls({
           review
         ))}
       {showRecordingLibrary && !onOpenSavedRecordings ? (
-        // Standalone review retains its own keyboard dismissal; capture actions stay fixed.
+        // While correcting text, the owning scroll must reveal the editor and Save above the keyboard.
         <ScrollView
           style={recordingControlStyles.review}
-          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={editingTranscript}
+          keyboardDismissMode={editingTranscript ? 'none' : 'on-drag'}
           keyboardShouldPersistTaps="handled"
           testID="recording-review-scroll"
         >
@@ -221,6 +224,7 @@ export default function RecordingControls({
               lastRecording && sourceSaved ? lastRecording.id : null
             }
             onBusyChange={setDeletingRecording}
+            onTranscriptEditingChange={setEditingTranscript}
             onSourceDeleted={onRecordingSourceDeleted}
             service={recordingLibraryService}
             transcriptService={transcriptService}

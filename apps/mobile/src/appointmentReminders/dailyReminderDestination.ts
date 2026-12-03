@@ -1,4 +1,7 @@
-import type { DailyReminderEntry } from './dailyReminderDelivery';
+import type {
+  DailyReminderDeliveryResult,
+  DailyReminderEntry,
+} from './dailyReminderDelivery';
 import { DailyReportContextRequestSchema } from '@orot/domain';
 import type { DailyReportContextRequest } from '@orot/domain';
 
@@ -6,6 +9,7 @@ export interface SavedDailyReminderEntry {
   readonly entry: DailyReminderEntry;
   readonly active: boolean;
 }
+type DestinationResult = DailyReminderDeliveryResult | 'declined';
 
 /** Serialize durable intent, navigation and dismissal across duplicate delivery and restart. */
 export function createDailyReminderDestination(port: {
@@ -14,32 +18,31 @@ export function createDailyReminderDestination(port: {
   open: (
     entry: DailyReminderEntry,
     prepareFresh?: (offer: () => void) => void,
-  ) =>
-    | 'opened'
-    | 'busy'
-    | 'unavailable'
-    | 'declined'
-    | Promise<'opened' | 'busy' | 'unavailable' | 'declined'>;
+  ) => DestinationResult | Promise<DestinationResult>;
   canOpen?: (entry: DailyReminderEntry) => boolean;
   /** A retained conversation card replaces route-lifetime ownership of the intent. */
   consumeOnOpened?: boolean;
   onConsumed?: () => void;
 }) {
   let queue = Promise.resolve();
-  const consumed = new Set<string>();
+  const pendingConsumption = new Map<string, (() => void) | undefined>();
   // Retain authority only for the live native tap this instance actually accepted.
   // Passive restoration after restart has no right to synthesize a request.
   let liveTap: string | null = null;
-  const consume = async (entryKey: string) => {
+  const consume = async (entryKey: string, offer?: () => void) => {
     if (liveTap === entryKey) liveTap = null;
-    consumed.add(entryKey);
+    // Keep the original owner-bound offer until this process can commit consumption.
+    if (!pendingConsumption.has(entryKey))
+      pendingConsumption.set(entryKey, offer);
     // Opening can persist a session binding; never overwrite it with the pre-open copy.
     const latest = await port.read();
     const current = latest?.entry.entryKey === entryKey;
     if (current) await port.write({ ...latest, active: false });
-    consumed.delete(entryKey);
+    const continuation = pendingConsumption.get(entryKey);
+    pendingConsumption.delete(entryKey);
     port.onConsumed?.();
-    return current && latest.active;
+    if (current && latest.active && !latest.entry.selectedRequest)
+      continuation?.();
   };
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const next = queue.then(work);
@@ -53,9 +56,11 @@ export function createDailyReminderDestination(port: {
     accept: (entry: DailyReminderEntry) =>
       serial(async () => {
         const previous = await port.read();
-        if (previous?.entry.entryKey === entry.entryKey && !previous.active)
+        if (previous?.entry.entryKey === entry.entryKey && !previous.active) {
+          pendingConsumption.delete(entry.entryKey);
           return 'opened' as const;
-        if (consumed.has(entry.entryKey)) {
+        }
+        if (pendingConsumption.has(entry.entryKey)) {
           await consume(entry.entryKey);
           return 'opened' as const;
         }
@@ -76,10 +81,15 @@ export function createDailyReminderDestination(port: {
           liveTap === entry.entryKey && port.consumeOnOpened
             ? await port.open(openedEntry, prepareFresh)
             : await port.open(openedEntry);
-        if (result !== 'busy' && liveTap === entry.entryKey) liveTap = null;
+        if (
+          result !== 'busy' &&
+          result !== 'deferred' &&
+          liveTap === entry.entryKey
+        )
+          liveTap = null;
         if (result === 'opened' && port.consumeOnOpened) {
           // At most once: a restart after consumption never synthesizes an offer.
-          if (await consume(entry.entryKey)) publish?.();
+          await consume(entry.entryKey, publish);
         } else if (result === 'declined') {
           await port.write({
             entry:
@@ -96,7 +106,7 @@ export function createDailyReminderDestination(port: {
       serial(async () => {
         const previous = await port.read();
         if (!previous?.active) return 'opened' as const;
-        if (consumed.has(previous.entry.entryKey)) {
+        if (pendingConsumption.has(previous.entry.entryKey)) {
           await consume(previous.entry.entryKey);
           return 'opened' as const;
         }
@@ -114,7 +124,11 @@ export function createDailyReminderDestination(port: {
         const previous = await port.read();
         if (previous?.active && previous.entry.entryKey === entryKey) {
           if (liveTap === entryKey) liveTap = null;
+          // Explicit dismissal retires automation even if its write also has to retry.
+          if (pendingConsumption.has(entryKey))
+            pendingConsumption.set(entryKey, undefined);
           await port.write({ ...previous, active: false });
+          pendingConsumption.delete(entryKey);
         }
       }),
     select: (entryKey: string, request: DailyReportContextRequest) =>

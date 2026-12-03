@@ -2,7 +2,14 @@
 import '../src/agent/polyfills';
 import 'react-native-get-random-values';
 import { useCallback, useState } from 'react';
-import { AppRegistry, StyleSheet, Text, View } from 'react-native';
+import {
+  AppRegistry,
+  Button,
+  NativeModules,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { HealthObservation } from '@orot/domain';
 import type {
   HealthObservationCursor,
@@ -11,9 +18,15 @@ import type {
 import { createCalendarClassificationFixtures } from './calendarClassificationFixtures';
 import App from '../App';
 import { name as appName } from '../app.json';
+import type { TestEntrySettingsManager } from './testEntrySettingsObservation';
 
 const hourMs = 60 * 60 * 1000;
 const fixtureNow = Date.now();
+const settingsManager = NativeModules.SettingsManager as
+  TestEntrySettingsManager | undefined;
+const captureLibraryScroll =
+  (settingsManager?.settings ?? settingsManager?.getConstants?.()?.settings)
+    ?.OROT_TEST_HEALTH_LIBRARY_SCROLL === 'YES';
 // Classification still uses the actual selected model; only Calendar and session storage are synthetic.
 const { bridge: calendarBridge, repository } =
   createCalendarClassificationFixtures(fixtureNow);
@@ -82,6 +95,7 @@ function PagedRecordsProbeEntry() {
         loadAppointments={loadAppointments}
         loadHealthObservationPage={loadPage}
       />
+      {captureLibraryScroll && <HealthLibraryCaptureControls />}
       <Text
         testID="health-pagination-requests"
         style={styles.observation}
@@ -93,9 +107,37 @@ function PagedRecordsProbeEntry() {
   );
 }
 
+/** The isolated capture control stays on the left, away from the menu and rail under test. */
+function HealthLibraryCaptureControls() {
+  const [result, setResult] = useState('idle');
+  const recording = result === 'recording';
+  return (
+    <View style={styles.captureControls}>
+      <Button
+        testID="health-library-scroll-capture"
+        title={recording ? 'Stop capture' : 'Start capture'}
+        onPress={async () => {
+          try {
+            const control = NativeModules.OrotTestControl;
+            setResult(
+              recording
+                ? await control.stopHealthScrollCapture()
+                : await control.startHealthScrollCapture(),
+            );
+          } catch {
+            setResult('error');
+          }
+        }}
+      />
+      <Text testID="health-library-scroll-capture-result">{result}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   observation: { position: 'absolute', top: 0, left: 0, fontSize: 1 },
+  captureControls: { position: 'absolute', left: 12, bottom: 100, width: 132 },
 });
 
 AppRegistry.registerComponent(appName, () => PagedRecordsProbeEntry);

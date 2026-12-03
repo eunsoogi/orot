@@ -1,4 +1,5 @@
 import { verifyDailyReminderRunnerEnvironment } from './ios-test-daily-reminder-diagnostic.mjs';
+import { verifyTriggerClassDiagnostic } from './ios-test-trigger-class-diagnostic.mjs';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -73,6 +74,7 @@ export function environment(runID) {
 /** Direct runner entry retains exact selection and UUID admission before xcodebuild starts. */
 export function environmentForRunner(profile, identifiers, invocationId, input = process.env) {
   verifyDailyReminderRunnerEnvironment(profile, identifiers, input);
+  verifyTriggerClassDiagnostic(profile, identifiers, input);
   // The measurement returns before the regular follow-up assertions, so it owns a standalone run.
   if (
     input.TEST_RUNNER_OROT_TEST_COLD_RESTORE_USABILITY === 'YES' &&

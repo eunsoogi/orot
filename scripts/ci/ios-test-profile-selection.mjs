@@ -1,7 +1,11 @@
 import { iosTestInventory } from './ios-test-inventory.mjs';
 import { isIosHostPreparation } from './ios-test-preparation-contract.mjs';
 import { photoDocumentJourney } from './medical-document-photo-fixture.mjs';
-import { duoAcceptanceDiagnosticTests } from './ios-acceptance-diagnostic-inventory.mjs';
+import {
+  compactLiveVoiceSpeechDiagnostic,
+  duoAcceptanceDiagnosticTests,
+} from './ios-acceptance-diagnostic-inventory.mjs';
+import { notificationTriggerClassDiagnosticTests } from './ios-test-trigger-class-diagnostic.mjs';
 
 const fixtureProfiles = ['fixtures', 'health-import', 'microphone', 'provider-selection'];
 // These cases are manually selected diagnostics, never part of a default test inventory.
@@ -19,6 +23,12 @@ export function resolveIosTestProfileSelection(
   rotationCalibration,
   duoPhotoValidation,
 ) {
+  // VoiceOver is a simulator-wide setting. Reserve the compact control for its own Core execution.
+  if (
+    tests.includes(compactLiveVoiceSpeechDiagnostic) &&
+    (profile !== 'core' || tests.length !== 1 || preparationPhase !== undefined)
+  )
+    throw new Error('Compact Live VoiceOver requires an explicit single Core diagnostic');
   // The real Photos picker requires a host-seeded synthetic image on one owned Duo.
   if (duoPhotoValidation !== undefined) {
     if (
@@ -66,7 +76,17 @@ export function resolveIosTestProfileSelection(
   // A Duo diagnostic may also be fixture-owned; preserve that profile's host-reset admission.
   const existingFixtureAdmission =
     isFixtureProfile && tests.every((test) => iosTestInventory(profile).includes(test));
-  if (includesDuoAcceptanceDiagnostic && !explicitDuoDiagnostic && !existingFixtureAdmission)
+  // The two notification diagnostics retain their original Core route as well.
+  const existingCoreNotificationAdmission =
+    profile === 'core' &&
+    tests.length === 1 &&
+    notificationTriggerClassDiagnosticTests.includes(tests[0]);
+  if (
+    includesDuoAcceptanceDiagnostic &&
+    !explicitDuoDiagnostic &&
+    !existingFixtureAdmission &&
+    !existingCoreNotificationAdmission
+  )
     throw new Error('Duo acceptance diagnostics require Duo or their existing fixture profile');
   if (explicitDuoDiagnostic && tests.length !== 1)
     throw new Error('Duo acceptance diagnostics require an explicit single journey');

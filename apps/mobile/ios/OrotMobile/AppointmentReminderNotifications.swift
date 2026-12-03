@@ -161,8 +161,9 @@ actor AppointmentReminderNotifications {
         defaults.set(["appointmentId": id, "leadMinutes": lead], forKey: selectionKey)
     }
 
-    func authorizationStatus() async -> String {
+    func authorizationStatus(onSettingsReturned: (@Sendable () -> Void)? = nil) async -> String {
         let settings = await center.notificationSettings()
+        onSettingsReturned?()
         let status = switch settings.authorizationStatus {
         case .authorized, .provisional, .ephemeral: "authorized"
         case .notDetermined: "notDetermined"

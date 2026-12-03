@@ -7,11 +7,16 @@ import {
   type SwipeActionIconTile,
 } from './SwipeActionIconTiles';
 import { TrailingSwipeAction } from './TrailingSwipeAction';
-import { NativeMaterialSwipe } from './NativeMaterialSwipe';
+import {
+  NativeMaterialSwipe,
+  type NativeMaterialDeleteAppearance,
+} from './NativeMaterialSwipe';
 
 const hairline = StyleSheet.hairlineWidth;
 const faceInset = 12;
 const verticalInset = 14;
+// Reserve the fixed 48 pt disc plus UIKit's separate caption and insets.
+const fullSizeDeleteMinRowHeight = 48 + 32;
 
 /** Each row owns its paint. The outline clips only the list's two outer corners. */
 export const materialLibraryOutline = {
@@ -26,10 +31,12 @@ export function MaterialLibraryFace({
   divider,
   offset,
   testID,
+  reservesFullSizeDelete = false,
 }: {
   readonly children: ReactNode;
   readonly divider: boolean;
   readonly offset?: Animated.Value;
+  readonly reservesFullSizeDelete?: boolean;
   readonly testID: string;
 }) {
   const contour = useMemo(() => {
@@ -45,6 +52,7 @@ export function MaterialLibraryFace({
     <Animated.View
       style={[
         styles.face,
+        reservesFullSizeDelete && styles.fullSizeDeleteFace,
         divider && styles.reserveDivider,
         contour && { borderRadius: contour.radius },
       ]}
@@ -79,7 +87,7 @@ export function MaterialLibrarySwipeRow({
   faceTestID,
   tileTestID = `${testID}-tiles`,
   accessibleFallback = false,
-  actionPresentation = 'automatic',
+  nativeDeleteAppearance,
 }: {
   readonly actions: RowActions;
   readonly children: ReactNode;
@@ -91,14 +99,11 @@ export function MaterialLibrarySwipeRow({
   readonly faceTestID: string;
   readonly tileTestID?: string;
   readonly accessibleFallback?: boolean;
-  /** Choose fixed-size tiles when the native action would stretch with the row. */
-  readonly actionPresentation?: 'automatic' | 'fixed-circle';
+  readonly nativeDeleteAppearance?: NativeMaterialDeleteAppearance;
 }) {
-  if (
-    Platform.OS === 'ios' &&
-    !accessibleFallback &&
-    actionPresentation === 'automatic'
-  ) {
+  // All material rows use UIKit on iOS. Only an explicit accessibility reveal
+  // needs the programmatic fallback when UIKit cannot open the native lane.
+  if (Platform.OS === 'ios' && !accessibleFallback) {
     return (
       <NativeMaterialSwipe
         actions={actions}
@@ -106,8 +111,13 @@ export function MaterialLibrarySwipeRow({
         revealed={revealed}
         onRevealedChange={onRevealedChange}
         testID={testID}
+        deleteAppearance={nativeDeleteAppearance}
       >
-        <MaterialLibraryFace divider={divider} testID={faceTestID}>
+        <MaterialLibraryFace
+          divider={divider}
+          testID={faceTestID}
+          reservesFullSizeDelete={nativeDeleteAppearance === 'full-size-delete'}
+        >
           {children}
         </MaterialLibraryFace>
       </NativeMaterialSwipe>
@@ -146,6 +156,10 @@ const styles = StyleSheet.create({
   face: {
     backgroundColor: appColors.surface,
     paddingHorizontal: faceInset,
+  },
+  fullSizeDeleteFace: {
+    minHeight: fullSizeDeleteMinRowHeight,
+    justifyContent: 'center',
   },
   reserveDivider: { paddingBottom: hairline },
   divider: {

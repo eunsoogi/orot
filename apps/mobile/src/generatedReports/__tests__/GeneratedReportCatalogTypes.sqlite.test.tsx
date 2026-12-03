@@ -6,20 +6,13 @@ import {
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { prepareOtherCatalogRemoval } from '../otherCatalogExclusions';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { createGeneratedReportReader } from '../readers';
 import { listGeneratedReports } from '../catalog';
-import { dragReportSwipe } from '../testSupport/dragReportSwipe';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
@@ -100,17 +93,17 @@ test('the generated list explicitly confirms the selected catalog-only removal f
       'summary:standalone-possibility',
       'conversation:conversation-answer',
     ]) {
-      await ui.findByTestId(`generated-report-swipe-${key}`);
+      const swipe = await ui.findByTestId(`generated-report-swipe-${key}`);
       const saved = await listGeneratedReports(f.db);
       expect(saved.find(row => row.key === key)?.unavailable).toBe(false);
       const alerts = alert.mock.calls.length;
-      const release = await dragReportSwipe(key);
+      await fireEvent(swipe, 'materialSwipeReveal', {
+        nativeEvent: { revealed: true },
+      });
       expect(alert).toHaveBeenCalledTimes(alerts);
-      await release();
-      const action = await screen.findByTestId(
-        `generated-report-remove-${key}`,
-      );
-      await fireEvent.press(action);
+      await fireEvent(swipe, 'materialSwipeAction', {
+        nativeEvent: { index: 0, actionID: `generated-report-remove-${key}` },
+      });
       await waitFor(() => expect(alert).toHaveBeenCalledTimes(alerts + 1));
       expect((await listGeneratedReports(f.db)).map(row => row.key)).toContain(
         key,

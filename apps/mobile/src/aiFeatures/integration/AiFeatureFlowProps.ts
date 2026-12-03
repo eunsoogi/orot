@@ -18,6 +18,8 @@ export interface AiFeatureFlowProps {
   readonly isEntryCurrent?: () => boolean;
   /** Route ownership excludes app focus, so suspension cannot empty retained rows. */
   readonly isRouteCurrent?: () => boolean;
+  /** True only while a source detail is immediately above this History scene. */
+  readonly isOwnHistorySourceCover?: () => boolean;
   readonly navigation: NavigationRouteActions<AiFeatureRouteName>;
   readonly consent: ExecutionConsentPort;
   readonly services: AiFeatureServices;
