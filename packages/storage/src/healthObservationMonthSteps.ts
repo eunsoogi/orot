@@ -30,10 +30,8 @@ export async function mergeHealthObservationMonthSteps(
   for (const row of baseline)
     if (row.unit === 'count')
       priorities.set(row.source, (priorities.get(row.source) ?? 0) + row.sampleCount);
-  // A single tracker can write overlapping packets on the same day.
-  // Keep the fast path when one source has at most one packet per day.
-  if (priorities.size < 2 && !baseline.some((row) => row.unit === 'count' && row.sampleCount > 1))
-    return { rows: baseline };
+  // A packet can overlap the next day even when each day has only one
+  // packet starting in it. Inspect the intervals before assigning totals.
   const days = healthObservationMonthBoundaries(window);
   const lower = days[0]!.lower;
   const upper = days.at(-1)!.upper;

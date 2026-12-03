@@ -14,12 +14,8 @@ export function makeOverviewStepReadPlan(
   const quantities = report.quantities.filter(
     item => item.concept === 'step_count' && item.unit === 'count',
   );
-  // Overlap is possible even when the preferred and only tracker owns both packets.
-  if (
-    quantities.length < 2 &&
-    !quantities.some(item => item.days.some(day => day.samples > 1))
-  )
-    return;
+  // Daily sample counts describe starts, not packets spanning a boundary.
+  if (!quantities.length) return;
   return {
     window: report.window,
     days: report.days,

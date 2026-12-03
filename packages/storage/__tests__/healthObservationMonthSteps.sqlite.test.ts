@@ -5,10 +5,13 @@ import { openSqliteTestDatabase } from './sqliteTestDatabase';
 
 test.each(['phone', 'watch'])(
   'Records keeps disjoint Steps packets and raw observations (%s)',
-  checkPackets,
+  (source) => checkPackets(source),
 );
 
-async function checkPackets(second: string) {
+test('Records marks one packet per day as partial when a packet crosses midnight', () =>
+  checkPackets('watch', true));
+
+async function checkPackets(second: string, boundaryOnly = false) {
   const fixture = openSqliteTestDatabase(':memory:');
   try {
     const db = fixture.database;
@@ -37,6 +40,23 @@ async function checkPackets(second: string) {
         },
       });
     };
+    if (boundaryOnly) {
+      await packet('night', date(14, '23:55'), date(15, '00:05'), 'watch', 100);
+      await packet('next', date(15, '00:00'), date(15, '00:05'), 'watch', 50);
+      for (const firstDay of [14, 15]) {
+        const result = await readHealthObservationMonthChart(db, 'steps', {
+          fromInclusive: date(firstDay, '00:00'),
+          toInclusive: date(15, '23:00'),
+        });
+        expect(result).toMatchObject({
+          kind: 'quantity',
+          incomplete: true,
+          rows: [{ sum: 50, sampleCount: 1, partial: true }],
+        });
+        if (result.kind === 'quantity') expect(result.rows).toHaveLength(1);
+      }
+      return;
+    }
     await packet('watch', date(14, '07:00'), date(14, '08:00'), 'watch', 100);
     await packet('overlap', date(14, '07:30'), date(14, '09:00'), second, 120);
     await packet('later', date(14, '09:00'), date(14, '10:00'), second, 200);
