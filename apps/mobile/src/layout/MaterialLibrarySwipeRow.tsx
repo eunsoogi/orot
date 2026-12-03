@@ -79,7 +79,6 @@ export function MaterialLibrarySwipeRow({
   faceTestID,
   tileTestID = `${testID}-tiles`,
   accessibleFallback = false,
-  actionPresentation = 'automatic',
 }: {
   readonly actions: RowActions;
   readonly children: ReactNode;
@@ -91,14 +90,10 @@ export function MaterialLibrarySwipeRow({
   readonly faceTestID: string;
   readonly tileTestID?: string;
   readonly accessibleFallback?: boolean;
-  /** Choose fixed-size tiles when the native action would stretch with the row. */
-  readonly actionPresentation?: 'automatic' | 'fixed-circle';
 }) {
-  if (
-    Platform.OS === 'ios' &&
-    !accessibleFallback &&
-    actionPresentation === 'automatic'
-  ) {
+  // All material rows use UIKit on iOS. Only an explicit accessibility reveal
+  // needs the programmatic fallback when UIKit cannot open the native lane.
+  if (Platform.OS === 'ios' && !accessibleFallback) {
     return (
       <NativeMaterialSwipe
         actions={actions}

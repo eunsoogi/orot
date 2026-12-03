@@ -3,10 +3,15 @@ import { notificationTriggerClassDiagnosticTests } from './ios-test-trigger-clas
 export const systemDisplayModeTest =
   'OrotUITests/RootNavigationUITests/testDisplayModeSystemFollowsDeviceAcrossColdRelaunch';
 
+export const compactLiveVoiceSpeechDiagnostic =
+  'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsCompactLiveStatusAndControlsInOrder';
+
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
   // This fresh-install probe reads protected Apple pages without configuring a model.
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
+  // Use a fresh native Apple protected owner and a finite synthetic model script.
+  'OrotUITests/AppleProtectedTranscriptUITests/testProtectedAppleReviewRequiresFreshApprovalAfterForegroundReturn',
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
   // The held Visit request must lose its actual short lease on an owned Core Simulator.
@@ -39,6 +44,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/EvidenceSourceDuoUITests/testStatusBarScrollToTopKeepsTheOlderCitationAcrossSourceReturns',
   // Select a compact native viewport explicitly for the synthetic Live connection transition.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInCompactWindow',
+  // Temporarily enable VoiceOver on the explicitly selected Core simulator.
+  compactLiveVoiceSpeechDiagnostic,
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexOutputQueueHasFiniteBudget',
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexCallbackBudgetSurvivesGenerationReset',
   // Existing-authorized on-device recognition with checked-in PCM; never opens input hardware.
@@ -68,6 +75,8 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
   'OrotUITests/TestHostConnectionTests/testAppointmentRotationGeometryObservation',
   'OrotUITests/ChartConsumerAcceptanceUITests/testBloodPressureValuesAndDiastolicVoiceOver',
+  // This speech test temporarily owns VoiceOver on the explicitly selected Duo simulator.
+  'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsExpandedLiveStatusAndControlsInOrder',
   'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerCancelRestoresInteraction',
   'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
   // Opt-in synthetic Health Data capture saves native drag frames for visual inspection.

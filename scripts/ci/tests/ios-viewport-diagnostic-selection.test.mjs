@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import test from 'node:test';
 import {
+  compactLiveVoiceSpeechDiagnostic,
   duoAcceptanceDiagnosticTests,
   iosAcceptanceDiagnosticTests,
 } from '../ios-acceptance-diagnostic-inventory.mjs';
@@ -98,5 +99,35 @@ test('expanded Live large-text transcript stays an explicit single Duo diagnosti
   assert.throws(
     () => resolveIosTestProfileSelection('core', [selector]),
     /Duo or their existing fixture profile/,
+  );
+});
+
+test('Live VoiceOver comparison requires one explicitly selected diagnostic on its own profile', () => {
+  const expanded =
+    'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsExpandedLiveStatusAndControlsInOrder';
+  const compact = compactLiveVoiceSpeechDiagnostic;
+  assert.ok(iosAcceptanceDiagnosticTests.includes(compact));
+  assert.ok(duoAcceptanceDiagnosticTests.includes(expanded));
+  assert.ok(!iosTestInventory('core').includes(compact));
+  assert.ok(!iosTestInventory('duo').includes(expanded));
+  assert.doesNotThrow(() => resolveIosTestProfileSelection('core', [compact]));
+  assert.doesNotThrow(() => resolveIosTestProfileSelection('duo', [expanded]));
+  for (const profile of ['duo', 'speech', 'fixtures']) {
+    assert.throws(
+      () => resolveIosTestProfileSelection(profile, [compact]),
+      /explicit single Core diagnostic/,
+    );
+  }
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [compact, iosTestInventory('core')[0]]),
+    /explicit single Core diagnostic/,
+  );
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [expanded]),
+    /Duo acceptance diagnostics require Duo/,
+  );
+  assert.throws(
+    () => resolveIosTestProfileSelection('duo', [expanded, iosTestInventory('duo')[0]]),
+    /explicit single journey/,
   );
 });
