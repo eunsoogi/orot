@@ -93,7 +93,7 @@ test('recording leaves schedule controls, transcript review and playback with co
   ]);
   for (const [id, count] of [
     ['controls', 7],
-    ['review', 2],
+    ['review', 3],
     ['playback', 2],
   ]) {
     const cohort = `recordings-${id}`;

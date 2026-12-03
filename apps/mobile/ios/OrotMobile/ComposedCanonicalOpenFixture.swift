@@ -30,7 +30,7 @@
                 base: base, key: key,
                 protected: { allowed && !session.protectedBlocked && UIApplication.shared.isProtectedDataAvailable },
                 read: read,
-                policy: { _, _ in LiveConversationToolsSettingsWitness.fixturePolicy(session.namespace) },
+                policy: { _, _ in session.toolPolicy() },
             )
         }
 
@@ -60,7 +60,8 @@
                       namespace + ".canonical-synthetic-health-binding", "synthetic-settings-consent",
                   ),
                   let binding = RealtimeVoiceCanonicalHealthAdmission(value),
-                  ["open-allow", "open-decline", "open-mismatch", "open-reject-transfer", "open-retired", "open-locked"].contains(scenario)
+                  ["open-allow", "open-decline", "open-mismatch", "open-reject-transfer", "open-retired", "open-locked",
+                   "open-headless-granted", "open-headless-missing", "open-headless-stale"].contains(scenario)
             else {
                 finish(["passed": false])
                 return
@@ -81,12 +82,28 @@
             var challenges = 0
             var completed = false
             private(set) var protectedBlocked = false
+            private var stalePolicy = false
+            private var readStalePolicy = false
 
             init(namespace: String, scenario: String, module: VoiceRealtimeModule, finish: @escaping ([String: Any]) -> Void) {
                 self.namespace = namespace
                 self.scenario = scenario
                 self.module = module
                 self.finish = finish
+            }
+
+            func toolPolicy() -> [String: String]? {
+                guard scenario != "open-headless-missing",
+                      var marker = LiveConversationToolsSettingsWitness.fixturePolicy(namespace)
+                else { return nil }
+                // Keep the paired Settings receipts intact while replacing just
+                // the protected marker observed at the native open boundary.
+                if stalePolicy {
+                    let replacementEpoch = String(repeating: "0", count: 64)
+                    readStalePolicy = marker["credentialEpoch"].map { $0 != replacementEpoch } == true
+                    marker["credentialEpoch"] = replacementEpoch
+                }
+                return marker
             }
 
             @MainActor
@@ -99,6 +116,10 @@
                     "backendModel": binding.backendModel, "generation": binding.legacyGeneration,
                     "grantID": binding.legacyGeneration + "-model",
                 ]
+                if scenario.hasPrefix("open-headless-") {
+                    startHeadless(base, key: key)
+                    return
+                }
                 module.reviewCanonicalLiveCall(id, canonical: value as NSDictionary, baseline: base, resolver: { [weak self] result in
                     guard let self else { return }
                     let approved = result as? Bool
@@ -128,6 +149,26 @@
                 }
             }
 
+            @MainActor
+            private func startHeadless(_ base: NSDictionary, key: String) {
+                guard let grant = LiveResponsesSettingsGrant(base) else { complete(false); return }
+                let current = ComposedCanonicalOpenFixture.witness(base: grant, key: key)
+                var options: [String: Any] = ["language": "auto", "voice": "default"]
+                if scenario == "open-headless-missing" {
+                    guard current == nil else { complete(false); return }
+                } else {
+                    guard let current else { complete(false); return }
+                    options["commonToolsRegistration"] = LiveCanonicalContextV3Transport.registration(current)
+                    stalePolicy = scenario == "open-headless-stale"
+                }
+                // Pass the audio-only or exact captured registration directly
+                // to the same bridge entry used by ordinary Live startup.
+                open(id, key: key, options: options as NSDictionary)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+                    self?.complete(false)
+                }
+            }
+
             private func open(_ requested: String, key: String, options: NSDictionary) {
                 module.openLiveCall(requested, model: "gpt-live-1.1", apiKey: key, options: options, resolver: { [weak self] _ in
                     guard let self else { return }
@@ -135,7 +176,7 @@
                           let begin = transport.submitted.first?["session"] as? [String: Any],
                           let delegation = begin["delegation"] as? [String: Any]
                     else { complete(false); return }
-                    if scenario == "open-decline" {
+                    if ["open-decline", "open-headless-missing"].contains(scenario) {
                         complete(delegation["type"] as? String == "client" && challenges == 0 && transport.resultFrames.isEmpty)
                         return
                     }
@@ -144,10 +185,12 @@
                           tools.compactMap({ $0["name"] as? String }) == [RealtimeVoiceCanonicalHealthAdmission.name]
                     else { complete(false); return }
                     transport.delegate()
-                }, rejecter: { [weak self] _, _, _ in
+                }, rejecter: { [weak self] code, _, _ in
                     guard let self else { return }
-                    let rejected = ["open-mismatch", "open-locked"].contains(scenario)
-                    complete(rejected && transport.openCount == 0 && challenges == 0)
+                    // Another startup failure cannot prove stale Settings consent was rejected.
+                    let rejected = ["open-mismatch", "open-locked"].contains(scenario) ||
+                        (scenario == "open-headless-stale" && readStalePolicy && code == "VOICE_LIVE_FAILED")
+                    complete(rejected && transport.openCount == 0 && challenges == 0 && transport.resultFrames.isEmpty)
                 })
             }
 

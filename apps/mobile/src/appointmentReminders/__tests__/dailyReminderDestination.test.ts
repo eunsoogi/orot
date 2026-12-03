@@ -4,6 +4,7 @@ import {
 } from '../dailyReminderDestination';
 import {
   createDailyReminderDelivery,
+  type DailyReminderEntry,
   parseDailyReminderEntry,
   registerDailyReminderConsumer,
 } from '../dailyReminderDelivery';
@@ -161,3 +162,89 @@ test('does not release an automatic continuation unless the accepted entry was d
   expect(write).toHaveBeenCalledTimes(1);
   expect(publish).not.toHaveBeenCalled();
 });
+
+test.each(['accept', 'restore'] as const)(
+  'releases the original continuation once after a failed consumption write and %s retry',
+  async retry => {
+    let saved: SavedDailyReminderEntry | null = null;
+    let rejectConsumption = true;
+    const error = new Error('Synthetic protected storage unavailable');
+    const publish = jest.fn(() =>
+      expect(saved).toMatchObject({ entry, active: false }),
+    );
+    const open = jest.fn(
+      (
+        _entry: DailyReminderEntry,
+        prepareFresh?: (offer: () => void) => void,
+      ) => {
+        prepareFresh?.(publish);
+        return 'opened' as const;
+      },
+    );
+    const destination = createDailyReminderDestination({
+      read: async () => saved,
+      write: async value => {
+        if (!value.active && rejectConsumption) throw error;
+        saved = value;
+      },
+      consumeOnOpened: true,
+      open,
+    });
+
+    await expect(destination.accept(entry)).rejects.toBe(error);
+    expect(saved).toMatchObject({ entry, active: true });
+    expect(publish).not.toHaveBeenCalled();
+
+    rejectConsumption = false;
+    if (retry === 'accept') await destination.accept(entry);
+    else await destination.restore();
+    expect(publish).toHaveBeenCalledTimes(1);
+    await Promise.all([destination.accept(entry), destination.restore()]);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each(['dismissal', 'manual selection', 'restart'] as const)(
+  'does not release a pending automatic continuation after %s',
+  async decision => {
+    let saved: SavedDailyReminderEntry | null = null;
+    let writable = false;
+    const publish = jest.fn();
+    const port = {
+      read: async () => saved,
+      write: async (value: SavedDailyReminderEntry) => {
+        if (!value.active && !writable) throw new Error('Synthetic lock');
+        saved = value;
+      },
+      consumeOnOpened: true,
+      open: (
+        _entry: DailyReminderEntry,
+        prepareFresh?: (offer: () => void) => void,
+      ) => {
+        prepareFresh?.(publish);
+        return 'opened' as const;
+      },
+    };
+    const destination = createDailyReminderDestination(port);
+    await expect(destination.accept(entry)).rejects.toThrow('Synthetic lock');
+    if (decision === 'dismissal')
+      await expect(destination.dismiss(entry.entryKey)).rejects.toThrow(
+        'Synthetic lock',
+      );
+    if (decision === 'manual selection')
+      await destination.select(entry.entryKey, {
+        localDate: '2023-11-14',
+        timeZone: entry.observedTimeZone,
+        requestedAt: entry.deliveredAt,
+      });
+    writable = true;
+    const retried =
+      decision === 'restart'
+        ? createDailyReminderDestination(port)
+        : destination;
+    await expect(retried.restore()).resolves.toBe('opened');
+    expect(saved).toMatchObject({ active: false });
+    expect(publish).not.toHaveBeenCalled();
+  },
+);

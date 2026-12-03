@@ -101,6 +101,7 @@
                 // Compare the actual window contract; a root or sensor may be smaller.
                 "windowBounds": rect(window.bounds),
                 "sceneOrientation": sceneOrientation,
+                "hasVerticalIndicator": MainActor.assumeIsolated { NavigationGeometryView.testVerticalIndicator(in: window, visibleKeys: visibleKeys) } as Any? ?? NSNull(),
                 "orientationPolicy": orientationPolicy,
                 "safeAreaInsets": insets(window.safeAreaInsets),
                 "reservedRegionsSupported": regionsSupported,

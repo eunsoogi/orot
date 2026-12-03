@@ -216,7 +216,7 @@ export function GeneratedReportBrowser({
           />
           {selected && detail && state === 'ready' ? (
             <>
-              <GeneratedReportContent detail={detail.value} />
+              <GeneratedReportContent detail={detail.value} savedReader />
               {detail.value.bookmarkOriginal ? (
                 <GeneratedReportBookmarkAction
                   key={detail.generation}

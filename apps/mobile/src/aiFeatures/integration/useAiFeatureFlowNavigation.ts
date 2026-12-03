@@ -33,6 +33,7 @@ export function useAiFeatureFlowNavigation(
   onOpenArticle: (
     publication: ExternalMedicalPublication,
   ) => void | Promise<void>,
+  isOwnHistorySourceCover?: () => boolean,
 ) {
   const { state, setState } = useAiFeatureSharedNavigationState();
   const {
@@ -205,6 +206,17 @@ export function useAiFeatureFlowNavigation(
   useAiFeatureStatelessRouteLeaveState(navigation);
 
   return {
+    historySource: {
+      historyBehindOwnSource:
+        routeName === 'conversation-history' &&
+        sourceReturnRouteKey === navigation.route.key &&
+        isOwnHistorySourceCover?.() === true,
+      // The native stack already owns the original History transcript.
+      sourceHasRetainedHistory:
+        sourceDetailOpen &&
+        screenRoute === 'conversation-history' &&
+        screenRouteKey !== null,
+    },
     articleOpenError,
     handleOpenArticle,
     openProviderSelection,

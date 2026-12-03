@@ -105,6 +105,15 @@ export function registerCapabilityTestEntry(
     case 'summary-visual':
       require('./summaryVisualProbeEntry');
       break;
+    case 'notification-permission-preparation':
+      require('./notificationPermissionPreparationEntry');
+      break;
+    case 'daily-reminder-history-ready':
+    case 'daily-reminder-history-retry':
+      require('./dailyReminderHistoryRetryEntry').registerDailyReminderHistoryFixture(
+        route === 'daily-reminder-history-retry',
+      );
+      break;
     case 'daily-report-visual':
       if (settings.OROT_DAILY_RECOVERY === 'synthetic')
         require('./dailyRecoveryNativeProbeEntry');
@@ -129,11 +138,16 @@ export function registerCapabilityTestEntry(
       if (settings.OROT_SETTINGS_CONSENT === 'synthetic')
         require('./settingsConsentNativeProbeEntry');
       else
-        require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe();
+        require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
+          settings.OROT_TEST_REACT_NAVIGATION_RAIL === 'YES' ||
+            settings.OROT_TEST_REACT_NAVIGATION_RAIL === true
+            ? 'react-rail'
+            : 'standard',
+        );
       break;
     case 'settings-voice-catalog':
       require('./settingsProviderLayoutProbeEntry').registerSettingsProviderLayoutProbe(
-        true,
+        'voice-catalog',
       );
       break;
     case 'visit-questions':

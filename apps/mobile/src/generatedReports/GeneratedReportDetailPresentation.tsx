@@ -95,6 +95,7 @@ export function GeneratedReportDetailPresentation({
             )}
             <GeneratedReportContent
               detail={state.detail}
+              savedReader
               onOpenCitation={
                 onOpenCitation &&
                 ((selection, citation) => {
