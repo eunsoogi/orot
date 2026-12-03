@@ -17,6 +17,7 @@ final class RealtimeVoiceLifecycleTests: OrotFailFastTestCase {
         try await assertReadyCueWaitsForCaptureAndDoesNotRepeatOnResume()
         try RealtimeVoiceNativeRegistryAssertions.assertAudioOnlySessionAdvertisesNoToolsOrRecordAccess()
         try RealtimeVoiceNativeRegistryAssertions.assertExactOwnedRegistryMatchesWireAndRejectsUnknownOrRevokedAdmission()
+        try RealtimeVoiceNativeRegistryAssertions.assertManifestBindsExactCanonicalIDsAndSchemas()
         let audio = Audio(), socket = Socket()
         var activated = 0, released = 0
         let ownership = AudioSessionOwnership(configure: { _, _, _ in activated += 1 }, setActive: {
