@@ -5,6 +5,11 @@ import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
 import { bindAppointmentRepositoryOwner } from '../../storage/appointmentRepositoryOwner';
+import { openLocalAppointmentRepository } from '../../appointments/localRepository';
+import {
+  createAppointmentReminderRuntime,
+  defaultReminderAppointmentLoader,
+} from '../../appointmentReminders/AppointmentReminderContext';
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { RecordSourceNavigationProvider } from '../RecordSourceNavigation';
@@ -15,6 +20,10 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+
+jest.mock('../../appointments/localRepository', () => ({
+  openLocalAppointmentRepository: jest.fn(),
+}));
 
 const originalPhase = AppState.currentState;
 afterEach(() => {
@@ -47,7 +56,12 @@ test.each(['list', 'editor'] as const)(
     const owner = {};
     const bindA = (repository: AppointmentRepository) =>
       bindAppointmentRepositoryOwner(repository, owner, () => aCurrent);
-    bindA(a.repository);
+    const rawA = bindA(a.repository);
+    const runtime = createAppointmentReminderRuntime(
+      defaultReminderAppointmentLoader,
+    );
+    const rawLoad = jest.mocked(openLocalAppointmentRepository);
+    rawLoad.mockResolvedValue(rawA);
     let finishA!: (rows: Appointment[]) => void;
     a.list.mockResolvedValueOnce([original]).mockImplementationOnce(
       () =>
@@ -68,7 +82,10 @@ test.each(['list', 'editor'] as const)(
     const props = { ...recordsRouteTestProps(), refreshAppointments };
     const controller =
       createNavigationController<AppNavigationRoute>('appointments');
-    const scene = (repository: AppointmentRepository) => (
+    const scene = (
+      repository: AppointmentRepository | null,
+      appointmentState = props.appointmentState,
+    ) => (
       <RecordSourceNavigationProvider>
         <NavigationRouteAdapter controller={controller}>
           {actions => (
@@ -76,12 +93,13 @@ test.each(['list', 'editor'] as const)(
               {...props}
               actions={actions}
               appointmentRepository={repository}
+              appointmentState={appointmentState}
             />
           )}
         </NavigationRouteAdapter>
       </RecordSourceNavigationProvider>
     );
-    const view = await render(scene(a.repository));
+    const view = await render(scene(await runtime.load()));
     const aRow = await screen.findByTestId('appointment-select-A-clinic');
     await fireEvent.press(aRow);
     if (mode === 'editor') {
@@ -103,7 +121,8 @@ test.each(['list', 'editor'] as const)(
     }
     expect(a.list).toHaveBeenCalledTimes(1);
 
-    await view.rerender(scene(bindA({ ...a.repository })));
+    rawLoad.mockResolvedValue(bindA({ ...a.repository }));
+    await view.rerender(scene(await runtime.load()));
     if (mode === 'editor')
       expect(screen.getByTestId('appointment-note-input')).toHaveDisplayValue(
         'Unsaved A note',
@@ -115,7 +134,14 @@ test.each(['list', 'editor'] as const)(
     expect(refreshAppointments).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('appointment-select-A-clinic')).toBeNull();
     expect(screen.queryByTestId('appointment-note-input')).toBeNull();
-    await view.rerender(scene(b.repository));
+    expect(screen.getByTestId('appointment-repository-loading')).toBeVisible();
+    expect(screen.queryByTestId('route-load-error-content')).toBeNull();
+    expect(screen.queryByTestId('route-load-retry')).toBeNull();
+    await view.rerender(scene(null, 'failed'));
+    expect(screen.getByTestId('route-load-error-content')).toBeVisible();
+    expect(screen.getByTestId('route-load-retry')).toBeVisible();
+    rawLoad.mockResolvedValue(b.repository);
+    await view.rerender(scene(await runtime.load(), 'ready'));
     await act(() => finish([next]));
     await act(() => finishA([original]));
     expect(screen.queryByTestId('appointment-select-A-clinic')).toBeNull();

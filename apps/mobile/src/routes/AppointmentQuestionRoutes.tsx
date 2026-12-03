@@ -5,6 +5,8 @@ import {
   isCurrentAppointmentRepository,
 } from '../storage/appointmentRepositoryOwner';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
+import { AppText } from '../layout/AppText';
+import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { RouteLoadError } from './RouteLoadError';
 import { t } from '../i18n';
 import { useAppointmentReminderRuntime } from '../appointmentReminders/AppointmentReminderContext';
@@ -58,10 +60,14 @@ export function AppointmentManagementRoute({
   actions,
   active,
   appointmentRepository,
+  appointmentState,
   refreshAppointments,
 }: Pick<
   AppRouteContentProps,
-  'actions' | 'appointmentRepository' | 'refreshAppointments'
+  | 'actions'
+  | 'appointmentRepository'
+  | 'appointmentState'
+  | 'refreshAppointments'
 > & { active: boolean }) {
   const openPreparation = useOpenAppointmentPreparation(actions);
   const [, recheckOwner] = useState(0);
@@ -85,17 +91,33 @@ export function AppointmentManagementRoute({
     if (AppState.currentState === 'active') check();
     return () => phase.remove();
   }, [active, appointmentRepository, refreshAppointments]);
-  return appointmentRepository &&
-    isCurrentAppointmentRepository(appointmentRepository) ? (
-    <AppointmentsScreen
-      key={appointmentRepositoryOwnerKey(appointmentRepository)}
-      fullNavigationLane
-      active={active}
-      repository={appointmentRepository}
-      onOpenPreparation={active ? openPreparation : undefined}
-      onAppointmentsChanged={() => refreshAppointments()}
-    />
-  ) : (
+  if (
+    appointmentRepository &&
+    isCurrentAppointmentRepository(appointmentRepository)
+  )
+    return (
+      <AppointmentsScreen
+        key={appointmentRepositoryOwnerKey(appointmentRepository)}
+        fullNavigationLane
+        active={active}
+        repository={appointmentRepository}
+        onOpenPreparation={active ? openPreparation : undefined}
+        onAppointmentsChanged={() => refreshAppointments()}
+      />
+    );
+  if (appointmentState !== 'failed')
+    return (
+      <NavigationRouteScrollView>
+        <AppText accessibilityRole="header">{t('appointments.title')}</AppText>
+        <AppText
+          accessibilityLiveRegion="polite"
+          testID="appointment-repository-loading"
+        >
+          {t('appointments.loading')}
+        </AppText>
+      </NavigationRouteScrollView>
+    );
+  return (
     <RouteLoadError
       title={t('appointments.title')}
       message={t('appointments.openError')}

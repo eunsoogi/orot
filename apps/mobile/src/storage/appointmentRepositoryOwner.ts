@@ -34,3 +34,15 @@ export function isCurrentAppointmentRepository(
 ) {
   return owners.get(repository)?.current() ?? true;
 }
+
+export function inheritAppointmentRepositoryOwner(
+  wrapper: AppointmentRepository,
+  repository: AppointmentRepository,
+) {
+  const scope = owners.get(repository);
+  return bindAppointmentRepositoryOwner(
+    wrapper,
+    scope?.owner ?? repository,
+    scope?.current ?? (() => true),
+  );
+}
