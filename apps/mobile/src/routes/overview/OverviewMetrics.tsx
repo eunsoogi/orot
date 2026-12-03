@@ -125,7 +125,6 @@ export function OverviewMetrics({
         metric={data.metrics[metric]!}
         width={width}
         chartStatus={chartStatus}
-        partialStepSource={steps === 'partial-source'}
       />
     ) : (
       <OverviewMetricChartPlaceholder
