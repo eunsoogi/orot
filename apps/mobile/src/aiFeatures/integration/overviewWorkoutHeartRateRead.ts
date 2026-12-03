@@ -13,6 +13,7 @@ import type {
 } from '../../healthkit/workoutPeriodCohort';
 import { loadOverviewMetricSelectionProof } from '../../routes/overview/metricSelection';
 import { overviewWorkoutReadWindow } from '../../routes/overview/overviewWorkoutSnapshotRecovery';
+import { supportedTypedHeartRatePeriod } from '../../healthEvidence/typedHeartRateWindow';
 import { acquireWorkoutReadEpoch } from '../../storage/protectedReadEpoch';
 
 type ReadOwner = {
@@ -26,27 +27,38 @@ type ReadOwner = {
   confirm(): Promise<boolean>;
 };
 
-/** Use the card's local window, but require the stronger native cohort proof
- * before a protected conversation read can return a workout aggregate. */
+/** Normalize to the native bridge's millisecond format without widening or
+ * narrowing the user's approved instants. Sub-millisecond bounds fail closed. */
+function provedWorkoutPeriod(
+  approved: WorkoutPeriod,
+): WorkoutPeriod | undefined {
+  try {
+    const fromInclusive = new Date(approved.fromInclusive).toISOString();
+    const toExclusive = new Date(approved.toExclusive).toISOString();
+    if (
+      localQueryTimestampKey(fromInclusive) !==
+        localQueryTimestampKey(approved.fromInclusive) ||
+      localQueryTimestampKey(toExclusive) !==
+        localQueryTimestampKey(approved.toExclusive) ||
+      !supportedTypedHeartRatePeriod(fromInclusive, toExclusive)
+    )
+      return;
+    return { fromInclusive, toExclusive };
+  } catch {
+    return;
+  }
+}
+
+/** Read exactly the approved instants through the same native workout membership
+ * and sample accumulator used by the Overview card, not its display window. */
 export async function readApprovedOverviewWorkoutHeartRate(
   approved: WorkoutPeriod,
   owner: ReadOwner,
   now = new Date(),
 ) {
-  const { period, currentWindow } = overviewWorkoutReadWindow(undefined, now);
-  if (
-    !owner.current() ||
-    owner.signal.aborted ||
-    !(
-      localQueryTimestampKey(approved.fromInclusive) <=
-      localQueryTimestampKey(period.fromInclusive)
-    ) ||
-    !(
-      localQueryTimestampKey(approved.toExclusive) >=
-      localQueryTimestampKey(period.toExclusive)
-    )
-  )
-    return;
+  const period = provedWorkoutPeriod(approved);
+  if (!period || !owner.current() || owner.signal.aborted) return;
+  const { currentWindow } = overviewWorkoutReadWindow(period, now);
   const epoch = acquireWorkoutReadEpoch(owner.database);
   if (!epoch) return;
   const current = () =>
