@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import type { MedicalDocumentImportService } from '../../../medicalDocuments/medicalDocumentImportService';
 import { AppState } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
@@ -11,6 +13,7 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../../storage/secureDatabase';
 import { ConversationModelSelectorControl } from '../../../aiFeatures/integration/ConversationModelSelectorControl';
+import { AppOverviewDataRouteContent } from '../../AppOverviewDataBoundary';
 import { AppRouteContent } from '../../AppRouteContent';
 import { recordsRouteTestProps } from '../../testSupport/recordsRouteTestProps';
 import { createNavigationController } from '../../../navigation/navigationController';
@@ -51,34 +54,37 @@ export async function setupOverviewFirstUse() {
   const openModel = jest.fn();
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
-  const dashboard = () => (
-    <ConversationScreen
-      isEntryCurrent={() => visible}
-      onBack={jest.fn()}
-      onOpenSource={jest.fn()}
-      onSend={send}
-      providerSelection={
-        <ConversationModelSelectorControl
-          embedded
-          shown={{ status: 'selection-required' }}
-          onPress={openModel}
-        />
-      }
-      overviewContent={
-        <AppRouteContent
-          {...recordsRouteTestProps()}
-          activeTab="overview"
-          actions={{
-            route: nav.getSnapshot().currentRoute,
-            push,
-            replace: jest.fn(),
-            onBack: jest.fn(),
-            onHome: jest.fn(),
-            registerLeaveState: () => () => {},
-          }}
-        />
-      }
-    />
+  const dashboard = (destination?: ReactNode) => (
+    <>
+      <ConversationScreen
+        isEntryCurrent={() => visible}
+        onBack={jest.fn()}
+        onOpenSource={jest.fn()}
+        onSend={send}
+        providerSelection={
+          <ConversationModelSelectorControl
+            embedded
+            shown={{ status: 'selection-required' }}
+            onPress={openModel}
+          />
+        }
+        overviewContent={
+          <AppRouteContent
+            {...recordsRouteTestProps()}
+            activeTab="overview"
+            actions={{
+              route: nav.getSnapshot().currentRoute,
+              push,
+              replace: jest.fn(),
+              onBack: jest.fn(),
+              onHome: jest.fn(),
+              registerLeaveState: () => () => {},
+            }}
+          />
+        }
+      />
+      {destination}
+    </>
   );
   return {
     sqlite,
@@ -87,6 +93,28 @@ export async function setupOverviewFirstUse() {
     openModel,
     nativeAccess,
     dashboard,
+    importRoute(
+      service: MedicalDocumentImportService,
+      onBack: () => Promise<boolean>,
+    ) {
+      return (
+        <AppOverviewDataRouteContent
+          {...recordsRouteTestProps()}
+          documentImportService={service}
+          actions={{
+            route: {
+              ...nav.getSnapshot().currentRoute,
+              name: 'medical-document-import',
+            },
+            push,
+            replace: jest.fn(),
+            onBack,
+            onHome: jest.fn(),
+            registerLeaveState: () => () => {},
+          }}
+        />
+      );
+    },
     setVisible(value: boolean) {
       visible = value;
     },

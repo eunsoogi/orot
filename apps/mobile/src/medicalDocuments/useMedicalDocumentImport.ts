@@ -142,7 +142,8 @@ export function useMedicalDocumentImport(
     setActivity('selecting');
     try {
       const selected = await service.selectDocument(source);
-      if (selected) setStagedDocument(selected);
+      if (!selected) return false;
+      setStagedDocument(selected);
     } catch (error) {
       setMessage(errorMessage(error));
     } finally {
@@ -167,6 +168,7 @@ export function useMedicalDocumentImport(
           : t('medicalDocument.review.saved'),
       );
       await loadSavedDocuments();
+      return true;
     } catch (error) {
       setMessage(errorMessage(error));
     } finally {
@@ -184,6 +186,7 @@ export function useMedicalDocumentImport(
     try {
       await service.discardDocument(stagedDocument);
       setStagedDocument(null);
+      return true;
     } catch (error) {
       setMessage(errorMessage(error));
     } finally {

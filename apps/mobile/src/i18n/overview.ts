@@ -17,13 +17,15 @@ export const overviewKo = {
 
   'overview.firstUse.title': '아직 앱에 저장된 건강 기록이 없어요',
   'overview.firstUse.description':
-    '내 기록에 관한 질문에 답하려면 관련 기록이 필요해요. 건강 앱을 연결하지 않아도 진료 녹음이나 일반 질문으로 시작할 수 있어요.',
+    '내 기록에 관한 질문에 답하려면 관련 기록이 필요해요. 건강 앱을 연결하지 않아도 문서·사진 가져오기, 진료 녹음, 일반 질문으로 시작할 수 있어요.',
   'overview.firstUse.examples':
     '예시 질문을 선택하면 입력창에서 고칠 수 있어요.',
   'overview.firstUse.visitExample': '진료 전에 어떤 내용을 정리하면 좋을까요?',
   'overview.firstUse.diaryExample':
     '건강 일지에는 어떤 내용을 적으면 좋을까요?',
-  'overview.firstUse.add': '기록 추가하기: 진료 녹음',
+  'overview.firstUse.add': '기록 추가',
+  'overview.firstUse.import': '문서·사진 가져오기',
+  'overview.firstUse.record': '진료 녹음',
   'overview.firstUse.loading': '저장된 건강 기록 확인 중',
   'overview.firstUse.failed': '저장된 건강 기록을 확인하지 못했어요.',
   'overview.firstUse.locked':

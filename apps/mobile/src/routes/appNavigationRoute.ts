@@ -6,6 +6,7 @@ export type AppNavigationRoute =
   | 'recording'
   | 'saved-recordings'
   | 'recent-records'
+  | 'medical-document-import'
   | 'medical-documents'
   | 'medical-document-detail'
   | 'saved-memory-detail'

@@ -68,7 +68,8 @@ export function AppRouteContent({
             appointmentState={appointmentState}
             onPrepareVisit={openOverviewPreparation}
             onOpenSchedule={() => actions.push('schedule')}
-            onAddFirstRecord={openOverviewRoute('recording')}
+            onImportFirstRecord={openOverviewRoute('medical-document-import')}
+            onRecordFirstVisit={openOverviewRoute('recording')}
             onEditMetricSelection={openOverviewRoute(
               'overview-metric-selection',
             )}

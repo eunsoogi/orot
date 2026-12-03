@@ -27,13 +27,16 @@ const examples = [
 
 /** Only the mounted canonical Overview with an owned composer can show this card. */
 export function OverviewFirstUse({
-  onAddRecord,
+  onImportRecord,
+  onRecordVisit,
 }: {
-  readonly onAddRecord: () => void;
+  readonly onImportRecord: () => void;
+  readonly onRecordVisit: () => void;
 }) {
   const composer = useContext(OverviewFirstUseComposerContext);
   const visible = useContext(ConversationOverviewVisibility);
   const [phase, setPhase] = useState(AppState.currentState);
+  const [choicesExpanded, setChoicesExpanded] = useState(false);
   const [state, setState] = useState<State>('loading');
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
   const enabled = composer !== null && visible;
@@ -123,7 +126,29 @@ export function OverviewFirstUse({
         {t('overview.firstUse.title')}
       </AppText>
       <AppText>{t('overview.firstUse.description')}</AppText>
-      <Action label={t('overview.firstUse.add')} onPress={onAddRecord} />
+      <Action
+        label={t('overview.firstUse.add')}
+        expanded={choicesExpanded}
+        onPress={() => setChoicesExpanded(expanded => !expanded)}
+      />
+      {choicesExpanded && (
+        <>
+          <Action
+            label={t('overview.firstUse.import')}
+            onPress={() => {
+              setChoicesExpanded(false);
+              onImportRecord();
+            }}
+          />
+          <Action
+            label={t('overview.firstUse.record')}
+            onPress={() => {
+              setChoicesExpanded(false);
+              onRecordVisit();
+            }}
+          />
+        </>
+      )}
       {composer.providerSelection}
       <AppText>{t('overview.firstUse.examples')}</AppText>
       {examples.map(key => (
@@ -142,15 +167,17 @@ function Action({
   label,
   onPress,
   disabled,
+  expanded,
 }: {
   readonly label: string;
   readonly onPress: () => void;
   readonly disabled?: boolean;
+  readonly expanded?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       style={styles.action}

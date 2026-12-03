@@ -29,7 +29,8 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly onPrepareVisit: () => void;
   readonly onOpenSchedule: () => void;
-  readonly onAddFirstRecord?: () => void;
+  readonly onImportFirstRecord?: () => void;
+  readonly onRecordFirstVisit?: () => void;
   readonly onEditMetricSelection: () => void;
 }
 
@@ -56,7 +57,8 @@ function OverviewRouteBody({
   onPrepareVisit,
   onOpenSchedule,
   onEditMetricSelection,
-  onAddFirstRecord,
+  onImportFirstRecord,
+  onRecordFirstVisit,
   discoverManualVisits,
   visitQuestionsTemplate,
   dailyReportTemplate,
@@ -78,8 +80,11 @@ function OverviewRouteBody({
       <PageHeading testID="overview-title">{t('overview.title')}</PageHeading>
       {/* The shell consumes system/navigation geometry once and owns the only vertical scroll. */}
       <View style={styles.sections} testID="overview-overview-sections">
-        {onAddFirstRecord && (
-          <OverviewFirstUse onAddRecord={onAddFirstRecord} />
+        {onImportFirstRecord && onRecordFirstVisit && (
+          <OverviewFirstUse
+            onImportRecord={onImportFirstRecord}
+            onRecordVisit={onRecordFirstVisit}
+          />
         )}
         <OverviewNextVisitCard
           appointment={appointment}
