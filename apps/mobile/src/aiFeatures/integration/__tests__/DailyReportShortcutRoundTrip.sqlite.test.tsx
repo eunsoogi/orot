@@ -169,7 +169,7 @@ test('real Daily shortcut separates lookup, dispatch, verified receipt and visib
       screen.queryByText(label),
     );
     expect(expectedHeadings.length).toBeGreaterThan(0);
-    const observation = /심박수: 72 회\/분 · 시각: .+ · 출처: .+/;
+    const observation = /기록된 심박수 측정값은 72 회\/분이에요\./;
     const quiet = '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 못했어요.';
     expect(screen.getByText(observation)).toBeVisible();
     expect(screen.queryByText(quiet)).toBeNull();

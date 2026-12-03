@@ -199,10 +199,10 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         sourceId: before.runId,
         locator: { type: 'daily_report', view: 'overview_daily_report' },
       });
-      expect(screen.getByText(/심박수: 72 회/)).toBeOnTheScreen();
+      expect(screen.getByText(/기록된 심박수 측정값은/)).toBeOnTheScreen();
       expect(item.content).not.toContain(reportObservation.id);
       expect(JSON.parse(item.content).sections[0]).toMatchObject({
-        summary: expect.stringContaining('심박수: 72 회/분'),
+        summary: expect.stringMatching(/기록된 심박수 측정값은 72 회/),
         supportingSources: [],
       });
       expect(f.generate).toHaveBeenCalledTimes(modelCalls);

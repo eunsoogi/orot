@@ -1,6 +1,5 @@
 import { isRecordedWorkout } from '../../healthEvidence/healthContext/dailyReportBehaviorHistory';
 import {
-  compareTimestamps,
   type DailyReportOutput,
   type DailyReportSourceRecord,
 } from '@orot/domain';
@@ -11,8 +10,6 @@ import {
   applyDailyReportFocus,
   composeDailyReportFocus,
 } from './dailyReportFocus';
-import { baselineMeasurement } from '../../healthEvidence/healthContext/dailyReportBaseline';
-import { dailyReportFacts } from './dailyReportFacts';
 import { dailyReportSynthesis } from './dailyReportSynthesis';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
@@ -107,35 +104,29 @@ export function dailyReportAnalysis(
         },
       ]
     : [];
-  const routineObservation = () => {
-    const baseline = history.find(item => item.routineObservation === true);
-    if (baseline?.focusText)
-      return {
-        text: baseline.focusText,
-        sourceReferences: baseline.sourceReferences,
-      };
-    const sleepObservation = sleep.find(
-      item => item.routineObservation === true,
-    );
-    if (sleepObservation) return sleepObservation;
-    const pointIndex = values.findIndex(value => {
-      if (baselineMeasurement(value)) return true;
-      if (value.kind !== 'health_observation') return false;
-      const { record } = value;
-      return (
-        record.concept === 'heart_rate' &&
-        record.observationKind === 'measurement' &&
-        record.value.kind === 'quantity' &&
-        Number.isFinite(record.value.amount) &&
-        record.value.amount > 0 &&
-        (!record.endedAt ||
-          compareTimestamps(record.endedAt, record.effectiveAt) === 0)
-      );
-    });
-    return pointIndex < 0
-      ? undefined
-      : dailyReportFacts([values[pointIndex]!], [sources[pointIndex]!])[0];
-  };
+  const routineObservations = () => [
+    ...history.flatMap(item =>
+      item.routineObservation && item.focusText
+        ? [{ text: item.focusText, sourceReferences: item.sourceReferences }]
+        : [],
+    ),
+    ...sleep.filter(item => item.routineObservation),
+    ...dailyReportSynthesis(values, sources, [], 'routine').filter(
+      observation =>
+        !history.some(
+          item =>
+            item.routineObservation &&
+            observation.sourceReferences.some(ref =>
+              item.sourceReferences.some(
+                prior =>
+                  prior.source === ref.source &&
+                  prior.recordId === ref.recordId,
+              ),
+            ),
+        ),
+    ),
+    ...recorded,
+  ];
   return applyDailyReportFocus(
     [
       ...reviewedSection(priority, 'priority'),
@@ -170,8 +161,7 @@ export function dailyReportAnalysis(
         ),
         ...dailyReportSynthesis(values, sources, selected, true),
       ],
-      generated,
-      routineObservation,
+      routineObservations,
     }),
   );
 }

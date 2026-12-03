@@ -6,6 +6,7 @@ export function dailyConversationReportHeadings() {
     t('dailyReport.supportedContext'),
     t('dailyReport.focus.takeaway'),
     t('dailyReport.focus.change'),
+    t('dailyReport.focus.observation'),
     t('dailyReport.focus.follow_up'),
     t('dailyReport.analysis.priority'),
     t('dailyReport.analysis.actions'),
