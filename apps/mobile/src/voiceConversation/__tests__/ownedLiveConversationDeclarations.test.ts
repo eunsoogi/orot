@@ -26,21 +26,26 @@ test('uses the complete exact neutral declarations in Chat order', () => {
   ).toBe(false);
 });
 
-test('attests encoded names without shadowing an existing canonical name', () => {
-  const dotted = { ...a, id: 'conversation.action' };
-  const reserved = { ...b, id: 'orot_live_tool_1' };
-  const native = [
-    { ...declaration(dotted), name: 'orot_live_tool_2' },
-    declaration(reserved),
-  ];
+test('rejects aliases when the native receipt cannot attest their canonical IDs', () => {
+  const first = { ...a, id: 'conversation.one' };
+  const second = { ...a, id: 'conversation.two' };
+  const registered = [{ ...declaration(first), name: 'orot_live_tool_1' }];
 
+  expect(matchesOwnedLiveConversationDeclarations([first], registered)).toBe(
+    false,
+  );
+  expect(matchesOwnedLiveConversationDeclarations([second], registered)).toBe(
+    false,
+  );
   expect(
-    matchesOwnedLiveConversationDeclarations([dotted, reserved], native),
-  ).toBe(true);
+    matchesOwnedLiveConversationDeclarations([first], [declaration(first)]),
+  ).toBe(false);
+
+  // The same name is valid when it really is the canonical ID.
   expect(
     matchesOwnedLiveConversationDeclarations(
-      [dotted, reserved],
-      [declaration(dotted), declaration(reserved)],
+      [{ ...first, id: 'orot_live_tool_1' }],
+      registered,
     ),
-  ).toBe(false);
+  ).toBe(true);
 });

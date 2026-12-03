@@ -22,5 +22,13 @@ export function matchesOwnedLiveConversationDeclarations(
   const manifest = createLiveToolManifest(
     prepared.map(conversationNativeToolDefinition),
   );
-  return !!manifest && stable(manifest.declarations) === stable(registered);
+  // V3 attests only wire declarations. An alias alone cannot prove its
+  // canonical ID, because another catalog can assign the same alias.
+  return (
+    !!manifest &&
+    registered.every(
+      (declaration, index) => declaration.name === prepared[index]?.id,
+    ) &&
+    stable(manifest.declarations) === stable(registered)
+  );
 }
