@@ -18,6 +18,7 @@ import {
 } from '../testSupport/dailyReportCalendarTestFixture';
 
 import {
+  intervalPulse,
   measurement,
   weightMeasurements,
 } from '../testSupport/dailyReportSalienceFixtures';
@@ -33,11 +34,12 @@ test.each([
     missed: false,
     sparse: true,
   },
+  { todayWeight: undefined, outsideHistory: false, missed: false, mixed: true },
   { todayWeight: 61, outsideHistory: false, missed: false },
   { todayWeight: 65, outsideHistory: true, missed: true },
 ])(
-  'prioritizes supported changes across data types without promoting endpoints ($todayWeight / $missed)',
-  async ({ todayWeight, outsideHistory, missed, sparse }) => {
+  'prioritizes supported changes across data types without promoting endpoints ($todayWeight / $missed / interval=$mixed)',
+  async ({ todayWeight, outsideHistory, missed, sparse, mixed }) => {
     const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
@@ -60,6 +62,7 @@ test.each([
           102,
           'count/min',
         ),
+        ...(mixed ? [intervalPulse()] : []),
         ...weights,
       ]) {
         if (sparse && point.id === 'pulse-b') continue;
@@ -112,7 +115,7 @@ test.each([
       const text = conversationDailyReportText(reopened);
       expect(text).not.toMatch(pulseEndpoints);
       expect(text).not.toMatch(/· 시각:|· 출처:|빠진 기록|Synthetic wearable/);
-      if (!sparse)
+      if (!sparse && !mixed)
         expect(reopened.report.supportedContext).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -155,7 +158,12 @@ test.each([
         expect(focus).toHaveLength(todayWeight === undefined ? 1 : 2);
         expect(text).not.toContain(quiet);
         if (todayWeight === undefined) {
-          expect(focus[0]?.sourceReferences).toHaveLength(sparse ? 1 : 2);
+          expect(focus[0]?.sourceReferences).toEqual(
+            (sparse ? ['pulse-a'] : ['pulse-a', 'pulse-b']).map(recordId => ({
+              source: 'health_observation',
+              recordId,
+            })),
+          );
           expect(focus[0]?.text).toBe(
             sparse
               ? '기록된 심박수 측정값은 101 회/분이에요.'

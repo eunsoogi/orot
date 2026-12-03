@@ -7,11 +7,13 @@ export function measurement(
   concept: string,
   amount: number,
   unit: string,
+  endedAt?: string,
 ) {
   return HealthObservationSchema.parse({
     ...calendarTestObservation,
     id,
     effectiveAt: at,
+    endedAt,
     recordedAt: at,
     ingestedAt: at,
     concept,
@@ -44,3 +46,13 @@ export function weightMeasurements(todayWeight: number | undefined) {
     measurement(id, date + 'T02:00:00Z', 'body_mass', amount, 'kg'),
   );
 }
+
+export const intervalPulse = () =>
+  measurement(
+    'pulse-interval',
+    '2035-01-01T07:00:00Z',
+    'heart_rate',
+    150,
+    'count/min',
+    '2035-01-01T08:00:00Z',
+  );

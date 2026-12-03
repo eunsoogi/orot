@@ -15,12 +15,15 @@ export function routineMeasurement(
   blocked: ReadonlySet<number>,
   summarized: Set<string>,
 ) {
-  const first = group[0]!;
+  // Interval samples can share the metric, unit and source of valid points.
+  // Exclude them before checking point eligibility or selecting extrema.
+  const points = group.filter(item => item.pointMeasurement);
+  const first = points[0];
   if (
+    !first ||
     summarized.has(first.concept) ||
-    group.some(
+    points.some(
       item =>
-        !item.pointMeasurement ||
         !Number.isFinite(item.amount) ||
         item.amount <= 0 ||
         blocked.has(item.index),
@@ -29,10 +32,10 @@ export function routineMeasurement(
     return undefined;
 
   summarized.add(first.concept);
-  const min = group.reduce((best, item) =>
+  const min = points.reduce((best, item) =>
     item.amount < best.amount ? item : best,
   );
-  const max = group.reduce((best, item) =>
+  const max = points.reduce((best, item) =>
     item.amount > best.amount ? item : best,
   );
   return {
