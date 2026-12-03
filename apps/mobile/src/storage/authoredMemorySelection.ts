@@ -1,4 +1,5 @@
 import {
+  currentStatementReminder,
   isEligibleConversationMemorySource,
   protectedMemoryControlPrefixEnd,
 } from '../manualHistory/conversationHistoryIntent';
@@ -19,6 +20,8 @@ export function exactAuthoredMemorySentence(
     !/[.!。]$/u.test(candidate)
   )
     return false;
+  const reminder = currentStatementReminder(message);
+  if (reminder) return reminder.statement === candidate;
   const source = message.trim();
   const sentences = source.split(/(?<=[.!。])\s+/u);
   const exactSentences = sentences.filter(sentence => sentence === candidate);

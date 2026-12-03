@@ -28,9 +28,50 @@ export function isEligibleConversationMemorySource(text: string): boolean {
   );
 }
 
+/** A trailing reminder can bind only the exact complete current first-person
+ * statement, never the reminder itself or a prior/AI-produced report. Keep the
+ * local transport fence even when its payload cannot safely be selected. */
+export function currentStatementReminder(
+  question: string,
+): { statement?: string } | undefined {
+  const source = question.trim();
+  const veto =
+    /\s+(?:(?:please\s+)?(?:do\s+not|don't|don’t|never)\s+(?:save|remember|retain|store)(?:\s+(?:this|that|it))?|(?:저장|기억|보관|기록|남기)(?:하지|지)\s*마(?:세요|요|달라고|라)?)[.!。]?$/iu.exec(
+      source,
+    );
+  const match =
+    /^([\s\S]+?[.!。?？])\s+(?:이\s*내용(?:을)?\s*기억해(?:\s*(?:줘|주세요))?|(?:please\s+)?remember\s+this)[.!。]?$/iu.exec(
+      veto ? source.slice(0, veto.index) : source,
+    );
+  if (!match) return;
+  const statement = match[1].trim();
+  // Separate legacy requests about a report or non-first-person content retain their routing.
+  if (!/^(?:저는|제가|나는|내가|I)\s/iu.test(statement)) return;
+  const withdrawsRetention =
+    /\b(?:do\s+not|never|no\s+consent|no\s+authorization|withdraw|revoke)\b[^.!。]{0,55}\b(?:retention|memorization|storing|saving|consent|authorization)\b|\b(?:delet(?:e|ion)|remov(?:e|ed|al)|eras(?:e|ure))\b[^.!。]{0,55}\b(?:this|that|it|note|memory|record)\b|(?:이\s*(?:내용|메모|기록)|기억에서)[^.!。]{0,40}(?:삭제|지우|동의하지|동의를\s*철회)/iu.test(
+      statement,
+    );
+  if (
+    veto ||
+    withdrawsRetention ||
+    statement.length < 8 ||
+    statement.length > 900 ||
+    !/^[^\r\n.!。]+[.!。]$/u.test(statement) ||
+    /['‘’«‹]|\b(?:said|wrote|quoted|told|heard)\b|(?:라고|라며)\s*(?:말|했|써)|(?:기억|저장|기록|보관|보존|수집)\s*(?:하지|하고\s*싶지|할\s*필요(?:가)?\s*없)|남기(?:지|고\s*싶지)|\b(?:do\s+not|am\s+not|never)\b[^.!。]{0,48}\b(?:sav(?:e|ed|ing)|remember|retain|store)\b|\bforget\s+(?:this|that|it|anything)\b/iu.test(
+      statement,
+    ) ||
+    !isEligibleConversationMemorySource(source)
+  )
+    return {};
+  return { statement };
+}
+
 /** Recognize intent independently so a denied local payload cannot fall through to a provider. */
 export function hasConversationMemoryCommand(question: string): boolean {
-  return payload(question) !== undefined;
+  return (
+    Boolean(currentStatementReminder(question)) ||
+    payload(question) !== undefined
+  );
 }
 
 /** Identify the end of the existing colon control label, without selecting a
@@ -65,6 +106,8 @@ export function legacyConversationHistoryIntent(
 export function conversationHistoryIntent(
   question: string,
 ): string | undefined {
+  const reminder = currentStatementReminder(question);
+  if (reminder) return reminder.statement;
   const text = payload(question);
   return text &&
     text.length <= 900 &&
