@@ -82,6 +82,7 @@ async function renderRecordsRoute(
 test('keeps existing Records actions and medical document import available', async () => {
   const props = await renderRecordsRoute({
     documentImportService: importService(),
+    onOpenHealthTimeline: jest.fn(),
   });
 
   expect(screen.queryByTestId('records-new-recording')).toBeNull();
@@ -93,6 +94,8 @@ test('keeps existing Records actions and medical document import available', asy
   await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
   expect(screen.queryByTestId('records-open-manual-history')).toBeNull();
   await fireEvent.press(screen.getByTestId('records-open-health-library'));
+  await fireEvent.press(screen.getByTestId('records-open-health-timeline'));
+  expect(props.onOpenHealthTimeline).toHaveBeenCalledTimes(1);
 
   expect(props.onOpenRecording).not.toHaveBeenCalled();
   expect(props.onOpenSavedRecordings).toHaveBeenCalledTimes(1);

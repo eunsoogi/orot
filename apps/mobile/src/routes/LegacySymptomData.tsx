@@ -8,7 +8,8 @@ import {
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { formatDateTime, t } from '../i18n';
+import { t } from '../i18n';
+import { LegacySymptomFacts } from './LegacySymptomFacts';
 
 export interface LegacySymptomStore {
   list(): Promise<SymptomEntry[]>;
@@ -146,41 +147,7 @@ export function LegacySymptomData({
                 {t('legacySymptom.pending')}
               </Text>
             )}
-            {entry.bodySite && (
-              <Text>
-                {t('legacySymptom.bodySite', { value: entry.bodySite })}
-              </Text>
-            )}
-            <Text>
-              {t('legacySymptom.started', {
-                value: formatDateTime(new Date(entry.effectiveAt)),
-              })}
-            </Text>
-            <Text>
-              {t('legacySymptom.recorded', {
-                value: formatDateTime(new Date(entry.recordedAt)),
-              })}
-            </Text>
-            <Text>
-              {t('legacySymptom.status', {
-                value:
-                  entry.status === 'active'
-                    ? t('legacySymptom.active')
-                    : t('legacySymptom.resolved'),
-              })}
-            </Text>
-            {entry.resolvedAt && (
-              <Text>
-                {t('legacySymptom.resolvedAt', {
-                  value: formatDateTime(new Date(entry.resolvedAt)),
-                })}
-              </Text>
-            )}
-            {entry.severity !== undefined && (
-              <Text>
-                {t('legacySymptom.severity', { value: entry.severity })}
-              </Text>
-            )}
+            <LegacySymptomFacts entry={entry} />
             <AppButton
               title={t('legacySymptom.delete')}
               accessibilityLabel={t('legacySymptom.deleteLabel', {

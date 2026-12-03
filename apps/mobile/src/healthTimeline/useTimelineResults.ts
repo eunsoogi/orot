@@ -1,0 +1,141 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { timelineIdentity } from './healthTimelinePresentation';
+import {
+  readTimelinePage,
+  readTimelineRecord,
+  type TimelineFilter,
+  type TimelineQuery,
+  type TimelineRecord,
+} from './healthTimelineRecords';
+import {
+  TimelineReadRestricted,
+  type TimelineAccess,
+  type readProtectedTimeline,
+} from './timelineReadAccess';
+
+type ReadPage = Awaited<ReturnType<typeof readTimelinePage>>;
+type PageState = ReadPage & {
+  readonly status: 'loading' | 'ready' | 'failed' | 'restricted';
+};
+const initialPage: PageState = {
+  status: 'loading',
+  records: [],
+  next: undefined,
+};
+
+/** Keeps pending pages and point reads tied to this mounted filter and protection generation. */
+export function useTimelineResults(
+  access: TimelineAccess,
+  read: typeof readProtectedTimeline,
+  range: TimelineQuery['range'] | null,
+  kind: TimelineFilter | null,
+  calendarAllowed: boolean,
+) {
+  const [page, setPage] = useState<PageState>(initialPage);
+  const [attempt, setAttempt] = useState(0);
+  const selection = useRef(0);
+  const reading = useRef(false);
+  const [detail, setDetail] = useState<
+    TimelineRecord | 'loading' | 'missing' | 'failed' | null
+  >(null);
+  const lifetime = useRef<{ active: boolean } | null>(null);
+  const from = range?.from;
+  const to = range?.to;
+  const query = useMemo(
+    () => (from && to ? { range: { from, to }, kind, calendarAllowed } : null),
+    [from, to, kind, calendarAllowed],
+  );
+
+  useLayoutEffect(() => {
+    if (access !== 'allowed' || !query) return;
+    const generation = { active: true };
+    lifetime.current = generation;
+    read(sql => readTimelinePage(sql, query)).then(
+      result => {
+        if (generation.active) setPage({ ...result, status: 'ready' });
+      },
+      error => {
+        if (generation.active)
+          setPage({
+            ...initialPage,
+            status:
+              error instanceof TimelineReadRestricted ? 'restricted' : 'failed',
+          });
+      },
+    );
+    return () => {
+      generation.active = false;
+      reading.current = false;
+    };
+  }, [access, attempt, query, read]);
+
+  async function loadMore() {
+    const generation = lifetime.current;
+    if (!generation?.active || !query || !page.next || reading.current) return;
+    reading.current = true;
+    setPage({ ...page, status: 'loading' });
+    try {
+      const result = await read(sql => readTimelinePage(sql, query, page.next));
+      if (!generation.active) return;
+      // Keep source identity scoped to its family, even if a source changes during paging.
+      const seen = new Set(page.records.map(timelineIdentity));
+      setPage({
+        status: 'ready',
+        records: [
+          ...page.records,
+          ...result.records.filter(row => !seen.has(timelineIdentity(row))),
+        ],
+        next: result.next,
+      });
+    } catch (error) {
+      if (generation.active) {
+        if (error instanceof TimelineReadRestricted) {
+          setDetail(null);
+          setPage({ ...initialPage, status: 'restricted' });
+        } else {
+          setPage({ ...page, status: 'failed' });
+        }
+      }
+    } finally {
+      if (generation.active) reading.current = false;
+    }
+  }
+
+  async function openRecord(row: TimelineRecord) {
+    const generation = lifetime.current;
+    if (!generation?.active) return;
+    const request = ++selection.current;
+    setDetail('loading');
+    try {
+      const result = await read(sql =>
+        readTimelineRecord(
+          sql,
+          { kind: row.kind, id: row.record.id },
+          calendarAllowed,
+        ),
+      );
+      if (generation.active && selection.current === request)
+        setDetail(result ?? 'missing');
+    } catch (error) {
+      if (!generation.active || selection.current !== request) return;
+      if (error instanceof TimelineReadRestricted) {
+        setDetail(null);
+        setPage({ ...initialPage, status: 'restricted' });
+      } else {
+        setDetail('failed');
+      }
+    }
+  }
+
+  function closeDetail() {
+    selection.current++;
+    setDetail(null);
+  }
+
+  function retry() {
+    setPage(initialPage);
+    setAttempt(value => value + 1);
+  }
+
+  return { page, detail, loadMore, openRecord, closeDetail, retry };
+}
