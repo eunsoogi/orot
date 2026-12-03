@@ -192,6 +192,7 @@ test('does not mount or cache a Conversation catalog returned for the retired cr
   await pending;
   expect(screen.queryByText('Synthetic retired catalog result')).toBeNull();
   expect(files.size).toBe(0);
+  await waitFor(() => expect(refresh()).toBeEnabled());
   await fireEvent.press(refresh());
   expect(await screen.findByText('Synthetic saved model')).toBeVisible();
   expect(selectionStore.save).not.toHaveBeenCalled();
