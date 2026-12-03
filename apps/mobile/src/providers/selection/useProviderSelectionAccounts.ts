@@ -96,7 +96,7 @@ export function useProviderSelectionAccounts({
         ]);
       })
       .catch(() => undefined);
-    const current = () => mounted && credentialCurrent?.() === true;
+    const requestCurrent = () => mounted && credentialCurrent?.() === true;
     if (!credentialCurrent)
       return () => {
         mounted = false;
@@ -104,7 +104,7 @@ export function useProviderSelectionAccounts({
     chatGPTServices
       .listAccounts()
       .then(nextAccounts => {
-        if (!current()) return;
+        if (!requestCurrent()) return;
         const sorted = sortAccounts(nextAccounts);
         setAccounts(sorted);
         setOptions(current =>
@@ -130,10 +130,10 @@ export function useProviderSelectionAccounts({
         );
       })
       .catch(() => {
-        if (current()) setAccountListError(true);
+        if (requestCurrent()) setAccountListError(true);
       })
       .finally(() => {
-        if (current()) setAccountListReady(true);
+        if (requestCurrent()) setAccountListReady(true);
       });
     return () => {
       mounted = false;

@@ -1,3 +1,4 @@
+import { bindSavedMemoryDatabase } from './savedMemoryReturn';
 import { bindSavedBookmarkRemoval } from './savedBookmarkRemovalTarget';
 import { t } from '../i18n';
 import type { AgentMemoryHit } from '@orot/agent-memory';
@@ -92,6 +93,9 @@ export function unifySavedMemories(
 
 /** A protected local read only: no projection migration, provider dispatch or record rewrite. */
 export async function loadUnifiedLocalMemories(): Promise<SavedMemory[]> {
+  const storage = await import('../storage/secureDatabase');
+  const database = await storage.openLocalAgentMemoryDatabase();
+  const current = () => storage.isCurrentLocalAgentMemoryDatabase(database);
   const [
     { loadSavedLocalMemories },
     { openLocalManualHistoryRepository },
@@ -154,7 +158,7 @@ export async function loadUnifiedLocalMemories(): Promise<SavedMemory[]> {
     bindSavedBookmarkRemoval(result, row.unlinkBookmark);
     return result;
   });
-  return [
+  const result = [
     ...unifySavedMemories(memories, await repository.list()),
     ...reportReferences,
     ...answers.map(row => {
@@ -169,4 +173,6 @@ export async function loadUnifiedLocalMemories(): Promise<SavedMemory[]> {
       return result;
     }),
   ].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+  bindSavedMemoryDatabase(result, current);
+  return result;
 }

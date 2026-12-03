@@ -7,6 +7,7 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
+import { savedMemoryDatabaseOwner } from './savedMemoryReturn';
 import type { useSavedMemories } from './useSavedMemories';
 
 type Position = ReturnType<typeof useNavigationRouteScrollPosition>;
@@ -58,7 +59,11 @@ export function useSavedMemorySuspensionOffset({
           retire();
           const priorRead = latest.current;
           const ticket = generation.current;
-          if (priorRead && ownership.isCurrent())
+          if (
+            priorRead &&
+            !savedMemoryDatabaseOwner(priorRead.rows) &&
+            ownership.isCurrent()
+          )
             held.current = {
               priorRequest: priorRead.request,
               restore: position.capture(),

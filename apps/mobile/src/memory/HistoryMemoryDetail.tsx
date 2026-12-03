@@ -25,12 +25,14 @@ export function HistoryMemoryDetail({
   onChanged,
   onDeleted,
   isReadCurrent,
+  blocked = false,
   openRepository = openHistoryRepository,
 }: {
   readonly record: ManualHistoryScreenRecord;
   readonly onChanged: (id: string) => void;
   readonly onDeleted: () => void;
   readonly isReadCurrent?: () => boolean;
+  readonly blocked?: boolean;
   readonly openRepository?: () => Promise<ManualHistoryScreenRepository>;
 }) {
   const [repository, setRepository] =
@@ -142,6 +144,7 @@ export function HistoryMemoryDetail({
               if (!busy.current) setEditing(false);
             }}
             saving={saving}
+            saveDisabled={blocked}
           />
         ) : (
           <>
@@ -157,7 +160,7 @@ export function HistoryMemoryDetail({
               provenanceNote={t('manualHistory.provenance')}
               entry={record}
               history={history}
-              deleting={saving}
+              deleting={saving || blocked}
               onCorrect={() => {
                 if (!busy.current) setEditing(true);
               }}

@@ -196,8 +196,8 @@ export function GeneratedReportSourceDestination({
         ownerSignal.addEventListener('abort', abortRead, { once: true });
         signal.addEventListener('abort', abortRead, { once: true });
         try {
-          const source = await archive.read(owner, reference, read.signal);
-          return owns() && !read.signal.aborted ? source : unavailable;
+          const document = await archive.read(owner, reference, read.signal);
+          return owns() && !read.signal.aborted ? document : unavailable;
         } finally {
           ownerSignal.removeEventListener('abort', abortRead);
           signal.removeEventListener('abort', abortRead);
