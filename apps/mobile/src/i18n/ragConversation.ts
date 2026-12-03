@@ -152,6 +152,12 @@ export const ragConversationKo = {
   'ragConversation.history.deleteAction': '삭제',
   'ragConversation.history.deleted': '대화를 삭제했어요.',
   'ragConversation.history.undoDelete': '실행 취소',
+  'ragConversation.history.confirmDelete': '영구 삭제',
+  'ragConversation.history.pendingDeleteTarget': '대화 {number}번 · {time}',
+  'ragConversation.history.confirmDeleteMessage':
+    '{target}\n\n이 대화와 앱에서 이 대화에만 보관된 첨부 파일을 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
+  'ragConversation.history.confirmDeleteLocalMessage':
+    '{target}\n\n이 대화를 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
   'ragConversation.history.previewTitle': '대화 미리보기',
   'ragConversation.history.previewEmpty': '이 대화에는 아직 메시지가 없어요.',
   'ragConversation.history.retryRestore': '대화 다시 불러오기',
