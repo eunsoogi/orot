@@ -57,6 +57,7 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
     >();
     const native = {
       challenge: (candidate: typeof call) => candidate === call,
+      attestTurn: jest.fn(() => true),
       subscribe: jest.fn<
         ReturnType<Input['native']['subscribe']>,
         Parameters<Input['native']['subscribe']>

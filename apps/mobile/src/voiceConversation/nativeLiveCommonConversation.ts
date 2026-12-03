@@ -62,6 +62,7 @@ function liveCommonNativeModule() {
   if (
     module?.supportsLiveCommonConversationToolsV3 !== true ||
     typeof module.readLiveCommonConversationToolsWitness !== 'function' ||
+    typeof module.attestLiveCommonConversationTurn !== 'function' ||
     typeof module.isLiveCommonConversationToolCurrent !== 'function' ||
     typeof module.claimLiveCommonConversationResult !== 'function' ||
     typeof module.retireLiveCommonConversationResult !== 'function' ||
@@ -96,6 +97,24 @@ export function nativeLiveCommonConversation() {
           call.responseId,
           call.challengeId,
           call.toolCallId,
+        ) === true
+      );
+    },
+    attestTurn(
+      call: LiveToolCall,
+      catalog: readonly (LiveCommonRegistration['tools'][number] & {
+        canonicalId: string;
+      })[],
+    ) {
+      return (
+        module.attestLiveCommonConversationTurn(
+          call.callId,
+          call.sessionId,
+          call.delegationId,
+          call.responseId,
+          call.challengeId,
+          call.toolCallId,
+          JSON.stringify(catalog),
         ) === true
       );
     },

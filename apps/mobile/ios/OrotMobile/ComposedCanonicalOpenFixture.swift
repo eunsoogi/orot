@@ -203,9 +203,17 @@
                 else { return }
                 challenges += 1
                 let denying = scenario == "open-reject-transfer"
-                if !denying, !module.claimLiveCommonConversationResult(id, challengeId: challenge, exactOutput: exact).boolValue {
-                    complete(false)
-                    return
+                if !denying {
+                    var entry = LiveCanonicalContextV3Transport.stock
+                    entry["canonicalId"] = RealtimeVoiceCanonicalHealthAdmission.name
+                    guard let session = tool["sessionId"] as? String, let delegation = tool["delegationId"] as? String,
+                          let response = tool["responseId"] as? String, let function = tool["toolCallId"] as? String,
+                          let bytes = try? JSONSerialization.data(withJSONObject: [entry]),
+                          module.attestLiveCommonConversationTurn(id, sessionId: session, delegationId: delegation,
+                                                                  responseId: response, challengeId: challenge, toolCallId: function,
+                                                                  catalog: String(decoding: bytes, as: UTF8.self)).boolValue,
+                          module.claimLiveCommonConversationResult(id, challengeId: challenge, exactOutput: exact).boolValue
+                    else { complete(false); return }
                 }
                 module.settleLiveCommonConversationResult(id, challengeId: challenge, output: denying ? nil : exact, resolver: { [weak self] accepted in
                     guard let self else { return }

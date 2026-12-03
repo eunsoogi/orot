@@ -73,6 +73,14 @@ extension VoiceRealtimeModule {
         DispatchQueue.main.async { resolve(LiveConversationToolsSettingsWitness.readSelected()?.bridgeFields) }
     }
 
+    @objc(attestLiveCommonConversationTurn:sessionId:delegationId:responseId:challengeId:toolCallId:catalog:)
+    func attestLiveCommonConversationTurn(_ call: String, sessionId: String, delegationId: String, responseId: String,
+                                         challengeId: String, toolCallId: String, catalog: String) -> NSNumber
+    {
+        NSNumber(value: commonSourcePins.attest(call: call, session: sessionId, delegation: delegationId,
+                                               response: responseId, challenge: challengeId, function: toolCallId, catalog: catalog))
+    }
+
     @objc(claimLiveCommonConversationResult:challengeId:exactOutput:)
     func claimLiveCommonConversationResult(_ call: String, challengeId: String, exactOutput: String) -> NSNumber {
         NSNumber(value: commonSourcePins.claim(call, challengeId, exactOutput))

@@ -29,7 +29,10 @@ import XCTest
             let output = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture","evidenceRevision":"1","content":"Synthetic"}]}"#
             var requested: [String] = [], cancelled: [String] = []
             let admission = transport.bridge(pins: pins) { event, body in
-                if event == "VoiceRealtimeCommonToolBatch", let challenge = (body["calls"] as? [[String: String]])?.first?["challengeId"] {
+                if event == "VoiceRealtimeCommonToolBatch", let item = (body["calls"] as? [[String: String]])?.first,
+                   let challenge = item["challengeId"]
+                {
+                    XCTAssertEqual(try? RealtimeVoiceNativeRegistryAssertions.attest(item, pins: pins), true)
                     requested.append(challenge)
                 } else if event == "VoiceRealtimeCommonToolCancelled", let challenge = body["challengeId"] as? String {
                     cancelled.append(challenge)

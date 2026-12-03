@@ -204,7 +204,15 @@ export function createLiveCommonHealthPort(input: {
                 stable(candidate) === stable(call) && owns(call),
               async select(declarations) {
                 return owns(call) &&
-                  stable(declarations) === stable(registration.tools)
+                  stable(declarations) === stable(registration.tools) &&
+                  native.attestTurn(
+                    call,
+                    invocation.tools.map((tool, index) => ({
+                      ...registration.tools[index]!,
+                      canonicalId: tool.id,
+                    })),
+                  ) &&
+                  owns(call)
                   ? batch
                   : undefined;
               },

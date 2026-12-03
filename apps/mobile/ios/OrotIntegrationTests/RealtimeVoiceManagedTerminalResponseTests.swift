@@ -161,6 +161,14 @@ extension RealtimeVoiceLifecycleTests {
         let challenge = try XCTUnwrap(item["challengeId"])
         XCTAssertTrue(pins.isCurrent(call: owner.callID, session: owner.sessionID, delegation: "delegation-a",
                                      response: "response-a", challenge: challenge, function: "function-a"))
+        XCTAssertFalse(pins.claim(owner.callID, challenge, output))
+        let catalog = try RealtimeVoiceNativeRegistryAssertions.preparedCatalog()
+        XCTAssertFalse(pins.attest(call: owner.callID, session: owner.sessionID, delegation: "delegation-a",
+                                   response: "stale-response", challenge: challenge, function: "function-a", catalog: catalog))
+        XCTAssertFalse(pins.attest(call: owner.callID, session: owner.sessionID, delegation: "delegation-a",
+                                   response: "response-a", challenge: challenge, function: "function-a", catalog: "[]"))
+        XCTAssertTrue(try RealtimeVoiceNativeRegistryAssertions.attest(item, pins: pins))
+        XCTAssertFalse(try RealtimeVoiceNativeRegistryAssertions.attest(item, pins: pins))
         XCTAssertFalse(pins.claim("other-call", challenge, output))
         XCTAssertTrue(pins.claim(owner.callID, challenge, output))
         XCTAssertFalse(pins.claim(owner.callID, challenge, output + " "))
@@ -174,6 +182,7 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertEqual((wire.first?["item"] as? [String: Any])?["output"] as? String, output)
         XCTAssertEqual(currentWire?(), true)
         pins.retire(call: owner.callID, challenge: challenge)
+        XCTAssertFalse(try RealtimeVoiceNativeRegistryAssertions.attest(item, pins: pins))
         XCTAssertEqual(currentWire?(), false)
         XCTAssertFalse(try XCTUnwrap(ticket).submit { XCTFail("Retired source cannot reach socket.") })
         await fulfillment(of: [retired], timeout: 1)

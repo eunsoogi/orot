@@ -165,7 +165,10 @@ import XCTest
                                                                       ownsRequest: { [weak self] in self?.bridge?.ownsCompleted($0) == true }, sourceTicketCurrent: pins.matches))
             let admission = transport.bridge(pins: pins) { [weak self] event, body in
                 guard let self, event == "VoiceRealtimeCommonToolBatch" else { return }
-                challenge = (body["calls"] as? [[String: String]])?.first?["challengeId"]
+                if let item = (body["calls"] as? [[String: String]])?.first {
+                    XCTAssertEqual(try? RealtimeVoiceNativeRegistryAssertions.attest(item, pins: pins), true)
+                    challenge = item["challengeId"]
+                }
                 onRequest?()
             }
             let registry = try XCTUnwrap(LiveNativeToolRegistry(admission: admission))

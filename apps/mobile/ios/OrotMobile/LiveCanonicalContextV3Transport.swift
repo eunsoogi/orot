@@ -164,7 +164,7 @@ final class LiveCanonicalContextV3Transport {
                 return {}
             },
             execute: { [weak self] request, finish in
-                guard let self, let body = begin(request), let ticket = pending?.ticket, pins.arm(request, ticket)
+                guard let self, let body = begin(request), let ticket = pending?.ticket, pins.arm(request, ticket, manifest: manifest)
                 else { finish(nil); return {} }
                 bridgeDelivery = finish
                 emit("VoiceRealtimeCommonToolBatch", body)

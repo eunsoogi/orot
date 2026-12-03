@@ -43,6 +43,17 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
         _tool: string,
       ) => true,
     ),
+    attestLiveCommonConversationTurn: jest.fn(
+      (
+        _1: string,
+        _2: string,
+        _3: string,
+        _4: string,
+        _5: string,
+        _6: string,
+        _catalog: string,
+      ) => true,
+    ),
     claimLiveCommonConversationResult: jest.fn(
       (_id: string, _challenge: string, _bytes: string) => true,
     ),

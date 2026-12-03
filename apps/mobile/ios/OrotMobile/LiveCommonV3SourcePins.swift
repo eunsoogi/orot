@@ -12,17 +12,38 @@ final class LiveCommonV3SourcePins: @unchecked Sendable {
     private struct Pending {
         let request: Request
         let ticket: Ticket
+        let manifest: LiveNativeToolManifest
+        var attested = false
         var digest: SHA256.Digest?
     }
 
     private var pending: Pending?
     private let lock = NSLock()
 
-    func arm(_ request: Request, _ ticket: Ticket) -> Bool {
+    func arm(_ request: Request, _ ticket: Ticket, manifest: LiveNativeToolManifest) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard pending == nil, request.owner.callID == ticket.call else { return false }
-        pending = Pending(request: request, ticket: ticket)
+        pending = Pending(request: request, ticket: ticket, manifest: manifest)
+        return true
+    }
+
+    /// The native challenge must still own this prepared catalog after parsing.
+    /// The receipt is one-shot and retires with the same source ticket.
+    func attest(call: String, session: String, delegation: String, response: String,
+                challenge: String, function: String, catalog: String) -> Bool
+    {
+        guard catalog.utf8.count <= 64 * 1024,
+              let tools = try? JSONSerialization.jsonObject(with: Data(catalog.utf8)) as? [[String: Any]]
+        else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let current = pending, !current.attested, current.ticket.challenge == challenge,
+              current.request.owner.callID == call, current.request.owner.sessionID == session,
+              current.request.delegationID == delegation, current.request.responseID == response,
+              current.request.functionID == function, current.manifest.attestsPreparedTurn(tools)
+        else { return false }
+        pending?.attested = true
         return true
     }
 
@@ -32,7 +53,7 @@ final class LiveCommonV3SourcePins: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let current = pending, current.ticket.call == call, current.ticket.challenge == challenge,
-              current.digest == nil, current.ticket.claim()
+              current.attested, current.digest == nil, current.ticket.claim()
         else { return false }
         pending?.digest = digest
         return true

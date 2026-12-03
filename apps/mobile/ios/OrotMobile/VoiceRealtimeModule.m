@@ -34,6 +34,11 @@ RCT_EXTERN_METHOD(settingsConsentCanonicalQueueProbe : (NSString *)
 #endif
 RCT_EXTERN_METHOD(readLiveCommonConversationToolsWitness : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(
+    attestLiveCommonConversationTurn : (NSString *)call sessionId : (NSString *)
+        session delegationId : (NSString *)delegation responseId : (NSString *)
+            response challengeId : (NSString *)challenge toolCallId : (NSString *)function
+                catalog : (NSString *)catalog)
 RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(claimLiveCommonConversationResult : (
     NSString *)call challengeId : (NSString *)challenge exactOutput : (NSString *)output)
 RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(retireLiveCommonConversationResult : (NSString *)

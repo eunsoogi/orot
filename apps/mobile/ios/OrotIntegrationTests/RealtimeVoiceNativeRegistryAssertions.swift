@@ -70,6 +70,19 @@ enum RealtimeVoiceNativeRegistryAssertions {
         }
     }
 
+    static func preparedCatalog() throws -> String {
+        var entry = LiveCanonicalContextV3Transport.stock
+        entry["canonicalId"] = try XCTUnwrap(entry["name"] as? String)
+        return String(decoding: try JSONSerialization.data(withJSONObject: [entry]), as: UTF8.self)
+    }
+
+    static func attest(_ item: [String: String], pins: LiveCommonV3SourcePins) throws -> Bool {
+        try pins.attest(call: XCTUnwrap(item["callId"]), session: XCTUnwrap(item["sessionId"]),
+                        delegation: XCTUnwrap(item["delegationId"]), response: XCTUnwrap(item["responseId"]),
+                        challenge: XCTUnwrap(item["challengeId"]), function: XCTUnwrap(item["toolCallId"]),
+                        catalog: preparedCatalog())
+    }
+
     private static func admission(model: String, functionName: String, allowed: Bool) -> LiveResponsesAdmission {
         LiveResponsesAdmission(
             backendModel: model, functionName: functionName, backendAllowed: { allowed },

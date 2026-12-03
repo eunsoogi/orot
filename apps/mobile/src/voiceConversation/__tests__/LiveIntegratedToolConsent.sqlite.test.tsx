@@ -81,6 +81,7 @@ jest.mock('../../aiFeatures/integration/localData', () => ({
 
 test.each([
   'granted',
+  'native-catalog-rejected',
   'missing',
   'mismatched',
   'stale',
@@ -93,6 +94,8 @@ test.each([
     const settings = createLiveConversationToolsSettingsFixture();
     const data = await protectedFixture();
     const native = fakeLiveCommonNative();
+    if (mode === 'native-catalog-rejected')
+      native.attestLiveCommonConversationTurn.mockReturnValue(false);
     const originalNative = NativeModules.VoiceRealtimeModule;
     const originalPhase = AppState.currentState;
     const originalOS = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
@@ -183,7 +186,7 @@ test.each([
           jest.mocked(getGenericPassword).mockClear();
         }
         if (mode === 'revoked') await settings.responses.revoke();
-        const verifyReadReplacement = prepareIntegratedReadReplacement(mode, {
+        const verifyReadReplacement = mode === 'native-catalog-rejected' ? undefined : prepareIntegratedReadReplacement(mode, {
           settings,
           read: data.read,
           marker,
@@ -196,6 +199,17 @@ test.each([
           emitFakeLiveReadyBatch(callId, registration, mode),
         );
         expect(screen.getByTestId('voice-call-end')).toBeVisible();
+        if (mode === 'granted' || mode === 'native-catalog-rejected') {
+          await waitFor(() =>
+            expect(native.attestLiveCommonConversationTurn).toHaveBeenCalledTimes(1),
+          );
+          expect(native.attestLiveCommonConversationTurn.mock.calls[0]?.slice(0, 6)).toEqual([
+            callId, 'native-session', 'delegation-' + mode, 'response-' + mode, mode, 'tool-' + mode,
+          ]);
+          expect(JSON.parse(native.attestLiveCommonConversationTurn.mock.calls[0]![6])).toEqual(
+            registration.tools.map(tool => ({ ...tool, canonicalId: tool.name })),
+          );
+        }
         if (mode === 'granted') {
           await waitFor(() =>
             expect(
@@ -205,7 +219,10 @@ test.each([
           expect(assertFakeLiveCommonResult(native).challenge).toBe(mode);
           expect(data.read).toHaveBeenCalled();
         } else {
-          if (verifyReadReplacement) {
+          if (mode === 'native-catalog-rejected') {
+            expect(mockOpenData).toHaveBeenCalled();
+            expect(data.read).not.toHaveBeenCalled();
+          } else if (verifyReadReplacement) {
             await verifyReadReplacement();
           } else if (mode === 'stale') {
             // The outbound check must read the cleared marker after local evidence.

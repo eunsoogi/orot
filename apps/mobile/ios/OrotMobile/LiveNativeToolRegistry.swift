@@ -129,6 +129,20 @@ struct LiveNativeToolManifest {
         canonicalIDs = ids
     }
 
+    /// The app reports IDs explicitly, even when V3 uses identity wire names.
+    func attestsPreparedTurn(_ tools: [[String: Any]]) -> Bool {
+        let expected = declarations.map { declaration in
+            var entry = declaration
+            if let name = declaration["name"] as? String {
+                entry["canonicalId"] = canonicalIDs[name]
+            }
+            return entry
+        }
+        guard let actual = Self.canonical(["tools": tools]),
+              let exact = Self.canonical(["tools": expected]) else { return false }
+        return actual == exact
+    }
+
     func canonicalID(for name: String) -> String? {
         canonicalIDs[name]
     }
