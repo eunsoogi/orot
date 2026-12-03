@@ -16,6 +16,8 @@ import {
   seedPopulatedOverview,
 } from './populatedOverviewSeed';
 
+import { readPopulatedOverviewWorkout } from './populatedOverviewNativeWorkout';
+
 const manager = NativeModules.SettingsManager;
 const settings = manager?.settings ?? manager?.getConstants?.().settings;
 const control = NativeModules.OrotTestControl;
@@ -32,37 +34,6 @@ function localDay(date: Date) {
   ].join('-');
 }
 
-async function nativeWorkout(now: Date) {
-  const id = settings?.OROT_TEST_OVERVIEW_WORKOUT_ID;
-  const startDate = settings?.OROT_TEST_OVERVIEW_WORKOUT_START;
-  const endDate = settings?.OROT_TEST_OVERVIEW_WORKOUT_END;
-  const sourceIdentifier = settings?.OROT_TEST_OVERVIEW_WORKOUT_SOURCE;
-  if (
-    [id, startDate, endDate, sourceIdentifier].every(
-      value => value === undefined,
-    )
-  )
-    return undefined;
-  if (
-    typeof id !== 'string' ||
-    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
-    typeof startDate !== 'string' ||
-    typeof endDate !== 'string' ||
-    typeof sourceIdentifier !== 'string' ||
-    !sourceIdentifier.trim() ||
-    !(
-      Date.parse(startDate) < Date.parse(endDate) &&
-      Date.parse(endDate) <= now.getTime()
-    )
-  )
-    throw new Error('Incomplete native workout fixture.');
-  const result =
-    await NativeModules.HealthKitModule?.queryWorkoutHeartRate?.(id);
-  if (result?.status !== 'available')
-    throw new Error('Native associated workout heart rate is unavailable.');
-  return { id, sourceIdentifier, startDate, endDate };
-}
-
 /** Only the isolated older seed product may open a new keyed fixture database. */
 async function seed() {
   if (
@@ -74,7 +45,7 @@ async function seed() {
     throw new Error('The seed requires a fresh test installation.');
   const now = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const workout = await nativeWorkout(now);
+  const workout = await readPopulatedOverviewWorkout(settings, now);
   const database = await openLocalConversationArchiveDatabase();
   const schema = await database.execute('PRAGMA user_version');
   if (!(await getCipherVersion()) || schema.rows[0]?.user_version !== 20)
