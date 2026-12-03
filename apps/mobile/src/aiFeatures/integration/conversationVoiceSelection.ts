@@ -1,7 +1,7 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import type { RagConversationObserver } from '../../ragConversation/service';
-import type { requireSelectedAi } from './provider';
+import { AiProviderSelectionError, type requireSelectedAi } from './provider';
 import { withProviderStage } from '../../providers/diagnostics';
 
 /** Fence the actual model selected by the sender against pre-capture consent. */
@@ -25,7 +25,7 @@ export async function resolveConversationSelection(
   const ready = await withProviderStage('rag', 'selection', resolve);
   const owner = observer?.expectedConversationModel?.isDurablyCurrent;
   if (owner && !(await owner()))
-    throw new Error('The conversation owner changed before consent.');
+    throw new AiProviderSelectionError('selection-required');
   const selected = conversationReceiptSelection(ready, observer);
   if (
     observer?.protectedLocalInput &&

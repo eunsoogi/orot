@@ -35,7 +35,7 @@ test.each(['volatile epoch', 'durable owner'])(
     const lazy = guarded.stream!({ messages: [] } as never);
     if (lost === 'volatile epoch') allowed = false;
     else owner = false;
-    const blocked = { ok: false, error: { code: 'provider_unavailable' } };
+    const blocked = { ok: false, error: { code: 'invalid_provider' } };
     await expect(
       guarded.generate({ messages: [] } as never),
     ).resolves.toMatchObject(blocked);
