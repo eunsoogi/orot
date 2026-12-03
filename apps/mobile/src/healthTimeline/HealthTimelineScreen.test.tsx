@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { bridge } from '../calendar/calendarTestUtils';
 import {
   act,
@@ -20,12 +20,32 @@ jest.mock('../storage/nativeProtectedData', () => ({
 }));
 
 test('the mounted list opens its exact source and removes detail on protection loss or deletion', async () => {
+  const original = AppState.currentState;
+  AppState.currentState = 'active';
   const { database, close } = openSqliteTestDatabase(':memory:');
   const listeners = new Set<() => void>();
+  const phases = new Set<(phase: AppStateStatus) => void>();
+  const appState = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, listen) => {
+      phases.add(listen);
+      return { remove: () => phases.delete(listen) };
+    });
+  const move = (phase: AppStateStatus) => {
+    AppState.currentState = phase;
+    for (const listen of phases) listen(phase);
+  };
+  let finishProof: ((allowed: boolean) => void) | undefined;
+  let pending = false;
   let allowed = true;
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
     isForeground: () => true,
-    readAvailability: async () => allowed,
+    readAvailability: () =>
+      pending
+        ? new Promise(resolve => {
+            finishProof = resolve;
+          })
+        : Promise.resolve(allowed),
     confirmAvailable: async () => allowed,
     subscribeToLoss(listener) {
       listeners.add(listener);
@@ -49,18 +69,46 @@ test('the mounted list opens its exact source and removes detail on protection l
     severity: 0,
   });
   let fail = false;
-  const read: typeof readProtectedTimeline = operation =>
-    fail
+  let reads = 0;
+  const read: typeof readProtectedTimeline = operation => {
+    reads++;
+    return fail
       ? Promise.reject(new Error('synthetic read failure'))
       : operation(database);
-  const view = await render(
-    <HealthTimelineScreen active calendarBridge={bridge()} read={read} />,
+  };
+  const calendar = bridge();
+  const route = (active: boolean) => (
+    <HealthTimelineScreen
+      active={active}
+      calendarBridge={calendar}
+      read={read}
+    />
   );
+  const view = await render(route(true));
   try {
     await fireEvent.press(await screen.findByTestId('health-timeline-source'));
     expect(
       await screen.findByText(t('legacySymptom.severity', { value: 0 })),
     ).toBeVisible();
+    const row = screen.getByTestId('health-timeline-source');
+    const list = screen.getByTestId('health-timeline-list');
+    const detail = screen.getByTestId('health-timeline-detail-title');
+    const settledReads = reads;
+    await act(() => move('background'));
+    pending = true;
+    await act(() => move('active'));
+    expect(screen.getByTestId('health-timeline-list')).toBe(list);
+    expect(screen.getByTestId('health-timeline-source')).toBe(row);
+    expect(row).toBeDisabled();
+    expect(screen.getByTestId('health-timeline-detail-title')).toBe(detail);
+    expect(reads).toBe(settledReads);
+    pending = false;
+    await act(() => finishProof?.(true));
+    expect(row).toBeEnabled();
+    await view.rerender(route(false));
+    await view.rerender(route(true));
+    expect(screen.getByTestId('health-timeline-list')).toBe(list);
+    expect(reads).toBe(settledReads);
     await act(() => {
       allowed = false;
       for (const listener of listeners) listener();
@@ -97,12 +145,17 @@ test('the mounted list opens its exact source and removes detail on protection l
   } finally {
     await view.unmount();
     close();
+    appState.mockRestore();
+    AppState.currentState = original;
   }
 });
 
 test('Calendar access checking does not show an empty or unavailable state prematurely', async () => {
   const original = AppState.currentState;
   AppState.currentState = 'active';
+  const appState = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: jest.fn() });
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
     isForeground: () => true,
     readAvailability: async () => true,
@@ -139,6 +192,7 @@ test('Calendar access checking does not show an empty or unavailable state prema
     ).toBeVisible();
   } finally {
     await view.unmount();
+    appState.mockRestore();
     AppState.currentState = original;
   }
 });

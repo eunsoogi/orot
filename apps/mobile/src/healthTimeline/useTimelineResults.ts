@@ -8,6 +8,7 @@ import {
   type TimelineRecord,
 } from './healthTimelineRecords';
 import {
+  isCurrentTimelineReadSession,
   TimelineReadRestricted,
   TimelineReadRetired,
   type TimelineReadSession,
@@ -28,6 +29,7 @@ const initialPage: PageState = {
 /** Keeps pending pages and point reads tied to this mounted filter and protection generation. */
 export function useTimelineResults(
   access: TimelineAccess,
+  ready: boolean,
   read: typeof readProtectedTimeline,
   range: TimelineQuery['range'] | null,
   kind: TimelineFilter | null,
@@ -52,28 +54,62 @@ export function useTimelineResults(
     [from, to, kind, calendarAllowed],
   );
 
+  const scope = useMemo(
+    () => ({ session: {} as TimelineReadSession, settled: false }),
+    [access, attempt, query, read],
+  );
   useLayoutEffect(() => {
-    if (access !== 'allowed' || !query) return;
-    const generation = { active: true, session: {} };
+    if (!ready) {
+      if (detail === 'loading') {
+        selection.current++;
+        setDetail(null);
+        onDetailState('closed');
+      }
+      setPage(previous =>
+        previous.status === 'loading' && previous.records.length
+          ? { ...previous, status: 'ready' }
+          : previous,
+      );
+      return;
+    }
+  }, [detail, onDetailState, ready]);
+  useLayoutEffect(() => {
+    if (access !== 'allowed' || !query || !ready) return;
+    if (!isCurrentTimelineReadSession(scope.session)) {
+      scope.session = {};
+      scope.settled = false;
+      setPage(initialPage);
+      setDetail(null);
+      onDetailState('retired');
+    }
+    const generation = { active: true, session: scope.session };
     lifetime.current = generation;
-    read(sql => readTimelinePage(sql, query), generation.session).then(
-      result => {
-        if (generation.active) setPage({ ...result, status: 'ready' });
-      },
-      error => {
-        if (generation.active)
-          setPage({
-            ...initialPage,
-            status:
-              error instanceof TimelineReadRestricted ? 'restricted' : 'failed',
-          });
-      },
-    );
+    if (!scope.settled)
+      read(sql => readTimelinePage(sql, query), generation.session).then(
+        result => {
+          if (generation.active) {
+            scope.settled = true;
+            setPage({ ...result, status: 'ready' });
+          }
+        },
+        error => {
+          if (generation.active) {
+            scope.settled = true;
+            setPage({
+              ...initialPage,
+              status:
+                error instanceof TimelineReadRestricted
+                  ? 'restricted'
+                  : 'failed',
+            });
+          }
+        },
+      );
     return () => {
       generation.active = false;
       reading.current = false;
     };
-  }, [access, attempt, query, read]);
+  }, [access, onDetailState, query, read, ready, scope]);
 
   async function loadMore() {
     const generation = lifetime.current;

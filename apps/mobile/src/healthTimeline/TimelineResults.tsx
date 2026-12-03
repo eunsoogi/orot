@@ -29,10 +29,13 @@ const label = (kind: TimelineFilter | null) =>
   t(`healthTimeline.kind.${kind ?? 'all'}`);
 
 export function TimelineResults({
+  active,
   access,
+  ready,
   calendarStatus,
   detailNotice,
   onDetailState,
+  onProtectionCover,
   dates,
   kind,
   onDatesChange,
@@ -40,10 +43,13 @@ export function TimelineResults({
   range,
   read,
 }: {
+  readonly active: boolean;
   readonly access: ReturnType<typeof useTimelineReadAccess>['access'];
+  readonly ready: boolean;
   readonly calendarStatus: 'checking' | 'allowed' | 'restricted';
   readonly detailNotice: boolean;
   readonly onDetailState: (state: 'opened' | 'closed' | 'retired') => void;
+  readonly onProtectionCover: () => void;
   readonly dates: { start: string; end: string };
   readonly kind: TimelineFilter | null;
   readonly onDatesChange: (dates: { start: string; end: string }) => void;
@@ -56,6 +62,7 @@ export function TimelineResults({
   const { page, detail, loadMore, openRecord, closeDetail, retry } =
     useTimelineResults(
       access,
+      ready,
       read,
       range,
       kind,
@@ -116,6 +123,7 @@ export function TimelineResults({
               formatRecordedAt(timelineRecordTime(item))
             }
             summary={timelinePreview(item)}
+            disabled={!ready}
             testID="health-timeline-source"
             onPress={() => openRecord(item)}
           />
@@ -177,6 +185,7 @@ export function TimelineResults({
               <AppButton
                 title={t('healthRecords.retry')}
                 variant="secondary"
+                disabled={!ready}
                 onPress={retry}
               />
             ) : null}
@@ -188,7 +197,8 @@ export function TimelineResults({
                     : t('healthTimeline.more')
                 }
                 variant="secondary"
-                busy={page.status === 'loading'}
+                disabled={!ready}
+                busy={page.status === 'loading' && ready}
                 onPress={loadMore}
               />
             ) : null}
@@ -205,7 +215,12 @@ export function TimelineResults({
             onDatesChange({ ...dates, [target]: result.date });
         }}
       />
-      <HealthTimelineDetailSheet detail={detail} closeDetail={closeDetail} />
+      <HealthTimelineDetailSheet
+        active={active}
+        detail={detail}
+        closeDetail={closeDetail}
+        onProtectionCover={onProtectionCover}
+      />
     </>
   );
 }

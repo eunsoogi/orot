@@ -6,63 +6,99 @@ import {
   type readProtectedTimeline,
 } from './timelineReadAccess';
 
-export type CalendarGrant = {
+type CalendarGrant = {
   readonly id: number;
   readonly bridge: CalendarBridge;
   readonly current: () => boolean;
+  readonly capture: () => () => boolean;
 };
-
 type CalendarAccess =
   | { readonly status: 'checking' | 'restricted'; readonly grant: null }
   | { readonly status: 'allowed'; readonly grant: CalendarGrant };
 const checking: CalendarAccess = { status: 'checking', grant: null };
 const restricted: CalendarAccess = { status: 'restricted', grant: null };
 
-/** Admission needs a fresh EventKit result for this foreground and route.
- * Schedule's retained snapshot can still describe an earlier permission. */
+/** A settled Calendar view survives an ordinary probe. EventKit admission
+ * for each new read is still confined to one positively checked foreground. */
 export function useTimelineCalendarAccess(
   active: boolean,
   bridge: CalendarBridge,
 ) {
   const [access, setAccess] = useState<CalendarAccess>(checking);
+  const [ready, setReady] = useState(false);
   const grantId = useRef(0);
 
+  const focused = useRef(active);
+  focused.current = active;
+  const reconcile = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!active) return;
     let revision = 0;
+    let admitted = -1;
+    let displayed: CalendarAccess = checking;
+    let generation: string | undefined;
+    let invalidated = false;
+    const current = () =>
+      admitted === revision &&
+      focused.current &&
+      AppState.currentState === 'active';
+    const publish = (next: CalendarAccess) => {
+      displayed = next;
+      setAccess(next);
+    };
     const retire = () => {
       revision++;
-      setAccess(checking);
+      setReady(false);
     };
     const refresh = () => {
       retire();
       const request = revision;
-      if (!bridge.listUpcomingEvents) {
-        setAccess(restricted);
-        return;
-      }
-      if (AppState.currentState !== 'active') return;
-      bridge.listUpcomingEvents().then(
+      if (!focused.current || AppState.currentState !== 'active') return;
+      const lookup = async () => {
+        if (bridge.readEventSourceState) return bridge.readEventSourceState();
+        const result = await bridge.listUpcomingEvents?.();
+        return {
+          access: result?.access ?? 'restricted',
+          generation: result?.sourceState?.generation,
+        };
+      };
+      lookup().then(
         result => {
           if (request !== revision || AppState.currentState !== 'active')
             return;
-          setAccess(
-            result.access === 'fullAccess'
-              ? {
-                  status: 'allowed',
-                  grant: {
-                    id: ++grantId.current,
-                    bridge,
-                    current: () =>
-                      request === revision &&
-                      AppState.currentState === 'active',
-                  },
-                }
-              : restricted,
-          );
+          if (result.access !== 'fullAccess') {
+            publish(restricted);
+          } else if (
+            !displayed.grant ||
+            invalidated ||
+            generation !== result.generation
+          ) {
+            const id = ++grantId.current;
+            const owns = () => displayed.grant?.id === id && current();
+            publish({
+              status: 'allowed',
+              grant: {
+                id,
+                bridge,
+                current: owns,
+                capture() {
+                  const issued = revision;
+                  return () => issued === revision && owns();
+                },
+              },
+            });
+          }
+          generation = result.generation;
+          invalidated = false;
+          admitted = request;
+          setReady(true);
         },
         () => {
-          if (request === revision) setAccess(restricted);
+          if (request !== revision) return;
+          if (!displayed.grant || invalidated) {
+            publish(restricted);
+            setReady(true);
+          }
+          // An inconclusive probe can retain settled rows but cannot open them.
         },
       );
     };
@@ -70,23 +106,26 @@ export function useTimelineCalendarAccess(
       if (state === 'active') refresh();
       else retire();
     });
-    const events = bridge.addEventStoreListener(refresh);
-    refresh();
+    const events = bridge.addEventStoreListener(() => {
+      invalidated = true;
+      publish(checking);
+      refresh();
+    });
+    reconcile.current = refresh;
     return () => {
+      reconcile.current = undefined;
       revision++;
       phase.remove();
       events.remove();
       setAccess(checking);
+      setReady(false);
     };
-  }, [active, bridge]);
+  }, [bridge]);
+  useLayoutEffect(() => reconcile.current?.(), [active, bridge]);
 
-  if (!active) return checking;
-  if (
-    access.grant &&
-    (access.grant.bridge !== bridge || !access.grant.current())
-  )
-    return checking;
-  return access;
+  if (access.grant && access.grant.bridge !== bridge)
+    return { ...checking, ready: false };
+  return { ...access, ready };
 }
 
 /** A queued tap or query may outlive the last committed React render. */
@@ -96,10 +135,11 @@ export function useCalendarCheckedTimelineReader(
 ): typeof readProtectedTimeline {
   return useMemo(() => {
     if (!grant) return read;
-    const assertCurrent = () => {
-      if (!grant.current()) throw new TimelineReadRetired();
-    };
     return async (operation, session) => {
+      const current = grant.capture();
+      const assertCurrent = () => {
+        if (!current()) throw new TimelineReadRetired();
+      };
       assertCurrent();
       const result = await read(
         sql =>
