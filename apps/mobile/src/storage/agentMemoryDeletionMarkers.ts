@@ -8,35 +8,34 @@ export async function writeAgentMemoryDeletionMarkers(
 ) {
   let changed = false;
   for (const sourceId of removedSourceIdsToAdd) {
+    // Read the legacy and typed state together, then write this source's kinds
+    // in one step. Keep sources ordered: the insert below can trigger cascades.
+    const { rows } = await transaction.execute(
+      `SELECT
+        EXISTS (SELECT 1 FROM agent_memory_removed_sources WHERE source_id = ?1) AS existing,
+        EXISTS (SELECT 1 FROM typed_deletion_markers
+          WHERE marker_table = 'agent_memory_removed_sources' AND source_id = ?1) AS typed`,
+      [sourceId],
+    );
+    const existing = rows[0]?.existing === 1;
     // Old markers have unknown kinds and must never be narrowed retroactively.
-    const existing = await transaction.execute(
-      'SELECT source_id FROM agent_memory_removed_sources WHERE source_id = ?',
-      [sourceId],
-    );
-    const typed = await transaction.execute(
-      "SELECT kind FROM typed_deletion_markers WHERE marker_table = 'agent_memory_removed_sources' AND source_id = ? LIMIT 1",
-      [sourceId],
-    );
     const kinds =
-      existing.rows.length && !typed.rows.length
+      existing && rows[0]?.typed !== 1
         ? ['*']
         : (removedKinds.get(sourceId) ?? ['*']);
-    let addedKind = false;
-    for (const kind of kinds) {
-      const inserted = await transaction.execute(
-        "INSERT OR IGNORE INTO typed_deletion_markers VALUES ('agent_memory_removed_sources', ?, ?)",
-        [sourceId, kind],
-      );
-      addedKind = (inserted.rowsAffected ?? 0) > 0 || addedKind;
-    }
-    if (existing.rows.length && !addedKind) continue;
+    const inserted = await transaction.execute(
+      `INSERT OR IGNORE INTO typed_deletion_markers
+       SELECT 'agent_memory_removed_sources', ?, value FROM json_each(?)`,
+      [sourceId, JSON.stringify(kinds)],
+    );
+    if (existing && (inserted.rowsAffected ?? 0) === 0) continue;
     changed = true;
     await transaction.execute(
       "INSERT OR IGNORE INTO typed_deletion_write_context VALUES ('agent_memory_removed_sources', ?)",
       [sourceId],
     );
     // Reinsert an existing fence so consumers observe an additional kind atomically.
-    if (existing.rows.length)
+    if (existing)
       await transaction.execute(
         'DELETE FROM agent_memory_removed_sources WHERE source_id = ?',
         [sourceId],
