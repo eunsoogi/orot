@@ -76,16 +76,22 @@ export function useOverviewDailyReportArtifact(
       async () => (await admitted?.confirm('retained')) === true,
     );
   }, []);
-  const { accessVersion, canAccess, canAct, canPresent } =
-    useRetainedRouteDataAccess(
-      active,
-      ownership,
-      invalidate,
-      abort,
-      () => settled.current && ownerCurrent.current?.() !== false,
-      confirmForeground,
-      actionsCurrent,
-    );
+  const {
+    accessVersion,
+    canAccess,
+    canAct: canUseRoute,
+    canPresent,
+  } = useRetainedRouteDataAccess(
+    active,
+    ownership,
+    invalidate,
+    abort,
+    () => settled.current && ownerCurrent.current?.() === true,
+    confirmForeground,
+    actionsCurrent,
+  );
+  const canAct = () =>
+    allowed.current && canUseRoute() && ownerCurrent.current?.() !== false;
   useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
@@ -128,7 +134,7 @@ export function useOverviewDailyReportArtifact(
       signal,
       revoked,
       undefined,
-      () => settled.current && ownerCurrent.current?.() !== false,
+      () => settled.current && ownerCurrent.current?.() === true,
     );
     witness.current = native;
     const load = async () => {
@@ -142,18 +148,14 @@ export function useOverviewDailyReportArtifact(
           signal,
           current,
         });
-        if (next && (await native.confirm()) && current()) {
-          ownerCurrent.current =
-            next.status === 'saved' ? next.value.presentationOwner : undefined;
-          settled.current =
-            (next.status === 'empty' && failedDate.current !== identity.key) ||
-            ownerCurrent.current?.() === true;
-          setRead(
-            next.status === 'empty' && failedDate.current === identity.key
-              ? { status: 'error' }
-              : next,
-          );
-        }
+        if (!next || !(await native.confirm()) || !current()) return;
+        const owner = next.presentationOwner;
+        const failed =
+          (next.status === 'empty' && failedDate.current === identity.key) ||
+          owner?.() === false;
+        ownerCurrent.current = owner;
+        settled.current = !failed && owner?.() === true;
+        setRead(failed ? { status: 'error' } : next);
       } catch {
         if (current()) setRead({ status: 'error' });
       }
@@ -219,13 +221,15 @@ export function useOverviewDailyReportArtifact(
   const allowedBody =
     allowed.current &&
     read.status === 'saved' &&
-    read.value.context.identity.key === todayKey &&
-    read.value.presentationOwner?.() !== false;
+    read.value.context.identity.key === todayKey;
   return (
     <OverviewRetainedDailyWidget
-      covered={!viewing && read.status !== 'saved'}
       read={
-        read.status === 'saved' && !allowedBody ? { status: 'error' } : read
+        read.presentationOwner?.() === false
+          ? { status: 'loading' }
+          : read.status === 'saved' && !allowedBody
+            ? { status: 'error' }
+            : read
       }
       busy={busy}
       disabled={!canCreate}
@@ -234,13 +238,7 @@ export function useOverviewDailyReportArtifact(
       onOpenSource={
         onOpenSource &&
         (source => {
-          if (
-            canAct() &&
-            displaying.current?.signal.aborted === false &&
-            allowed.current &&
-            ownerCurrent.current?.() !== false
-          )
-            onOpenSource(source);
+          if (canAct()) onOpenSource(source);
         })
       }
       canAct={canAct}

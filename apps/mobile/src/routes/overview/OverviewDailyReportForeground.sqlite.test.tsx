@@ -91,7 +91,7 @@ test('Daily return does not reread the settled strict report but true lock withd
       app.move('background');
     });
     await act(async () => app.move('active'));
-    expect(screen.queryByText(empty, hidden)).toBeNull();
+    expect(screen.getByText(empty)).toBeVisible();
     expect(screen.queryByText(loading, hidden)).toBeNull();
     expect(lookup).toHaveBeenCalledTimes(emptyReads);
     await act(async () => {
@@ -105,9 +105,6 @@ test('Daily return does not reread the settled strict report but true lock withd
     expect(await screen.findByTestId(body)).toBeVisible();
     const displayed = screen.getByTestId(body);
     const shell = screen.getByTestId('overview-artifact-daily-report');
-    await fireEvent(shell, 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 240 } },
-    });
     await fireEvent.press(
       screen.getByTestId('overview-daily-report-source-sources'),
     );
@@ -148,6 +145,7 @@ test('Daily return does not reread the settled strict report but true lock withd
         expect(shell).toBeVisible();
         expect(screen.getByTestId(create, hidden)).toBeDisabled();
         expect(source).toBeDisabled();
+        if (statistic) expect(statistic).toBeEnabled();
         await fireEvent.press(source);
         expect(openSource).not.toHaveBeenCalled();
         expect(screen.getByTestId(body, hidden)).toBe(displayed);

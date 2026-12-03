@@ -44,7 +44,7 @@ export function DailyReportSourceLinks({
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
-  // Keep expanded citations visible, with the same availability as their parent.
+  // Resolving a source requires permission; expanding already loaded groups does not.
   const disabled = controlsDisabled || !resolve || allowAction?.() === false;
   useLayoutEffect(() => {
     setSources(undefined);
@@ -144,7 +144,8 @@ export function DailyReportSourceLinks({
             otherExpanded,
             setOtherExpanded,
             busy,
-            controlsDisabled: disabled,
+            controlsDisabled,
+            sourceActionsDisabled: disabled,
             transcript,
             testIDPrefix,
           }}

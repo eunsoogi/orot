@@ -42,7 +42,10 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
         signal,
         mode,
       );
-      return mode === 'overview-presentation' && result.status === 'saved'
+      return mode === 'overview-presentation' &&
+        (result.status === 'saved' ||
+          result.status === 'missing' ||
+          result.status === 'deleted')
         ? { ...result, presentationOwner: () => selectedDatabase === owner }
         : result;
     },
