@@ -176,9 +176,14 @@ export async function readOverviewHealthSummary(
   if (!current()) return;
   const storage = await open();
   if (!current()) return;
-  const selected = candidate?.id ?? (await storage.newestSummaryId?.(lease));
+  // A restored transcript page is a bounded snapshot. It can still carry a
+  // valid older card after a newer exact result has been committed.
+  const locate = storage.newestSummaryId;
+  const discover = locate && (!candidate || candidate.revision !== undefined);
+  const selected = discover ? await locate(lease) : candidate?.id;
   if (!current()) return;
-  if (!selected) return null;
+  if (!selected) return candidate ? undefined : null;
+  const expected = candidate?.id === selected ? candidate : undefined;
   const [row] = await storage.readSessionPresentationMany(
     lease.id,
     lease.version,
@@ -195,20 +200,15 @@ export async function readOverviewHealthSummary(
   const { healthSummary } = row;
   const saved = healthSummary.analysis.savedSummary;
   if (
-    (candidate &&
-      stableJson(healthSummary.reference) !==
-        stableJson(candidate.reference)) ||
+    (expected &&
+      stableJson(healthSummary.reference) !== stableJson(expected.reference)) ||
     !healthSummary.archivedSummaryRevision ||
-    (candidate?.revision &&
-      candidate.revision !== healthSummary.archivedSummaryRevision) ||
+    (expected?.revision &&
+      expected.revision !== healthSummary.archivedSummaryRevision) ||
     saved?.status !== 'saved'
   )
     return;
-  if (
-    !candidate &&
-    ((await storage.newestSummaryId?.(lease)) !== selected || !current())
-  )
-    return;
+  if (discover && ((await locate(lease)) !== selected || !current())) return;
   // The archive already admitted the exact committed body. Source freshness
   // affects later evidence use, not whether the stored report is readable.
   const target: ArchivedCitationTarget = {

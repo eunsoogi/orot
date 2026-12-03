@@ -100,7 +100,9 @@ export async function selectConversationPossibilityOriginal(
       source => source.reference.sourceKind === 'personal_record',
     );
   if (!result && !legacyOverview) return null;
-  if (presentation === 'saved')
+  // Both saved surfaces may display the committed result after a witnessed
+  // in-place correction. Tool and bookmark reads still need the original revision.
+  if (presentation !== 'strict')
     await assertSavedReportDisplayCurrent(tx, database, original, validate);
   else
     await assertConversationArtifactCurrent(
