@@ -30,7 +30,7 @@ export async function readProtectedTimeline<T>(
     if (!witness.isForeground() || !(await witness.confirmAvailable()))
       throw new TimelineReadRestricted();
     const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
-      await import('../storage/secureDatabase');
+      require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
     const owner = await openLocalAgentMemoryDatabase();
     if (lost || !witness.isForeground()) throw new TimelineReadRestricted();
     const lease = acquireIndependentReadEpoch(owner);
