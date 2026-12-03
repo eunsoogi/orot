@@ -38,10 +38,13 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
+const legacyObservation = 'Synthetic older-format observation.';
 const empty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
 const modes = [
   'strict',
   'overview receipt',
+  'latest legacy',
+  'latest receipt',
   'catalog only',
   'catalog removed',
   'true empty',
@@ -94,6 +97,40 @@ test.each(modes)(
         else await screen.findByText(answer.observations);
         await unmount();
         unmount = undefined;
+      }
+      if (mode === 'latest legacy' || mode === 'latest receipt') {
+        const {
+          items: [typed],
+        } = await first.storage.list('selected');
+        const original = typed && (await first.storage.read(typed.id));
+        if (!original?.possibilityOriginal)
+          throw new Error('Expected a committed typed fixture.');
+        const identity = {
+          id: 'synthetic-legacy-possibility',
+          sessionId: chosen,
+          sessionVersion: 0,
+          question: original.question,
+          createdAt: new Date(
+            Date.parse(original.createdAt) +
+              (mode === 'latest legacy' ? 1000 : -1000),
+          ).toISOString(),
+        };
+        await first.storage.startRequest(identity);
+        await first.storage.append({
+          ...original,
+          ...identity,
+          possibilityOriginal: undefined,
+          initialResponse: undefined,
+          answer: original.answer.replace(
+            answer.observations,
+            legacyObservation,
+          ),
+        });
+        expect(await first.storage.read(identity.id)).toMatchObject({
+          createdAt: identity.createdAt,
+          answer: expect.stringContaining(legacyObservation),
+        });
+        expect((await first.storage.list(chosen)).items).toHaveLength(2);
       }
       if (chosen === 'unrelated')
         await first.storage.createSession(
@@ -193,15 +230,22 @@ test.each(modes)(
       if (
         mode === 'strict' ||
         mode === 'overview receipt' ||
-        mode === 'catalog only'
+        mode === 'catalog only' ||
+        mode === 'latest legacy' ||
+        mode === 'latest receipt'
       ) {
-        expect(await screen.findByText(answer.observations)).toBeVisible();
+        const expected =
+          mode === 'latest legacy' ? legacyObservation : answer.observations;
+        const unexpected =
+          mode === 'latest legacy' ? answer.observations : legacyObservation;
+        expect(await screen.findByText(expected)).toBeVisible();
+        expect(screen.queryByText(unexpected)).toBeNull();
         expect(screen.queryByText(empty)).toBeNull();
         await act(() => {
           currentDatabase = {} as typeof cold.database;
           protection.protect(false);
         });
-        expect(screen.queryByText(answer.observations)).toBeNull();
+        expect(screen.queryByText(expected)).toBeNull();
       } else {
         if (mode === 'revoked source' || mode === 'revoked legacy source') {
           // A privacy/tombstone outcome may settle to absence or error, never to a report.

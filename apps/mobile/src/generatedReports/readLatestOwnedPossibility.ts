@@ -23,19 +23,30 @@ type Lease = Readonly<{ id: string; version: number }>;
 
 /** Only consider persisted typed completions from the exact attached session.
  * Archive prose, catalog labels, and reports from previous sessions are not authority. */
-const latestOwned = `SELECT a.id, a.created_at FROM conversation_artifacts a
+const typedCandidates = `SELECT a.id, a.created_at FROM conversation_artifacts a
   JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=? AND s.hidden=0
   JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
   WHERE a.session_id=? AND
     CASE WHEN json_valid(a.result_json)
       THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
         OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL)
-      ELSE 0 END
-  ORDER BY a.created_at DESC, a.id DESC LIMIT 1`;
+      ELSE 0 END`;
 
-/** The older catalog format can identify an exact committed turn on the same
- * lease. The original reader still validates the envelope and its sources. */
-async function selectLegacyOverviewPossibility(tx: SqlExecutor, lease: Lease) {
+/** Order both formats in SQLite so IDs use the same collation on a timestamp
+ * tie. Only the selected identity passes to the existing protected proof. */
+async function selectPossibilityCandidate(
+  tx: SqlExecutor,
+  lease: Lease,
+  presentation: 'strict' | 'overview',
+) {
+  const typedArgs = [lease.version, lease.id, presentation];
+  if (presentation === 'strict')
+    return (
+      await tx.execute(
+        `${typedCandidates} ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
+        typedArgs,
+      )
+    ).rows[0];
   const excludedTable = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
     [conversationCatalogExclusions],
@@ -44,7 +55,10 @@ async function selectLegacyOverviewPossibility(tx: SqlExecutor, lease: Lease) {
     ? `AND NOT EXISTS (SELECT 1 FROM ${conversationCatalogExclusions} e WHERE e.artifact_id=a.id)`
     : '';
   const { rows } = await tx.execute(
-    `SELECT a.id, a.created_at FROM conversation_artifacts a
+    `SELECT id, created_at FROM (
+     ${typedCandidates}
+     UNION ALL
+     SELECT a.id, a.created_at FROM conversation_artifacts a
      JOIN conversation_completions c ON c.message_id=a.id AND c.request_id=a.id AND c.session_id=a.session_id
      JOIN conversation_requests r ON r.id=c.request_id AND r.session_id=a.session_id AND r.created_at=a.created_at
      JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=r.session_version
@@ -54,9 +68,14 @@ async function selectLegacyOverviewPossibility(tx: SqlExecutor, lease: Lease) {
        AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id=a.id)
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id=a.id)
-       AND (${conversationCatalogArtifactPredicate}) ${visible}
-     ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
-    [lease.id, lease.version],
+       AND CASE WHEN json_valid(a.result_json) THEN
+         (${conversationCatalogArtifactPredicate})
+         AND json_type(a.result_json, '$.possibilityOriginal') IS NULL
+         AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NULL
+       ELSE 0 END ${visible}
+     )
+     ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [...typedArgs, lease.id, lease.version],
   );
   return rows[0];
 }
@@ -82,18 +101,9 @@ export async function readLatestOwnedPossibility(
     } = { value: null, located: false };
     await database.transaction(async tx => {
       if (!proof.current()) return;
-      let row = live
+      const row = live
         ? { id: live.artifactId, created_at: live.createdAt }
-        : (
-            await tx.execute(latestOwned, [
-              lease.version,
-              lease.id,
-              presentation,
-            ])
-          ).rows[0];
-      if (!proof.current()) return;
-      if (!row && presentation === 'overview')
-        row = await selectLegacyOverviewPossibility(tx, lease);
+        : await selectPossibilityCandidate(tx, lease, presentation);
       if (!proof.current()) return;
       if (!row) {
         // Absence is meaningful only while the exact session lease is readable.
