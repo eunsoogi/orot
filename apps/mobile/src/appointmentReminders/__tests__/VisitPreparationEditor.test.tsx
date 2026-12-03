@@ -159,11 +159,16 @@ test('withholds the preparation and saved question text without a positive prote
     .mocked(bindLocalProtectedDataGeneration)
     .mockReturnValue(async () => false);
   jest.mocked(readVisitPreparation).mockClear();
+  const restorationNotice = '보호된 복원 안내';
   await render(
-    <VisitPreparationEditor appointment={appointment} saved={saved} />,
+    <VisitPreparationEditor
+      appointment={appointment}
+      saved={{ ...saved, restorationNotice }}
+    />,
   );
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.queryByText('Question a')).toBeNull();
+  expect(screen.queryByText(restorationNotice)).toBeNull();
   expect(readVisitPreparation).not.toHaveBeenCalled();
 });
 

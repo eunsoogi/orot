@@ -6,7 +6,6 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { useVisitPreparationEditor } from './useVisitPreparationEditor';
-
 export function VisitPreparationEditor({
   appointment,
   saved,
@@ -152,6 +151,9 @@ export function VisitPreparationEditor({
           </View>
         ) : null,
       )}
+      {!editing && saved.restorationNotice ? (
+        <AppText>{saved.restorationNotice}</AppText>
+      ) : null}
       <AppText accessibilityRole="header">
         {t('visitPreparation.references')}
       </AppText>
