@@ -93,20 +93,32 @@ test('History submits the exact hidden entry only from the destructive alert act
       screen.getByTestId('conversation-history-confirm-delete'),
     );
     expect(confirm).not.toHaveBeenCalled();
-    const [, secondLabel, actions] = alert.mock.calls[0]!;
-    expect(secondLabel).toContain('대화 ' + second + '번');
-    expect(secondLabel).not.toContain('비공개');
-    expect(actions?.find(action => action.style === 'cancel')).toBeDefined();
+    const [title, secondMessage, actions] = alert.mock.calls[0]!;
+    expect(title).toBe('영구 삭제');
+    expect(secondMessage?.split('\n\n')).toEqual([
+      expect.stringContaining('대화 ' + second + '번'),
+      '이 대화와 앱에서 이 대화에만 보관된 첨부 파일을 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
+    ]);
+    expect(secondMessage).not.toContain('비공개');
+    expect(actions?.find(action => action.style === 'cancel')).toEqual({
+      text: '취소',
+      style: 'cancel',
+    });
+    expect(confirm).not.toHaveBeenCalled();
     actions?.find(action => action.style === 'destructive')?.onPress?.();
     expect(confirm).toHaveBeenCalledWith(pending);
     await act(() => store.undoRemove());
     await fireEvent.press(
       screen.getByTestId('conversation-history-confirm-delete'),
     );
-    const firstLabel = alert.mock.calls[1]?.[1];
-    expect(firstLabel).toContain('대화 ' + first + '번');
-    expect(firstLabel).not.toContain('비공개');
-    expect(firstLabel).not.toBe(secondLabel);
+    const firstMessage = alert.mock.calls[1]?.[1];
+    expect(firstMessage).toContain('대화 ' + first + '번');
+    expect(firstMessage).not.toContain('비공개');
+    expect(firstMessage).not.toBe(secondMessage);
+    alert.mock.calls[1]?.[2]
+      ?.find(action => action.style === 'destructive')
+      ?.onPress?.();
+    expect(confirm.mock.calls[1]?.[0].session.id).toBe(first);
   } finally {
     alert.mockRestore();
     store.dispose();
@@ -149,5 +161,34 @@ test('History offers only Undo when the hidden lease never had a stored row', as
   } finally {
     store.dispose();
     fixture.close();
+  }
+});
+
+test('History describes only conversation deletion when there is no archive lease', async () => {
+  const retention = createConversationSessionRetention({
+    openStorage: async () => {
+      throw new Error('Archive unavailable');
+    },
+    createId: () => 'unused',
+    now: () => '2026-12-03T00:00:00.000Z',
+  });
+  const store = createConversationSessions({ retention });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await store.remove(store.getSnapshot().activeId);
+    expect(store.getSnapshot().deleted?.handle).toBeNull();
+    await render(
+      <ConversationHistoryContent store={store} onBack={jest.fn()} />,
+    );
+    await fireEvent.press(
+      screen.getByTestId('conversation-history-confirm-delete'),
+    );
+    expect(alert.mock.calls[0]?.[1]?.split('\n\n')).toEqual([
+      expect.stringContaining('대화 1번'),
+      '이 대화를 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
+    ]);
+  } finally {
+    alert.mockRestore();
+    store.dispose();
   }
 });

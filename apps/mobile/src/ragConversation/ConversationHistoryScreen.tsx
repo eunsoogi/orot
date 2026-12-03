@@ -128,7 +128,14 @@ export function ConversationHistoryContent({
               confirm: () => {
                 if (canAct?.() === false) return;
                 const label = t('ragConversation.history.confirmDelete');
-                Alert.alert(label, deletedLabel, [
+                const message = deleted.handle
+                  ? t('ragConversation.history.confirmDeleteMessage', {
+                      target: deletedLabel,
+                    })
+                  : t('ragConversation.history.confirmDeleteLocalMessage', {
+                      target: deletedLabel,
+                    });
+                Alert.alert(label, message, [
                   { text: navigationText.cancel.label, style: 'cancel' },
                   {
                     text: label,
