@@ -50,20 +50,19 @@ export async function assertConversationSourcesNotRemoved(
   // Keep per-source typed identity semantics; an unknown alias remains a global fence.
   // One bound JSON value avoids parameter ceilings and per-member bridge calls.
   if (!identities.length) return;
-  for (const table of [
-    'source_deletion_tombstones',
-    'agent_memory_removed_sources',
-  ]) {
-    const removed = await tx.execute(
-      `SELECT m.source_id FROM json_each(?) i JOIN ${table} m
-       ON m.source_id = json_extract(i.value, '$[0]')
-       WHERE json_extract(i.value, '$[1]') IS NULL OR
-       ${markerMatchesKind(table, 'm.source_id', "json_extract(i.value, '$[1]')")} LIMIT 1`,
-      [JSON.stringify(identities)],
-    );
-    if (removed.rows.length)
-      throw new RetainedSourceInvalidError(
-        'A source was removed before saving.',
-      );
-  }
+  // Use one read on the owning transaction, including when a tool's terminal
+  // event shares the SQLite queue with Records. Both lookups keep the typed fence.
+  const id = "json_extract(i.value, '$[0]')";
+  const kind = "json_extract(i.value, '$[1]')";
+  const matches = (table: string) =>
+    `EXISTS (SELECT 1 FROM ${table} m WHERE m.source_id = ${id}
+     AND (${kind} IS NULL OR ${markerMatchesKind(table, 'm.source_id', kind)}))`;
+  const removed = await tx.execute(
+    `SELECT 1 FROM json_each(?) i
+     WHERE ${matches('source_deletion_tombstones')} OR ${matches('agent_memory_removed_sources')}
+     LIMIT 1`,
+    [JSON.stringify(identities)],
+  );
+  if (removed.rows.length)
+    throw new RetainedSourceInvalidError('A source was removed before saving.');
 }

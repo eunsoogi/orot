@@ -71,7 +71,7 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
       expect(Boolean(committed?.possibilityOverviewOriginal)).toBe(
         mode === 'inherited public evidence',
       );
-      if (mode === 'inherited public evidence') {
+      if (mode !== 'typed') {
         expect(
           await storage.readPossibilityOriginal({
             artifactId: committed!.id,
@@ -100,14 +100,6 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
           .sessions.find(s => s.id === cold.getSnapshot().activeId)?.messages,
       ).toEqual([]);
       ({ unmount } = await render(<Screen store={cold} send={send} />));
-      if (mode === 'identical legacy') {
-        await screen.findByText(
-          '저장한 질병 가능성 보고서를 불러오지 못했어요.',
-        );
-        expect(screen.queryByText(answer.observations)).toBeNull();
-        expect(onOpenCitation).not.toHaveBeenCalled();
-        return;
-      }
       expect(await screen.findByText(answer.observations)).toBeTruthy();
       expect(screen.getByText(/현재 진단이나 새 분석이 아니며/)).toBeTruthy();
       await fireEvent.press(

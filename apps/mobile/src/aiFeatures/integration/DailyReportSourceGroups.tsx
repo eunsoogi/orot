@@ -14,7 +14,7 @@ export function DailyReportSourceGroups({
   onSelect,
   busy,
   controlsDisabled = false,
-  expandWhenBlocked = false,
+  sourceActionsDisabled = false,
   transcript,
   testIDPrefix,
 }: {
@@ -26,11 +26,10 @@ export function DailyReportSourceGroups({
   readonly onSelect: (index: number) => void;
   readonly busy: boolean;
   readonly controlsDisabled?: boolean;
-  readonly expandWhenBlocked?: boolean;
+  readonly sourceActionsDisabled?: boolean;
   readonly transcript: boolean;
   readonly testIDPrefix?: string;
 }) {
-  const expandDisabled = controlsDisabled && !expandWhenBlocked;
   const sourceLinks = (indices: readonly number[], group: string) =>
     indices.map((index, position) => (
       <DailyReportCitationControl
@@ -42,9 +41,9 @@ export function DailyReportSourceGroups({
         }
         title={t('dailyReport.sourceLink', { number: position + 1 })}
         transcript={transcript}
-        disabled={busy || controlsDisabled}
+        disabled={busy || controlsDisabled || sourceActionsDisabled}
         onPress={() => {
-          if (!controlsDisabled) onSelect(index);
+          if (!controlsDisabled && !sourceActionsDisabled) onSelect(index);
         }}
       />
     ));
@@ -62,9 +61,9 @@ export function DailyReportSourceGroups({
             })}
             transcript={transcript}
             expanded={expanded === index}
-            disabled={expandDisabled}
+            disabled={controlsDisabled}
             onPress={() => {
-              if (!expandDisabled)
+              if (!controlsDisabled)
                 setExpanded(value => (value === index ? undefined : index));
             }}
           />
@@ -83,9 +82,9 @@ export function DailyReportSourceGroups({
             })}
             transcript={transcript}
             expanded={otherExpanded}
-            disabled={expandDisabled}
+            disabled={controlsDisabled}
             onPress={() => {
-              if (!expandDisabled) setOtherExpanded(value => !value);
+              if (!controlsDisabled) setOtherExpanded(value => !value);
             }}
           />
           {otherExpanded ? sourceLinks(sources.otherSources, 'other') : null}

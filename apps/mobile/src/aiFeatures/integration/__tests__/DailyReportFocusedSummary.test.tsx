@@ -153,7 +153,6 @@ test('explicit attention outranks routine, changes and follow-ups stay bounded',
         role: 'follow_up' as const,
       })),
     ],
-    generated: [],
   });
   expect(summary.map(item => item.focus)).toEqual([
     'takeaway',

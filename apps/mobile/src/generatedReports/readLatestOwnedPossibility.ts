@@ -4,6 +4,7 @@ import {
   conversationCatalogExclusions,
 } from './conversationCatalogExclusions';
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
+import { parsePossibilityConversationReport } from '../ragConversation/conversationReportTemplate';
 import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
 import {
   projectConversationPossibility,
@@ -22,20 +23,30 @@ type Lease = Readonly<{ id: string; version: number }>;
 
 /** Only consider persisted typed completions from the exact attached session.
  * Archive prose, catalog labels, and reports from previous sessions are not authority. */
-const latestOwned = `SELECT a.id, a.created_at FROM conversation_artifacts a
+const typedCandidates = `SELECT a.id, a.created_at FROM conversation_artifacts a
   JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=? AND s.hidden=0
   JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
   WHERE a.session_id=? AND
     CASE WHEN json_valid(a.result_json)
       THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
         OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL)
-      ELSE 0 END
-  ORDER BY a.created_at DESC, a.id DESC LIMIT 1`;
+      ELSE 0 END`;
 
-/** An older stored answer can be catalog-visible without a typed display
- * receipt. Only the currently proven owner can distinguish it from absence;
- * this identity-only read never parses the answer or grants render authority. */
-async function hasUnconfirmedOwnedPossibility(tx: SqlExecutor, lease: Lease) {
+/** Order both formats in SQLite so IDs use the same collation on a timestamp
+ * tie. Only the selected identity passes to the existing protected proof. */
+async function selectPossibilityCandidate(
+  tx: SqlExecutor,
+  lease: Lease,
+  presentation: 'strict' | 'overview',
+) {
+  const typedArgs = [lease.version, lease.id, presentation];
+  if (presentation === 'strict')
+    return (
+      await tx.execute(
+        `${typedCandidates} ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
+        typedArgs,
+      )
+    ).rows[0];
   const excludedTable = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
     [conversationCatalogExclusions],
@@ -44,7 +55,10 @@ async function hasUnconfirmedOwnedPossibility(tx: SqlExecutor, lease: Lease) {
     ? `AND NOT EXISTS (SELECT 1 FROM ${conversationCatalogExclusions} e WHERE e.artifact_id=a.id)`
     : '';
   const { rows } = await tx.execute(
-    `SELECT 1 FROM conversation_artifacts a
+    `SELECT id, created_at FROM (
+     ${typedCandidates}
+     UNION ALL
+     SELECT a.id, a.created_at FROM conversation_artifacts a
      JOIN conversation_completions c ON c.message_id=a.id AND c.request_id=a.id AND c.session_id=a.session_id
      JOIN conversation_requests r ON r.id=c.request_id AND r.session_id=a.session_id AND r.created_at=a.created_at
      JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=r.session_version
@@ -54,11 +68,16 @@ async function hasUnconfirmedOwnedPossibility(tx: SqlExecutor, lease: Lease) {
        AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id=a.id)
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id=a.id)
-       AND (${conversationCatalogArtifactPredicate}) ${visible}
-     LIMIT 1`,
-    [lease.id, lease.version],
+       AND CASE WHEN json_valid(a.result_json) THEN
+         (${conversationCatalogArtifactPredicate})
+         AND json_type(a.result_json, '$.possibilityOriginal') IS NULL
+         AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NULL
+       ELSE 0 END ${visible}
+     )
+     ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [...typedArgs, lease.id, lease.version],
   );
-  return rows.length === 1;
+  return rows[0];
 }
 
 export async function readLatestOwnedPossibility(
@@ -84,19 +103,18 @@ export async function readLatestOwnedPossibility(
       if (!proof.current()) return;
       const row = live
         ? { id: live.artifactId, created_at: live.createdAt }
-        : (
-            await tx.execute(latestOwned, [
-              lease.version,
-              lease.id,
-              presentation,
-            ])
-          ).rows[0];
+        : await selectPossibilityCandidate(tx, lease, presentation);
       if (!proof.current()) return;
       if (!row) {
-        if (presentation === 'overview')
-          result.located =
-            (await hasUnconfirmedOwnedPossibility(tx, lease)) &&
-            proof.current();
+        // Absence is meaningful only while the exact session lease is readable.
+        const owner = await tx.execute(
+          `SELECT s.id FROM conversation_artifact_sessions s
+           JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
+           WHERE s.id=? AND s.version=? AND s.hidden=0
+           AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)`,
+          [lease.id, lease.version],
+        );
+        if (!owner.rows.length) throw new Error('Report owner is unavailable.');
         return;
       }
       result.located = true;
@@ -124,6 +142,11 @@ export async function readLatestOwnedPossibility(
     if (!first.located && !last.located) return null;
     if (!last.value || !first.value || first.value.raw !== last.value.raw)
       throw new Error('The exact stored report could not be confirmed.');
+    const report = last.value.result
+      ? projectTypedPossibilityReport(last.value.result)
+      : parsePossibilityConversationReport(last.value.original.answer);
+    if (!report)
+      throw new Error('The stored answer has no supported report structure.');
     // Local callers may compare exact retained provenance between proofs.
     // The display projection never includes stored source payloads.
     observeExactOriginal?.(last.value.raw, {
@@ -139,7 +162,7 @@ export async function readLatestOwnedPossibility(
     return projectConversationPossibility(
       last.value.original,
       lease.version,
-      projectTypedPossibilityReport(last.value.result),
+      report,
       proof.renderCurrent,
     );
   } finally {

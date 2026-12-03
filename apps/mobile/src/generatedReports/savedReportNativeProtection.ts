@@ -69,9 +69,9 @@ export function watchSavedReportNativeProtection(
   return {
     current,
     dispose,
-    async confirm() {
+    async confirm(mode?: 'retained') {
       if (!current()) {
-        if (!parked()) revoke();
+        if (mode !== 'retained' && !parked()) revoke();
         return false;
       }
       let positive: boolean | null = null;
@@ -83,8 +83,10 @@ export function watchSavedReportNativeProtection(
         // A rejected native probe carries no positive witness.
       }
       if (positive === true && current()) return true;
-      if (positive === false && current()) onOpeningDenied?.();
-      if (!parked()) revoke();
+      if (positive === false && current()) {
+        onOpeningDenied?.();
+        revoke();
+      } else if (mode !== 'retained' && !parked()) revoke();
       return false;
     },
   };

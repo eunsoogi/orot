@@ -56,7 +56,8 @@ export function AppOverviewRoute({
       }
       onPrepareVisit={openOverviewPreparation}
       onOpenSchedule={() => actions.push('schedule')}
-      onAddFirstRecord={() => pushFromOverview('recording')}
+      onImportFirstRecord={() => pushFromOverview('medical-document-import')}
+      onRecordFirstVisit={() => pushFromOverview('recording')}
       onEditMetricSelection={() =>
         pushFromOverview('overview-metric-selection')
       }

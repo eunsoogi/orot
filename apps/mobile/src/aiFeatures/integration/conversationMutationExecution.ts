@@ -1,3 +1,4 @@
+import { currentStatementReminder } from '../../manualHistory/conversationHistoryIntent';
 import { conversationPriorAuthoredMemoryAction } from './conversationPriorAuthoredMemoryAction';
 import { settleConversationMemoryReceipt } from './conversationMemoryReceipts';
 import { conversationAuthoredMemoryAction } from './conversationAuthoredMemoryAction';
@@ -14,7 +15,6 @@ import type { executionOptions } from './featureServiceExecution';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { RagConversationObserver } from '../../ragConversation/service';
-
 /** Preserve the existing photo transfer contract while adding local-only actions. */
 export function conversationMutationExecution(input: {
   baseExecution: ReturnType<typeof executionOptions>;
@@ -45,12 +45,16 @@ export function conversationMutationExecution(input: {
   const localModel =
     selected.provider.id === APPLE_PROVIDER_ID && !selected.remoteProcessing;
   const runId = baseExecution.execution.operationRunId;
+  // The new cue binds only its exact current sentence, even if context retains old tools.
+  const isolated =
+    observer?.inputOrigin === 'composer' &&
+    Boolean(currentStatementReminder(question));
   const reportBookmark =
-    localModel && conversationHealthSummaryBookmarkAction(observer, runId);
+    !isolated &&
+    localModel &&
+    conversationHealthSummaryBookmarkAction(observer, runId);
   const entry =
     typeof input.remoteMemory === 'object' ? input.remoteMemory : undefined;
-  // A consumed shortcut can leave plain Conversation entry metadata behind.
-  // It grants neither a report target nor permission to change the recipient.
   const unboundEntry =
     entry &&
     !entry.appointmentId &&
@@ -59,8 +63,6 @@ export function conversationMutationExecution(input: {
     !entry.typedPossibilityReport;
   const untargetedComposerEntry =
     unboundEntry && entry.intent === 'conversation';
-  // A Possibilities shortcut retains its discussion context, not authority
-  // over a fresh composer turn's exact prior authored statement.
   const authoredPossibilityFollowup =
     unboundEntry &&
     entry.intent === 'possibilities' &&
@@ -69,13 +71,13 @@ export function conversationMutationExecution(input: {
   const plainAuthoredEntry = untargetedComposerEntry && !entry.reportRequest;
   const ordinaryModelOwner = observer?.templateProposalOwner;
   const ordinaryMemorySidecar =
+    !isolated &&
     !photo &&
     !observer?.selectedRecordingTranscript &&
     !observer?.protectedLocalInput &&
     !observer?.expectedVoiceSelection &&
     runId &&
     observer?.inputOrigin === 'composer' &&
-    // A retained unbound Possibilities entry keeps the same authored opt-in.
     (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
     selected.provider.capabilities.toolCalling &&
     ordinaryModelOwner?.providerId === selected.provider.id &&
@@ -84,22 +86,22 @@ export function conversationMutationExecution(input: {
       ? observer.bindOrdinaryMemorySidecar?.(runId, ordinaryModelOwner)
       : undefined;
   const allowRemoteAnswer =
-    input.remoteAnswerMemory ||
-    input.remoteMemory === true ||
-    plainAuthoredEntry;
+    !isolated &&
+    (input.remoteAnswerMemory ||
+      input.remoteMemory === true ||
+      plainAuthoredEntry);
   const remoteOwner = allowRemoteAnswer
     ? conversationAnswerMemoryProviderOwner(selected, observer)
     : undefined;
-  // A fresh authored sentence can use its existing local save tool even when
-  // retained Possibilities context cannot grant a previous-answer action.
   const authoredOwner =
     remoteOwner ??
-    (authoredPossibilityFollowup
+    (!isolated && authoredPossibilityFollowup
       ? conversationAnswerMemoryProviderOwner(selected, observer)
       : undefined);
   const terminal =
     authoredOwner && runId ? { owner: authoredOwner, runId } : undefined;
   const standingLane =
+    !isolated &&
     observer?.authorizeStandingAuthoredMemory &&
     observer.inputOrigin === 'composer' &&
     !observer.protectedLocalInput &&
@@ -108,8 +110,6 @@ export function conversationMutationExecution(input: {
     (!entry ||
       plainAuthoredEntry ||
       authoredPossibilityFollowup ||
-      // A consumed report request is inert. Only the existing enrolled local
-      // note may use that fresh composer; a selected report still fails unboundEntry.
       (localModel && untargetedComposerEntry && input.standingAuthoredNote));
   const ownedLocalTerminal =
     standingLane &&
@@ -137,6 +137,7 @@ export function conversationMutationExecution(input: {
         : {}),
     });
   const answerMemory =
+    !isolated &&
     (localModel || (allowRemoteAnswer && remoteOwner)) &&
     conversationAnswerMemoryAction({
       data,
@@ -155,9 +156,8 @@ export function conversationMutationExecution(input: {
       ]),
     });
   const priorAuthored =
-    // Consuming a Daily Report entry changes its intent but retains the
-    // old request metadata. It is not the selected report identity and must
-    // not hide the already local-only prior-statement action.
+    // A consumed Daily Report does not change ownership of an existing prior statement.
+    !isolated &&
     localModel &&
     observer &&
     runId &&
@@ -198,7 +198,7 @@ export function conversationMutationExecution(input: {
       : {}),
     actions: [
       ...(ordinaryMemorySidecar ? [ordinaryMemorySidecar] : []),
-      ...(!observer?.protectedLocalInput && !priorAuthored
+      ...(!isolated && !observer?.protectedLocalInput && !priorAuthored
         ? conversationHistoryAction({
             data,
             registry,

@@ -1,3 +1,4 @@
+import './testSupport/mockOverviewFirstUse';
 import {
   act,
   fireEvent,
@@ -19,29 +20,6 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 import { setupOverviewFirstUse } from './testSupport/overviewFirstUseFixture';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../ragConversation/conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: () => false,
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
-jest.mock('../../ragConversation/ConversationSessionsContext', () => ({
-  ...jest.requireActual('../../ragConversation/ConversationSessionsContext'),
-  useConversationSessions: jest.fn(),
-}));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('./OverviewMetrics', () => ({ OverviewMetrics: () => null }));
 
 const title = t('overview.firstUse.title');
 const example = t('overview.firstUse.visitExample');
@@ -73,6 +51,13 @@ test('confirmed empty Overview offers optional model settings, draft-only exampl
     expect(f.send).not.toHaveBeenCalled();
     await fireEvent.press(
       screen.getByRole('button', { name: t('overview.firstUse.add') }),
+    );
+    expect(f.push).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: t('overview.firstUse.import') }),
+    ).toBeVisible();
+    await fireEvent.press(
+      screen.getByRole('button', { name: t('overview.firstUse.record') }),
     );
     expect(f.push).toHaveBeenCalledWith('recording');
     await fireEvent(

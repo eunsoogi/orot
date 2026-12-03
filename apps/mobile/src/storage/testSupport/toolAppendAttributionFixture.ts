@@ -50,6 +50,40 @@ export const startedToolEvent: ConversationToolEvent = {
   sources: [],
 };
 
+export function completedToolEvent(record: { id: string; revision: string }) {
+  const reference = {
+    sourceKind: 'personal_record' as const,
+    sourceId: 'synthetic-source',
+    sourceRevision: '1',
+    evidenceId: 'synthetic-evidence',
+    evidenceRevision: '1',
+    effectiveTime: null,
+    reviewState: 'unknown' as const,
+    locator: null,
+  };
+  return {
+    ...syntheticTurn,
+    event: {
+      ...startedToolEvent,
+      status: 'completed' as const,
+      sources: [reference],
+      resultSummary: { referenceCount: 1 },
+    },
+    dependencies: [
+      {
+        reference,
+        records: [
+          {
+            kind: 'health_observation' as const,
+            id: record.id,
+            revision: record.revision,
+          },
+        ],
+      },
+    ],
+  };
+}
+
 /** Tick values represent controlled holds, not physical time. Wall times are sampled separately. */
 export function createToolAppendClock() {
   let tick = 0;

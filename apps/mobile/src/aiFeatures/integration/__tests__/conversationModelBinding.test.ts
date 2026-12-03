@@ -1,5 +1,8 @@
 import { conversationReceiptSelection } from '../conversationReceiptSelection';
-import type { SelectedAiResolution } from '../provider';
+import {
+  AiProviderSelectionError,
+  type SelectedAiResolution,
+} from '../provider';
 
 /** Reuse the boundary shared by ordinary, summary, visit and daily-report provider paths. */
 test('a model switch after session resolution fails before inference or receipt publication', () => {
@@ -11,12 +14,17 @@ test('a model switch after session resolution fails before inference or receipt 
     modelId: 'new',
     option: { provider: { id: 'provider', generate } },
   } as unknown as SelectedAiResolution;
-  expect(() =>
+  // The boundary promises a typed selection failure regardless of locale.
+  expect.assertions(4);
+  try {
     conversationReceiptSelection(selected, {
       expectedConversationModel: { providerId: 'provider', modelId: 'old' },
       onProviderReceipt,
-    }),
-  ).toThrow('model changed');
+    });
+  } catch (error) {
+    expect(error).toBeInstanceOf(AiProviderSelectionError);
+    expect(error).toMatchObject({ status: 'selection-required' });
+  }
   expect(generate).not.toHaveBeenCalled();
   expect(onProviderReceipt).not.toHaveBeenCalled();
 });

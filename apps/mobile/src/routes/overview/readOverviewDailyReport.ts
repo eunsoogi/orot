@@ -2,12 +2,13 @@ import type { DailyReportIdentity } from '@orot/domain';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { DailyReportLookup } from '../../storage/dailyReportStorageTypes';
 
-export type OverviewDailyReportState =
+export type OverviewDailyReportState = (
   | { readonly status: 'loading' | 'empty' | 'error' }
   | {
       readonly status: 'saved';
       readonly value: Extract<DailyReportLookup, { status: 'saved' }>;
-    };
+    }
+) & { readonly presentationOwner?: () => boolean };
 
 /** Confirm the exact current saved report and its source graph before display.
  * An unavailable source or changed revision is not an empty day. */
@@ -17,7 +18,7 @@ export async function readOverviewDailyReport(input: {
   resolve: NonNullable<AiFeatureServices['dailyReportSources']>;
   signal: AbortSignal;
   current: () => boolean;
-}) {
+}): Promise<OverviewDailyReportState | undefined> {
   const { identity, feature, resolve, signal, current } = input;
   const before = await feature.lookup(
     identity,
@@ -25,13 +26,10 @@ export async function readOverviewDailyReport(input: {
     'overview-presentation',
   );
   if (!current()) return undefined;
-  if (before.status !== 'saved')
-    return {
-      status:
-        before.status === 'missing' || before.status === 'deleted'
-          ? ('empty' as const)
-          : ('error' as const),
-    };
+  if (before.presentationOwner?.() === false) return { status: 'error' };
+  if (before.status === 'missing' || before.status === 'deleted')
+    return { status: 'empty', presentationOwner: before.presentationOwner };
+  if (before.status !== 'saved') return { status: 'error' };
   const sources = await resolve(
     identity,
     before.runId,
@@ -44,8 +42,13 @@ export async function readOverviewDailyReport(input: {
   if (!current()) return undefined;
   return after.status === 'saved' &&
     after.context.identity.key === identity.key &&
+    before.presentationOwner?.() !== false &&
     after.runId === before.runId &&
     after.revision === before.revision
-    ? { status: 'saved' as const, value: after }
+    ? {
+        status: 'saved' as const,
+        value: after,
+        presentationOwner: before.presentationOwner,
+      }
     : { status: 'error' as const };
 }

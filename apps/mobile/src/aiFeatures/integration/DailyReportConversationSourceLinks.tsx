@@ -49,8 +49,7 @@ function VerifiedSourceGroups({
         setOtherExpanded={setOtherExpanded}
         onSelect={onSelect}
         busy={false}
-        controlsDisabled={panel.blocked}
-        expandWhenBlocked
+        sourceActionsDisabled={panel.blocked}
         transcript
         testIDPrefix={testIDPrefix}
       />

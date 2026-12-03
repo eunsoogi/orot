@@ -45,6 +45,7 @@ export function ConversationMessageBubbles({
   return (
     <View
       style={photo ? styles.userPhotoSequence : styles.assistantBubbleSequence}
+      testID={photo ? 'conversation-user-photo-sequence' : undefined}
     >
       {opening ? (
         <ConversationBubbleEntrance
@@ -69,6 +70,7 @@ export function ConversationMessageBubbles({
       ) : null}
       {beforeAnswer}
       {layout ? <ConversationA2UILiveSkeleton layout={layout} /> : null}
+      {/* The photo controls come before the caption surface inside the same message. */}
       {photo}
       {showBody ? children : null}
     </View>
