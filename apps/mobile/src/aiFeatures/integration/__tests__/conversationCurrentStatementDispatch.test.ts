@@ -1,7 +1,4 @@
-import {
-  APPLE_FOUNDATION_MODEL_SELECTION_ID,
-  APPLE_PROVIDER_ID,
-} from '@orot/provider-apple';
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
@@ -13,7 +10,7 @@ const oldCue =
 const session = { id: 'synthetic-memory-session', version: 3 };
 const current = () => true;
 const signal = new AbortController().signal;
-const modelId = APPLE_FOUNDATION_MODEL_SELECTION_ID;
+const modelId = 'synthetic-apple-model';
 const reportKind = [
   'selected-summary',
   'preceding-summary',
@@ -21,9 +18,12 @@ const reportKind = [
   'preceding-possibilities',
 ] as const;
 type Mutation = Parameters<typeof conversationMutationExecution>[0];
-type Actions = ReturnType<
-  typeof conversationMutationExecution
->['execution']['actions'];
+function composedActions({
+  execution,
+}: ReturnType<typeof conversationMutationExecution>) {
+  if (!('actions' in execution)) throw new Error('Expected text actions');
+  return execution.actions;
+}
 function setup(
   kind: (typeof reportKind)[number],
   providerId: string = APPLE_PROVIDER_ID,
@@ -121,10 +121,9 @@ function setup(
       remoteMemory: true,
       standingAuthoredNote: true,
     });
-  const observed: Actions[] = [];
+  const observed: ReturnType<typeof composedActions>[] = [];
   const forward = jest.fn(async (question, _history, _signal, owner) => {
-    const composed = compose(question, owner);
-    observed.push(composed.execution.actions);
+    observed.push(composedActions(compose(question, owner)));
     return { status: 'answer', answer: 'Synthetic', citations: [] } as const;
   });
   const { sendRagMessage } = createConversationSummaryIntegration({
@@ -161,7 +160,7 @@ test.each(reportKind)(
     const f = setup(kind);
     await f.sendRagMessage(
       cue,
-      [{ id: 1, role: 'assistant', content: 'Previous synthetic reply' }],
+      [{ role: 'assistant', content: 'Previous synthetic reply' }],
       signal,
       f.observer,
     );
@@ -177,9 +176,9 @@ test.each(reportKind)(
       }),
     );
     const actions = f.observed[0] ?? [];
-    expect(f.compose(cue).execution.actions.map(action => action.id)).toEqual([
-      'remember-current-user-statement',
-    ]);
+    expect(
+      composedActions(f.compose(cue)).map(action => action.id),
+    ).toEqual(['remember-current-user-statement']);
     expect(actions.map(action => action.id)).toEqual([
       'remember-current-user-statement',
     ]);
@@ -199,7 +198,7 @@ test.each(reportKind)(
 );
 test('legacy source grammar retains ordinary report action assembly', () => {
   const f = setup('preceding-summary');
-  const actions = f.compose(oldCue).execution.actions;
+  const actions = composedActions(f.compose(oldCue));
   expect(actions.map(action => action.id)).toEqual(
     expect.arrayContaining([
       'remember-health-summary',
@@ -220,7 +219,7 @@ test('the new cue cannot dispatch to a remote owner or to a late changed selecti
     ...f.select.mock.calls,
     ...f.consent.mock.calls,
   ]).toEqual([]);
-  expect(f.compose(cue).execution.actions).toEqual([]);
+  expect(composedActions(f.compose(cue))).toEqual([]);
   await expect(
     resolveConversationSelection(
       { protectedLocalInput: true },
