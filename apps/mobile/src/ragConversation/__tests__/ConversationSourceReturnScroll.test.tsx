@@ -36,6 +36,9 @@ const mockMessages = [
     content: 'Synthetic earlier answer',
     toolMessageId: 'synthetic-earlier-answer',
     citations: [reference],
+    localClaimPassages: [
+      { text: 'Synthetic earlier answer', identity: reference },
+    ],
   },
   { id: 3, role: 'user' as const, content: 'Synthetic latest question' },
   { id: 4, role: 'assistant' as const, content: 'Synthetic latest answer' },
@@ -193,7 +196,7 @@ jest.mock('../../aiFeatures/integration/AiFeatureFlowScreen', () => ({
   ),
 }));
 
-test('canonical source detail Back leaves the previously mounted older transcript at its anchor', async () => {
+test('passage source detail Back leaves the previously mounted older transcript at its anchor', async () => {
   const old = AppState.currentState;
   AppState.currentState = 'active';
   const follow = jest.spyOn(ScrollView.prototype, 'scrollToEnd');
@@ -214,8 +217,13 @@ test('canonical source detail Back leaves the previously mounted older transcrip
     await fireEvent(history, 'scrollBeginDrag');
     await scroll(156, 400, 1000);
     await fireEvent(history, 'scrollEndDrag');
-    await fireEvent.press(screen.getByRole('button', { name: /건강 기록/u }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: '1번째 문단의 기록 출처 열기' }),
+    );
     expect(await screen.findByTestId('ai-feature-source-detail')).toBeVisible();
+    expect(
+      await screen.findByTestId('ai-feature-source-unavailable'),
+    ).toBeVisible();
     await scroll(200, 480, 680);
     follow.mockClear();
     move.mockClear();

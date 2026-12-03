@@ -196,6 +196,18 @@ export function ConversationMessage({
           {message.content ? (
             <ConversationMessageText
               content={message.content}
+              passageEvidence={
+                showCitations &&
+                !message.archivedCitationTarget &&
+                message.localClaimPassages?.length &&
+                message.citations?.length
+                  ? {
+                      passages: message.localClaimPassages,
+                      citations: message.citations,
+                      open: openSource,
+                    }
+                  : undefined
+              }
               verifiedA2UI={a2ui.select(suppliedMessage, verifiedA2UI)}
               savedPossibilityNarrative={message.savedPossibilityNarrative}
               user={user}

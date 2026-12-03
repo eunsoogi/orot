@@ -19,6 +19,10 @@ import { AiResponseText } from '../layout/AiResponseText';
 import { AssistantMarkdown } from './AssistantMarkdown';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import { parseAssistantMarkdown } from './conversationMarkdown';
+import type { EvidenceReference } from '@orot/agent-runtime';
+import type { LocalClaimPassage } from './localEvidenceClaims';
+import { conversationPassageSources } from './conversationPassageSources';
+import { ConversationPassageText } from './ConversationPassageText';
 import { styles } from './ConversationScreen.styles';
 
 type AssistantTextFormat = 'prose' | 'report-capable';
@@ -38,13 +42,13 @@ export function conversationAssistantTextFormat(
   return message.directPhotoReply ? 'prose' : 'report-capable';
 }
 
-/** Only prose identity belongs to this memo boundary. Callbacks and source state
- * stay outside it so a new stream fragment cannot repaint every saved passage,
- * and stale authorization handlers are never retained by a custom comparator.
- * AiResponseText's own fade clock and motion context still update normally. */
+/** Unmapped answers keep their existing prose memo boundary. Mapped answers
+ * also receive the current row's citations and opener so React cannot retain
+ * a stale source action. */
 export const ConversationMessageText = memo(
   function RenderConversationMessageText({
     content,
+    passageEvidence,
     verifiedA2UI,
     user,
     testID,
@@ -55,6 +59,11 @@ export const ConversationMessageText = memo(
     onLinkError,
   }: {
     readonly content: string;
+    readonly passageEvidence?: {
+      readonly passages: readonly LocalClaimPassage[];
+      readonly citations: readonly EvidenceReference[];
+      readonly open: (reference: EvidenceReference) => void;
+    };
     readonly verifiedA2UI?: ConversationA2UINode;
     readonly user: boolean;
     readonly testID?: string;
@@ -78,10 +87,25 @@ export const ConversationMessageText = memo(
     useLayoutEffect(() => {
       if (committedRoot) reportConversationA2UIReactCommit();
     }, [committedRoot]);
+    const sources =
+      assistantFormat && !root && !parts && passageEvidence
+        ? conversationPassageSources(
+            report
+              ? report.sections.map(section => section.content)
+              : [content],
+            passageEvidence.passages,
+            passageEvidence.citations,
+          )
+        : undefined;
+    const passageActions =
+      sources?.size && passageEvidence
+        ? { sources, open: passageEvidence.open }
+        : undefined;
     if (report)
       return (
         <ConversationReportText
           report={report}
+          passageActions={passageActions}
           testID={testID}
           selectable={selectable}
         />
@@ -123,6 +147,17 @@ export const ConversationMessageText = memo(
       (!allowReport || !hasConversationReportTitle(content))
         ? parseAssistantMarkdown(content)
         : undefined;
+    // For source-composed plain prose, keep the existing Markdown renderer
+    // whenever the answer needs formatting that a passage block cannot preserve.
+    if (passageActions && !markdown)
+      return (
+        <ConversationPassageText
+          content={content}
+          actions={passageActions}
+          selectable={selectable}
+          testID={testID}
+        />
+      );
     if (markdown)
       return (
         <AssistantMarkdown

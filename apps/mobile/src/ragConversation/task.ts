@@ -47,6 +47,7 @@ export interface GroundedRagAnswer {
   /** Omitted legacy values remain grounded; only explicit social/clarifying replies need no sources. */
   readonly answerKind?: 'grounded' | 'conversation' | 'prior_output';
   readonly literatureReferences?: readonly LiteratureIdentity[];
+  readonly localClaimPassages?: readonly import('./localEvidenceClaims').LocalClaimPassage[];
   readonly localReferences?: readonly LocalClaimIdentity[];
 }
 /** Distinguishes dialogue from claims needing current sources; history is context only.

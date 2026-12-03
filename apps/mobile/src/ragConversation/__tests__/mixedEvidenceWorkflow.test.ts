@@ -4,7 +4,7 @@ import {
   localClaim,
   paperClaim,
 } from '../testSupport/mixedEvidenceReportFixture';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createElement } from 'react';
 import { ConversationMessage } from '../ConversationMessage';
 import { parseConversationReport } from '../conversationReportTemplate';
@@ -102,6 +102,26 @@ test.each([
         'local',
         'MED:1',
       ]);
+      const openSource = jest.fn();
+      await render(
+        createElement(ConversationMessage, {
+          message: {
+            id: 1,
+            role: 'assistant',
+            content: result.answer,
+            citations: result.citations,
+            localClaimPassages: result.localClaimPassages,
+          },
+          onOpenSource: openSource,
+          onLinkError: jest.fn(),
+        }),
+      );
+      const passageSources = screen.getAllByRole('button', {
+        name: /번째 문단의 기록 출처 열기/u,
+      });
+      expect(passageSources).toHaveLength(1);
+      await fireEvent.press(passageSources[0]!);
+      expect(openSource).toHaveBeenCalledWith(result.citations[0]);
       if (appChoice) {
         expect(
           parseConversationReport(result.answer)?.sections.map(
@@ -112,13 +132,6 @@ test.each([
           t('conversationTemplate.possibilities.literature'),
           t('conversationTemplate.possibilities.comparisonLimits'),
         ]);
-        await render(
-          createElement(ConversationMessage, {
-            message: { id: 1, role: 'assistant', content: result.answer },
-            onOpenSource: jest.fn(),
-            onLinkError: jest.fn(),
-          }),
-        );
         expect(screen.getAllByRole('header')).toHaveLength(4);
         expect(screen.getByText(local.content, { exact: false })).toBeTruthy();
         expect(
