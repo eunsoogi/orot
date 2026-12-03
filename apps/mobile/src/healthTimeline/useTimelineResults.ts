@@ -9,6 +9,7 @@ import {
   type TimelineRecord,
 } from './healthTimelineRecords';
 import {
+  isCurrentTimelineReadRevision,
   isCurrentTimelineReadSession,
   TimelineReadRestricted,
   TimelineReadRetired,
@@ -108,6 +109,13 @@ export function useTimelineResults(
       scopeRef.current = scope;
     }
     discardReplacedOwner();
+    if (!isCurrentTimelineReadRevision(scope.session)) {
+      scope.session = {};
+      scope.settled = false;
+      setPage(previous => ({ ...previous, status: 'loading' }));
+      setDetail(null);
+      onDetailState('closed');
+    }
     const generation = { active: true, session: scope.session };
     lifetime.current = generation;
     if (!scope.settled)
@@ -135,11 +143,26 @@ export function useTimelineResults(
       generation.active = false;
       reading.current = false;
     };
-  }, [access, attempt, discardReplacedOwner, query, read, ready]);
+  }, [
+    access,
+    attempt,
+    discardReplacedOwner,
+    onDetailState,
+    query,
+    read,
+    ready,
+  ]);
 
   async function loadMore() {
     const generation = lifetime.current;
-    if (!generation?.active || !query || !page.next || reading.current) return;
+    if (
+      !scopeRef.current?.settled ||
+      !generation?.active ||
+      !query ||
+      !page.next ||
+      reading.current
+    )
+      return;
     reading.current = true;
     setPage({ ...page, status: 'loading' });
     try {
@@ -179,7 +202,7 @@ export function useTimelineResults(
 
   async function openRecord(row: TimelineRecord) {
     const generation = lifetime.current;
-    if (!generation?.active) return;
+    if (!scopeRef.current?.settled || !generation?.active) return;
     const request = ++selection.current;
     onDetailState('opened');
     setDetail('loading');

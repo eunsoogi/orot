@@ -31,6 +31,15 @@ export function isCurrentTimelineReadSession(session: TimelineReadSession) {
   return isCurrentLocalAgentMemoryDatabase(session.owner);
 }
 
+/** The displayed owner may survive a write, but old cursors cannot serve new reads. */
+export function isCurrentTimelineReadRevision(session: TimelineReadSession) {
+  return (
+    isCurrentTimelineReadSession(session) &&
+    (!session.owner ||
+      session.mutation === independentReadMutation(session.owner))
+  );
+}
+
 /** Read through the canonical encrypted owner. A retired owner or write
  * overlapping the read invalidates the result before it reaches presentation. */
 export async function readProtectedTimeline<T>(
