@@ -114,14 +114,15 @@ export function useOverviewMetrics() {
     );
     const storage: SecureDatabase = require('../../storage/secureDatabase');
     let acceptCompatibility: ((selected: boolean) => void) | undefined;
-    const compatibilityReady = storage.readIsolatedOverview
-      ? undefined
-      : new Promise<boolean>(resolve => {
-          acceptCompatibility = resolve;
-          controller.signal.addEventListener('abort', () => resolve(false), {
-            once: true,
+    const compatibilityReady =
+      typeof storage.readIsolatedOverview === 'function'
+        ? undefined
+        : new Promise<boolean>(resolve => {
+            acceptCompatibility = resolve;
+            controller.signal.addEventListener('abort', () => resolve(false), {
+              once: true,
+            });
           });
-        });
     const { interruption, heartRead, workoutChart, finish } =
       createOverviewInterruptedWorkout({
         signal: controller.signal,
