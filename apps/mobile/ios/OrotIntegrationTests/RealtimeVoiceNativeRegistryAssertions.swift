@@ -73,7 +73,7 @@ enum RealtimeVoiceNativeRegistryAssertions {
     static func preparedCatalog() throws -> String {
         var entry = LiveCanonicalContextV3Transport.stock
         entry["canonicalId"] = try XCTUnwrap(entry["name"] as? String)
-        return String(decoding: try JSONSerialization.data(withJSONObject: [entry]), as: UTF8.self)
+        return try String(decoding: JSONSerialization.data(withJSONObject: [entry]), as: UTF8.self)
     }
 
     static func attest(_ item: [String: String], pins: LiveCommonV3SourcePins) throws -> Bool {
@@ -134,11 +134,11 @@ enum RealtimeVoiceNativeRegistryAssertions {
                 XCTAssertEqual(ack["sessionId"] as? String, owner.sessionID)
                 XCTAssertNil(factory.acknowledge(owner))
                 let unsupported = LiveResponsesAdmission.Request(owner: owner, delegationID: request.delegationID,
-                                                                  responseID: request.responseID, functionID: request.functionID,
-                                                                  name: "save-past-health-history", canonicalArguments: "{}")
+                                                                 responseID: request.responseID, functionID: request.functionID,
+                                                                 name: "save-past-health-history", canonicalArguments: "{}")
                 let stale = LiveResponsesAdmission.Request(owner: owner, delegationID: request.delegationID,
-                                                            responseID: "stale-response", functionID: request.functionID,
-                                                            name: request.name, canonicalArguments: "{}")
+                                                           responseID: "stale-response", functionID: request.functionID,
+                                                           name: request.name, canonicalArguments: "{}")
                 XCTAssertNil(factory.begin(unsupported))
                 XCTAssertNil(factory.begin(stale))
                 XCTAssertTrue(task.writes.isEmpty)

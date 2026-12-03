@@ -11,12 +11,14 @@ import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import { ragConversationTask } from '../ragConversation/task';
 import { liveConversationToolsAuthorization } from '../voiceSettings/liveConversationToolsAuthorization';
 import type { LiveResponsesSettings } from '../voiceSettings/liveResponsesSettings';
-import { matchesOwnedLiveConversationDeclarations } from './ownedLiveConversationDeclarations';
+import {
+  matchesOwnedLiveConversationDeclarations,
+  ownedLiveTurnCatalog,
+} from './ownedLiveConversationDeclarations';
 import { liveStockHealthCatalog } from './liveStockHealthDescriptor';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
 import {
   type LiveCommonRegistration,
-  type LiveCommonWitness,
   type nativeLiveCommonConversation,
 } from './nativeLiveCommonConversation';
 import {
@@ -27,18 +29,7 @@ import {
 type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
 type Active = Extract<LiveResponsesSettings, { kind: 'active' }>;
 
-export function canonicalLiveCommonRegistration(
-  witness: LiveCommonWitness,
-): LiveCommonRegistration {
-  return Object.freeze({
-    ...witness,
-    policy: 'common-tools-v3',
-    providerId: 'openai-live-responses',
-    recipient: 'OpenAI Responses (Live)',
-    manifestRevision: 'canonical-health-context-v3',
-    tools: liveStockHealthCatalog.manifest.tools,
-  });
-}
+export { canonicalLiveCommonRegistration } from './ownedLiveConversationDeclarations';
 
 /** Use the stock Chat invocation behind the current native manifest. Its V3
  * projection remains the exact health-result scope; lookup availability does
@@ -195,6 +186,10 @@ export function createLiveCommonHealthPort(input: {
               !owns(call)
             )
               return;
+            const catalog = ownedLiveTurnCatalog(
+              invocation.tools,
+              registration.tools,
+            );
             accept({
               owner: batch.owner,
               nativeRetirement: ownerRetirement.signal,
@@ -205,13 +200,7 @@ export function createLiveCommonHealthPort(input: {
               async select(declarations) {
                 return owns(call) &&
                   stable(declarations) === stable(registration.tools) &&
-                  native.attestTurn(
-                    call,
-                    invocation.tools.map((tool, index) => ({
-                      ...registration.tools[index]!,
-                      canonicalId: tool.id,
-                    })),
-                  ) &&
+                  native.attestTurn(call, catalog) &&
                   owns(call)
                   ? batch
                   : undefined;

@@ -105,7 +105,7 @@ struct LiveNativeToolManifest {
         for entry in declarations {
             guard let name = entry["name"] as? String, (1 ... 64).contains(name.utf8.count),
                   name.utf8.allSatisfy({ (65 ... 90).contains($0) || (97 ... 122).contains($0) ||
-                      (48 ... 57).contains($0) || $0 == 45 || $0 == 95 }),
+                          (48 ... 57).contains($0) || $0 == 45 || $0 == 95 }),
                   let description = entry["description"] as? String, !description.isEmpty,
                   let parameters = entry["parameters"] as? [String: Any],
                   parameters["type"] as? String == "object", ids[name] == nil

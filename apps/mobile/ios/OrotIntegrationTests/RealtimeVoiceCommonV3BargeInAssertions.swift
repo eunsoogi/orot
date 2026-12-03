@@ -212,3 +212,21 @@ import XCTest
         ]
     }
 #endif
+
+extension RealtimeVoiceNativeRegistryAssertions {
+    static func assertPreparedAdmission(_ item: [String: String], pins: LiveCommonV3SourcePins,
+                                        owner: LiveResponsesAdmission.Owner, challenge: String, output: String) throws
+    {
+        XCTAssertFalse(pins.claim(owner.callID, challenge, output))
+        let catalog = try preparedCatalog()
+        XCTAssertFalse(pins.attest(call: owner.callID, session: owner.sessionID, delegation: "delegation-a",
+                                   response: "stale-response", challenge: challenge, function: "function-a", catalog: catalog))
+        XCTAssertFalse(pins.attest(call: owner.callID, session: owner.sessionID, delegation: "delegation-a",
+                                   response: "response-a", challenge: challenge, function: "function-a", catalog: "[]"))
+        XCTAssertTrue(try attest(item, pins: pins))
+        XCTAssertFalse(try attest(item, pins: pins))
+        XCTAssertFalse(pins.claim("other-call", challenge, output))
+        XCTAssertTrue(pins.claim(owner.callID, challenge, output))
+        XCTAssertFalse(pins.claim(owner.callID, challenge, output + " "))
+    }
+}

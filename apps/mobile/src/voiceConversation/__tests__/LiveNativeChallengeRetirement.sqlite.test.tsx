@@ -1,4 +1,10 @@
 import {
+  assertListeningAfterRetirement,
+  assertRetiredReadCannotSettle,
+  assertStopBeforeSettlement,
+  assertSuccessorHealthResult,
+} from '../testSupport/assertLiveTurnBoundary';
+import {
   act,
   fireEvent,
   render,
@@ -25,7 +31,6 @@ import {
   emitFakeLiveCommonBatch,
   emitFakeLiveReadyBatch,
   fakeLiveCommonNative,
-  assertFakeLiveCommonResult,
   witness,
 } from '../testSupport/fakeLiveCommonNative';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
@@ -168,20 +173,13 @@ test.each([
         emitFakeLiveReadyBatch(callId, registration, challenge);
       });
       await waitFor(() => expect(signal).toBeDefined());
-      if (stopsCall) {
-        await fireEvent.press(screen.getByTestId('voice-call-end'));
-        expect(signal?.aborted).toBe(true);
-        await act(async () => {
-          release();
-          await stockFinished;
-        });
-        expect(bridge.closeLiveCall).toHaveBeenCalledTimes(1);
-        expect(bridge.claimLiveCommonConversationResult).not.toHaveBeenCalled();
-        expect(
-          bridge.settleLiveCommonConversationResult,
-        ).not.toHaveBeenCalled();
-        return;
-      }
+      if (stopsCall)
+        return await assertStopBeforeSettlement(
+          bridge,
+          () => signal,
+          release,
+          stockFinished,
+        );
       const state = (livePhase: 'processing' | 'speaking' | 'listening') =>
         DeviceEventEmitter.emit('VoiceRealtimeState', {
           callId,
@@ -210,46 +208,25 @@ test.each([
         });
       });
       expect(signal?.aborted).toBe(true);
-      const listening = t('ragConversation.voice.listeningAutomatically');
-      expect(screen.getByText(listening)).toBeVisible();
-      expect(
-        screen.getByLabelText(
-          t('realtimeDisplay.user') + ': Synthetic follow-up spoken turn',
-        ),
-      ).toBeVisible();
+      assertListeningAfterRetirement();
       await act(() => {
         challenge = 'successor';
         emitFakeLiveCommonBatch(callId, registration, challenge);
       });
-      // A stuck, superseded stock read must not block a new turn on the same call.
-      await waitFor(() =>
-        expect(bridge.settleLiveCommonConversationResult).toHaveBeenCalledTimes(
-          1,
-        ),
-      );
-      expect(assertFakeLiveCommonResult(bridge)).toEqual({
-        id: callId,
-        challenge: 'successor',
-      });
-      await expect(
-        bridge.settleLiveCommonConversationResult.mock.results[0]?.value,
-      ).resolves.toBe(true);
+      await assertSuccessorHealthResult(bridge, callId);
       await act(() => state('speaking'));
       expect(
         screen.getByText(t('ragConversation.voice.speaking')),
       ).toBeVisible();
       await act(() => state('listening'));
-      expect(screen.getByText(listening)).toBeVisible();
-      const currentReads = storage.read.mock.calls.length;
-      expect(currentReads).toBeGreaterThan(1);
-      await act(async () => {
-        release();
-        await stockFinished;
-      });
-      expect(storage.read).toHaveBeenCalledTimes(currentReads);
-      expect(bridge.claimLiveCommonConversationResult).toHaveBeenCalledTimes(1);
-      expect(bridge.settleLiveCommonConversationResult).toHaveBeenCalledTimes(
-        1,
+      expect(
+        screen.getByText(t('ragConversation.voice.listeningAutomatically')),
+      ).toBeVisible();
+      await assertRetiredReadCannotSettle(
+        bridge,
+        storage.read,
+        release,
+        stockFinished,
       );
       expect(bridge.closeLiveCall).not.toHaveBeenCalled();
       expect(bridge.stopRealtimeCall).not.toHaveBeenCalled();

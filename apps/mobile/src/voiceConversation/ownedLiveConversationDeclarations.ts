@@ -4,7 +4,11 @@ import {
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
-import type { LiveCommonRegistration } from './nativeLiveCommonConversation';
+import type {
+  LiveCommonRegistration,
+  LiveCommonWitness,
+} from './nativeLiveCommonConversation';
+import { liveStockHealthCatalog } from './liveStockHealthDescriptor';
 
 type Definition = Pick<
   EvidenceSearchTool,
@@ -31,4 +35,28 @@ export function matchesOwnedLiveConversationDeclarations(
     ) &&
     stable(manifest.declarations) === stable(registered)
   );
+}
+
+/** Overlay app IDs only after registration was matched to the prepared tools. */
+export function ownedLiveTurnCatalog(
+  prepared: readonly Definition[],
+  registered: Registration,
+) {
+  return prepared.map((tool, index) => ({
+    ...registered[index]!,
+    canonicalId: tool.id,
+  }));
+}
+
+export function canonicalLiveCommonRegistration(
+  witness: LiveCommonWitness,
+): LiveCommonRegistration {
+  return Object.freeze({
+    ...witness,
+    policy: 'common-tools-v3',
+    providerId: 'openai-live-responses',
+    recipient: 'OpenAI Responses (Live)',
+    manifestRevision: 'canonical-health-context-v3',
+    tools: liveStockHealthCatalog.manifest.tools,
+  });
 }

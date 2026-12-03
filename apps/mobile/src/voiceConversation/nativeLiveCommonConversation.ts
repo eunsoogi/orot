@@ -29,6 +29,16 @@ const identifier = (value: unknown): value is string =>
 const generation = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
 
+const turnIdentity = (call: LiveToolCall) =>
+  [
+    call.callId,
+    call.sessionId,
+    call.delegationId,
+    call.responseId,
+    call.challengeId,
+    call.toolCallId,
+  ] as const;
+
 function witness(raw: unknown): LiveCommonWitness | undefined {
   if (!record(raw)) return;
   const {
@@ -90,14 +100,8 @@ export function nativeLiveCommonConversation() {
     },
     challenge(call: LiveToolCall) {
       return (
-        module.isLiveCommonConversationToolCurrent(
-          call.callId,
-          call.sessionId,
-          call.delegationId,
-          call.responseId,
-          call.challengeId,
-          call.toolCallId,
-        ) === true
+        module.isLiveCommonConversationToolCurrent(...turnIdentity(call)) ===
+        true
       );
     },
     attestTurn(
@@ -108,12 +112,7 @@ export function nativeLiveCommonConversation() {
     ) {
       return (
         module.attestLiveCommonConversationTurn(
-          call.callId,
-          call.sessionId,
-          call.delegationId,
-          call.responseId,
-          call.challengeId,
-          call.toolCallId,
+          ...turnIdentity(call),
           JSON.stringify(catalog),
         ) === true
       );

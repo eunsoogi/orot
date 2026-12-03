@@ -28,3 +28,16 @@ export function guidedSchema(schema: JsonObject): JsonObject {
   }
   return result;
 }
+
+/** Use the same guidance schema for a Conversation tool on either transport. */
+export function conversationNativeToolDefinition(tool: {
+  readonly id: string;
+  readonly description: string;
+  readonly inputSchema: JsonObject;
+}) {
+  return {
+    name: tool.id,
+    description: tool.description,
+    inputSchema: guidedSchema(tool.inputSchema),
+  };
+}

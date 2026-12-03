@@ -5,12 +5,11 @@ import type {
   LanguageModelMessage,
   LanguageModelRequest,
   LanguageModelResponse,
-  JsonObject,
 } from '@orot/model-runtime';
 import { AIMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
 import { toLangChainMessages, toNativeMessages } from '../langchain/messages';
 import { isSourceAllowed } from './evidence';
-import { guidedSchema } from './guidedSchema';
+import { conversationNativeToolDefinition } from './guidedSchema';
 import { canonicalJson, utf8ByteLength } from './protocol';
 import { canceled, completeState, reportTaskStreamEvent, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -19,19 +18,6 @@ import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { reviewInitialToolResponse } from './initialToolResponseReview';
 import { canReserveToolModelCall } from './evidenceToolModelBudget';
 import { observeUntilAbort } from './operationObservation';
-
-/** Use the same guidance schema for a Conversation tool on either transport. */
-export function conversationNativeToolDefinition(tool: {
-  readonly id: string;
-  readonly description: string;
-  readonly inputSchema: JsonObject;
-}) {
-  return {
-    name: tool.id,
-    description: tool.description,
-    inputSchema: guidedSchema(tool.inputSchema),
-  };
-}
 
 /** Tool definitions describe capabilities only. No record is read until a model requests it. */
 export function withNativeTools<TResult>(
