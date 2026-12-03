@@ -189,6 +189,40 @@ test.each(['read', 'reconcile'] as const)(
   },
 );
 
+test.each(['read', 'reconcile'] as const)(
+  'retries a pending initial %s once if it rejects after a foreground return',
+  async failedMethod => {
+    let rejectInitial!: (error: Error) => void;
+    native[failedMethod].mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectInitial = reject;
+      }),
+    );
+    const appState = jest.spyOn(AppState, 'addEventListener');
+    try {
+      await render(<SettingsDailyReminderSection />);
+      const onChange = appState.mock.calls[0]?.[1];
+      const returnToForeground = () => {
+        onChange?.('background');
+        onChange?.('active');
+      };
+      await act(async () => returnToForeground());
+      expect(native.read).toHaveBeenCalledTimes(1);
+      expect(native.reconcile).toHaveBeenCalledTimes(1);
+
+      await act(async () => rejectInitial(new Error('locked')));
+      expect(native.read).toHaveBeenCalledTimes(2);
+      expect(native.reconcile).toHaveBeenCalledTimes(2);
+
+      await act(async () => returnToForeground());
+      expect(native.read).toHaveBeenCalledTimes(2);
+      expect(native.reconcile).toHaveBeenCalledTimes(2);
+    } finally {
+      appState.mockRestore();
+    }
+  },
+);
+
 test('keeps a scheduling failure visible and allows an explicit retry', async () => {
   native.read.mockResolvedValue({ enabled: true, hour: 8, minute: 0 });
   native.reconcile.mockResolvedValue({

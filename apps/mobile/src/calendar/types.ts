@@ -49,6 +49,10 @@ export interface CalendarBridge {
   readEventSourceState?: () => Promise<CalendarSourceState>;
   requestEventAccess?: () => Promise<CalendarAccessState>;
   listUpcomingEvents?: () => Promise<UpcomingCalendarEvents>;
+  listScheduleUpcomingEvents?: (
+    fromInclusive: string,
+    toExclusive: string,
+  ) => Promise<UpcomingCalendarEvents>;
   requestAccessAndListUpcomingEvents(): Promise<UpcomingCalendarEvents>;
   findEvent(
     calendarEventIdentifier: string,

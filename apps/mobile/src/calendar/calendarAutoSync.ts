@@ -31,6 +31,18 @@ export const emptyCalendarAutoSyncState: CalendarAutoSyncState = {
   updatedAt: null,
 };
 
+/** Full local days include the anniversary even when returning later today. */
+function scheduleUpcomingWindow(now: Date) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+  const anniversary = Math.min(day, new Date(year + 1, month + 1, 0).getDate());
+  return {
+    from: new Date(year, month, day).toISOString(),
+    to: new Date(year + 1, month, anniversary + 1).toISOString(),
+  };
+}
+
 /**
  * Owns passive EventKit refreshes; it never requests permission or invokes an AI provider.
  * Settings and explicit classification actions remain the only permission request paths.
@@ -144,16 +156,19 @@ export class CalendarAutoSyncController {
         this.withholdCalendar(source.access);
       return;
     }
-    // The upcoming window advances with the local day, even if EventKit is unchanged.
     const query = this.snapshot.query;
-    const queryDayChanged =
-      query !== null &&
-      new Date(query.fromInclusive).toDateString() !==
-        new Date().toDateString();
+    const scheduleWindow = scheduleUpcomingWindow(new Date());
+    const queryWindowChanged = this.bridge.listScheduleUpcomingEvents
+      ? !query ||
+        Date.parse(query.fromInclusive) !== Date.parse(scheduleWindow.from) ||
+        Date.parse(query.toExclusive) !== Date.parse(scheduleWindow.to)
+      : query !== null &&
+        new Date(query.fromInclusive).toDateString() !==
+          new Date(scheduleWindow.from).toDateString();
     if (
       settled?.access !== 'fullAccess' ||
       settled.generation !== source.generation ||
-      queryDayChanged ||
+      queryWindowChanged ||
       this.snapshot.error ||
       !this.timelineAuthority.getSnapshot()
     )
@@ -180,7 +195,8 @@ export class CalendarAutoSyncController {
     this.preservation = park;
     if (!park) this.timelineAuthority.invalidate();
     const listUpcomingEvents = this.bridge.listUpcomingEvents;
-    if (!this.started || !listUpcomingEvents) {
+    const listScheduleUpcomingEvents = this.bridge.listScheduleUpcomingEvents;
+    if (!this.started || (!listUpcomingEvents && !listScheduleUpcomingEvents)) {
       return Promise.resolve();
     }
     this.refreshIntent += 1;
@@ -197,7 +213,10 @@ export class CalendarAutoSyncController {
         const previousEvents = this.snapshot.events;
         this.update({ ...this.snapshot, loading: true, error: false });
         try {
-          const result = await listUpcomingEvents();
+          const window = scheduleUpcomingWindow(new Date());
+          const result = listScheduleUpcomingEvents
+            ? await listScheduleUpcomingEvents(window.from, window.to)
+            : await listUpcomingEvents!();
           // A later trigger makes this response stale; its queued read will publish the current view.
           if (this.started && queryIntent === this.refreshIntent) {
             this.settledSource = result.sourceState;

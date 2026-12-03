@@ -66,9 +66,12 @@ export function useDailyReminderSettings() {
     undefined,
   );
   const updatingPreference = useRef(false);
+  const appPhase = useRef(AppState.currentState);
+  const foregroundRevision = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async function readSettings(): Promise<void> {
     const request = ++requestID.current;
+    const startedAtForeground = foregroundRevision.current;
     updatingPreference.current = true;
     setState(current => ({
       ...current,
@@ -116,6 +119,14 @@ export function useDailyReminderSettings() {
       });
     } catch {
       if (request !== requestID.current) return;
+      // A foreground return can arrive before the locked read rejects.
+      if (
+        savedPreference.current === undefined &&
+        appPhase.current === 'active' &&
+        foregroundRevision.current !== startedAtForeground
+      ) {
+        return readSettings();
+      }
       setState(current => ({
         ...current,
         hasLoaded: true,
@@ -174,7 +185,11 @@ export function useDailyReminderSettings() {
   useEffect(() => {
     refresh();
     const subscription = AppState.addEventListener('change', nextState => {
-      if (nextState !== 'active' || updatingPreference.current) return;
+      const previousPhase = appPhase.current;
+      appPhase.current = nextState;
+      if (nextState !== 'active') return;
+      if (previousPhase !== 'active') foregroundRevision.current += 1;
+      if (updatingPreference.current) return;
       if (savedPreference.current === undefined) {
         refresh();
         return;

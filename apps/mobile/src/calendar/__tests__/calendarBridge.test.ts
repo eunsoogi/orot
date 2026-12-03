@@ -9,7 +9,7 @@ const { readFileSync } = require('node:fs') as {
 };
 const { join } = require('node:path') as { join(...parts: string[]): string };
 
-test('native query has no row cap and both bridge reads preserve 137 events and coverage', async () => {
+test('native queries have no row cap and bridge reads preserve 137 events and coverage', async () => {
   const event: CalendarEvent = {
     calendarEventIdentifier: 'synthetic',
     effectiveAt: '2035-06-02T00:00:00.000Z',
@@ -41,6 +41,7 @@ test('native query has no row cap and both bridge reads preserve 137 events and 
   const nativeModule = {
     requestEventAccess: jest.fn(async () => 'fullAccess' as const),
     listUpcomingEvents: jest.fn(async () => result),
+    listScheduleUpcomingEvents: jest.fn(async () => result),
     requestAccessAndListUpcomingEvents: jest.fn(async () => result),
     findEvent: jest.fn(async () => ({
       access: 'fullAccess' as const,
@@ -52,6 +53,14 @@ test('native query has no row cap and both bridge reads preserve 137 events and 
   const bridge = createCalendarBridge(nativeModule);
   expect(await bridge.listUpcomingEvents()).toEqual(result);
   expect(await bridge.requestAccessAndListUpcomingEvents()).toEqual(result);
+  const bounds = [
+    result.query.fromInclusive,
+    result.query.toExclusive,
+  ] as const;
+  expect(await bridge.listScheduleUpcomingEvents?.(...bounds)).toEqual(result);
+  expect(nativeModule.listScheduleUpcomingEvents).toHaveBeenCalledWith(
+    ...bounds,
+  );
 
   // This source guard complements bridge behavior; it does not prove EventKit permissions or live data.
   const native = readFileSync(

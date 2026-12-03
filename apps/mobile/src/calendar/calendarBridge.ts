@@ -2,6 +2,7 @@ import { NativeEventEmitter, NativeModules } from 'react-native';
 import type { EmitterSubscription } from 'react-native';
 import type {
   CalendarAccessState,
+  CalendarBridge,
   CalendarSourceState,
   EventKitCalendarBridge,
   CalendarEventLookup,
@@ -28,6 +29,7 @@ interface NativeCalendarModule {
   ) => Promise<CalendarRangeEvents>;
   requestEventAccess(): Promise<CalendarAccessState>;
   listUpcomingEvents(): Promise<UpcomingCalendarEvents>;
+  listScheduleUpcomingEvents?: CalendarBridge['listScheduleUpcomingEvents'];
   requestAccessAndListUpcomingEvents(): Promise<UpcomingCalendarEvents>;
   findEvent(
     calendarEventIdentifier: string,
@@ -52,7 +54,14 @@ export function createCalendarBridge(
     nativeModule?.areScheduleTimelineSourceReceiptsCurrent;
   const listScheduleEventsInRange = nativeModule?.listScheduleEventsInRange;
   const readEventSourceState = nativeModule?.readEventSourceState;
+  const listScheduleUpcomingEvents = nativeModule?.listScheduleUpcomingEvents;
   return {
+    ...(typeof listScheduleUpcomingEvents === 'function'
+      ? {
+          listScheduleUpcomingEvents: (from: string, to: string) =>
+            listScheduleUpcomingEvents.call(nativeModule, from, to),
+        }
+      : {}),
     ...(typeof readEventSourceState === 'function'
       ? { readEventSourceState: () => readEventSourceState.call(nativeModule) }
       : {}),

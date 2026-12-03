@@ -140,6 +140,84 @@ describe('CalendarAutoSyncController', () => {
     }
   });
 
+  it('reads the full anniversary day once across same-day foreground returns', async () => {
+    const original = AppState.currentState;
+    AppState.currentState = 'active';
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2034, 5, 1, 9));
+    let onPhase: ((state: AppStateStatus) => void) | undefined;
+    const subscribe = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event, listener) => {
+        onPhase = listener;
+        return { remove: jest.fn() } as never;
+      });
+    const sourceState = { access: 'fullAccess' as const, generation: 'same' };
+    const anniversaryEvent = {
+      ...event('anniversary'),
+      effectiveAt: new Date(2035, 5, 1, 12).toISOString(),
+      endsAt: new Date(2035, 5, 1, 13).toISOString(),
+    };
+    const listScheduleUpcomingEvents = jest.fn(
+      async (fromInclusive: string, toExclusive: string) => ({
+        ...fullAccess(
+          ...[anniversaryEvent].filter(
+            item =>
+              item.effectiveAt >= fromInclusive &&
+              item.effectiveAt < toExclusive,
+          ),
+        ),
+        query: {
+          fromInclusive,
+          toExclusive,
+          horizonYears: 1 as const,
+          resultLimit: null,
+          complete: true,
+          omittedEventCount: 0,
+        },
+        sourceState,
+      }),
+    );
+    const calendar = bridge({
+      listScheduleUpcomingEvents,
+      readEventSourceState: jest.fn().mockResolvedValue(sourceState),
+    });
+    const controller = new CalendarAutoSyncController(calendar.value);
+    const returnToForeground = async () => {
+      onPhase?.('background');
+      onPhase?.('active');
+      await jest.advanceTimersByTimeAsync(0);
+    };
+
+    try {
+      await controller.start();
+      expect(listScheduleUpcomingEvents).toHaveBeenLastCalledWith(
+        new Date(2034, 5, 1).toISOString(),
+        new Date(2035, 5, 2).toISOString(),
+      );
+      expect(controller.getSnapshot().events).toEqual([anniversaryEvent]);
+
+      jest.setSystemTime(new Date(2034, 5, 1, 18));
+      await returnToForeground();
+      expect(listScheduleUpcomingEvents).toHaveBeenCalledTimes(1);
+      expect(calendar.value.listUpcomingEvents).not.toHaveBeenCalled();
+      expect(controller.getSnapshot().events).toEqual([anniversaryEvent]);
+
+      jest.setSystemTime(new Date(2034, 5, 2, 9));
+      await returnToForeground();
+      expect(listScheduleUpcomingEvents).toHaveBeenCalledTimes(2);
+      expect(listScheduleUpcomingEvents).toHaveBeenLastCalledWith(
+        new Date(2034, 5, 2).toISOString(),
+        new Date(2035, 5, 3).toISOString(),
+      );
+    } finally {
+      controller.stop();
+      subscribe.mockRestore();
+      AppState.currentState = original;
+      jest.useRealTimers();
+    }
+  });
+
   it('refreshes the one-year window after a local day change with the same EventKit generation', async () => {
     const original = AppState.currentState;
     AppState.currentState = 'active';

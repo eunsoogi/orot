@@ -83,6 +83,25 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         }
     }
 
+    @objc(listScheduleUpcomingEvents:toExclusive:resolver:rejecter:)
+    public func listScheduleUpcomingEvents(
+        _ fromInclusive: String,
+        toExclusive: String,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        eventQueue.async {
+            guard let start = Self.parseTimestamp(fromInclusive),
+                  let end = Self.parseTimestamp(toExclusive), end > start,
+                  end.timeIntervalSince(start) <= 368 * 86400
+            else {
+                reject("invalid_calendar_window", "Invalid calendar query window.", nil)
+                return
+            }
+            resolve(self.upcomingEvents(from: start, to: end) as NSDictionary)
+        }
+    }
+
     /// Read only: requesting OS permission remains an explicit, separate user action.
     @objc(listEventsInRange:toExclusive:resolver:rejecter:)
     public func listEventsInRange(
@@ -190,10 +209,14 @@ public final class EventKitCalendarModule: RCTEventEmitter {
     }
 
     private func upcomingEvents() -> [String: Any] {
-        let source = Self.eventSourceState()
-        let access = source["access"] ?? "denied"
         let start = Date()
         let end = Calendar.current.date(byAdding: .year, value: 1, to: start) ?? start
+        return upcomingEvents(from: start, to: end)
+    }
+
+    private func upcomingEvents(from start: Date, to end: Date) -> [String: Any] {
+        let source = Self.eventSourceState()
+        let access = source["access"] ?? "denied"
         let predicate = eventStore.predicateForEvents(
             withStart: start,
             end: end,
