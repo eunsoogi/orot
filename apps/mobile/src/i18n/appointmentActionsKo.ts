@@ -1,5 +1,22 @@
 /** Localized copy for appointment reminder and destructive cancellation actions. */
 export const appointmentActionsKo = {
+  'visitPreparation.edit': '진료 준비 편집',
+  'visitPreparation.question': '질문 {number}',
+  'visitPreparation.include': '진료 질문에 포함',
+  'visitPreparation.exclude': '진료 질문에서 제외',
+  'visitPreparation.up': '위로 이동',
+  'visitPreparation.down': '아래로 이동',
+  'visitPreparation.references': '참고 기록',
+  'visitPreparation.untitledRecord': '제목 없는 기록',
+  'visitPreparation.missingRecord': '삭제됐거나 열 수 없는 기록',
+  'visitPreparation.note': '진료 후 메모',
+  'visitPreparation.noNote': '작성한 메모가 없어요.',
+  'visitPreparation.rescheduled':
+    '예약 날짜가 바뀌었어요. 준비를 처음 저장한 날짜',
+  'visitPreparation.unavailable': '지금은 보호된 진료 준비를 열 수 없어요.',
+  'visitPreparation.saveFailed':
+    '편집 내용을 저장하지 못했어요. 다시 시도하거나 화면을 다시 열어 최신 내용을 확인해 주세요.',
+
   'appointments.cancelConfirmation.title': '예약을 취소할까요?',
   'appointments.cancelConfirmation.message':
     '{clinic} 예약을 취소해요. 취소 후에도 예약 내역에서 확인할 수 있어요.',

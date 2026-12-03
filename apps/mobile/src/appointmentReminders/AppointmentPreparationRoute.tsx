@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServices';
 import { AppText } from '../layout/AppText';
@@ -7,8 +7,8 @@ import { AppButton } from '../layout/AppButton';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { appColors } from '../layout/appColors';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
-import { useNavigationLeaveStateRegistration } from '../navigation';
 import { formatDateTime, t } from '../i18n';
+import { VisitPreparationEditor } from './VisitPreparationEditor';
 import { useAppointmentPreparation } from './useAppointmentPreparation';
 import {
   AppointmentPreparationSnapshotSurface,
@@ -31,14 +31,6 @@ export function AppointmentPreparationRoute({
 }) {
   const runtime = useAppointmentReminderRuntime();
   const focused = useIsFocused();
-  useNavigationLeaveStateRegistration({
-    canLeave: true,
-    hasUnsavedChanges: false,
-    isRecording: false,
-    hasOngoingOperation: false,
-    revision: 0,
-    inputRevision: 0,
-  });
   const [coverageGeneration, setCoverageGeneration] = useState<number>();
   const onLocalized = useCallback((generation: number) => {
     setCoverageGeneration(previous => Math.max(previous ?? 0, generation));
@@ -81,6 +73,12 @@ export function AppointmentPreparationRoute({
             <AppText accessibilityRole="alert">
               {t('appointments.preparation.changed')}
             </AppText>
+            {onOpenSchedule ? (
+              <AppButton
+                title={t('appointments.preparation.openSchedule')}
+                onPress={onOpenSchedule}
+              />
+            ) : null}
             {!hasDock ? (
               <AppButton
                 title={t('appointments.preparation.retry')}
@@ -88,7 +86,7 @@ export function AppointmentPreparationRoute({
               />
             ) : null}
           </>
-        ) : state ? (
+        ) : focused && state ? (
           <>
             <AppText>
               {state.appointment.clinicLabel ??
@@ -103,43 +101,16 @@ export function AppointmentPreparationRoute({
             {state.appointment.note ? (
               <AppText>{state.appointment.note}</AppText>
             ) : null}
-            <AppText accessibilityRole="header">
-              {t('appointments.preparation.savedQuestions')}
-            </AppText>
             {state.saved.status === 'error' ? (
               <AppText accessibilityRole="alert">{state.saved.message}</AppText>
             ) : (
-              <>
-                {state.saved.questions.length === 0 ? (
-                  <AppText>{t('appointments.preparation.noQuestions')}</AppText>
-                ) : (
-                  state.saved.questions.map((question, index) => (
-                    <View key={index}>
-                      <AppText>{question.questionText}</AppText>
-                      <AppText>{question.rationale}</AppText>
-                    </View>
-                  ))
-                )}
-                {state.saved.restorationNotice ? (
-                  <AppText>{state.saved.restorationNotice}</AppText>
-                ) : null}
-              </>
+              <VisitPreparationEditor
+                key={state.appointment.id}
+                appointment={state.appointment}
+                saved={state.saved}
+              />
             )}
             <AppText>{t('appointments.preparation.prepareRecords')}</AppText>
-            {runtime?.overviewPreparationTargets.has(routeKey) ? (
-              <>
-                <AppText testID="overview-preparation-unsupported">
-                  {t('appointments.preparation.unsupportedGeneration')}
-                </AppText>
-                {onOpenSchedule ? (
-                  <AppButton
-                    title={t('appointments.preparation.openSchedule')}
-                    onPress={onOpenSchedule}
-                    testID="overview-preparation-open-schedule"
-                  />
-                ) : null}
-              </>
-            ) : null}
           </>
         ) : (
           <AppText>{t('appointments.preparation.loading')}</AppText>

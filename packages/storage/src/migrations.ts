@@ -1,3 +1,4 @@
+import { createVisitPreparationTable } from './visitPreparation';
 import { createCalendarClassificationCacheTable } from './calendarClassificationCache';
 import { createHealthObservationLibraryIndex } from './healthObservationPageFilter';
 import { createHealthMedicationLibraryIndex } from './healthMedicationPages';
@@ -21,9 +22,7 @@ import { createRecapBindingTables } from './recapBinding';
 import { createRecentSourcePageIndex } from './recentSourcePage';
 import { readUserVersion } from './schemaVersion';
 import { observeMigrationUpgradeTransaction } from './migrationUpgradeTransaction';
-
-export const CURRENT_SCHEMA_VERSION = 20;
-
+export const CURRENT_SCHEMA_VERSION = 21;
 async function createInitialTables(transaction: SqlExecutor): Promise<void> {
   for (const definition of Object.values(STORAGE_TABLES)) {
     const nullableSourceTimes =
@@ -244,7 +243,8 @@ export async function runMigrations(
     if (currentVersion < 19) await addAgentMemoryClockWitness(transaction);
     if (currentVersion < 20) await createCalendarClassificationCacheTable(transaction);
     if (currentVersion >= 14) await replaceSourceDeletionCascades(transaction);
-    await transaction.execute('PRAGMA user_version = 20');
+    if (currentVersion < 21) await createVisitPreparationTable(transaction);
+    await transaction.execute('PRAGMA user_version = 21');
   };
   await observeMigrationUpgradeTransaction(database, observeUpgrade, migrate);
 }
