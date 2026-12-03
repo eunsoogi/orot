@@ -11,6 +11,7 @@ import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { EvidenceSourceDetailScreen } from '../aiFeatures/integration/EvidenceSourceDetailScreen';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { hasAppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { useGeneratedReportAccess } from './useGeneratedReportAccess';
 import type {
   GeneratedReportCitationSelection,
@@ -108,11 +109,8 @@ export function GeneratedReportSourceDestination({
               clear();
           },
           undefined,
-          'standaloneSummaryRevision' in target
-            ? undefined
-            : () =>
-                pending.current === controller &&
-                archiveOwner.current?.() === true,
+          () =>
+            pending.current === controller && archiveOwner.current?.() === true,
         );
         if (
           (protection && !(await protection.confirm())) ||
@@ -169,10 +167,18 @@ export function GeneratedReportSourceDestination({
       const { standalone } = result;
       return {
         reference: standalone.reference,
-        readSource: async (reference, signal) =>
-          owns() && reference === standalone.reference
-            ? standalone.read(signal)
-            : unavailable,
+        readSource: async (reference, signal) => {
+          if (!owns() || reference !== standalone.reference) return unavailable;
+          const document = await standalone.read(signal);
+          if (!owns() || signal.aborted || !standalone.ownerCurrent())
+            return unavailable;
+          if (
+            document.status === 'available' &&
+            hasAppointmentPreparationSnapshotSurface
+          )
+            archiveOwner.current = standalone.ownerCurrent;
+          return document;
+        },
       };
     }
     const { citation, archive } = result;
