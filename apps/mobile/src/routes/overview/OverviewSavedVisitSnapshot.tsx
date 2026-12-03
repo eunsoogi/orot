@@ -1,34 +1,44 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   AppointmentPreparationSnapshotSurface,
   hasAppointmentPreparationSnapshotSurface,
 } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
 
-/** Retain only the shell while the selected saved Visit rechecks its owner. */
+/** Passive content may stay mounted only under its already-armed native shield. */
 export function OverviewSavedVisitSnapshot({
   children,
   interactive,
+  certified,
   onCovered,
 }: {
   children: ReactNode;
   interactive: boolean;
+  certified: boolean;
   onCovered: () => void;
 }) {
-  if (!hasAppointmentPreparationSnapshotSurface) return children;
+  const [boundGeneration, setBoundGeneration] = useState<number>();
+  if (!hasAppointmentPreparationSnapshotSurface) {
+    return certified ? children : null;
+  }
+  const revoke = () => {
+    setBoundGeneration(undefined);
+    onCovered();
+  };
   return (
     <AppointmentPreparationSnapshotSurface
       pointerEvents={interactive ? 'auto' : 'none'}
       retireOnWindowRebind
       parkOnSameWindowDetach
-      onLocalized={onCovered}
-      onDetached={onCovered}
+      onBound={setBoundGeneration}
+      onLocalized={revoke}
+      onDetached={revoke}
     >
       <View
         accessibilityElementsHidden={!interactive}
         importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
       >
-        {children}
+        {certified || boundGeneration !== undefined ? children : null}
       </View>
     </AppointmentPreparationSnapshotSurface>
   );
@@ -53,20 +63,22 @@ export function renderSavedVisitPreview({
   onCovered: () => void;
 }) {
   return (
-    <OverviewSavedVisitSnapshot interactive={canAct()} onCovered={onCovered}>
-      {canCertify ? (
-        <View style={styles.content} testID="overview-saved-visit-questions">
-          {published.status === 'populated' ? (
-            <VisitDayQuestionsContent
-              appointment={appointment}
-              saved={published.saved}
-              presentation="overview"
-            />
-          ) : (
-            <AppText accessibilityRole="alert">{published.message}</AppText>
-          )}
-        </View>
-      ) : null}
+    <OverviewSavedVisitSnapshot
+      certified={canCertify}
+      interactive={canAct()}
+      onCovered={onCovered}
+    >
+      <View style={styles.content} testID="overview-saved-visit-questions">
+        {published.status === 'populated' ? (
+          <VisitDayQuestionsContent
+            appointment={appointment}
+            saved={published.saved}
+            presentation="overview"
+          />
+        ) : (
+          <AppText accessibilityRole="alert">{published.message}</AppText>
+        )}
+      </View>
     </OverviewSavedVisitSnapshot>
   );
 }

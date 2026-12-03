@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   AppState,
   Text,
@@ -38,7 +38,12 @@ jest.mock(
 );
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-test.each(['tab round trip', 'app return'] as const)(
+test.each([
+  'tab round trip',
+  'unbound app return',
+  'bound app return',
+  'bound app return with protection loss before readiness',
+] as const)(
   'a settled saved visit stays mounted without re-reading on %s',
   async transition => {
     const previous = AppState.currentState;
@@ -142,6 +147,18 @@ test.each(['tab round trip', 'app return'] as const)(
       const original = await screen.findByText(f.question.questionText);
       const shellId = 'overview-artifact-visit-questions';
       const shell = screen.getByTestId(shellId);
+      const bound = transition.startsWith('bound app return');
+      if (bound) await fireEvent(original, 'bound', 1);
+      const expectPendingBody = () => {
+        // An armed native surface can retain painted content, but a normal
+        // accessibility query must not expose it until foreground reproof.
+        expect(screen.queryByText(f.question.questionText)).toBeNull();
+        expect(
+          screen.queryByText(f.question.questionText, {
+            includeHiddenElements: true,
+          }),
+        ).toBe(bound ? original : null);
+      };
       expect(reads).toHaveBeenCalledTimes(1);
       expect(
         screen.getByTestId('synthetic-startup-visit-receipt'),
@@ -164,11 +181,7 @@ test.each(['tab round trip', 'app return'] as const)(
           for (const notify of [...app]) notify('background');
           for (const notify of [...native]) notify({ kind: 'phase' });
         });
-        expect(
-          screen.queryByText(f.question.questionText, {
-            includeHiddenElements: true,
-          }),
-        ).toBeNull();
+        expectPendingBody();
         expect(
           screen.getByTestId(shellId, { includeHiddenElements: true }),
         ).toBe(shell);
@@ -177,14 +190,45 @@ test.each(['tab round trip', 'app return'] as const)(
           AppState.currentState = 'active';
           for (const notify of [...app]) notify('active');
           for (const notify of [...native]) notify({ kind: 'foreground' });
-          scene.status('ready');
         });
+        // Inspect the handoff before UIKit's ready receipt. This assertion also
+        // searches hidden elements, so a missing question is not just AX hiding.
+        expect(
+          screen.getByTestId(shellId, { includeHiddenElements: true }),
+        ).toBe(shell);
+        expectPendingBody();
+        expect(reads).toHaveBeenCalledTimes(1);
+        if (
+          transition ===
+          'bound app return with protection loss before readiness'
+        ) {
+          authorized = false;
+          await act(async () => {
+            scene.lock();
+            for (const notify of [...native])
+              notify({ kind: 'protectedData', available: false });
+          });
+          await act(async () => scene.status('ready'));
+          // A later readiness callback cannot revive the revoked body, even hidden.
+          expect(
+            screen.queryByText(f.question.questionText, {
+              includeHiddenElements: true,
+            }),
+          ).toBeNull();
+          expect(
+            screen.getByTestId('synthetic-startup-visit-receipt'),
+          ).not.toHaveTextContent('ready');
+          expect(reads).toHaveBeenCalledTimes(1);
+          return;
+        }
+        await act(async () => scene.status('ready'));
       }
       await screen.findByText(f.question.questionText);
       expect(reads).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId(shellId)).toBe(shell);
       const returned = screen.getByText(f.question.questionText);
-      if (transition === 'app return') expect(returned).not.toBe(original);
+      if (transition === 'unbound app return')
+        expect(returned).not.toBe(original);
       else expect(returned).toBe(original);
       expect(
         screen.getByTestId('synthetic-startup-visit-receipt'),
