@@ -29,6 +29,7 @@ export default function RecordingLibraryPanel({
   onSourceDeleted,
   actionsDisabled = false,
   onBusyChange,
+  onTranscriptEditingChange,
   playbackService = recordingService,
 }: RecordingLibraryPanelProps) {
   const [playbackRequestSourceId, setPlaybackRequestSourceId] = useState<
@@ -172,6 +173,7 @@ export default function RecordingLibraryPanel({
           deletionBusy={disabled}
           onRequestDelete={selected ? undefined : requestTranscriptDelete}
           recordingSourceId={transcriptSourceId}
+          onEditingChange={onTranscriptEditingChange}
           automaticTranscriptionStatus={transcriptionStatus}
           service={transcriptService}
         />

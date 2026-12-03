@@ -8,6 +8,20 @@
         private var link: CADisplayLink?
         private weak var window: UIWindow?
         private weak var scroll: UIScrollView?
+        private weak var scene: UIWindowScene?
+        private var geometry: Geometry?
+        private var lostOwner = false
+
+        private struct Geometry: Equatable {
+            let bounds: CGRect
+            let orientation: Int
+            let scale: CGFloat
+        }
+
+        private func signature(_ window: UIWindow, _ scene: UIWindowScene) -> Geometry {
+            Geometry(bounds: window.bounds, orientation: scene.effectiveGeometry.interfaceOrientation.rawValue, scale: scene.screen.scale)
+        }
+
         private var records: [[String: Any]] = []
         private var directory: URL?
 
@@ -16,6 +30,7 @@
         }
 
         func start() throws {
+            guard self.directory == nil else { throw NSError(domain: "HealthScrollCapture", code: 4) }
             let defaults = UserDefaults.standard
             let ownerID: String
             switch defaults.string(forKey: "OROT_TEST_SCENARIO") {
@@ -28,13 +43,14 @@
             }
             // Each scene can have a key window. Bind the capture to the one containing the tagged scroll.
             let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .filter { $0.activationState == .foregroundActive }
                 .flatMap(\.windows).filter { $0.isKeyWindow && !$0.isHidden }
             let owners: [(UIWindow, UIScrollView)] = windows.flatMap { window in
                 descendants(window).filter { $0.accessibilityIdentifier == ownerID }.compactMap { owner in
                     descendants(owner).compactMap { $0 as? UIScrollView }.first.map { (window, $0) }
                 }
             }
-            guard owners.count == 1, let (window, scroll) = owners.first else {
+            guard owners.count == 1, let (window, scroll) = owners.first, let scene = window.windowScene else {
                 throw NSError(domain: "HealthScrollCapture", code: 1)
             }
             // Bounce is not overflow: refuse to arm unless this actual owner can scroll.
@@ -43,8 +59,13 @@
             }
             let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("health-scroll-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            self.window = window; self.scroll = scroll; self.directory = directory; records = []
-            link?.invalidate()
+            self.window = window
+            self.scroll = scroll
+            self.directory = directory
+            self.scene = scene
+            geometry = signature(window, scene)
+            records = []
+            lostOwner = false
             let link = CADisplayLink(target: self, selector: #selector(sample))
             link.preferredFramesPerSecond = 12
             link.add(to: .main, forMode: .common)
@@ -52,8 +73,12 @@
         }
 
         @objc private func sample() {
-            guard let window, let scene = window.windowScene, let scroll, scroll.window === window,
-                  let directory, scroll.isDragging, records.count < 48 else { return }
+            guard let directory, !lostOwner else { return }
+            guard let (window, scene, scroll) = currentOwner() else {
+                lostOwner = true
+                return
+            }
+            guard scroll.isDragging, records.count < 48 else { return }
             let screen = scene.screen
             let bounds = window.bounds
             let orientation = scene.effectiveGeometry.interfaceOrientation.rawValue
@@ -83,9 +108,28 @@
                             "windowOverrideStyle": window.overrideUserInterfaceStyle.rawValue])
         }
 
+        private func currentOwner() -> (UIWindow, UIWindowScene, UIScrollView)? {
+            guard let window, let scene, let scroll, window.windowScene === scene,
+                  scroll.window === window, window.isKeyWindow, !window.isHidden,
+                  scene.activationState == .foregroundActive,
+                  geometry == signature(window, scene)
+            else { return nil }
+            return (window, scene, scroll)
+        }
+
         func stop() throws -> String {
-            link?.invalidate(); link = nil
             guard let directory else { throw NSError(domain: "HealthScrollCapture", code: 2) }
+            link?.invalidate()
+            link = nil
+            defer {
+                self.directory = nil
+                window = nil
+                scroll = nil
+                scene = nil
+                geometry = nil
+                records = []
+            }
+            guard !lostOwner, currentOwner() != nil else { throw NSError(domain: "HealthScrollCapture", code: 5) }
             let data = try JSONSerialization.data(withJSONObject: records, options: [.prettyPrinted, .sortedKeys])
             try data.write(to: directory.appendingPathComponent("frames.json"))
             let offsets = records.compactMap { $0["offsetY"] as? CGFloat }

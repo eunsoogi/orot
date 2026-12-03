@@ -32,6 +32,7 @@ export function GeneratedReportCatalogRemoval({
   return (
     <MaterialLibrarySwipeRow
       disabled={false}
+      nativeDeleteAppearance="full-size-delete"
       divider={divider}
       revealed={revealed}
       onRevealedChange={onReveal}
