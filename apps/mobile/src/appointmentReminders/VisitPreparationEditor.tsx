@@ -122,12 +122,18 @@ export function VisitPreparationEditor({
             />
             <AppButton
               title={t('visitPreparation.up')}
+              accessibilityLabel={t('visitPreparation.upQuestion', {
+                number: index + 1,
+              })}
               disabled={busy || index === 0}
               onPress={() => move(index, -1)}
               variant="text"
             />
             <AppButton
               title={t('visitPreparation.down')}
+              accessibilityLabel={t('visitPreparation.downQuestion', {
+                number: index + 1,
+              })}
               disabled={busy || index === draft.questions.length - 1}
               onPress={() => move(index, 1)}
               variant="text"

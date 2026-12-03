@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
+import { t } from '../i18n';
 import {
   readVisitPreparation,
   saveVisitPreparation,
@@ -172,17 +173,19 @@ export function useVisitPreparationEditor({
   }
 
   function move(index: number, offset: number) {
-    setDraft(value => {
-      if (!value) return value;
-      const questions = [...value.questions];
-      const target = index + offset;
-      if (target < 0 || target >= questions.length) return value;
-      [questions[index], questions[target]] = [
-        questions[target]!,
-        questions[index]!,
-      ];
-      return { ...value, questions };
-    });
+    const target = index + offset;
+    if (busy || !draft || !draft.questions[index] || !draft.questions[target])
+      return;
+    const questions = [...draft.questions];
+    [questions[index], questions[target]] = [
+      questions[target]!,
+      questions[index]!,
+    ];
+    setDraft({ ...draft, questions });
+    // Keep the spoken result outside the state updater so React cannot replay it.
+    AccessibilityInfo.announceForAccessibility(
+      t('visitPreparation.moved', { from: index + 1, to: target + 1 }),
+    );
   }
 
   const reload = () => setAttempt(value => value + 1);

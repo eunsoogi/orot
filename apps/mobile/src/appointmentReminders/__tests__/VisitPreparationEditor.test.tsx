@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import { readVisitPreparation, saveVisitPreparation } from '@orot/storage';
 import type { RestoredSavedVisitQuestions } from '../../aiFeatures/integration/savedVisitQuestionTypes';
@@ -99,9 +99,24 @@ test('edits, filters and reorders reviewed questions and saves the selected refe
   await fireEvent.press(
     screen.getAllByRole('button', { name: '진료 질문에서 제외' })[1]!,
   );
-  await fireEvent.press(
-    screen.getAllByRole('button', { name: '위로 이동' })[1]!,
-  );
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
+  const firstUp = screen.getByRole('button', { name: '질문 1 위로 이동' });
+  const secondUp = screen.getByRole('button', { name: '질문 2 위로 이동' });
+  expect(firstUp).toBeDisabled();
+  expect(secondUp).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: '질문 1 아래로 이동' }),
+  ).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: '질문 2 아래로 이동' }),
+  ).toBeDisabled();
+  await fireEvent.press(secondUp);
+  expect(screen.getByLabelText('질문 1')).toHaveDisplayValue('Question b');
+  expect(screen.getByLabelText('질문 2')).toHaveDisplayValue('Edited question');
+  expect(announce).toHaveBeenCalledTimes(1);
+  expect(announce).toHaveBeenCalledWith('질문 2번을 1번 위치로 옮겼어요.');
   await fireEvent.press(
     screen.getByRole('button', { name: 'Synthetic report' }),
   );
