@@ -141,9 +141,7 @@ test('one Daily Summary tap survives a busy root reported after its only settled
     const wake = createDailyReminderNavigationWake({
       isSettled: () => !controller.getSnapshot().isTransitioning,
       canWake: () => alive,
-      retry: () => {
-        void drain();
-      },
+      retry: () => drain(),
     });
     const deliver = createDailyReminderDelivery({
       consume: async () => nativeTarget,

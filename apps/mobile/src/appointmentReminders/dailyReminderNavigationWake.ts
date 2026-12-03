@@ -15,7 +15,7 @@ export function createDailyReminderNavigationWake(input: {
     if (queued || !input.canWake()) return;
     waiting = false;
     queued = true;
-    void Promise.resolve().then(() => {
+    Promise.resolve().then(() => {
       queued = false;
       if (input.canWake()) input.retry();
     });
