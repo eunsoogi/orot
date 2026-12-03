@@ -11,6 +11,7 @@ import { useConversationSessions } from '../../ragConversation/ConversationSessi
 import { conversationHistoryRecoveryProps } from '../../ragConversation/conversationHistoryRecoveryProps';
 import { createConversationScreenSources } from '../../ragConversation/conversationScreenSources';
 import { currentConversationMessages } from '../../ragConversation/currentConversationMessages';
+import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
 import { styles } from '../../ragConversation/ConversationScreen.styles';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { useConversationScreenLayout } from '../../ragConversation/useConversationScreenLayout';
@@ -19,12 +20,14 @@ import { ConversationSourcePresentationScopes } from './ConversationSourcePresen
 import { createNextVisitQuestionsTheme } from './nextVisitQuestionsRoutePresentation';
 import type { AiFeatureFlowScreenProps } from './AiFeatureFlowScreenTypes';
 import { t } from '../../i18n';
+import { useHistorySourceRetention } from './useHistorySourceRetention';
 
 /** History is a presentation of the existing conversation owner, not a session
  * picker or a second editable conversation. Only local reads are admitted. */
 export function ConversationReadOnlyRoute({
   isEntryCurrent,
   ownsConversationPresentation,
+  historyBehindOwnSource,
   navigationRouteKey,
   onBack,
   onOpenSource,
@@ -33,6 +36,7 @@ export function ConversationReadOnlyRoute({
   AiFeatureFlowScreenProps,
   | 'isEntryCurrent'
   | 'ownsConversationPresentation'
+  | 'historyBehindOwnSource'
   | 'navigationRouteKey'
   | 'onBack'
   | 'onOpenSource'
@@ -53,8 +57,13 @@ export function ConversationReadOnlyRoute({
   const ownsCurrentSession = () =>
     isEntryCurrent?.() !== false && store.getSnapshot().activeId === session.id;
   const lease = store.savedReportLease(session.id);
-  const id = lease?.id,
-    version = lease?.version;
+  const { id, version } = lease ?? {};
+  const retainHistory = useHistorySourceRetention(
+    session,
+    lease ?? undefined,
+    canPaint,
+    historyBehindOwnSource === true,
+  );
   const photoCurrent = useCallback(() => {
     const currentLease = store.savedReportLease(session.id);
     return Boolean(
@@ -95,11 +104,13 @@ export function ConversationReadOnlyRoute({
     },
   };
   const recovery = conversationHistoryRecoveryProps(session, store, canPaint);
-  const messages = currentConversationMessages(session, canPaint).map(
-    message =>
-      message.retryHealthSummary
-        ? { ...message, retryHealthSummary: undefined }
-        : message,
+  const messages = currentConversationMessages(
+    session,
+    canPaint || retainHistory,
+  ).map(message =>
+    message.retryHealthSummary
+      ? { ...message, retryHealthSummary: undefined }
+      : message,
   );
   return (
     <ConversationSourcePresentationScopes
@@ -123,6 +134,13 @@ export function ConversationReadOnlyRoute({
           >
             <ConversationHistory
               {...recovery}
+              savedHistoryDisplay={
+                retainHistory
+                  ? visibleSavedHistoryDisplay(session)
+                  : recovery.savedHistoryDisplay
+              }
+              ownsViewport={ownsCurrentSession}
+              readingPositionSuspended={retainHistory}
               {...sources}
               onLoadOlderHistory={signal =>
                 !ownsCurrentSession()

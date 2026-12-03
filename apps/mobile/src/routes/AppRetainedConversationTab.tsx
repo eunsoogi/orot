@@ -30,6 +30,14 @@ export function conversationTabAuthority(
   isConversationSelected: () => boolean,
 ) {
   return {
+    isOwnHistorySourceCover: () => {
+      const { currentRoute, routes } = controller.getSnapshot();
+      return (
+        route.name === 'conversation-history' &&
+        currentRoute.name === 'source-detail' &&
+        routes.at(-2)?.key === route.key
+      );
+    },
     isRouteCurrent: () => {
       const snapshot = controller.getSnapshot();
       return (
