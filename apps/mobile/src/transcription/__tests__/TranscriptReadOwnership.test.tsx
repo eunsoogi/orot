@@ -31,7 +31,7 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
       .mockImplementationOnce(async () => view)
       .mockImplementationOnce(
         () =>
-          new Promise(resolve => {
+          new Promise<TranscriptRecordingView>(resolve => {
             finish = resolve;
           }),
       );
@@ -61,7 +61,7 @@ test('a deletion before the latest recording is known rejects its late result', 
   let finish!: (next: TranscriptRecordingView) => void;
   const service = {
     load: () =>
-      new Promise(resolve => {
+      new Promise<TranscriptRecordingView>(resolve => {
         finish = resolve;
       }),
   };
@@ -87,7 +87,7 @@ test('a late automatic read cannot roll back a published manual correction', asy
     .mockResolvedValueOnce(original)
     .mockImplementationOnce(
       () =>
-        new Promise(resolve => {
+        new Promise<TranscriptRecordingView>(resolve => {
           finish = resolve;
         }),
     )
@@ -121,7 +121,7 @@ test('deletion retires A while a new database may restore the same source ID', a
     .fn<Promise<TranscriptRecordingView>, []>()
     .mockImplementationOnce(
       () =>
-        new Promise(resolve => {
+        new Promise<TranscriptRecordingView>(resolve => {
           finishA = resolve;
         }),
     )
