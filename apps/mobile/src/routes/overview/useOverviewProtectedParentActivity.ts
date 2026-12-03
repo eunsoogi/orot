@@ -42,6 +42,7 @@ export function useOverviewProtectedParentActivity(
     let phaseRevision = 0;
     let mounted = true;
     let offset: ReturnType<typeof captureOverviewForegroundOffset>;
+    let resumeWorkoutProof: (() => boolean) | undefined;
     let parkedRefusal: typeof heartReceipt.current;
     const recovery = createOverviewForegroundRecovery();
     const foreground = () =>
@@ -103,9 +104,14 @@ export function useOverviewProtectedParentActivity(
         if (deferredRead.current !== undefined || takeStartupWake()) {
           offset = undefined;
           recovery.clear();
+          resumeWorkoutProof = undefined;
           markResumed();
           retry();
-        } else if (interruptedWorkout.current?.resume() || recovery.resume()) {
+        } else if (
+          interruptedWorkout.current?.resume() ||
+          recovery.resume() ||
+          resumeWorkoutProof?.()
+        ) {
           markResumed();
         } else if (parked && receipt?.revalidate) {
           markResumed();
@@ -160,17 +166,33 @@ export function useOverviewProtectedParentActivity(
               },
               reject: () => clearSnapshot(false, true),
               accept() {
-                const recoveryRevision = phaseRevision; // Recovery can resume later.
-                restoreOffset(current);
-                restoreOverviewWorkoutProof(receipt, {
-                  current: () =>
-                    current() &&
-                    recoveryRevision === phaseRevision &&
-                    receipt === heartReceipt.current,
-                  publish: publishWorkout,
-                  retire: retireWorkout,
-                  sourceChanged: retry,
-                });
+                // Keep the workout demand until its own proof settles. A
+                // second app switch invalidates the probe, not the demand.
+                resumeWorkoutProof = () => {
+                  const ownsReceipt = () =>
+                    current() && receipt === heartReceipt.current;
+                  if (!ownsReceipt()) {
+                    resumeWorkoutProof = undefined;
+                    return false;
+                  }
+                  const recoveryRevision = phaseRevision;
+                  restoreOffset(ownsReceipt);
+                  restoreOverviewWorkoutProof(receipt, {
+                    current: () =>
+                      ownsReceipt() && recoveryRevision === phaseRevision,
+                    publish: next => {
+                      resumeWorkoutProof = undefined;
+                      publishWorkout(next);
+                    },
+                    retire: () => {
+                      resumeWorkoutProof = undefined;
+                      retireWorkout();
+                    },
+                    sourceChanged: retry,
+                  });
+                  return true;
+                };
+                resumeWorkoutProof();
               },
               reportUnavailable() {
                 offset = undefined;
@@ -201,6 +223,7 @@ export function useOverviewProtectedParentActivity(
             resumed = false;
             offset = undefined;
             recovery.clear();
+            resumeWorkoutProof = undefined;
             startupProtection.clear();
             loadGeneration.current++;
             deferredRead.current ??= 0;
@@ -211,6 +234,7 @@ export function useOverviewProtectedParentActivity(
               startupProtection.clear();
               offset = undefined;
               recovery.clear();
+              resumeWorkoutProof = undefined;
               loadGeneration.current++;
               clearSnapshot();
             } else if (sawLock) {
