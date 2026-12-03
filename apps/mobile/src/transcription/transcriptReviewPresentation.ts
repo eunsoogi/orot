@@ -61,3 +61,9 @@ export function errorLabel(error: TranscriptError): string {
   }
   return t(`recording.transcript.error.${error}`);
 }
+
+export function transcriptionCreationLabel(busy: boolean): string {
+  return busy
+    ? t('recording.transcript.creating')
+    : t('recording.transcript.create');
+}

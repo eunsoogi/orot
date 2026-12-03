@@ -474,6 +474,7 @@
 		F24E0000000000000000000A /* swift-package-support-sentencepiece in Frameworks */ = {isa = PBXBuildFile; productRef = F24E00000000000000000022 /* swift-package-support-sentencepiece */; };
 		F5C1F537290F12893BBE97E9 /* TestFixtureState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE6F89196C20B76EB9AEC58 /* TestFixtureState.swift */; };
 		F7534DE9B1E4004AF1E0777B /* RecordingFixtureUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C06E28A09D80D57AFD9F39 /* RecordingFixtureUITestConditions.swift */; };
+		214EF4282995A093AF13CAE9 /* RecordingTranscriptEditingUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 085FC5EAD38884B437A209E1 /* RecordingTranscriptEditingUITestConditions.swift */; };
 		FA2BC94BE200F14DD648E466 /* RecordingLibraryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F99104BC0DC6E9F9EF04286 /* RecordingLibraryUITests.swift */; };
 		607365FCA0E94B0589DEAF02 /* RecordingDeletionLatencyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A670E5C349B64234AA94155A /* RecordingDeletionLatencyUITests.swift */; };
 		4F4BD3A1B2C3406F9A8D1234 /* RecordingDeletionRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFE1D3A1B2C3406F9A8D1234 /* RecordingDeletionRecoveryUITests.swift */; };
@@ -640,6 +641,7 @@
 		B11200000000000000000007 /* OpenAIProviderAuthCopy.strings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = OpenAIProviderAuthCopy.strings; path = OrotMobile/OpenAIProviderAuthCopy.strings; sourceTree = "<group>"; };
 		B11200000000000000000006 /* ManualHistoryDateCopy.strings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = ManualHistoryDateCopy.strings; path = OrotMobile/ManualHistoryDateCopy.strings; sourceTree = "<group>"; };
 		17C06E28A09D80D57AFD9F39 /* RecordingFixtureUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingFixtureUITestConditions.swift; sourceTree = "<group>"; };
+		085FC5EAD38884B437A209E1 /* RecordingTranscriptEditingUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingTranscriptEditingUITestConditions.swift; sourceTree = "<group>"; };
 		193134B9C1038B897CDFD6FE /* Pods-OrotIntegrationTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OrotIntegrationTests.release.xcconfig"; path = "Target Support Files/Pods-OrotIntegrationTests/Pods-OrotIntegrationTests.release.xcconfig"; sourceTree = "<group>"; };
 		1972BAC3D96A140512956AE4 /* RenderedTextUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RenderedTextUITestConditions.swift; sourceTree = "<group>"; };
 		1F99104BC0DC6E9F9EF04286 /* RecordingLibraryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingLibraryUITests.swift; sourceTree = "<group>"; };
@@ -1643,6 +1645,7 @@
 				CA4C008D18154122AA378350 /* AuthConsentWaitRegression.swift */,
 				1972BAC3D96A140512956AE4 /* RenderedTextUITestConditions.swift */,
 				17C06E28A09D80D57AFD9F39 /* RecordingFixtureUITestConditions.swift */,
+				085FC5EAD38884B437A209E1 /* RecordingTranscriptEditingUITestConditions.swift */,
 				1F99104BC0DC6E9F9EF04286 /* RecordingLibraryUITests.swift */,
 				A670E5C349B64234AA94155A /* RecordingDeletionLatencyUITests.swift */,
 				AFE1D3A1B2C3406F9A8D1234 /* RecordingDeletionRecoveryUITests.swift */,
@@ -2334,6 +2337,7 @@
 				2E36EE573FDE4C56822B9AC1 /* AuthConsentWaitRegression.swift in Sources */,
 				2F12B87418286448ACE4235E /* RenderedTextUITestConditions.swift in Sources */,
 				F7534DE9B1E4004AF1E0777B /* RecordingFixtureUITestConditions.swift in Sources */,
+				214EF4282995A093AF13CAE9 /* RecordingTranscriptEditingUITestConditions.swift in Sources */,
 				FA2BC94BE200F14DD648E466 /* RecordingLibraryUITests.swift in Sources */,
 				607365FCA0E94B0589DEAF02 /* RecordingDeletionLatencyUITests.swift in Sources */,
 				4F4BD3A1B2C3406F9A8D1234 /* RecordingDeletionRecoveryUITests.swift in Sources */,
