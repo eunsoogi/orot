@@ -35,6 +35,7 @@ export interface AppRouteContentProps {
   readonly backupPreparationState: BackupPreparationDisplayState;
   readonly retryBackupPreparation: () => Promise<void>;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
+  readonly appointmentVerificationPending?: boolean;
   readonly nextAppointment: Appointment | null;
   readonly recordings: readonly RecordingSourceRecord[];
   readonly recordingState: 'loading' | 'ready' | 'failed';

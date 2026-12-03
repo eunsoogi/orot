@@ -22,6 +22,7 @@ export function openOpSqliteFileQueue() {
   let afterControl: ((query: string) => void) | undefined;
   let afterSubmit: ((query: string) => void) | undefined;
   let beforeWorker: ((query: string) => Promise<void>) | undefined;
+  let worker: ((query: string, elapsedMs: number) => void) | undefined;
   let tail = Promise.resolve();
   function executeSync(query: string, bindings: SqlValue[] = []): SqlResult {
     const statement = handle.prepare(query);
@@ -46,7 +47,9 @@ export function openOpSqliteFileQueue() {
           nextTurn(() => {
             try {
               if (aggregate) mark('aggregate_worker_start');
+              const started = performance.now();
               const value = executeSync(query, bindings);
+              worker?.(query, performance.now() - started);
               if (aggregate) mark('aggregate_worker_end');
               resolve(value);
             } catch (error) {
@@ -102,6 +105,9 @@ export function openOpSqliteFileQueue() {
     mark,
     delayWorker(callback?: (query: string) => Promise<void>) {
       beforeWorker = callback;
+    },
+    observeWorker(callback?: (query: string, elapsedMs: number) => void) {
+      worker = callback;
     },
     observeControl(callback?: (query: string) => void) {
       afterControl = callback;

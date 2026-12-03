@@ -12,7 +12,7 @@ import {
 } from '../../navigation/overviewNativeSceneAdmission';
 import { sameRetainedVisitScene } from './visitNativeSceneStamp';
 
-type Witness = { confirm(): Promise<boolean> };
+type Witness = { confirm(mode: 'retained'): Promise<boolean> };
 
 /** UIKit readiness is not a protection grant: recheck the original owner's
  * native witness after the ready event, then exact route/selection again. */
@@ -21,6 +21,7 @@ export async function reproveOverviewVisit(
   witness: Witness | undefined,
   ownerCurrent: () => boolean,
   admitted: OverviewNativeSceneIdentity | undefined,
+  retire: () => void,
   verifiedEmpty = false,
 ) {
   if (!owner) return verifiedEmpty && ownerCurrent();
@@ -28,18 +29,22 @@ export async function reproveOverviewVisit(
   const { signal } = owner;
   const current = () => !signal.aborted && ownerCurrent();
   try {
-    return (
-      current() &&
-      (await waitForOverviewNativeScene(signal, current)) &&
-      current() &&
-      (await witness.confirm()) &&
-      current() &&
-      sameRetainedVisitScene(
-        admitted,
-        await readOverviewNativeSceneIdentity(),
-      ) &&
-      current()
-    );
+    if (
+      !current() ||
+      !(await waitForOverviewNativeScene(signal, current)) ||
+      !current() ||
+      !(await witness.confirm('retained')) ||
+      !current()
+    )
+      return false;
+    const resumed = await readOverviewNativeSceneIdentity();
+    if (!current()) return false;
+    if (
+      resumed &&
+      (resumed.window !== admitted.window || resumed.lock !== admitted.lock)
+    )
+      retire();
+    return sameRetainedVisitScene(admitted, resumed);
   } catch {
     return false;
   }

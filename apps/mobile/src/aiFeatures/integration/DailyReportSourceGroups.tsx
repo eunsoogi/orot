@@ -14,6 +14,7 @@ export function DailyReportSourceGroups({
   onSelect,
   busy,
   controlsDisabled = false,
+  sourceActionsDisabled = false,
   transcript,
   testIDPrefix,
 }: {
@@ -25,6 +26,7 @@ export function DailyReportSourceGroups({
   readonly onSelect: (index: number) => void;
   readonly busy: boolean;
   readonly controlsDisabled?: boolean;
+  readonly sourceActionsDisabled?: boolean;
   readonly transcript: boolean;
   readonly testIDPrefix?: string;
 }) {
@@ -39,9 +41,9 @@ export function DailyReportSourceGroups({
         }
         title={t('dailyReport.sourceLink', { number: position + 1 })}
         transcript={transcript}
-        disabled={busy || controlsDisabled}
+        disabled={busy || controlsDisabled || sourceActionsDisabled}
         onPress={() => {
-          if (!controlsDisabled) onSelect(index);
+          if (!controlsDisabled && !sourceActionsDisabled) onSelect(index);
         }}
       />
     ));

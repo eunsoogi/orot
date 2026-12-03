@@ -117,14 +117,7 @@ test.each([
       const bound = transition.startsWith('bound app return');
       if (bound) await fireEvent(original, 'bound', 1);
       const expectPendingBody = () => {
-        // An armed native surface can retain painted content, but a normal
-        // accessibility query must not expose it until foreground reproof.
-        expect(screen.queryByText(f.question.questionText)).toBeNull();
-        expect(
-          screen.queryByText(f.question.questionText, {
-            includeHiddenElements: true,
-          }),
-        ).toBe(bound ? original : null);
+        expect(screen.getByText(f.question.questionText)).toBe(original);
       };
       expect(reads).toHaveBeenCalledTimes(1);
       expect(
@@ -194,9 +187,7 @@ test.each([
       expect(reads).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId(shellId)).toBe(shell);
       const returned = screen.getByText(f.question.questionText);
-      if (transition === 'unbound app return')
-        expect(returned).not.toBe(original);
-      else expect(returned).toBe(original);
+      expect(returned).toBe(original);
       expect(
         screen.getByTestId('synthetic-startup-visit-receipt'),
       ).toHaveTextContent('ready');

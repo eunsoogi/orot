@@ -15,7 +15,10 @@ import {
   dailyReportDeadlineFailure,
 } from './dailyReportDeadline';
 import { previewDailyReport } from './dailyReportPreview';
-import { openDailyReportDatabase } from './openDailyReportDatabase';
+import {
+  openDailyReportDatabase,
+  openDailyReportPresentationOwner,
+} from './openDailyReportDatabase';
 import { operationRunId } from './featureRunIdentity';
 import { resolveSelectedAiProvider } from './provider';
 import type { AiFeatureServiceDependencies } from './featureServiceDependencies';
@@ -46,6 +49,20 @@ export function createDailyReportFeature(
     currentIdentity,
     lookup: async (identity, signal, mode) => {
       try {
+        if (mode === 'overview-presentation') {
+          const owner = await openDailyReportPresentationOwner();
+          const result = await createDailyReportStorage(owner.database).lookup(
+            identity,
+            signal,
+            mode,
+          );
+          if (!owner.current()) return { status: 'error' as const };
+          return result.status === 'saved' ||
+            result.status === 'missing' ||
+            result.status === 'deleted'
+            ? { ...result, presentationOwner: owner.current }
+            : result;
+        }
         return await createDailyReportStorage(
           await openDailyReportDatabase(),
         ).lookup(identity, signal, mode);

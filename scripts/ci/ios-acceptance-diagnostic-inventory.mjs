@@ -15,7 +15,7 @@ export const iosAcceptanceDiagnosticTests = [
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
   // Explicit Core run. Seed the generated red and blue photos on an owned, disposable Simulator.
-  'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoAppearsAboveComposerAndSurvivesTabAndForeground',
+  'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoStaysInHistoryAcrossTabsAndForeground',
   // The held Visit request must lose its actual short lease on an owned Core Simulator.
   'OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.

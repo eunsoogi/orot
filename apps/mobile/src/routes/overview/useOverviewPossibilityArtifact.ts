@@ -67,7 +67,7 @@ export function useOverviewPossibilityArtifact({
     setDisplay({ state: 'loading' });
     refresh(value => value + 1);
   }, [retireOperation]);
-  const { canAccess, accessVersion, actionVersion } =
+  const { canAccess, canPresent, accessVersion, actionVersion } =
     useOverviewSavedReportAccess(
       active,
       ownership,
@@ -204,10 +204,10 @@ export function useOverviewPossibilityArtifact({
     sessionId,
     store,
   ]);
-  const renderAction = actionVersion.current;
+  const action = actionVersion.current;
   const generationActionsCurrent = () =>
     openingReady.current &&
-    actionVersion.current === renderAction &&
+    actionVersion.current === action &&
     actionsCurrent?.() !== false;
   const generation = useOverviewPossibilityGeneration({
     store,
@@ -219,24 +219,26 @@ export function useOverviewPossibilityArtifact({
     send,
   });
   const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
+  const retainedPresentationCurrent = () =>
+    active && !unavailable && canPresent();
+  const sameKey = settledLease.current === displayKey;
   const visible = overviewPossibilityVisible({
     admitted,
+    retained: retainedPresentationCurrent(),
     display,
     active,
     session,
     phase,
     lease,
-    sameKey: settledLease.current === displayKey,
+    sameKey,
   });
   return {
     ...visible,
+    retainedPresentationCurrent,
     canAct,
     actionBusy: admitted && generation.busy,
     settledForHandoff:
-      admitted &&
-      Boolean(lease) &&
-      visible.state !== 'loading' &&
-      settledLease.current === displayKey,
+      admitted && !!lease && visible.state !== 'loading' && sameKey,
     canCreate: generation.canCreate,
     create: generation.create,
   };
