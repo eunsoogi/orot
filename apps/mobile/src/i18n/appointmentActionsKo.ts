@@ -4,6 +4,8 @@ export const appointmentActionsKo = {
   'visitPreparation.question': '질문 {number}',
   'visitPreparation.include': '진료 질문에 포함',
   'visitPreparation.exclude': '진료 질문에서 제외',
+  'visitPreparation.includeQuestion': '질문 {number}번을 진료 질문에 포함',
+  'visitPreparation.excludeQuestion': '질문 {number}번을 진료 질문에서 제외',
   'visitPreparation.up': '위로 이동',
   'visitPreparation.down': '아래로 이동',
   'visitPreparation.upQuestion': '질문 {number} 위로 이동',

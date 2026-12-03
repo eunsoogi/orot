@@ -96,9 +96,15 @@ test('edits, filters and reorders reviewed questions and saves the selected refe
     screen.getByLabelText('질문 1'),
     'Edited question',
   );
+  expect(
+    screen.getByRole('button', { name: '질문 1번을 진료 질문에서 제외' }),
+  ).toBeEnabled();
   await fireEvent.press(
-    screen.getAllByRole('button', { name: '진료 질문에서 제외' })[1]!,
+    screen.getByRole('button', { name: '질문 2번을 진료 질문에서 제외' }),
   );
+  expect(
+    screen.getByRole('button', { name: '질문 2번을 진료 질문에 포함' }),
+  ).toBeEnabled();
   const announce = jest
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
     .mockImplementation(() => {});

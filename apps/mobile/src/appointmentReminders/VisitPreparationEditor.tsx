@@ -115,6 +115,12 @@ export function VisitPreparationEditor({
                   ? 'visitPreparation.exclude'
                   : 'visitPreparation.include',
               )}
+              accessibilityLabel={t(
+                row.included
+                  ? 'visitPreparation.excludeQuestion'
+                  : 'visitPreparation.includeQuestion',
+                { number: index + 1 },
+              )}
               accessibilityState={{ selected: row.included }}
               disabled={busy}
               onPress={() => setQuestion(index, { included: !row.included })}
