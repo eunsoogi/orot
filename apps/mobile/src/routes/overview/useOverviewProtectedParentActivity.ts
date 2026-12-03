@@ -111,13 +111,15 @@ export function useOverviewProtectedParentActivity(
       } else if (phase === 'active' && !resumed && foreground()) {
         const generation = loadGeneration.current;
         const revision = phaseRevision;
-        const phaseCurrent = () =>
+        const ownerCurrent = () =>
           mounted &&
           generation === loadGeneration.current &&
           !sawLock &&
-          revision === phaseRevision &&
-          foreground() &&
-          presentationFocused.current;
+          foreground();
+        const phaseCurrent = (owner = receipt) =>
+          owner === heartReceipt.current &&
+          ownerCurrent() &&
+          revision === phaseRevision;
         if (deferredRead.current !== undefined || takeStartupWake()) {
           offset = undefined;
           recovery.clear();
@@ -133,15 +135,13 @@ export function useOverviewProtectedParentActivity(
         } else if (parked && receipt?.revalidate) {
           markResumed();
           const finish = (verdict: WorkoutProofVerdict) => {
-            if (receipt !== heartReceipt.current || !phaseCurrent()) return;
-            if (verdict === 'unchanged') {
-              restoreOffset(
+            if (!phaseCurrent()) return;
+            if (verdict === 'unchanged')
+              return restoreOffset(
                 () =>
                   receipt === heartReceipt.current &&
                   receipt.recoveryOwnerCurrent?.() === true,
               );
-              return;
-            }
             if (
               verdict !== 'unavailable' ||
               receipt.recoveryOwnerCurrent?.() !== true
@@ -153,14 +153,14 @@ export function useOverviewProtectedParentActivity(
             }
             retireWorkout(true);
             const current = () =>
-              phaseCurrent() && receipt.recoveryOwnerCurrent?.() === true;
+              ownerCurrent() && receipt.recoveryOwnerCurrent?.() === true;
             recovery.request({
               current,
               async confirm(signal) {
                 const accepted = await readOrdinary(signal, current);
                 if (
                   !signal.aborted &&
-                  phaseCurrent() &&
+                  ownerCurrent() &&
                   receipt.recoveryOwnerCurrent?.() !== true
                 )
                   clearSnapshot();
@@ -185,7 +185,7 @@ export function useOverviewProtectedParentActivity(
           markResumed();
           resumeUnavailableWorkout(
             receipt,
-            owner => owner === heartReceipt.current && phaseCurrent(),
+            owner => phaseCurrent(owner) && presentationFocused.current,
             publishWorkout,
             restoreOffset,
           );
