@@ -17,12 +17,18 @@ import {
   invalidateDailyReportRun,
   invalidDailyReportStatus,
 } from './dailyReportInvalidation';
-import type { DailyReportSave } from './dailyReportStorageTypes';
+import type { DailyReportContext } from '@orot/domain';
+import { writeDailyReportRevision } from './dailyReportRevisionWrite';
+import type {
+  DailyReportSave,
+  DailyReportSaveOptions,
+  DailyReportSaveResult,
+} from './dailyReportStorageTypes';
 import {
   checkDailyReportSaveCancellation,
+  checkDailyReportSaveFreshness,
   dailyReportSaveFailure,
 } from './dailyReportSaveCancellation';
-import type { DailyReportSaveStatus } from './dailyReportSaveCancellation';
 export type {
   DailyReportLineage,
   DailyReportSave,
@@ -62,17 +68,18 @@ export function createDailyReportStorage(
   async function save(
     input: DailyReportSave,
     signal?: AbortSignal,
-    options?: { mutationReproof: true },
-  ): Promise<{ status: DailyReportSaveStatus; mutationOnly?: true }> {
-    const checked = validateDailyReportSave(input);
-    if (!checked) return { status: 'error' as const };
-    const stored = JSON.stringify({
-      inputLineage: 'complete',
-      ...checked,
-      lineage: input.lineage,
-    });
+    options?: DailyReportSaveOptions,
+  ): Promise<DailyReportSaveResult> {
+    const initial = validateDailyReportSave(input);
+    if (!initial) return { status: 'error' as const };
+    const serialized = (value: typeof initial) =>
+      JSON.stringify({
+        inputLineage: 'complete',
+        ...value,
+        lineage: input.lineage,
+      });
     const guard = await acquireReportCalendarGuard(
-      checked.context,
+      initial.context,
       calendarReader,
       signal,
     );
@@ -81,8 +88,10 @@ export function createDailyReportStorage(
       await ensure();
       let status: 'saved' | 'reused' | 'stale' | 'deleted' = 'stale';
       let mutationOnly = false;
+      let refreshedContext: DailyReportContext | undefined;
       await database.transaction(async tx => {
-        checkDailyReportSaveCancellation(signal);
+        let checked = initial;
+        checkDailyReportSaveCancellation(signal, options?.current);
         const invalid = await tx.execute(
           'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
           [input.runId],
@@ -91,6 +100,26 @@ export function createDailyReportStorage(
           status = await invalidDailyReportStatus(tx, input.runId);
           return;
         }
+        if (options?.refreshInsideSave) {
+          const generation = await readHealthContextGeneration(tx);
+          const original = checked.context.sourceSnapshot;
+          if (generation.deletionGeneration !== original.deletionGeneration)
+            return;
+          if (generation.mutationGeneration > original.mutationGeneration) {
+            // Repeat the complete scoped comparison inside the write transaction
+            // so an unrelated write between proof and save cannot retire the result.
+            const token = await options.refreshInsideSave(tx);
+            if (!token) return;
+            const context = {
+              ...checked.context,
+              sourceSnapshot: { ...original, ...token },
+            };
+            const refreshed = validateDailyReportSave({ ...input, context });
+            if (!refreshed) return;
+            checked = refreshed;
+          }
+        }
+        const stored = serialized(checked);
         // Direct source validation runs inside the same write transaction as the active pointer.
         const records = retainedDailyReportRecords(input.lineage);
         await assertRetainedRecordsCurrent(tx, records, manualHistory);
@@ -119,9 +148,11 @@ export function createDailyReportStorage(
             stableJson(JSON.parse(existing.result_json)) ===
               stableJson(JSON.parse(stored)) &&
             prior?.identity_key === checked.context.identity.key
-          )
+          ) {
             status = head?.active_run_id === input.runId ? 'reused' : 'stale';
-          else if (!existing && prior) status = 'deleted';
+            if (status === 'reused' && checked !== initial)
+              refreshedContext = checked.context;
+          } else if (!existing && prior) status = 'deleted';
           else throw new Error('Run identity conflict.');
           return;
         }
@@ -136,7 +167,7 @@ export function createDailyReportStorage(
           checked.context.sourceSnapshot.mutationGeneration
         ) {
           // Only identify an advanced mutation before a write when the expected head still matches.
-          checkDailyReportSaveCancellation(signal);
+          checkDailyReportSaveCancellation(signal, options?.current);
           mutationOnly =
             options?.mutationReproof === true &&
             generation.mutationGeneration >
@@ -157,44 +188,26 @@ export function createDailyReportStorage(
           (!head || (head.active_run_id ?? null) !== input.mode.expectedRunId)
         )
           return;
-        const revision = head ? Number(head.revision) + 1 : 1;
-        await tx.execute(
-          'INSERT INTO symptom_summary_runs (id, created_at, model_name, result_json) VALUES (?, ?, ?, ?)',
-          [
-            input.runId,
-            checked.report.generatedAt,
-            checked.context.provider.modelId,
-            stored,
-          ],
+        await writeDailyReportRevision(tx, input, checked, head, stored);
+        const calendarCurrent =
+          !checked.context.systemCalendar || (await guard.revalidate(signal));
+        // Canonical storage reserves this connection until the native receipt,
+        // so a source writer cannot enter between the final read and commit.
+        const finalGeneration = await readHealthContextGeneration(tx);
+        const snapshot = checked.context.sourceSnapshot;
+        checkDailyReportSaveCancellation(signal, options?.current);
+        checkDailyReportSaveFreshness(
+          finalGeneration.deletionGeneration === snapshot.deletionGeneration &&
+            finalGeneration.mutationGeneration ===
+              snapshot.mutationGeneration &&
+            calendarCurrent &&
+            guard.isCurrent(),
         );
-        // Batch only the reverse index writes; every lineage row was checked
-        // above and the retained JSON still carries the full ordered lineage.
-        const batchSize = 128; // 384 binds, below SQLite's legacy 999 limit.
-        for (
-          let offset = 0;
-          offset < input.lineage.length;
-          offset += batchSize
-        ) {
-          const batch = input.lineage.slice(offset, offset + batchSize);
-          await tx.execute(
-            'INSERT OR IGNORE INTO symptom_summary_sources (summary_id, record_kind, record_id) VALUES ' +
-              batch.map(() => '(?, ?, ?)').join(', '),
-            batch.flatMap(item => [input.runId, item.kind, item.localId]),
-          );
-        }
-        await tx.execute(
-          'INSERT INTO daily_report_revisions (identity_key, revision, run_id) VALUES (?, ?, ?)',
-          [checked.context.identity.key, revision, input.runId],
-        );
-        await tx.execute(
-          'INSERT INTO daily_report_heads (identity_key, active_run_id, revision, deleted) VALUES (?, ?, ?, 0) ON CONFLICT(identity_key) DO UPDATE SET active_run_id = excluded.active_run_id, revision = excluded.revision, deleted = 0',
-          [checked.context.identity.key, input.runId, revision],
-        );
-        // Downstream saved artifacts must not keep a superseded active revision alive.
-        if (typeof head?.active_run_id === 'string')
-          await invalidateDailyReportRun(tx, head.active_run_id);
-        checkDailyReportSaveCancellation(signal);
+        // Native commit is synchronous. No later JS turn can change this owner
+        // or the observed Calendar lease between validation and dispatch.
+        tx.commit();
         status = 'saved';
+        if (checked !== initial) refreshedContext = checked.context;
       });
       if (!guard.isCurrent()) {
         await invalidateDailyReportRun(database, input.runId);
@@ -202,6 +215,7 @@ export function createDailyReportStorage(
       }
       return {
         status,
+        ...(refreshedContext ? { refreshedContext } : {}),
         ...(mutationOnly ? { mutationOnly: true as const } : {}),
       };
     } catch (error) {

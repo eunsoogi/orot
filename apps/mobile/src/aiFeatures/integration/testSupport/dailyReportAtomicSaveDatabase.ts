@@ -45,6 +45,7 @@ export function interleaveDailyReportSave(
     afterProof(read: number): Promise<void>;
     beforeWrite(attempt: number): void;
     didWrite(attempt: number): void;
+    afterFinalGeneration?(attempt: number): void;
     didCommit(attempt: number): void;
   },
 ) {
@@ -77,6 +78,8 @@ export function interleaveDailyReportSave(
               sql.startsWith('INSERT INTO daily_report_heads');
             if (writing) hooks.beforeWrite(saveAttempts);
             const statementResult = await tx.execute(sql, args);
+            if (writes > before && sql.startsWith(generationQuery))
+              hooks.afterFinalGeneration?.(saveAttempts);
             if (writing) {
               writes++;
               hooks.didWrite(saveAttempts);
@@ -105,6 +108,11 @@ export const outside = (id: string) => ({
   recordedAt: '2035-01-02T01:00:00Z',
   ingestedAt: '2035-01-02T01:00:00Z',
 });
+export const includedAfterProof = {
+  ...reportObservation,
+  id: 'included-after-proof',
+};
+
 export const edited = {
   ...reportObservation,
   value: { kind: 'quantity' as const, amount: 92, unit: 'count/min' },
@@ -120,4 +128,20 @@ export function proofProjection(snapshot: DailyReportSnapshotResult) {
       mutationGeneration: null,
     },
   });
+}
+
+/** Read the active pointer and candidate row directly from the test database. */
+export async function readAtomicReportPersistence(
+  database: SqlDatabase,
+  candidate: string,
+) {
+  const heads = (
+    await database.execute('SELECT active_run_id FROM daily_report_heads')
+  ).rows;
+  const row = (
+    await database.execute('SELECT id FROM symptom_summary_runs WHERE id = ?', [
+      candidate,
+    ])
+  ).rows;
+  return { heads, row };
 }

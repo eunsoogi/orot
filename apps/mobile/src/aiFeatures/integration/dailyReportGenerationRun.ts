@@ -223,7 +223,7 @@ export async function generateDailyReportWithCalendar(
     {
       selected,
       // An unavailable optional read keeps the original token. Only the atomic
-      // save can identify mutation-only drift and admit one local reproof.
+      // save can identify mutation-only drift and admit another local proof.
       refresh,
       dispatchAuthority: input.dispatchAuthority,
       current: currentSelection.currentOwner,

@@ -11,8 +11,10 @@ import {
   atomicReportService,
   edited,
   interleaveDailyReportSave,
+  includedAfterProof,
   outside,
   proofProjection,
+  readAtomicReportPersistence,
 } from './dailyReportAtomicSaveDatabase';
 import {
   prepareReportDatabase,
@@ -29,6 +31,8 @@ type Scenario =
   | 'included edit'
   | 'unrelated deletion'
   | 'repeated drift'
+  | 'repeated drift calendar'
+  | 'new included during reproof'
   | 'competing head'
   | 'stop'
   | 'read error'
@@ -54,11 +58,10 @@ export async function runAtomicSaveRace(scenario: Scenario) {
   const native = scenario.includes('calendar') ? calendarFixture() : undefined;
   const listEvents = native && jest.spyOn(native.bridge, 'listEventsInRange');
   const remote = scenario.startsWith('remote') || scenario === 'refused';
-  const hasPrior = [
-    'repeated drift',
-    'competing head',
-    'head during reproof',
-  ].includes(scenario);
+  const hasPrior =
+    scenario.startsWith('repeated drift') ||
+    scenario === 'competing head' ||
+    scenario === 'head during reproof';
   const store = createDailyReportStorage(connection.database, native?.read);
   const { auth, live, selectionWitness, switchSelection } =
     dailyReportAtomicSaveConsent(
@@ -129,10 +132,14 @@ export async function runAtomicSaveRace(scenario: Scenario) {
       if (native) expect(native.listeners.size).toBeGreaterThan(0);
       switch (scenario) {
         case 'repeated drift':
+        case 'repeated drift calendar':
           await repository.put('health_observation', outside('outside-second'));
           break;
         case 'head during reproof':
           await publishCompeting();
+          break;
+        case 'new included during reproof':
+          await repository.put('health_observation', includedAfterProof);
           break;
         case 'edit during reproof':
           await repository.put('health_observation', edited);
@@ -220,25 +227,17 @@ export async function runAtomicSaveRace(scenario: Scenario) {
         : {}),
     });
     if (listEvents) expect(listEvents).toHaveBeenCalled();
-    const heads = (
-      await connection.database.execute(
-        'SELECT active_run_id FROM daily_report_heads',
-      )
-    ).rows;
-    const row = (
-      await connection.database.execute(
-        'SELECT id FROM symptom_summary_runs WHERE id = ?',
-        [candidate],
-      )
-    ).rows;
+    const persisted = await readAtomicReportPersistence(
+      connection.database,
+      candidate,
+    );
     const saved = await store.lookup(window.context.identity);
     return {
       outcome,
       auth,
       dispatched,
       ...interleaving.observations(),
-      heads,
-      row,
+      ...persisted,
       saved,
       native,
       pendingStages,
