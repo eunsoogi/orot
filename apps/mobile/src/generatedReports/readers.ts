@@ -1,3 +1,4 @@
+import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { savedHistoricalReadAdmission } from './savedReportNativeProtection';
@@ -27,12 +28,11 @@ import type {
   GeneratedReportDetail,
 } from './types';
 import { generatedReportCopy as copy } from './text';
-
 /** Each selection gets fresh source restoration. No model is selected, called, or given history. */
 export function createGeneratedReportReader(
   database: SqlDatabase,
   dependencies = { data: openAiFeatureLocalData, records: openLocalStorage },
-  isCurrentDatabase?: SelectedPossibilityAdmission['isCurrentDatabase'],
+  owns?: SelectedPossibilityAdmission['isCurrentDatabase'],
 ): GeneratedReportReader & {
   readBookmarkedDiseasePossibilities(
     id: string,
@@ -41,6 +41,7 @@ export function createGeneratedReportReader(
 } {
   const bookmarks = createConversationArtifactStorage(database);
   return {
+    standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
       ...(await dependencies.data()),
       // Resolve and recheck the same protected database that admitted the report.
@@ -78,14 +79,13 @@ export function createGeneratedReportReader(
         ? projectGeneratedSummaryDetail(saved.analysis)
         : null;
     },
-    ...(isCurrentDatabase && {
+    ...(owns && {
       prepareCatalogRemoval: protectedConversationCatalogRemoval(
         database,
-        isCurrentDatabase,
+        owns,
       ),
     }),
-    list: before =>
-      listGeneratedReports(database, before, Boolean(isCurrentDatabase)),
+    list: before => listGeneratedReports(database, before, Boolean(owns)),
     async read(row, signal, onHistoricalProtectionLost) {
       if (signal.aborted) return null;
       const admission =
@@ -99,8 +99,11 @@ export function createGeneratedReportReader(
           signal,
           dependencies,
           admission?.confirm,
-          isCurrentDatabase && onHistoricalProtectionLost
-            ? { isCurrentDatabase, retireSelection: onHistoricalProtectionLost }
+          owns && onHistoricalProtectionLost
+            ? {
+                isCurrentDatabase: owns,
+                retireSelection: onHistoricalProtectionLost,
+              }
             : undefined,
         );
         displayed = !signal.aborted && result !== null;

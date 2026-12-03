@@ -10,6 +10,18 @@ import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedC
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import type { GeneratedReportDetail, GeneratedReportRow } from './types';
+import type { ArchivedCitationTarget } from '../ragConversation/useArchivedCitationOpen';
+
+type ConversationGeneratedReportDetail = Omit<
+  GeneratedReportDetail,
+  'conversationSources'
+> & {
+  readonly conversationSources?: NonNullable<
+    GeneratedReportDetail['conversationSources']
+  > & {
+    readonly target: ArchivedCitationTarget;
+  };
+};
 import {
   holdSelectedPossibilityAdmission,
   type SelectedPossibilityAdmission,
@@ -23,7 +35,7 @@ export async function readConversationReportEvidence(
   row: GeneratedReportRow,
   signal: AbortSignal,
   admission?: SelectedPossibilityAdmission,
-): Promise<GeneratedReportDetail | null> {
+): Promise<ConversationGeneratedReportDetail | null> {
   if (
     row.kind !== 'possibilities' ||
     row.key !== `conversation:${row.id}` ||
@@ -149,7 +161,7 @@ export function projectConversationPossibility(
   sessionVersion: number,
   report: NonNullable<GeneratedReportDetail['conversationPossibility']>,
   possibilityOriginalCurrent?: () => boolean,
-): GeneratedReportDetail {
+): ConversationGeneratedReportDetail {
   // Only one exact non-photo match may be offered to the archived selector.
   const matches = new Map<string, number>();
   for (const source of saved.sources) {

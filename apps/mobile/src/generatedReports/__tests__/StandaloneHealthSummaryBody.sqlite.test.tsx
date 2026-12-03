@@ -1,4 +1,10 @@
-import { act, render } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
@@ -11,6 +17,8 @@ import {
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { generatedReportCopy as copy } from '../text';
 import { listRecentMaterial } from '../catalog';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { renderRecordsRouteTest } from '../../routes/testSupport/renderRecordsRouteTest';
 
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
@@ -19,6 +27,10 @@ jest.mock('../readers', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
 const original = '심박수 128 count/min 기록이 있어요.';
 
 async function fixture() {
@@ -26,10 +38,15 @@ async function fixture() {
   const unexpectedSourceRead = jest.fn(async () => {
     throw new Error('Historical display cannot open source readers.');
   });
-  const reader = createGeneratedReportReader(f.database, {
-    data: unexpectedSourceRead,
-    records: async () => f.repository,
-  });
+  const protectedDatabase = guardedNativeDatabase(f.database);
+  const reader = createGeneratedReportReader(
+    protectedDatabase,
+    {
+      data: unexpectedSourceRead,
+      records: async () => f.repository,
+    },
+    owner => owner === protectedDatabase,
+  );
   const row = (await reader.list()).find(item => item.id === f.saved.id)!;
   const revise = (value: number | string) => {
     const path = typeof value === 'number' ? '$.value.amount' : '$.value.unit';
@@ -59,12 +76,12 @@ async function recent({ database, row }: Awaited<ReturnType<typeof fixture>>) {
 type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
 type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
 function nativeProtection() {
-  let listener: ((event: Event) => void) | undefined;
+  const listeners = new Set<(event: Event) => void>();
   const verify = jest.fn<Promise<boolean>, []>().mockResolvedValue(true);
   const subscribed = jest.fn((next: (event: Event) => void) => {
-    listener = next;
+    listeners.add(next);
     return () => {
-      listener = undefined;
+      listeners.delete(next);
     };
   });
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -77,7 +94,9 @@ function nativeProtection() {
     verify,
     subscribed,
     lock: () =>
-      listener?.({ kind: 'protectedData', available: false } as Event),
+      listeners.forEach(listener =>
+        listener({ kind: 'protectedData', available: false } as Event),
+      ),
   };
 }
 beforeEach(() => {
@@ -91,28 +110,149 @@ test.each([83, 'beats/min'])(
       const bytes = await f.body();
       await f.revise(value);
       expect(await f.body()).toBe(bytes);
-      expect(await recent(f)).toEqual({ ...f.row, unavailable: false });
+      const { removalVersion: _, ...recentRow } = f.row;
+      expect(await recent(f)).toEqual({ ...recentRow, unavailable: false });
       const detail = await f.read();
       expect(detail?.paragraphs).toContain(original);
       expect(detail?.warning).toBe(copy.historicalHealthSummary);
-      expect(detail?.conversationSources).toBeUndefined();
+      const sources = detail?.conversationSources;
+      expect(sources?.citations).toHaveLength(1);
+      if (!sources || !('standaloneSummaryRevision' in sources.target))
+        throw new Error('Missing standalone source target.');
+      const { target, citations } = sources;
+      const openSource = () =>
+        f.reader.standaloneSummarySources?.(
+          target,
+          citations[0]!.ordinal,
+          new AbortController().signal,
+        );
+      const verify = jest.mocked(
+        conversationExecutionNative()!.protectedDataAvailable,
+      );
+      verify.mockResolvedValueOnce(false);
+      expect(await openSource()).toBeUndefined();
+      const selected = await openSource();
+      expect(selected).toBeDefined();
+      const source = await selected?.read(new AbortController().signal);
+      expect(source).toMatchObject({
+        status: 'available',
+        document: {
+          sourceKind: 'health_context_period',
+          report: {
+            quantities: [
+              expect.objectContaining({
+                unit: typeof value === 'string' ? value : 'count/min',
+                days: [
+                  expect.objectContaining({
+                    latest: typeof value === 'number' ? value : 72,
+                  }),
+                ],
+              }),
+            ],
+          },
+        },
+      });
       expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
+      const onOpenCitation = jest.fn();
       const ui = await render(
         <NavigationMotionContext.Provider value>
-          <GeneratedReportContent detail={detail!} />
+          <GeneratedReportContent
+            detail={detail!}
+            onOpenCitation={onOpenCitation}
+          />
         </NavigationMotionContext.Provider>,
       );
       expect(ui.getByText(original)).toBeVisible();
-      expect(ui.queryByRole('link')).toBeNull();
+      const sourceButton = ui.getByRole('button', { name: '건강 기록' });
+      expect(sourceButton).toBeVisible();
+      await fireEvent.press(sourceButton);
+      expect(onOpenCitation).toHaveBeenCalledWith(
+        { target: sources.target, ordinal: sources.citations[0]!.ordinal },
+        sources.citations[0],
+      );
+      verify.mockResolvedValueOnce(false);
+      expect(await selected?.read(new AbortController().signal)).toEqual({
+        status: 'unavailable',
+      });
       await ui.unmount();
       await f.quarantine();
       expect(await recent(f)).toBeUndefined();
       expect(await f.read()).toBeNull();
+      expect(await selected?.read(new AbortController().signal)).toEqual({
+        status: 'unavailable',
+      });
     } finally {
       f.close();
     }
   },
 );
+
+test.each(['Back', 'native lock'] as const)(
+  'the visible Records source handles %s after loading the edited period',
+  async action => {
+    AppState.currentState = 'active';
+    const protection = nativeProtection();
+    const f = await fixture();
+    try {
+      await f.revise(83);
+      jest.mocked(openGeneratedReportReader).mockResolvedValue(f.reader);
+      const navigation = await renderRecordsRouteTest();
+      await fireEvent.press(
+        screen.getByTestId('records-open-generated-reports'),
+      );
+      await fireEvent.press(
+        await screen.findByTestId(`generated-report-${f.row.key}`),
+      );
+      await waitFor(() => expect(screen.getByText(original)).toBeVisible());
+      await fireEvent.press(
+        await screen.findByTestId('generated-report-source-citation-0'),
+      );
+      expect(navigation.getSnapshot().currentRoute.name).toBe(
+        'generated-report-source',
+      );
+      expect(
+        await screen.findByTestId('ai-feature-source-content'),
+      ).toBeVisible();
+      if (action === 'native lock') {
+        await act(async () => protection.lock());
+        expect(AppState.currentState).toBe('active');
+        expect(
+          screen.getByTestId('generated-report-source-unavailable'),
+        ).toBeVisible();
+        expect(screen.queryByTestId('ai-feature-source-content')).toBeNull();
+      } else {
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+        await waitFor(() => expect(screen.getByText(original)).toBeVisible());
+      }
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test('a source deleted after selection cannot be opened from the saved binding', async () => {
+  const f = await fixture();
+  try {
+    await f.revise(83);
+    const sources = (await f.read())?.conversationSources;
+    if (!sources || !('standaloneSummaryRevision' in sources.target))
+      throw new Error('Missing standalone source target.');
+    const signal = new AbortController().signal;
+    const selected = await f.reader.standaloneSummarySources?.(
+      sources.target,
+      sources.citations[0]!.ordinal,
+      signal,
+    );
+    expect(selected).toBeDefined();
+    await f.repository.delete('health_observation', f.inside.id);
+    expect(await selected?.read(signal)).toEqual({ status: 'unavailable' });
+    expect(
+      await f.reader.standaloneSummarySources?.(sources.target, 0, signal),
+    ).toBeUndefined();
+  } finally {
+    f.close();
+  }
+});
 
 test.each([
   'rewrite-and-restore',

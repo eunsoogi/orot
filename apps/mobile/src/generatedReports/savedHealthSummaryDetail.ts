@@ -10,6 +10,7 @@ import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { readStandaloneSavedHealthSummary } from '../storage/standaloneSavedHealthSummary';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
 import { generatedReportCopy as copy } from './text';
+import { standaloneSummarySourceLinks } from './standaloneSummarySources';
 import type { GeneratedReportRow } from './types';
 
 /** Source hydration enriches current review notices but is not the authority
@@ -67,7 +68,10 @@ export async function readSavedHealthSummaryDetail(
     analysis.savedSummary?.status === 'saved' &&
     !analysis.savedSummary.sourceChanged
   )
-    return projectGeneratedSummaryDetail(analysis);
+    return {
+      ...projectGeneratedSummaryDetail(analysis),
+      ...standaloneSummarySourceLinks(current.saved, current.serialized),
+    };
   const paragraphs = current.saved.analysis.hypotheses
     .map(readableHypothesis)
     .flatMap(section => [
@@ -79,6 +83,7 @@ export async function readSavedHealthSummaryDetail(
     .filter(Boolean);
   return {
     paragraphs,
+    ...standaloneSummarySourceLinks(current.saved, current.serialized),
     warning: [
       copy.historicalHealthSummary,
       current.saved.analysis.omittedUnsupportedContent
