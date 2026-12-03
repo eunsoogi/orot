@@ -22,13 +22,6 @@ import {
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () =>
-    require('./testSupport/overviewSnapshotSurfaceFixture')
-      .overviewSnapshotSurfaceFixture,
-);
-
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
@@ -42,13 +35,14 @@ test('Daily return does not reread the settled strict report but true lock withd
   const listeners = new Set<(event: ConversationExecutionEvent) => void>();
   let phase: 'active' | 'background' = 'active';
   let available = true;
+  const probe = jest.fn(async () => available);
   const notify = (event: ConversationExecutionEvent) => {
     for (const listener of [...listeners]) listener(event);
   };
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => phase,
-    protectedDataAvailable: async () => available,
+    protectedDataAvailable: probe,
     begin: async () => true,
     isActive: async () => true,
     end: jest.fn(),
@@ -58,6 +52,7 @@ test('Daily return does not reread the settled strict report but true lock withd
     },
   });
   const lookup = jest.spyOn(fixture.services.dailyReport!, 'lookup');
+  const sources = jest.spyOn(fixture.services, 'dailyReportSources');
   let owns = true;
   const ownerChanges = new Set<() => void>();
   const ownership = {
@@ -112,6 +107,7 @@ test('Daily return does not reread the settled strict report but true lock withd
       nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 240 } },
     });
     const initial = lookup.mock.calls.length;
+    const initialSources = sources.mock.calls.length;
     expect(initial).toBeGreaterThan(0);
     for (const order of ['native-first', 'react-first'] as const) {
       await act(async () => {
@@ -120,7 +116,7 @@ test('Daily return does not reread the settled strict report but true lock withd
         app.move('background');
       });
       expect(screen.getByTestId(body, hidden)).toBe(displayed);
-      expect(screen.queryByTestId(body)).toBeNull();
+      expect(displayed).toBeVisible();
       expect(lookup).toHaveBeenCalledTimes(initial);
       await act(async () => {
         if (order === 'native-first') {
@@ -136,9 +132,10 @@ test('Daily return does not reread the settled strict report but true lock withd
         expect(shell).toBeVisible();
         expect(screen.getByTestId(create, hidden)).toBeDisabled();
         expect(screen.getByTestId(body, hidden)).toBe(displayed);
-        expect(screen.queryByTestId(body)).toBeNull();
+        expect(displayed).toBeVisible();
         expect(screen.queryByText(loading, hidden)).toBeNull();
         expect(lookup).toHaveBeenCalledTimes(initial);
+        probe.mockRejectedValueOnce(new Error('temporary bridge failure'));
         await act(async () => {
           phase = 'active';
           notify({ kind: 'foreground' });
@@ -147,6 +144,7 @@ test('Daily return does not reread the settled strict report but true lock withd
       expect(await screen.findByTestId(body)).toBe(displayed);
       expect(displayed).toBeVisible();
       expect(lookup).toHaveBeenCalledTimes(initial);
+      expect(sources).toHaveBeenCalledTimes(initialSources);
     }
     await act(async () => {
       available = false;
@@ -167,6 +165,32 @@ test('Daily return does not reread the settled strict report but true lock withd
     await view.rerender(dashboard(true));
     expect(await screen.findByTestId(body)).toBeVisible();
     expect(lookup).toHaveBeenCalledTimes(lastRead);
+
+    const replacement = await dailyArtifactFixture();
+    try {
+      await act(async () => {
+        phase = 'background';
+        notify({ kind: 'phase' });
+        app.move('background');
+        fixture.selectDatabase(replacement.database);
+      });
+      await act(async () => {
+        phase = 'active';
+        notify({ kind: 'foreground' });
+        app.move('active');
+      });
+      expect(screen.queryByTestId(body, hidden)).toBeNull();
+      expect(await replacement.reportStorage.lookup(identity)).toEqual({
+        status: 'missing',
+      });
+      await waitFor(() =>
+        expect(lookup.mock.calls.length).toBeGreaterThan(lastRead),
+      );
+      expect(screen.queryByTestId(body, hidden)).toBeNull();
+      expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      replacement.close();
+    }
 
     await act(async () => {
       owns = false;

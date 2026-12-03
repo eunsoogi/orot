@@ -1,8 +1,4 @@
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
-import {
-  OverviewProtectedSnapshot,
-  type OverviewSnapshotPresentation,
-} from './OverviewProtectedSnapshot';
 import { View } from 'react-native';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
 import { generatedReportCopy as copy } from '../../generatedReports/text';
@@ -35,7 +31,6 @@ export function OverviewPossibilityArtifact({
     canCreate: boolean;
     create: () => void;
     readonly actionBusy?: boolean;
-    readonly snapshot?: OverviewSnapshotPresentation;
     readonly retainedPresentationCurrent?: () => boolean;
   };
   readonly onOpenCitation?: ComponentProps<
@@ -46,39 +41,27 @@ export function OverviewPossibilityArtifact({
   // proof. Only the protected owner may later authorize an empty receipt.
   useStartupOverviewGroupReceipt(
     'possibility',
-    artifact.snapshot?.certified === false
-      ? undefined
-      : artifact.state === 'ready'
-        ? 'ready'
-        : artifact.state === 'error'
-          ? 'unavailable'
-          : artifact.state === 'empty' && verifiedEmpty
-            ? 'verified-empty'
-            : undefined,
+    artifact.state === 'ready'
+      ? 'ready'
+      : artifact.state === 'error'
+        ? 'unavailable'
+        : artifact.state === 'empty' && verifiedEmpty
+          ? 'verified-empty'
+          : undefined,
   );
-  const body =
-    artifact.state === 'ready' ? (
-      <View style={styles.body}>
-        <AppText style={styles.caption}>{copy.coverage}</AppText>
-        <GeneratedReportContent
-          detail={artifact.detail}
-          onOpenCitation={onOpenCitation}
-          controlsDisabled={
-            artifact.actionBusy || artifact.snapshot?.interactive === false
-          }
-          retainedPresentationCurrent={
-            artifact.snapshot?.certified === false
-              ? artifact.retainedPresentationCurrent
-              : undefined
-          }
-        />
-      </View>
-    ) : null;
-  const content = (
-    <>
+  return (
+    <View style={styles.contained} testID="overview-possibility-artifact">
       <OverviewArtifactHeading intent="possibilities" />
       {artifact.state === 'ready' ? (
-        body
+        <View style={styles.body}>
+          <AppText style={styles.caption}>{copy.coverage}</AppText>
+          <GeneratedReportContent
+            detail={artifact.detail}
+            onOpenCitation={onOpenCitation}
+            controlsDisabled={artifact.actionBusy}
+            retainedPresentationCurrent={artifact.retainedPresentationCurrent}
+          />
+        </View>
       ) : (
         <AppText
           accessibilityRole={artifact.state === 'error' ? 'alert' : undefined}
@@ -95,26 +78,10 @@ export function OverviewPossibilityArtifact({
           title={t('conversationActions.possibilities')}
           testID="overview-create-possibility"
           onPress={artifact.create}
-          disabled={
-            !artifact.canCreate || artifact.snapshot?.interactive === false
-          }
+          disabled={!artifact.canCreate}
           busy={artifact.state === 'loading' || artifact.actionBusy}
           variant="secondary"
         />
-      )}
-    </>
-  );
-  return (
-    <View style={styles.contained} testID="overview-possibility-artifact">
-      {artifact.snapshot ? (
-        <OverviewProtectedSnapshot
-          {...artifact.snapshot}
-          contentStyle={styles.contained}
-        >
-          {content}
-        </OverviewProtectedSnapshot>
-      ) : (
-        content
       )}
     </View>
   );

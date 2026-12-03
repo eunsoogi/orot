@@ -51,8 +51,8 @@ test('generated Visit shares the retained owner and rechecks protection without 
 
     await move('inactive');
     await move('background');
-    expect(shield().props.pointerEvents).toBe('none');
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    expect(shield().props.pointerEvents).toBeUndefined();
+    expect(screen.getByTestId('inline-visit-select-0')).toBe(question);
     expect(
       screen.getByTestId('inline-visit-select-0', {
         includeHiddenElements: true,
@@ -60,14 +60,14 @@ test('generated Visit shares the retained owner and rechecks protection without 
     ).toBe(question);
     await move('inactive');
     await move('active', false);
-    expect(shield().props.pointerEvents).toBe('none');
+    expect(shield().props.pointerEvents).toBeUndefined();
     const loading = t('overview.artifact.loading');
     const all = { includeHiddenElements: true };
     expect(screen.queryByText(loading, all)).toBeNull();
     expect(screen.getByTestId('inline-visit-select-0', all)).toBe(question);
     expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
     await act(async () => f.phase('active'));
-    expect(shield().props.pointerEvents).toBe('auto');
+    expect(shield().props.pointerEvents).toBeUndefined();
     const returned = screen.getByTestId('inline-visit-select-0');
     expect(returned).toBe(question);
     expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);

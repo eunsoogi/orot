@@ -59,4 +59,6 @@ export type DailyReportLookup =
       runId: string;
       revision: number;
       lineage: DailyReportLineage[];
+      /** Captured only by the protected Overview presentation lookup. */
+      presentationOwner?: () => boolean;
     });

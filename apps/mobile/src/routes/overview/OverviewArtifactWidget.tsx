@@ -1,4 +1,7 @@
-import { useOverviewArtifactReceipt } from './useOverviewArtifactReceipt';
+import {
+  StartupVisitPreviewReceipt,
+  useStartupOverviewGroupReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
 import { useContext, useRef } from 'react';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
@@ -11,10 +14,6 @@ import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
-import {
-  OverviewProtectedSnapshot,
-  type OverviewSnapshotPresentation,
-} from './OverviewProtectedSnapshot';
 import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
 
 export type OverviewArtifactIntent = Extract<
@@ -61,7 +60,6 @@ export type OverviewArtifactWidgetProps = {
     /** Generation progress is action-local, never an archive read or error. */
     readonly actionBusy?: boolean;
     readonly displayOnly?: boolean;
-    readonly snapshot?: OverviewSnapshotPresentation;
   };
 }[OverviewArtifactIntent];
 
@@ -147,20 +145,60 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const lastHeight = useRef<number>(undefined);
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
-  useOverviewArtifactReceipt(props, props.snapshot?.certified === false);
+  const savedPreview = useContext(StartupVisitPreviewReceipt);
+  const group =
+    intent === 'daily-report'
+      ? 'dailySummary'
+      : intent === 'health-summary'
+        ? 'healthSummary'
+        : intent === 'visit-questions'
+          ? 'savedVisitQuestions'
+          : undefined;
+  useStartupOverviewGroupReceipt(
+    group,
+    state.status === 'loading' || state.status === 'covered'
+      ? undefined
+      : intent === 'visit-questions'
+        ? !savedPreview
+          ? undefined
+          : state.status === 'settled'
+            ? savedPreview === 'unavailable'
+              ? 'unavailable'
+              : 'ready'
+            : state.status === 'error' || state.status === 'ineligible'
+              ? 'unavailable'
+              : savedPreview === 'verified-empty'
+                ? 'verified-empty'
+                : undefined
+        : state.status === 'settled'
+          ? 'ready'
+          : state.status === 'empty'
+            ? 'verified-empty'
+            : 'unavailable',
+  );
   const loading = state.status === 'loading';
   // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
     props.intent === 'visit-questions' &&
     props.state.status === 'settled' &&
     props.state.artifact.ownsCreateAction;
-  const body = (
-    <View style={styles.body} testID={`${testID}-body`}>
-      {renderArtifact(props, testID)}
-    </View>
-  );
-  const content = (
-    <>
+  return (
+    <View
+      style={[
+        contained ? styles.contained : styles.widget,
+        // Hiding private content must not collapse the scrollable layout
+        // while access is being re-proved.
+        state.status === 'covered' && { minHeight: lastHeight.current },
+      ]}
+      onLayout={
+        state.status === 'covered'
+          ? undefined
+          : event => {
+              lastHeight.current = event.nativeEvent.layout.height;
+            }
+      }
+      testID={testID}
+    >
       <OverviewArtifactHeading
         intent={intent}
         reportDate={
@@ -170,7 +208,9 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         }
       />
       {state.status === 'settled' ? (
-        body
+        <View style={styles.body} testID={`${testID}-body`}>
+          {renderArtifact(props, testID)}
+        </View>
       ) : state.status === 'covered' ? null : (
         <AppText
           accessibilityRole={state.status === 'error' ? 'alert' : undefined}
@@ -193,42 +233,11 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           testID={`${testID}-create`}
           title={t(role.create)}
           variant="secondary"
-          disabled={
-            disabled || loading || props.snapshot?.interactive === false
-          }
+          disabled={disabled || loading}
           busy={loading || actionBusy}
           onPress={() => onCreate(intent)}
         />
       ) : null}
-    </>
-  );
-  return (
-    <View
-      style={[
-        contained ? styles.contained : styles.widget,
-        // Hiding private content must not collapse the scrollable layout
-        // while access is being re-proved.
-        state.status === 'covered' && { minHeight: lastHeight.current },
-      ]}
-      onLayout={
-        state.status === 'covered'
-          ? undefined
-          : event => {
-              lastHeight.current = event.nativeEvent.layout.height;
-            }
-      }
-      testID={testID}
-    >
-      {props.snapshot ? (
-        <OverviewProtectedSnapshot
-          {...props.snapshot}
-          contentStyle={styles.contained}
-        >
-          {content}
-        </OverviewProtectedSnapshot>
-      ) : (
-        content
-      )}
     </View>
   );
 }

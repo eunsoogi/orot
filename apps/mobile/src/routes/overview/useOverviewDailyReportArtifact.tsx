@@ -49,6 +49,7 @@ export function useOverviewDailyReportArtifact(
   const creating = useRef<Promise<unknown> | undefined>(undefined);
   const allowed = useRef(false);
   const settled = useRef(false);
+  const ownerCurrent = useRef<(() => boolean) | undefined>(undefined);
   const witness =
     useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
@@ -56,6 +57,7 @@ export function useOverviewDailyReportArtifact(
   const abort = useCallback(() => {
     allowed.current = false;
     settled.current = false;
+    ownerCurrent.current = undefined;
     witness.current = undefined;
     displaying.current?.abort();
     displaying.current = undefined;
@@ -71,7 +73,7 @@ export function useOverviewDailyReportArtifact(
     return confirmRetainedNativeForeground(
       native,
       displaying.current?.signal,
-      async () => (await admitted?.confirm()) === true,
+      async () => (await admitted?.confirm('retained')) === true,
     );
   }, []);
   const { accessVersion, canAccess, canAct, canPresent } =
@@ -80,17 +82,15 @@ export function useOverviewDailyReportArtifact(
       ownership,
       invalidate,
       abort,
-      () => settled.current,
+      () => settled.current && ownerCurrent.current?.() !== false,
       confirmForeground,
       actionsCurrent,
     );
   useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
-  // Visibility is not a change to the day or its saved report identity.
   const todayKey = todayIdentity()?.key;
-  // Only a new settled report identity can wake this read; streamed prose is
-  // not a report and must not repeat SQL/source validation.
+  // Only a settled report revision may wake another SQL/source read.
   const selected = session?.messages
     .slice()
     .reverse()
@@ -128,7 +128,7 @@ export function useOverviewDailyReportArtifact(
       signal,
       revoked,
       undefined,
-      () => settled.current,
+      () => settled.current && ownerCurrent.current?.() !== false,
     );
     witness.current = native;
     const load = async () => {
@@ -143,10 +143,11 @@ export function useOverviewDailyReportArtifact(
           current,
         });
         if (next && (await native.confirm()) && current()) {
-          // EventKit still needs its existing current-window source proof.
+          ownerCurrent.current =
+            next.status === 'saved' ? next.value.presentationOwner : undefined;
           settled.current =
             (next.status === 'empty' && failedDate.current !== identity.key) ||
-            (next.status === 'saved' && !next.value.context.systemCalendar);
+            ownerCurrent.current?.() === true;
           setRead(
             next.status === 'empty' && failedDate.current === identity.key
               ? { status: 'error' }
@@ -213,18 +214,16 @@ export function useOverviewDailyReportArtifact(
     },
     [],
   );
-  // Keep the card mounted during foreground proof without exposing its
-  // metadata, body or actions until the retained permission is confirmed.
   const viewing = canAccess();
-  const covered = !viewing && active && canPresent();
-  if (!viewing && !covered) return undefined;
+  if (!viewing && !(active && canPresent())) return undefined;
   const allowedBody =
     allowed.current &&
     read.status === 'saved' &&
-    read.value.context.identity.key === todayKey;
+    read.value.context.identity.key === todayKey &&
+    read.value.presentationOwner?.() !== false;
   return (
     <OverviewRetainedDailyWidget
-      covered={covered}
+      covered={!viewing && read.status !== 'saved'}
       read={
         read.status === 'saved' && !allowedBody ? { status: 'error' } : read
       }
@@ -238,7 +237,8 @@ export function useOverviewDailyReportArtifact(
           if (
             canAct() &&
             displaying.current?.signal.aborted === false &&
-            allowed.current
+            allowed.current &&
+            ownerCurrent.current?.() !== false
           )
             onOpenSource(source);
         })

@@ -1,11 +1,6 @@
 import type { ComponentProps } from 'react';
-import {
-  OverviewProtectedSnapshot,
-  hasOverviewProtectedSnapshot,
-} from './OverviewProtectedSnapshot';
+import { OverviewProtectedSnapshot } from './OverviewProtectedSnapshot';
 import { ConversationVisitQuestionCard } from '../../aiFeatures/integration/ConversationVisitQuestionCard';
-
-export { hasOverviewProtectedSnapshot as canShieldRetainedVisit };
 
 type Props = ComponentProps<typeof ConversationVisitQuestionCard>;
 
@@ -14,15 +9,11 @@ export function OverviewVisitQuestionsEditor({
   revalidate,
   operations,
   onOpenSource,
-  enabled,
-  showBody,
   onCovered,
   ...props
 }: Props & {
   readonly current: () => boolean;
   readonly revalidate: () => Promise<boolean>;
-  readonly enabled: boolean;
-  readonly showBody: boolean;
   readonly onCovered: () => void;
 }) {
   const card = (
@@ -56,8 +47,6 @@ export function OverviewVisitQuestionsEditor({
     <OverviewProtectedSnapshot
       testID="overview-visit-snapshot-surface"
       contentTestID="overview-visit-snapshot-content"
-      interactive={enabled}
-      certified={showBody}
       onCovered={onCovered}
     >
       {card}

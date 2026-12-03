@@ -57,11 +57,14 @@ export function createOverviewReportSceneReceipt(
       return true;
     },
     // This is only for the already admitted body whose SQL epoch is still current.
-    async confirmRetained() {
+    async confirmRetained(onOwnerLost?: () => void) {
       if (activeFloor === undefined) return false;
       const stamp = await ready();
-      if (!stamp || !matchesOwner(stamp) || stamp.active < activeFloor) {
+      // A failed or unavailable scene probe grants no access but can be retried.
+      if (!stamp) return false;
+      if (!matchesOwner(stamp) || stamp.active < activeFloor) {
         invalid = true;
+        onOwnerLost?.();
         return false;
       }
       activeFloor = stamp.active;

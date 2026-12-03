@@ -6,7 +6,10 @@ import { useConversationVisibility } from '../../aiFeatures/integration/useConve
 import { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
-import { openDailyReportDatabase } from '../../aiFeatures/integration/openDailyReportDatabase';
+import {
+  openDailyReportDatabase,
+  openDailyReportPresentationOwner,
+} from '../../aiFeatures/integration/openDailyReportDatabase';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -68,6 +71,10 @@ test.each(['empty', 'saved', 'retired'] as const)(
     jest
       .mocked(openDailyReportDatabase)
       .mockResolvedValue(agentMemoryDatabaseFacade(owner));
+    jest.mocked(openDailyReportPresentationOwner).mockResolvedValue({
+      database: agentMemoryDatabaseFacade(owner),
+      current: () => chart.current(),
+    });
     const services = {
       ...createAiFeatureServices(consent, {}),
       ...fixture.services,

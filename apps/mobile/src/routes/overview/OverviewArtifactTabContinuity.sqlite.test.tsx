@@ -5,7 +5,10 @@ import { useConversationVisibility } from '../../aiFeatures/integration/useConve
 import { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
-import { openDailyReportDatabase } from '../../aiFeatures/integration/openDailyReportDatabase';
+import {
+  openDailyReportDatabase,
+  openDailyReportPresentationOwner,
+} from '../../aiFeatures/integration/openDailyReportDatabase';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
@@ -75,6 +78,12 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
     const owner = guardedNativeDatabase(fixture.database);
     const admittedDatabase = agentMemoryDatabaseFacade(owner);
     database.mockResolvedValue(admittedDatabase);
+    jest
+      .mocked(openDailyReportPresentationOwner)
+      .mockImplementation(async () => ({
+        database: await database(),
+        current: () => true,
+      }));
     const resolveSources = jest.fn(fixture.services.dailyReportSources);
     const services = {
       ...createAiFeatureServices(consent, {}),

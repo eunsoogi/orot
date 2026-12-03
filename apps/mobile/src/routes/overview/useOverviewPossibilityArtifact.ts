@@ -5,7 +5,6 @@ import {
   overviewPossibilityStamp,
   ownsOverviewPossibilitySelection,
 } from './overviewPossibilityOwnership';
-import { hasOverviewProtectedSnapshot } from './OverviewProtectedSnapshot';
 import { overviewPossibilityVisible } from './overviewPossibilityVisible';
 import { useOverviewPossibilityGeneration } from './useOverviewPossibilityGeneration';
 import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
@@ -221,7 +220,7 @@ export function useOverviewPossibilityArtifact({
   });
   const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
   const retainedPresentationCurrent = () =>
-    active && !unavailable && hasOverviewProtectedSnapshot && canPresent();
+    active && !unavailable && canPresent();
   const sameKey = settledLease.current === displayKey;
   const visible = overviewPossibilityVisible({
     admitted,
@@ -236,10 +235,6 @@ export function useOverviewPossibilityArtifact({
   return {
     ...visible,
     retainedPresentationCurrent,
-    snapshot:
-      hasOverviewProtectedSnapshot && visible.state === 'ready'
-        ? { certified: admitted, interactive: canAct(), onCovered: invalidate }
-        : undefined,
     canAct,
     actionBusy: admitted && generation.busy,
     settledForHandoff:

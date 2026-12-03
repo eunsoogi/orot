@@ -156,14 +156,14 @@ test.each(['saved', 'generated'] as const)(
         app.move('background');
       });
       expect(privateBody()).toBe(displayed);
-      expect(privateBody({ includeHiddenElements: false })).toBeNull();
+      expect(privateBody({ includeHiddenElements: false })).toBe(displayed);
       const proof = new Promise<boolean>(resolve => {
         release = resolve;
       });
       generated.confirmProtection.mockImplementation(() => proof);
       await act(async () => app.move('active'));
       expect(privateBody()).toBe(displayed);
-      expect(privateBody({ includeHiddenElements: false })).toBeNull();
+      expect(privateBody({ includeHiddenElements: false })).toBe(displayed);
       expect(screen.getByTestId('overview-overview-sections', hidden)).toBe(
         dashboard,
       );
@@ -176,7 +176,7 @@ test.each(['saved', 'generated'] as const)(
         });
       });
       expect(privateBody()).toBe(displayed);
-      expect(privateBody({ includeHiddenElements: false })).toBeNull();
+      expect(privateBody({ includeHiddenElements: false })).toBe(displayed);
       await act(async () => release?.(true));
       expect(await waitForBody()).toBe(displayed);
       expect(screen.getByTestId('overview-overview-sections')).toBe(dashboard);
@@ -189,6 +189,18 @@ test.each(['saved', 'generated'] as const)(
       await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
       expect(await waitForBody()).toBeVisible();
       expect(screen.getByTestId('overview-overview-sections')).toBe(dashboard);
+      expect(readSaved).toHaveBeenCalledTimes(savedReads);
+      expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
+
+      await act(async () => {
+        scene = 'pending';
+        app.move('background');
+      });
+      await act(async () => {
+        scene = 'denied';
+        app.move('active');
+      });
+      expect(privateBody({ includeHiddenElements: false })).toBe(displayed);
       expect(readSaved).toHaveBeenCalledTimes(savedReads);
       expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
 

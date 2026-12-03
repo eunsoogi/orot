@@ -1,59 +1,28 @@
-import { useState, type ReactNode } from 'react';
-import { View, type ViewProps } from 'react-native';
-import {
-  AppointmentPreparationSnapshotSurface,
-  hasAppointmentPreparationSnapshotSurface,
-} from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+import { AppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
 
-export type OverviewSnapshotPresentation = {
-  certified: boolean;
-  interactive: boolean;
-  onCovered: () => void;
-};
-
-/** Keep an admitted body mounted only while its exact native surface owns the privacy cover. */
+/** Preserve the existing UIKit protection cover for Overview's Visit cards. */
 export function OverviewProtectedSnapshot({
   children,
   testID,
   contentTestID,
-  contentStyle,
-  interactive,
-  certified,
   onCovered,
 }: {
   children: ReactNode;
   testID?: string;
   contentTestID?: string;
-  contentStyle?: ViewProps['style'];
-} & OverviewSnapshotPresentation) {
-  const [boundGeneration, setBoundGeneration] = useState<number>();
-  if (!hasAppointmentPreparationSnapshotSurface) {
-    return certified ? children : null;
-  }
-  const revoke = () => {
-    setBoundGeneration(undefined);
-    onCovered();
-  };
+  onCovered: () => void;
+}) {
   return (
     <AppointmentPreparationSnapshotSurface
       testID={testID}
-      pointerEvents={interactive ? 'auto' : 'none'}
       retireOnWindowRebind
       parkOnSameWindowDetach
-      onBound={setBoundGeneration}
-      onLocalized={revoke}
-      onDetached={revoke}
+      onLocalized={onCovered}
+      onDetached={onCovered}
     >
-      <View
-        style={contentStyle}
-        testID={contentTestID}
-        accessibilityElementsHidden={!interactive}
-        importantForAccessibility={interactive ? 'auto' : 'no-hide-descendants'}
-      >
-        {certified || boundGeneration !== undefined ? children : null}
-      </View>
+      <View testID={contentTestID}>{children}</View>
     </AppointmentPreparationSnapshotSurface>
   );
 }
-
-export { hasAppointmentPreparationSnapshotSurface as hasOverviewProtectedSnapshot };

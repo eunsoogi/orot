@@ -23,13 +23,6 @@ import {
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () =>
-    require('./testSupport/overviewSnapshotSurfaceFixture')
-      .overviewSnapshotSurfaceFixture,
-);
-
 const mockSummaryCreate = { press: undefined as (() => void) | undefined };
 jest.mock('../../layout/AppButton', () => {
   const actual = jest.requireActual<typeof import('../../layout/AppButton')>(
@@ -143,7 +136,7 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
       app.move('active');
     });
     expect(screen.getByTestId(body, hidden)).toBe(displayed);
-    expect(screen.queryByTestId(body)).toBeNull();
+    expect(displayed).toBeVisible();
     expect(
       screen.getByTestId('overview-artifact-health-summary'),
     ).toBeVisible();
@@ -159,6 +152,16 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(f.synthesize).toHaveBeenCalledTimes(1);
     expect(openStorage).toHaveBeenCalledTimes(reads);
     await act(async () => notify({ kind: 'protectedData', available: true }));
+    expect(screen.getByTestId(body)).toBe(displayed);
+    expect(displayed).toBeVisible();
+    expect(openStorage).toHaveBeenCalledTimes(reads);
+    expect(readSaved).not.toHaveBeenCalled();
+    await pause();
+    await act(async () => {
+      phase = 'active';
+      app.move('active');
+      scene.status('denied');
+    });
     expect(screen.getByTestId(body)).toBe(displayed);
     expect(displayed).toBeVisible();
     expect(openStorage).toHaveBeenCalledTimes(reads);

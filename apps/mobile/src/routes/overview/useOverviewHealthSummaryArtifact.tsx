@@ -8,7 +8,6 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
 import { createOverviewReportSceneReceipt } from '../../generatedReports/overviewReportSceneReceipt';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { hasOverviewProtectedSnapshot } from './OverviewProtectedSnapshot';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -212,8 +211,11 @@ export function useOverviewHealthSummaryArtifactState({
   );
   if (!active) return undefined;
   const viewing = current();
-  const shielded = hasOverviewProtectedSnapshot && canPresent();
-  if ((viewing || shielded) && state.status === 'saved' && state.key === key)
+  if (
+    (viewing || canPresent()) &&
+    state.status === 'saved' &&
+    state.key === key
+  )
     return presentation(
       viewing,
       <OverviewHealthSummaryResult
@@ -224,15 +226,6 @@ export function useOverviewHealthSummaryArtifactState({
         disabled={disabled}
         actionBusy={busy}
         validated={state.value}
-        snapshot={
-          hasOverviewProtectedSnapshot
-            ? {
-                certified: viewing,
-                interactive: canAct(),
-                onCovered: invalidate,
-              }
-            : undefined
-        }
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
       />,

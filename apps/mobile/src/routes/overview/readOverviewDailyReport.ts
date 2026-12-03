@@ -44,8 +44,12 @@ export async function readOverviewDailyReport(input: {
   if (!current()) return undefined;
   return after.status === 'saved' &&
     after.context.identity.key === identity.key &&
+    before.presentationOwner?.() !== false &&
     after.runId === before.runId &&
     after.revision === before.revision
-    ? { status: 'saved' as const, value: after }
+    ? {
+        status: 'saved' as const,
+        value: { ...after, presentationOwner: before.presentationOwner },
+      }
     : { status: 'error' as const };
 }

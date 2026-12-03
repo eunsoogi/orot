@@ -31,8 +31,8 @@ export function GeneratedReportContent({
 }: {
   readonly detail: GeneratedReportDetail;
   readonly controlsDisabled?: boolean;
-  /** An exact Overview receipt may preserve mounted text inside a native
-   * protection surface. Citation actions still require the live original. */
+  /** An exact Overview receipt may preserve mounted text through a foreground
+   * round trip. Citation actions still require the live original. */
   readonly retainedPresentationCurrent?: () => boolean;
   readonly savedReader?: boolean;
   readonly onOpenCitation?: (

@@ -29,12 +29,23 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
   const { database } = connection;
   await prepareReportDatabase(database);
   const reportStorage = createDailyReportStorage(database);
+  let selectedDatabase = database;
   const model = reportProvider();
   const generate = jest.spyOn(model, 'generate');
   const run = reportService(database, model);
   const requestOwner = createDailyReportRequests({
     currentIdentity: () => day,
-    lookup: reportStorage.lookup,
+    lookup: async (reportIdentity, signal, mode) => {
+      const owner = selectedDatabase;
+      const result = await createDailyReportStorage(owner).lookup(
+        reportIdentity,
+        signal,
+        mode,
+      );
+      return mode === 'overview-presentation' && result.status === 'saved'
+        ? { ...result, presentationOwner: () => selectedDatabase === owner }
+        : result;
+    },
     run: (_identity, mode, signal, observer) =>
       run({ timeZone: day.timeZone, scope: {}, mode, signal, observer }),
   });
@@ -101,6 +112,9 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
     database,
     retention,
     reportStorage,
+    selectDatabase: (next: typeof database) => {
+      selectedDatabase = next;
+    },
     services: {
       dailyReport: feature,
       dailyReportSources: sources,

@@ -19,13 +19,6 @@ import {
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () =>
-    require('./testSupport/overviewSnapshotSurfaceFixture')
-      .overviewSnapshotSurfaceFixture,
-);
-
 test('the selected typed Possibility body reuses its guarded read after ordinary foreground return', async () => {
   const f = await healthContextFixture();
   const originalPhase = AppState.currentState;
@@ -68,14 +61,11 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
       protection.phase();
     });
     expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
-    expect(screen.queryByText(answer.observations)).toBeNull();
-    expect(
-      screen.queryByTestId('generated-report-source-citation-0'),
-    ).toBeNull();
+    expect(displayed).toBeVisible();
 
     await act(async () => app.move('active'));
     expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
-    expect(screen.queryByText(answer.observations)).toBeNull();
+    expect(displayed).toBeVisible();
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     await act(async () => scene.status('ready'));
     expect(await screen.findByText(answer.observations)).toBe(displayed);
@@ -83,6 +73,20 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     expect(tx).toHaveBeenCalledTimes(transactions);
     expect(generate).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      scene.status('pending');
+      app.move('background');
+      protection.phase();
+    });
+    protection.probe.mockRejectedValueOnce(
+      new Error('temporary bridge failure'),
+    );
+    await act(async () => {
+      app.move('active');
+      scene.status('ready');
+    });
+    expect(screen.getByText(answer.observations)).toBe(displayed);
+    expect(displayed).toBeVisible();
     await act(async () => protection.protect(false));
     expect(screen.queryByText(answer.observations, hidden)).toBeNull();
     expect(openDatabase).toHaveBeenCalledTimes(opened);
