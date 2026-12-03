@@ -1,5 +1,4 @@
-/** A daily turn's own navigation confirmation can publish settlement before
- * returning busy. Recover that missed wake once, never poll a denied route. */
+/** Retry one missed external navigation settlement, never a Daily attempt's own denial. */
 export function createDailyReminderNavigationWake(input: {
   isSettled: () => boolean;
   canWake: () => boolean;
@@ -9,6 +8,7 @@ export function createDailyReminderNavigationWake(input: {
   let waiting = false;
   let usedCatchup = false;
   let queued = false;
+  let ownedNavigation = false;
   let current: { revision: number; busy: boolean } | undefined;
 
   function wake() {
@@ -46,11 +46,19 @@ export function createDailyReminderNavigationWake(input: {
         }
       }
     },
+    async confirm<T>(work: () => Promise<T>) {
+      ownedNavigation = true;
+      try {
+        return await work();
+      } finally {
+        ownedNavigation = false;
+      }
+    },
     busy() {
       if (current) current.busy = true;
     },
     settled() {
-      if (!input.isSettled()) return;
+      if (ownedNavigation || !input.isSettled()) return;
       revision += 1;
       if (!current && waiting) {
         // An independent settled update can start a new bounded attempt.

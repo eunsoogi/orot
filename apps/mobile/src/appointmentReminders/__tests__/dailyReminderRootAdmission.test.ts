@@ -15,6 +15,7 @@ import {
 } from '../dailyReminderDelivery';
 import { createDailyReminderDrain } from '../dailyReminderDrain';
 import { createDailyReminderNavigationWake } from '../dailyReminderNavigationWake';
+import { createReminderNavigationDecisions } from '../reminderNavigationDecisions';
 import { mountDailyReminderConversationPrompt } from '../dailyReminderPromptRendezvous';
 import { setup } from '../../ragConversation/testSupport/continuousSessionFixture';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -28,7 +29,7 @@ jest.mock('react-native-keychain', () => ({
   setGenericPassword: jest.fn(),
 }));
 
-test('one Daily Summary tap survives a busy root reported after its only settled navigation wake', async () => {
+test('one Daily Summary tap survives an external transition settling before busy is reported', async () => {
   const fixture = await setup();
   const original = { id: 'synthetic-reminder', version: 0 };
   await fixture.storage.createSession(
@@ -44,7 +45,11 @@ test('one Daily Summary tap survives a busy root reported after its only settled
   const controller = createNavigationController<AppNavigationRoute>('root');
   const root = controller.getSnapshot().currentRoute;
   const route = controller.push('health-records')!;
-  controller.registerLeaveGuard(route.key, async () => true);
+  const externalPermission = Promise.withResolvers<boolean>();
+  const guard = jest
+    .fn(async () => true)
+    .mockImplementationOnce(() => externalPermission.promise);
+  controller.registerLeaveGuard(route.key, guard);
   const detach = mountDailyReminderConversationPrompt(
     sessions,
     root.key,
@@ -106,17 +111,39 @@ test('one Daily Summary tap survives a busy root reported after its only settled
         'SELECT password AS timestamp FROM synthetic_reminder_keychain WHERE username = ?',
         ['daily-reminder-prompt'],
       );
-    const openRoot = jest
-      .fn((key: string) => controller.commitApprovedRoot(key))
-      .mockReturnValueOnce(false);
+    const external = controller.requestTabSwitch();
+    const busy = Promise.withResolvers<void>();
+    const wake = createDailyReminderNavigationWake({
+      isSettled: () => !controller.getSnapshot().isTransitioning,
+      canWake: () => alive,
+      retry: () => drain(),
+    });
+    const decisions = createReminderNavigationDecisions(
+      controller,
+      { dailyReportTargets: new Map() } as Parameters<
+        typeof createReminderNavigationDecisions
+      >[1],
+      () => {},
+      () => wake.confirm(controller.requestTabSwitchDecision),
+    );
+    const confirm = async (key: string) => {
+      const result = await decisions.daily(key);
+      if (controller.getSnapshot().isTransitioning) {
+        // Complete the external native navigation after observing busy but
+        // before the Daily destination has handled the result.
+        externalPermission.resolve(true);
+        await external;
+      }
+      return result;
+    };
     const destination = () =>
       createDailyReminderDestination({
         ...dailyReminderIntentStore,
         open: createDailyReminderConversation({
           controller,
           sessions,
-          openRoot,
-          confirm: () => controller.requestTabSwitchDecision(),
+          openRoot: key => controller.commitApprovedRoot(key),
+          confirm,
           retention,
           promptAllowed: () => true,
           capturePromptRoot: () => () =>
@@ -137,19 +164,13 @@ test('one Daily Summary tap survives a busy root reported after its only settled
       nativeTarget = null;
     });
     let attempts = 0;
-    const firstBusy = Promise.withResolvers<void>();
-    const wake = createDailyReminderNavigationWake({
-      isSettled: () => !controller.getSnapshot().isTransitioning,
-      canWake: () => alive,
-      retry: () => drain(),
-    });
     const deliver = createDailyReminderDelivery({
       consume: async () => nativeTarget,
       acknowledge: ack,
       confirm: async () => 'approved',
       onBusy: () => {
         wake.busy();
-        firstBusy.resolve();
+        busy.resolve();
       },
       unavailable: jest.fn(),
     });
@@ -166,10 +187,9 @@ test('one Daily Summary tap survives a busy root reported after its only settled
       onClosed: jest.fn(),
     });
     stopNavigation = controller.subscribe(wake.settled);
-    // Production guard publishes settled before the first commit returns false.
-    // Start one inbox drain (the notification delegate's wake) and no second tap.
+    // Start one inbox drain, equivalent to a single notification wake.
     const initialDrain = drain();
-    await firstBusy.promise;
+    await busy.promise;
     expect(sender).not.toHaveBeenCalled();
     expect(ack).not.toHaveBeenCalled();
     expect(await dailyReminderIntentStore.read()).toMatchObject({
@@ -193,6 +213,7 @@ test('one Daily Summary tap survives a busy root reported after its only settled
     });
     expect(sender.mock.calls[0]?.[4]).toMatchObject({ intent: 'daily-report' });
     expect(attempts).toBe(2);
+    expect(guard).toHaveBeenCalledTimes(2);
     const restarted = destination();
     expect(await restarted.restore()).toBe('opened');
     expect(await restarted.accept(tap)).toBe('opened');
@@ -209,6 +230,7 @@ test('one Daily Summary tap survives a busy root reported after its only settled
     expect(sender).toHaveBeenCalledTimes(1);
   } finally {
     alive = false;
+    externalPermission.resolve(false);
     retryPermit.resolve();
     stopNavigation?.();
     unregister?.();

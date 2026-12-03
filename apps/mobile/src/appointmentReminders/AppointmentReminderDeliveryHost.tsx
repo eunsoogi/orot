@@ -70,17 +70,18 @@ export function AppointmentReminderDeliveryHost(
     const retryNavigation = () => {
       retryWhenNavigationAvailable = true;
     };
-    const navigationDecisions = createReminderNavigationDecisions(
-      controller,
-      runtime,
-      retryNavigation,
-    );
     const dailyNavigationWake = createDailyReminderNavigationWake({
       isSettled: () => !controller.getSnapshot().isTransitioning,
       // Wake the existing route and protection checks, not just startup evidence.
       canWake: () => active,
       retry: () => drainDaily(),
     });
+    const navigationDecisions = createReminderNavigationDecisions(
+      controller,
+      runtime,
+      retryNavigation,
+      () => dailyNavigationWake.confirm(controller.requestTabSwitchDecision),
+    );
     const { destination, deliverDaily, deliver } = createReminderHostDeliveries(
       {
         controller,
