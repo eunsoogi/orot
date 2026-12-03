@@ -8,9 +8,9 @@ RCT_EXTERN_METHOD(readEventSourceState : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(listUpcomingEvents : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(listScheduleUpcomingEvents : (NSString *)fromInclusive toExclusive : (
-    NSString *)toExclusive resolver : (RCTPromiseResolveBlock)resolve rejecter : (
-    RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(listScheduleUpcomingEvents : (NSString *)fromInclusive toExclusive : (NSString *)
+                      toExclusive resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(requestAccessAndListUpcomingEvents : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(findEvent : (NSString *)calendarEventIdentifier occurrenceDate : (

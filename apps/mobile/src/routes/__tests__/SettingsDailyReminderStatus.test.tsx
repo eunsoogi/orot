@@ -1,4 +1,4 @@
-import { native } from './settingsDailyReminderNativeFixture';
+import { native } from '../testSupport/settingsDailyReminderNativeFixture';
 import { Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { appColors } from '../../layout/appColors';

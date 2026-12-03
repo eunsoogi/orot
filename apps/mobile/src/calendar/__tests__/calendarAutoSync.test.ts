@@ -8,7 +8,7 @@ import {
   event,
   fullAccess,
   waitForEvents,
-} from './calendarAutoSyncFixtures';
+} from '../testSupport/calendarAutoSyncFixtures';
 
 describe('CalendarAutoSyncController', () => {
   it('loads authorized events at startup without requesting access or classifying them', async () => {

@@ -1,4 +1,4 @@
-import { native } from './settingsDailyReminderNativeFixture';
+import { native } from '../testSupport/settingsDailyReminderNativeFixture';
 import { AppState } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';

@@ -6,7 +6,7 @@ import {
   event,
   fullAccess,
   waitForEvents,
-} from './calendarAutoSyncFixtures';
+} from '../testSupport/calendarAutoSyncFixtures';
 
 describe('CalendarAutoSyncController foreground authority', () => {
   it('reads the full anniversary day once across same-day foreground returns', async () => {
