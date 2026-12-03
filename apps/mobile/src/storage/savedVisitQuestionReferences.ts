@@ -8,11 +8,13 @@ import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { visitQuestionsBookmarkTarget } from '../ragConversation/visitQuestionsBookmarkTarget';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
-import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
+import {
+  assertConversationArtifactCurrent,
+  assertSavedReportDisplayCurrent,
+} from './conversationArtifactFreshness';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 
 type Current = () => boolean;
-
 /** Pin the existing report revision. Keep no editable question rows or report body here. */
 export async function setupSavedVisitQuestionReferences(tx: SqlExecutor) {
   await tx.execute(
@@ -44,19 +46,18 @@ export function createSavedVisitQuestionReferences(
   database: SqlDatabase,
   ensure: () => Promise<void>,
 ) {
-  const exists = async () =>
-    Boolean(
-      (
-        await database.execute(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved_visit_question_refs'",
-        )
-      ).rows.length,
+  const exists = async () => {
+    const { rows } = await database.execute(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved_visit_question_refs'",
     );
+    return rows.length > 0;
+  };
   const resolve = async (
     tx: SqlExecutor,
     row: Record<string, unknown> | undefined,
     id: string,
     current: Current,
+    savedDisplay = false,
   ) => {
     const artifact = decodeConversationArtifact(row?.result_json);
     const visit = artifact?.visitQuestions;
@@ -83,13 +84,15 @@ export function createSavedVisitQuestionReferences(
     if (!target) return null;
     try {
       await withWritePeriodCalculations(tx, validate =>
-        assertConversationArtifactCurrent(
-          tx,
-          database,
-          artifact,
-          false,
-          validate,
-        ),
+        savedDisplay
+          ? assertSavedReportDisplayCurrent(tx, database, artifact, validate)
+          : assertConversationArtifactCurrent(
+              tx,
+              database,
+              artifact,
+              false,
+              validate,
+            ),
       );
     } catch (error) {
       if (error instanceof RetainedSourceInvalidError) return null;
@@ -184,7 +187,7 @@ export function createSavedVisitQuestionReferences(
     ...createArchivedVisitBookmarkAccess(
       database,
       original,
-      resolve,
+      (tx, row, id, current) => resolve(tx, row, id, current, true),
       bookmarkVisitQuestions,
     ),
     async listSavedVisitQuestionReferences() {
@@ -204,11 +207,10 @@ export function createSavedVisitQuestionReferences(
             typeof row.saved_at !== 'string' ||
             !Number.isFinite(Date.parse(row.saved_at)) ||
             typeof row.revision !== 'string' ||
-            (await resolve(tx, row, row.artifact_id, () => true))?.revision !==
-              row.revision
+            (await resolve(tx, row, row.artifact_id, () => true, true))
+              ?.revision !== row.revision
           )
             continue;
-          // A revoked source hides even the generic catalog entry.
           visible.push({
             artifactId: row.artifact_id,
             savedAt: row.saved_at,
@@ -232,7 +234,7 @@ export function createSavedVisitQuestionReferences(
             [artifactId],
           )
         ).rows[0];
-        const resolved = await resolve(tx, row, artifactId, current);
+        const resolved = await resolve(tx, row, artifactId, current, true);
         if (resolved && resolved.revision === row?.revision && current())
           result = resolved.questions.map(
             ({ id, questionText, rationale }) => ({

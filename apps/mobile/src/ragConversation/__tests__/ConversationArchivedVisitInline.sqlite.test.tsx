@@ -19,7 +19,7 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { ConversationMessage } from '../ConversationMessage';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 
-test.each(['valid', 'locked', 'replaced'] as const)(
+test.each(['valid', 'corrected', 'locked', 'replaced'] as const)(
   'the exact original Visit appears inline only while protected: %s',
   async mode => {
     const f = await setup();
@@ -38,6 +38,7 @@ test.each(['valid', 'locked', 'replaced'] as const)(
       };
       const archived = await f.save('archived-visit', {
         sources: [
+          f.personal,
           {
             reference: source,
             records: [{ kind: 'appointment', id: appointment.id, revision }],
@@ -57,6 +58,19 @@ test.each(['valid', 'locked', 'replaced'] as const)(
           ],
         },
       });
+      if (mode === 'corrected') {
+        await f.repository.put('health_observation', {
+          ...f.inside,
+          value: { kind: 'quantity', amount: 92, unit: 'bpm' },
+        });
+        await f.repository.put('appointment', {
+          ...original,
+          calendarEventSnapshot: {
+            ...original.calendarEventSnapshot!,
+            title: 'Corrected synthetic visit title',
+          },
+        });
+      }
       const page = await conversationSavedHistoryDisplayOption(
         async () => f.storage,
       )('selected', 0, new AbortController().signal);
@@ -133,7 +147,7 @@ test.each(['valid', 'locked', 'replaced'] as const)(
           )}
         />,
       );
-      if (mode === 'valid') {
+      if (mode === 'valid' || mode === 'corrected') {
         expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
         expect(screen.queryByText(t('visitQuestions.inline.title'))).toBeNull();
         expect(screen.getByTestId('next-visit-question-0')).toBeTruthy();

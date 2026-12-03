@@ -1,16 +1,15 @@
 import { act, render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
-import { GeneratedReportContent } from '../GeneratedReportContent';
-import { quarantinedHistoryFixture } from '../../aiFeatures/integration/testSupport/quarantinedHistoryFixture';
-import {
-  createGeneratedReportReader,
-  openGeneratedReportReader,
-} from '../readers';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
+import { openGeneratedReportReader } from '../readers';
 import { generatedReportCopy as copy } from '../text';
-import { listRecentMaterial } from '../catalog';
+import {
+  historicalSummaryText as original,
+  holdMockHealthSummaryProtection as nativeProtection,
+  recentSummary as recent,
+  standaloneHealthSummaryFixture as fixture,
+} from '../testSupport/standaloneHealthSummaryFixture';
 
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
@@ -20,100 +19,9 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-const original = '심박수 128 count/min 기록이 있어요.';
-
-async function fixture() {
-  const f = await quarantinedHistoryFixture();
-  const unexpectedSourceRead = jest.fn(async () => {
-    throw new Error('Historical display cannot open source readers.');
-  });
-  const reader = createGeneratedReportReader(f.database, {
-    data: unexpectedSourceRead,
-    records: async () => f.repository,
-  });
-  const row = (await reader.list()).find(item => item.id === f.saved.id)!;
-  const revise = (amount: number) =>
-    f.database.execute(
-      "UPDATE health_observations SET payload_json=json_set(payload_json,'$.value.amount', ?) WHERE id=?",
-      [amount, f.inside.id],
-    );
-  const body = async () =>
-    (
-      await f.database.execute(
-        'SELECT result_json FROM symptom_summary_runs WHERE id=?',
-        [row.id],
-      )
-    ).rows[0]?.result_json;
-  const read = (signal = new AbortController().signal, onLost = jest.fn()) =>
-    reader.read(row, signal, onLost);
-  return { ...f, row, revise, read, body, reader, unexpectedSourceRead };
-}
-
-async function recent({ database, row }: Awaited<ReturnType<typeof fixture>>) {
-  return (await listRecentMaterial(database)).find(
-    item => item.key === row.key,
-  );
-}
-
-type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
-type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
-function nativeProtection() {
-  let listener: ((event: Event) => void) | undefined;
-  const verify = jest.fn<Promise<boolean>, []>().mockResolvedValue(true);
-  const subscribed = jest.fn((next: (event: Event) => void) => {
-    listener = next;
-    return () => {
-      listener = undefined;
-    };
-  });
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: verify,
-    subscribe: subscribed,
-  } as unknown as Native);
-  return {
-    verify,
-    subscribed,
-    lock: () =>
-      listener?.({ kind: 'protectedData', available: false } as Event),
-  };
-}
 beforeEach(() => {
   nativeProtection();
 });
-
-test('a real same-record amount correction keeps only the original saved content', async () => {
-  const f = await fixture();
-  try {
-    const bytes = await f.body();
-    await f.revise(83);
-    expect(await f.body()).toBe(bytes);
-    const row = await recent(f);
-    expect(row).toEqual({ ...f.row, unavailable: false });
-    if (!row || row.origin !== 'summary') throw new Error('Missing summary.');
-    const signal = new AbortController().signal;
-    const detail = await f.reader.read(row, signal, jest.fn());
-    expect(detail?.paragraphs).toContain(original);
-    expect(detail?.warning).toBe(copy.historicalHealthSummary);
-    expect(detail?.conversationSources).toBeUndefined();
-    expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
-    const ui = await render(
-      <NavigationMotionContext.Provider value>
-        <GeneratedReportContent detail={detail!} />
-      </NavigationMotionContext.Provider>,
-    );
-    expect(ui.getByText(original)).toBeVisible();
-    expect(ui.queryByRole('link')).toBeNull();
-    await ui.unmount();
-    await f.quarantine();
-    expect(await recent(f)).toBeUndefined();
-    expect(await f.read()).toBeNull();
-  } finally {
-    f.close();
-  }
-});
-
 test.each([
   'rewrite-and-restore',
   'replace',
