@@ -58,9 +58,19 @@ export const composedCanonicalScenarios = [
   'open-locked',
 ] as const;
 
+export const headlessCanonicalScenarios = [
+  'open-headless-granted',
+  'open-headless-missing',
+  'open-headless-stale',
+] as const;
+
+export type ComposedCanonicalScenario =
+  | (typeof composedCanonicalScenarios)[number]
+  | (typeof headlessCanonicalScenarios)[number];
+
 export async function runComposedCanonicalOpenProbe(
   identifier: string,
-  scenario: (typeof composedCanonicalScenarios)[number],
+  scenario: ComposedCanonicalScenario,
 ): Promise<boolean> {
   const namespace = consentFixtureIdentity(identifier);
   if (Platform.OS !== 'ios') return false;

@@ -98,7 +98,7 @@ extension RealtimeVoiceCall {
     }
 
     func receiveManagedResponses(_ event: [String: Any]) {
-        guard let bridge = managedResponses else { return }
+        guard let bridge = managedResponses, !bridge.isSuspendedForMute else { return }
         guard let callID = id, let sessionID = liveSessionID, let epoch = liveSocketEpoch,
               ready, !paused, token != nil, managedExecutionAllowed(), liveIsCurrent()
         else {

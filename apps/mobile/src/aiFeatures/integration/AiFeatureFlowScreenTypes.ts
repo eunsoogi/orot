@@ -47,6 +47,8 @@ export interface VisitQuestionsRouteState {
 export interface AiFeatureFlowScreenProps {
   readonly isEntryCurrent?: () => boolean;
   readonly ownsConversationPresentation?: () => boolean;
+  readonly historyBehindOwnSource?: boolean;
+  readonly sourceHasRetainedHistory?: boolean;
   readonly articleOpenError?: boolean;
   readonly onOpenSavedAnalysis?: () => void;
   readonly onOpenSavedVisitQuestions?: () => void;

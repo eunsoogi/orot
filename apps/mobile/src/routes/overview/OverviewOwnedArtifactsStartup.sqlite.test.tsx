@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useOwnedOverviewContent } from '../../aiFeatures/integration/useOwnedOverviewContent';
@@ -22,6 +23,7 @@ import {
 } from './overviewDailyArtifactTestFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+registerOverviewNativeSceneFixture();
 jest.mock('../../aiFeatures/integration/openDailyReportDatabase');
 
 function Templates() {

@@ -10,6 +10,7 @@ function selectEntryRoute(settings) {
     if (
       probe !== 'voice-call' &&
       probe !== 'live-voice-geometry' &&
+      probe !== 'live-voice-status-speech' &&
       probe !== 'appointments' &&
       probe !== 'medical-appointment-classification' &&
       probe !== 'medical-appointment-app-navigation' &&

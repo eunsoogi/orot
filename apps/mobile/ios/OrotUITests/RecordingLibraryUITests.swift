@@ -97,7 +97,12 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
     @MainActor
     func testLargeTextKeepsTranscriptSaveReachableWithKeyboardVisible() throws {
         try inspect(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], suffix: "xxxl", dark: true, liveTheme: false, editTranscript: true)
-        try RecordingTranscriptEditingUITestConditions.exerciseSavedRoute(testCase: self)
+    }
+
+    /// Verify the Records detail independently of the standalone export controls.
+    @MainActor
+    func testLargeTextSavedRecordingCorrectionSurvivesReopening() throws {
+        try RecordingTranscriptEditingUITestConditions.exerciseSavedRoute(testCase: self, reopenAfterSaving: true)
     }
 
     @MainActor

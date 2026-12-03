@@ -31,7 +31,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
     override func startObserving() {
         listening = true
         let center = NotificationCenter.default
-        // Use the same native emitter as the deferred receipt to preserve phase ordering.
+        observers += observeOverviewNativeScene(center) { [weak self] kind in self?.publish(["kind": kind]) }
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, !requests.isEmpty else { return }
             pauseWarnings.removeAll()

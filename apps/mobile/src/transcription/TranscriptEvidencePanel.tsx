@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { AppText as Text } from '../layout/AppText';
@@ -32,6 +32,7 @@ interface TranscriptEvidencePanelProps {
   automaticTranscriptionStatus?: 'running' | 'failed' | 'complete';
   onRequestDelete?: (sourceId: string) => void;
   onInteractionChange?: (state: { busy: boolean; dirty: boolean }) => void;
+  onEditingChange?: (editing: boolean) => void;
 }
 export default function TranscriptEvidencePanel({
   recordingSourceId,
@@ -43,6 +44,7 @@ export default function TranscriptEvidencePanel({
   automaticTranscriptionStatus,
   onRequestDelete,
   onInteractionChange,
+  onEditingChange,
 }: TranscriptEvidencePanelProps) {
   const [view, setView] = useState<TranscriptRecordingView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,6 +66,14 @@ export default function TranscriptEvidencePanel({
   const matchesEdit = (segment: TranscriptEvidenceSegment) =>
     segment.id === editingSegmentId;
   const editingSegment = latest.find(matchesEdit);
+  const editorMounted =
+    editingSegment !== undefined && (!savedDetail || expanded);
+  useLayoutEffect(() => {
+    // Release the enclosing scroll policy when the exact editor leaves the view.
+    if (!editorMounted || !onEditingChange) return;
+    onEditingChange(true);
+    return () => onEditingChange(false);
+  }, [editorMounted, onEditingChange]);
   const originalText = view?.segments.find(matchesEdit)?.text;
   const dirty = editingSegmentId !== null && draft !== originalText;
   useEffect(() => {

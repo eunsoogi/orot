@@ -130,6 +130,11 @@ export async function readLatestOwnedPossibility(
       artifactId: last.value.original.id,
       createdAt: last.value.original.createdAt,
     });
+    if (
+      admission.overviewContinuity &&
+      (!(await proof.retain()) || !proof.renderCurrent())
+    )
+      throw new Error('Report owner was retired before display.');
     keep = true;
     return projectConversationPossibility(
       last.value.original,

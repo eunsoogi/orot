@@ -129,6 +129,8 @@ if (auth && name === 'xcrun' && args.some((arg) => arg.includes('OROT_AUTH_DIAGN
   () => process.exit(${status}));
 } else {
  recordCall();
+ if (name === 'xcrun' && args[1] === 'addmedia' &&
+     process.env.OROT_RUNNER_FIXTURE_ADD_MEDIA_FAILURE === '1') process.exit(71);
  if (args[1] === 'list' && args[2] === '-j') console.log(JSON.stringify({runtimes:[{identifier:${JSON.stringify(spec.runtime)},buildversion:${JSON.stringify(spec.runtimeBuild)},isAvailable:true}],devices:{[${JSON.stringify(spec.runtime)}]:[{udid:'fixture-udid',name:'owned-fixture',deviceTypeIdentifier:${JSON.stringify(spec.device)},state:'Booted'}]}}));
 else console.log('fixture app diagnostic');
 }

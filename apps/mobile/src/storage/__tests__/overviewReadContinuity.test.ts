@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { bindOverviewReadContinuity } from '../overviewReadContinuity';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
@@ -134,6 +134,8 @@ test.each(['before-away', 'after-return', 'window', 'lock', 'writer'] as const)(
     const handle = openSqliteTestDatabase(':memory:');
     const owner = guardedNativeDatabase(handle.database);
     const previous = NativeModules.ConversationExecutionModule;
+    const previousPhase = AppState.currentState;
+    AppState.currentState = 'active';
     const window = '03030303-0303-0303-0303-030303030303';
     const otherWindow = '04040404-0404-0404-0404-040404040404';
     type Stamp = { lock: string; window: string; active: number };
@@ -149,8 +151,13 @@ test.each(['before-away', 'after-return', 'window', 'lock', 'writer'] as const)(
       .fn()
       .mockImplementationOnce(() => original)
       .mockImplementationOnce(() => resume);
+    let readiness: 'pending' | 'ready' = 'pending';
+    const readReadiness = jest.fn(async () => readiness);
     NativeModules.ConversationExecutionModule = {
+      addListener() {},
+      removeListeners() {},
       overviewChartForegroundStamp: native,
+      overviewSceneReadiness: readReadiness,
     };
     const initial = {
       lock: currentGeneration,
@@ -170,7 +177,7 @@ test.each(['before-away', 'after-return', 'window', 'lock', 'writer'] as const)(
         async () => true,
       );
       binder.publish('chart');
-      // A mounted warm chart does not block on the optional initial witness.
+      // The stock payload publication does not wait for its initial witness.
       expect(publish).toHaveBeenCalledTimes(1);
       const proof = publish.mock.calls[0]?.[1];
       expect(await proof()).toBe(false);
@@ -183,6 +190,14 @@ test.each(['before-away', 'after-return', 'window', 'lock', 'writer'] as const)(
         new AbortController().signal,
       );
       const completion = borrowed.then(observed);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(readReadiness).toHaveBeenCalledTimes(outcome === 'writer' ? 0 : 1);
+      expect(native).toHaveBeenCalledTimes(1);
+      if (outcome !== 'writer') expect(observed).not.toHaveBeenCalled();
+      readiness = 'ready';
+      DeviceEventEmitter.emit('ConversationExecutionChanged', {
+        kind: 'overview-scene',
+      });
       releaseResume(resumed);
       await resume;
       await jest.advanceTimersByTimeAsync(5_000);
@@ -197,6 +212,7 @@ test.each(['before-away', 'after-return', 'window', 'lock', 'writer'] as const)(
       releaseResume(resumed);
       jest.useRealTimers();
       NativeModules.ConversationExecutionModule = previous;
+      AppState.currentState = previousPhase;
       handle.close();
     }
   },

@@ -12,21 +12,55 @@ const source = readFileSync(
   'utf8',
 );
 // This checks maintained native-oracle wiring, not execution of system delivery or UI behavior.
-test('the opt-in real-banner journey requires the canonical selected Conversation root', () => {
+test('the opt-in real-banner journey requires the selected Overview root', () => {
   assert.ok(
     iosAcceptanceDiagnosticTests.includes(
       'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
     ),
   );
-  assert.match(source, /navigationAction\(app, "navigation-tab-conversation"\)/u);
-  assert.match(source, /XCTAssertTrue\(conversation\.control\.isSelected/u);
+  assert.match(source, /navigationAction\(app, "navigation-tab-overview"\)/u);
+  assert.match(source, /XCTAssertTrue\(overview\.control\.isSelected/u);
+  assert.match(source, /XCTAssertTrue\(overview\.control\.isHittable/u);
   assert.match(source, /XCTAssertFalse\(app\.buttons\["navigation-back"\]\.exists/u);
   assert.match(source, /XCTAssertEqual\(screens\.count, 1/u);
-  assert.equal((source.match(/try assertConversationRoot\(app\)/gu) ?? []).length, 2);
+  assert.equal((source.match(/try assertOverviewRoot\(app\)/gu) ?? []).length, 3);
   assert.match(
     source,
     /XCTAssertEqual\(UITestConditions\.text\(reportDate\), displayedIdentity\)/u,
   );
+});
+
+test('History fixtures keep native Retry and owned sender observations distinct from the Visit Questions read', () => {
+  const observation = readFileSync(
+    new URL(
+      '../../../apps/mobile/ios/OrotUITests/DailyReminderHistoryRetryObservation.swift',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.match(
+    source,
+    /tapBanner\(notification, app: app\)[\s\S]*assertDispatch\(app, fixture: fixture,/u,
+  );
+  assert.match(observation, /let tappedAt = Int64\(Date\(\)[^\n]*\n\s*notification\.tap\(\)/u);
+  assert.match(
+    observation,
+    /try assertRetryTouch\(app, testCase: testCase\)[\s\S]*XCTAssertEqual\(held.sends, 0[\s\S]*release\.tap\(\)/u,
+  );
+  assert.match(
+    observation,
+    /XCTAssertFalse\(retry\.exists[\s\S]*conversation-composer-history[\s\S]*history\.tap\(\)[\s\S]*conversation-read-only-transcript[\s\S]*XCTAssertTrue\(UITestConditions\.exists\(retry\)/u,
+  );
+  assert.match(observation, /XCTAssertEqual\(observed\.sends, 1/u);
+  assert.match(observation, /XCTAssertEqual\(observed\.matchingSends, 1/u);
+  assert.match(
+    observation,
+    /read\.start\.at >= tappedAt[\s\S]*\.postTapPending : \.postTapSettled/u,
+  );
+  assert.match(observation, /settled\.at < tappedAt \? \.previouslySettled : \.carriedSettlement/u);
+  assert.match(observation, /return visitPhase\(value, tappedAt: tappedAt\) == \.postTapSettled/u);
+  assert.match(observation, /XCTAssertLessThan\(released\.order, restored\.order/u);
+  assert.match(observation, /XCTAssertLessThan\(restored\.order, send\.order/u);
 });
 
 test('the original real OS and explicit warm/cold boundaries remain in the journey', () => {
@@ -37,12 +71,34 @@ test('the original real OS and explicit warm/cold boundaries remain in the journ
     'app.terminate()',
     'XCUIDevice.shared.press(.home)',
     'ReminderJourneyObservation.deliveredBanner(',
-    'notification.tap()',
+    'tapBanner(notification, app: app)',
     'notification.label == "오늘의 기록을 확인해 보세요."',
-    'scheduleReminder(app, status: status)',
+    'scheduleReminder(app, in: scroll)',
   ])
     assert.ok(source.includes(token), token);
   assert.doesNotMatch(source, /enqueueSyntheticReply|simctl push/u);
+});
+
+test('fresh reminder setup uses the visible switch and reads the status only after Save', () => {
+  const schedule = source.slice(source.indexOf('private func scheduleReminder'));
+  assert.match(source, /element\(app, "settings-notifications-scroll"\)\.scrollViews\.firstMatch/u);
+  assert.match(schedule, /scroll\.switches\["settings-daily-reminder-switch"\]/u);
+  assert.match(schedule, /UITestConditions\.scrollTo\(toggle, in: scroll\)/u);
+  const save = schedule.indexOf('save.tap()');
+  assert.ok(save >= 0);
+  assert.doesNotMatch(schedule.slice(0, save), /settings-daily-reminder-status/u);
+  assert.match(
+    schedule.slice(save),
+    /settings-daily-reminder-status[\s\S]*contains\(successText\)/u,
+  );
+  const wait = schedule.indexOf('wait(for: [scheduled])');
+  const receipt = schedule.indexOf(
+    'runActivity(named: DailyReminderHistoryRetryObservation.scheduleOutcome(',
+  );
+  const requireScheduled = schedule.indexOf(
+    'XCTAssertTrue(UITestConditions.text(status).contains(successText)',
+  );
+  assert.ok(wait > save && receipt > wait && requireScheduled > receipt);
 });
 
 // Home is not itself proof of backgrounding; activation must follow observed state.

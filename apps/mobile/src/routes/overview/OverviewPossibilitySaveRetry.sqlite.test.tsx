@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -17,6 +18,7 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+registerOverviewNativeSceneFixture();
 
 test.each(['strict', 'display-only', 'legacy'] as const)(
   'the mounted widget respects the exact %s receipt after a save retry without regenerating',

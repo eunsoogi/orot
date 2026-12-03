@@ -13,10 +13,11 @@ import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapte
 /** Keeps citations and inference consent shared across retained scenes in App's single stack. */
 export function useAppAiServices(dependencies?: AiFeatureServiceDependencies) {
   const { consent, disclosureSheet } = useInferenceConsent();
-  const services = useMemo(
-    () => createAiFeatureServices(consent, dependencies),
-    [consent, dependencies],
-  );
+  const services = useMemo(() => {
+    const production = createAiFeatureServices(consent, dependencies);
+    const fixture = dependencies?.conversationFixture?.(production);
+    return fixture ? { ...production, ...fixture } : production;
+  }, [consent, dependencies]);
   return { consent, services, disclosureSheet };
 }
 

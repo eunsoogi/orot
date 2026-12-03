@@ -60,7 +60,7 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
             app.terminate()
         }
         app.launch()
-
+        try RoutesAppearanceUITestConditions.prepare(app) // Fresh Duo installs may still be in appearance onboarding.
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         tap(app, "settings-open-health-data")
         NavigationUITestConditions.route(app, markers: ["health-data-title"])

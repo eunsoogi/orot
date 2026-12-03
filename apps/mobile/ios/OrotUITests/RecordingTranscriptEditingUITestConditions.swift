@@ -7,7 +7,7 @@ enum RecordingTranscriptEditingUITestConditions {
     static func replaceTallTranscript(_ input: XCUIElement, with text: String, in app: XCUIApplication, scrollID: String, panel: XCUIElement? = nil) throws {
         let scroll = UITestConditions.element(app, scrollID)
         let touchBand = try XCTUnwrap(FormUITestConditions.reveal(
-            input, in: app, scroll: scroll, keyboardMayBeVisible: false, editorGesturePanel: panel, readingEdgeBottom: false,
+            input, in: app, scroll: scroll, keyboardMayBeVisible: false, editorGesturePanel: panel, multilineTouchBand: true,
         ))
         let window = try XCTUnwrap(FormWindowOwnership.resolve(app, scroll: scroll, target: input))
         let current = try XCTUnwrap(input.value as? String)
@@ -23,9 +23,15 @@ enum RecordingTranscriptEditingUITestConditions {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForAppearance())
         _ = try XCTUnwrap(FormUITestConditions.reveal(
-            input, in: app, scroll: scroll, horizontalPosition: 0.9, editorGesturePanel: panel, readingEdgeBottom: false,
+            input, in: app, scroll: scroll, horizontalPosition: 0.9, editorGesturePanel: panel, multilineTouchBand: true,
         ))
-        XCTAssertTrue(keyboard.exists && input.isEnabled && input.isHittable)
+        let keyboardPresent = keyboard.exists
+        let editorExists = input.exists
+        let editorEnabled = editorExists && input.isEnabled
+        let editorHittable = editorExists && input.isHittable
+        XCTAssertTrue(keyboardPresent, "Software keyboard dismissed before typing")
+        XCTAssertTrue(editorEnabled, "Transcript editor is not enabled after focus")
+        XCTAssertTrue(editorHittable, "Transcript editor is not hittable after focus")
         // The software keyboard alone is not a focus proof: verify selection/deletion in this exact UITextView.
         app.typeKey("a", modifierFlags: .command)
         app.typeText(XCUIKeyboardKey.delete.rawValue)
@@ -46,7 +52,7 @@ enum RecordingTranscriptEditingUITestConditions {
     }
 
     /// Use the production saved-detail route and navigation adapter with one scoped synthetic source.
-    static func exerciseSavedRoute(testCase: XCTestCase) throws {
+    static func exerciseSavedRoute(testCase: XCTestCase, reopenAfterSaving: Bool = false) throws {
         let app = XCUIApplication()
         let fixture = "test-persistence-" + UUID().uuidString.lowercased()
         app.launchArguments = [
@@ -59,7 +65,17 @@ enum RecordingTranscriptEditingUITestConditions {
         ]
         app.launch()
         defer { app.terminate() } // The standard scoped fixture owner resets its synthetic stores even on failure.
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
+        let ready = UITestConditions.element(app, "encounter-probe-ready")
+        if reopenAfterSaving {
+            // Bound preparation only. The editor/keyboard/Save oracle is unchanged.
+            let preparation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                ready.exists && UITestConditions.text(ready) == "ready"
+            }, object: nil)
+            _ = try XCTUnwrap(XCTWaiter.wait(for: [preparation], timeout: 60) == .completed ? true : nil,
+                              "Saved recording fixture did not become ready")
+        } else {
+            UITestConditions.value(ready, equals: "ready")
+        }
         RecordingFixtureUITestConditions.setReviewTools(app, open: false)
         let id = "navigation-route-scroll"
         let scroll = UITestConditions.element(app, id)
@@ -75,11 +91,34 @@ enum RecordingTranscriptEditingUITestConditions {
         _ = try XCTUnwrap(FormUITestConditions.reveal(edit, in: app, scrollID: id, keyboardMayBeVisible: false, editorGesturePanel: panel))
         edit.tap()
         let input = FormUITestConditions.multilineInput(app, identifier: "transcript-input-0")
-        try replaceTallTranscript(input, with: "수정한 합성 전사", in: app, scrollID: id, panel: panel)
+        let corrected = "수정한 합성 전사"
+        try replaceTallTranscript(input, with: corrected, in: app, scrollID: id, panel: panel)
         try tapSave(UITestConditions.element(app, "transcript-save-0"), input: input, app: app, scrollID: id, panel: panel)
-        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: "수정한 합성 전사")
+        UITestConditions.value(UITestConditions.element(app, "transcript-text-0"), equals: corrected)
         XCTAssertFalse(input.exists)
         RecordingFixtureUITestConditions.capture(app, "saved-route-accessibility-xxxl-correction", testCase: testCase)
+        if reopenAfterSaving {
+            try reopenSavedRow(row, in: app, scroll: scroll, corrected: corrected)
+            RecordingFixtureUITestConditions.capture(app, "saved-route-accessibility-xxxl-reopened", testCase: testCase)
+        }
+    }
+
+    /// Leave the detail and reopen the same persisted synthetic source, not a new fixture.
+    private static func reopenSavedRow(_ row: XCUIElement, in app: XCUIApplication, scroll: XCUIElement, corrected: String) throws {
+        let back = UITestConditions.element(app, "navigation-back")
+        _ = try XCTUnwrap(back.exists && back.isHittable ? true : nil, "Saved recording Back is not reachable")
+        back.tap()
+        _ = try XCTUnwrap(row.waitForExistence(timeout: 10) ? true : nil, "The same saved recording did not return to the list")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scroll: scroll, keyboardMayBeVisible: false, readingEdgeBottom: false))
+        XCTAssertTrue(row.isEnabled && row.isHittable)
+        row.tap()
+        _ = try XCTUnwrap(RecordingFixtureUITestConditions.openSavedTranscript(app) ? true : nil)
+        let reopened = UITestConditions.element(app, "transcript-text-0")
+        let panel = UITestConditions.element(app, "recording-review-layout-primary")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(reopened, in: app, scroll: scroll, keyboardMayBeVisible: false, editorGesturePanel: panel))
+        XCTAssertEqual(UITestConditions.text(reopened), corrected)
+        XCTAssertFalse(FormUITestConditions.multilineInput(app, identifier: "transcript-input-0").exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
     }
 
     private static func verifySavedRouteTextSize(_ app: XCUIApplication, testCase: XCTestCase) throws {

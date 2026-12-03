@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
@@ -9,9 +10,8 @@ import {
   openFixture,
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
-
 jest.mock('../../ragConversation/conversationExecutionNative');
-
+registerOverviewNativeSceneFixture();
 test.each([
   'unrelated write',
   'source removal',
