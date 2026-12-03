@@ -1,5 +1,4 @@
 import { AppState } from 'react-native';
-import { calendarEventsEqual } from './calendarSnapshot';
 import {
   createScheduleUpcomingAuthority,
   type ScheduleUpcomingAuthority,
@@ -7,41 +6,21 @@ import {
 import type {
   CalendarAccessState,
   CalendarBridge,
-  CalendarEvent,
-  CalendarQueryCoverage,
   CalendarSourceState,
 } from './types';
+import {
+  emptyCalendarAutoSyncState,
+  scheduleUpcomingWindow,
+  sameCalendarEvents,
+  requestedCalendarAccessState,
+  settledCalendarState,
+  withheldCalendarState,
+  shouldRefreshCalendarOnReturn,
+  type CalendarAutoSyncState,
+} from './calendarAutoSyncState';
 
-export interface CalendarAutoSyncState {
-  readonly access: CalendarAccessState | null;
-  readonly events: readonly CalendarEvent[];
-  readonly query: CalendarQueryCoverage | null;
-  readonly loading: boolean;
-  readonly error: boolean;
-  readonly updatedAt: string | null;
-  readonly timelineAuthority?: ScheduleUpcomingAuthority;
-}
-
-export const emptyCalendarAutoSyncState: CalendarAutoSyncState = {
-  access: null,
-  events: [],
-  query: null,
-  loading: false,
-  error: false,
-  updatedAt: null,
-};
-
-/** Full local days include the anniversary even when returning later today. */
-function scheduleUpcomingWindow(now: Date) {
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const day = now.getDate();
-  const anniversary = Math.min(day, new Date(year + 1, month + 1, 0).getDate());
-  return {
-    from: new Date(year, month, day).toISOString(),
-    to: new Date(year + 1, month, anniversary + 1).toISOString(),
-  };
-}
+export { emptyCalendarAutoSyncState } from './calendarAutoSyncState';
+export type { CalendarAutoSyncState } from './calendarAutoSyncState';
 
 /**
  * Owns passive EventKit refreshes; it never requests permission or invokes an AI provider.
@@ -120,9 +99,6 @@ export class CalendarAutoSyncController {
     this.refreshAgain = false;
   };
 
-  /**
-   * Serializes event-change and foreground reads, discarding a snapshot when a newer trigger arrived.
-   */
   readonly refresh = (): Promise<void> => this.enqueueRefresh(null);
 
   /**
@@ -156,21 +132,8 @@ export class CalendarAutoSyncController {
         this.withholdCalendar(source.access);
       return;
     }
-    const query = this.snapshot.query;
-    const scheduleWindow = scheduleUpcomingWindow(new Date());
-    const queryWindowChanged = this.bridge.listScheduleUpcomingEvents
-      ? !query ||
-        Date.parse(query.fromInclusive) !== Date.parse(scheduleWindow.from) ||
-        Date.parse(query.toExclusive) !== Date.parse(scheduleWindow.to)
-      : query !== null &&
-        new Date(query.fromInclusive).toDateString() !==
-          new Date(scheduleWindow.from).toDateString();
     if (
-      settled?.access !== 'fullAccess' ||
-      settled.generation !== source.generation ||
-      queryWindowChanged ||
-      this.snapshot.error ||
-      !this.timelineAuthority.getSnapshot()
+      shouldRefreshCalendarOnReturn(this.snapshot, settled, source, this.bridge)
     )
       await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
   }
@@ -179,14 +142,7 @@ export class CalendarAutoSyncController {
     this.settledSource = undefined;
     this.refreshIntent += 1;
     this.timelineAuthority.invalidate();
-    this.update({
-      ...this.snapshot,
-      access,
-      events: [],
-      query: null,
-      loading: false,
-      error: access === null,
-    });
+    this.update(withheldCalendarState(this.snapshot, access));
   }
 
   private enqueueRefresh(
@@ -220,16 +176,7 @@ export class CalendarAutoSyncController {
           // A later trigger makes this response stale; its queued read will publish the current view.
           if (this.started && queryIntent === this.refreshIntent) {
             this.settledSource = result.sourceState;
-            this.update({
-              ...this.snapshot,
-              access: result.access,
-              events: result.access === 'fullAccess' ? result.events : [],
-              query:
-                result.access === 'fullAccess' ? (result.query ?? null) : null,
-              loading: false,
-              error: false,
-              updatedAt: new Date().toISOString(),
-            });
+            this.update(settledCalendarState(this.snapshot, result));
             if (
               this.started &&
               queryIntent === this.refreshIntent &&
@@ -239,10 +186,7 @@ export class CalendarAutoSyncController {
                 result.access === 'fullAccess' &&
                 parkedReceipt &&
                 parkedReceipt === this.timelineAuthority.getSnapshot() &&
-                previousEvents.length === result.events.length &&
-                previousEvents.every((event, index) =>
-                  calendarEventsEqual(event, result.events[index]),
-                );
+                sameCalendarEvents(previousEvents, result.events);
               if (!retained) {
                 this.timelineAuthority.invalidate();
                 if (this.previousAppState === 'active')
@@ -288,13 +232,7 @@ export class CalendarAutoSyncController {
         .finally(() => {
           this.accessRequests -= 1;
         });
-      this.update({
-        ...this.snapshot,
-        access,
-        events: access === 'fullAccess' ? this.snapshot.events : [],
-        query: access === 'fullAccess' ? this.snapshot.query : null,
-        error: false,
-      });
+      this.update(requestedCalendarAccessState(this.snapshot, access));
       await this.refresh();
       return access;
     } catch {

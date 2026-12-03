@@ -61,16 +61,8 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            resolve(Self.eventSourceState() as NSDictionary)
+            resolve(EventKitUpcomingEvents.sourceState() as NSDictionary)
         }
-    }
-
-    private static func eventSourceState() -> [String: String] {
-        _ = ScheduleTimelineStoreInvalidation.observe
-        return [
-            "access": EventKitCalendarSnapshot.currentAccess(),
-            "generation": ScheduleTimelineReadAuthority.shared.currentGeneration,
-        ]
     }
 
     @objc(listUpcomingEvents:rejecter:)
@@ -79,7 +71,7 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            resolve(self.upcomingEvents() as NSDictionary)
+            resolve(EventKitUpcomingEvents.upcomingEvents(store: self.eventStore) as NSDictionary)
         }
     }
 
@@ -91,14 +83,14 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            guard let start = Self.parseTimestamp(fromInclusive),
-                  let end = Self.parseTimestamp(toExclusive), end > start,
+            guard let start = EventKitUpcomingEvents.parseTimestamp(fromInclusive),
+                  let end = EventKitUpcomingEvents.parseTimestamp(toExclusive), end > start,
                   end.timeIntervalSince(start) <= 368 * 86400
             else {
                 reject("invalid_calendar_window", "Invalid calendar query window.", nil)
                 return
             }
-            resolve(self.upcomingEvents(from: start, to: end) as NSDictionary)
+            resolve(EventKitUpcomingEvents.upcomingEvents(store: self.eventStore, from: start, to: end) as NSDictionary)
         }
     }
 
@@ -111,8 +103,8 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            guard let start = Self.parseTimestamp(fromInclusive),
-                  let end = Self.parseTimestamp(toExclusive), end > start,
+            guard let start = EventKitUpcomingEvents.parseTimestamp(fromInclusive),
+                  let end = EventKitUpcomingEvents.parseTimestamp(toExclusive), end > start,
                   end.timeIntervalSince(start) <= 32 * 86400
             else {
                 reject("invalid_calendar_window", "Invalid calendar query window.", nil)
@@ -134,7 +126,7 @@ public final class EventKitCalendarModule: RCTEventEmitter {
                                           resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock)
     {
         eventQueue.async {
-            guard let start = Self.parseTimestamp(from), let end = Self.parseTimestamp(toExclusive),
+            guard let start = EventKitUpcomingEvents.parseTimestamp(from), let end = EventKitUpcomingEvents.parseTimestamp(toExclusive),
                   end > start, end.timeIntervalSince(start) <= 32 * 86400,
                   let data = ScheduleTimelineRangeReader.read(store: self.eventStore, owner: sourceOwner, start: start, end: end)
             else { reject("schedule_calendar_source_unavailable", "Calendar source is not current.", nil); return }
@@ -149,7 +141,7 @@ public final class EventKitCalendarModule: RCTEventEmitter {
     ) {
         eventQueue.async {
             self.requestAccessIfNeeded { _ in
-                resolve(self.upcomingEvents() as NSDictionary)
+                resolve(EventKitUpcomingEvents.upcomingEvents(store: self.eventStore) as NSDictionary)
             }
         }
     }
@@ -176,7 +168,7 @@ public final class EventKitCalendarModule: RCTEventEmitter {
             }
             let event = self.findEvent(
                 identifier: calendarEventIdentifier,
-                occurrenceDate: occurrenceDate.flatMap(Self.parseTimestamp),
+                occurrenceDate: occurrenceDate.flatMap(EventKitUpcomingEvents.parseTimestamp),
                 floatingOccurrenceAt: floatingOccurrenceAt,
             )
             let serializedEvent: Any = if let event, let value = EventKitCalendarSnapshot.serialize(event) {
@@ -206,54 +198,6 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         } else {
             eventStore.requestAccess(to: .event, completion: accessCompletion)
         }
-    }
-
-    private func upcomingEvents() -> [String: Any] {
-        let start = Date()
-        let end = Calendar.current.date(byAdding: .year, value: 1, to: start) ?? start
-        return upcomingEvents(from: start, to: end)
-    }
-
-    private func upcomingEvents(from start: Date, to end: Date) -> [String: Any] {
-        let source = Self.eventSourceState()
-        let access = source["access"] ?? "denied"
-        let predicate = eventStore.predicateForEvents(
-            withStart: start,
-            end: end,
-            calendars: nil,
-        )
-        // All readable occurrences in this one-year window are returned, without a row cap.
-        let matching = (access == "fullAccess" ? eventStore.events(matching: predicate) : [])
-            .filter { $0.startDate >= start && $0.startDate < end }
-            .sorted {
-                if $0.startDate == $1.startDate {
-                    return ($0.eventIdentifier ?? "") < ($1.eventIdentifier ?? "")
-                }
-                return $0.startDate < $1.startDate
-            }
-        let events = matching.compactMap(EventKitCalendarSnapshot.serialize)
-        let current = Self.eventSourceState()
-        if current["access"] != access {
-            // A grant during a read cannot turn an unread calendar into an
-            // authorized empty result. A revocation always withholds old data.
-            let withheld = access == "fullAccess" ? current : source
-            return ["access": withheld["access"] ?? "denied", "events": [], "sourceState": withheld]
-        }
-        // Capture the generation before the read so an overlapping change cannot validate stale data.
-        // A missing stable identifier cannot be revalidated; disclose any omitted occurrence.
-        return [
-            "access": access,
-            "sourceState": source,
-            "events": events,
-            "query": [
-                "fromInclusive": Self.fractionalTimestampFormatter.string(from: start),
-                "toExclusive": Self.fractionalTimestampFormatter.string(from: end),
-                "horizonYears": 1,
-                "resultLimit": NSNull(),
-                "complete": access == "fullAccess" && events.count == matching.count,
-                "omittedEventCount": matching.count - events.count,
-            ],
-        ]
     }
 
     private func findEvent(
@@ -287,16 +231,4 @@ public final class EventKitCalendarModule: RCTEventEmitter {
             return abs(candidateDate.timeIntervalSince(targetDate)) < 1
         }
     }
-
-    private static func parseTimestamp(_ value: String) -> Date? {
-        fractionalTimestampFormatter.date(from: value) ?? timestampFormatter.date(from: value)
-    }
-
-    private static let fractionalTimestampFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private static let timestampFormatter = ISO8601DateFormatter()
 }

@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
-import { subscribeOverviewWidgetSelection } from './metricSelection';
+import { subscribeOverviewWidgetSelection } from './overviewWidgetSelectionEvents';
 import { overviewMetricWindow } from './overviewMetricWindow';
 import type { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import {

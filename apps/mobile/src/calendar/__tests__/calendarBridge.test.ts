@@ -64,12 +64,12 @@ test('native queries have no row cap and bridge reads preserve 137 events and co
 
   // This source guard complements bridge behavior; it does not prove EventKit permissions or live data.
   const native = readFileSync(
-    join(__dirname, '../../../ios/OrotMobile/EventKitCalendarModule.swift'),
+    join(__dirname, '../../../ios/OrotMobile/EventKitUpcomingEvents.swift'),
     'utf8',
   );
   const query = native.slice(
-    native.indexOf('private func upcomingEvents'),
-    native.indexOf('private func findEvent'),
+    native.indexOf('static func upcomingEvents'),
+    native.indexOf('static func parseTimestamp'),
   );
   expect(query).not.toMatch(/\.prefix\s*\(/);
   expect(query).toContain('value: 1, to: start');

@@ -1,3 +1,4 @@
+import { setOverviewRefocusReader } from '../test-helpers/overviewRefocusMocks';
 import {
   act,
   fireEvent,
@@ -15,47 +16,12 @@ import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHea
 import { notifyLocalSourceDeleted } from '../src/storage/localDataClearEvents';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 
-let mockReader: Awaited<ReturnType<typeof fixture>>['read'];
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
-jest.mock('../src/storage/secureDatabase', () => {
-  const original = jest.requireActual('../src/storage/secureDatabase');
-  const mocked = Object.create(original);
-  Object.defineProperty(mocked, 'readIsolatedOverview', {
-    get: () => mockReader,
-  });
-  return mocked;
-});
-jest.mock('../src/routes/overview/readOverviewHeartWorkout', () => ({
-  unavailableOverviewWorkout: { status: 'unavailable' },
-  readOverviewHeartWorkout: jest.fn(async () => ({
-    result: { status: 'unavailable' },
-  })),
-}));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
 const chartQuery = (sql: string) => sql.includes('quantity_sources');
 test.each(['deleted', 'settled'] as const)(
   'root-tab return reloads only a committed invalidation: %s',
   async mode => {
     const f = await fixture();
-    mockReader = f.read;
+    setOverviewRefocusReader(f.read);
     const workout = jest.mocked(readOverviewHeartWorkout);
     workout.mockClear();
     const appointments = createAppointmentStore();
@@ -141,10 +107,12 @@ test.each([
   const f = await fixture();
   const finish = f.holdChart();
   const settled = Promise.withResolvers<void>();
-  mockReader = Object.assign(
-    (...args: Parameters<typeof f.read>) =>
-      f.read(...args).finally(() => settled.resolve()),
-    f.read,
+  setOverviewRefocusReader(
+    Object.assign(
+      (...args: Parameters<typeof f.read>) =>
+        f.read(...args).finally(() => settled.resolve()),
+      f.read,
+    ),
   );
   const workouts = jest.mocked(readOverviewHeartWorkout);
   workouts.mockClear();
