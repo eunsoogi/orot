@@ -103,7 +103,8 @@ export function ConversationHistory(
   const reading = useConversationReadingPosition({
     sessionId: toolSourceSessionId,
     messages: visibleMessages,
-    blocked: restoring || restoreFailed,
+    blocked: (restoring && !props.readingPositionSuspended) || restoreFailed,
+    suspended: props.readingPositionSuspended,
     hasMore: historyHasMore,
     loading: historyLoading,
     failed: historyLoadFailed,

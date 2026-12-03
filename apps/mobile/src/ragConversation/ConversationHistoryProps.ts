@@ -19,6 +19,8 @@ export interface ConversationHistoryProps {
   readonly steeringInstructions?: readonly import('../storage/conversationSteeringStorage').StoredSteeringInstruction[];
   readonly restoring?: boolean;
   readonly restoringHistory?: boolean;
+  /** Pause protected position activity under this History scene's own source. */
+  readonly readingPositionSuspended?: boolean;
   readonly messages: readonly DisplayMessage[];
   readonly previousDisplayOwner?: import('./usePreviousConversationDisplay').PreviousDisplayOwner;
   readonly savedHistoryDisplay?: ConversationSession['savedHistoryDisplay'];
