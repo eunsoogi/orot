@@ -95,7 +95,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
                 FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll", requireHittable: false)
                 let plot = assertWorkoutChartPlot(app)
                 try assertRenderedWorkoutChartScale(chart, in: app)
-                try assertWorkoutChartVoiceOver(plot, fixtureLaunch: fixtureLaunch)
+                try assertWorkoutChartVoiceOver(plot, in: app, fixtureLaunch: fixtureLaunch)
             } else {
                 XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)
                 XCTAssertFalse(chart.exists)

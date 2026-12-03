@@ -47,7 +47,7 @@ extension HealthImportUITests {
 
     /// Uses the system screen reader and the stock adjustable chart's real gesture.
     @MainActor
-    func assertWorkoutChartVoiceOver(_ chart: XCUIElement, fixtureLaunch: Date) throws {
+    func assertWorkoutChartVoiceOver(_ chart: XCUIElement, in app: XCUIApplication, fixtureLaunch: Date) throws {
         guard #available(iOS 27.0, *) else {
             XCTFail("The VoiceOver speech service requires iOS 27")
             return
@@ -56,7 +56,14 @@ extension HealthImportUITests {
         session.registerRestoration(in: self)
         // Leave ordinary touch enabled for the empty-state relaunch, even if an assertion fails.
         defer { try? session.prepareForStandardInteraction() }
-        try session.assertSpeech(from: chart, expected: "운동 심박수", forbiddenTerms: [], phase: "workout-chart-focus", testCase: self)
+        do {
+            try session.assertSpeech(from: chart, expected: "운동 심박수", forbiddenTerms: [], phase: "workout-chart-focus", testCase: self)
+        } catch {
+            #if targetEnvironment(simulator)
+                recordWorkoutStockVoiceOverControl(after: error, chart: chart, in: app)
+            #endif
+            throw error
+        }
 
         // Decrement starts at the newest calendar slot. The range fixture is two UTC days old,
         // so local date boundaries can place up to three missing slots before it.
@@ -77,6 +84,53 @@ extension HealthImportUITests {
         day.timeZone = .current
         let expected = "\(day.string(from: rangeInstant)) · 운동 심박수 · \(range)"
         try session.assertSpeech(from: chart, expected: expected, forbiddenTerms: ["195"], phase: "workout-chart-selected-range", testCase: self)
+    }
+
+    /// Observation only, after the original chart read failed. It never substitutes for that result.
+    @available(iOS 27.0, *)
+    @MainActor
+    private func recordWorkoutStockVoiceOverControl(after chartError: Error, chart: XCUIElement, in app: XCUIApplication) {
+        let environment = ProcessInfo.processInfo.environment
+        let failure = chartError as NSError
+        guard environment["OROT_RECORDS_WORKOUT_VOICEOVER_CONTROL"] == "YES",
+              let fixtureSession = environment["OROT_IOS_FIXTURE_SESSION"], UUID(uuidString: fixtureSession) != nil,
+              let mode = app.launchArguments.firstIndex(of: "-OROT_RECORDS_WORKOUT_FIXTURE"),
+              app.launchArguments.dropFirst(mode + 1).first == "linked",
+              failure.domain == "com.apple.xctest.voiceoverservice", failure.code == 3
+        else { return }
+
+        func receipt(_ result: String) {
+            let observation = XCTAttachment(string: "initial_chart=no_speech;stock_back=\(result)")
+            observation.name = "workout-chart-stock-voiceover-control"
+            observation.lifetime = .keepAlways
+            add(observation)
+        }
+
+        let service = XCUIDevice.shared.voiceOverService
+        guard app.state == .runningForeground, chart.exists, service.isEnabled else {
+            receipt("scene_or_service_unavailable")
+            return
+        }
+        let visible = app.buttons.matching(identifier: "navigation-back").allElementsBoundByIndex.filter {
+            $0.exists && $0.isHittable
+        }
+        guard visible.count == 1, let back = visible.first, !back.frame.isEmpty, back.frame.intersects(app.frame) else {
+            receipt("button_missing_or_ambiguous")
+            return
+        }
+        // Keep any XCTest touch issue from preventing the caller from rethrowing the chart error.
+        // The extra issue, if any, still fails this opt-in diagnostic run.
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        back.tap() // Single focus touch only. Never activate or navigate.
+        do {
+            let output = try service.currentSpeech()
+            receipt(output.utterance.contains("이전 화면으로 돌아가기") ? "expected_speech" : "different_speech")
+        } catch {
+            let unavailable = error as NSError
+            receipt(unavailable.domain == "com.apple.xctest.voiceoverservice" && unavailable.code == 3 ? "no_speech" : "service_error")
+        }
     }
 
     @MainActor
