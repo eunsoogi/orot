@@ -47,7 +47,7 @@ extension HealthImportUITests {
 
     /// Uses the system screen reader and the stock adjustable chart's real gesture.
     @MainActor
-    func assertWorkoutChartVoiceOver(_ chart: XCUIElement, in app: XCUIApplication, fixtureLaunch: Date) throws {
+    func assertWorkoutChartVoiceOver(_ chart: XCUIElement, in app: XCUIApplication, fixtureUTCMidnight: Int64) throws {
         guard #available(iOS 27.0, *) else {
             XCTFail("The VoiceOver speech service requires iOS 27")
             return
@@ -76,9 +76,8 @@ extension HealthImportUITests {
         }
         XCTAssertTrue(chart.label.contains(range), chart.label)
         XCTAssertFalse(chart.label.contains("측정되지 않음"), chart.label)
-        // The fixture's range belongs to UTC noon two days before launch. Records bins it in the device's time zone.
-        let utcMidnight = floor(fixtureLaunch.timeIntervalSince1970 / 86400) * 86400
-        let rangeInstant = Date(timeIntervalSince1970: utcMidnight - 2 * 86400 + 43200)
+        // Records bins the fixture's UTC noon sample in the device's time zone.
+        let rangeInstant = Date(timeIntervalSince1970: TimeInterval(fixtureUTCMidnight - 2 * 86400 + 43200))
         let day = ISO8601DateFormatter()
         day.formatOptions = [.withFullDate]
         day.timeZone = .current

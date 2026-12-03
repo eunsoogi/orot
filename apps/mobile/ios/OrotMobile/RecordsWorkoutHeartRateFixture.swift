@@ -31,7 +31,10 @@
 
         private static let source = "com.orot.healthkit.synthetic.workouts"
         private static let workouts: [Workout] = {
-            let today = floor(Date().timeIntervalSince1970 / 86400) * 86400
+            // XCTest pins the date across relaunches. Manual fixture launches use the current UTC day.
+            let launchAnchor = UserDefaults.standard.string(forKey: "OROT_RECORDS_WORKOUT_UTC_MIDNIGHT")
+            let today = launchAnchor.flatMap(Int64.init).map(TimeInterval.init)
+                ?? floor(Date().timeIntervalSince1970 / 86400) * 86400
             return [
                 Workout(id: UUID(uuidString: "E216C120-A4D5-42AB-880D-7AA92F6826A1")!,
                         start: Date(timeIntervalSince1970: today - 4 * 86400 + 43200), bpm: [104]),

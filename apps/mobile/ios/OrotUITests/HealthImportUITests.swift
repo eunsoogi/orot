@@ -67,10 +67,11 @@ final class HealthImportUITests: OrotFailFastTestCase {
     func testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays() throws {
         let app = XCUIApplication()
         defer { app.terminate() }
+        // Both app launches must reproduce the same imported workout timestamps across UTC midnight.
+        let utcMidnight = Int64(floor(Date().timeIntervalSince1970 / 86400)) * 86400
         for mode in ["linked", "empty"] {
-            let fixtureLaunch = Date()
             print("OROT_HEALTH_FIXTURE_STAGE launch-start \(mode)")
-            launch(app, scenario: "common-observations", workoutFixture: mode)
+            launch(app, scenario: "common-observations", workoutFixture: (mode, utcMidnight))
             print("OROT_HEALTH_FIXTURE_STAGE conversation-ready \(mode)")
             if mode == "linked" {
                 print("OROT_HEALTH_FIXTURE_STAGE save-start")
@@ -95,7 +96,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
                 FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll", requireHittable: false)
                 let plot = assertWorkoutChartPlot(app)
                 try assertRenderedWorkoutChartScale(chart, in: app)
-                try assertWorkoutChartVoiceOver(plot, in: app, fixtureLaunch: fixtureLaunch)
+                try assertWorkoutChartVoiceOver(plot, in: app, fixtureUTCMidnight: utcMidnight)
             } else {
                 XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)
                 XCTAssertFalse(chart.exists)
@@ -106,13 +107,18 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func launch(_ app: XCUIApplication, scenario: String, updated: Bool = false, workoutFixture: String? = nil) {
+    private func launch(
+        _ app: XCUIApplication, scenario: String, updated: Bool = false,
+        workoutFixture: (mode: String, utcMidnight: Int64)? = nil,
+    ) {
         // This journey tests health import, not first-run appearance onboarding.
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", scenario,
             "-OROT_HEALTH_IMPORT_APPEARANCE", "synthetic",
         ] + (updated ? ["-OROT_HEALTH_FIXTURE_UPDATED"] : [])
-            + (workoutFixture.map { ["-OROT_RECORDS_WORKOUT_FIXTURE", $0] } ?? [])
+            + (workoutFixture.map {
+                ["-OROT_RECORDS_WORKOUT_FIXTURE", $0.mode, "-OROT_RECORDS_WORKOUT_UTC_MIDNIGHT", String($0.utcMidnight)]
+            } ?? [])
         app.launch()
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         DebugUITestConditions.dismissWarningToast(app)
