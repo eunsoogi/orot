@@ -60,22 +60,20 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
             if (/^(?:CREATE|ALTER|DROP)\b/i.test(query.trimStart()))
               schemaCalls++;
             const key = query.includes('source_deletion_tombstones')
-              ? 'tombstone-fence'
-              : query.includes('agent_memory_removed_sources')
-                ? 'memory-fence'
-                : query.includes('sqlite_master')
-                  ? 'quarantine-table-check'
-                  : query.includes('SELECT id FROM legacy_symptom_deleted')
-                    ? 'quarantine-all-ids'
-                    : query.includes('AS source_json')
-                      ? 'record-read'
-                      : query.includes('transcript_artifact_staleness')
-                        ? 'stale-check'
-                        : query.includes(
-                              'INSERT OR IGNORE INTO conversation_tool_dependencies',
-                            )
-                          ? 'dependency-index'
-                          : 'other';
+              ? 'deletion-fence'
+              : query.includes('sqlite_master')
+                ? 'quarantine-table-check'
+                : query.includes('SELECT id FROM legacy_symptom_deleted')
+                  ? 'quarantine-all-ids'
+                  : query.includes('AS source_json')
+                    ? 'record-read'
+                    : query.includes('transcript_artifact_staleness')
+                      ? 'stale-check'
+                      : query.includes(
+                            'INSERT OR IGNORE INTO conversation_tool_dependencies',
+                          )
+                        ? 'dependency-index'
+                        : 'other';
             const p = profile.get(key) ?? { calls: 0, rows: 0, ms: 0 };
             p.calls++;
             p.rows += result.rows.length;
@@ -164,13 +162,14 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
           schemaCalls,
         }),
       );
+      expect(profile.get('deletion-fence')?.calls).toBe(1);
       expect(profile.get('record-read')?.calls).toBe(1);
       expect(profile.get('dependency-index')?.calls).toBe(1);
       // The owning schema installs policy before the write; warm writes must not repeat DDL.
       expect(schemaCalls).toBe(0);
       // The owner fence and prior event share one read in the owning transaction.
       expect(activeTransactions).toBe(1);
-      expect([...profile.values()].reduce((n, p) => n + p.calls, 0)).toBe(7);
+      expect([...profile.values()].reduce((n, p) => n + p.calls, 0)).toBe(6);
       const indexed = await database.execute(
         'SELECT count(*) AS count FROM conversation_tool_dependencies',
       );
