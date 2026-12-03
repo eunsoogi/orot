@@ -22,6 +22,7 @@ export function expectOutgoingPhotoSequence(
   expect(sequences).toHaveLength(1);
   const row = sequences[0]!;
   const captionText = within(row).getByText(caption);
+  expect(captionText).toBeVisible();
   const captionBubble = childUnder(row, captionText);
   expect(captionBubble).not.toBeNull();
   const captionIndex = row.children.indexOf(captionBubble!);

@@ -151,15 +151,12 @@ test.each([
       await view.rerender(history());
       expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
       expect(screen.queryByTestId('rag-conversation-send')).toBeNull();
-      expect(
-        screen.getByText('Synthetic owned attachment caption'),
-      ).toBeVisible();
-      await waitFor(() =>
+      const expectPhoto = () =>
         expectOutgoingPhotoSequence(
           'Synthetic owned attachment caption',
           previews,
-        ),
-      );
+        );
+      await waitFor(expectPhoto);
       await fireEvent.press(
         screen.getAllByRole('button', {
           name: '첨부 사진 전체 화면으로 보기',
@@ -190,12 +187,7 @@ test.each([
             screen.queryByTestId('conversation-sent-photo-image'),
           ).toBeNull();
         } else {
-          await waitFor(() =>
-            expectOutgoingPhotoSequence(
-              'Synthetic owned attachment caption',
-              previews,
-            ),
-          );
+          await waitFor(expectPhoto);
         }
       };
       await expectResult();

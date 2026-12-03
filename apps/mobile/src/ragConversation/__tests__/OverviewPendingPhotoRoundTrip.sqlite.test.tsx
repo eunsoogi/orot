@@ -6,18 +6,15 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, Text, type AppStateStatus } from 'react-native';
-import { ConversationReadOnlyRoute } from '../../aiFeatures/integration/ConversationReadOnlyRoute';
-import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import { AppState, type AppStateStatus } from 'react-native';
 import * as nativeProtection from '../../storage/nativeProtectedData';
 import * as storedPhotos from '../conversationStoredPhotos';
-import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
-import { ConversationScreen } from '../ConversationScreen';
 import { useConversationSessions } from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
+import { DirectPhotoHistoryFixtureTab as Tab } from '../testSupport/DirectPhotoHistoryFixtureTab';
 import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
@@ -34,37 +31,6 @@ jest.mock('../conversationDirectPhotoPorts', () => ({
   },
 }));
 jest.mock('../conversationExecutionNative');
-
-function Tab({ surface }: { surface: 'overview' | 'history' | 'records' }) {
-  const route = () => surface !== 'records';
-  const canAct = useConversationVisibility(route, false, false, true);
-  const canPaint = useConversationVisibility(route, false, false);
-  if (surface === 'history') {
-    return (
-      <ConversationReadOnlyRoute
-        navigationRouteKey="test-history"
-        isEntryCurrent={canAct}
-        ownsConversationPresentation={canPaint}
-        onBack={jest.fn()}
-        onOpenSource={jest.fn()}
-        services={{} as AiFeatureServices}
-      />
-    );
-  }
-  return surface === 'overview' ? (
-    <ConversationScreen
-      navigationRouteKey="test-overview"
-      isEntryCurrent={canAct}
-      ownsConversationPresentation={canPaint}
-      onBack={jest.fn()}
-      onOpenSource={jest.fn()}
-      onSend={jest.fn()}
-      overviewContent={<Text>Overview fixture</Text>}
-    />
-  ) : (
-    <Text>Records fixture</Text>
-  );
-}
 
 test.each([
   { count: 1, terminal: 'reply' },

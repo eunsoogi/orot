@@ -1,4 +1,5 @@
 import CoreFoundation
+import os
 import XCTest
 
 #if targetEnvironment(simulator)
@@ -234,26 +235,14 @@ import XCTest
         }
 
         private func observePendingPhotoReceipt(_ result: String, session: UUID, action: () throws -> Void) rethrows {
-            let receipt = PendingPhotoReceipt()
+            let receipt = OSAllocatedUnfairLock(initialState: false)
             let observed = XCTDarwinNotificationExpectation(notificationName: "com.orot.tests.pending-sent-photo.\(session.uuidString).\(result)")
-            observed.handler = { receipt.receive(); return true }
+            observed.handler = { receipt.withLock { $0 = true }; return true }
             try action()
-            let arrived = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in receipt.received }, object: nil)
+            let arrived = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in receipt.withLock { $0 } }, object: nil)
             withExtendedLifetime(observed) {
                 XCTAssertEqual(UITestConditions.wait(for: [arrived]), .completed, "Fixture did not report \(result)")
             }
-        }
-    }
-
-    private final class PendingPhotoReceipt: @unchecked Sendable {
-        private let lock = NSLock()
-        private var observed = false
-        var received: Bool {
-            lock.withLock { observed }
-        }
-
-        func receive() {
-            lock.withLock { observed = true }
         }
     }
 #endif
