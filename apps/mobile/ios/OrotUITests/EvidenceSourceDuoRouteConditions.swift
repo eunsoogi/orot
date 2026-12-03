@@ -177,10 +177,10 @@ extension EvidenceSourceDuoUITests {
             owner.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", identifier))
         }
 
-        // Bound frame reads per query and capture neither draft values nor arbitrary labels.
+        /// Bound frame reads per query and capture neither draft values nor arbitrary labels.
         func describe(_ label: String, _ query: XCUIElementQuery) -> [String] {
             let count = query.count
-            return ["\(label): count=\(count)"] + (0..<min(count, 4)).map { index in
+            return ["\(label): count=\(count)"] + (0 ..< min(count, 4)).map { index in
                 let element = query.element(boundBy: index)
                 return "  [\(index)] role=\(element.elementType) frame=\(element.frame)"
             }
@@ -188,11 +188,11 @@ extension EvidenceSourceDuoUITests {
 
         let roots = matching(app, identifier: "conversation-read-only-transcript")
         var lines = describe("read-only History roots", roots)
-        for index in 0..<min(roots.count, 4) {
+        for index in 0 ..< min(roots.count, 4) {
             let root = roots.element(boundBy: index)
             let scrolls = matching(root, identifier: "rag-conversation-history")
             lines += describe("History root \(index) scroll candidates", scrolls)
-            for scrollIndex in 0..<min(scrolls.count, 4) {
+            for scrollIndex in 0 ..< min(scrolls.count, 4) {
                 let scroll = scrolls.element(boundBy: scrollIndex)
                 lines += describe("  Scroll \(scrollIndex) synthetic answer", scroll.descendants(matching: .any).matching(NSPredicate(
                     format: "identifier == %@ AND label CONTAINS %@",
