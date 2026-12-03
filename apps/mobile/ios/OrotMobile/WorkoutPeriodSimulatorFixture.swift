@@ -38,7 +38,9 @@
                   let from = request["fromInclusive"] as? String, let to = request["toExclusive"] as? String,
                   let lower = date(from), let upper = date(to), lower < upper
             else { return ["status": "unavailable"] }
-            if cohort.isEmpty { return ["status": "emptyVisible"] }
+            if cohort.isEmpty {
+                return ["status": "emptyVisible"]
+            }
             guard cohort == [["id": id, "sourceBundle": source, "start": iso(start), "end": iso(end)]],
                   lower <= sample, sample < upper
             else { return ["status": "unavailable"] }
@@ -61,7 +63,12 @@
             return formatter
         }
 
-        private static func date(_ value: String) -> Date? { formatter().date(from: value) }
-        private static func iso(_ value: Date) -> String { formatter().string(from: value) }
+        private static func date(_ value: String) -> Date? {
+            formatter().date(from: value)
+        }
+
+        private static func iso(_ value: Date) -> String {
+            formatter().string(from: value)
+        }
     }
 #endif
