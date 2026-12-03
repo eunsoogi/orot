@@ -1,5 +1,6 @@
 import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
-import { restoreOverviewWorkoutProof } from './restoreOverviewWorkoutProof';
+import { createWorkoutProofRecovery } from './restoreOverviewWorkoutProof';
+import type { WorkoutProofVerdict } from './restoreOverviewWorkoutProof';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
@@ -42,7 +43,13 @@ export function useOverviewProtectedParentActivity(
     let phaseRevision = 0;
     let mounted = true;
     let offset: ReturnType<typeof captureOverviewForegroundOffset>;
-    let resumeWorkoutProof: (() => boolean) | undefined;
+    const workoutProof = createWorkoutProofRecovery({
+      revision: () => phaseRevision,
+      restoreOffset: owner => restoreOffset(owner),
+      publish: publishWorkout,
+      retire: retireWorkout,
+      sourceChanged: retry,
+    });
     let parkedRefusal: typeof heartReceipt.current;
     const recovery = createOverviewForegroundRecovery();
     const foreground = () =>
@@ -104,24 +111,20 @@ export function useOverviewProtectedParentActivity(
         if (deferredRead.current !== undefined || takeStartupWake()) {
           offset = undefined;
           recovery.clear();
-          resumeWorkoutProof = undefined;
+          workoutProof.clear();
           markResumed();
           retry();
         } else if (
           interruptedWorkout.current?.resume() ||
           recovery.resume() ||
-          resumeWorkoutProof?.()
+          workoutProof.resume()
         ) {
           markResumed();
         } else if (parked && receipt?.revalidate) {
           markResumed();
           const stillOwned = () =>
             mounted && generation === loadGeneration.current && !sawLock;
-          const finish = (
-            verdict: Awaited<
-              ReturnType<NonNullable<typeof receipt.revalidate>>
-            >,
-          ) => {
+          const finish = (verdict: WorkoutProofVerdict) => {
             if (
               receipt !== heartReceipt.current ||
               !stillOwned() ||
@@ -166,33 +169,10 @@ export function useOverviewProtectedParentActivity(
               },
               reject: () => clearSnapshot(false, true),
               accept() {
-                // Keep the workout demand until its own proof settles. A
-                // second app switch invalidates the probe, not the demand.
-                resumeWorkoutProof = () => {
-                  const ownsReceipt = () =>
-                    current() && receipt === heartReceipt.current;
-                  if (!ownsReceipt()) {
-                    resumeWorkoutProof = undefined;
-                    return false;
-                  }
-                  const recoveryRevision = phaseRevision;
-                  restoreOffset(ownsReceipt);
-                  restoreOverviewWorkoutProof(receipt, {
-                    current: () =>
-                      ownsReceipt() && recoveryRevision === phaseRevision,
-                    publish: next => {
-                      resumeWorkoutProof = undefined;
-                      publishWorkout(next);
-                    },
-                    retire: () => {
-                      resumeWorkoutProof = undefined;
-                      retireWorkout();
-                    },
-                    sourceChanged: retry,
-                  });
-                  return true;
-                };
-                resumeWorkoutProof();
+                workoutProof.request(
+                  receipt,
+                  () => current() && receipt === heartReceipt.current,
+                );
               },
               reportUnavailable() {
                 offset = undefined;
@@ -204,7 +184,6 @@ export function useOverviewProtectedParentActivity(
           receipt.revalidate().then(finish, () => finish('unavailable'));
         } else if (parked && parkedRefusal && receipt === parkedRefusal) {
           markResumed();
-          // A terminal refusal restores only the exact live viewport, yielding to touch.
           restoreOffset(
             () =>
               receipt === heartReceipt.current &&
@@ -213,30 +192,27 @@ export function useOverviewProtectedParentActivity(
         } else offset = undefined;
       }
     };
+    const discardProtectedState = () => {
+      offset = undefined;
+      recovery.clear();
+      workoutProof.clear();
+      startupProtection.clear();
+      loadGeneration.current++;
+      clearSnapshot();
+    };
     const app = AppState.addEventListener('change', phaseChanged);
     const unsubscribe = native?.bridgeAvailable
       ? native.subscribe(event => {
           if (event.kind === 'phase' || event.kind === 'foreground') {
             phaseChanged(native.currentPhase?.() ?? 'unknown');
           } else if (event.kind === 'overview-scene-retired') {
-            // Do not let an already-dispatched stamp outlive its scene.
             resumed = false;
-            offset = undefined;
-            recovery.clear();
-            resumeWorkoutProof = undefined;
-            startupProtection.clear();
-            loadGeneration.current++;
             deferredRead.current ??= 0;
-            clearSnapshot();
+            discardProtectedState();
           } else if (event.kind === 'protectedData') {
             if (!event.available) {
               sawLock = true;
-              startupProtection.clear();
-              offset = undefined;
-              recovery.clear();
-              resumeWorkoutProof = undefined;
-              loadGeneration.current++;
-              clearSnapshot();
+              discardProtectedState();
             } else if (sawLock) {
               sawLock = false;
               retry();
