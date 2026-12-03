@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
@@ -7,7 +7,7 @@ import {
 } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { openGeneratedReportReader } from '../readers';
-import type { GeneratedReportRow } from '../types';
+import type { GeneratedReportDetail, GeneratedReportRow } from '../types';
 
 jest.mock('../readers', () => ({ openGeneratedReportReader: jest.fn() }));
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
@@ -73,5 +73,61 @@ test.each(['lock', 'database replacement'])(
     }
     expect(screen.queryByText('Synthetic report body')).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each([true, false])(
+  'publishes a delayed daily report only for the same database (current: %s)',
+  async sameDatabase => {
+    AppState.currentState = 'active';
+    const witness = reportNativeWitness();
+    jest.mocked(conversationExecutionNative).mockReturnValue(witness.adapter);
+    let current = true;
+    let finish!: (value: GeneratedReportDetail) => void;
+    const read = jest.fn(
+      () =>
+        new Promise<GeneratedReportDetail>(resolve => {
+          finish = resolve;
+        }),
+    );
+    jest.mocked(openGeneratedReportReader).mockResolvedValue({
+      list: jest.fn(),
+      read,
+      readBookmarkedDiseasePossibilities: jest.fn(),
+      catalogOwnerCurrent: () => current,
+    });
+    await render(
+      <GeneratedReportDetailDestination
+        active
+        row={{ ...row, kind: 'daily_report', origin: 'conversation' }}
+        openReportSource={jest.fn()}
+      />,
+    );
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    current = sameDatabase;
+    await act(() =>
+      finish({
+        paragraphs: ['Delayed report body'],
+        bookmarkOriginal: jest.fn(),
+        conversationSources: {
+          target: {
+            sessionId: 'session',
+            sessionVersion: 0,
+            turnId: 'report',
+            createdAt: row.createdAt,
+          },
+          citations: [{ ordinal: 0, kind: 'personal_record' }],
+        },
+      }),
+    );
+    expect(Boolean(screen.queryByText('Delayed report body'))).toBe(
+      sameDatabase,
+    );
+    expect(
+      Boolean(screen.queryByTestId('generated-report-bookmark-original')),
+    ).toBe(sameDatabase);
+    expect(
+      Boolean(screen.queryByTestId('generated-report-source-citation-0')),
+    ).toBe(sameDatabase);
   },
 );

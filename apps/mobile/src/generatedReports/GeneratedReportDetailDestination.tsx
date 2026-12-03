@@ -25,7 +25,6 @@ import {
   openSavedReportCitation,
   useSavedReportPublicCitation,
 } from './useSavedReportPublicCitation';
-
 export function GeneratedReportDetailDestination({
   row,
   active,
@@ -153,10 +152,11 @@ export function GeneratedReportDetailDestination({
           }
           trip.phase = 'restore';
         }
+        if (detail && !admit(controller, reader.catalogOwnerCurrent))
+          return invalidate();
+        if (!current()) return;
         ready = Boolean(detail);
         renewable.current = ready;
-        if (detail) admit(controller, reader.catalogOwnerCurrent);
-        if (!current()) return;
         setState(
           detail
             ? { status: 'ready', detail, generation: ++generation.current }

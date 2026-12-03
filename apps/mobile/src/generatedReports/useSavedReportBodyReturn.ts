@@ -74,18 +74,27 @@ export function useSavedReportBodyReturn(
   }, [accessVersion, focused, mayPark, resume, retire]);
   const admit = useCallback(
     (controller: AbortController, current?: () => boolean) => {
-      if (!current?.()) return;
+      if (!current) return true;
+      if (!current()) return false;
       const watcher = watchSavedReportNativeProtection(
         controller.signal,
         retire,
         undefined,
         mayPark,
       );
-      if (!watcher || controller.signal.aborted) return;
+      if (!watcher || controller.signal.aborted || !current()) return false;
       body.current = { controller, current };
+      return true;
     },
     [mayPark, retire],
   );
-  const canAccess = useCallback(() => focused() && !parked.current, [focused]);
+  const canAccess = useCallback(() => {
+    const exact = body.current;
+    return (
+      focused() &&
+      !parked.current &&
+      (!exact || exact.controller.signal.aborted || exact.current())
+    );
+  }, [focused]);
   return { accessVersion, admit, blocked, canAccess, mayPark, retire };
 }
