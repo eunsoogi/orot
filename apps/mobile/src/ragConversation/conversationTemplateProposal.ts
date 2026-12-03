@@ -40,6 +40,9 @@ export async function proposeConversationTemplate(input: {
     (observer.artifactContinuation && requestsArtifactContinuation(question))
   )
     return;
+  const authority = owner.routing ?? owner;
+  const relatedRoute = () =>
+    admission.current() || admission.retainedRouteCurrent?.() === true;
   const linked = createLinkedAbortController(signal);
   let spent = false;
   let ownerChanged = false;
@@ -48,9 +51,9 @@ export async function proposeConversationTemplate(input: {
   try {
     const current = () =>
       !linked.controller.signal.aborted &&
-      admission.current() &&
-      owner.current();
-    unwatch = owner.watch(() => {
+      relatedRoute() &&
+      authority.current();
+    unwatch = authority.watch(() => {
       ownerChanged = true;
       linked.controller.abort();
     });
@@ -74,12 +77,13 @@ export async function proposeConversationTemplate(input: {
       }
       const selected = conversationReceiptSelection(live, {
         expectedConversationModel: {
-          ...owner,
+          providerId: owner.providerId,
+          modelId: owner.modelId,
           isCurrent: current,
           isDurablyCurrent: async () => {
             const stillOwned =
               current() &&
-              (await owner.recheck(linked.controller.signal)) &&
+              (await authority.recheck(linked.controller.signal)) &&
               current();
             if (!stillOwned && !linked.controller.signal.aborted)
               ownerChanged = true;
@@ -127,7 +131,7 @@ export async function proposeConversationTemplate(input: {
         signal: linked.controller.signal,
       });
       if (!intent || !current()) return;
-      const verified = await owner.recheck(linked.controller.signal);
+      const verified = await authority.recheck(linked.controller.signal);
       if (current() && !verified) ownerChanged = true;
       if (current() && verified) return intent;
     };
@@ -137,13 +141,13 @@ export async function proposeConversationTemplate(input: {
     return {
       intent: current() ? intent : undefined,
       spent,
-      ...(ownerChanged || !owner.current() ? { ownerChanged: true } : {}),
+      ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } catch {
     return {
       spent,
       intent: undefined,
-      ...(ownerChanged || !owner.current() ? { ownerChanged: true } : {}),
+      ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } finally {
     stopWaiting?.();

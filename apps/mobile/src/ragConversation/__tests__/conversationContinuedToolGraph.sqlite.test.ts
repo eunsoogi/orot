@@ -19,12 +19,21 @@ function deferred() {
   return { promise, resolve };
 }
 
-test.each(['admitted', 'stop', 'lock', 'expiry'] as const)(
+test.each([
+  'admitted',
+  'stop',
+  'lock',
+  'expiry',
+  'expiry-during-next-proposal',
+] as const)(
   'one Text request can dispatch a second tool only while its admitted background lease survives: %s',
   async mode => {
     const local = await setup();
     const entered = deferred();
     const release = deferred();
+    const nextProposal = deferred();
+    const releaseNextProposal = deferred();
+    const expiresDuringNextProposal = mode === 'expiry-during-next-proposal';
     const stock = createHealthContextTool(
       local.read,
       local.registry,
@@ -76,6 +85,11 @@ test.each(['admitted', 'stop', 'lock', 'expiry'] as const)(
       const receipts = request.messages.filter(
         message => message.role === 'tool',
       );
+      if (expiresDuringNextProposal && receipts.length === 1) {
+        expect(phase).toBe('background');
+        nextProposal.resolve();
+        await releaseNextProposal.promise;
+      }
       if (receipts.length < 2) {
         const id = receipts.length === 0 ? firstId : secondId;
         return providerSuccess({
@@ -188,6 +202,18 @@ test.each(['admitted', 'stop', 'lock', 'expiry'] as const)(
       }
       if (mode === 'expiry') emit({ kind: 'expired', requestId: nativeId });
       release.resolve();
+      if (expiresDuringNextProposal) {
+        // The first tool receipt reached the provider. A late second proposal
+        // still needs the same live lease before it can dispatch another tool.
+        await Promise.race([
+          nextProposal.promise,
+          request.completion.then(() => {
+            throw new Error('Text settled before the next tool proposal');
+          }),
+        ]);
+        emit({ kind: 'expired', requestId: nativeId });
+        releaseNextProposal.resolve();
+      }
       await request.completion;
       phase = 'active';
       emit({ kind: 'continuation-foreground' });
@@ -201,13 +227,15 @@ test.each(['admitted', 'stop', 'lock', 'expiry'] as const)(
       expect(sender).toHaveBeenCalledTimes(1);
       expect(first).toHaveBeenCalledTimes(1);
       expect(second).toHaveBeenCalledTimes(mode === 'admitted' ? 1 : 0);
-      expect(generate).toHaveBeenCalledTimes(mode === 'admitted' ? 3 : 1);
+      if (expiresDuringNextProposal) expect(generate).toHaveBeenCalledTimes(2);
+      else expect(generate).toHaveBeenCalledTimes(mode === 'admitted' ? 3 : 1);
       expect(work.mock.calls.filter(([, active]) => active)).toEqual([
         [nativeId, true],
       ]);
       const signal = sender.mock.calls[0]![2];
       if (mode !== 'admitted') expect(signal?.aborted).toBe(true);
     } finally {
+      releaseNextProposal.resolve();
       release.resolve();
       store.dispose();
       local.store.dispose();
