@@ -64,12 +64,14 @@ test('Daily return does not reread the settled strict report but true lock withd
       };
     },
   };
+  const openSource = jest.fn();
   const dashboard = (active: boolean) => (
     <Mounted
       active={active}
       ownership={ownership}
       store={fixture.store}
       services={fixture.services}
+      onOpenSource={openSource}
     />
   );
   const view = await render(dashboard(true));
@@ -106,6 +108,18 @@ test('Daily return does not reread the settled strict report but true lock withd
     await fireEvent(shell, 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 240 } },
     });
+    await fireEvent.press(
+      screen.getByTestId('overview-daily-report-source-sources'),
+    );
+    const statistic = screen.queryByTestId(
+      'overview-daily-report-source-statistic-0',
+    );
+    if (statistic) await fireEvent.press(statistic);
+    const source = screen.getAllByTestId(
+      /overview-daily-report-source-.*-member-0$/u,
+    )[0]!;
+    const sourceID = source.props.testID;
+    expect(source).toBeEnabled();
     const initial = lookup.mock.calls.length;
     const initialSources = sources.mock.calls.length;
     expect(initial).toBeGreaterThan(0);
@@ -117,6 +131,8 @@ test('Daily return does not reread the settled strict report but true lock withd
       });
       expect(screen.getByTestId(body, hidden)).toBe(displayed);
       expect(displayed).toBeVisible();
+      expect(screen.getByTestId(sourceID)).toBe(source);
+      expect(source).toBeDisabled();
       expect(lookup).toHaveBeenCalledTimes(initial);
       await act(async () => {
         if (order === 'native-first') {
@@ -131,6 +147,9 @@ test('Daily return does not reread the settled strict report but true lock withd
         );
         expect(shell).toBeVisible();
         expect(screen.getByTestId(create, hidden)).toBeDisabled();
+        expect(source).toBeDisabled();
+        await fireEvent.press(source);
+        expect(openSource).not.toHaveBeenCalled();
         expect(screen.getByTestId(body, hidden)).toBe(displayed);
         expect(displayed).toBeVisible();
         expect(screen.queryByText(loading, hidden)).toBeNull();
@@ -142,6 +161,9 @@ test('Daily return does not reread the settled strict report but true lock withd
         });
       }
       expect(await screen.findByTestId(body)).toBe(displayed);
+      expect(screen.getByTestId(sourceID)).toBe(source);
+      if (order === 'native-first') expect(source).toBeEnabled();
+      else expect(source).toBeDisabled();
       expect(displayed).toBeVisible();
       expect(lookup).toHaveBeenCalledTimes(initial);
       expect(sources).toHaveBeenCalledTimes(initialSources);

@@ -44,6 +44,8 @@ export function DailyReportSourceLinks({
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
+  // Keep expanded citations visible, with the same availability as their parent.
+  const disabled = controlsDisabled || !resolve || allowAction?.() === false;
   useLayoutEffect(() => {
     setSources(undefined);
     setError(false);
@@ -129,7 +131,7 @@ export function DailyReportSourceLinks({
           transcript={transcript}
           initial
           busy={busy}
-          disabled={controlsDisabled || !resolve || allowAction?.() === false}
+          disabled={disabled}
           onPress={() => {
             load().catch(() => undefined);
           }}
@@ -142,7 +144,7 @@ export function DailyReportSourceLinks({
             otherExpanded,
             setOtherExpanded,
             busy,
-            controlsDisabled,
+            controlsDisabled: disabled,
             transcript,
             testIDPrefix,
           }}
