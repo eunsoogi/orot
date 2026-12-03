@@ -14,7 +14,7 @@ final class LiveSocketSessionDelegate: NSObject, URLSessionTaskDelegate {
 /// wire order and remain untrusted until validated by the original bridge.
 struct LiveContinuationIngress {
     enum Admission { case forward, deferred, overflow }
-    private var owner: (command: String, delegation: String)?
+    private var owner: (command: String, delegation: String, tracksAnnouncements: Bool)?
     private var staged: [[String: Any]] = []
     private var bytes = 0
 
@@ -23,13 +23,14 @@ struct LiveContinuationIngress {
               let delegation = write.permit?.continuationDelegation
         else { return }
         self = Self()
-        owner = (command, delegation)
+        owner = (command, delegation, write.permit?.tracksOutputAnnouncements == true)
     }
 
     mutating func admit(_ event: [String: Any], message: URLSessionWebSocketTask.Message) -> Admission {
         guard let owner, event["type"] as? String == "response.event", let nested = event["event"] as? [String: Any],
               let type = nested["type"] as? String,
-              ["response.created", "response.output_item.done", "response.completed", "response.failed", "response.incomplete"].contains(type)
+              ["response.created", "response.output_item.done", "response.completed", "response.failed", "response.incomplete"].contains(type) ||
+              (type == "response.output_item.added" && owner.tracksAnnouncements)
         else { return .forward }
         // Do not move a conflicting item ahead of its held created frame. The
         // spent predecessor could ignore it, letting later matching events splice.

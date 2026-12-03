@@ -10,6 +10,10 @@ final class LiveQueuedToolPermit {
         ticket?.continuationDelegation ?? batch?.continuationDelegation
     }
 
+    var tracksOutputAnnouncements: Bool {
+        batch?.continuationDelegation != nil
+    }
+
     var issued = false
     private(set) var continuationObservationRetired = false
 

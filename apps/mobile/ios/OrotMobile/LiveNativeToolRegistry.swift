@@ -1,3 +1,5 @@
+import CoreFoundation
+import CryptoKit
 import Foundation
 
 /// Only the shared app-owned Conversation declaration can enter this registry.
@@ -168,5 +170,71 @@ struct LiveNativeToolManifest {
     private static func canonical(_ value: [String: Any]) -> Data? {
         guard JSONSerialization.isValidJSONObject(value) else { return nil }
         return try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+    }
+}
+
+/// Collect indexed output events for a single, already-owned response.
+struct LiveCompletedFunctionSet {
+    private struct Item: Equatable {
+        let id: String
+        let kind: String
+        let function: String?
+    }
+
+    private var announced: [Int: Item] = [:]
+    private var completed = Set<Int>()
+
+    /// Bind replay detection to the event metadata as well as the call payload.
+    func receipt(_ envelope: [String: Any]) -> ManagedToolEventReceipt? {
+        guard let event = envelope["event"] as? [String: Any], let type = event["type"] as? String,
+              ["response.output_item.added", "response.output_item.done", "response.completed"].contains(type)
+        else { return nil }
+        let item = event["item"] as? [String: Any]
+        let response = event["response"] as? [String: Any]
+        let fields: [Any?] = [type, envelope["delegation_id"], envelope["response_id"], event["response_id"],
+                              event["output_index"], item?["id"], item?["type"], item?["call_id"], item?["name"],
+                              item?["arguments"], response?["id"], response?["status"]]
+        guard let bytes = try? JSONSerialization.data(withJSONObject: fields.map { $0 ?? NSNull() }),
+              bytes.count <= 8192 else { return .malformed }
+        return .tool(SHA256.hash(data: bytes))
+    }
+
+    mutating func observe(_ envelope: [String: Any], event: [String: Any], type: String, response: String) -> Bool {
+        guard ["response.output_item.added", "response.output_item.done", "response.completed"].contains(type)
+        else { return true }
+        let reported = [envelope["response_id"], event["response_id"]].compactMap(\.self)
+        guard reported.allSatisfy({ $0 as? String == response }) else { return false }
+        if type == "response.completed" {
+            // The Live terminal snapshot omits output. Close what was announced,
+            // and fail closed when any observed slot lacks its completion.
+            guard let terminal = event["response"] as? [String: Any], terminal["id"] as? String == response,
+                  terminal["status"] as? String == "completed" else { return false }
+            return announced.count == completed.count && Set(announced.keys) == Set(0 ..< announced.count)
+        }
+        guard let number = event["output_index"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+              let index = Int(exactly: number.doubleValue), (0 ..< 64).contains(index),
+              let item = event["item"] as? [String: Any], let id = item["id"] as? String,
+              RealtimeVoiceToolLease.validID(id), let kind = item["type"] as? String
+        else { return false }
+        let function = kind == "function_call" ? item["call_id"] as? String : nil
+        guard kind != "function_call" || function.map(RealtimeVoiceToolLease.validID) == true else { return false }
+        let observed = Item(id: id, kind: kind, function: function)
+        if type == "response.output_item.done" {
+            return announced[index] == observed && completed.insert(index).inserted
+        }
+        guard announced[index] == nil, !announced.values.contains(where: {
+            $0.id == id || (function != nil && $0.function == function)
+        }) else { return false }
+        announced[index] = observed
+        return true
+    }
+
+    func ordered(_ requests: [LiveResponsesAdmission.Request]) -> [LiveResponsesAdmission.Request] {
+        let order = announced.reduce(into: [String: Int]()) { result, entry in
+            if let function = entry.value.function {
+                result[function] = entry.key
+            }
+        }
+        return requests.sorted { (order[$0.functionID] ?? Int.max) < (order[$1.functionID] ?? Int.max) }
     }
 }

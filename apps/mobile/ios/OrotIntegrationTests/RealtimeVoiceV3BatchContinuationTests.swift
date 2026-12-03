@@ -6,16 +6,19 @@ import XCTest
     extension RealtimeVoiceLifecycleTests {
         @MainActor
         func testV3BatchContinuationRequiresAllOwnedWireReceipts() async throws {
-            for mode in ["success", "first-failed", "second-failed", "continuation-failed", "partial", "stop", "replaced"] {
-                let wire = V3BatchFixtureWire()
-                let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { wire }))
+            let rejected = ["missing-announcement", "missing-done", "output-gap", "duplicate-output", "conflicting-replay",
+                            "foreign-output", "foreign-terminal", "cancel-before-close", "replace-before-close"]
+            for mode in ["success", "first-failed", "second-failed", "continuation-failed", "partial", "stop", "replaced"] + rejected {
+                let wire = V3BatchFixtureWire(), replacement = V3BatchFixtureWire()
+                var replaceSocket = false
+                let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { replaceSocket ? replacement : wire }))
                 let owner = LiveResponsesAdmission.Owner(callID: "fixture-call", sessionID: "fixture-session", epoch: UUID())
                 let selected = LiveConversationToolsSettingsWitness(backendModel: "gpt-6-luna", credentialEpoch: "synthetic-account",
                                                                     generation: "synthetic-grant", grantID: "synthetic-grant-model", voiceGeneration: "synthetic-voice")
                 var bridge: LiveResponsesToolBridge?
                 var approvals: [String] = [], executed: [String] = []
                 var active = true, currentSource = true, releases = 0
-                let queued = expectation(description: "the observed V3 response authorized a native batch")
+                let queued = rejected.contains(mode) ? nil : expectation(description: "the observed V3 response authorized a native batch")
                 let transport = try XCTUnwrap(LiveCanonicalContextV3Transport(
                     call: owner.callID, requested: LiveCanonicalContextV3Transport.registration(selected), witness: { selected },
                     startupCurrent: { $0 == owner.callID && active }, owns: { $0 == owner && active },
@@ -47,7 +50,7 @@ import XCTest
                 XCTAssertNotNil(registry.configuration(for: admission))
                 bridge = LiveResponsesToolBridge(admission: admission, registry: registry, sendBatch: {
                     let accepted = socket.sendTicketedToolBatch($0)
-                    queued.fulfill()
+                    queued?.fulfill()
                     return accepted
                 }, discard: { _ = socket.discardManagedToolFrames() })
                 defer { bridge?.retire(); bridge = nil; socket.close() }
@@ -61,14 +64,31 @@ import XCTest
                 socket.open(model: "gpt-live-1.1", key: "synthetic")
                 XCTAssertNotNil(transport.acknowledge(owner))
 
-                var events = managedEvents()
-                var second = events[2], nested = try XCTUnwrap(second["event"] as? [String: Any])
-                var item = try XCTUnwrap(nested["item"] as? [String: Any])
-                item["call_id"] = "function-b"; nested["item"] = item
-                second["event"] = nested; second["event_id"] = "second-function"
-                events.insert(second, at: events.count - 1)
-                events.forEach { socket.received?($0) }
-                await fulfillment(of: [queued], timeout: 1)
+                let events = try indexedResponseEvents(mode)
+                for event in events {
+                    if let nested = event["event"] as? [String: Any], nested["type"] as? String == "response.completed" {
+                        if mode == "cancel-before-close" {
+                            bridge?.retire()
+                        }
+                        if mode == "replace-before-close" {
+                            let late = try wire.heldDelivery(event)
+                            socket.close()
+                            replaceSocket = true
+                            socket.open(model: "gpt-live-1.1", key: "synthetic")
+                            late()
+                            await wire.drain()
+                            XCTAssertTrue(replacement.frames.isEmpty)
+                            continue
+                        }
+                    }
+                    try await wire.deliver(event)
+                }
+                if rejected.contains(mode) {
+                    XCTAssertTrue(approvals.isEmpty && executed.isEmpty && wire.frames.isEmpty, mode)
+                    XCTAssertEqual(releases, 0)
+                    continue
+                }
+                try await fulfillment(of: [XCTUnwrap(queued)], timeout: 1)
                 XCTAssertEqual(executed, ["function-a", "function-b"])
                 XCTAssertEqual(wire.types, ["response.item.create"])
                 if mode == "partial" {
@@ -92,6 +112,7 @@ import XCTest
                                                     "delegation_id": "delegation-a", "client_event_id": command,
                                                     "event": ["type": "response.created", "response": ["id": "response-b"]]]
                     try await wire.deliver(successor)
+                    try await wire.deliver(indexedOutput("added", index: 0, function: "function-c", response: "response-b", echo: command))
                     XCTAssertEqual(releases, 0)
                     try await wire.complete(2, fails: mode == "continuation-failed")
                     if mode == "continuation-failed" {
@@ -102,11 +123,7 @@ import XCTest
                         XCTAssertEqual(wire.types.count, 3)
                         continue
                     }
-                    try await wire.deliver(["type": "response.event", "event_id": "successor-tool",
-                                            "delegation_id": "delegation-a", "client_event_id": command,
-                                            "event": ["type": "response.output_item.done", "item": [
-                                                "type": "function_call", "name": "local-health-context", "call_id": "function-c", "arguments": "{}",
-                                            ]]])
+                    try await wire.deliver(indexedOutput("done", index: 0, function: "function-c", response: "response-b", echo: command))
                     try await wire.deliver(["type": "response.event", "event_id": "successor-ended",
                                             "delegation_id": "delegation-a", "client_event_id": command,
                                             "event": ["type": "response.completed", "response": ["id": "response-b", "status": "completed"]]])
@@ -119,6 +136,52 @@ import XCTest
                 XCTAssertEqual(executed, ["function-a", "function-b"])
                 XCTAssertEqual(releases, 2)
             }
+        }
+
+        private func indexedResponseEvents(_ mode: String) throws -> [[String: Any]] {
+            let base = managedEvents()
+            var events = Array(base.prefix(2))
+            let secondIndex = mode == "output-gap" ? 2 : 1
+            events.append(indexedOutput("added", index: 0, function: "function-a"))
+            if mode != "missing-announcement" {
+                events.append(indexedOutput("added", index: secondIndex, function: "function-b"))
+            }
+            if mode != "missing-done" {
+                events.append(indexedOutput("done", index: secondIndex, function: "function-b",
+                                            response: mode == "foreign-output" ? "foreign-response" : "response-a"))
+            }
+            let first = indexedOutput("done", index: 0, function: "function-a")
+            events.append(first)
+            // The same wire event is idempotent. A new event ID or changed slot is not.
+            var duplicate = first
+            if mode == "duplicate-output" {
+                duplicate["event_id"] = "duplicate"
+            }
+            if mode == "conflicting-replay" {
+                var payload = try XCTUnwrap(first["event"] as? [String: Any])
+                payload["output_index"] = 2
+                duplicate["event"] = payload
+            }
+            events.append(duplicate)
+            var terminal = try XCTUnwrap(base.last)
+            if mode == "foreign-terminal" {
+                terminal["event"] = ["type": "response.completed", "response": ["id": "foreign-response", "status": "completed"]]
+            }
+            events.append(terminal)
+            return events
+        }
+
+        private func indexedOutput(_ phase: String, index: Int, function: String, response: String = "response-a",
+                                   echo: String? = nil) -> [String: Any]
+        {
+            let item = ["id": "item-" + function, "type": "function_call", "call_id": function,
+                        "name": "local-health-context", "arguments": "{}"]
+            var envelope: [String: Any] = ["type": "response.event", "delegation_id": "delegation-a",
+                                           "event_id": phase + "-" + function,
+                                           "event": ["type": "response.output_item." + phase,
+                                                     "response_id": response, "output_index": index, "item": item]]
+            envelope["client_event_id"] = echo
+            return envelope
         }
     }
 
@@ -152,14 +215,20 @@ import XCTest
             await drain()
         }
 
+        func heldDelivery(_ frame: [String: Any]) throws -> () -> Void {
+            let callback = try XCTUnwrap(input)
+            let bytes = try JSONSerialization.data(withJSONObject: frame)
+            return { callback(.success(.data(bytes))) }
+        }
+
         @MainActor
         func deliver(_ frame: [String: Any]) async throws {
-            try XCTUnwrap(input)(.success(.data(JSONSerialization.data(withJSONObject: frame))))
+            try heldDelivery(frame)()
             await drain()
         }
 
         @MainActor
-        private func drain() async {
+        func drain() async {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 DispatchQueue.main.async { continuation.resume() }
             }
