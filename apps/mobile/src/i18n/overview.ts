@@ -16,6 +16,10 @@ export const overviewKo = {
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
   'overview.title': '한눈에',
+  'overview.quickActions.review': '최근 건강 기록 보기',
+  'overview.quickActions.prepare': '진료 준비하기',
+  'overview.quickActions.schedule': '진료 일정 보기',
+  'overview.quickActions.ask': '건강 질문하기',
   'overview.healthOverview': '내 건강 한눈에',
   'overview.metricEdit': '편집',
   'overview.metricSave': '저장',

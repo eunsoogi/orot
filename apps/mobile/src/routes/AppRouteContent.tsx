@@ -1,5 +1,4 @@
 import { AppointmentQuestionRoutes } from './AppointmentQuestionRoutes';
-import { useVisitDayQuestionsEntry } from './useVisitDayQuestionsEntry';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
 import { useRecordNav } from './RecordSourceNavigation';
@@ -10,7 +9,7 @@ import RecordingScreen from '../recording/RecordingScreen';
 import { transcriptEvidenceService } from '../transcription/transcriptEvidenceService';
 import { t } from '../i18n';
 import { RouteLoadError } from './RouteLoadError';
-import OverviewRoute from './OverviewRoute';
+import { AppOverviewRoute } from './AppOverviewRoute';
 import { SavedRecordingsRoute } from './SavedRecordingsRoute';
 import { RecordsRoute } from './RecordsRoute';
 import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
@@ -21,60 +20,42 @@ import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import { useRootTabPresentation } from './RetainedRootTabPresentation';
 import type { AppRouteContentProps } from './AppProps';
 export type { AppNavigationRoute } from './appNavigationRoute';
-export function AppRouteContent({
-  documentImportService,
-  loadSavedVisitQuestions,
-  discoverManualVisits,
-  actions: routeActions,
-  activeTab,
-  recordsTabAuthority,
-  appointmentRepository,
-  backupPreparationState,
-  retryBackupPreparation,
-  appointmentState,
-  nextAppointment,
-  recordings,
-  recordingState,
-  refreshAppointments,
-  refreshRecordings,
-  calendarBridge,
-  calendarSync,
-  selectedProvider,
-  serviceDependencies,
-  onProviderSelectionCommitted,
-  openProviderSettings,
-  openRecording,
-  loadHealthObservations,
-  loadHealthRecordMedications,
-  healthRecordDetailSelection,
-  onHealthRecordDetailSelectionChange,
-}: AppRouteContentProps) {
+export function AppRouteContent(routeProps: AppRouteContentProps) {
+  const {
+    documentImportService,
+    loadSavedVisitQuestions,
+    actions: routeActions,
+    activeTab,
+    recordsTabAuthority,
+    appointmentRepository,
+    backupPreparationState,
+    retryBackupPreparation,
+    appointmentState,
+    recordings,
+    recordingState,
+    refreshAppointments,
+    refreshRecordings,
+    calendarBridge,
+    calendarSync,
+    selectedProvider,
+    serviceDependencies,
+    onProviderSelectionCommitted,
+    openProviderSettings,
+    openRecording,
+    loadHealthObservations,
+    loadHealthRecordMedications,
+    healthRecordDetailSelection,
+    onHealthRecordDetailSelectionChange,
+  } = routeProps;
   const { actions, visible, guard } = useRootTabPresentation(routeActions);
   const active = useIsFocused() && visible;
   const recordNav = useRecordNav(actions, active, recordsTabAuthority);
   const { sourceId, openMemory, openDocument } = recordNav;
-  const openOverviewPreparation = useVisitDayQuestionsEntry(
-    active,
-    nextAppointment,
-    actions,
-  );
   if (actions.route.name === 'root') {
     switch (activeTab) {
       case 'overview':
         return (
-          <OverviewRoute
-            appointment={nextAppointment}
-            appointmentState={appointmentState}
-            onPrepareVisit={openOverviewPreparation}
-            onOpenSchedule={() => actions.push('schedule')}
-            onEditMetricSelection={() =>
-              active &&
-              actions.ownership?.isCurrent() !== false &&
-              actions.push('overview-metric-selection')
-            }
-            loadSavedVisitQuestions={loadSavedVisitQuestions}
-            discoverManualVisits={discoverManualVisits}
-          />
+          <AppOverviewRoute {...routeProps} actions={actions} active={active} />
         );
       case 'records':
         return (

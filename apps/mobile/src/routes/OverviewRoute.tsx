@@ -20,6 +20,7 @@ import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 export interface OverviewRouteProps extends OverviewPreparationLoaders {
   /** A supplied inline owner replaces the legacy Visit actions as one unit. */
   readonly visitQuestionsTemplate?: ReactElement;
+  readonly quickActions?: ReactElement;
   readonly dailyReportTemplate?: ReactElement;
   readonly diseasePossibilityWidget?: ReactElement;
   readonly healthSummaryWidget?: ReactElement;
@@ -52,6 +53,7 @@ function OverviewRouteBody({
   appointment,
   appointmentState,
   onPrepareVisit,
+  quickActions,
   onOpenSchedule,
   onEditMetricSelection,
   discoverManualVisits,
@@ -75,6 +77,7 @@ function OverviewRouteBody({
       <PageHeading testID="overview-title">{t('overview.title')}</PageHeading>
       {/* The shell consumes system/navigation geometry once and owns the only vertical scroll. */}
       <View style={styles.sections} testID="overview-overview-sections">
+        {quickActions}
         <OverviewNextVisitCard
           appointment={appointment}
           appointmentState={appointmentState}
