@@ -69,13 +69,13 @@ export function ConversationMessage({
   readonly resolveToolSource?: ResolveConversationToolSource;
   readonly renderVisitQuestions?: (message: DisplayMessage) => ReactNode;
 }) {
-  const { message, openSource, citations, openArchivedSummary } =
-    useConversationMessageEvidence({
-      suppliedMessage,
-      showCitations,
-      onOpenSource,
-      onLinkError,
-    });
+  const evidence = useConversationMessageEvidence({
+    suppliedMessage,
+    showCitations,
+    onOpenSource,
+    onLinkError,
+  });
+  const { message, openSource, citations, openArchivedSummary } = evidence;
   const markdownLinkError = useConversationMarkdownLinkError(onLinkError);
   const restoredPhoto = useStoredConversationPhoto(message);
   const photo = sentPhotoPreview(message) ?? restoredPhoto;
@@ -196,18 +196,7 @@ export function ConversationMessage({
           {message.content ? (
             <ConversationMessageText
               content={message.content}
-              passageEvidence={
-                showCitations &&
-                !message.archivedCitationTarget &&
-                message.localClaimPassages?.length &&
-                message.citations?.length
-                  ? {
-                      passages: message.localClaimPassages,
-                      citations: message.citations,
-                      open: openSource,
-                    }
-                  : undefined
-              }
+              passageEvidence={evidence.passageEvidence}
               verifiedA2UI={a2ui.select(suppliedMessage, verifiedA2UI)}
               savedPossibilityNarrative={message.savedPossibilityNarrative}
               user={user}

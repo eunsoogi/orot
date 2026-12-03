@@ -15,6 +15,12 @@ export interface LocalClaimPassage {
   readonly identity: LocalClaimIdentity;
 }
 
+/** Optional app-validated projections for answers composed from record evidence. */
+export interface LocalClaimAnswer {
+  readonly localReferences?: readonly LocalClaimIdentity[];
+  readonly localClaimPassages?: readonly LocalClaimPassage[];
+}
+
 /** Every rendered record must have an exact validated citation, and vice versa. */
 export function localClaimsMatch(
   rendered: readonly LocalClaimIdentity[],

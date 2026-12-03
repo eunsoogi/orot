@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { ConversationMessage } from '../ConversationMessage';
 import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 
@@ -105,6 +108,24 @@ test.each([
       citations: [expect.objectContaining({ evidenceId: 'local' })],
     });
     if (result.status === 'answer') {
+      const open = jest.fn();
+      await render(
+        createElement(ConversationMessage, {
+          message: {
+            id: 1,
+            role: 'assistant',
+            content: result.answer,
+            citations: result.citations,
+            localClaimPassages: result.localClaimPassages,
+          },
+          onOpenSource: open,
+          onLinkError: jest.fn(),
+        }),
+      );
+      await fireEvent.press(
+        screen.getByRole('button', { name: '1번째 문단의 기록 출처 열기' }),
+      );
+      expect(open).toHaveBeenCalledWith(result.citations[0]);
       if (missingLiterature) {
         expect(result).not.toHaveProperty('completion');
         expect(result.answer).toContain('문헌');
