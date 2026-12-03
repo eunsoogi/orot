@@ -118,3 +118,85 @@ test('one unavailable source does not replace another source’s verified readin
     row('workoutHeartRate').getByText(t('overview.metricError')),
   ).toBeVisible();
 });
+
+test('a verified workout keeps its value and source when the ordinary read fails', async () => {
+  await render(
+    <OverviewHeartPanel
+      width={304}
+      metrics={{}}
+      state="failed"
+      workout={workout}
+    />,
+  );
+
+  for (const metric of [
+    'heartRate',
+    'restingHeartRate',
+    'walkingHeartRate',
+  ] as const) {
+    expect(row(metric).getByText(t('overview.metricError'))).toBeVisible();
+  }
+  expect(row('workoutHeartRate').getByText('123 BPM')).toBeVisible();
+  expect(
+    row('workoutHeartRate').getByLabelText(
+      t('healthRecords.workoutHeartRate.associatedSource') + ', 123 BPM',
+    ),
+  ).toBeVisible();
+});
+
+test('retains each settled heart reading and its source while refreshing', async () => {
+  const metrics = {
+    heartRate: fixture,
+    restingHeartRate: {
+      ...fixture,
+      metric: 'restingHeartRate',
+      unit: 'BPM',
+      source: 'Synthetic resting source',
+      latest: { date: '2035-01-15', value: 58.2 },
+    },
+    walkingHeartRate: {
+      ...fixture,
+      metric: 'walkingHeartRate',
+      unit: 'bpm',
+      source: 'Synthetic walking source',
+      latest: { date: '2035-01-16', value: 83.7 },
+    },
+  } as const;
+  const ui = await render(
+    <OverviewHeartPanel
+      width={304}
+      metrics={metrics}
+      state="ready"
+      workout={workout}
+    />,
+  );
+  await ui.rerender(
+    <OverviewHeartPanel
+      width={304}
+      metrics={metrics}
+      state="refreshing"
+      workout={workout}
+    />,
+  );
+
+  for (const [metric, amount] of [
+    ['heartRate', '74 BPM'],
+    ['restingHeartRate', '58 BPM'],
+    ['walkingHeartRate', '83 BPM'],
+  ] as const) {
+    const { latest, source } = metrics[metric];
+    expect(row(metric).getByText(amount)).toBeVisible();
+    expect(
+      row(metric).getByLabelText(
+        [amount, latest.date, t('chart.source', { source })].join(', '),
+        { exact: false },
+      ),
+    ).toBeVisible();
+  }
+  expect(row('workoutHeartRate').getByText('123 BPM')).toBeVisible();
+  expect(
+    row('workoutHeartRate').getByLabelText(
+      t('healthRecords.workoutHeartRate.associatedSource') + ', 123 BPM',
+    ),
+  ).toBeVisible();
+});

@@ -32,6 +32,31 @@ export async function setupConversationRequestSources(tx: SqlExecutor) {
     'CREATE TABLE IF NOT EXISTS conversation_request_removed_sources (id TEXT PRIMARY KEY NOT NULL)',
   );
   await tx.execute(
+    'CREATE TABLE IF NOT EXISTS conversation_session_photo_cleanup (source_id TEXT PRIMARY KEY NOT NULL, pending INTEGER NOT NULL CHECK (pending IN (0, 1)))',
+  );
+  const columns = await tx.execute(
+    'PRAGMA table_info(conversation_session_photo_cleanup)',
+  );
+  if (!columns.rows.some(row => row.name === 'pending')) {
+    // Pre-status receipts never fenced the catalog. Preserve any owner acquired
+    // after those receipts were written before upgrading the remaining claims.
+    await tx.execute(
+      'DELETE FROM conversation_session_photo_cleanup WHERE EXISTS (SELECT 1 FROM source_records d WHERE d.id = source_id) OR EXISTS (SELECT 1 FROM conversation_request_sources x WHERE x.source_id = conversation_session_photo_cleanup.source_id)',
+    );
+    await tx.execute(
+      'ALTER TABLE conversation_session_photo_cleanup ADD COLUMN pending INTEGER NOT NULL DEFAULT 1 CHECK (pending IN (0, 1))',
+    );
+  }
+  // The native file queue cannot stop the catalog's concurrent SQL commit. A
+  // claimed local file ID may never be adopted later, even after cleanup succeeds.
+  for (const event of ['INSERT', 'UPDATE OF id']) {
+    const suffix = event === 'INSERT' ? 'insert' : 'update';
+    await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_photo_catalog_claim_${suffix}
+      BEFORE ${event} ON source_records
+      WHEN EXISTS (SELECT 1 FROM conversation_session_photo_cleanup p WHERE p.source_id = NEW.id)
+      BEGIN SELECT RAISE(ABORT, 'Conversation attachment was retired'); END`);
+  }
+  await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS conversation_request_source_removed AFTER DELETE ON conversation_requests BEGIN DELETE FROM conversation_request_sources WHERE request_id = OLD.id; END',
   );
 }

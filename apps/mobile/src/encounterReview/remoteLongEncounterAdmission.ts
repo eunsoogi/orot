@@ -29,12 +29,15 @@ export async function admitRemoteLongEncounter(input: {
   // Resolve at Start so the bridge may be installed after the service loads.
   // An installed bridge can lack its canonical store or protection at this Start.
   const plan = !pcc && selectedChatGPTAccountId(choice);
+  if (!pcc && !plan) return 'unsupported' as const;
   const bridge =
     plan && !input.nativePlan ? selectedPlanPageNativeOwner() : undefined;
   const nativePlan = plan
     ? (input.nativePlan ?? ((await bridge?.isReady()) ? bridge : undefined))
     : undefined;
-  if (!pcc && !nativePlan) return bridge ? null : ('unsupported' as const);
+  // A selected Plan model still needs native admission even if its bridge
+  // is absent. The transcript length cannot explain that failure.
+  if (plan && !nativePlan) return null;
   const { isSettingsOnlyExecutionConsent } =
     require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
   if (!isSettingsOnlyExecutionConsent(consent)) return null;
@@ -138,6 +141,8 @@ export async function admitRemoteLongEncounter(input: {
         signal: read.signal,
         pages,
         selectionCurrent: authority.current,
+        // A rejected candidate is reportable only while the same page owner is current.
+        reportInvalidCandidates: true,
         // Report only the same validated, current batches as the on-device route.
         progress,
         extract,

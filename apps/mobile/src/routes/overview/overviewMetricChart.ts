@@ -60,7 +60,10 @@ export function overviewMetricChartData(
 /** Supplies an empty daily series while Home is loading, has no history, or reports a read failure. */
 export function overviewMetricChartPlaceholderData(
   metric: OverviewMetricProjection['metric'],
-  status: Extract<ChartStatus, 'loading' | 'stale' | 'error' | 'empty'>,
+  status: Extract<
+    ChartStatus,
+    'loading' | 'stale' | 'error' | 'empty' | 'partial'
+  >,
 ): ChartData {
   return {
     metric: chartMetric(metric),

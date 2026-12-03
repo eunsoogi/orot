@@ -30,9 +30,12 @@ test('an exact committed Health Summary stays readable when source hydration is 
       .filter(Boolean);
     expect(expected.length).toBeGreaterThan(0);
     const detail = await read();
-    expect(detail).toEqual({
+    expect(detail).toMatchObject({
       paragraphs: expected,
       warning: copy.historicalHealthSummary,
+      conversationSources: {
+        citations: [{ kind: 'personal_record', ordinal: 0 }],
+      },
     });
     if (!detail) throw new Error('Expected retained content');
     const ui = await render(

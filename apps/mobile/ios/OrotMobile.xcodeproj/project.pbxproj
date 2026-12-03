@@ -257,6 +257,7 @@
 		A37000000000000000000009 /* ConversationPhotoNormalizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */; };
 		80FB7B5097A24412B9D2FD96 /* MedicalDocumentFileOperations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BE8A107CE0469394AD138F /* MedicalDocumentFileOperations.swift */; };
 		BF1084F7054D4F58918679F8 /* ConversationStoredPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = C73CA1397C5846E9AB9B09DB /* ConversationStoredPhotoModule.swift */; };
+		AAE82FC4A5FD4CA993142ED4 /* ConfirmedConversationPhotoCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE82FC4A5FD4CA993142ED5 /* ConfirmedConversationPhotoCleanup.swift */; };
 		4748CE943A5E4A257BB0CF7B /* MedicalDocumentThumbnailFileHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BCB6639F37CFE91D77DB800 /* MedicalDocumentThumbnailFileHold.swift */; };
 		577C44F21626FCD67D141177 /* MedicalDocumentThumbnailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5ADD6277AE9939D5E96FD4 /* MedicalDocumentThumbnailView.swift */; };
 		73D87A1949990E28AF01ABDA /* MedicalDocumentThumbnailViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = D25CEC097F0282E11478E0E4 /* MedicalDocumentThumbnailViewManager.m */; };
@@ -816,6 +817,7 @@
 		B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationPhotoNormalizerTests.swift; sourceTree = "<group>"; };
 		16BE8A107CE0469394AD138F /* MedicalDocumentFileOperations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileOperations.swift; path = OrotMobile/MedicalDocumentFileOperations.swift; sourceTree = "<group>"; };
 		C73CA1397C5846E9AB9B09DB /* ConversationStoredPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationStoredPhotoModule.swift; path = OrotMobile/ConversationStoredPhotoModule.swift; sourceTree = "<group>"; };
+		AAE82FC4A5FD4CA993142ED5 /* ConfirmedConversationPhotoCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConfirmedConversationPhotoCleanup.swift; path = OrotMobile/ConfirmedConversationPhotoCleanup.swift; sourceTree = "<group>"; };
 		1BCB6639F37CFE91D77DB800 /* MedicalDocumentThumbnailFileHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentThumbnailFileHold.swift; path = OrotMobile/MedicalDocumentThumbnailFileHold.swift; sourceTree = "<group>"; };
 		5A5ADD6277AE9939D5E96FD4 /* MedicalDocumentThumbnailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentThumbnailView.swift; path = OrotMobile/MedicalDocumentThumbnailView.swift; sourceTree = "<group>"; };
 		D25CEC097F0282E11478E0E4 /* MedicalDocumentThumbnailViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MedicalDocumentThumbnailViewManager.m; path = OrotMobile/MedicalDocumentThumbnailViewManager.m; sourceTree = "<group>"; };
@@ -1223,6 +1225,7 @@
 				B37000000000000000000004 /* MedicalDocumentImportModule.m */,
 				16BE8A107CE0469394AD138F /* MedicalDocumentFileOperations.swift */,
 				C73CA1397C5846E9AB9B09DB /* ConversationStoredPhotoModule.swift */,
+				AAE82FC4A5FD4CA993142ED5 /* ConfirmedConversationPhotoCleanup.swift */,
 				1BCB6639F37CFE91D77DB800 /* MedicalDocumentThumbnailFileHold.swift */,
 				5A5ADD6277AE9939D5E96FD4 /* MedicalDocumentThumbnailView.swift */,
 				D25CEC097F0282E11478E0E4 /* MedicalDocumentThumbnailViewManager.m */,
@@ -2127,6 +2130,7 @@
 				A37000000000000000000004 /* MedicalDocumentImportModule.m in Sources */,
 				80FB7B5097A24412B9D2FD96 /* MedicalDocumentFileOperations.swift in Sources */,
 				BF1084F7054D4F58918679F8 /* ConversationStoredPhotoModule.swift in Sources */,
+				AAE82FC4A5FD4CA993142ED4 /* ConfirmedConversationPhotoCleanup.swift in Sources */,
 				4748CE943A5E4A257BB0CF7B /* MedicalDocumentThumbnailFileHold.swift in Sources */,
 				577C44F21626FCD67D141177 /* MedicalDocumentThumbnailView.swift in Sources */,
 				73D87A1949990E28AF01ABDA /* MedicalDocumentThumbnailViewManager.m in Sources */,

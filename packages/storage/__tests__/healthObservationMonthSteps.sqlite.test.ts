@@ -3,7 +3,15 @@ import { readHealthObservationMonthChart } from '../src/healthObservationMonthCh
 import { healthObservation } from './localQueryTestSupport';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
 
-test('Records Steps monthly chart keeps disjoint packets and raw paging', async () => {
+test.each(['phone', 'watch'])(
+  'Records keeps disjoint Steps packets and raw observations (%s)',
+  (source) => checkPackets(source),
+);
+
+test('Records marks one packet per day as partial when a packet crosses midnight', () =>
+  checkPackets('watch', true));
+
+async function checkPackets(second: string, boundaryOnly = false) {
   const fixture = openSqliteTestDatabase(':memory:');
   try {
     const db = fixture.database;
@@ -32,9 +40,26 @@ test('Records Steps monthly chart keeps disjoint packets and raw paging', async 
         },
       });
     };
+    if (boundaryOnly) {
+      await packet('night', date(14, '23:55'), date(15, '00:05'), 'watch', 100);
+      await packet('next', date(15, '00:00'), date(15, '00:05'), 'watch', 50);
+      for (const firstDay of [14, 15]) {
+        const result = await readHealthObservationMonthChart(db, 'steps', {
+          fromInclusive: date(firstDay, '00:00'),
+          toInclusive: date(15, '23:00'),
+        });
+        expect(result).toMatchObject({
+          kind: 'quantity',
+          incomplete: true,
+          rows: [{ sum: 50, sampleCount: 1, partial: true }],
+        });
+        if (result.kind === 'quantity') expect(result.rows).toHaveLength(1);
+      }
+      return;
+    }
     await packet('watch', date(14, '07:00'), date(14, '08:00'), 'watch', 100);
-    await packet('overlap', date(14, '07:30'), date(14, '09:00'), 'phone', 120);
-    await packet('later', date(14, '09:00'), date(14, '10:00'), 'phone', 200);
+    await packet('overlap', date(14, '07:30'), date(14, '09:00'), second, 120);
+    await packet('later', date(14, '09:00'), date(14, '10:00'), second, 200);
     await packet('night', date(14, '23:55'), date(15, '00:05'), 'watch', 999);
     await packet('next', date(15, '07:00'), undefined, 'watch', 101);
     const result = await readHealthObservationMonthChart(db, 'steps', {
@@ -53,4 +78,4 @@ test('Records Steps monthly chart keeps disjoint packets and raw paging', async 
   } finally {
     fixture.close();
   }
-});
+}

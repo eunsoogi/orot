@@ -5,7 +5,13 @@ import type { MarkdownBlock } from './conversationMarkdown';
 import type { MarkdownRun } from './conversationMarkdownInline';
 import { styles as conversation } from './ConversationScreen.styles';
 
+import {
+  ConversationPassageSource,
+  type ConversationPassageActions,
+} from './ConversationPassageText';
+
 interface Props {
+  readonly passageActions?: ConversationPassageActions;
   readonly blocks: readonly MarkdownBlock[];
   readonly testID?: string;
   readonly selectable: boolean;
@@ -29,46 +35,68 @@ const textStyle = StyleSheet.create({
 /** Native text only: Markdown stays scoped to the bubble, with no HTML or media host. */
 export function AssistantMarkdown({
   blocks,
+  passageActions,
   testID,
   selectable,
   onLinkError,
 }: Props) {
   return (
     <View style={textStyle.body} testID={testID}>
-      {blocks.map((block, index) =>
-        block.kind === 'code' ? (
-          <AppText
-            key={index}
-            selectable={selectable}
-            style={[
-              conversation.messageText,
-              textStyle.code,
-              textStyle.codeBlock,
-            ]}
-          >
-            {block.text}
-          </AppText>
-        ) : (
-          <AppText
-            key={index}
-            selectable={selectable}
-            accessibilityRole={block.kind === 'heading' ? 'header' : undefined}
-            style={[
-              conversation.messageText,
-              block.kind === 'heading' && textStyle.heading,
-            ]}
-          >
-            {block.kind === 'item' ? block.marker + ' ' : null}
-            {block.runs.map((run, runIndex) => (
-              <MarkdownInline
-                key={runIndex}
-                run={run}
-                onLinkError={onLinkError}
-              />
-            ))}
-          </AppText>
-        ),
-      )}
+      {blocks.map((block, index) => {
+        const text =
+          block.kind === 'code' ? (
+            <AppText
+              key={index}
+              selectable={selectable}
+              style={[
+                conversation.messageText,
+                textStyle.code,
+                textStyle.codeBlock,
+              ]}
+            >
+              {block.text}
+            </AppText>
+          ) : (
+            <AppText
+              key={index}
+              selectable={selectable}
+              accessibilityRole={
+                block.kind === 'heading' ? 'header' : undefined
+              }
+              style={[
+                conversation.messageText,
+                block.kind === 'heading' && textStyle.heading,
+              ]}
+            >
+              {block.kind === 'item' ? block.marker + ' ' : null}
+              {block.runs.map((run, runIndex) => (
+                <MarkdownInline
+                  key={runIndex}
+                  run={run}
+                  onLinkError={onLinkError}
+                />
+              ))}
+            </AppText>
+          );
+        // Code and other parsed structures cannot inherit a prose paragraph's source.
+        if (
+          !passageActions ||
+          block.kind !== 'paragraph' ||
+          block.originalText === undefined ||
+          !passageActions.sources.has(block.originalText)
+        )
+          return text;
+        return (
+          <View key={index} style={conversation.sourcedPassage}>
+            {text}
+            <ConversationPassageSource
+              actions={passageActions}
+              text={block.originalText}
+              index={index}
+            />
+          </View>
+        );
+      })}
     </View>
   );
 }

@@ -120,7 +120,7 @@ struct ConversationStoredPhotoFiles {
 
 @objc(ConversationStoredPhotoModule)
 final class ConversationStoredPhotoModule: NSObject {
-    private static let worker = DispatchQueue(label: "orot.conversation-stored-photos", qos: .utility)
+    static let worker = DispatchQueue(label: "orot.conversation-stored-photos", qos: .utility)
     @objc weak var moduleRegistry: RCTModuleRegistry?
 
     private struct Reply {
@@ -135,7 +135,7 @@ final class ConversationStoredPhotoModule: NSObject {
         let store: OrotCanonicalEncounterStore
     }
 
-    private final class Protection: @unchecked Sendable {
+    final class Protection: @unchecked Sendable {
         private let lock = NSLock()
         private var live = true
         func isCurrent() -> Bool {

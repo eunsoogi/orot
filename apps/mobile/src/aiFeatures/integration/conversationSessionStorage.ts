@@ -4,19 +4,29 @@ import type { AiFeatureLocalData } from './localData';
 export function createConversationSessionStorage(
   loadLocalData: () => Promise<AiFeatureLocalData>,
 ) {
-  let recovered: Promise<void> | undefined;
+  type Storage = Awaited<
+    ReturnType<
+      NonNullable<AiFeatureLocalData['openConversationArtifactStorage']>
+    >
+  >;
+  const recovery = new WeakMap<Storage, Promise<void>>();
   return async () => {
     const data = await loadLocalData();
     if (!data.openConversationArtifactStorage)
       throw new Error('Conversation storage is unavailable.');
     const storage = await data.openConversationArtifactStorage();
-    await (recovered ??= (async () => {
-      await storage.recoverInterruptedToolEvents();
-      await storage.interruptRecoveredRequests();
-    })().catch(error => {
-      recovered = undefined;
-      throw error;
-    }));
+    let recovered = recovery.get(storage);
+    if (!recovered) {
+      recovered = (async () => {
+        await storage.recoverInterruptedToolEvents();
+        await storage.interruptRecoveredRequests();
+      })().catch(error => {
+        recovery.delete(storage);
+        throw error;
+      });
+      recovery.set(storage, recovered);
+    }
+    await recovered;
     return storage;
   };
 }

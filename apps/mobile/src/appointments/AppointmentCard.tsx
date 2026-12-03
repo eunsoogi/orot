@@ -4,12 +4,10 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import type { Appointment } from '@orot/storage';
-import { formatDateTime, t } from '../i18n';
+import { t } from '../i18n';
 import styles from './appointmentsStyles';
-import {
-  appointmentClinicName,
-  appointmentStatusLabel,
-} from './appointmentsPresentation';
+import { appointmentClinicName } from './appointmentsPresentation';
+import { AppointmentFacts } from './AppointmentFacts';
 
 interface AppointmentCardProps {
   appointment: Appointment;
@@ -33,7 +31,6 @@ export default function AppointmentCard({
   // In a narrow card lane or at large text sizes, Edit must not consume title width.
   const stackedHeader =
     canEdit && (fontScale > 1.3 || (headerWidth != null && headerWidth < 300));
-  const formattedDateTime = formatDateTime(new Date(appointment.effectiveAt));
 
   return (
     <View style={styles.card} testID={`appointment-${appointment.id}`}>
@@ -65,18 +62,7 @@ export default function AppointmentCard({
           />
         ) : null}
       </View>
-      <View style={styles.cardFacts}>
-        <Text
-          style={styles.detailStatus}
-          testID={`appointment-status-${appointment.id}`}
-        >
-          {appointmentStatusLabel(appointment)}
-        </Text>
-        <Text testID={`appointment-time-${appointment.id}`}>
-          {formattedDateTime} · {t('appointments.localTime')}
-        </Text>
-        {appointment.note ? <Text>{appointment.note}</Text> : null}
-      </View>
+      <AppointmentFacts appointment={appointment} />
       {onOpenPreparation && appointment.status !== 'cancelled' ? (
         <Button
           onPress={onOpenPreparation}

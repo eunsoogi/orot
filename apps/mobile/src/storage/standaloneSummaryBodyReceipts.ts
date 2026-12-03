@@ -1,3 +1,4 @@
+import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
 import type { SqlExecutor } from '@orot/storage';
 import {
   healthPeriodDeletionGuards,
@@ -56,22 +57,12 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
     AFTER DELETE ON conversation_invalid_summaries BEGIN
     UPDATE standalone_summary_body_receipts SET source_revision = 0 WHERE summary_id = OLD.id; END`);
 
-  // A same-record numeric correction cannot change owner, provenance, review
-  // state, time window, or identity. Do not attest general staleness/removal.
   const period = healthPeriodDeletionGuards('measurements').health_observations;
-  const amountCorrection = `OLD.id IS NEW.id AND OLD.effective_at IS NEW.effective_at AND
-      CASE WHEN json_valid(OLD.payload_json) AND json_valid(NEW.payload_json) THEN
-        json_extract(OLD.payload_json, '$.value.kind') = 'quantity'
-        AND json_type(OLD.payload_json, '$.value.amount') IN ('integer', 'real')
-        AND json_type(NEW.payload_json, '$.value.amount') IN ('integer', 'real')
-        AND json_extract(OLD.payload_json, '$.value.amount') IS NOT json_extract(NEW.payload_json, '$.value.amount')
-        AND json_remove(OLD.payload_json, '$.value.amount') IS json_remove(NEW.payload_json, '$.value.amount')
-      ELSE 0 END`;
   await replaceHealthPeriodTrigger(
     tx,
     `CREATE TRIGGER IF NOT EXISTS standalone_body_numeric_source_revised
     BEFORE UPDATE ON health_observations
-    WHEN ${amountCorrection} BEGIN
+    WHEN ${healthObservationQuantityCorrection} BEGIN
     UPDATE standalone_summary_body_receipts SET source_revision = 1
       WHERE summary_id IN (
         SELECT p.summary_id FROM symptom_summary_periods p WHERE ${period}
@@ -90,7 +81,7 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
     `CREATE TRIGGER IF NOT EXISTS standalone_body_other_source_change
     BEFORE UPDATE ON health_observations
     WHEN (OLD.id IS NOT NEW.id OR OLD.effective_at IS NOT NEW.effective_at OR OLD.payload_json IS NOT NEW.payload_json)
-      AND NOT (${amountCorrection}) BEGIN
+      AND NOT (${healthObservationQuantityCorrection}) BEGIN
     ${retire(`${oldPeriods} UNION ${newPeriods}`)} END`,
   );
   await replaceHealthPeriodTrigger(
