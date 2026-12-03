@@ -26,6 +26,12 @@ import {
 } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
 
 jest.mock('../src/ragConversation/conversationExecutionNative');
+jest.mock(
+  '../src/appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () =>
+    require('../src/routes/overview/testSupport/overviewSnapshotSurfaceFixture')
+      .overviewSnapshotSurfaceFixture,
+);
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
@@ -35,7 +41,7 @@ jest.mock(
 );
 
 test.each(['saved', 'generated'] as const)(
-  'stock App admits the %s Visit only after raw UIKit readiness and independent data-protection proof without remounting Overview or reading the report again',
+  'stock App preserves the mounted %s Visit through foreground proof and removes it on protection loss',
   async mode => {
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -113,10 +119,10 @@ test.each(['saved', 'generated'] as const)(
         services,
       }));
     const hidden = { includeHiddenElements: true };
-    const privateBody = () =>
+    const privateBody = (options = hidden) =>
       mode === 'saved'
-        ? screen.queryByText(saved.question.questionText, hidden)
-        : screen.queryByTestId('inline-visit-select-0', hidden);
+        ? screen.queryByText(saved.question.questionText, options)
+        : screen.queryByTestId('inline-visit-select-0', options);
     const waitForBody = () =>
       mode === 'saved'
         ? screen.findByText(saved.question.questionText)
@@ -135,7 +141,8 @@ test.each(['saved', 'generated'] as const)(
         await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
         await fireEvent.press(screen.getByTestId(create));
       }
-      expect(await waitForBody()).toBeVisible();
+      const displayed = await waitForBody();
+      expect(displayed).toBeVisible();
       const dashboard = screen.getByTestId('overview-overview-sections');
       const savedReads = readSaved.mock.calls.length;
       const generatedReads = readGeneratedAppointment.mock.calls.length;
@@ -148,13 +155,15 @@ test.each(['saved', 'generated'] as const)(
         scene = 'pending';
         app.move('background');
       });
-      expect(privateBody()).toBeNull();
+      expect(privateBody()).toBe(displayed);
+      expect(privateBody({ includeHiddenElements: false })).toBeNull();
       const proof = new Promise<boolean>(resolve => {
         release = resolve;
       });
       generated.confirmProtection.mockImplementation(() => proof);
       await act(async () => app.move('active'));
-      expect(privateBody()).toBeNull();
+      expect(privateBody()).toBe(displayed);
+      expect(privateBody({ includeHiddenElements: false })).toBeNull();
       expect(screen.getByTestId('overview-overview-sections', hidden)).toBe(
         dashboard,
       );
@@ -166,9 +175,10 @@ test.each(['saved', 'generated'] as const)(
           kind: 'overview-scene',
         });
       });
-      expect(privateBody()).toBeNull();
+      expect(privateBody()).toBe(displayed);
+      expect(privateBody({ includeHiddenElements: false })).toBeNull();
       await act(async () => release?.(true));
-      expect(await waitForBody()).toBeVisible();
+      expect(await waitForBody()).toBe(displayed);
       expect(screen.getByTestId('overview-overview-sections')).toBe(dashboard);
       expect(readSaved).toHaveBeenCalledTimes(savedReads);
       expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
@@ -181,6 +191,14 @@ test.each(['saved', 'generated'] as const)(
       expect(screen.getByTestId('overview-overview-sections')).toBe(dashboard);
       expect(readSaved).toHaveBeenCalledTimes(savedReads);
       expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
+
+      await act(async () => {
+        DeviceEventEmitter.emit('ConversationExecutionChanged', {
+          kind: 'protectedData',
+          available: false,
+        });
+      });
+      expect(privateBody()).toBeNull();
     } finally {
       await act(async () => release?.(false));
       await view?.unmount();

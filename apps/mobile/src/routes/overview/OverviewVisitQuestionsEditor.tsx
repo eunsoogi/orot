@@ -1,12 +1,11 @@
-import { View } from 'react-native';
 import type { ComponentProps } from 'react';
 import {
-  AppointmentPreparationSnapshotSurface,
-  hasAppointmentPreparationSnapshotSurface,
-} from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
+  OverviewProtectedSnapshot,
+  hasOverviewProtectedSnapshot,
+} from './OverviewProtectedSnapshot';
 import { ConversationVisitQuestionCard } from '../../aiFeatures/integration/ConversationVisitQuestionCard';
 
-export { hasAppointmentPreparationSnapshotSurface as canShieldRetainedVisit };
+export { hasOverviewProtectedSnapshot as canShieldRetainedVisit };
 
 type Props = ComponentProps<typeof ConversationVisitQuestionCard>;
 
@@ -53,25 +52,15 @@ export function OverviewVisitQuestionsEditor({
       }}
     />
   );
-  return hasAppointmentPreparationSnapshotSurface ? (
-    <AppointmentPreparationSnapshotSurface
+  return (
+    <OverviewProtectedSnapshot
       testID="overview-visit-snapshot-surface"
-      pointerEvents={enabled ? 'auto' : 'none'}
-      retireOnWindowRebind
-      parkOnSameWindowDetach
-      onLocalized={onCovered}
-      onDetached={onCovered}
+      contentTestID="overview-visit-snapshot-content"
+      interactive={enabled}
+      certified={showBody}
+      onCovered={onCovered}
     >
-      {/* UIKit owns the outer accessibility hide during protected-data loss. */}
-      <View
-        accessibilityElementsHidden={!enabled}
-        importantForAccessibility={enabled ? 'auto' : 'no-hide-descendants'}
-        testID="overview-visit-snapshot-content"
-      >
-        {showBody ? card : null}
-      </View>
-    </AppointmentPreparationSnapshotSurface>
-  ) : showBody ? (
-    card
-  ) : null;
+      {card}
+    </OverviewProtectedSnapshot>
+  );
 }

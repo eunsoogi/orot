@@ -30,6 +30,9 @@ export type SummarySourceNavigation = {
 
 type Props = SummarySourceNavigation & {
   readonly validated: ReadSummary;
+  readonly snapshot?: React.ComponentProps<
+    typeof OverviewArtifactWidget
+  >['snapshot'];
   readonly current: () => boolean;
   readonly canAct?: () => boolean;
   readonly create: () => void;
@@ -51,6 +54,7 @@ function Card({
   onOpenSource,
   onLinkError,
   visibleOwner,
+  snapshot,
 }: Props) {
   const latest = useRef({ read: current, canAct });
   latest.current = { read: current, canAct };
@@ -92,6 +96,7 @@ function Card({
       onCreate={create}
       disabled={disabled}
       actionBusy={actionBusy}
+      snapshot={snapshot}
       state={{
         status: 'settled',
         artifact: {

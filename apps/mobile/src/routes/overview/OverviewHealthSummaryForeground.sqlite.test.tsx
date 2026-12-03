@@ -23,6 +23,13 @@ import {
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
+jest.mock(
+  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () =>
+    require('./testSupport/overviewSnapshotSurfaceFixture')
+      .overviewSnapshotSurfaceFixture,
+);
+
 const mockSummaryCreate = { press: undefined as (() => void) | undefined };
 jest.mock('../../layout/AppButton', () => {
   const actual = jest.requireActual<typeof import('../../layout/AppButton')>(
@@ -111,8 +118,10 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     await act(async () => scene.status('ready'));
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(create));
-    expect(await screen.findByTestId(body)).toBeVisible();
+    const displayed = await screen.findByTestId(body);
+    expect(displayed).toBeVisible();
     const reads = openStorage.mock.calls.length;
+    const readSaved = jest.spyOn(storage, 'readSessionPresentationMany');
     let releaseTap: ((allowed: boolean) => void) | undefined;
     protectedDataAvailable.mockImplementationOnce(
       () =>
@@ -133,24 +142,27 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
       phase = 'active';
       app.move('active');
     });
-    expect(screen.queryByTestId(body, hidden)).toBeNull();
+    expect(screen.getByTestId(body, hidden)).toBe(displayed);
     expect(screen.queryByTestId(body)).toBeNull();
     expect(
       screen.getByTestId('overview-artifact-health-summary'),
     ).toBeVisible();
-    expect(screen.getByTestId(create)).toBeDisabled();
+    expect(screen.getByTestId(create, hidden)).toBeDisabled();
     expect(openStorage).toHaveBeenCalledTimes(reads);
     await act(async () => {
       scene.status('ready');
     });
-    expect(screen.getByTestId(body)).toBeVisible();
+    expect(screen.getByTestId(body)).toBe(displayed);
+    expect(displayed).toBeVisible();
     expect(openStorage).toHaveBeenCalledTimes(reads);
     await act(async () => releaseTap?.(true));
     expect(f.synthesize).toHaveBeenCalledTimes(1);
     expect(openStorage).toHaveBeenCalledTimes(reads);
     await act(async () => notify({ kind: 'protectedData', available: true }));
-    expect(screen.getByTestId(body)).toBeVisible();
+    expect(screen.getByTestId(body)).toBe(displayed);
+    expect(displayed).toBeVisible();
     expect(openStorage).toHaveBeenCalledTimes(reads);
+    expect(readSaved).not.toHaveBeenCalled();
     await pause();
     await act(async () => {
       available = false;

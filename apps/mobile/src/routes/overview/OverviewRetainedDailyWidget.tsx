@@ -2,6 +2,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import { hasOverviewProtectedSnapshot } from './OverviewProtectedSnapshot';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
 
@@ -26,14 +27,24 @@ export function OverviewRetainedDailyWidget({
   canAct: () => boolean;
   invalidate: () => void;
 }) {
+  const retained = hasOverviewProtectedSnapshot && read.status === 'saved';
   return (
     <OverviewArtifactWidget
       intent="daily-report"
       onCreate={onCreate}
       disabled={disabled}
       actionBusy={busy}
+      snapshot={
+        retained
+          ? {
+              certified: !covered,
+              interactive: canAct(),
+              onCovered: invalidate,
+            }
+          : undefined
+      }
       state={
-        covered
+        covered && !retained
           ? { status: 'covered' }
           : read.status === 'saved'
             ? {

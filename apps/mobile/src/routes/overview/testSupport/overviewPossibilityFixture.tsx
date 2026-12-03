@@ -185,13 +185,20 @@ export async function openFixture(f: Fixture) {
   function Screen({
     store,
     send,
+    ownership,
   }: {
     store: ReturnType<typeof newStore>;
     send: Send;
+    ownership?: import('../../../navigation/navigationRouteContracts').NavigationRouteOwnership;
   }) {
     return (
       <OverviewPossibilityArtifact
-        artifact={useOverviewPossibilityArtifact({ ...props, store, send })}
+        artifact={useOverviewPossibilityArtifact({
+          ...props,
+          store,
+          send,
+          ownership,
+        })}
         onOpenCitation={onOpenCitation}
       />
     );

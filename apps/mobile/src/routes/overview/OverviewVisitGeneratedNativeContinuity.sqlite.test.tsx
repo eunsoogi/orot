@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
-import { AppState, View as MockView, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import {
   Mounted,
   create,
@@ -10,12 +10,9 @@ import {
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock(
   '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: (
-      props: React.ComponentProps<typeof MockView>,
-    ) => <MockView {...props} />,
-  }),
+  () =>
+    require('./testSupport/overviewSnapshotSurfaceFixture')
+      .overviewSnapshotSurfaceFixture,
 );
 
 test('generated Visit shares the retained owner and rechecks protection without reading on return', async () => {
@@ -56,18 +53,23 @@ test('generated Visit shares the retained owner and rechecks protection without 
     await move('background');
     expect(shield().props.pointerEvents).toBe('none');
     expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    expect(
+      screen.getByTestId('inline-visit-select-0', {
+        includeHiddenElements: true,
+      }),
+    ).toBe(question);
     await move('inactive');
     await move('active', false);
     expect(shield().props.pointerEvents).toBe('none');
     const loading = t('overview.artifact.loading');
     const all = { includeHiddenElements: true };
     expect(screen.queryByText(loading, all)).toBeNull();
-    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
+    expect(screen.getByTestId('inline-visit-select-0', all)).toBe(question);
     expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
     await act(async () => f.phase('active'));
     expect(shield().props.pointerEvents).toBe('auto');
     const returned = screen.getByTestId('inline-visit-select-0');
-    expect(returned).not.toBe(question);
+    expect(returned).toBe(question);
     expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
     expect(screen.queryByText(loading, all)).toBeNull();
     expect(f.prepare).toHaveBeenCalledTimes(1);

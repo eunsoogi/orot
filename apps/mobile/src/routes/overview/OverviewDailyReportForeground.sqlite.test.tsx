@@ -22,6 +22,13 @@ import {
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
+jest.mock(
+  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () =>
+    require('./testSupport/overviewSnapshotSurfaceFixture')
+      .overviewSnapshotSurfaceFixture,
+);
+
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
@@ -99,6 +106,7 @@ test('Daily return does not reread the settled strict report but true lock withd
 
     await fireEvent.press(screen.getByTestId(create));
     expect(await screen.findByTestId(body)).toBeVisible();
+    const displayed = screen.getByTestId(body);
     const shell = screen.getByTestId('overview-artifact-daily-report');
     await fireEvent(shell, 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 240 } },
@@ -111,7 +119,8 @@ test('Daily return does not reread the settled strict report but true lock withd
         notify({ kind: 'phase' });
         app.move('background');
       });
-      expect(screen.queryByTestId(body, hidden)).toBeNull();
+      expect(screen.getByTestId(body, hidden)).toBe(displayed);
+      expect(screen.queryByTestId(body)).toBeNull();
       expect(lookup).toHaveBeenCalledTimes(initial);
       await act(async () => {
         if (order === 'native-first') {
@@ -125,9 +134,9 @@ test('Daily return does not reread the settled strict report but true lock withd
           shell,
         );
         expect(shell).toBeVisible();
-        expect(shell).toHaveStyle({ minHeight: 240 });
-        expect(screen.queryByTestId(create, hidden)).toBeNull();
-        expect(screen.queryByTestId(body, hidden)).toBeNull();
+        expect(screen.getByTestId(create, hidden)).toBeDisabled();
+        expect(screen.getByTestId(body, hidden)).toBe(displayed);
+        expect(screen.queryByTestId(body)).toBeNull();
         expect(screen.queryByText(loading, hidden)).toBeNull();
         expect(lookup).toHaveBeenCalledTimes(initial);
         await act(async () => {
@@ -135,7 +144,8 @@ test('Daily return does not reread the settled strict report but true lock withd
           notify({ kind: 'foreground' });
         });
       }
-      expect(await screen.findByTestId(body)).toBeVisible();
+      expect(await screen.findByTestId(body)).toBe(displayed);
+      expect(displayed).toBeVisible();
       expect(lookup).toHaveBeenCalledTimes(initial);
     }
     await act(async () => {
