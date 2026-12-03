@@ -8,7 +8,13 @@ import { createDailyReminderConversation } from '../dailyReminderConversation';
 import { createDailyReminderDestination } from '../dailyReminderDestination';
 import { dailyReminderIntentStore } from '../dailyReminderIntentStore';
 import { claimDailyReminderPrompt } from '../dailyReminderPromptReceipt';
-import { parseDailyReminderEntry } from '../dailyReminderDelivery';
+import {
+  createDailyReminderDelivery,
+  parseDailyReminderEntry,
+  registerDailyReminderConsumer,
+} from '../dailyReminderDelivery';
+import { createDailyReminderDrain } from '../dailyReminderDrain';
+import { createDailyReminderNavigationWake } from '../dailyReminderNavigationWake';
 import { mountDailyReminderConversationPrompt } from '../dailyReminderPromptRendezvous';
 import { setup } from '../../ragConversation/testSupport/continuousSessionFixture';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -22,7 +28,7 @@ jest.mock('react-native-keychain', () => ({
   setGenericPassword: jest.fn(),
 }));
 
-test('a denied root commit cannot burn the live reminder prompt before the original owner can enter', async () => {
+test('one Daily Summary tap survives a busy root reported after its only settled navigation wake', async () => {
   const fixture = await setup();
   const original = { id: 'synthetic-reminder', version: 0 };
   await fixture.storage.createSession(
@@ -45,6 +51,10 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
     () => controller.getSnapshot().currentRoute.key === root.key,
     () => sender,
   );
+  let unregister: (() => void) | undefined;
+  let stopNavigation: (() => void) | undefined;
+  let alive = true;
+  const retryPermit = Promise.withResolvers<void>();
   try {
     const active = await sessions.attachExisting(
       original.id,
@@ -116,17 +126,61 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
         consumeOnOpened: true,
       });
     const inbox = destination();
-    const tap = parseDailyReminderEntry({
+    unregister = registerDailyReminderConsumer(inbox.accept);
+    const payload = {
       kind: 'daily_report',
       deliveryTimestamp: String((Date.now() - 5) / 1000),
-    })!;
-    expect(await inbox.accept(tap)).toBe('busy');
+    };
+    const tap = parseDailyReminderEntry(payload)!;
+    let nativeTarget: typeof payload | null = payload;
+    const ack = jest.fn(async () => {
+      nativeTarget = null;
+    });
+    let attempts = 0;
+    const firstBusy = Promise.withResolvers<void>();
+    const wake = createDailyReminderNavigationWake({
+      isSettled: () => !controller.getSnapshot().isTransitioning,
+      canWake: () => alive,
+      retry: () => {
+        void drain();
+      },
+    });
+    const deliver = createDailyReminderDelivery({
+      consume: async () => nativeTarget,
+      acknowledge: ack,
+      confirm: async () => 'approved',
+      onBusy: () => {
+        wake.busy();
+        firstBusy.resolve();
+      },
+      unavailable: jest.fn(),
+    });
+    const drain = createDailyReminderDrain({
+      runNavigationAttempt: wake.attempt,
+      cleanup: async () => false,
+      deliver: async () => {
+        if (++attempts > 1) await retryPermit.promise;
+        return deliver();
+      },
+      shouldRestore: async () => false,
+      restore: inbox.restore,
+      onBusy: wake.busy,
+      onClosed: jest.fn(),
+    });
+    stopNavigation = controller.subscribe(wake.settled);
+    // Production guard publishes settled before the first commit returns false.
+    // Start one inbox drain (the notification delegate's wake) and no second tap.
+    const initialDrain = drain();
+    await firstBusy.promise;
     expect(sender).not.toHaveBeenCalled();
+    expect(ack).not.toHaveBeenCalled();
     expect(await dailyReminderIntentStore.read()).toMatchObject({
       active: true,
     });
     expect((await receipt()).rows).toEqual([]);
-    expect(await inbox.accept(tap)).toBe('opened');
+    await initialDrain;
+    retryPermit.resolve();
+    await waitFor(() => expect(ack).toHaveBeenCalledTimes(1));
     expect(await dailyReminderIntentStore.read()).toMatchObject({
       active: false,
       entry: { conversationOwner: original },
@@ -140,7 +194,7 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
       retentionSession: { id: original.id, version: original.version },
     });
     expect(sender.mock.calls[0]?.[4]).toMatchObject({ intent: 'daily-report' });
-    expect(await inbox.accept(tap)).toBe('opened');
+    expect(attempts).toBe(2);
     const restarted = destination();
     expect(await restarted.restore()).toBe('opened');
     expect(await restarted.accept(tap)).toBe('opened');
@@ -156,6 +210,10 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
     ).toHaveLength(1);
     expect(sender).toHaveBeenCalledTimes(1);
   } finally {
+    alive = false;
+    retryPermit.resolve();
+    stopNavigation?.();
+    unregister?.();
     detach();
     sessions.dispose();
     fixture.store.dispose();
