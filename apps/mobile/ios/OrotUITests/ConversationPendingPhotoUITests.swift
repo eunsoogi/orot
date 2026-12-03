@@ -28,7 +28,7 @@ import XCTest
             try verifyPendingPhotoReturns(app, caption: "Synthetic pending red", colors: [.red])
             pendingPhotoCommand("inspect", result: "held-1", session: session)
             pendingPhotoCommand("release", result: "released-1", session: session)
-            assertCompletedPhoto(app, caption: "Synthetic pending red")
+            let committedRowID = try assertCompletedPhoto(app, caption: "Synthetic pending red")
             try returnToOverview(app, caption: "Synthetic pending red")
             pendingPhotoCommand("inspect", result: "released-1", session: session)
 
@@ -40,9 +40,9 @@ import XCTest
             pendingPhotoCommand("inspect", result: "held-2", session: session)
 
             pendingPhotoCommand("protection-loss", result: "stopped-2", session: session)
-            waitForPendingPhotoToClear(app, revokedCaption: longCaption, phase: "after protection loss")
+            waitForPendingPhotoToClear(app, revokedCaption: longCaption, committedRowID: committedRowID, phase: "after protection loss")
             pendingPhotoCommand("release", result: "discarded-2", session: session)
-            waitForPendingPhotoToClear(app, revokedCaption: longCaption, phase: "after late response")
+            waitForPendingPhotoToClear(app, revokedCaption: longCaption, committedRowID: committedRowID, phase: "after late response")
             pendingPhotoCommand("inspect", result: "stopped-2", session: session)
             try returnToOverview(app, caption: longCaption)
         }
@@ -179,7 +179,7 @@ import XCTest
             XCTAssertTrue(receipt.exists && transcript.frame.intersects(receipt.frame))
         }
 
-        private func assertCompletedPhoto(_ app: XCUIApplication, caption: String) {
+        private func assertCompletedPhoto(_ app: XCUIApplication, caption: String) throws -> String {
             let transcript = node(app, "conversation-read-only-transcript")
             let scroll = node(app, "rag-conversation-history")
             let photo = scroll.buttons["conversation-sent-photo-open"]
@@ -194,9 +194,17 @@ import XCTest
             UITestConditions.scrollTo(photo, in: scroll)
             XCTAssertTrue(photo.isHittable && transcript.frame.intersects(photo.frame))
             XCTAssertTrue(Color.red.matchesCenter(of: photo))
+            let rows = scroll.descendants(matching: .any).matching(
+                NSPredicate(format: "identifier BEGINSWITH %@", "conversation-reading-row-"),
+            ).allElementsBoundByIndex.filter {
+                self.captionQuery($0, caption).count == 1 &&
+                    $0.buttons.matching(identifier: "conversation-sent-photo-open").count == 1
+            }
+            return try XCTUnwrap(rows.count == 1 ? rows.first?.identifier : nil,
+                                 "The committed caption and its red photo must belong to one identifiable History row.")
         }
 
-        private func waitForPendingPhotoToClear(_ app: XCUIApplication, revokedCaption: String, phase: String) {
+        private func waitForPendingPhotoToClear(_ app: XCUIApplication, revokedCaption: String, committedRowID: String, phase: String) {
             let scroll = node(app, "rag-conversation-history")
             let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 scroll.exists && !self.captionElement(scroll, revokedCaption).exists &&
@@ -205,6 +213,17 @@ import XCTest
             }, object: nil)
             XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed,
                            "Expected only the earlier committed photo to be eligible for display \(phase).")
+            let photos = scroll.buttons.matching(identifier: "conversation-sent-photo-open")
+            guard photos.count == 1 else { return }
+            // An old completed photo may still paint. A lone thumbnail from a different row
+            // must never stand in for it, even if the revoked caption and receipt are gone.
+            let committedRow = scroll.descendants(matching: .any)[committedRowID]
+            let committedPhotos = committedRow.buttons.matching(identifier: "conversation-sent-photo-open")
+            XCTAssertEqual(committedPhotos.count, 1, "A remaining thumbnail must belong to the same committed row \(phase).")
+            guard committedPhotos.count == 1 else { return }
+            let photo = committedPhotos.firstMatch
+            UITestConditions.scrollTo(photo, in: scroll, searchTowardTop: true)
+            XCTAssertTrue(Color.red.matchesCenter(of: photo), "A remaining photo must contain the committed red pixels \(phase).")
         }
 
         private func pendingPhotoCommand(_ command: String, result: String, session: UUID) {
