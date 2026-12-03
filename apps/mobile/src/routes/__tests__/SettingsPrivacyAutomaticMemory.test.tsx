@@ -24,6 +24,7 @@ import {
 } from '../../storage/ordinaryConversationMemoryDeviceOwner';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
+import { SettingsAutomaticMemorySection } from '../SettingsAutomaticMemorySection';
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
   STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
@@ -245,6 +246,47 @@ test('an unreadable device decision is visible and cannot become an opt-in actio
     expect(screen.queryByTestId('settings-automatic-memory-toggle')).toBeNull();
     expect(f.write).not.toHaveBeenCalled();
   } finally {
+    f.close();
+  }
+});
+
+test('keeps the same off switch mounted while Back readmission checks the device preference', async () => {
+  const f = fixture();
+  const pending = deferred();
+  let active = true;
+  const listeners = new Set<() => void>();
+  const ownership = {
+    isCurrent: () => active,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const focus = (value: boolean) => {
+    active = value;
+    listeners.forEach(listener => listener());
+  };
+  const view = await render(
+    <SettingsAutomaticMemorySection ownership={ownership} />,
+  );
+  try {
+    await waitForMemoryValue(false);
+    const settled = screen.getByTestId(memoryToggle);
+    jest.mocked(getGenericPassword).mockImplementation(async () => {
+      await pending.promise;
+      return f.device.value;
+    });
+    await act(() => focus(false));
+    await act(() => focus(true));
+    expect(screen.getByTestId(memoryToggle)).toBe(settled);
+    expect(settled).toHaveProp('value', false);
+    expect(settled).toBeDisabled();
+    expect(f.write).not.toHaveBeenCalled();
+    await act(() => pending.resolve());
+    await waitFor(() => expect(settled).toBeEnabled());
+  } finally {
+    pending.resolve();
+    await view.unmount();
     f.close();
   }
 });

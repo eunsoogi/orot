@@ -45,6 +45,7 @@ export function VisitDayQuestionsRoute({
     saved: SavedVisitQuestionsLoadState;
   } | null>(null);
   const latestCoverage = useRef(0);
+  const [actionAdmitted, setActionAdmitted] = useState(false);
   const [coverageGeneration, setCoverageGeneration] = useState<number>();
   const [paintGeneration, setPaintGeneration] = useState<number>();
   const [failed, setFailed] = useState(false);
@@ -66,6 +67,7 @@ export function VisitDayQuestionsRoute({
     generation.current = undefined;
     setState(null);
     setPaintGeneration(undefined);
+    setActionAdmitted(false);
     setFailed(false);
     setAttempt(value => value + 1);
   }, []);
@@ -149,6 +151,7 @@ export function VisitDayQuestionsRoute({
         setFailed(false);
         setState({ appointment, saved });
         setPaintGeneration(coverageGeneration);
+        setActionAdmitted(true);
       }
     };
     read().catch(() => {
@@ -183,6 +186,7 @@ export function VisitDayQuestionsRoute({
       const exact = ++version;
       if (value !== 'active') {
         setForeground(false);
+        setActionAdmitted(false);
         return;
       }
       const expected = generation.current;
@@ -199,6 +203,7 @@ export function VisitDayQuestionsRoute({
           (current !== undefined || !hasAppointmentPreparationSnapshotSurface)
         )
           invalidate();
+        else if (current === expected) setActionAdmitted(true);
         setForeground(true);
       });
     });
@@ -266,8 +271,14 @@ export function VisitDayQuestionsRoute({
             {onOpenPreparation ? (
               <AppButton
                 title={t('appointments.preparation.preparationTitle')}
+                disabled={blocked || !actionAdmitted}
                 onPress={() => {
-                  if (!blocked) onOpenPreparation();
+                  if (
+                    !blocked &&
+                    actionAdmitted &&
+                    AppState.currentState === 'active'
+                  )
+                    onOpenPreparation();
                 }}
               />
             ) : null}
