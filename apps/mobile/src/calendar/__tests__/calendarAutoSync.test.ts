@@ -1,86 +1,14 @@
 import { AppState } from 'react-native';
 import type { AppStateStatus } from 'react-native';
-import type {
-  CalendarBridge,
-  CalendarEvent,
-  UpcomingCalendarEvents,
-} from '../types';
 import { CalendarAutoSyncController } from '../calendarAutoSync';
-
-function event(identifier: string): CalendarEvent {
-  return {
-    calendarEventIdentifier: identifier,
-    effectiveAt: '2035-06-02T00:00:00.000Z',
-    endsAt: '2035-06-02T01:00:00.000Z',
-    calendarEventSnapshot: {
-      title: identifier,
-      timeZoneIdentifier: 'Asia/Seoul',
-      isAllDay: false,
-      occurrenceDate: null,
-      isDetached: false,
-      recurrenceRules: [],
-    },
-  };
-}
-
-function fullAccess(...events: CalendarEvent[]): UpcomingCalendarEvents {
-  return { access: 'fullAccess', events };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(accept => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
-
-function bridge(overrides: Partial<CalendarBridge> = {}) {
-  let eventStoreListener: (() => void) | undefined;
-  const value: CalendarBridge = {
-    listUpcomingEvents: jest.fn(async () => fullAccess()),
-    requestEventAccess: jest.fn(async () => 'notDetermined' as const),
-    requestAccessAndListUpcomingEvents: jest.fn(async () => fullAccess()),
-    findEvent: jest.fn(async () => ({
-      access: 'fullAccess' as const,
-      event: null,
-    })),
-    addEventStoreListener: jest.fn(listener => {
-      eventStoreListener = listener;
-      return { remove: jest.fn() };
-    }),
-    ...overrides,
-  };
-  return {
-    value,
-    emitEventStoreChange: () => eventStoreListener?.(),
-  };
-}
-
-function waitForEvents(
-  controller: CalendarAutoSyncController,
-  identifier: string,
-): Promise<void> {
-  if (
-    controller
-      .getSnapshot()
-      .events.some(item => item.calendarEventIdentifier === identifier)
-  ) {
-    return Promise.resolve();
-  }
-  return new Promise(resolve => {
-    const unsubscribe = controller.subscribe(() => {
-      if (
-        controller
-          .getSnapshot()
-          .events.some(item => item.calendarEventIdentifier === identifier)
-      ) {
-        unsubscribe();
-        resolve();
-      }
-    });
-  });
-}
+import type { UpcomingCalendarEvents } from '../types';
+import {
+  bridge,
+  deferred,
+  event,
+  fullAccess,
+  waitForEvents,
+} from '../testSupport/calendarAutoSyncFixtures';
 
 describe('CalendarAutoSyncController', () => {
   it('loads authorized events at startup without requesting access or classifying them', async () => {
