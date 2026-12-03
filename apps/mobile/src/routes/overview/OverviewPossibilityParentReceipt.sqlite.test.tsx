@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
@@ -14,6 +15,7 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+registerOverviewNativeSceneFixture();
 
 test('Overview proves the full same-session parent lineage of a display-only Possibility', async () => {
   const f = await healthContextFixture();

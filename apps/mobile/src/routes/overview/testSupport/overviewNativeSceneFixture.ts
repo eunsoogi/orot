@@ -41,3 +41,13 @@ export function installOverviewNativeSceneFixture() {
     },
   };
 }
+
+/** Give a hosted suite an explicit, restorable native foreground scene. */
+export function registerOverviewNativeSceneFixture() {
+  let scene: ReturnType<typeof installOverviewNativeSceneFixture>;
+  beforeEach(() => {
+    scene = installOverviewNativeSceneFixture();
+  });
+  afterEach(() => scene.restore());
+  return () => scene;
+}

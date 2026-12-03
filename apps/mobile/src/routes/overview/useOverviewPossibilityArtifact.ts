@@ -136,9 +136,12 @@ export function useOverviewPossibilityArtifact({
     );
     const scene = createOverviewReportSceneReceipt(owner.signal, owns);
     const read = async () => {
-      if (!opening || !(await opening.confirm()) || !current()) return;
+      if (!opening?.current() || !current()) return;
       if (!(await scene.open()) || !current()) return retire();
       const database = await openDatabase(owner.signal);
+      // Opening binds no report data. A retired opener must not reach the probe
+      // or start SQL; both positive witnesses still gate the first report read.
+      if (!current() || !(await opening.confirm()) || !current()) return;
       if (!(await scene.confirmRead()) || !current()) return retire();
       openingReady.current = true;
       initialCheck = false;
