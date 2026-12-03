@@ -107,7 +107,26 @@ test('all three iOS material routes use the same native action surface without s
       expect(surface.props.materialDisabled).toBe(false);
       expect(surface.props.materialRevealed).toBe(false);
     }
-    expect(material.props.materialActions[0].label).toBe('이 목록에서 삭제');
+    expect(savedRecording.props.materialActions[0]).not.toHaveProperty(
+      'appearance',
+    );
+    expect(memory.props.materialActions[0]).not.toHaveProperty('appearance');
+    expect(material.props.materialActions[0]).toMatchObject({
+      appearance: 'full-size-delete',
+      label: '이 목록에서 삭제',
+    });
+    expect(
+      screen.getByTestId('generated-report-' + report.key + '-face'),
+    ).toHaveStyle({
+      minHeight: 80,
+      justifyContent: 'center',
+    });
+    expect(
+      screen.getByTestId('recording-row-content-' + recording.id),
+    ).not.toHaveStyle({ minHeight: 80 });
+    expect(
+      screen.getByTestId('saved-memory-entry-synthetic-memory-face'),
+    ).not.toHaveStyle({ minHeight: 80 });
     expect(screen.queryByTestId(reportSwipeID + '-action-clip')).toBeNull();
     for (const surface of [savedRecording, memory, material]) {
       await fireEvent(surface, 'materialSwipeReveal', {
