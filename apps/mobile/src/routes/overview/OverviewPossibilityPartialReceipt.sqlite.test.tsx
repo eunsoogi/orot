@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
   render,
@@ -17,6 +18,7 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+registerOverviewNativeSceneFixture();
 jest.mock('@orot/agent-runtime', () => ({
   ...jest.requireActual('@orot/agent-runtime'),
   runMultiAgentWorkflow: jest.fn(),
