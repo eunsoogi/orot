@@ -50,19 +50,22 @@ export function useProviderSelectionAccounts({
   const [accountListReady, setAccountListReady] = useState(false);
   const [accountListError, setAccountListError] = useState(false);
   const previousPorts = useRef({ chatGPTServices, loadAppleOption });
-  const credentialRevision = useRef(0);
+  const [credentialRefresh, setCredentialRefresh] = useState(0);
 
   useEffect(
     () =>
-      chatGPTCredentialMutation.subscribe(() => {
-        // Actual credential change owns retirement across both Settings routes.
-        credentialRevision.current++;
-        setOptions(current =>
-          current.filter(option => option.privacyBoundary === 'on-device'),
-        );
-        setAccounts([]);
-        setSelectedAccountID(null);
-      }),
+      chatGPTCredentialMutation.subscribe(
+        () => {
+          setAccountListReady(false);
+          setAccountListError(false);
+          setOptions(current =>
+            current.filter(option => option.privacyBoundary === 'on-device'),
+          );
+          setAccounts([]);
+          setSelectedAccountID(null);
+        },
+        () => setCredentialRefresh(current => current + 1),
+      ),
     [],
   );
 
@@ -79,7 +82,7 @@ export function useProviderSelectionAccounts({
       setAccounts([]);
       setSelectedAccountID(null);
     }
-    const revision = credentialRevision.current;
+    const credentialCurrent = chatGPTCredentialMutation.capture();
     setAccountListError(false);
     setAccountListReady(false);
     loadAppleOption()
@@ -93,10 +96,15 @@ export function useProviderSelectionAccounts({
         ]);
       })
       .catch(() => undefined);
+    const current = () => mounted && credentialCurrent?.() === true;
+    if (!credentialCurrent)
+      return () => {
+        mounted = false;
+      };
     chatGPTServices
       .listAccounts()
       .then(nextAccounts => {
-        if (!mounted || credentialRevision.current !== revision) return;
+        if (!current()) return;
         const sorted = sortAccounts(nextAccounts);
         setAccounts(sorted);
         setOptions(current =>
@@ -122,22 +130,22 @@ export function useProviderSelectionAccounts({
         );
       })
       .catch(() => {
-        if (mounted) setAccountListError(true);
+        if (current()) setAccountListError(true);
       })
       .finally(() => {
-        if (mounted) setAccountListReady(true);
+        if (current()) setAccountListReady(true);
       });
     return () => {
       mounted = false;
     };
-  }, [chatGPTServices, loadAppleOption, refreshKey]);
+  }, [chatGPTServices, credentialRefresh, loadAppleOption, refreshKey]);
 
   const refreshAccounts = useCallback(
     async (preferredID?: string): Promise<readonly OpenAIAccountSummary[]> => {
-      const revision = credentialRevision.current;
+      const current = chatGPTCredentialMutation.capture();
+      if (!current) throw new Error('Linked account ownership is changing.');
       const nextAccounts = sortAccounts(await chatGPTServices.listAccounts());
-      if (credentialRevision.current !== revision)
-        throw new Error('Linked account ownership changed.');
+      if (!current()) throw new Error('Linked account ownership changed.');
       setAccounts(nextAccounts);
       setSelectedAccountID(currentID => {
         if (

@@ -124,7 +124,7 @@ final class MedicalDocumentThumbnailView: UIView {
                 evaluate()
             } else {
                 view.isHidden = true
-                allowRead = false
+                if displayed == nil { retire() }
             }
         }
         subscriptions.append(center.addObserver(
@@ -194,7 +194,9 @@ final class MedicalDocumentThumbnailView: UIView {
 
     private func evaluate() {
         // App switching keeps pixels private until the same active, protected window returns.
-        guard !parked else { return }
+        guard !parked, UIApplication.shared.applicationState == .active,
+              window?.windowScene?.activationState == .foregroundActive
+        else { return }
         guard let exact = selected, owns(exact) else { retire(); return }
         if let displayed {
             if displayed.current() {
