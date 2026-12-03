@@ -1,3 +1,4 @@
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import {
@@ -240,3 +241,10 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
     }
   },
 );
+
+// Exercise the stock admission reader with the same native scene contract.
+let restoreOverviewScene: (() => void) | undefined;
+beforeEach(() => {
+  restoreOverviewScene = installOverviewNativeSceneFixture().restore;
+});
+afterEach(() => restoreOverviewScene?.());

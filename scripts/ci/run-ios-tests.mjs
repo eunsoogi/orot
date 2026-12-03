@@ -163,6 +163,8 @@ if (new Set(tests.map((test) => test.split('/')[0])).size !== 1)
 // Boot sampling already records host processes; do not block XCTest startup on a duplicate ps query.
 prepareSelectedMedicalDocumentPhoto(profile, owner, tests, {
   standaloneFixture: isFixtureProfile && !fixtureSession,
+  galleryPhotoReceipt: process.env.OROT_IOS_GALLERY_PHOTO_RECEIPT,
+  explicitSelection: selected.length === 1,
   duoPhotoValidation: process.env.TEST_RUNNER_OROT_DUO_PHOTO_VALIDATION === 'YES',
 });
 const stopSampling = await iosTestResourceSampler(resolve(results) + '.resources.jsonl', {
