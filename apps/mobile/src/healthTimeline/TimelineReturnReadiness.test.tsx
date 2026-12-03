@@ -16,7 +16,7 @@ test('a pending foreground proof does not apply the native date-sheet result', a
   const dates = { start: '2035-06-01', end: '2035-06-30' };
   const onChange = jest.fn();
   const view = await renderHook(
-    ({ ready }) => useTimelineDates(dates, ready, onChange),
+    ({ ready }: { ready: boolean }) => useTimelineDates(dates, ready, onChange),
     {
       initialProps: { ready: true },
     },
@@ -56,7 +56,7 @@ test('an unchanged database with a new write revision rebuilds before accepting 
   };
   const onDetailState = jest.fn();
   const view = await renderHook(
-    ({ ready }) =>
+    ({ ready }: { ready: boolean }) =>
       useTimelineResults(
         'allowed',
         ready,
