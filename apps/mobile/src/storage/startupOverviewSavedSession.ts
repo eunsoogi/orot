@@ -118,10 +118,9 @@ export async function readStartupOverviewSavedSession({
     if (!model || !current()) return unavailable;
     const originalRevision = await externalRevision(database);
     if (originalRevision === undefined || !current()) return unavailable;
-    let lease: DisplayLease | undefined;
-    await database.transaction(async tx => {
-      if (current()) lease = await exactSession(tx, model);
-    });
+    // One statement reads the pointer, generation and session atomically. The
+    // read epoch and external revision still fence writes before publication.
+    const lease: DisplayLease | undefined = await exactSession(database, model);
     const verify = async () =>
       current() &&
       (await externalRevision(database)) === originalRevision &&
