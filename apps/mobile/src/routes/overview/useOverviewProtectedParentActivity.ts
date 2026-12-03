@@ -160,11 +160,12 @@ export function useOverviewProtectedParentActivity(
               },
               reject: () => clearSnapshot(false, true),
               accept() {
+                const recoveryRevision = phaseRevision; // Recovery can resume later.
                 restoreOffset(current);
                 restoreOverviewWorkoutProof(receipt, {
                   current: () =>
                     current() &&
-                    revision === phaseRevision &&
+                    recoveryRevision === phaseRevision &&
                     receipt === heartReceipt.current,
                   publish: publishWorkout,
                   retire: retireWorkout,
