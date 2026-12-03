@@ -41,6 +41,8 @@ export async function seedPopulatedOverview(
   const dayRecord = {
     ...dailySource,
     id: 'synthetic-upgrade-daily-source',
+    concept: 'body_mass',
+    value: { kind: 'quantity' as const, amount: 68, unit: 'kg' },
     effectiveAt: dailySourceTime,
     recordedAt: dailySourceTime,
     ingestedAt: dailySourceTime,
