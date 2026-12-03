@@ -147,7 +147,11 @@ export function TimelineResults({
             />
             {picker.dateError ? (
               <AppText accessibilityRole="alert">
-                {t('manualHistory.form.datePickerError')}
+                {t(
+                  picker.dateError === 'range'
+                    ? 'healthTimeline.invalidRange'
+                    : 'manualHistory.form.datePickerError',
+                )}
               </AppText>
             ) : null}
             <View style={styles.filters}>

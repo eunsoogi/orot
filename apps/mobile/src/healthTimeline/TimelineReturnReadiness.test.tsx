@@ -1,4 +1,11 @@
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { independentReadMutation } from '../storage/protectedReadEpoch';
 import { useTimelineDates } from './useTimelineDates';
@@ -7,6 +14,8 @@ import {
   type readProtectedTimeline,
 } from './timelineReadAccess';
 import { isCurrentLocalAgentMemoryDatabase } from '../storage/secureDatabase';
+import { TimelineResults } from './TimelineResults';
+import { t } from '../i18n';
 import { useTimelineResults } from './useTimelineResults';
 
 jest.mock('../storage/protectedReadEpoch', () => ({
@@ -100,4 +109,62 @@ test('an unchanged database with a new write revision rebuilds before accepting 
   await view.rerender({ ready: true });
   await waitFor(() => expect(readRevisions).toEqual([1, 2]));
   expect(view.result.current.page.status).toBe('ready');
+});
+
+test('reversed dates retain the timeline and can be corrected from the same screen', async () => {
+  const dates = { start: '2035-06-01', end: '2035-06-30' };
+  const onDatesChange = jest.fn();
+  const owner = {
+    execute: async () => ({ rows: [] }),
+  } as unknown as SqlDatabase;
+  jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(true);
+  const read: typeof readProtectedTimeline = (operation, session) => {
+    if (session) session.owner = owner;
+    return operation(owner);
+  };
+  await render(
+    <TimelineResults
+      active
+      access="allowed"
+      ready
+      calendarStatus="restricted"
+      detailNotice={false}
+      onDetailState={jest.fn()}
+      onProtectionCover={jest.fn()}
+      dates={dates}
+      kind={null}
+      onDatesChange={onDatesChange}
+      onFilterChange={jest.fn()}
+      range={{
+        from: '2035-06-01T00:00:00.000Z',
+        to: '2035-07-01T00:00:00.000Z',
+      }}
+      read={read}
+    />,
+  );
+  const end = () =>
+    screen.getByRole('button', {
+      name: t('healthTimeline.end', { day: dates.end }),
+    });
+  const list = screen.getByTestId('health-timeline-list');
+  const result = (date: string) =>
+    fireEvent(
+      screen.getByTestId('manual-history-date-sheet-anchor', {
+        includeHiddenElements: true,
+      }),
+      'result',
+      { nativeEvent: { date } },
+    );
+  await waitFor(() => expect(end()).toBeEnabled());
+  await fireEvent.press(end());
+  await result('2035-05-31');
+  expect(screen.getByText(t('healthTimeline.invalidRange'))).toBeVisible();
+  expect(screen.getByTestId('health-timeline-list')).toBe(list);
+  expect(onDatesChange).not.toHaveBeenCalled();
+  expect(end()).toBeEnabled();
+  await fireEvent.press(end());
+  await result('2035-06-28');
+  expect(onDatesChange).toHaveBeenCalledTimes(1);
+  expect(onDatesChange).toHaveBeenCalledWith({ ...dates, end: '2035-06-28' });
+  expect(screen.queryByText(t('healthTimeline.invalidRange'))).toBeNull();
 });
