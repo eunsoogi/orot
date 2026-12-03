@@ -18,6 +18,7 @@ import { useConversationSessions } from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
+import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
 jest.mock('../ConversationSessionsContext', () => ({
@@ -67,6 +68,7 @@ function Tab({ surface }: { surface: 'overview' | 'history' | 'records' }) {
 
 test.each([
   { count: 1, terminal: 'reply' },
+  { count: 2, terminal: 'reply' },
   { count: 2, terminal: 'protection loss' },
   { count: 2, terminal: 'cancel' },
 ] as const)(
@@ -189,12 +191,7 @@ test.each([
       const expectHistoryPhoto = (sending: boolean) => {
         expect(history().getAllByText(caption)).toHaveLength(1);
         expect(history().getByText(caption)).toBeVisible();
-        const images = history().getAllByTestId(
-          'conversation-sent-photo-image',
-        );
-        expect(images.map(image => image.props.source.uri)).toEqual(
-          previews.map(image => 'data:image/jpeg;base64,' + image),
-        );
+        expectOutgoingPhotoSequence(caption, previews);
         expect(history().queryAllByText(/전송 중/u)).toHaveLength(
           sending ? 1 : 0,
         );
