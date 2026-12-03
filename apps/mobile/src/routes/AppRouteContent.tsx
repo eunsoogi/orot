@@ -16,7 +16,7 @@ import { RecordsRoute } from './RecordsRoute';
 import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
 import { SettingsRoute } from './SettingsRoute';
 import { SettingsDetailsRoute } from './SettingsDetailsRoute';
-import { HealthRecordsRoute } from './HealthRecordsRoute';
+import { HealthRecordsDestination } from './HealthRecordsRoute';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import { useRootTabPresentation } from './RetainedRootTabPresentation';
 import type { AppRouteContentProps } from './AppProps';
@@ -44,10 +44,7 @@ export function AppRouteContent({
   onProviderSelectionCommitted,
   openProviderSettings,
   openRecording,
-  loadHealthObservations,
-  loadHealthRecordMedications,
-  healthRecordDetailSelection,
-  onHealthRecordDetailSelectionChange,
+  ...healthRecords
 }: AppRouteContentProps) {
   const { actions, visible, guard } = useRootTabPresentation(routeActions);
   const active = useIsFocused() && visible;
@@ -94,6 +91,7 @@ export function AppRouteContent({
             onOpenSavedRecordings={() => actions.push('saved-recordings')}
             onOpenRecording={guard(openRecording)}
             onOpenHealthLibrary={() => actions.push('health-records')}
+            onOpenHealthTimeline={() => actions.push('health-timeline')}
             onOpenManualHistory={() => actions.push('manual-history')}
           />
         );
@@ -191,16 +189,15 @@ export function AppRouteContent({
           transcriptService={transcriptEvidenceService}
         />
       );
+    case 'health-timeline':
     case 'health-records':
     case 'health-records-detail':
       return (
-        <HealthRecordsRoute
+        <HealthRecordsDestination
+          {...healthRecords}
           actions={actions}
-          loadObservations={loadHealthObservations}
-          loadMedicationData={loadHealthRecordMedications}
-          route={actions.route.name}
-          selection={healthRecordDetailSelection}
-          onSelectionChange={onHealthRecordDetailSelectionChange}
+          active={active}
+          calendarBridge={calendarBridge}
         />
       );
     case 'manual-history':

@@ -1,3 +1,5 @@
+import { HealthTimelineScreen } from '../healthTimeline/HealthTimelineScreen';
+import type { AppRouteContentProps } from './AppProps';
 import { subscribeExplicitHealthDataRefresh } from '../healthkit/explicitHealthDataRefresh';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { NavigationContext } from '@react-navigation/native';
@@ -110,4 +112,43 @@ function isObservationSelection(
   selection: HealthRecordsDetailSelection,
 ): selection is ObservationDetailSelection {
   return selection.category !== 'medications';
+}
+
+/** Routes Records' local timeline alongside the imported health library. */
+export function HealthRecordsDestination({
+  active,
+  actions,
+  calendarBridge,
+  healthRecordDetailSelection,
+  loadHealthObservations,
+  loadHealthRecordMedications,
+  onHealthRecordDetailSelectionChange,
+}: Pick<
+  AppRouteContentProps,
+  | 'actions'
+  | 'healthRecordDetailSelection'
+  | 'loadHealthObservations'
+  | 'loadHealthRecordMedications'
+  | 'onHealthRecordDetailSelectionChange'
+> & {
+  readonly active: boolean;
+  readonly calendarBridge: AppRouteContentProps['calendarBridge'];
+}) {
+  const name = actions.route.name;
+  if (name === 'health-timeline')
+    return (
+      <HealthTimelineScreen active={active} calendarBridge={calendarBridge} />
+    );
+  if (name !== 'health-records' && name !== 'health-records-detail')
+    return null;
+  return (
+    <HealthRecordsRoute
+      actions={actions}
+      loadObservations={loadHealthObservations}
+      loadMedicationData={loadHealthRecordMedications}
+      route={name}
+      selection={healthRecordDetailSelection}
+      onSelectionChange={onHealthRecordDetailSelectionChange}
+    />
+  );
 }
