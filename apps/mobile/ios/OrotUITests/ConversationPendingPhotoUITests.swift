@@ -41,8 +41,9 @@ import XCTest
             pendingPhotoCommand("inspect", result: "held-2", session: session)
 
             pendingPhotoCommand("protection-loss", result: "stopped-2", session: session)
+            waitForPendingPhotoToClear(app, revokedCaption: longCaption, phase: "after protection loss")
             pendingPhotoCommand("release", result: "discarded-2", session: session)
-            waitForPendingPhotoToClear(app)
+            waitForPendingPhotoToClear(app, revokedCaption: longCaption, phase: "after late response")
             pendingPhotoCommand("inspect", result: "stopped-2", session: session)
             XCTAssertFalse(app.staticTexts["Synthetic photo receipt"].exists)
         }
@@ -165,13 +166,22 @@ import XCTest
                            "Expected an empty editor and an outgoing caption, Sending receipt, and painted photos above it.")
         }
 
-        private func waitForPendingPhotoToClear(_ app: XCUIApplication) {
+        private func waitForPendingPhotoToClear(
+            _ app: XCUIApplication, revokedCaption: String? = nil, phase: String = "after completion",
+        ) {
+            // A completed send may keep its caption in history. A revoked send must clear it everywhere.
+            let caption = revokedCaption.map {
+                app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR value == %@", $0, $0)).firstMatch
+            }
             let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !app.buttons["conversation-sent-photo-open"].exists &&
                     !self.node(app, "conversation-message-receipt").exists &&
-                    !self.node(app, "rag-conversation-cancel").exists
+                    !self.node(app, "rag-conversation-cancel").exists &&
+                    !self.node(app, "overview-pending-photo-lane").exists &&
+                    caption?.exists != true
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed,
+                           "Expected the pending row and any revoked caption to clear \(phase).")
         }
 
         private func pendingPhotoCommand(_ command: String, result: String, session: UUID) {

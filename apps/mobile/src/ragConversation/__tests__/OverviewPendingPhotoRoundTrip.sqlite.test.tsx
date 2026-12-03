@@ -184,7 +184,6 @@ test.each([
             .currentDisplayMessages?.filter(row => row.deliveryPending),
         ).toEqual([pending]);
       };
-      // Holding the grant isolates accepted draft paint from provider startup.
       expect(f.start).not.toHaveBeenCalled();
       expectPending();
       await act(async () => f.release());
@@ -193,16 +192,12 @@ test.each([
       expect(within(reading).queryByText(caption)).toBeNull();
       expect(jump).not.toHaveBeenCalled();
       jump.mockRestore();
-
-      // Foreground event alone must restore the authorized paint without another provider event.
       await act(() => phase('inactive'));
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
       await act(() => phase('background'));
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
       await act(() => phase('active'));
       expectPending();
-
-      // Leaving Overview replaces its view while the same app-owned store stays alive.
       await view.rerender(<Tab overview={false} />);
       expect(screen.getByText('Records fixture')).toBeVisible();
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
@@ -211,7 +206,6 @@ test.each([
       expectPending();
       expect(f.cancel).not.toHaveBeenCalled();
       expect(f.start).toHaveBeenCalledTimes(1);
-
       if (terminal === 'reply') {
         await act(() => f.completePhoto());
         await waitFor(() =>
@@ -228,12 +222,19 @@ test.each([
             listener({ kind: 'protectedData', available: false });
         });
         expect(f.cancel).toHaveBeenCalledWith('image-request');
+        // Revocation must remove the row before a provider response can settle it.
+        const expectRevokedPhotoGone = () => {
+          expect(screen.queryByText(caption)).toBeNull();
+          expect(
+            screen.queryByTestId('overview-pending-photo-lane'),
+          ).toBeNull();
+          expect(f.session().currentDisplayMessages ?? []).not.toContainEqual(
+            expect.objectContaining({ id: pending?.id }),
+          );
+        };
+        expectRevokedPhotoGone();
         await act(() => f.completePhoto());
-        expect(
-          f
-            .session()
-            .currentDisplayMessages?.some(row => row.id === pending?.id),
-        ).toBeFalsy();
+        expectRevokedPhotoGone();
       }
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
       expect(screen.queryByText(/전송 중/u)).toBeNull();
