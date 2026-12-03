@@ -58,6 +58,9 @@ export function AppRouteContent({
     nextAppointment,
     actions,
   );
+  const openOverviewRoute = (name: AppNavigationRoute) => () => {
+    if (active && actions.ownership?.isCurrent() !== false) actions.push(name);
+  };
   if (actions.route.name === 'root') {
     switch (activeTab) {
       case 'overview':
@@ -67,11 +70,10 @@ export function AppRouteContent({
             appointmentState={appointmentState}
             onPrepareVisit={openOverviewPreparation}
             onOpenSchedule={() => actions.push('schedule')}
-            onEditMetricSelection={() =>
-              active &&
-              actions.ownership?.isCurrent() !== false &&
-              actions.push('overview-metric-selection')
-            }
+            onAddFirstRecord={openOverviewRoute('recording')}
+            onEditMetricSelection={openOverviewRoute(
+              'overview-metric-selection',
+            )}
             loadSavedVisitQuestions={loadSavedVisitQuestions}
             discoverManualVisits={discoverManualVisits}
           />
@@ -98,10 +100,8 @@ export function AppRouteContent({
           />
         );
       case 'conversation':
-        // AppConversationScene owns the root AI conversation and its app-lifetime sessions.
         return null;
       case 'settings':
-        // Share the persisted selection and account services used by provider settings.
         return (
           <SettingsRoute
             selectedProvider={selectedProvider}

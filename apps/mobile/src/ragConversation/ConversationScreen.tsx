@@ -127,7 +127,10 @@ export function ConversationScreen({
       >
         <Workspace
           {...(overviewContent
-            ? { dismissOverviewPlainFinal: store.dismissOverviewPlainFinal }
+            ? {
+                dismissOverviewPlainFinal: store.dismissOverviewPlainFinal,
+                firstUse: { store, providerSelection },
+              }
             : {})}
           localDraftOwner={localDraftOwner}
           session={session}
