@@ -139,7 +139,7 @@ export function GeneratedReportBrowser({
       onOpenDestination(row);
       return;
     }
-    request.current?.abort();
+    abort();
     const controller = new AbortController();
     request.current = controller;
     const selectedGeneration = ++generation.current;
