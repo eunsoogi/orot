@@ -71,7 +71,7 @@ function ImportedMedicalDocuments({
           }
           openingSource={opening}
           interactionDisabled={!canOpen}
-          thumbnailScope={canOpen ? thumbnailScope : undefined}
+          thumbnailScope={thumbnailScope}
           onOpenDocument={id => {
             open(id).catch(() => undefined);
           }}

@@ -10,6 +10,7 @@
 @implementation MedicalDocumentThumbnailViewManager
 RCT_EXPORT_MODULE(MedicalDocumentThumbnailView)
 RCT_EXPORT_VIEW_PROPERTY(source, NSDictionary)
+RCT_EXPORT_VIEW_PROPERTY(allowRead, BOOL)
 
 - (UIView *)view {
     return [[MedicalDocumentThumbnailView alloc] initWithFrame:CGRectZero];

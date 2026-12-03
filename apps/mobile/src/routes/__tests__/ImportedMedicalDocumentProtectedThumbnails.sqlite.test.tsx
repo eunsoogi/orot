@@ -40,6 +40,7 @@ jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
 }));
 
 import { MedicalDocumentThumbnailHost } from '../../medicalDocuments/MedicalDocumentThumbnailHost';
+import { captureOverviewAppState } from '../overview/testSupport/overviewHeartForegroundFixture';
 
 const window = Dimensions.get('window');
 const display = Dimensions.get('screen');
@@ -70,6 +71,7 @@ afterEach(() => {
 
 test('only exact visible saved photo owners issue native views and Back reproofs the retained scroller', async () => {
   AppState.currentState = 'active';
+  const app = captureOverviewAppState();
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
   Dimensions.set({ window: dimensions, screen: dimensions });
   let generation = firstGeneration;
@@ -149,8 +151,25 @@ test('only exact visible saved photo owners issue native views and Back reproofs
     });
     const firstRevision = jest.mocked(MedicalDocumentThumbnailHost).mock
       .lastCall?.[0].ownerRevision;
+    const firstHost = host(photoId);
+    await act(() => app.move('inactive'));
+    await act(() => app.move('background'));
+    expect(host(photoId)).toBe(firstHost);
+    expect(
+      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
+    ).toMatchObject({
+      ownerRevision: firstRevision,
+      allowRead: false,
+    });
+    await act(() => app.move('active'));
+    expect(host(photoId)).toBe(firstHost);
+    expect(
+      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
+    ).toMatchObject({
+      ownerRevision: firstRevision,
+      allowRead: true,
+    });
     expect(originalRead).not.toHaveBeenCalled();
-    // Row coordinates start after the reusable title space, not at y=0.
     await position(150);
     expect(host(photoId)).toBeVisible();
     await position(378);

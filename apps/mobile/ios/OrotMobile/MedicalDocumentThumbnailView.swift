@@ -9,7 +9,6 @@ final class MedicalDocumentThumbnailView: UIView {
         let hash: String
         let owner: UInt64
         let protection: String
-
         init?(_ value: NSDictionary?) {
             guard let value, value.count == 4,
                   let id = value["sourceId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
@@ -26,18 +25,6 @@ final class MedicalDocumentThumbnailView: UIView {
         }
     }
 
-    private final class Demand: @unchecked Sendable {
-        private let lock = NSLock()
-        private var live = true
-        func current() -> Bool {
-            lock.withLock { live }
-        }
-
-        func retire() {
-            lock.withLock { live = false }
-        }
-    }
-
     @objc var source: NSDictionary? {
         didSet {
             let next = Source(source)
@@ -49,6 +36,18 @@ final class MedicalDocumentThumbnailView: UIView {
         }
     }
 
+    @objc var allowRead = true {
+        didSet {
+            guard allowRead != oldValue else { return }
+            if allowRead {
+                evaluate()
+            } else if displayed == nil {
+                retire()
+            }
+        }
+    }
+
+    private var parked = false
     private let view = UIImageView()
     private var selected: Source?
     private var retiredThrough: UInt64 = 0
@@ -56,10 +55,9 @@ final class MedicalDocumentThumbnailView: UIView {
     private var scrollObservers: [NSKeyValueObservation] = []
     private var subscriptions: [NSObjectProtocol] = []
     private var work: Task<Void, Never>?
-    private var demand: Demand?
+    private var demand: MedicalDocumentThumbnailReadPort.Fence?
     private var attempted = false
     private var displayed: MedicalDocumentThumbnailFileHold?
-
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
@@ -113,31 +111,21 @@ final class MedicalDocumentThumbnailView: UIView {
 
     private func observeWindow() {
         let center = NotificationCenter.default
-        let losses = [
-            UIApplication.willResignActiveNotification, UIApplication.protectedDataWillBecomeUnavailableNotification,
-            UIApplication.didReceiveMemoryWarningNotification,
-            UIWindow.didResignKeyNotification, UIScene.didDisconnectNotification, UIScene.willDeactivateNotification,
-            ConversationNativeSceneOwnership.windowReplaced,
-        ]
-        for name in losses {
-            let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    if name == UIWindow.didResignKeyNotification || name == ConversationNativeSceneOwnership.windowReplaced,
-                       note.object as? UIWindow !== self.window
-                    {
-                        return
-                    }
-                    if name == UIScene.didDisconnectNotification || name == UIScene.willDeactivateNotification,
-                       note.object as? UIWindowScene !== self.window?.windowScene
-                    {
-                        return
-                    }
-                    self.retireOwner()
-                    self.retire()
-                }
+        if let window {
+            subscriptions += MedicalDocumentThumbnailReadPort.observePresentationLoss(in: window) { [weak self] in
+                self?.retireOwner()
+                self?.retire()
             }
-            subscriptions.append(observer)
+        }
+        subscriptions += MedicalDocumentThumbnailReadPort.observePresentationPhase(in: window?.windowScene) { [weak self] active in
+            guard let self else { return }
+            parked = !active
+            if active {
+                evaluate()
+            } else {
+                view.isHidden = true
+                allowRead = false
+            }
         }
         subscriptions.append(center.addObserver(
             forName: MedicalDocumentThumbnailReadPort.capacityAvailable, object: nil, queue: .main,
@@ -205,10 +193,21 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func evaluate() {
+        // App switching keeps pixels private until the same active, protected window returns.
+        guard !parked else { return }
         guard let exact = selected, owns(exact) else { retire(); return }
-        guard !attempted, MedicalDocumentThumbnailReadPort.canAccept else { return }
+        if let displayed {
+            if displayed.current() {
+                view.isHidden = false
+            } else {
+                retireOwner()
+                retire()
+            }
+            return
+        }
+        guard allowRead, !attempted, MedicalDocumentThumbnailReadPort.canAccept else { return }
         attempted = true
-        let lease = Demand()
+        let lease = MedicalDocumentThumbnailReadPort.Fence()
         demand = lease
         work = Task { @MainActor [weak self] in
             guard let self, demand === lease else { return }
@@ -225,7 +224,7 @@ final class MedicalDocumentThumbnailView: UIView {
             ))
             guard demand === lease else { return }
             work = nil
-            guard lease.current(), owns(exact), let thumbnail, thumbnail.file.current() else { return }
+            guard allowRead, lease.current(), owns(exact), let thumbnail, thumbnail.file.current() else { return }
             displayed = thumbnail.file
             thumbnail.file.observeRetirement { [weak self] in
                 DispatchQueue.main.async { [weak self] in
@@ -237,6 +236,7 @@ final class MedicalDocumentThumbnailView: UIView {
             }
             // Reprove after installing the sticky callback, before UIKit paint.
             guard thumbnail.file.current(), lease.current(), owns(exact) else { retireOwner(); retire(); return }
+            view.isHidden = false
             view.image = UIImage(data: thumbnail.jpeg, scale: window?.screen.scale ?? 1)
         }
     }

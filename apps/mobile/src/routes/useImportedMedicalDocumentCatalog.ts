@@ -77,8 +77,15 @@ export function useImportedMedicalDocumentCatalog(input: {
       const scope = await prepareMedicalDocumentThumbnailScope(
         settled.rows,
         current,
+        () =>
+          ticket.current === settled && settled.ownsCatalog() && routeOwned(),
       );
-      if (scope && current()) setThumbnailScope(scope);
+      if (scope && current())
+        setThumbnailScope(previous =>
+          previous?.protectionGeneration === scope.protectionGeneration
+            ? previous
+            : scope,
+        );
     };
     async function load() {
       if (!visible() || controller) return;
@@ -121,11 +128,11 @@ export function useImportedMedicalDocumentCatalog(input: {
         if (owns()) reset('unavailable');
       }
     }
-    const suspend = (settled: Ticket) => {
+    const suspend = (settled: Ticket, keepThumbnail = false) => {
       // Keep the admitted layout and row identity while another route takes
       // focus. Covered rows are inert until the same owner passes reproof.
       settled.phaseEpoch++;
-      setThumbnailScope(undefined);
+      if (!keepThumbnail) setThumbnailScope(undefined);
       settled.readyToOpen = false;
       settled.opening = false;
       setCanOpen(false);
@@ -179,7 +186,7 @@ export function useImportedMedicalDocumentCatalog(input: {
       if (phase === 'active') {
         reenter();
       } else if (phase === 'inactive' || phase === 'background') {
-        if (ticket.current) suspend(ticket.current);
+        if (ticket.current) suspend(ticket.current, true);
         else if (controller) reset('loading');
       } else {
         reset('unavailable');
