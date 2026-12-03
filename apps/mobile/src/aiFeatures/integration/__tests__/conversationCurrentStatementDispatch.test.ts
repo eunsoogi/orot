@@ -176,9 +176,9 @@ test.each(reportKind)(
       }),
     );
     const actions = f.observed[0] ?? [];
-    expect(
-      composedActions(f.compose(cue)).map(action => action.id),
-    ).toEqual(['remember-current-user-statement']);
+    expect(composedActions(f.compose(cue)).map(action => action.id)).toEqual([
+      'remember-current-user-statement',
+    ]);
     expect(actions.map(action => action.id)).toEqual([
       'remember-current-user-statement',
     ]);
