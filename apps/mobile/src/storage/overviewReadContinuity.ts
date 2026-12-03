@@ -1,8 +1,15 @@
 import { NativeModules } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { independentReadMutation } from './protectedReadEpoch';
+import { waitForOverviewNativeScene } from '../navigation/overviewNativeSceneAdmission';
+import { bindOverviewForegroundStamp } from './overviewForegroundContinuityStamp';
 
-export type OverviewReadContinuity = () => Promise<boolean>;
+export type OverviewReadContinuity = (() => Promise<boolean>) & {
+  afterForeground?: (
+    current: () => boolean,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
+};
 export type OverviewProjectionPublication<T> = (
   value: T,
   continuity?: OverviewReadContinuity,
@@ -59,9 +66,25 @@ export function bindOverviewReadContinuity<T>(
   },
   confirm: () => Promise<boolean>,
 ) {
-  const acquire = input.protectedChart
-    ? overviewReadContinuity(input.owner, input.ownerIsCurrent)
+  const native = NativeModules.ConversationExecutionModule;
+  const writerStamp = input.protectedChart
+    ? independentReadMutation(input.owner)
     : undefined;
+  const stamped = input.protectedChart
+    ? bindOverviewForegroundStamp(
+        native,
+        () =>
+          writerStamp !== undefined &&
+          input.ownerIsCurrent() &&
+          NativeModules.ConversationExecutionModule === native &&
+          independentReadMutation(input.owner) === writerStamp,
+        waitForOverviewNativeScene,
+      )
+    : undefined;
+  const acquire =
+    input.protectedChart && !stamped
+      ? overviewReadContinuity(input.owner, input.ownerIsCurrent)
+      : undefined;
   let continuity: OverviewReadContinuity | undefined;
   // Start the optional sample before the chart SQL. A delayed or missing
   // native result must not gate the stock final protection check or its paint.
@@ -71,9 +94,9 @@ export function bindOverviewReadContinuity<T>(
   });
   // Hand the same publication its late receipt instead of losing a sample
   // just because the first frame settled sooner. Pending never grants reuse.
-  const reprove = acquire
-    ? async () => (await continuity?.()) === true
-    : undefined;
+  const reprove =
+    stamped ??
+    (acquire ? async () => (await continuity?.()) === true : undefined);
   return {
     confirm,
     publish: (value: T) =>

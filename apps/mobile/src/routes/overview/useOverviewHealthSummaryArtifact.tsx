@@ -6,6 +6,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
+import { createOverviewReportSceneReceipt } from '../../generatedReports/overviewReportSceneReceipt';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
@@ -111,9 +112,11 @@ export function useOverviewHealthSummaryArtifactState({
       undefined,
       () => retained.current !== undefined && owns(),
     );
+    const scene = createOverviewReportSceneReceipt(controller.signal, owns);
     const read = async () => {
       try {
         if (!native || !(await native.confirm()) || !current()) return;
+        if (!(await scene.open()) || !current()) return deny();
         protect.current = native;
         if (!asked.lease && !asked.candidate) {
           setState({
@@ -129,6 +132,7 @@ export function useOverviewHealthSummaryArtifactState({
           current,
           {
             signal: controller.signal,
+            scene,
             owns,
             retire: reason => {
               if (epoch.current !== controller || controller.signal.aborted)
@@ -139,6 +143,7 @@ export function useOverviewHealthSummaryArtifactState({
           },
         );
         if (!(await native.confirm()) || !current()) return;
+        if (!(await scene.confirmRead()) || !current()) return deny();
         if (value?.status === 'saved') {
           retained.current = continuity;
           settled.current = continuity?.isRetained() === true;

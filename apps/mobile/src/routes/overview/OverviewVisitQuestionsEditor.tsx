@@ -16,12 +16,14 @@ export function OverviewVisitQuestionsEditor({
   operations,
   onOpenSource,
   enabled,
+  showBody,
   onCovered,
   ...props
 }: Props & {
   readonly current: () => boolean;
   readonly revalidate: () => Promise<boolean>;
   readonly enabled: boolean;
+  readonly showBody: boolean;
   readonly onCovered: () => void;
 }) {
   const card = (
@@ -66,10 +68,10 @@ export function OverviewVisitQuestionsEditor({
         importantForAccessibility={enabled ? 'auto' : 'no-hide-descendants'}
         testID="overview-visit-snapshot-content"
       >
-        {card}
+        {showBody ? card : null}
       </View>
     </AppointmentPreparationSnapshotSurface>
-  ) : (
+  ) : showBody ? (
     card
-  );
+  ) : null;
 }

@@ -22,6 +22,7 @@ import {
 } from './OverviewMetricCard';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import { OverviewReportGridCard } from './OverviewReportGridCard';
+import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import {
@@ -60,9 +61,13 @@ export function OverviewMetrics({
         : appendDefaultOverviewArtifacts(cards)),
     [data.widgets, data.state, cards],
   );
-  const widgets = configured.filter(
-    choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
-  );
+  // Once admitted, configuration owns slot identity and order. A protected
+  // provider can withhold its body without hiding the user's enabled card.
+  const widgets =
+    data.widgets ??
+    configured.filter(
+      choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
+    );
   const selection = useMemo<StartupOverviewFrame['selection']>(() => {
     if (data.state === 'loading') return { state: 'pending' };
     const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
@@ -141,14 +146,30 @@ export function OverviewMetrics({
     data.state === 'ready' ||
     data.state === 'refreshing' ||
     data.state === 'stale';
+  // While physical foreground proof is unresolved, retain geometry but
+  // do not expose the previous chart data or its accessibility actions.
+  const cover = (content: ReactElement, width?: number | '100%') => (
+    <View
+      importantForAccessibility={
+        data.chartCovered ? 'no-hide-descendants' : 'auto'
+      }
+      accessibilityElementsHidden={data.chartCovered}
+      pointerEvents={data.chartCovered ? 'none' : 'auto'}
+      style={[{ width }, data.chartCovered && styles.coveredChart]}
+    >
+      {content}
+    </View>
+  );
   return (
     <View style={styles.sections} testID="overview-health-sections">
-      <OverviewCompactChanges
-        selected={cards}
-        metrics={data.metrics}
-        available={canShowComparisons}
-        initialPending={data.state === 'loading'}
-      />
+      {cover(
+        <OverviewCompactChanges
+          selected={cards}
+          metrics={data.metrics}
+          available={canShowComparisons}
+          initialPending={data.state === 'loading'}
+        />,
+      )}
       {dailyReportTemplate}
       <View style={styles.section} testID="overview-health-overview-section">
         {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
@@ -187,17 +208,20 @@ export function OverviewMetrics({
                 }
                 width={width}
               >
-                {reports[metric]}
+                {reports[metric] ?? <OverviewArtifactHeading intent={metric} />}
               </OverviewReportGridCard>
             ) : metric === 'heartRate' ? (
-              <OverviewHeartPanel
-                width={width}
-                metrics={data.metrics}
-                state={data.state}
-                workout={data.heart?.workout}
-              />
+              cover(
+                <OverviewHeartPanel
+                  width={width}
+                  metrics={data.metrics}
+                  state={data.state}
+                  workout={data.heart?.workout}
+                />,
+                width,
+              )
             ) : isOverviewSnapshotMetric(metric) ? (
-              metricCard(metric, width)
+              cover(metricCard(metric, width), width)
             ) : null
           }
         />

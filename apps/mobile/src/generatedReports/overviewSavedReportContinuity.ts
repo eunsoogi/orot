@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import type { OverviewReportSceneReceipt } from './overviewReportSceneReceipt';
 import { confirmRetainedNativeForeground } from '../navigation/confirmRetainedNativeForeground';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
@@ -7,6 +8,7 @@ import { watchSavedReportNativeProtection } from './savedReportNativeProtection'
 type Input = {
   readonly database: SqlDatabase;
   readonly signal: AbortSignal;
+  readonly scene: OverviewReportSceneReceipt;
   /** Exact protected database/session/selection/route, independent of foreground. */
   readonly owns: () => boolean;
   readonly retire: (reason: 'writer' | 'protection') => void;
@@ -17,6 +19,7 @@ type Input = {
 export function holdOverviewSavedReportContinuity({
   database,
   signal,
+  scene,
   owns,
   retire,
 }: Input) {
@@ -54,7 +57,10 @@ export function holdOverviewSavedReportContinuity({
     return;
   }
   const confirm = async () =>
-    current() && (await native.confirm()) && current();
+    current() &&
+    (await native.confirm()) &&
+    (await scene.confirmRead()) &&
+    current();
   return {
     current: () => current() && native.current(),
     isRetained: () => admitted && current(),
@@ -71,7 +77,13 @@ export function holdOverviewSavedReportContinuity({
         confirmRetainedNativeForeground(
           conversationExecutionNative(),
           controller.signal,
-          async () => admitted && (await confirm()) && admitted,
+          async () =>
+            admitted &&
+            current() &&
+            (await native.confirm()) &&
+            (await scene.confirmRetained()) &&
+            admitted &&
+            current(),
         )
       );
     },

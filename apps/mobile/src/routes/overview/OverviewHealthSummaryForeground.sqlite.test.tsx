@@ -14,6 +14,7 @@ import { ensureConversationArtifactSchema } from '../../storage/conversationArti
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {
   useOverviewHealthSummaryArtifact,
@@ -46,6 +47,8 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
   const original = AppState.currentState;
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
+  const scene = installOverviewNativeSceneFixture();
+  scene.status('pending');
   const listeners = new Set<(event: ConversationExecutionEvent) => void>();
   const notify = (event: ConversationExecutionEvent) => {
     for (const listener of [...listeners]) listener(event);
@@ -97,11 +100,15 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
   const hidden = { includeHiddenElements: true };
   const pause = () =>
     act(async () => {
+      scene.status('pending');
       phase = 'background';
       notify({ kind: 'phase' });
       app.move('background');
     });
   try {
+    expect(openStorage).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(body, hidden)).toBeNull();
+    await act(async () => scene.status('ready'));
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(create));
     expect(await screen.findByTestId(body)).toBeVisible();
@@ -122,13 +129,19 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     });
     expect(releaseTap).toBeDefined();
     await pause();
-    await act(async () => app.move('active'));
-    expect(screen.queryByTestId(body, hidden)).toBeNull();
-    expect(screen.queryByTestId(body)).toBeNull();
-    expect(openStorage).toHaveBeenCalledTimes(reads);
     await act(async () => {
       phase = 'active';
-      notify({ kind: 'foreground' });
+      app.move('active');
+    });
+    expect(screen.queryByTestId(body, hidden)).toBeNull();
+    expect(screen.queryByTestId(body)).toBeNull();
+    expect(
+      screen.getByTestId('overview-artifact-health-summary'),
+    ).toBeVisible();
+    expect(screen.getByTestId(create)).toBeDisabled();
+    expect(openStorage).toHaveBeenCalledTimes(reads);
+    await act(async () => {
+      scene.status('ready');
     });
     expect(screen.getByTestId(body)).toBeVisible();
     expect(openStorage).toHaveBeenCalledTimes(reads);
@@ -141,6 +154,8 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     await pause();
     await act(async () => {
       available = false;
+      scene.status('denied');
+      scene.lock();
       notify({ kind: 'protectedData', available });
     });
     expect(screen.queryByTestId(body, hidden)).toBeNull();
@@ -152,6 +167,7 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(screen.queryByTestId(body, hidden)).toBeNull();
     await act(async () => {
       available = true;
+      scene.status('ready');
       notify({ kind: 'protectedData', available });
     });
     expect(await screen.findByTestId(body)).toBeVisible();
@@ -180,6 +196,7 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(screen.queryByTestId(body, hidden)).toBeNull();
     await act(async () => {
       phase = 'active';
+      scene.status('ready');
       notify({ kind: 'foreground' });
       app.move('active');
     });
@@ -192,6 +209,7 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     await view.unmount();
     store.dispose();
     f.close();
+    scene.restore();
     app.restore();
     AppState.currentState = original;
   }

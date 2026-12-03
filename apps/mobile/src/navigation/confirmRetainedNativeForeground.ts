@@ -53,6 +53,21 @@ export function confirmRetainedNativeForeground(
   });
 }
 
+/** Use the caller's exact authorized protection witness, not the new bridge as authority. */
+export function reproveWatchedReport(
+  owner: AbortController | undefined,
+  witness: { confirm: () => Promise<boolean> } | undefined,
+  verifiedEmpty = false,
+): Promise<boolean> {
+  if (!owner) return Promise.resolve(verifiedEmpty);
+  if (!witness) return Promise.resolve(false);
+  return confirmRetainedNativeForeground(
+    conversationExecutionNative(),
+    owner.signal,
+    () => witness.confirm(),
+  );
+}
+
 /** A positive access event retries a retired read, not an admitted snapshot. */
 export function useRetainedNativeUnlock(
   active: boolean,

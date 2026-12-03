@@ -8,6 +8,7 @@ import {
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {
   installProtection,
@@ -23,6 +24,8 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
+  const scene = installOverviewNativeSceneFixture();
+  scene.status('pending');
   const protection = installProtection();
   const tx = jest.spyOn(f.database, 'transaction');
   const { newStore, Screen, openDatabase } = await openFixture(f);
@@ -33,6 +36,9 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
   const hidden = { includeHiddenElements: true };
 
   try {
+    expect(openDatabase).not.toHaveBeenCalled();
+    expect(screen.queryByText(answer.observations, hidden)).toBeNull();
+    await act(async () => scene.status('ready'));
     const create = screen.getByTestId('overview-create-possibility');
     await waitFor(() => expect(create).toBeEnabled());
     await fireEvent.press(create);
@@ -46,6 +52,7 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     expect(opened).toBeGreaterThan(0);
     expect(transactions).toBeGreaterThan(0);
     await act(async () => {
+      scene.status('pending');
       app.move('background');
       protection.phase();
     });
@@ -55,6 +62,9 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     ).toBeNull();
 
     await act(async () => app.move('active'));
+    expect(screen.queryByText(answer.observations, hidden)).toBeNull();
+    expect(openDatabase).toHaveBeenCalledTimes(opened);
+    await act(async () => scene.status('ready'));
     expect(await screen.findByText(answer.observations)).toBeVisible();
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     expect(tx).toHaveBeenCalledTimes(transactions);
@@ -63,6 +73,7 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     await mounted.unmount();
     store.dispose();
     tx.mockRestore();
+    scene.restore();
     app.restore();
     AppState.currentState = originalPhase;
     f.close();

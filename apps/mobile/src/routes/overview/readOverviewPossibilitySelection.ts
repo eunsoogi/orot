@@ -87,7 +87,14 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
           load();
         },
       });
-      if (current()) input.publish(detail);
+      if (!current()) return;
+      const protectedReady = await input.confirmProtected();
+      if (!current()) return;
+      if (!protectedReady || detail?.possibilityOriginalCurrent?.() === false) {
+        input.retire();
+        return;
+      }
+      input.publish(detail);
     } catch {
       if (current()) input.retire();
     }

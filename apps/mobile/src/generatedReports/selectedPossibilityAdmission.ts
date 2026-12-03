@@ -7,6 +7,9 @@ export type SelectedPossibilityAdmission = Readonly<{
   isCurrentDatabase: (owner: SqlDatabase) => boolean;
   retireSelection: (reason: 'protection' | 'writer') => void;
   readonly overviewContinuity?: {
+    readonly scene: Parameters<
+      typeof holdOverviewSavedReportContinuity
+    >[0]['scene'];
     readonly owns: (database: SqlDatabase) => boolean;
     readonly retained: (
       proof: NonNullable<ReturnType<typeof holdOverviewSavedReportContinuity>>,
@@ -26,6 +29,7 @@ export function holdSelectedPossibilityAdmission(
     const proof = holdOverviewSavedReportContinuity({
       database,
       signal,
+      scene: continuity.scene,
       owns: () => continuity.owns(database),
       retire: admission.retireSelection,
     });

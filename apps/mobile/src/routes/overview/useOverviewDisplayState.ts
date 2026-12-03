@@ -4,6 +4,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
+  appendDefaultOverviewArtifacts,
+  coalesceOverviewHeartSelection,
   defaultOverviewMetrics,
   saveOverviewMetricSelection,
   type OverviewMetric,
@@ -37,6 +39,7 @@ export function useOverviewDisplayState(
     Partial<Record<OverviewMetric, OverviewMetricProjection>>
   >({});
   const [partialStep, setPartialStep] = useState(false);
+  const [chartCovered, setChartCovered] = useState(false);
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
   const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
@@ -84,7 +87,14 @@ export function useOverviewDisplayState(
       );
       if (selectionGeneration.current === revision) {
         setSelection(snapshot.selection);
-        setWidgets(snapshot.widgets);
+        // Even legacy defaults become an admitted configuration after this
+        // read. Clearing protected values must not drop the enabled slots.
+        setWidgets(
+          snapshot.widgets ??
+            appendDefaultOverviewArtifacts(
+              coalesceOverviewHeartSelection(snapshot.selection),
+            ),
+        );
         setStepRequest(existing =>
           !read
             ? undefined
@@ -101,6 +111,7 @@ export function useOverviewDisplayState(
       );
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
+      setChartCovered(false);
       setState('ready');
     },
     [],
@@ -135,6 +146,7 @@ export function useOverviewDisplayState(
       setStepRequest(undefined);
       setPartialStep(false);
       setQuantityTruncated(false);
+      setChartCovered(false);
       setState('loading');
     },
     [activeRead],
@@ -168,7 +180,9 @@ export function useOverviewDisplayState(
           ?.protectedDataAvailable()
           .catch(() => false)) === true &&
         currentRead() &&
-        (await proof.prove().catch(() => false)) &&
+        (await (
+          proof.prove.afterForeground?.(currentRead, signal) ?? proof.prove()
+        ).catch(() => false)) &&
         currentRead() &&
         chartContinuity.current === proof &&
         selectionGeneration.current === revision
@@ -211,6 +225,8 @@ export function useOverviewDisplayState(
     widgets,
     save,
     metrics: displayedMetrics,
+    chartCovered,
+    setChartCovered,
     stepsStatus,
     quantityTruncated,
     heart,
