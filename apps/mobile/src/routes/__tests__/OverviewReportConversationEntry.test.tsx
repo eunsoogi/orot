@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -8,6 +9,15 @@ import { AppointmentReminderProvider } from '../../appointmentReminders/Appointm
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppRouteContentProps } from '../AppProps';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
+
+import type { Appointment } from '@orot/storage';
+import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createNavigationController } from '../../navigation/navigationController';
+import {
+  AppOverviewDataBoundary,
+  AppOverviewDataRouteContent,
+} from '../AppOverviewDataBoundary';
+import type { AppNavigationRoute } from '../appNavigationRoute';
 
 const mockStore = createConversationSessions();
 jest.mock('../../ragConversation/ConversationSessionsContext', () => ({
@@ -149,3 +159,83 @@ test.each([
     expect(mockStore.getSnapshot()).toBe(before);
   },
 );
+
+test('a tab-return reread retains the visit card while withholding quick visit preparation', async () => {
+  const appointment: Appointment = {
+    id: 'previous-appointment',
+    effectiveAt: new Date(Date.now() + 86_400_000).toISOString(),
+    recordedAt: '2026-10-20T09:00:00Z',
+    ingestedAt: '2026-10-20T09:00:00Z',
+    provenance: { origin: 'user_reported', sourceRecordIds: [] },
+    reviewState: { status: 'unreviewed' },
+    status: 'scheduled',
+    clinicLabel: '합성 예약',
+  };
+  const store = createAppointmentStore([appointment]);
+  let resolveReread!: (appointments: Appointment[]) => void;
+  const reread = new Promise<Appointment[]>(resolve => {
+    resolveReread = resolve;
+  });
+  store.repository.list
+    .mockResolvedValueOnce([appointment])
+    .mockReturnValueOnce(reread);
+  const loadAppointments = async () => store.repository;
+  const loadRecordings = async () => [];
+  const controller = createNavigationController<AppNavigationRoute>('root');
+  const push = jest.fn();
+  const runtime = { overviewPreparationTargets: new Map() };
+  type RouteProps = Parameters<typeof AppOverviewDataRouteContent>[0];
+  function scene(activeTab: 'overview' | 'settings') {
+    return (
+      <AppointmentReminderProvider runtime={runtime as never}>
+        <AppOverviewDataBoundary
+          activeTab={activeTab}
+          controller={controller}
+          loadAppointments={loadAppointments}
+          loadRecordings={loadRecordings}
+        >
+          {activeTab === 'overview' && (
+            <AppOverviewDataRouteContent
+              {...({
+                actions: { route: { name: 'root', key: 'root' }, push },
+                activeTab,
+              } as unknown as RouteProps)}
+            />
+          )}
+        </AppOverviewDataBoundary>
+      </AppointmentReminderProvider>
+    );
+  }
+
+  const view = await render(scene('overview'));
+  const group = () => within(screen.getByTestId('overview-quick-actions'));
+  expect(group().getAllByRole('button')[0]).toBe(
+    group().getByRole('button', { name: '진료 준비하기' }),
+  );
+  await view.rerender(scene('settings'));
+  expect(store.repository.list).toHaveBeenCalledTimes(1);
+  await view.rerender(scene('overview'));
+  expect(store.repository.list).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('합성 예약')).toBeTruthy();
+
+  const expectDefaultOrder = () => {
+    expect(group().getAllByRole('button')).toEqual(
+      ['최근 건강 기록 보기', '진료 일정 보기', '건강 질문하기'].map(name =>
+        group().getByRole('button', { name }),
+      ),
+    );
+  };
+  const pressSchedule = () =>
+    fireEvent.press(group().getByRole('button', { name: '진료 일정 보기' }));
+  expectDefaultOrder();
+  await pressSchedule();
+
+  await act(async () =>
+    resolveReread([{ ...appointment, status: 'cancelled' }]),
+  );
+  expect(screen.queryByText('합성 예약')).toBeNull();
+  expectDefaultOrder();
+  await pressSchedule();
+  expect(push.mock.calls).toEqual([['schedule'], ['schedule']]);
+  expect(runtime.overviewPreparationTargets.size).toBe(0);
+});

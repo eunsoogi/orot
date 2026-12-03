@@ -9,6 +9,7 @@ export function AppOverviewRoute({
   active,
   actions,
   appointmentState,
+  appointmentVerificationPending,
   nextAppointment,
   loadSavedVisitQuestions,
   discoverManualVisits,
@@ -16,6 +17,7 @@ export function AppOverviewRoute({
   AppRouteContentProps,
   | 'actions'
   | 'appointmentState'
+  | 'appointmentVerificationPending'
   | 'nextAppointment'
   | 'loadSavedVisitQuestions'
   | 'discoverManualVisits'
@@ -32,7 +34,10 @@ export function AppOverviewRoute({
   };
   // The data owner already filters to eligible visits. A failed or
   // pending refresh can retain a visit without re-confirming it.
-  const visitFirst = appointmentState === 'ready' && !!nextAppointment;
+  const visitFirst =
+    appointmentState === 'ready' &&
+    !appointmentVerificationPending &&
+    !!nextAppointment;
   return (
     <OverviewRoute
       appointment={nextAppointment}
