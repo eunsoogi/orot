@@ -1,15 +1,26 @@
 import { waitFor } from '@testing-library/react-native';
-import { createDailyReminderConversation } from '../dailyReminderConversation';
 import {
-  createDailyReminderDestination,
-  type SavedDailyReminderEntry,
-} from '../dailyReminderDestination';
+  getGenericPassword,
+  setGenericPassword,
+  STORAGE_TYPE,
+} from 'react-native-keychain';
+import { createDailyReminderConversation } from '../dailyReminderConversation';
+import { createDailyReminderDestination } from '../dailyReminderDestination';
+import { dailyReminderIntentStore } from '../dailyReminderIntentStore';
+import { claimDailyReminderPrompt } from '../dailyReminderPromptReceipt';
 import { parseDailyReminderEntry } from '../dailyReminderDelivery';
 import { mountDailyReminderConversationPrompt } from '../dailyReminderPromptRendezvous';
 import { setup } from '../../ragConversation/testSupport/continuousSessionFixture';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
+
+jest.mock('react-native-keychain', () => ({
+  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked' },
+  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
+  getGenericPassword: jest.fn(),
+  setGenericPassword: jest.fn(),
+}));
 
 test('a denied root commit cannot burn the live reminder prompt before the original owner can enter', async () => {
   const fixture = await setup();
@@ -45,45 +56,52 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
       version: original.version,
     });
 
+    // Substitute only the unavailable native Keychain adapter. The production
+    // intent owner bind, destination and prompt receipt share the same store.
     await fixture.database.execute(
-      'CREATE TABLE synthetic_reminder_intent (value TEXT NOT NULL)',
+      'CREATE TABLE synthetic_reminder_keychain (service TEXT PRIMARY KEY, username TEXT NOT NULL, password TEXT NOT NULL)',
     );
-    await fixture.database.execute(
-      'CREATE TABLE synthetic_reminder_receipt (timestamp TEXT PRIMARY KEY)',
-    );
-    const read = async (): Promise<SavedDailyReminderEntry | null> => {
-      const raw = await fixture.database.execute(
-        'SELECT value FROM synthetic_reminder_intent',
-      );
-      const value = raw.rows[0]?.value;
-      return typeof value === 'string' ? JSON.parse(value) : null;
-    };
-    const write = async (next: SavedDailyReminderEntry) => {
-      await fixture.database.transaction(async tx => {
-        await tx.execute('DELETE FROM synthetic_reminder_intent');
-        await tx.execute('INSERT INTO synthetic_reminder_intent VALUES (?)', [
-          JSON.stringify(next),
-        ]);
+    jest
+      .mocked(getGenericPassword)
+      .mockImplementation(async ({ service } = {}) => {
+        const { rows } = await fixture.database.execute(
+          'SELECT username, password FROM synthetic_reminder_keychain WHERE service = ?',
+          [service ?? ''],
+        );
+        const saved = rows[0];
+        return typeof saved?.username === 'string' &&
+          typeof saved.password === 'string'
+          ? {
+              username: saved.username,
+              password: saved.password,
+              service: service ?? '',
+              storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+            }
+          : false;
       });
-    };
+    jest
+      .mocked(setGenericPassword)
+      .mockImplementation(async (username, password, { service } = {}) => {
+        await fixture.database.execute(
+          'INSERT OR REPLACE INTO synthetic_reminder_keychain VALUES (?, ?, ?)',
+          [service ?? '', username, password],
+        );
+        return {
+          service: service ?? '',
+          storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+        };
+      });
     const receipt = () =>
       fixture.database.execute(
-        'SELECT timestamp FROM synthetic_reminder_receipt',
+        'SELECT password AS timestamp FROM synthetic_reminder_keychain WHERE username = ?',
+        ['daily-reminder-prompt'],
       );
-    const claimPrompt = jest.fn(async (timestamp: string) => {
-      const result = await fixture.database.execute(
-        'INSERT OR IGNORE INTO synthetic_reminder_receipt VALUES (?)',
-        [timestamp],
-      );
-      return result.rowsAffected === 1;
-    });
     const openRoot = jest
       .fn((key: string) => controller.commitApprovedRoot(key))
       .mockReturnValueOnce(false);
     const destination = () =>
       createDailyReminderDestination({
-        read,
-        write,
+        ...dailyReminderIntentStore,
         open: createDailyReminderConversation({
           controller,
           sessions,
@@ -93,7 +111,7 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
           promptAllowed: () => true,
           capturePromptRoot: () => () =>
             controller.getSnapshot().currentRoute.key === root.key,
-          claimPrompt,
+          claimPrompt: claimDailyReminderPrompt,
         }),
         consumeOnOpened: true,
       });
@@ -104,14 +122,18 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
     })!;
     expect(await inbox.accept(tap)).toBe('busy');
     expect(sender).not.toHaveBeenCalled();
-    expect(await read()).toMatchObject({ active: true });
+    expect(await dailyReminderIntentStore.read()).toMatchObject({
+      active: true,
+    });
     expect((await receipt()).rows).toEqual([]);
     expect(await inbox.accept(tap)).toBe('opened');
-    expect(await read()).toMatchObject({
+    expect(await dailyReminderIntentStore.read()).toMatchObject({
       active: false,
       entry: { conversationOwner: original },
     });
-    expect((await receipt()).rows).toEqual([{ timestamp: tap.deliveredAt }]);
+    expect((await receipt()).rows).toEqual([
+      { timestamp: String(Date.parse(tap.deliveredAt)) },
+    ]);
     await waitFor(() => expect(sender).toHaveBeenCalledTimes(1));
     expect(sender.mock.calls[0]?.[3]).toMatchObject({
       inputOrigin: 'shortcut',
@@ -122,8 +144,16 @@ test('a denied root commit cannot burn the live reminder prompt before the origi
     const restarted = destination();
     expect(await restarted.restore()).toBe('opened');
     expect(await restarted.accept(tap)).toBe('opened');
-    expect((await receipt()).rows).toEqual([{ timestamp: tap.deliveredAt }]);
-    expect(claimPrompt).toHaveBeenCalledTimes(1);
+    expect((await receipt()).rows).toEqual([
+      { timestamp: String(Date.parse(tap.deliveredAt)) },
+    ]);
+    expect(
+      jest
+        .mocked(setGenericPassword)
+        .mock.calls.filter(
+          ([username]) => username === 'daily-reminder-prompt',
+        ),
+    ).toHaveLength(1);
     expect(sender).toHaveBeenCalledTimes(1);
   } finally {
     detach();
