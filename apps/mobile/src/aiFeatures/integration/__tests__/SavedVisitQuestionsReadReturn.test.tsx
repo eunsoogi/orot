@@ -66,3 +66,38 @@ test.each([
     else expect(hook.result.current.savedQuestions.status).toBe('error');
   },
 );
+
+test('A → B → A requires a fresh A result after either visit is left', async () => {
+  const first = {
+    status: 'ready',
+    appointmentId: 'A',
+    questions: [],
+    caveats: [],
+    restorationNotice: 'old A',
+  } satisfies SavedVisitQuestionsLoadState;
+  const finishes: Array<(result: SavedVisitQuestionsLoadState) => void> = [];
+  const read = jest
+    .fn<Promise<SavedVisitQuestionsLoadState>, [string]>()
+    .mockResolvedValueOnce(first)
+    .mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finishes.push(resolve);
+        }),
+    );
+  const hook = await renderHook(
+    (id: string) => useSavedVisitQuestionsRead(id, read),
+    {
+      initialProps: 'A',
+    },
+  );
+  await waitFor(() => expect(hook.result.current.savedQuestions).toBe(first));
+  await hook.rerender('B');
+  await hook.rerender('A');
+  expect(hook.result.current.savedQuestions.status).toBe('loading');
+  await act(() => finishes[0]!({ ...first, appointmentId: 'B' }));
+  expect(hook.result.current.savedQuestions.status).toBe('loading');
+  const fresh = { ...first, restorationNotice: 'new A' };
+  await act(() => finishes[1]!(fresh));
+  expect(hook.result.current.savedQuestions).toBe(fresh);
+});

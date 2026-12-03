@@ -28,6 +28,10 @@ export function useSavedVisitQuestionsRead(
     saved?.status === 'ready' ? saved.presentationOwnerCurrent : undefined;
 
   useLayoutEffect(() => {
+    generation.current++;
+    setResult(previous =>
+      previous?.appointmentId === appointmentId ? previous : undefined,
+    );
     const unavailable = () =>
       appointmentId
         ? savedVisitQuestionLoadFailure(appointmentId, 'storage_read_failed')
