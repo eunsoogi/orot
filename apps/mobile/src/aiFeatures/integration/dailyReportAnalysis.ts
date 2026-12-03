@@ -125,7 +125,7 @@ export function dailyReportAnalysis(
             ),
         ),
     ),
-    ...recorded,
+    // A routine workout count belongs to supporting evidence, not the takeaway.
   ];
   return applyDailyReportFocus(
     [
