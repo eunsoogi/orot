@@ -1,4 +1,5 @@
 import { useContext, useState, type ReactNode } from 'react';
+import { NavigationGlassFallbackSurface } from './NavigationGlassFallbackSurface';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import type { NavigationGeometryRect } from './navigationGeometry';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
@@ -11,9 +12,7 @@ import {
   Platform,
   requireNativeComponent,
   StyleSheet,
-  useColorScheme,
   useWindowDimensions,
-  View,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
@@ -141,7 +140,6 @@ export function NavigationGlassSurface({
       : overlayFrame
         ? JSON.stringify(overlayFrame)
         : undefined;
-  const isDarkAppearance = useColorScheme() === 'dark';
   const hasRootTabs = actions.some(action => action.rootTab);
   const { fontScale } = useWindowDimensions();
   const revision = JSON.stringify([fontScale, actions]);
@@ -207,17 +205,14 @@ export function NavigationGlassSurface({
   }
 
   return (
-    <View
-      style={[
-        styles.fallback,
-        isDarkAppearance && styles.darkFallback,
-        hasRootTabs && styles.rootTabFallback,
-        style,
-      ]}
+    <NavigationGlassFallbackSurface
+      actions={actions}
+      layoutMode={layoutMode}
+      style={style}
       testID={testID}
     >
       {children}
-    </View>
+    </NavigationGlassFallbackSurface>
   );
 }
 
@@ -229,13 +224,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   rootTabSurface: { height: ROOT_TAB_SURFACE_HEIGHT },
-  fallback: {
-    backgroundColor: '#ffffff',
-    borderRadius: 28,
-    paddingBottom: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  rootTabFallback: { paddingBottom: 4, paddingTop: 4 },
-  darkFallback: { backgroundColor: '#191f28' },
 });

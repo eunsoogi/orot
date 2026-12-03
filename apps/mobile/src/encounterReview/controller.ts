@@ -64,6 +64,7 @@ export class EncounterReviewController {
   private disposed = false;
   private lifetime = new AbortController();
   private retirePending?: () => void;
+  private confirmPending?: () => boolean;
   constructor(
     readonly sourceId: string,
     private readonly service: EncounterReviewService,
@@ -102,8 +103,7 @@ export class EncounterReviewController {
     if (operation.signal.aborted) result = { status: 'cancelled' };
     this.retirePending?.();
     this.retirePending = undefined;
-    if (result.status === 'pending' && result.retireSignal?.aborted)
-      result = { status: 'unavailable' };
+    this.confirmPending = undefined;
     if (result.status === 'pending') {
       // Keep the displayed original immutable. Edits and exclusions are a separate gesture payload.
       const pending = JSON.parse(
@@ -112,7 +112,7 @@ export class EncounterReviewController {
       const retire = result.retireSignal;
       if (retire) {
         const invalidate = () => {
-          if (!this.busy && this.state.pending?.threadId === pending.threadId)
+          if (!this.busy && this.state.pending === pending)
             this.set({ status: 'unavailable', candidates: [], selected: [] });
         };
         retire.addEventListener('abort', invalidate, { once: true });
@@ -128,9 +128,9 @@ export class EncounterReviewController {
             ? []
             : pending.candidates.map(candidate => candidate.id),
       };
-      // Apple supplies a synchronous same-owner fence at the state publication
-      // boundary. A queued retirement notice by itself cannot admit results.
-      if (result.canPresent && !result.canPresent()) {
+      // Apple receipts must still be live at initial publication and later gestures.
+      this.confirmPending = result.canPresent;
+      if (retire?.aborted || this.confirmPending?.() === false) {
         this.retirePending?.();
         this.retirePending = undefined;
         this.set({ status: 'unavailable', candidates: [], selected: [] });
@@ -173,7 +173,8 @@ export class EncounterReviewController {
     return (
       !this.busy &&
       this.state.status === 'pending' &&
-      this.state.pending === expected
+      this.state.pending === expected &&
+      this.confirmPending?.() !== false
     );
   }
   edit(
@@ -239,6 +240,7 @@ export class EncounterReviewController {
     this.disposed = true;
     this.retirePending?.();
     this.retirePending = undefined;
+    this.confirmPending = undefined;
     this.lifetime.abort();
     const operation = this.operation;
     this.operation = undefined;

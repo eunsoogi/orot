@@ -23,9 +23,9 @@ export type {
   AiFeatureFlowScreenProps,
 } from './AiFeatureFlowScreenTypes';
 import type { AiFeatureFlowScreenProps } from './AiFeatureFlowScreenTypes';
-
 /** Renders one stack destination while the parent keeps source/provider overlays mounted above it. */
 export function AiFeatureFlowScreen(props: AiFeatureFlowScreenProps) {
+  if (props.sourceHasRetainedHistory) return null;
   if (props.route === 'conversation-history')
     return <ConversationReadOnlyRoute {...props} />;
   return <EditableFeatureScreen {...props} />;

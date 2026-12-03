@@ -12,6 +12,7 @@ import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 export interface NavigationActionBarPresentationProps {
   readonly actions: readonly NavigationGlassAction[];
   readonly bottomActions: ReactNode;
+  readonly fallbackRailBack?: ReactNode;
   readonly isDarkAppearance: boolean;
   readonly keyboardHeight: number;
   readonly keyboardVisible: boolean;

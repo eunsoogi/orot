@@ -95,16 +95,21 @@ export function FloatingComposerSurface({
         <ComposerFieldGeometry.Provider value={geometry}>
           {composer}
         </ComposerFieldGeometry.Provider>
-        {composerCompanion && companionHeight > 0 ? (
-          <View
-            pointerEvents="box-none"
-            testID="conversation-composer-companion"
-            style={[styles.companion, { maxHeight: companionHeight }]}
-          >
-            {composerCompanion}
-          </View>
-        ) : null}
       </View>
+      {composerCompanion && height !== null && companionHeight > 0 ? (
+        // Keep this native owner inside the viewport, not outside the dock's
+        // bounds. Fabric may paint overflow without exposing its hit targets.
+        <View
+          pointerEvents="box-none"
+          testID="conversation-composer-companion"
+          style={[
+            styles.companion,
+            { bottom: height, maxHeight: companionHeight },
+          ]}
+        >
+          {composerCompanion}
+        </View>
+      ) : null}
       {composer && jump ? (
         <ConversationJumpToLatest
           key={jump.sessionId}
@@ -123,7 +128,6 @@ const styles = StyleSheet.create({
   docked: { flexShrink: 0 },
   companion: {
     position: 'absolute',
-    bottom: '100%',
     right: pageHeadingHorizontalInset,
     maxWidth: '85%',
   },

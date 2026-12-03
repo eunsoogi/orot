@@ -5,11 +5,56 @@ import { ConversationMessage } from '../../ragConversation/ConversationMessage';
 import { conversationRestoredMessages } from '../../ragConversation/conversationRestoredMessages';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { createGeneratedReportReader } from '../readers';
-import { render } from '@testing-library/react-native';
+import { render, within } from '@testing-library/react-native';
 import { GeneratedReportContent } from '../GeneratedReportContent';
 import { t } from '../../i18n';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
 import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../../diseaseHypotheses/summaryPartialEvidence';
+
+/** Records gets the subtle text surface without recasting warnings or Visit question cards. */
+test('only admitted saved Records narrative gets a text background', async () => {
+  const body = 'Synthetic saved daily detail';
+  const warning = 'Synthetic source review warning';
+  const detail = {
+    warning,
+    paragraphs: [],
+    dailyReport: {
+      title: 'Daily summary',
+      sections: [{ title: 'Rest', content: body }],
+    },
+  };
+  const ui = await render(
+    <GeneratedReportContent detail={detail} savedReader />,
+  );
+  const narrative = within(ui.getByTestId('saved-template-text-surface'));
+  expect(narrative.getByText(body)).toBeVisible();
+  expect(narrative.queryByText(warning)).toBeNull();
+  expect(ui.getByText(warning)).toBeVisible();
+
+  await ui.rerender(<GeneratedReportContent detail={detail} />);
+  expect(ui.queryByTestId('saved-template-text-surface')).toBeNull();
+  expect(ui.getByText(body)).toBeVisible();
+
+  const question = 'Synthetic question for the next appointment?';
+  await ui.rerender(
+    <GeneratedReportContent
+      detail={{
+        paragraphs: [],
+        visitQuestions: [
+          {
+            id: 'question',
+            questionText: question,
+            rationale: '',
+            priority: 'routine',
+          },
+        ],
+      }}
+      savedReader
+    />,
+  );
+  expect(ui.queryByTestId('saved-template-text-surface')).toBeNull();
+  expect(ui.getByText(question)).toBeVisible();
+});
 
 /** Reopening a saved result must not lose its field-specific safety review notices. */
 test('saved content retains all four review warnings alongside partial and source notices', async () => {

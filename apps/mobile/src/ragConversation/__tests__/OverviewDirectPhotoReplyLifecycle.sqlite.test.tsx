@@ -170,7 +170,7 @@ test('large-text pending photos share the measured lane with the Sending receipt
     expect(input()).toHaveStyle({ height: 91 });
     // The pending receipt remains visible inside the gap between profile and dock.
     const companion = screen.getByTestId('conversation-composer-companion');
-    expect(companion).toHaveStyle({ bottom: '100%', maxHeight: 113 });
+    expect(companion).toHaveStyle({ bottom: 174, maxHeight: 113 });
     expect(companion).toContainElement(screen.getByText(/전송 중/u));
     expect(companion).toContainElement(
       screen.getByText('Synthetic outgoing caption'),
@@ -209,7 +209,7 @@ test('large-text pending photos share the measured lane with the Sending receipt
     expect(caption.props.accessibilityLabel).toBe('Synthetic outgoing caption');
     expect(caption.props.numberOfLines).toBeUndefined();
     await measure('conversation-floating-composer-overlay', 101);
-    expect(companion).toHaveStyle({ maxHeight: 168 });
+    expect(companion).toHaveStyle({ bottom: 101, maxHeight: 168 });
     await fireEvent.changeText(input(), '다음 질문');
     expect(input().props.value).toBe('다음 질문');
     expect(input()).not.toHaveStyle({ height: 91 });

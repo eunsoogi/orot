@@ -100,12 +100,21 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         let normal = launch(fixture)
         let normalTitleHeight = UITestConditions.element(normal, "overview-title").frame.height
         normal.terminate()
-        let app = launch(fixture + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let indicatorMode = ProcessInfo.processInfo.environment["OROT_TEST_DUO_TOP_INDICATOR_GEOMETRY"]
+        let identity = indicatorMode == "SIDE_TO_TOP" ? ["-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES"] : []
+        let app = launch(fixture + identity + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         defer { app.terminate() }
         // Observe the actual rendered enlargement, rather than treating the launch argument as proof of large text.
         XCTAssertGreaterThan(UITestConditions.element(app, "overview-title").frame.height, normalTitleHeight)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
+        if indicatorMode == "SIDE_TO_TOP" {
+            try NavigationBottomGapUITestConditions.verifySideToTopTransition(app, testCase: self)
+            try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
+        }
         try NavigationBottomGapUITestConditions.assertDockedHomeBottom(app, testCase: self)
+        if indicatorMode == "YES" {
+            try NavigationBottomGapUITestConditions.verifyTopIndicatorBottomNavigation(app, testCase: self)
+        }
         // Home's root stays measurable across scroll positions, independently of the shared composer.
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-screen"])
         _ = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")

@@ -156,21 +156,25 @@ test.each([
         expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
           '',
         );
-        const composer = within(
-          screen.getByTestId('conversation-floating-composer-overlay'),
+        const dock = screen.getByTestId(
+          'conversation-floating-composer-overlay',
         );
-        expect(composer.getByText(caption)).toBeVisible();
-        expect(composer.getByText(/전송 중/u)).toBeVisible();
+        const companion = screen.getByTestId('conversation-composer-companion');
+        // Overflow can paint without being a hittable native descendant.
+        expect(dock).not.toContainElement(companion);
+        expect(
+          screen.getByTestId('conversation-floating-composer-surface'),
+        ).toContainElement(companion);
+        const pendingPhoto = within(companion);
+        expect(pendingPhoto.getByText(caption)).toBeVisible();
+        expect(pendingPhoto.getByText(/전송 중/u)).toBeVisible();
         const body = within(
-          composer.getByTestId('overview-pending-photo-body'),
+          pendingPhoto.getByTestId('overview-pending-photo-body'),
         );
         expect(body.getByText(caption)).toBeVisible();
         expect(body.queryByText(/전송 중/u)).toBeNull();
-        const companion = composer.getByTestId(
-          'conversation-composer-companion',
-        );
         expect(StyleSheet.flatten(companion.props.style)).toMatchObject({
-          bottom: '100%',
+          bottom: 80,
           maxHeight: 72,
         });
         expect(

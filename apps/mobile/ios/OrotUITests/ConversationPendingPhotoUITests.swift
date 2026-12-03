@@ -98,12 +98,12 @@ import XCTest
         }
 
         private func assertPendingPhoto(_ app: XCUIApplication, caption: String, colors: [Color], phase: String) {
-            let overlay = node(app, "conversation-floating-composer-overlay")
+            let companion = node(app, "conversation-composer-companion")
             let composer = node(app, "rag-conversation-composer")
             let draft = node(app, "rag-conversation-input")
-            let body = node(app, "overview-pending-photo-body")
-            let previews = overlay.buttons.matching(identifier: "conversation-sent-photo-open")
-            let receipt = overlay.staticTexts.matching(identifier: "conversation-message-receipt")
+            let body = companion.descendants(matching: .any).matching(identifier: "overview-pending-photo-body").firstMatch
+            let previews = companion.buttons.matching(identifier: "conversation-sent-photo-open")
+            let receipt = companion.staticTexts.matching(identifier: "conversation-message-receipt")
             let window = app.windows.firstMatch
             var recorded = Set<String>()
             /// Save the first sample at each boundary even if XCTest is interrupted inside the wait.
@@ -118,8 +118,11 @@ import XCTest
             let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 guard draft.exists, let draftValue = draft.value as? String,
                       draftValue.isEmpty || draftValue == draft.placeholderValue,
-                      composer.exists, body.exists, window.exists
-                else { return false }
+                      composer.exists, companion.exists, body.exists, window.exists
+                else {
+                    record("ownership not visible", "companion=\(companion.exists), body=\(body.exists), composer=\(composer.exists)")
+                    return false
+                }
                 let captionScroll = body.elementType == .scrollView ? body : body.scrollViews.firstMatch
                 guard captionScroll.exists else { return false }
                 let frames = SentPhotoObservation.exactVisibleMessageFrames(

@@ -12,23 +12,41 @@ export function canApplyConversationScrollGeometry() {
   return phase !== 'inactive' && phase !== 'background';
 }
 
+/** A mounted but covered transcript still paints rows without owning native geometry. */
+export function conversationViewportGuard(ownsViewport?: () => boolean) {
+  const canApplyGeometry = () =>
+    ownsViewport?.() !== false && canApplyConversationScrollGeometry();
+  const guard =
+    <Args extends unknown[]>(callback: (...args: Args) => void) =>
+    (...args: Args) => {
+      if (canApplyGeometry()) callback(...args);
+    };
+  return { canApplyGeometry, guard };
+}
+
 /** Keep background snapshots from moving the last-message anchor. */
-export function tailLayout(
-  messageEnd: { current: number | null },
-  refresh: () => void,
-  follow?: () => unknown,
-) {
-  return ({ nativeEvent }: LayoutChangeEvent) => {
-    if (!canApplyConversationScrollGeometry()) return;
+export function tailLayout({
+  messageEnd,
+  guard,
+  jumpControl,
+  followLatest,
+}: {
+  messageEnd: { current: number | null };
+  guard: ReturnType<typeof conversationViewportGuard>['guard'];
+  jumpControl: ReturnType<typeof useConversationJumpToLatest>;
+  followLatest?: () => unknown;
+}) {
+  return guard(({ nativeEvent }: LayoutChangeEvent) => {
     messageEnd.current = nativeEvent.layout.y;
-    refresh();
-    follow?.();
-  };
+    jumpControl.refresh();
+    followLatest?.();
+  });
 }
 
 /** Preserve event ordering: reader intent cancels restoration before paging or bottom-follow decisions. */
 export function conversationHistoryScrollEvents({
   reading,
+  canApplyGeometry,
   viewportHeight,
   followLatest,
   cancelInitialPlacement,
@@ -37,6 +55,7 @@ export function conversationHistoryScrollEvents({
   userScrolling,
   expectedOffset,
 }: {
+  canApplyGeometry: () => boolean;
   viewportHeight: { current: number };
   followLatest: (contentHeight?: number) => unknown;
   cancelInitialPlacement: () => void;
@@ -61,24 +80,21 @@ export function conversationHistoryScrollEvents({
   > = event => {
     // A source dismissal can queue a scroll event for older geometry.
     // Save the final native gesture sample while it still owns the reader position.
-    if (
-      userScrolling.current &&
-      event?.nativeEvent &&
-      canApplyConversationScrollGeometry()
-    )
+    if (!canApplyGeometry()) return;
+    if (userScrolling.current && event?.nativeEvent)
       jumpControl.onScroll(event, true);
     userScrolling.current = false;
     reading.save();
   };
   return {
     onLayout: ({ nativeEvent }) => {
-      if (!canApplyConversationScrollGeometry()) return;
+      if (!canApplyGeometry()) return;
       viewportHeight.current = nativeEvent.layout.height;
       jumpControl.refresh({ height: nativeEvent.layout.height });
       followLatest();
     },
     onContentSizeChange: (_width, height) => {
-      if (!canApplyConversationScrollGeometry()) return;
+      if (!canApplyGeometry()) return;
       jumpControl.refresh({
         height: viewportHeight.current,
         contentHeight: height,
@@ -86,6 +102,7 @@ export function conversationHistoryScrollEvents({
       followLatest(height);
     },
     onScrollBeginDrag: () => {
+      if (!canApplyGeometry()) return;
       cancelInitialPlacement();
       reading.cancel();
       jumpControl.cancelJump();
@@ -95,11 +112,12 @@ export function conversationHistoryScrollEvents({
     },
     onScrollEndDrag: finishReadingGesture,
     onMomentumScrollBegin: () => {
+      if (!canApplyGeometry()) return;
       userScrolling.current = true;
     },
     onMomentumScrollEnd: finishReadingGesture,
     onScroll: event => {
-      if (!canApplyConversationScrollGeometry()) return;
+      if (!canApplyGeometry()) return;
       jumpControl.onScroll(event);
       window.onTopEdge(
         event.nativeEvent.contentOffset.y,
@@ -107,6 +125,7 @@ export function conversationHistoryScrollEvents({
       );
     },
     onScrollToTop: () => {
+      if (!canApplyGeometry()) return;
       cancelInitialPlacement();
       reading.cancel();
       expectedOffset.current = null;

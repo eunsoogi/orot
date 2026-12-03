@@ -28,6 +28,7 @@ export interface RecordingLibraryPanelProps {
   readonly onSourceDeleted?: (sourceId: string) => void;
   readonly actionsDisabled?: boolean;
   readonly onBusyChange?: (busy: boolean) => void;
+  readonly onTranscriptEditingChange?: (editing: boolean) => void;
   readonly playbackService?: RecordingPlaybackService;
 }
 
