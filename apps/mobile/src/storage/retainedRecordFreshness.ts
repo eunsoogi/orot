@@ -62,7 +62,7 @@ export async function assertRetainedRecordsCurrent(
   records: SavedRecordSummarySource['records'],
   manualHistory: ManualHistoryRepository,
   reference?: EvidenceReference,
-  savedDisplay = false,
+  savedReportId?: string,
 ) {
   const batch = await readRetainedRecordRows(tx, records);
   // Only symptoms and reviewed memories can reference the legacy symptom quarantine.
@@ -110,15 +110,26 @@ export async function assertRetainedRecordsCurrent(
       current!.stale ||
       (current!.superseded === true &&
         !transcriptAncestors(record.id, serialized));
-    // These records can be corrected in place. Keep existence and stale
-    // fences for display, and retain revision checks for evidence consumers.
+    // Appointment metadata edits do not replace a saved visit's body.
+    if (savedReportId && record.kind === 'appointment' && !stale) continue;
+    const correctedDisplay =
+      savedReportId && record.kind === 'health_observation' && !stale;
+    const digest =
+      writeTypedFingerprint(tx, record, serialized) ??
+      (correctedDisplay ? fingerprint(JSON.parse(serialized)) : undefined);
+    // A saved report can accept a revision mismatch only when its exact
+    // dependency survived an observed quantity correction in this database.
     if (
-      savedDisplay &&
-      !stale &&
-      (record.kind === 'health_observation' || record.kind === 'appointment')
+      correctedDisplay &&
+      digest !== record.revision &&
+      (
+        await tx.execute(
+          'SELECT 1 FROM conversation_quantity_corrections WHERE artifact_id = ? AND record_id = ?',
+          [savedReportId, record.id],
+        )
+      ).rows.length > 0
     )
       continue;
-    const digest = writeTypedFingerprint(tx, record, serialized);
     if (digest === undefined)
       assertRetainedRecordRevision(serialized, record.revision, stale, memory);
     else assertRetainedDigest(digest, record.revision, stale);

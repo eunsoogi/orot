@@ -176,7 +176,9 @@ export async function assertConversationArtifactCurrent(
             requireGeneration && ancestry.depth === 1,
             undefined,
             validatePeriod,
-            savedDisplay && !requireGeneration && ancestry.depth === 1,
+            savedDisplay && !requireGeneration && ancestry.depth === 1
+              ? current.id
+              : undefined,
           );
           finishRead?.('completed');
         } catch (error) {

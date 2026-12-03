@@ -19,7 +19,14 @@ import { setup } from '../testSupport/conversationHistoryDisplayFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-test('saved possibility and Visit reports keep their exact bodies while citations open corrected data', async () => {
+test.each(['deletion', 'provenance change'] as const)(
+  'saved possibility and Visit reports allow quantity correction, then reject %s',
+  verifySavedReports,
+);
+
+async function verifySavedReports(
+  invalidation: 'deletion' | 'provenance change',
+) {
   const directory = mkdtempSync(join(tmpdir(), 'saved-report-record-'));
   const path = join(directory, 'reports.sqlite');
   const f = await setup(path);
@@ -202,12 +209,34 @@ test('saved possibility and Visit reports keep their exact bodies while citation
     owner = false;
     expect(await read()).toEqual({ status: 'unavailable' });
     owner = true;
-    await repository.delete('health_observation', corrected.id);
+    if (invalidation === 'deletion') {
+      await repository.delete('health_observation', corrected.id);
+    } else {
+      // The same ID, amount and unit must not preserve a receipt when only
+      // provenance changes, even after a previously accepted correction.
+      await repository.put('health_observation', {
+        ...corrected,
+        provenance: { ...corrected.provenance, origin: 'derived' },
+      });
+    }
     expect(await read()).toEqual({ status: 'unavailable' });
     expect(await storage.readSavedPossibilityDetail(selection)).toBeNull();
+    expect(
+      await archive.read(visitCitation.owner, visitCitation.reference, signal),
+    ).toEqual({ status: 'unavailable' });
+    expect(
+      await storage.readArchivedVisitBookmarkPreview({
+        marker: bindArchivedVisitBookmark(
+          visitRow.archivedVisitBookmark,
+          target.sessionVersion,
+        ),
+        lease: selection.lease,
+        current: () => allowed && owner,
+      }),
+    ).toBeNull();
     expect(reopenData).not.toHaveBeenCalled();
   } finally {
     connection.close();
     rmSync(directory, { recursive: true, force: true });
   }
-});
+}

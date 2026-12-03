@@ -1,27 +1,55 @@
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
 import { jsonValueChangedPredicate } from './memoryContentChange';
 
-/** Preserve committed display receipts on an in-place correction only. */
+/** Attest only observed in-place quantity corrections for committed reports. */
 export async function setupConversationRecordGuards(tx: SqlExecutor) {
+  await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_quantity_corrections (
+    artifact_id TEXT NOT NULL, record_id TEXT NOT NULL,
+    PRIMARY KEY (artifact_id, record_id)) WITHOUT ROWID`);
+  // Receipts cannot follow a replacement source row or a reindexed artifact.
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_quantity_source_inserted
+    AFTER INSERT ON health_observations BEGIN
+      DELETE FROM conversation_quantity_corrections WHERE record_id = NEW.id; END`);
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_quantity_edge_removed
+    AFTER DELETE ON conversation_artifact_sources WHEN OLD.record_kind = 'health_observation' BEGIN
+      DELETE FROM conversation_quantity_corrections WHERE artifact_id = OLD.artifact_id AND record_id = OLD.record_id; END`);
+
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
     await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
       DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`);
     await tx.execute(
       `DROP TRIGGER IF EXISTS conversation_source_changed_${kind}`,
     );
-    // A same-ID correction can leave a committed display receipt in the archive.
-    // Deletion, ID changes and strict evidence consumers keep their existing fences.
-    const preserveDisplay =
-      kind === 'health_observation' || kind === 'appointment'
-        ? `AND (OLD.id IS NOT NEW.id OR NOT EXISTS (
-          SELECT 1 FROM conversation_artifacts a JOIN conversation_completions c
-            ON c.message_id = a.id AND c.request_id = a.id AND c.session_id = a.session_id
-          WHERE a.id = artifact_id AND CASE WHEN json_valid(a.result_json) THEN
-            json_type(a.result_json, '$.possibilityOriginal') = 'object' OR
-            json_type(a.result_json, '$.visitQuestions') = 'object' ELSE 0 END))`
+    const quantity = kind === 'health_observation';
+    const committedDisplay = `SELECT 1 FROM conversation_artifacts a
+      JOIN conversation_completions c
+        ON c.message_id = a.id AND c.request_id = a.id AND c.session_id = a.session_id
+      WHERE a.id = s.artifact_id AND CASE WHEN json_valid(a.result_json) THEN
+        json_type(a.result_json, '$.possibilityOriginal') = 'object' OR
+        json_type(a.result_json, '$.visitQuestions') = 'object' ELSE 0 END`;
+    const recordedCorrection = quantity
+      ? `INSERT OR IGNORE INTO conversation_quantity_corrections
+          SELECT s.artifact_id, s.record_id FROM conversation_artifact_sources s
+          WHERE s.record_kind = 'health_observation' AND s.record_id = OLD.id
+            AND (${healthObservationQuantityCorrection})
+            AND EXISTS (${committedDisplay});`
+      : '';
+    // Appointment edits use their existing same-ID display contract.
+    const preserveDisplay = quantity
+      ? `AND NOT (
+          (${healthObservationQuantityCorrection}) AND EXISTS (
+            SELECT 1 FROM conversation_quantity_corrections q
+            WHERE q.artifact_id = s.artifact_id AND q.record_id = s.record_id))`
+      : kind === 'appointment'
+        ? `AND (OLD.id IS NOT NEW.id OR NOT EXISTS (${committedDisplay}))`
         : '';
+    const timeChanged = quantity
+      ? 'OR OLD.effective_at IS NOT NEW.effective_at'
+      : '';
     await tx.execute(`CREATE TRIGGER conversation_source_changed_${kind} AFTER UPDATE ON ${table}
-      WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id ${preserveDisplay}); END`);
+      WHEN OLD.id IS NOT NEW.id ${timeChanged} OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
+      ${recordedCorrection}
+      DELETE FROM conversation_artifacts WHERE id IN (SELECT s.artifact_id FROM conversation_artifact_sources s WHERE s.record_kind = '${kind}' AND s.record_id = OLD.id ${preserveDisplay}); END`);
   }
 }

@@ -159,7 +159,7 @@ export async function assertRetainedEvidenceCurrent(
   requireGeneration = true,
   ancestry: Ancestry = { path: new Set(), visited: 0 },
   validatePeriod?: ReadOnlyPeriodValidation,
-  savedDisplay = false,
+  savedReportId?: string,
 ) {
   for (const source of sources) {
     if (isPeriodSummarySource(source)) {
@@ -235,7 +235,7 @@ export async function assertRetainedEvidenceCurrent(
       source.records,
       manualHistory,
       source.reference,
-      savedDisplay,
+      savedReportId,
     );
   }
 }
