@@ -1,6 +1,12 @@
 import '../src/agent/polyfills';
-import { useEffect, useState } from 'react';
-import { AppRegistry, NativeModules, Text } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AppRegistry,
+  NativeModules,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import App from '../App';
 import { name as appName } from '../app.json';
 import {
@@ -9,6 +15,11 @@ import {
 } from '../src/storage/secureDatabase';
 import { prepareRoutesGeneratedRecords } from './routesGeneratedRecordsPreparation';
 import { seedRoutesGeneratedRecords } from './routesGeneratedRecordsFixture';
+import { MaterialSwipeInputObservation } from '../src/layout/materialSwipeInputObservation';
+import {
+  observeMaterialSwipeReversal,
+  type MaterialSwipeRelease,
+} from './materialSwipeReversalObservation';
 
 const settings =
   NativeModules.SettingsManager?.settings ??
@@ -50,9 +61,40 @@ export function RoutesGeneratedRecordsApp({
     };
   }, [prepareFixture]);
   return state === 'ready' ? (
-    <App />
+    settings.OROT_TEST_MATERIAL_SWIPE_INPUT === 'YES' ? (
+      <MaterialSwipeProbe />
+    ) : (
+      <App />
+    )
   ) : (
     <Text testID="routes-generated-records-fixture-state">{state}</Text>
   );
 }
+// This marker is present only inside the already admitted synthetic route.
+function MaterialSwipeProbe() {
+  const [release, setRelease] = useState<MaterialSwipeRelease>();
+  const observe = useMemo(() => observeMaterialSwipeReversal(setRelease), []);
+  return (
+    <MaterialSwipeInputObservation.Provider value={observe}>
+      <View style={styles.container}>
+        <App />
+        <Text
+          accessible
+          accessibilityLabel={release ? JSON.stringify(release) : 'waiting'}
+          pointerEvents="none"
+          style={styles.marker}
+          testID="material-swipe-reversal-observation"
+        >
+          {release ? 'Release captured' : 'Waiting for a continuous reversal'}
+        </Text>
+      </View>
+    </MaterialSwipeInputObservation.Provider>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  marker: { position: 'absolute', top: 0, left: 0, opacity: 0.05 },
+});
+
 AppRegistry.registerComponent(appName, () => RoutesGeneratedRecordsApp);

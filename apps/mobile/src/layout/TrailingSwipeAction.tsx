@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Animated,
@@ -8,13 +8,16 @@ import {
   View,
   type PanResponderGestureState,
 } from 'react-native';
+import { MaterialSwipeInputObservation } from './materialSwipeInputObservation';
 
 const defaultRevealWidth = 88;
 const claimDistance = 12;
 const settleDistance = 36;
 const overswipeTravel = 20;
+const horizontalBias = 1.35;
 type ContinuousDrag = {
   dx: number;
+  largestHorizontalOffset: number;
   x: number;
   turn: number;
   open: boolean;
@@ -23,6 +26,10 @@ type ContinuousDrag = {
 function moveContinuousDrag(drag: ContinuousDrag, dx: number, width: number) {
   const delta = dx - drag.dx;
   drag.dx = dx;
+  drag.largestHorizontalOffset = Math.max(
+    drag.largestHorizontalOffset,
+    Math.abs(dx),
+  );
   // Resist further pull past the lane, but never make the finger traverse an
   // invisible dead zone before the card responds to a rightward reversal.
   const laneRemaining = Math.max(0, width + drag.x);
@@ -53,7 +60,7 @@ type Motion = Pick<
 >;
 
 function horizontal({ dx, dy }: Motion) {
-  return Math.abs(dx) > Math.abs(dy) * 1.35;
+  return Math.abs(dx) > Math.abs(dy) * horizontalBias;
 }
 
 /** A physical left swipe only reveals a trailing action; it never invokes that action. */
@@ -78,6 +85,7 @@ export function TrailingSwipeAction({
   /** Paint the uncovered lane during motion; only a released open row enables actions. */
   readonly revealDuringDrag?: boolean;
 }) {
+  const observe = useContext(MaterialSwipeInputObservation);
   const [offset] = useState(() => new Animated.Value(0));
   const uncovered = useMemo(
     () =>
@@ -114,13 +122,25 @@ export function TrailingSwipeAction({
           horizontal(gesture) &&
           (gesture.dx <= -claimDistance ||
             (target.current < 0 && gesture.dx >= claimDistance)),
-        onPanResponderGrant: () => {
+        onPanResponderGrant: (event, gesture) => {
+          observe?.(testID, 'grant', event, gesture, target.current < 0);
           offset.stopAnimation(x => {
-            drag.current = { dx: 0, x, turn: 0, open: target.current < 0 };
+            drag.current = {
+              dx: 0,
+              largestHorizontalOffset: 0,
+              x,
+              turn: 0,
+              open: target.current < 0,
+            };
           });
           setDragging(true);
         },
-        onPanResponderMove: (_event, gesture) => {
+        onPanResponderStart: (event, gesture) => {
+          if (gesture.numberActiveTouches > 1)
+            observe?.(testID, 'terminate', event, gesture, target.current < 0);
+        },
+        onPanResponderMove: (event, gesture) => {
+          observe?.(testID, 'move', event, gesture, target.current < 0);
           if (disabled || gesture.numberActiveTouches !== 1) {
             drag.current = undefined;
             offset.setValue(settled);
@@ -130,11 +150,18 @@ export function TrailingSwipeAction({
           moveContinuousDrag(drag.current, gesture.dx, revealWidth);
           offset.setValue(drag.current.x);
         },
-        onPanResponderRelease: (_event, gesture) => {
+        onPanResponderRelease: (event, gesture) => {
+          observe?.(testID, 'release', event, gesture, target.current < 0);
           const previouslyOpen = target.current < 0;
+          const completed = drag.current;
+          // A reversal can end at its starting x. Judge the horizontal drag
+          // by the farthest excursion while still rejecting vertical drift.
           const next =
-            !disabled && horizontal(gesture) && drag.current
-              ? drag.current.open
+            !disabled &&
+            completed &&
+            completed.largestHorizontalOffset >
+              Math.abs(gesture.dy) * horizontalBias
+              ? completed.open
               : previouslyOpen;
           drag.current = undefined;
           target.current = next ? -revealWidth : 0;
@@ -146,7 +173,8 @@ export function TrailingSwipeAction({
           if (next !== previouslyOpen) onRevealedChange(next);
           setDragging(false);
         },
-        onPanResponderTerminate: () => {
+        onPanResponderTerminate: (event, gesture) => {
+          observe?.(testID, 'terminate', event, gesture, target.current < 0);
           drag.current = undefined;
           offset.setValue(target.current);
           setDragging(false);
@@ -154,7 +182,7 @@ export function TrailingSwipeAction({
         // The route must remain able to take over a vertical scroll.
         onPanResponderTerminationRequest: () => true,
       }),
-    [disabled, offset, onRevealedChange, revealWidth, settled],
+    [disabled, observe, offset, onRevealedChange, revealWidth, settled, testID],
   );
   const right = I18nManager.isRTL ? styles.rightInRtl : styles.rightInLtr;
   const interaction = {
