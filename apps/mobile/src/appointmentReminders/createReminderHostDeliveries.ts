@@ -37,6 +37,7 @@ export function createReminderHostDeliveries(input: {
   capturePromptRoot: (() => () => boolean) | undefined;
   onExplicitReminderOpened: (() => void) | undefined;
   retryNavigation: () => void;
+  retryDailyNavigation: () => void;
   drainConversation: () => void;
 }) {
   const {
@@ -53,6 +54,7 @@ export function createReminderHostDeliveries(input: {
     capturePromptRoot,
     onExplicitReminderOpened,
     retryNavigation,
+    retryDailyNavigation,
     drainConversation,
   } = input;
   const destination = createDailyReminderDestination({
@@ -77,7 +79,7 @@ export function createReminderHostDeliveries(input: {
     consume: consumeDailyReminderTarget,
     acknowledge: acknowledgeDailyReminderTarget,
     alreadyHandled: destination.alreadyHandled,
-    onBusy: retryNavigation,
+    onBusy: retryDailyNavigation,
     // The destination confirms after durable storage, immediately before pushing the route.
     confirm: async () => 'approved',
     unavailable: showDailyReminderUnavailable,

@@ -153,27 +153,28 @@ export async function openFixture(f: Fixture) {
   });
   const storage = await initializePossibilityBookmarkStorage(database);
   let nextId = 0;
+  const sessionOptions = (useProtectedPromptHistory = false) => ({
+    useProtectedPromptHistory,
+    continuousSession: async () => ({
+      id: 'selected',
+      version: 0,
+      updatedAt: now,
+      model: { providerId: 'sample', modelId: 'sample' },
+    }),
+    retention: createConversationSessionRetention({
+      openStorage: async () => storage,
+      createId: () => `synthetic-overview-${++nextId}`,
+      now: () => now,
+    }),
+    restoreSession: async () => [],
+    restoreSessionPage: async () => ({
+      turns: [],
+      taskCards: [],
+      nextCursor: null,
+    }),
+  });
   const newStore = (useProtectedPromptHistory = false) =>
-    createConversationSessions({
-      useProtectedPromptHistory,
-      continuousSession: async () => ({
-        id: 'selected',
-        version: 0,
-        updatedAt: now,
-        model: { providerId: 'sample', modelId: 'sample' },
-      }),
-      retention: createConversationSessionRetention({
-        openStorage: async () => storage,
-        createId: () => `synthetic-overview-${++nextId}`,
-        now: () => now,
-      }),
-      restoreSession: async () => [],
-      restoreSessionPage: async () => ({
-        turns: [],
-        taskCards: [],
-        nextCursor: null,
-      }),
-    });
+    createConversationSessions(sessionOptions(useProtectedPromptHistory));
   const props = {
     active: true,
     isCurrent: () => true,
@@ -197,6 +198,7 @@ export async function openFixture(f: Fixture) {
   }
   return {
     newStore,
+    sessionOptions,
     Screen,
     onOpenCitation,
     storage,

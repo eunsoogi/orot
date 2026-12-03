@@ -120,6 +120,53 @@ export function createArchivedCitationService(
                 },
               };
         }
+        // A selected direct record may be corrected in place. Resolve its
+        // current payload without registering it as evidence for another turn.
+        const source = entry.source;
+        if (
+          'savedReportDisplay' in source &&
+          source.savedReportDisplay === true &&
+          source.reference.sourceKind === 'personal_record' &&
+          'records' in source &&
+          source.records.length === 1
+        ) {
+          const record = source.records[0];
+          if (
+            record?.kind === 'health_observation' ||
+            record?.kind === 'appointment'
+          ) {
+            protection = watchSavedReportNativeProtection(signal, () => {});
+            if (!(await protection?.confirm()) || signal.aborted)
+              return unavailable;
+            const latest = await entry.data.repository.readRecord(
+              record.kind,
+              record.id,
+              signal,
+            );
+            if (!latest) return { status: 'missing' };
+            if (
+              (
+                await entry.data.loadStaleArtifacts(
+                  [{ kind: record.kind, id: record.id }],
+                  signal,
+                )
+              ).length
+            )
+              return unavailable;
+            return {
+              status: 'available',
+              document: {
+                sourceKind: 'personal_record',
+                records: [
+                  {
+                    kind: record.kind,
+                    record: latest,
+                  } as import('../../healthEvidence/localEvidenceRepository').LocalHealthEvidenceRecord,
+                ],
+              },
+            };
+          }
+        }
         const registry = new LocalEvidenceReferenceRegistry();
         const result = await restoreRetainedSources(
           [entry.source],

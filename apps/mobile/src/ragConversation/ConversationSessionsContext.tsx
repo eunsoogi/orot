@@ -41,7 +41,10 @@ export function ConversationSessionsProvider({
   subscribeRootConversationVisibility?: SubscribeRootConversationVisibility;
 }) {
   // Standalone callers retain memory-only behavior; the app owner supplies durable options.
-  const [store] = useState(() => createConversationSessions(options));
+  const [{ store, retryConfirmedPhotoCleanup }] = useState(() => ({
+    store: createConversationSessions(options),
+    retryConfirmedPhotoCleanup: options?.retryConfirmedPhotoCleanup,
+  }));
   useLayoutEffect(
     () =>
       subscribeRootConversationVisibility?.(store.setRootConversationVisible),
@@ -67,16 +70,24 @@ export function ConversationSessionsProvider({
         recordResult(false),
       );
     };
-    reconcile();
+    const reconcileAfterStorageChange = () => {
+      reconcile();
+      retryConfirmedPhotoCleanup?.().catch(() => {});
+    };
+    reconcileAfterStorageChange();
     const clear = subscribeLocalDataClear(() => {
       store.invalidateAll();
-      reconcile();
+      reconcileAfterStorageChange();
     });
-    const visibility = subscribeConversationVisibility(reconcile);
+    const visibility = subscribeConversationVisibility(
+      reconcileAfterStorageChange,
+    );
     const foreground = AppState.addEventListener('change', phase => {
       // A successful inventory is invalidated by a storage change, not by
       // showing the app again. Retry work that native protection interrupted.
       if (phase !== 'active') return;
+      // Resume finalized deletion work independently of the presentation inventory.
+      retryConfirmedPhotoCleanup?.().catch(() => {});
       if (needsRetry) reconcile();
       else if (pending) resumedWhilePending = true;
     });
@@ -86,7 +97,7 @@ export function ConversationSessionsProvider({
       visibility();
       foreground.remove();
     };
-  }, [store]);
+  }, [store, retryConfirmedPhotoCleanup]);
   useEffect(
     () => subscribeLocalSourceDeletion(store.refreshAfterSourceDeletion),
     [store],

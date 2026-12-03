@@ -49,11 +49,30 @@ export function useRetainedRecentReadmission<T>({
   tab?: RecordsTabAuthority;
   visible: boolean;
   wake: number;
-  setWarm: (value: WarmRecentPaint<T>) => void;
+  setWarm: (value: WarmRecentPaint<T> | undefined) => void;
   setBlocked: (value: boolean) => void;
 }) {
   const live = useRef({ visible, freshLease });
   live.current = { visible, freshLease };
+  const previousLease = useRef(freshLease);
+  useLayoutEffect(() => {
+    const previous = previousLease.current;
+    previousLease.current = freshLease;
+    // Readiness can rotate without an AppState change. Retire the old cursor
+    // but reprove the settled pair instead of starting another payload read.
+    if (
+      previous &&
+      previous !== freshLease &&
+      painted.current &&
+      paintOwner?.isCurrent() &&
+      paintOwner.database === previous.database &&
+      (!freshLease || freshLease.database === paintOwner.database)
+    ) {
+      admission.cover();
+      setWarm(undefined);
+      setBlocked(true);
+    }
+  }, [admission, freshLease, painted, paintOwner, setBlocked, setWarm]);
   useLayoutEffect(() => {
     if (!paintOwner || !eligible || !visible || !freshLease) return;
     const exact = painted.current;

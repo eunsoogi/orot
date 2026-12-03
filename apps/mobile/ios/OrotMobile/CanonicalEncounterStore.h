@@ -18,6 +18,10 @@ NS_ASSUME_NONNULL_BEGIN
                      version:(NSInteger)version
                      publish:(BOOL(NS_NOESCAPE ^)(void))publish
     NS_SWIFT_NAME(withStoredPhotoReply(reply:session:version:publish:));
+// Hold competing database writers out while the exact cleanup claim is used.
+- (BOOL)withPendingConversationPhotoCleanup:(NSString *)source
+                                    discard:(BOOL(NS_NOESCAPE ^)(void))discard
+    NS_SWIFT_NAME(withPendingConversationPhotoCleanup(source:discard:));
 @end
 
 NS_ASSUME_NONNULL_END

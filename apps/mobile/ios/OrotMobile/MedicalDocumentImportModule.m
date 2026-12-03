@@ -34,4 +34,6 @@ RCT_EXTERN_METHOD(read : (NSString *)reply session : (NSString *)session resolve
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(reconcile : (NSArray *)replies resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(discardConfirmedSource : (NSString *)source resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 @end

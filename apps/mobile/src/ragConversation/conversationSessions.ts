@@ -189,6 +189,7 @@ export function createConversationSessions(
       return removal.remove(id);
     },
     undoRemove: removal.undo,
+    confirmRemove: removal.confirm,
     cancel: (id: number) => {
       dispatch.cancelBeforeSend(id);
       if (!disposed) requests.cancel(id);
@@ -226,8 +227,6 @@ export function createConversationSessions(
       listeners.dispose();
       disposeRequestOwnership();
       removal.invalidate();
-      if (snapshot.deleted?.handle !== undefined)
-        options.retention?.finalize(snapshot.deleted.handle).catch(() => {});
     },
     ...dispatch,
     treatment: conversationTreatmentOwnership(options, () =>

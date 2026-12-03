@@ -83,10 +83,11 @@ test('committed source removal clears visible conversation content through the a
 test('foreground preserves the settled conversation and retries only unconfirmed photo reconciliation', async () => {
   const reconcile = jest.mocked(reconcileStoredConversationPhotos);
   reconcile.mockClear();
+  const retryConfirmedPhotoCleanup = jest.fn().mockResolvedValue(undefined);
   const appState = jest.spyOn(AppState, 'addEventListener');
   try {
     await render(
-      <ConversationSessionsProvider>
+      <ConversationSessionsProvider options={{ retryConfirmedPhotoCleanup }}>
         <SessionView />
       </ConversationSessionsProvider>,
     );
@@ -104,17 +105,21 @@ test('foreground preserves the settled conversation and retries only unconfirmed
           for (const listener of listeners) listener(phase);
       });
 
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(1);
     await foreground();
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(2);
     expect(screen.getByText('private draft')).toBe(draft);
     expect(reconcile).toHaveBeenCalledTimes(1);
 
     reconcile.mockResolvedValueOnce(false);
     await act(async () => notifyConversationVisibilityChanged());
     expect(reconcile).toHaveBeenCalledTimes(2);
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(3);
     await foreground();
     expect(reconcile).toHaveBeenCalledTimes(3);
     await foreground();
     expect(reconcile).toHaveBeenCalledTimes(3);
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(5);
   } finally {
     appState.mockRestore();
   }

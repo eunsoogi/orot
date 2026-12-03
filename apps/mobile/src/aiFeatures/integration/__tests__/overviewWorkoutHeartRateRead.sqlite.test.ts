@@ -24,7 +24,11 @@ test.each([
   'exact',
   'display-only',
   'denied',
-  'partial-period',
+  'requested-period',
+  'earlier-period',
+  'no-coverage',
+  'mismatched-native-window',
+  'submillisecond-period',
   'revoked',
 ] as const)(
   'only the approved and source-verified Overview workout value can be read (%s)',
@@ -35,11 +39,44 @@ test.each([
     const signal = new AbortController().signal;
     let protectedData = mode !== 'denied';
     const confirm = async () => protectedData;
+    const requested = {
+      fromInclusive: new Date(now.getTime() - 90 * 60_000).toISOString(),
+      toExclusive: period.toExclusive,
+    };
+    const earlier = {
+      fromInclusive: new Date(now.getTime() - 150 * 60_000).toISOString(),
+      toExclusive: requested.fromInclusive,
+    };
+    const empty = {
+      fromInclusive: new Date(now.getTime() - 5 * 60_000).toISOString(),
+      toExclusive: period.toExclusive,
+    };
+    const approved =
+      mode === 'requested-period'
+        ? requested
+        : mode === 'earlier-period'
+          ? earlier
+          : mode === 'no-coverage'
+            ? empty
+            : mode === 'submillisecond-period'
+              ? {
+                  ...period,
+                  fromInclusive: period.fromInclusive.replace(/Z$/, '1Z'),
+                }
+              : period;
     lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
       if (mode === 'revoked') protectedData = false;
+      if (mode === 'no-coverage')
+        return {
+          status: 'emptyVisible',
+          workoutCohortPolicy: 'exact-visible-native-cohort',
+        } as unknown as ReturnType<typeof resultFor>;
       return {
         ...resultFor({
-          fromInclusive: request.fromInclusive,
+          fromInclusive:
+            mode === 'mismatched-native-window'
+              ? requested.fromInclusive
+              : request.fromInclusive,
           toExclusive: request.toExclusive,
         }),
         ...(mode === 'display-only'
@@ -49,14 +86,7 @@ test.each([
     });
     try {
       const result = await readApprovedOverviewWorkoutHeartRate(
-        mode === 'partial-period'
-          ? {
-              ...period,
-              fromInclusive: new Date(
-                Date.parse(period.fromInclusive) + 1,
-              ).toISOString(),
-            }
-          : period,
+        approved,
         {
           database: await openLocalAgentMemoryDatabase(),
           repository: lane.repository,
@@ -66,24 +96,41 @@ test.each([
         },
         now,
       );
-      if (mode === 'exact') {
+      if (
+        mode === 'exact' ||
+        mode === 'requested-period' ||
+        mode === 'earlier-period'
+      ) {
         expect(result?.fact).toEqual({
           category: 'workout_heart_rate',
-          ...period,
+          ...approved,
           meanBpm: 120,
         });
       } else {
         expect(result).toBeUndefined();
       }
-      if (mode === 'denied' || mode === 'partial-period') {
+      if (mode === 'denied' || mode === 'submillisecond-period') {
         expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
       } else {
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledWith(
           expect.objectContaining({
-            ...period,
+            ...approved,
             workoutCohortPolicy: 'exact-visible-native-cohort',
           }),
         );
+      }
+      if (mode === 'requested-period' || mode === 'earlier-period') {
+        expect(
+          lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts,
+        ).toHaveLength(1);
+        expect(result?.dependencies.map(item => item.record.id)).toEqual([
+          mode === 'requested-period' ? lane.first.id : lane.second.id,
+        ]);
+      }
+      if (mode === 'no-coverage') {
+        expect(
+          lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts,
+        ).toEqual([]);
       }
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     } finally {
