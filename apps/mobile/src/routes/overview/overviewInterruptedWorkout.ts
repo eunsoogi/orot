@@ -17,13 +17,19 @@ export function createOverviewInterruptedWorkout(input: {
   decline: () => void;
   signal: AbortSignal;
   now?: Date | undefined;
+  compatibilityReady?: Promise<boolean>;
   current: () => boolean;
   publish: (receipt: OverviewHeartWorkoutSnapshot) => void;
   invalidate: () => void;
   coverChart?: (covered: boolean) => void;
 }) {
   const { signal, current, selectionCurrent, publish, invalidate } = input;
-  const initial = createOverviewHeartGeneration(signal, current, input.now);
+  const initial = createOverviewHeartGeneration(
+    signal,
+    current,
+    input.now,
+    input.compatibilityReady,
+  );
   const calendar = overviewMetricWindow(initial.now);
   let continuity: OverviewReadContinuity | undefined;
   let interrupted = false;

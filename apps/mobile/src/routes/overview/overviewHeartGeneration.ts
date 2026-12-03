@@ -22,6 +22,7 @@ export function createOverviewHeartGeneration(
   signal: AbortSignal,
   current: () => boolean,
   now = new Date(),
+  compatibilityReady?: Promise<boolean>,
 ) {
   const workoutOwner = new AbortController();
   const retire = () => workoutOwner.abort();
@@ -33,7 +34,13 @@ export function createOverviewHeartGeneration(
     if (signal.aborted) cancel();
     else signal.addEventListener('abort', cancel, { once: true });
   });
-  const workout = readOverviewHeartWorkout(workoutOwner, current, now);
+  const workout = readOverviewHeartWorkout(
+    workoutOwner,
+    current,
+    now,
+    undefined,
+    compatibilityReady,
+  );
   const snapshotOf = (
     result: Awaited<typeof workout>,
   ): OverviewHeartWorkoutSnapshot => ({

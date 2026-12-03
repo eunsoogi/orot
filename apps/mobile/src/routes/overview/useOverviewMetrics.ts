@@ -112,10 +112,21 @@ export function useOverviewMetrics() {
       },
       invalidateSnapshot,
     );
+    const storage: SecureDatabase = require('../../storage/secureDatabase');
+    let acceptCompatibility: ((selected: boolean) => void) | undefined;
+    const compatibilityReady = storage.readIsolatedOverview
+      ? undefined
+      : new Promise<boolean>(resolve => {
+          acceptCompatibility = resolve;
+          controller.signal.addEventListener('abort', () => resolve(false), {
+            once: true,
+          });
+        });
     const { interruption, heartRead, workoutChart, finish } =
       createOverviewInterruptedWorkout({
         signal: controller.signal,
         now,
+        ...(compatibilityReady && { compatibilityReady }),
         current,
         publish: snapshot => {
           if (mayPublish()) publishWorkout(snapshot);
@@ -131,6 +142,7 @@ export function useOverviewMetrics() {
       continuity?: OverviewReadContinuity,
     ) => {
       if (!mayPublish()) {
+        acceptCompatibility?.(false);
         return;
       }
       startupProtection.current.clear();
@@ -138,6 +150,7 @@ export function useOverviewMetrics() {
       publishChart(snapshot, selectionStart, continuity);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
+      acceptCompatibility?.(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) setHeart(undefined);
     };
@@ -146,7 +159,6 @@ export function useOverviewMetrics() {
       if (!visible.current) return retry();
       reads.current++;
       try {
-        const storage: SecureDatabase = require('../../storage/secureDatabase');
         const result = await readStartupOrCanonicalOverview(
           warm,
           storage.readIsolatedOverview,

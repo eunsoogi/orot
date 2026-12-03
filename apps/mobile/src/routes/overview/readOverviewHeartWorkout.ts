@@ -54,6 +54,7 @@ export async function readOverviewHeartWorkout(
   parentCurrent: () => boolean,
   now: Date,
   previous?: PreviousWorkoutOwner,
+  compatibilityReady?: Promise<boolean>,
 ): Promise<Read> {
   const { signal } = abort;
   const native = conversationExecutionNative();
@@ -175,8 +176,10 @@ export async function readOverviewHeartWorkout(
           // An epoch lost before native dispatch cannot spend that recovery.
           preparedForRecovery = recoveredNative;
           // The replacement reads its own durable selection and cohort.
-          // An unrelated chart may still be blocked on its own reader.
-          continue;
+          // Only the compatibility projection shares this connection and
+          // may still be configuring its TEMP storage.
+          if (priorCohort || !compatibilityReady || (await compatibilityReady))
+            continue;
         }
         if (!validated || !result) return unavailable;
         if (result.status === 'unavailable') {
