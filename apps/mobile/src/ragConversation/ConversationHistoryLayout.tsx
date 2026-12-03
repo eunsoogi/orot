@@ -20,11 +20,14 @@ import {
 import { ConversationHistoryListPane } from './ConversationHistoryListPane';
 import { ConversationHistoryPreview } from './ConversationHistoryPreview';
 import type { ConversationSession } from './conversationSessions';
-import type { ConversationHistoryRow } from './ConversationHistoryScreen';
+import type {
+  ConversationHistoryRow,
+  HistoryDeletionActions,
+} from './ConversationHistoryScreen';
 import { useHistoryPageEdgeScroll } from './useConversationOwnedEdgeScroll';
 /** Measures this screen's usable parent so Duo panels honor the actual native regions. */
 export function ConversationHistoryLayout({
-  deleted,
+  deletion,
   feedback,
   onBack,
   onOpenSelectedSession,
@@ -33,12 +36,11 @@ export function ConversationHistoryLayout({
   onOpenSavedAnalysis,
   onOpenSavedVisitQuestions,
   onSelectSession,
-  onUndoRemove,
   rows,
   returnOnCreate = false,
   selectedSession,
 }: {
-  readonly deleted: boolean;
+  readonly deletion: HistoryDeletionActions | null;
   readonly feedback?: ReactNode;
   readonly onBack: () => void;
   readonly onOpenSelectedSession?: () => void;
@@ -47,7 +49,6 @@ export function ConversationHistoryLayout({
   readonly onOpenSavedAnalysis?: () => void;
   readonly onOpenSavedVisitQuestions?: () => void;
   readonly onSelectSession: (id: number) => false | void;
-  readonly onUndoRemove: () => void;
   readonly rows: readonly ConversationHistoryRow[];
   readonly returnOnCreate?: boolean;
   readonly selectedSession: ConversationSession | null;
@@ -223,14 +224,13 @@ export function ConversationHistoryLayout({
               testID="conversation-history-layout-primary"
             >
               <ConversationHistoryListPane
-                deleted={deleted}
+                deletion={deletion}
                 feedback={feedback}
                 onCreateSession={create}
                 onDeleteSession={onDeleteSession}
                 onOpenSavedAnalysis={onOpenSavedAnalysis}
                 onOpenSavedVisitQuestions={onOpenSavedVisitQuestions}
                 onSelectSession={select}
-                onUndoRemove={onUndoRemove}
                 rows={rows}
               />
             </View>

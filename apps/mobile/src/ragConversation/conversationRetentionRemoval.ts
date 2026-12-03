@@ -83,16 +83,18 @@ export function createConversationRetentionRemoval(
       const receipt = protection?.finalization;
       if (!receipt || receipt.handle !== handle) return;
       const current = () => protections.get(handle.id) === protection;
+      // Keep the Undo capability if SQLite has not committed finalization.
+      // A replacement archive never inherits the old storage owner's receipt.
+      if ((await input.openStorage()) !== receipt.storage || !current()) {
+        release(handle.id, protection);
+        return;
+      }
+      const sources = await receipt.storage.finalizeHiddenSession(
+        handle.id,
+        handle.version,
+        receipt.generation,
+      );
       try {
-        // A restored archive can reuse visible IDs and revision numbers. A live
-        // finalization capability belongs to the storage object that hid it.
-        if ((await input.openStorage()) !== receipt.storage || !current())
-          return;
-        const sources = await receipt.storage.finalizeHiddenSession(
-          handle.id,
-          handle.version,
-          receipt.generation,
-        );
         if (!current()) return;
         if (
           (await input.openStorage()) !== receipt.storage ||
@@ -104,6 +106,8 @@ export function createConversationRetentionRemoval(
           sources.length ? input.retryConfirmedPhotoCleanup?.() : undefined,
           input.reconcileStoredPhotos?.(),
         ]);
+      } catch {
+        // The durable claim can be retried when the current archive reopens.
       } finally {
         release(handle.id, protection);
       }

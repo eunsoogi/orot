@@ -12,7 +12,10 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { ConversationHistoryHeader } from './ConversationHistoryHeader';
-import type { ConversationHistoryRow } from './ConversationHistoryScreen';
+import type {
+  ConversationHistoryRow,
+  HistoryDeletionActions,
+} from './ConversationHistoryScreen';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { t } from '../i18n';
 
@@ -36,24 +39,22 @@ const NativeHistory =
 
 /** Keeps UIKit row gestures beside the React-owned header and reversible session actions. */
 export function ConversationHistoryListPane({
-  deleted,
+  deletion,
   feedback,
   onCreateSession,
   onDeleteSession,
   onOpenSavedAnalysis,
   onOpenSavedVisitQuestions,
   onSelectSession,
-  onUndoRemove,
   rows,
 }: {
-  readonly deleted: boolean;
+  readonly deletion: HistoryDeletionActions | null;
   readonly feedback?: ReactNode;
   readonly onCreateSession: () => void;
   readonly onDeleteSession: (id: number) => void;
   readonly onOpenSavedAnalysis?: () => void;
   readonly onOpenSavedVisitQuestions?: () => void;
   readonly onSelectSession: (id: number) => void;
-  readonly onUndoRemove: () => void;
   readonly rows: readonly ConversationHistoryRow[];
 }) {
   const [nativeHeight, setNativeHeight] = useState(1);
@@ -116,16 +117,24 @@ export function ConversationHistoryListPane({
           ))}
         </View>
       )}
-      {deleted ? (
+      {deletion ? (
         <View style={styles.undo} accessibilityLiveRegion="polite">
           <Text style={styles.undoMessage}>
-            {t('ragConversation.history.deleted')}
+            {deletion.title ?? t('ragConversation.history.deleted')}
           </Text>
+          {deletion.confirm ? (
+            <AppButton
+              title={t('ragConversation.history.confirmDelete')}
+              variant="secondary"
+              onPress={deletion.confirm}
+              testID="conversation-history-confirm-delete"
+            />
+          ) : null}
           <View style={styles.undoAction}>
             <AppButton
               title={t('ragConversation.history.undoDelete')}
               variant="secondary"
-              onPress={onUndoRemove}
+              onPress={deletion.undo}
               testID="conversation-history-undo"
             />
           </View>

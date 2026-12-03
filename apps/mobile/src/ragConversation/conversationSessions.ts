@@ -189,6 +189,7 @@ export function createConversationSessions(
       return removal.remove(id);
     },
     undoRemove: removal.undo,
+    confirmRemove: removal.confirm,
     cancel: (id: number) => {
       dispatch.cancelBeforeSend(id);
       if (!disposed) requests.cancel(id);

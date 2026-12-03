@@ -149,6 +149,7 @@ export interface ConversationSessionOptions {
 export type DeletedConversation = {
   session: ConversationSession;
   index: number;
+  previous?: DeletedConversation | null;
   handle?: { id: string; version: number | null } | null;
 };
 

@@ -3,7 +3,9 @@ import { useConversationSessions } from './ConversationSessionsContext';
 import type { ConversationSessions } from './conversationSessions';
 import { ConversationHistoryLayout } from './ConversationHistoryLayout';
 import { ConversationHistoryRecovery } from './ConversationHistoryRecovery';
+import { Alert } from 'react-native';
 import { t } from '../i18n';
+import { navigationText } from '../i18n/navigation';
 
 export interface ConversationHistoryRow {
   readonly id: number;
@@ -11,6 +13,12 @@ export interface ConversationHistoryRow {
   readonly time: string;
   readonly section: string;
   readonly selected: boolean;
+}
+
+export interface HistoryDeletionActions {
+  readonly title?: string;
+  readonly undo: () => void;
+  readonly confirm?: () => void;
 }
 
 function dayLabel(value: string) {
@@ -81,6 +89,7 @@ export function ConversationHistoryContent({
   const selectedSession = state.sessions.find(
     session => session.id === state.activeId,
   );
+  const deleted = state.deleted;
   const error = state.sessions.find(
     session => session.deletionError,
   )?.deletionError;
@@ -96,7 +105,30 @@ export function ConversationHistoryContent({
           }}
         />
       }
-      deleted={state.deleted !== null}
+      deletion={
+        deleted && {
+          undo: () => {
+            if (canAct?.() !== false) store.undoRemove();
+          },
+          ...(deleted.handle !== undefined && {
+            title: deleted.session.title,
+            confirm: () => {
+              if (canAct?.() === false) return;
+              const label = t('ragConversation.history.confirmDelete');
+              Alert.alert(label, deleted.session.title, [
+                { text: navigationText.cancel.label, style: 'cancel' },
+                {
+                  text: label,
+                  style: 'destructive',
+                  onPress: () => {
+                    if (canAct?.() !== false) void store.confirmRemove(deleted);
+                  },
+                },
+              ]);
+            },
+          }),
+        }
+      }
       onBack={onBack}
       onOpenSelectedSession={onOpenSelectedSession}
       returnOnCreate={Boolean(canAct)}
@@ -127,9 +159,6 @@ export function ConversationHistoryContent({
         )
           return false;
         store.select(id);
-      }}
-      onUndoRemove={() => {
-        if (canAct?.() !== false) store.undoRemove();
       }}
       rows={rows}
       selectedSession={selectedSession ?? null}

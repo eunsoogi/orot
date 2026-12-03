@@ -9,6 +9,7 @@ import type {
   ConversationSession,
   ConversationSessionOptions,
   ConversationSnapshot,
+  DeletedConversation,
 } from './conversationSessionTypes';
 import type { createConversationSessionRequests } from './conversationSessionRequests';
 import type { createConversationSessionRestoreState } from './conversationSessionRestoreState';
@@ -76,13 +77,6 @@ export function createConversationSessionRemoval(input: {
     input.update(id, quarantineConversation());
     const reloadArchivedViews = suspendArchivedViews(id);
     try {
-      const prior = input.snapshot().deleted;
-      if (prior?.handle !== undefined) {
-        await options.retention!.finalize(prior.handle);
-        if (input.lifecycle() !== started) return;
-        input.finalizeDraft(prior.session.id);
-        input.apply({ ...input.snapshot(), deleted: null });
-      }
       const handle = await options.retention!.hide(id);
       // Losing the live caller cannot authorize permanent deletion of an
       // already-hidden entry whose Undo was never presented.
@@ -172,6 +166,37 @@ export function createConversationSessionRemoval(input: {
       input.requests.cancel(id);
       input.requests.forgetSaves(id);
       input.apply(removeConversation(input.snapshot(), id, input.empty));
+    },
+    async confirm(expected: DeletedConversation) {
+      const { retention } = input.options;
+      const snapshot = input.snapshot();
+      // An alert opened for an earlier Undo entry cannot authorize the latest one.
+      if (
+        !retention ||
+        input.disposed() ||
+        deleting ||
+        snapshot.deleted !== expected ||
+        expected.handle === undefined
+      )
+        return;
+      const started = input.lifecycle();
+      deleting = true;
+      try {
+        await retention.finalize(expected.handle);
+        if (input.disposed() || input.lifecycle() !== started) return;
+        input.finalizeDraft(expected.session.id);
+        input.apply({
+          ...input.snapshot(),
+          deleted: expected.previous ?? null,
+        });
+      } catch {
+        if (input.disposed() || input.lifecycle() !== started) return;
+        input.update(input.snapshot().activeId, {
+          deletionError: t('ragConversation.conversation.deleteFailed'),
+        });
+      } finally {
+        if (input.lifecycle() === started) deleting = false;
+      }
     },
     undo() {
       if (input.disposed()) return;
