@@ -1,6 +1,7 @@
 import { AppState, NativeModules } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { t } from '../../i18n';
 import type { Appointment } from '@orot/storage';
 import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
 import { AppointmentReminderProvider } from '../../appointmentReminders/AppointmentReminderContext';
@@ -42,6 +43,7 @@ function fixture(
   load = jest.fn(async () =>
     savedOverviewQuestions('visit', ['Synthetic question']),
   ),
+  onOpenPreparation?: () => void,
 ) {
   const runtime = {
     list: jest.fn(async () => [appointment]),
@@ -49,7 +51,11 @@ function fixture(
   };
   const view = () => (
     <AppointmentReminderProvider runtime={runtime as never}>
-      <VisitDayQuestionsRoute routeKey="route" loadSavedQuestions={load} />
+      <VisitDayQuestionsRoute
+        routeKey="route"
+        loadSavedQuestions={load}
+        onOpenPreparation={onOpenPreparation}
+      />
     </AppointmentReminderProvider>
   );
   return { runtime, load, view };
@@ -167,7 +173,12 @@ test('keeps a settled visit through unchanged child and app returns and reloads 
       return () => {};
     },
   });
-  const f = fixture();
+  const onOpen = jest.fn();
+  const f = fixture(undefined, onOpen);
+  const preparation = () =>
+    screen.getByRole('button', {
+      name: t('appointments.preparation.preparationTitle'),
+    });
   const view = await render(f.view());
   try {
     expect(await screen.findByText('Synthetic question')).toBeVisible();
@@ -193,7 +204,11 @@ test('keeps a settled visit through unchanged child and app returns and reloads 
     expect(screen.getByText('Synthetic question')).toBe(settledNode);
     expect(settledNode).toBeVisible();
     expect(f.load).toHaveBeenCalledTimes(1);
+    expect(preparation()).toBeDisabled();
+    await fireEvent.press(preparation());
+    expect(onOpen).not.toHaveBeenCalled();
     await act(() => completeProof(generation));
+    expect(preparation()).toBeEnabled();
     expect(settledNode).toBeVisible();
     expect(stamp).toHaveBeenCalledTimes(settledNative + 1);
     expect(protectedDataAvailable).toHaveBeenCalledTimes(1);
