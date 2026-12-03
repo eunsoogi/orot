@@ -28,7 +28,6 @@ import type {
   GeneratedReportDetail,
 } from './types';
 import { generatedReportCopy as copy } from './text';
-/** Each selection gets fresh source restoration. No model is selected, called, or given history. */
 export function createGeneratedReportReader(
   database: SqlDatabase,
   dependencies = { data: openAiFeatureLocalData, records: openLocalStorage },
@@ -80,6 +79,7 @@ export function createGeneratedReportReader(
         : null;
     },
     ...(owns && {
+      catalogOwnerCurrent: () => owns(database),
       prepareCatalogRemoval: protectedConversationCatalogRemoval(
         database,
         owns,

@@ -8,6 +8,7 @@ import { canRemoveCatalogRow } from './otherCatalogExclusions';
 /** These tiles only remove the catalog projection, never the shared answer. */
 export function GeneratedReportCatalogRemoval({
   row,
+  disabled = false,
   remove,
   revealed,
   onReveal,
@@ -23,15 +24,16 @@ export function GeneratedReportCatalogRemoval({
     closedRowRemove?: () => void,
   ) => ReactNode;
   readonly divider: boolean;
+  readonly disabled?: boolean;
 }) {
   if (!remove || !canRemoveCatalogRow(row)) return children(false);
   const requestRemove = () => {
     onReveal(false);
-    remove(row);
+    if (!disabled) remove(row);
   };
   return (
     <MaterialLibrarySwipeRow
-      disabled={false}
+      disabled={disabled}
       nativeDeleteAppearance="full-size-delete"
       divider={divider}
       revealed={revealed}
@@ -48,7 +50,7 @@ export function GeneratedReportCatalogRemoval({
         },
       ]}
     >
-      {children(true, revealed ? undefined : requestRemove)}
+      {children(true, revealed || disabled ? undefined : requestRemove)}
     </MaterialLibrarySwipeRow>
   );
 }

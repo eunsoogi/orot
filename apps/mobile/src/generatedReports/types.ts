@@ -56,6 +56,7 @@ export interface GeneratedReportCitationSelection {
   readonly ordinal: number;
 }
 export interface GeneratedReportReader {
+  readonly catalogOwnerCurrent?: () => boolean;
   /** Optional for reader-only previews, which must never mint source actions. */
   readonly archivedSources?: ReturnType<
     typeof import('../aiFeatures/integration/archivedCitationService').createArchivedCitationService
