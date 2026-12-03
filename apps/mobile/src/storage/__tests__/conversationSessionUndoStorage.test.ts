@@ -168,7 +168,7 @@ test('cold History preserves valid access, exact Undo and shared copies without 
     expect(await reopened.undoHiddenSession('crash-hidden', 1)).toBe(2);
     expect(await reopened.undoHiddenSession('still-reversible', 1)).toBe(2);
     const final = await reopened.hideSession('crash-hidden', 2);
-    expect(await reopened.finalizeHiddenSession('crash-hidden', 1)).toEqual([]);
+    expect(await reopened.finalizeHiddenSession('crash-hidden', 1)).toBeNull();
     expect(await reopened.pendingHiddenSessionPhotoCleanup()).toEqual([]);
     expect(
       await reopened.finalizeHiddenSession('crash-hidden', final!),

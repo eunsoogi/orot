@@ -77,40 +77,41 @@ export function createConversationRetentionRemoval(
       slot.hidden = false;
       if (protection?.version === handle.version) release(slot.id, protection);
     },
-    async finalize(handle: Handle) {
-      if (handle?.version == null) return;
+    async finalize(handle: Handle): Promise<boolean> {
+      if (!handle) return true;
+      if (handle.version == null) return false;
       const protection = protections.get(handle.id);
       const receipt = protection?.finalization;
-      if (!receipt || receipt.handle !== handle) return;
+      if (!receipt || receipt.handle !== handle) return false;
       const current = () => protections.get(handle.id) === protection;
       // Keep the Undo capability if SQLite has not committed finalization.
       // A replacement archive never inherits the old storage owner's receipt.
-      if ((await input.openStorage()) !== receipt.storage || !current()) {
-        release(handle.id, protection);
-        return;
-      }
+      if ((await input.openStorage()) !== receipt.storage || !current())
+        return false;
       const sources = await receipt.storage.finalizeHiddenSession(
         handle.id,
         handle.version,
         receipt.generation,
       );
+      if (sources === null) return false;
       try {
-        if (!current()) return;
         if (
-          (await input.openStorage()) !== receipt.storage ||
-          (await receipt.storage.currentGeneration()) !== receipt.generation ||
-          !current()
-        )
-          return;
-        await Promise.allSettled([
-          sources.length ? input.retryConfirmedPhotoCleanup?.() : undefined,
-          input.reconcileStoredPhotos?.(),
-        ]);
+          current() &&
+          (await input.openStorage()) === receipt.storage &&
+          (await receipt.storage.currentGeneration()) === receipt.generation &&
+          current()
+        ) {
+          await Promise.allSettled([
+            sources.length ? input.retryConfirmedPhotoCleanup?.() : undefined,
+            input.reconcileStoredPhotos?.(),
+          ]);
+        }
       } catch {
         // The durable claim can be retried when the current archive reopens.
       } finally {
         release(handle.id, protection);
       }
+      return true;
     },
   };
 }

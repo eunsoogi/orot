@@ -109,7 +109,9 @@ const visualSessionRetention: NonNullable<
     return null;
   },
   async undo() {},
-  async finalize() {},
+  async finalize() {
+    return true;
+  },
 };
 
 /** General history journeys stay memory-only so their delete and undo path is preserved. */

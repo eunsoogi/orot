@@ -153,6 +153,7 @@ export const ragConversationKo = {
   'ragConversation.history.deleted': '대화를 삭제했어요.',
   'ragConversation.history.undoDelete': '실행 취소',
   'ragConversation.history.confirmDelete': '영구 삭제',
+  'ragConversation.history.pendingDeleteTarget': '대화 {number}번 · {time}',
   'ragConversation.history.previewTitle': '대화 미리보기',
   'ragConversation.history.previewEmpty': '이 대화에는 아직 메시지가 없어요.',
   'ragConversation.history.retryRestore': '대화 다시 불러오기',

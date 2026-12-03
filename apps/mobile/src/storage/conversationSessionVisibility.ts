@@ -112,13 +112,14 @@ export function createConversationSessionVisibility(
       notifyConversationVisibilityChanged();
       return expectedVersion + 1;
     },
+    /** Null means the exact hidden revision was absent. An empty list means no files were claimed. */
     async finalizeHiddenSession(
       id: string,
       version: number,
       generation?: number,
-    ) {
+    ): Promise<string[] | null> {
       await ensure();
-      let sources: string[] = [];
+      let sources: string[] | null = null;
       await database.transaction(async tx => {
         sources = await finalizeHiddenConversation(tx, id, version, generation);
       });
@@ -158,7 +159,7 @@ async function finalizeHiddenConversation(
     'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ? AND g.generation = COALESCE(?, g.generation)',
     [id, version, generation ?? null],
   );
-  if (!found.rows.length) return [];
+  if (!found.rows.length) return null;
   const sources = await tx.execute(
     `SELECT DISTINCT x.source_id FROM conversation_request_sources x
      JOIN conversation_requests r ON r.id = x.request_id

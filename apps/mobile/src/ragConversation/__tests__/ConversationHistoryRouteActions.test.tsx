@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, Button, View } from 'react-native';
 import {
   NavigationPrimaryActionContext,
@@ -8,6 +8,8 @@ import { ConversationHistoryListPane } from '../ConversationHistoryListPane';
 import { ConversationHistoryContent } from '../ConversationHistoryScreen';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
+import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 
 test('moves creation to the dock and hides the duplicate page button', async () => {
   const create = jest.fn();
@@ -46,20 +48,44 @@ test('moves creation to the dock and hides the duplicate page button', async () 
 });
 
 test('History submits the exact hidden entry only from the destructive alert action', async () => {
+  const fixture = await healthContextFixture();
+  const storage = createConversationArtifactStorage(fixture.database);
+  let next = 0;
   const retention = createConversationSessionRetention({
-    openStorage: async () => {
-      throw new Error('Archive unavailable');
-    },
-    createId: () => 'unused',
+    openStorage: async () => storage,
+    createId: () => 'alert-fixture-' + ++next,
     now: () => '2026-12-03T00:00:00.000Z',
   });
-  const store = createConversationSessions({ retention });
-  await store.remove(store.getSnapshot().activeId);
-  const pending = store.getSnapshot().deleted;
-  expect(pending).not.toBeNull();
+  const store = createConversationSessions({
+    retention,
+    restoreSession: async () => [],
+  });
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const confirm = jest.spyOn(store, 'confirmRemove').mockResolvedValue();
   try {
+    const first = store.getSnapshot().activeId;
+    store.create();
+    const second = store.getSnapshot().activeId;
+    for (const [id, question] of [
+      [first, '비공개 첫 번째 질문'],
+      [second, '비공개 두 번째 질문'],
+    ] as const) {
+      const durableId = 'retained-' + id;
+      await storage.createSession(durableId, await storage.currentGeneration());
+      await retention.attachExisting(id, durableId, 0);
+      store.setDraft(id, question);
+      await store.send(id, async () => ({
+        status: 'answer',
+        answer: '답변',
+        citations: [],
+      }));
+      expect(
+        store.getSnapshot().sessions.find(row => row.id === id)?.title,
+      ).toBe(question);
+      await store.remove(id);
+    }
+    const pending = store.getSnapshot().deleted;
+    expect(pending?.session.id).toBe(second);
     await render(
       <ConversationHistoryContent store={store} onBack={jest.fn()} />,
     );
@@ -67,12 +93,23 @@ test('History submits the exact hidden entry only from the destructive alert act
       screen.getByTestId('conversation-history-confirm-delete'),
     );
     expect(confirm).not.toHaveBeenCalled();
-    const actions = alert.mock.calls[0]?.[2];
+    const [, secondLabel, actions] = alert.mock.calls[0]!;
+    expect(secondLabel).toContain('대화 ' + second + '번');
+    expect(secondLabel).not.toContain('비공개');
     expect(actions?.find(action => action.style === 'cancel')).toBeDefined();
     actions?.find(action => action.style === 'destructive')?.onPress?.();
     expect(confirm).toHaveBeenCalledWith(pending);
+    await act(() => store.undoRemove());
+    await fireEvent.press(
+      screen.getByTestId('conversation-history-confirm-delete'),
+    );
+    const firstLabel = alert.mock.calls[1]?.[1];
+    expect(firstLabel).toContain('대화 ' + first + '번');
+    expect(firstLabel).not.toContain('비공개');
+    expect(firstLabel).not.toBe(secondLabel);
   } finally {
     alert.mockRestore();
     store.dispose();
+    fixture.close();
   }
 });

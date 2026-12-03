@@ -27,11 +27,7 @@ test('an exact hidden revision does not authorize a replacement archive owner wi
     const handle = await actions.hide(1);
     expect(handle?.version).toBe(bHidden);
     current = b;
-    try {
-      await actions.finalize(handle);
-    } catch {
-      // Fail-closed or a no-op is fine; the replacement record must survive.
-    }
+    await expect(actions.finalize(handle)).resolves.toBe(false);
     await expect(b.undoHiddenSession(session, bHidden!)).resolves.toBe(2);
     actions.releaseProtections();
   } finally {
@@ -75,6 +71,44 @@ test('dispose during a durable hide does not finalize a conversation without a l
     await expect(stored.undoHiddenSession(session, 1)).resolves.toBe(2);
   } finally {
     release.resolve();
+    f.close();
+  }
+});
+
+test('a rejected confirmation preserves Undo and does not retire the draft', async () => {
+  const f = await healthContextFixture();
+  const original = createConversationArtifactStorage(f.database);
+  const replacement = createConversationArtifactStorage(f.database);
+  const finalize = jest.spyOn(original, 'finalizeHiddenSession');
+  let owner = original;
+  const retention = createConversationSessionRetention({
+    openStorage: async () => owner,
+    createId: () => 'unused',
+    now: () => '2026-12-03T00:00:00.000Z',
+  });
+  const store = createConversationSessions({
+    retention,
+    restoreSession: async () => [],
+  });
+  const retire = jest.spyOn(store.photoDrafts, 'retireSession');
+  const session = 'synthetic-owner-changed';
+  const slot = store.getSnapshot().activeId;
+  try {
+    await original.createSession(session, await original.currentGeneration());
+    await retention.attachExisting(slot, session, 0);
+    await store.remove(slot);
+    const pending = store.getSnapshot().deleted!;
+    owner = replacement;
+    await store.confirmRemove(pending);
+    expect(finalize).not.toHaveBeenCalled();
+    expect(retire).not.toHaveBeenCalled();
+    expect(store.getSnapshot().deleted).toBe(pending);
+    expect(store.getSnapshot().sessions[0]?.deletionError).toBeTruthy();
+    owner = original;
+    await store.undoRemove();
+    expect(await original.activeSessionVersion(session)).toBe(2);
+  } finally {
+    store.dispose();
     f.close();
   }
 });

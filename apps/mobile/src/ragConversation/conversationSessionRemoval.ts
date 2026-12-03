@@ -182,7 +182,8 @@ export function createConversationSessionRemoval(input: {
       const started = input.lifecycle();
       deleting = true;
       try {
-        await retention.finalize(expected.handle);
+        if (!(await retention.finalize(expected.handle)))
+          throw new Error('The hidden conversation was not finalized.');
         if (input.disposed() || input.lifecycle() !== started) return;
         input.finalizeDraft(expected.session.id);
         input.apply({

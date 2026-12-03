@@ -90,6 +90,18 @@ export function ConversationHistoryContent({
     session => session.id === state.activeId,
   );
   const deleted = state.deleted;
+  // The quarantine clears the private title. Use only creation metadata and
+  // a local row number to distinguish even two entries created together.
+  const deletedLabel =
+    deleted?.handle !== undefined
+      ? t('ragConversation.history.pendingDeleteTarget', {
+          number: String(deleted.session.id),
+          time: new Intl.DateTimeFormat('ko-KR', {
+            dateStyle: 'short',
+            timeStyle: 'medium',
+          }).format(new Date(deleted.session.createdAt)),
+        })
+      : undefined;
   const error = state.sessions.find(
     session => session.deletionError,
   )?.deletionError;
@@ -110,12 +122,12 @@ export function ConversationHistoryContent({
           undo: () => {
             if (canAct?.() !== false) store.undoRemove();
           },
-          ...(deleted.handle !== undefined && {
-            title: deleted.session.title,
+          ...(deletedLabel && {
+            title: deletedLabel,
             confirm: () => {
               if (canAct?.() === false) return;
               const label = t('ragConversation.history.confirmDelete');
-              Alert.alert(label, deleted.session.title, [
+              Alert.alert(label, deletedLabel, [
                 { text: navigationText.cancel.label, style: 'cancel' },
                 {
                   text: label,
