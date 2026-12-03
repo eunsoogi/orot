@@ -2,7 +2,6 @@ import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import type { LiveToolBatch, LiveToolCall } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
-
 export type LiveCommonWitness = Readonly<{
   backendModel: string;
   credentialEpoch: string;
@@ -28,7 +27,6 @@ const identifier = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{1,256}$/u.test(value);
 const generation = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
-
 const turnIdentity = (call: LiveToolCall) =>
   [
     call.callId,
@@ -38,7 +36,6 @@ const turnIdentity = (call: LiveToolCall) =>
     call.challengeId,
     call.toolCallId,
   ] as const;
-
 function witness(raw: unknown): LiveCommonWitness | undefined {
   if (!record(raw)) return;
   const {
@@ -64,8 +61,6 @@ function witness(raw: unknown): LiveCommonWitness | undefined {
     voiceGeneration,
   };
 }
-
-/** No consent, storage access, or emitter allocation is implied by this probe. */
 function liveCommonNativeModule() {
   const module =
     Platform.OS === 'ios' ? NativeModules.VoiceRealtimeModule : null;
@@ -81,13 +76,9 @@ function liveCommonNativeModule() {
     return;
   return module;
 }
-
 export function hasLiveCommonConversationRuntime() {
   return Boolean(liveCommonNativeModule());
 }
-
-/** A separate native V3 export; legacy/canonical-v2 device claims cannot open
- * a common tool port. No data or provider calls are performed by probing. */
 export function nativeLiveCommonConversation() {
   const module = liveCommonNativeModule();
   if (!module) return;
@@ -169,18 +160,27 @@ export function nativeLiveCommonConversation() {
       accept: (batch: LiveToolBatch) => void,
       cancel: (challengeId: string) => void,
     ) {
-      let sessionId: string | undefined;
+      let activation: { sessionId: string; socketEpoch: string } | undefined;
       const stamp = stable(registration);
       const ready = subscribe('VoiceRealtimeCommonToolsReady', event => {
-        if (sessionId || !record(event) || event.callId !== callId) return;
-        sessionId =
-          identifier(event.sessionId) && stable(event.registration) === stamp
-            ? event.sessionId
-            : undefined;
+        if (
+          activation ||
+          !record(event) ||
+          event.callId !== callId ||
+          !identifier(event.sessionId) ||
+          !identifier(event.socketEpoch) ||
+          stable(event.registration) !== stamp
+        )
+          return;
+        // A subscription stays bound to its first native activation.
+        activation = {
+          sessionId: event.sessionId,
+          socketEpoch: event.socketEpoch,
+        };
       });
       const batches = subscribe('VoiceRealtimeCommonToolBatch', event => {
         if (
-          !sessionId ||
+          !activation ||
           !record(event) ||
           event.manifestRevision !== registration.manifestRevision ||
           !record(event.owner) ||
@@ -188,15 +188,12 @@ export function nativeLiveCommonConversation() {
           event.calls.length !== 1
         )
           return;
-        const {
-          callId: id,
-          sessionId: session,
-          delegationId,
-          responseId,
-        } = event.owner;
+        const { sessionId } = activation;
+        const { delegationId, responseId, socketEpoch } = event.owner;
         if (
-          id !== callId ||
-          session !== sessionId ||
+          event.owner.callId !== callId ||
+          event.owner.sessionId !== sessionId ||
+          socketEpoch !== activation.socketEpoch ||
           !identifier(delegationId) ||
           !identifier(responseId)
         )
@@ -204,10 +201,11 @@ export function nativeLiveCommonConversation() {
         const entry: unknown = event.calls[0];
         if (
           !record(entry) ||
-          entry.callId !== id ||
-          entry.sessionId !== session ||
+          entry.callId !== callId ||
+          entry.sessionId !== sessionId ||
           entry.delegationId !== delegationId ||
           entry.responseId !== responseId ||
+          entry.socketEpoch !== socketEpoch ||
           !identifier(entry.challengeId) ||
           !identifier(entry.toolCallId) ||
           typeof entry.name !== 'string' ||
@@ -221,6 +219,7 @@ export function nativeLiveCommonConversation() {
           sessionId,
           delegationId,
           responseId,
+          socketEpoch,
         });
         const call = Object.freeze({
           ...owner,
@@ -240,7 +239,7 @@ export function nativeLiveCommonConversation() {
           cancel(event.challengeId);
       });
       return () => {
-        sessionId = undefined;
+        activation = undefined;
         ready.remove();
         batches.remove();
         cancelled.remove();

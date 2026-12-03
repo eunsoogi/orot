@@ -5,7 +5,6 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import type { LiveCommonRegistration } from '../nativeLiveCommonConversation';
-
 export const witness = {
   backendModel: 'gpt-6-sol',
   credentialEpoch: 'c'.repeat(64),
@@ -13,7 +12,6 @@ export const witness = {
   grantID: 'a'.repeat(64) + '-model',
   voiceGeneration: 'b'.repeat(64),
 };
-
 export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
   return {
     openLiveCall: jest.fn(
@@ -64,16 +62,17 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
     ),
   };
 }
-
 export function emitFakeLiveCommonBatch(
   callId: string,
   registration: LiveCommonRegistration,
   challengeId: string,
   sessionId = 'native-session',
+  socketEpoch = 'native-socket',
 ) {
   const owner = {
     callId,
     sessionId,
+    socketEpoch,
     delegationId: 'delegation-' + challengeId,
     responseId: 'response-' + challengeId,
   };
@@ -239,6 +238,7 @@ export function emitFakeLiveReadyBatch(
   DeviceEventEmitter.emit('VoiceRealtimeCommonToolsReady', {
     callId,
     sessionId: 'native-session',
+    socketEpoch: 'native-socket',
     registration,
   });
   emitFakeLiveCommonBatch(callId, registration, challenge);

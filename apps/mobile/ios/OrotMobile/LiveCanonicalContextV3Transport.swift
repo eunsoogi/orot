@@ -62,7 +62,7 @@ final class LiveCanonicalContextV3Transport {
         guard acknowledged == nil, RealtimeVoiceToolLease.validID(owner.sessionID), isCurrent(owner), acknowledged == nil
         else { return nil }
         acknowledged = owner
-        return ["callId": owner.callID, "sessionId": owner.sessionID, "registration": registration]
+        return ["callId": owner.callID, "sessionId": owner.sessionID, "socketEpoch": owner.epoch.uuidString, "registration": registration]
     }
 
     func configurationForStartup() -> [String: Any]? {
@@ -83,7 +83,7 @@ final class LiveCanonicalContextV3Transport {
         else { retire(); return nil }
         pending = (request, ticket)
         let owner = ["callId": call, "sessionId": request.owner.sessionID,
-                     "delegationId": request.delegationID, "responseId": request.responseID]
+                     "delegationId": request.delegationID, "responseId": request.responseID, "socketEpoch": request.owner.epoch.uuidString]
         var entry = owner
         entry["challengeId"] = ticket.challenge
         entry["toolCallId"] = request.functionID
