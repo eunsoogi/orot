@@ -28,12 +28,16 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         let recentAnswer = app.staticTexts["Recent saved answer"]
         XCTAssertTrue(UITestConditions.exists(recentAnswer))
 
-        let observations = try [
-            verifyTimestamp(app, transcript: transcript, name: "older-question", body: "Older saved question", expected: "Jan 2, 2035", receipt: true),
-            verifyTimestamp(app, transcript: transcript, name: "older-answer", body: "Older saved answer", expected: "Jan 3, 2035", receipt: false),
-            verifyTimestamp(app, transcript: transcript, name: "recent-question", body: "Recent saved question", expected: "9:15 AM", receipt: true),
-            verifyTimestamp(app, transcript: transcript, name: "recent-answer", body: "Recent saved answer", expected: "9:25 AM", receipt: false),
+        let fixtures = [
+            (name: "older-question", body: "Older saved question", expected: "Jan 2, 2035", receipt: true),
+            (name: "older-answer", body: "Older saved answer", expected: "Jan 3, 2035", receipt: false),
+            (name: "recent-question", body: "Recent saved question", expected: "9:15 AM", receipt: true),
+            (name: "recent-answer", body: "Recent saved answer", expected: "9:25 AM", receipt: false),
         ]
+        let bodies = fixtures.map(\.body)
+        let observations = try fixtures.map { fixture in
+            try verifyTimestamp(app, transcript: transcript, name: fixture.name, body: fixture.body, bodies: bodies, expected: fixture.expected, receipt: fixture.receipt)
+        }
         // Report AX value and label independently of OCR. This test does not sample synthesized audio.
         let data = try JSONSerialization.data(withJSONObject: observations, options: [.sortedKeys])
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
@@ -42,21 +46,21 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         add(attachment)
     }
 
-    private func verifyTimestamp(_ app: XCUIApplication, transcript: XCUIElement, name: String, body: String, expected: String, receipt: Bool) throws -> [String: Any] {
+    private func verifyTimestamp(_ app: XCUIApplication, transcript: XCUIElement, name: String, body: String, bodies: [String], expected: String, receipt: Bool) throws -> [String: Any] {
         let identifier = receipt ? "conversation-message-receipt" : "conversation-answer-timestamp"
         let spoken = receipt ? "질문 제출 시각 \(expected) · 보냄 \(expected)" : expected
         let visible = receipt ? "\(expected) · 보냄" : expected
-        // Resolve the message row by its body so swapped timestamps cannot satisfy this check.
-        let rows = transcript.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "conversation-reading-row-"))
-            .containing(.staticText, identifier: body)
-        let row = rows.element
-        XCTAssertTrue(UITestConditions.exists(row), body)
-        XCTAssertEqual(rows.count, 1, body)
-        let timestamps = row.staticTexts.matching(identifier: identifier)
-        let element = timestamps.element
-        XCTAssertTrue(UITestConditions.exists(element), body)
-        XCTAssertEqual(timestamps.count, 1, body)
+        let timestampIdentifiers = ["conversation-message-receipt", "conversation-answer-timestamp"]
+        // iOS flattens reading rows in AX order. The next message body bounds the current message's timestamp.
+        let elements = transcript.staticTexts.matching(
+            NSPredicate(format: "label IN %@ OR identifier IN %@", bodies, timestampIdentifiers)
+        ).allElementsBoundByAccessibilityElement
+        let snapshots = try elements.map { try $0.snapshot() }
+        let indices = timestampIndices(in: snapshots.map { ($0.label, $0.identifier) }, body: body, bodies: bodies, identifiers: timestampIdentifiers)
+        XCTAssertEqual(indices.count, 1, body)
+        let index = try XCTUnwrap(indices.first, body)
+        XCTAssertEqual(snapshots[index].identifier, identifier, body)
+        let element = elements[index]
         let frame = try XCTUnwrap(FormUITestConditions.reveal(element, in: app, scroll: transcript, towardTop: name.hasPrefix("older-"), requireHittable: false))
         XCTAssertTrue(app.frame.intersection(transcript.frame).contains(frame))
         let snapshot = try element.snapshot()
@@ -75,6 +79,14 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
             testCase: self,
         )
         return ["fixture": name, "label": label, "value": value as Any? ?? NSNull()]
+    }
+
+    private func timestampIndices(in entries: [(label: String, identifier: String)], body: String, bodies: [String], identifiers: [String]) -> [Int] {
+        guard let start = entries.firstIndex(where: { $0.label == body }) else { return [] }
+        let contents = entries.indices.dropFirst(start + 1).prefix { index in
+            entries[index].label == body || !bodies.contains(entries[index].label)
+        }
+        return contents.filter { identifiers.contains(entries[$0].identifier) }
     }
 
     private func words(_ text: String) -> [Substring] {
