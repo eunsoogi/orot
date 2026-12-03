@@ -128,13 +128,17 @@ import XCTest
                     in: app, transcript: window, bodyID: "conversation-user-message", text: caption,
                 )
                 // The painted caption can outlive its wrapper's AX identifier. Require its actual native scroll owner.
-                let scrollFrames = captionScrolls.allElementsBoundByIndex.map(\.frame)
+                let candidates = captionScrolls.allElementsBoundByIndex.map { scroll in
+                    (frame: scroll.frame, captions: SentPhotoObservation.exactVisibleMessageFrames(
+                        in: app, transcript: scroll, bodyID: "conversation-user-message", text: caption, ownerScope: scroll,
+                    ))
+                }
                 let companionFrame = companion.frame
                 guard frames.count == 1, let scrollFrame = pendingCaptionScrollFrame(
-                    containing: frames[0], in: companionFrame, candidates: scrollFrames,
+                    containing: frames[0], in: companionFrame, candidates: candidates,
                 ) else {
                     record("caption scroll owner unresolved",
-                           "exact caption frames=\(frames), companion=\(companionFrame), scroll candidates=\(scrollFrames)")
+                           "exact caption frames=\(frames), companion=\(companionFrame), scroll candidates=\(candidates)")
                     return false
                 }
                 let keyboard = app.keyboards.firstMatch
@@ -210,12 +214,13 @@ import XCTest
         }
     }
 
-    /// A route scroll or an ambiguous nested scroll cannot establish ownership of the pending caption.
-    private func pendingCaptionScrollFrame(containing caption: CGRect, in companion: CGRect, candidates: [CGRect]) -> CGRect? {
-        let owned = candidates.filter {
-            FormScrollGeometry.valid($0) && companion.contains($0) && !$0.intersection(caption).isEmpty
+    /// Geometry alone cannot give the scroll ownership of a caption exposed only in a sibling.
+    private func pendingCaptionScrollFrame(containing caption: CGRect, in companion: CGRect, candidates: [(frame: CGRect, captions: [CGRect])]) -> CGRect? {
+        let owned = candidates.filter { frame, captions in
+            FormScrollGeometry.valid(frame) && companion.contains(frame) && frame.intersects(caption) &&
+                captions.count == 1 && SentPhotoObservation.samePaintedFrame(captions[0], caption)
         }
-        return owned.count == 1 ? owned[0] : nil
+        return owned.count == 1 ? owned[0].frame : nil
     }
 
     /// The short caption must fit. The deliberately long caption may extend below its scroll viewport.

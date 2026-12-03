@@ -213,13 +213,13 @@ import XCTest
         /// Count visible exact message text by position. Fabric can expose the same
         /// text through more than one owner, but a second bubble has a different frame.
         static func exactVisibleMessageFrames(
-            in app: XCUIApplication, transcript: XCUIElement, bodyID: String, text: String,
+            in app: XCUIApplication, transcript: XCUIElement, bodyID: String, text: String, ownerScope: XCUIElement? = nil,
         ) -> [CGRect] {
             guard transcript.exists else { return [] }
             let visible = transcript.frame.intersection(app.frame)
             guard !visible.isEmpty else { return [] }
             let exactText = NSPredicate(format: "label == %@ OR value == %@", text, text)
-            let owners = app.descendants(matching: .any).matching(identifier: bodyID).allElementsBoundByIndex
+            let owners = (ownerScope ?? app).descendants(matching: .any).matching(identifier: bodyID).allElementsBoundByIndex
             var frames: [CGRect] = []
             for owner in owners where owner.exists {
                 let descendants = owner.descendants(matching: .any)
@@ -241,7 +241,7 @@ import XCTest
             return frames
         }
 
-        private static func samePaintedFrame(_ first: CGRect, _ second: CGRect) -> Bool {
+        nonisolated static func samePaintedFrame(_ first: CGRect, _ second: CGRect) -> Bool {
             // One point allows native rounding, but does not combine distinct bubble positions.
             abs(first.minX - second.minX) <= 1 && abs(first.minY - second.minY) <= 1 &&
                 abs(first.maxX - second.maxX) <= 1 && abs(first.maxY - second.maxY) <= 1
