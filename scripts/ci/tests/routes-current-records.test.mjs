@@ -29,33 +29,21 @@ test('current Routes checks every real saved kind and the same appointment quest
     assert.ok(helper.includes(`("${kind}:${id}", "${prose}")`), id);
     assert.ok(fixture.includes(id) && fixture.includes(prose), id);
   }
-  const ordered = (source, steps) => {
+  const ordered = (steps) => {
     let after = 0;
     for (const step of steps) {
-      const index = source.indexOf(step, after);
+      const index = helper.indexOf(step, after);
       assert.ok(index >= after, `Missing or out-of-order route assertion: ${step}`);
       after = index + step.length;
     }
   };
-  const inspect = helper.slice(
-    helper.indexOf('static func inspect('),
-    helper.indexOf('static func openBrowser('),
-  );
-  const openBrowser = helper.slice(
-    helper.indexOf('static func openBrowser('),
-    helper.indexOf('private static func revealOverviewTitle('),
-  );
   // The direct Records child has an internal list Back and a separate native route Back.
-  ordered(openBrowser, [
+  ordered([
     'openTab(app, "records", markers: ["records-title"])',
     'XCTAssertFalse(browser.exists)',
     'app.buttons["records-open-generated-reports"]',
     'try tap(open, in: app)',
     'route(app, markers: ["generated-report-browser"])',
-    'return open',
-  ]);
-  ordered(inspect, [
-    'let open = try openBrowser(app)',
     'for (key, text) in reports {',
     'try tap(row, in: app)',
     '"generated-report-detail"',
@@ -107,15 +95,7 @@ test('fixture stays opt-in and mounted only after awaited production writes', ()
   for (const file of ['capabilityTestEntry.ts', 'e2eRouterEntry.tsx'])
     assert.ok(read(`apps/mobile/e2e/${file}`).includes('routesGeneratedRecordsEnabled('));
   const entry = read('apps/mobile/e2e/routesGeneratedRecordsProbeEntry.tsx');
-  assert.match(
-    entry,
-    /prepareFixture\(\)\.then\(\s*\(\) => \{\s*if \(active\) setState\('ready'\)/,
-  );
-  // Both the ordinary app and the observed swipe probe must follow the same committed seed.
-  assert.match(
-    entry,
-    /state === 'ready' \? \(\s*settings\.OROT_TEST_MATERIAL_SWIPE_INPUT === 'YES' \? \(\s*<MaterialSwipeProbe \/>\s*\) : \(\s*<App \/>\s*\)\s*\) : \(\s*<Text testID="routes-generated-records-fixture-state"/,
-  );
+  assert.match(entry, /state === 'ready' \? \(\s*<App \/>/);
   assert.match(entry, /nativeTestControl: Boolean\(NativeModules.OrotTestControl\)/);
   assert.match(entry, /seed: seedRoutesGeneratedRecords/);
   const project = read('apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj');

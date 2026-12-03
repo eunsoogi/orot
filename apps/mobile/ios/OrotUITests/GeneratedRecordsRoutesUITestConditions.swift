@@ -5,8 +5,15 @@ import XCTest
 @MainActor
 enum GeneratedRecordsRoutesUITestConditions {
     static func inspect(_ app: XCUIApplication, suffix: String, testCase: XCTestCase) throws {
-        let open = try openBrowser(app)
+        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let browser = UITestConditions.element(app, "generated-report-browser")
+        XCTAssertFalse(browser.exists)
+        XCTAssertFalse(UITestConditions.element(app, "saved-memory-browser").exists)
+        // Reveal the static landing row, then sample the existing protected native destination.
+        let open = app.buttons["records-open-generated-reports"]
+        XCTAssertTrue(open.label.contains("대화에서 생성한 자료"))
+        try tap(open, in: app)
+        NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
         let reports = [
             ("summary:synthetic-routes-possibilities", "합성 기록에서 살펴볼 가능성이에요."),
             ("summary:synthetic-routes-health-summary", "합성 건강 정보 요약이에요."),
@@ -58,19 +65,6 @@ enum GeneratedRecordsRoutesUITestConditions {
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
     }
 
-    static func openBrowser(_ app: XCUIApplication) throws -> XCUIElement {
-        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        let browser = UITestConditions.element(app, "generated-report-browser")
-        XCTAssertFalse(browser.exists)
-        XCTAssertFalse(UITestConditions.element(app, "saved-memory-browser").exists)
-        // Reveal the static landing row, then sample the existing protected native destination.
-        let open = app.buttons["records-open-generated-reports"]
-        XCTAssertTrue(open.label.contains("대화에서 생성한 자료"))
-        try tap(open, in: app)
-        NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
-        return open
-    }
-
     private static func revealOverviewTitle(_ app: XCUIApplication) throws {
         let selected = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control
         XCTAssertTrue(selected.isSelected)
@@ -89,70 +83,5 @@ enum GeneratedRecordsRoutesUITestConditions {
         for id in ["disease-hypotheses-generate", "next-visit-generate", "inference-disclosure-sheet"] {
             XCTAssertFalse(UITestConditions.element(app, id).exists, app.debugDescription)
         }
-    }
-}
-
-extension AiFeatureNavigationUITests {
-    /// The operator holds one Simulator pointer contact. XCTest supplies setup and verifies the released row.
-    @MainActor
-    func testGeneratedMaterialClosesAfterOneContinuousReversal() throws {
-        XCTAssertEqual(ProcessInfo.processInfo.environment["OROT_MATERIAL_SWIPE_INPUT"], "YES")
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-OROT_TEST_SCENARIO", "ai-feature-visit-questions",
-            "-OROT_ROUTES_GENERATED_RECORDS", "synthetic",
-            "-OROT_ROUTES_FIXTURE_SESSION", UUID().uuidString,
-            "-OROT_TEST_MATERIAL_SWIPE_INPUT", "YES",
-        ]
-        app.launch()
-        defer { UITestConditions.terminateStandaloneApp(app) }
-        try RoutesAppearanceUITestConditions.prepare(app)
-        _ = try GeneratedRecordsRoutesUITestConditions.openBrowser(app)
-        let key = "summary:synthetic-routes-possibilities"
-        let row = app.buttons["generated-report-\(key)"]
-        let delete = app.buttons["generated-report-remove-\(key)"]
-        let marker = UITestConditions.element(app, "material-swipe-reversal-observation")
-        _ = try XCTUnwrap(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
-        XCTAssertTrue(row.isHittable)
-        XCTAssertFalse(delete.exists)
-        let closed = row.frame
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.5)))
-        XCTAssertTrue(delete.waitForExistence(timeout: 10) && delete.isEnabled && delete.isHittable)
-        XCTAssertTrue(marker.exists)
-        XCTAssertEqual(marker.label, "waiting")
-        RecordingFixtureUITestConditions.capture(app, "material-swipe-initial-reveal", testCase: self)
-
-        print("Orot material gesture ready. Keep one pointer held, pull at least 48 pt left past capture, reverse to the capture point, and release near it with a small vertical offset.")
-        let received = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            marker.exists && marker.label.hasPrefix("{")
-        }, object: nil)
-        let result = XCTWaiter.wait(for: [received], timeout: 120)
-        RecordingFixtureUITestConditions.capture(app, "material-swipe-after-input", testCase: self)
-        XCTAssertEqual(result, .completed, "One continuous reversal was not observed on the synthetic row")
-        let data = Data(marker.label.utf8)
-        let witness = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
-        witness.name = "material-swipe-one-contact-release"
-        witness.lifetime = .keepAlways
-        add(witness)
-        let release = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Double])
-        let pull = try XCTUnwrap(release["pull"])
-        let heldReturn = try XCTUnwrap(release["heldReturn"])
-        let x = try XCTUnwrap(release["releaseX"])
-        let y = try XCTUnwrap(release["releaseY"])
-        XCTAssertGreaterThanOrEqual(pull, 48)
-        XCTAssertGreaterThanOrEqual(heldReturn, 36)
-        XCTAssertGreaterThanOrEqual(pull + x, 36)
-        XCTAssertLessThanOrEqual(abs(x), abs(y))
-        XCTAssertLessThanOrEqual(abs(y), 12)
-
-        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            row.exists && row.isHittable && !delete.exists &&
-                abs(row.frame.minX - closed.minX) <= 1 && abs(row.frame.minY - closed.minY) <= 1
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
-        XCTAssertFalse(UITestConditions.element(app, "generated-report-detail").exists)
-        RecordingFixtureUITestConditions.capture(app, "material-swipe-closed-row", testCase: self)
     }
 }

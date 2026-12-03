@@ -1,12 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 
-type SwipePoint = readonly [x: number, y?: number];
-
-function touch(
-  [previousPageX, previousPageY = 50]: SwipePoint,
-  [currentPageX, currentPageY = 50]: SwipePoint,
-  time: number,
-) {
+/** Exercise the real mounted row responder without manufacturing an enabled action. */
+function touch(previousPageX: number, currentPageX: number, time: number) {
   return {
     nativeEvent: { touches: [{}] },
     touchHistory: {
@@ -20,8 +15,8 @@ function touch(
           startPageY: 50,
           previousPageX,
           currentPageX,
-          previousPageY,
-          currentPageY,
+          previousPageY: 50,
+          currentPageY: 50,
           previousTimeStamp: time - 1,
           currentTimeStamp: time,
         },
@@ -30,25 +25,19 @@ function touch(
   };
 }
 
-/** Drive one mounted row gesture through the supplied points before releasing. */
-export async function dragReportSwipe(
-  key: string,
-  path: readonly SwipePoint[] = [[102], [85]],
-) {
+export async function dragReportSwipe(key: string, reverse = false) {
   const viewport = screen.getByTestId(`generated-report-swipe-${key}`);
-  const start = touch([150], [150], 1);
-  const early = touch([150], [132], 2);
-  let previous: SwipePoint = [132];
-  let end = early;
+  const start = touch(150, 150, 1);
+  const early = touch(150, 132, 2);
+  const move = touch(132, 102, 3);
+  const end = touch(102, 85, 4);
   await act(() => {
     viewport.props.onStartShouldSetResponderCapture(start);
     expect(viewport.props.onMoveShouldSetResponderCapture(early)).toBe(true);
     viewport.props.onResponderGrant(early);
-    path.forEach((point, index) => {
-      end = touch(previous, point, index + 3);
-      viewport.props.onResponderMove(end);
-      previous = point;
-    });
+    viewport.props.onResponderMove(move);
+    viewport.props.onResponderMove(end);
+    if (reverse) viewport.props.onResponderMove(touch(85, 85.25, 5));
   });
   return async (cancel = false) => {
     await act(() =>

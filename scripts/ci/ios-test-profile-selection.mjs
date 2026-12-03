@@ -4,7 +4,6 @@ import { photoDocumentJourney } from './medical-document-photo-fixture.mjs';
 import {
   compactLiveVoiceSpeechDiagnostic,
   duoAcceptanceDiagnosticTests,
-  materialSwipeReversalTest,
 } from './ios-acceptance-diagnostic-inventory.mjs';
 
 const fixtureProfiles = ['fixtures', 'health-import', 'microphone', 'provider-selection'];
@@ -22,32 +21,13 @@ export function resolveIosTestProfileSelection(
   rotationControl,
   rotationCalibration,
   duoPhotoValidation,
-  materialSwipeInput,
 ) {
   // VoiceOver is a simulator-wide setting. Reserve the compact control for its own Core execution.
   if (
     tests.includes(compactLiveVoiceSpeechDiagnostic) &&
-    (profile !== 'core' ||
-      tests.length !== 1 ||
-      preparationPhase !== undefined ||
-      materialSwipeInput !== undefined)
+    (profile !== 'core' || tests.length !== 1 || preparationPhase !== undefined)
   )
     throw new Error('Compact Live VoiceOver requires an explicit single Core diagnostic');
-  if (materialSwipeInput !== undefined || tests.includes(materialSwipeReversalTest)) {
-    if (
-      profile !== 'core' ||
-      materialSwipeInput !== 'YES' ||
-      tests.length !== 1 ||
-      tests[0] !== materialSwipeReversalTest ||
-      [preparationPhase, rotationControl, rotationCalibration, duoPhotoValidation].some(
-        (flag) => flag !== undefined,
-      )
-    )
-      throw new Error(
-        'Material swipe requires its explicit single Core diagnostic and operator input',
-      );
-    return { fixtureSelection: null, hostPreparation: false, isFixtureProfile: false };
-  }
   // The real Photos picker requires a host-seeded synthetic image on one owned Duo.
   if (duoPhotoValidation !== undefined) {
     if (
