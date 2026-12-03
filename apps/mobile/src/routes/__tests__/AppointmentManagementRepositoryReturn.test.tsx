@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import type { Appointment } from '@orot/storage';
+import type { Appointment, AppointmentRepository } from '@orot/storage';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -45,7 +45,7 @@ test.each(['list', 'editor'] as const)(
     const a = createAppointmentStore([original]);
     let aCurrent = true;
     const owner = {};
-    const bindA = (repository: typeof a.repository) =>
+    const bindA = (repository: AppointmentRepository) =>
       bindAppointmentRepositoryOwner(repository, owner, () => aCurrent);
     bindA(a.repository);
     let finishA!: (rows: Appointment[]) => void;
@@ -68,7 +68,7 @@ test.each(['list', 'editor'] as const)(
     const props = { ...recordsRouteTestProps(), refreshAppointments };
     const controller =
       createNavigationController<AppNavigationRoute>('appointments');
-    const scene = (repository: typeof a.repository) => (
+    const scene = (repository: AppointmentRepository) => (
       <RecordSourceNavigationProvider>
         <NavigationRouteAdapter controller={controller}>
           {actions => (
