@@ -169,7 +169,6 @@ test('does not mount or cache a Conversation catalog returned for the retired cr
   const { files, listModels, route, replaceCredential, selectionStore } =
     settingsCatalogFixture();
   let release!: (value: unknown) => void;
-  // The account ID stays the same, while the credential that authorized the fetch changes.
   listModels.mockImplementationOnce(
     () => new Promise(resolve => (release = resolve)),
   );
