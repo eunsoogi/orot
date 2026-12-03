@@ -113,13 +113,12 @@ export function useOverviewMetrics() {
       },
       invalidateSnapshot,
     );
-    const storage: SecureDatabase = require('../../storage/secureDatabase');
-    const gate = createCompatibilityWorkoutGate(controller.signal, storage);
+    const gate = createCompatibilityWorkoutGate(controller.signal);
     const { interruption, heartRead, workoutChart, finish } =
       createOverviewInterruptedWorkout({
         signal: controller.signal,
         now,
-        ...(gate.ready && { compatibilityReady: gate.ready }),
+        compatibilityReady: gate.ready,
         current,
         publish: snapshot => {
           if (mayPublish()) publishWorkout(snapshot);
@@ -134,13 +133,13 @@ export function useOverviewMetrics() {
       snapshot: Parameters<typeof publishChart>[0],
       continuity?: OverviewReadContinuity,
     ) => {
-      if (!mayPublish()) return gate.accept?.(false);
+      if (!mayPublish()) return gate.accept(false);
       startupProtection.current.clear();
       accepted = true;
       publishChart(snapshot, selectionStart, continuity);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
-      gate.accept?.(selected);
+      gate.accept(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) setHeart(undefined);
     };
@@ -149,6 +148,7 @@ export function useOverviewMetrics() {
       if (!visible.current) return retry();
       reads.current++;
       try {
+        const storage: SecureDatabase = require('../../storage/secureDatabase');
         const result = await readStartupOrCanonicalOverview(
           warm,
           storage.readIsolatedOverview,

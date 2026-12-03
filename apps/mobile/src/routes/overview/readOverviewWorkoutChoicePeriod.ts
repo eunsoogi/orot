@@ -62,6 +62,8 @@ export async function readOverviewWorkoutChoicePeriod(
 export function overviewWorkoutStorage() {
   return require('../../storage/secureDatabase') as Pick<
     typeof import('../../storage/secureDatabase'),
-    'openLocalAgentMemoryDatabase' | 'isCurrentLocalAgentMemoryDatabase'
+    | 'openLocalAgentMemoryDatabase'
+    | 'isCurrentLocalAgentMemoryDatabase'
+    | 'readIsolatedOverview'
   >;
 }

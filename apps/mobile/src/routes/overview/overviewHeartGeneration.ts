@@ -82,20 +82,12 @@ export function createOverviewHeartGeneration(
   return { now, retire, settled: settle() };
 }
 
-/** Only a compatibility reader using the writer connection can hold admission. */
-export function createCompatibilityWorkoutGate(
-  signal: AbortSignal,
-  storage: { readIsolatedOverview?: unknown },
-) {
-  let accept: ((selected: boolean) => void) | undefined;
-  const ready =
-    typeof storage.readIsolatedOverview === 'function'
-      ? undefined
-      : new Promise<boolean>(resolve => {
-          accept = resolve;
-          signal.addEventListener('abort', () => resolve(false), {
-            once: true,
-          });
-        });
+/** A compatibility projection sharing the writer connection can hold admission. */
+export function createCompatibilityWorkoutGate(signal: AbortSignal) {
+  let accept!: (selected: boolean) => void;
+  const ready = new Promise<boolean>(resolve => {
+    accept = resolve;
+    signal.addEventListener('abort', () => resolve(false), { once: true });
+  });
   return { ready, accept };
 }

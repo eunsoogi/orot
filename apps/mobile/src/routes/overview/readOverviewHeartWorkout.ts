@@ -173,12 +173,15 @@ export async function readOverviewHeartWorkout(
             recoveredNative = true;
             continue;
           }
-          // An epoch lost before native dispatch cannot spend that recovery.
+          // Preserve the native retry budget. Only the shared connection may
+          // still need its compatibility projection to configure TEMP storage.
           preparedForRecovery = recoveredNative;
-          // The replacement reads its own durable selection and cohort.
-          // Only the compatibility projection shares this connection and
-          // may still be configuring its TEMP storage.
-          if (priorCohort || !compatibilityReady || (await compatibilityReady))
+          if (
+            priorCohort ||
+            !compatibilityReady ||
+            typeof storage.readIsolatedOverview === 'function' ||
+            (await compatibilityReady)
+          )
             continue;
         }
         if (!validated || !result) return unavailable;
@@ -188,7 +191,6 @@ export async function readOverviewHeartWorkout(
           // re-read once on foreground with the same protected source.
           if (
             previous ||
-            !nativeUnavailable ||
             !transientBridgeFailure ||
             !dispatched?.length ||
             observedChoice === undefined
