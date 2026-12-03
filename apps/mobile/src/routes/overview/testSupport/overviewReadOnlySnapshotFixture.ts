@@ -1,3 +1,4 @@
+import type { createSecureOverviewReader } from '../../../storage/secureOverviewReader';
 import {
   createRecordRepository,
   runMigrations,
@@ -21,6 +22,21 @@ export const gate = () => {
   });
   return { reached, release };
 };
+
+type ReadDisplaySteps = ReturnType<
+  typeof createSecureOverviewReader
+>['readDisplaySteps'];
+
+/** Hold only the deferred protected read so chart readiness can be checked independently. */
+export function deferOverviewDisplaySteps(read: ReadDisplaySteps) {
+  const releaseSteps = gate();
+  const deferredRead: ReadDisplaySteps = async (...args) => {
+    await releaseSteps.reached;
+    return read(...args);
+  };
+  const readDisplaySteps = jest.fn(deferredRead);
+  return { releaseSteps, readDisplaySteps };
+}
 
 export function readonlyOpen(
   filename: string,
@@ -78,6 +94,37 @@ export async function seed(db: SqlDatabase) {
     healthObservation('sample', 'heart_rate', '2026-01-14T12:00:00Z'),
   );
   return records;
+}
+
+/** Seed comparable chart data in both seven-day periods. */
+export async function seedOverviewChartSamples(
+  repo: Awaited<ReturnType<typeof seed>>,
+) {
+  for (const delta of [1, 8]) {
+    const date = new Date(Date.now() - delta * 86_400_000).toISOString();
+    for (const [concept, amount, unit] of [
+      ['step_count', 6200 - delta * 100, 'count'],
+      ['body_mass', 70 + delta / 10, 'kg'],
+    ] as const) {
+      const row = healthObservation(concept + delta, concept, date);
+      await repo.put('health_observation', {
+        ...row,
+        ingestedAt: new Date().toISOString(),
+        value: { kind: 'quantity', amount, unit },
+      });
+    }
+    await repo.put('health_observation', {
+      ...healthObservation(
+        'sleep-' + delta,
+        'HKCategoryTypeIdentifierSleepAnalysis',
+        date,
+        'healthkit',
+        'imported',
+        new Date(Date.parse(date) + 28_800_000).toISOString(),
+      ),
+      ingestedAt: new Date().toISOString(),
+    });
+  }
 }
 
 export async function project(

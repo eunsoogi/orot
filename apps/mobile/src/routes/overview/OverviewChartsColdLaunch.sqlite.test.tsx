@@ -8,7 +8,6 @@ import {
 } from '@testing-library/react-native';
 import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
-import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createSecureOverviewReader } from '../../storage/secureOverviewReader';
@@ -16,9 +15,11 @@ import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {
+  deferOverviewDisplaySteps,
   gate,
   readonlyOpen,
   seed,
+  seedOverviewChartSamples,
 } from './testSupport/overviewReadOnlySnapshotFixture';
 
 jest.mock('@react-navigation/native', () => ({
@@ -56,6 +57,8 @@ test.each([
       addListener: jest.fn(),
       removeListeners: jest.fn(),
       protectedDataAvailable,
+      encounterProtectedDataGeneration: async () =>
+        '00000000-0000-4000-8000-000000000001',
     };
     await fixture.database.execute('PRAGMA journal_mode=WAL');
     const repo = await seed(fixture.database);
@@ -65,31 +68,7 @@ test.each([
       mode === 'late-unlock' ||
       mode === 'startup-writer'
     ) {
-      for (const delta of [1, 8]) {
-        const date = new Date(Date.now() - delta * 86_400_000).toISOString();
-        for (const [concept, amount, unit] of [
-          ['step_count', 6200 - delta * 100, 'count'],
-          ['body_mass', 70 + delta / 10, 'kg'],
-        ] as const) {
-          const row = healthObservation(concept + delta, concept, date);
-          await repo.put('health_observation', {
-            ...row,
-            ingestedAt: new Date().toISOString(),
-            value: { kind: 'quantity', amount, unit },
-          });
-        }
-        await repo.put('health_observation', {
-          ...healthObservation(
-            'sleep-' + delta,
-            'HKCategoryTypeIdentifierSleepAnalysis',
-            date,
-            'healthkit',
-            'imported',
-            new Date(Date.parse(date) + 28_800_000).toISOString(),
-          ),
-          ingestedAt: new Date().toISOString(),
-        });
-      }
+      await seedOverviewChartSamples(repo);
     }
     const connection = guardedNativeDatabase(fixture.database) as unknown as DB;
     const writerReady = gate();
@@ -108,14 +87,17 @@ test.each([
     });
     const isolated = jest.mocked(readIsolatedOverview);
     isolated.mockClear();
-    isolated.mockImplementation(
-      createSecureOverviewReader(
-        ready,
-        () => connection,
-        key,
-        'synthetic.sqlite',
-      ),
+    const reader = createSecureOverviewReader(
+      ready,
+      () => connection,
+      key,
+      'synthetic.sqlite',
     );
+    isolated.mockImplementation(reader);
+    const { releaseSteps, readDisplaySteps } = deferOverviewDisplaySteps(
+      reader.readDisplaySteps,
+    );
+    Object.assign(isolated, { readDisplaySteps });
     AppState.currentState = 'unknown';
     const view = await render(<OverviewMetrics onEdit={() => {}} />);
     try {
@@ -163,6 +145,7 @@ test.each([
         ).toBeVisible();
         expect(open).not.toHaveBeenCalled();
         expect(screen.queryByTestId('overview-recent-change-steps')).toBeNull();
+        expect(readDisplaySteps).not.toHaveBeenCalled();
         const deniedProbes = protectedDataAvailable.mock.calls.length;
         if (mode === 'late-unlock' || mode === 'wake-still-denied') {
           unlocked = mode === 'late-unlock';
@@ -174,9 +157,15 @@ test.each([
           );
           if (mode === 'late-unlock') {
             expect(
-              await screen.findByTestId('overview-recent-change-steps'),
+              await screen.findByTestId('overview-metric-summary-steps'),
             ).toBeVisible();
             expect(open).toHaveBeenCalledTimes(1);
+            await act(async () => releaseSteps.release());
+            expect(
+              await screen.findByTestId('overview-recent-change-steps'),
+            ).toBeVisible();
+            expect(readDisplaySteps).toHaveBeenCalledTimes(1);
+            expect(open).toHaveBeenCalledTimes(2);
             expect(
               screen.queryByTestId('overview-metric-load-error'),
             ).toBeNull();
@@ -193,6 +182,7 @@ test.each([
               }),
             );
             expect(isolated).toHaveBeenCalledTimes(attempts);
+            expect(readDisplaySteps).not.toHaveBeenCalled();
           }
           expect(protectedDataAvailable.mock.calls.length).toBeGreaterThan(
             deniedProbes,
@@ -216,15 +206,29 @@ test.each([
         );
         if (mode === 'healthy' || mode === 'startup-writer') {
           expect(
-            recent.getByTestId('overview-recent-change-steps'),
+            recent.queryByTestId('overview-recent-change-steps'),
+          ).toBeNull();
+          await act(async () => releaseSteps.release());
+          expect(
+            await recent.findByTestId('overview-recent-change-steps'),
           ).toBeVisible();
+          expect(readDisplaySteps).toHaveBeenCalledTimes(1);
+          expect(open).toHaveBeenCalledTimes(2);
           expect(
             recent.getByTestId('overview-recent-change-sleep'),
           ).toBeVisible();
         } else {
+          await act(async () => releaseSteps.release());
+          await waitFor(() =>
+            expect(readDisplaySteps).toHaveBeenCalledTimes(1),
+          );
+          await act(async () => readDisplaySteps.mock.results[0]?.value);
+          expect(open).toHaveBeenCalledTimes(2);
+          const steps = within(screen.getByTestId('overview-metric-steps'));
           expect(
-            recent.queryByTestId('overview-recent-change-steps'),
-          ).toBeNull();
+            steps.getByText('최근 14일과 오늘에 기록이 없어요.'),
+          ).toBeVisible();
+          expect(steps.queryByText('기록을 불러오지 못했어요.')).toBeNull();
           expect(
             recent.getByText('비교할 기록이 충분하지 않아요.'),
           ).toBeVisible();
@@ -235,6 +239,7 @@ test.each([
       releaseStartupWriter.release();
       await Promise.allSettled([write]);
       await view.unmount();
+      releaseSteps.release();
       app.restore();
       AppState.currentState = initialPhase;
       NativeModules.ConversationExecutionModule = previous;
