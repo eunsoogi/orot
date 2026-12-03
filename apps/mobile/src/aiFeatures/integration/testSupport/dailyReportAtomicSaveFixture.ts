@@ -7,12 +7,12 @@ import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthC
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import * as recovery from '../dailyReportRecoveryBridge';
-import { stableJson } from '../evidenceUtils';
 import {
   atomicReportService,
   edited,
   interleaveDailyReportSave,
   outside,
+  proofProjection,
 } from './dailyReportAtomicSaveDatabase';
 import {
   prepareReportDatabase,
@@ -24,6 +24,8 @@ export const candidate = 'synthetic-run';
 export const competing = 'competing-run';
 type Scenario =
   | 'equivalent'
+  | 'unavailable first proof'
+  | 'unavailable proof with deletion'
   | 'included edit'
   | 'unrelated deletion'
   | 'repeated drift'
@@ -78,6 +80,7 @@ export async function runAtomicSaveRace(scenario: Scenario) {
     await prepareReportDatabase(connection.database);
     const repository = createRecordRepository(connection.database);
     if (
+      scenario === 'unavailable proof with deletion' ||
       scenario === 'unrelated deletion' ||
       scenario === 'delete during reproof'
     )
@@ -90,17 +93,6 @@ export async function runAtomicSaveRace(scenario: Scenario) {
     if (window.status !== 'ready') throw new Error('Missing synthetic day.');
     const snapshot = () =>
       readDailyReportSnapshot(connection.database, window.context, {});
-    const projection = async () => {
-      const current = await snapshot();
-      return stableJson({
-        ...current,
-        sourceSnapshot: {
-          ...current.sourceSnapshot,
-          revision: null,
-          mutationGeneration: null,
-        },
-      });
-    };
     if (hasPrior) {
       const seed = await atomicReportService(
         connection.database,
@@ -163,9 +155,17 @@ export async function runAtomicSaveRace(scenario: Scenario) {
       }
     };
     const interleaving = interleaveDailyReportSave(connection.database, {
+      async beforeProof(reads) {
+        if (reads !== 1 || !scenario.startsWith('unavailable')) return;
+        if (scenario === 'unavailable proof with deletion')
+          await repository.delete('health_observation', 'outside-delete');
+        else
+          await repository.put('health_observation', outside('outside-first'));
+      },
       async afterProof(reads) {
+        if (reads === 1 && scenario.startsWith('unavailable')) return;
         if (reads === 1) {
-          const before = await projection();
+          const before = proofProjection(await snapshot());
           if (scenario === 'included edit')
             await repository.put('health_observation', edited);
           else if (scenario === 'unrelated deletion')
@@ -178,7 +178,7 @@ export async function runAtomicSaveRace(scenario: Scenario) {
             );
           }
           if (scenario === 'equivalent')
-            expect(await projection()).toBe(before);
+            expect(proofProjection(await snapshot())).toBe(before);
         } else if (reads === 2) await late();
       },
       beforeWrite: attempt => {

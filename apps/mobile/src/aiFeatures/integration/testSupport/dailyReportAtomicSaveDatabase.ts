@@ -1,5 +1,7 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
+import type { DailyReportSnapshotResult } from '../../../healthEvidence/healthContext/dailyReportSnapshotResult';
+import { stableJson } from '../evidenceUtils';
 import { createDailyReportService } from '../dailyReportService';
 import type { OnDeviceSelectionWitness } from '../provider';
 import type { calendarFixture } from './dailyReportCalendarTestFixture';
@@ -39,6 +41,7 @@ const generationQuery =
 export function interleaveDailyReportSave(
   underlying: SqlDatabase,
   hooks: {
+    beforeProof?(read: number): Promise<void>;
     afterProof(read: number): Promise<void>;
     beforeWrite(attempt: number): void;
     didWrite(attempt: number): void;
@@ -51,9 +54,11 @@ export function interleaveDailyReportSave(
   let writes = 0;
   const database: SqlDatabase = {
     async execute(sql, args) {
+      const observingProof =
+        providerReturned && sql.startsWith(generationQuery);
+      if (observingProof) await hooks.beforeProof?.(reads + 1);
       const result = await underlying.execute(sql, args);
-      if (providerReturned && sql.startsWith(generationQuery))
-        await hooks.afterProof(++reads);
+      if (observingProof) await hooks.afterProof(++reads);
       return result;
     },
     async transaction(operation) {
@@ -104,3 +109,15 @@ export const edited = {
   ...reportObservation,
   value: { kind: 'quantity' as const, amount: 92, unit: 'count/min' },
 };
+
+/** Compare admitted facts without counting a write to an unrelated record as a data change. */
+export function proofProjection(snapshot: DailyReportSnapshotResult) {
+  return stableJson({
+    ...snapshot,
+    sourceSnapshot: {
+      ...snapshot.sourceSnapshot,
+      revision: null,
+      mutationGeneration: null,
+    },
+  });
+}

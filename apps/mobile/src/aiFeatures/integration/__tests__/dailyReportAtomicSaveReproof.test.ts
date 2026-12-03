@@ -8,6 +8,8 @@ import {
 // Keep every row the same width so Jest does not inject a done callback.
 test.each([
   ['equivalent', 2, 2, candidate, null],
+  ['unavailable first proof', 2, 2, candidate, null],
+  ['unavailable proof with deletion', 1, 1, null, null],
   ['included edit', 1, 1, null, null],
   ['unrelated deletion', 1, 1, null, null],
   ['repeated drift', 2, 2, previous, null],
