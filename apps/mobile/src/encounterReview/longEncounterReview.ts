@@ -162,7 +162,6 @@ export function createLongEncounterReview(
             }));
         if (signal.aborted) return { status: 'cancelled' };
         if (
-          !remote &&
           result?.status === 'invalid-candidates' &&
           !lease.signal.aborted &&
           read.ownerCurrent()

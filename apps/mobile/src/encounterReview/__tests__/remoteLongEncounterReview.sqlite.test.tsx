@@ -45,12 +45,17 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
     'far',
     'revoked',
     'denied',
+    'invalid',
     'late-owner',
     'stopped',
   ] as const)(
     'mounted long remote review preserves exact separate authorization and %s',
     async mode => {
-      const fixtureRun = await harness(mode === 'far' ? 65 : 9, lane);
+      const fixtureRun = await harness(
+        mode === 'far' ? 65 : 9,
+        lane,
+        mode === 'invalid' ? 'wrong-quote' : undefined,
+      );
       const widths = mode === 'far' ? [8, 8, 8, 8, 8, 8, 8, 8, 1] : [8, 1];
       const shouldSave = mode === 'save' || mode === 'far';
       const { choice, prepare, calls, repository } = fixtureRun;
@@ -186,7 +191,13 @@ describe.each(['pcc', 'plan'] as const)('%s', lane => {
           expect(
             await screen.findByText(reviewCopy['consent-denied']),
           ).toBeTruthy();
-        else expect(await screen.findByTestId('encounter-save')).toBeTruthy();
+        else if (mode === 'invalid') {
+          expect(
+            await screen.findByText(reviewCopy['invalid-candidates']),
+          ).toBeTruthy();
+          expect(screen.queryByTestId('encounter-save')).toBeNull();
+          expect(screen.queryByTestId('encounter-text-candidate-0')).toBeNull();
+        } else expect(await screen.findByTestId('encounter-save')).toBeTruthy();
         expect(await fixture.rows()).toHaveLength(0);
         if (mode === 'revoked') {
           await act(() => {
