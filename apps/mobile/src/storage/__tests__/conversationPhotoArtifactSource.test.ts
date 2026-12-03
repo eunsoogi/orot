@@ -145,18 +145,21 @@ test('hidden photo ownership survives undo and finalization returns fenced origi
     if (hidden === null) throw new Error('Expected hidden session.');
     expect(await storage.retainedRequestSourceIds()).toEqual([sourceId]);
     const restored = await storage.undoHiddenSession('session', hidden);
-    const retirePhoto = jest.fn().mockResolvedValue(undefined);
+    const retryConfirmedPhotoCleanup = jest.fn().mockResolvedValue(undefined);
     const retention = createConversationSessionRetention({
       openStorage: async () => storage,
       createId: () => 'unused',
       now: () => '2026-11-13T00:00:00.000Z',
-      retirePhoto,
+      retryConfirmedPhotoCleanup,
     });
     await retention.attachExisting(1, 'session', restored);
     const handle = await retention.hide(1);
     expect(handle?.version).toBe(restored + 1);
     await retention.finalize(handle);
-    expect(retirePhoto).toHaveBeenCalledWith(sourceId);
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(1);
+    expect(await storage.pendingHiddenSessionPhotoCleanup()).toEqual([
+      sourceId,
+    ]);
     expect(await storage.retainedRequestSourceIds()).toEqual([]);
     const marker = await db.database.execute(
       'SELECT id FROM conversation_request_removed_sources WHERE id = ?',

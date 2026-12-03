@@ -3,6 +3,12 @@ import { notifyConversationVisibilityChanged } from './conversationVisibilityEve
 import { listConversationSessionPage } from './conversationSessionPages';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
+// Match the native deletion fence. Completed claims keep the ownership ban.
+const pendingPhotoClaim = `p.pending = 1
+  AND EXISTS (SELECT 1 FROM conversation_request_removed_sources m WHERE m.id = p.source_id)
+  AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id = p.source_id)
+  AND NOT EXISTS (SELECT 1 FROM conversation_request_sources x WHERE x.source_id = p.source_id)`;
+
 /** Hide immediately from discovery while keeping one recoverable undo until finalization. */
 export function createConversationSessionVisibility(
   database: SqlDatabase,
@@ -121,13 +127,22 @@ export function createConversationSessionVisibility(
     async pendingHiddenSessionPhotoCleanup() {
       await ensure();
       const result = await database.execute(
-        'SELECT p.source_id FROM conversation_session_photo_cleanup p WHERE p.pending = 1 AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id = p.source_id) AND NOT EXISTS (SELECT 1 FROM conversation_request_sources x WHERE x.source_id = p.source_id)',
+        `SELECT p.source_id FROM conversation_session_photo_cleanup p WHERE ${pendingPhotoClaim}`,
       );
       return result.rows.map(row => {
         if (!isConversationPhotoSourceId(row.source_id))
           throw new Error('Invalid photo cleanup identity.');
         return row.source_id;
       });
+    },
+    async completeHiddenSessionPhotoCleanup(sourceId: string) {
+      if (!isConversationPhotoSourceId(sourceId))
+        throw new Error('Invalid photo cleanup identity.');
+      await ensure();
+      await database.execute(
+        `UPDATE conversation_session_photo_cleanup AS p SET pending = 0 WHERE p.source_id = ? AND ${pendingPhotoClaim}`,
+        [sourceId],
+      );
     },
   };
 }

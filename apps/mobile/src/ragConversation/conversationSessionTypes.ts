@@ -18,6 +18,7 @@ export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 
 type Retention = ReturnType<typeof createConversationSessionRetention>;
 export interface ConversationSessionOptions {
+  readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
   readonly writeDirectPhotoReply?: ReturnType<

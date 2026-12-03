@@ -18,7 +18,7 @@ type Protection = {
 export function createConversationRetentionRemoval(
   input: {
     openStorage: () => Promise<Storage>;
-    retirePhoto?: (sourceId: string) => Promise<void>;
+    retryConfirmedPhotoCleanup?: () => Promise<void>;
     reconcileStoredPhotos?: () => Promise<void>;
   },
   slots: Map<number, ConversationRetentionSlot>,
@@ -101,8 +101,7 @@ export function createConversationRetentionRemoval(
         )
           return;
         await Promise.allSettled([
-          // The legacy void discard is best-effort, never a durable removal receipt.
-          ...sources.map(source => input.retirePhoto?.(source)),
+          sources.length ? input.retryConfirmedPhotoCleanup?.() : undefined,
           input.reconcileStoredPhotos?.(),
         ]);
       } finally {
