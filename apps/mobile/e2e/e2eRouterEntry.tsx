@@ -22,6 +22,9 @@ switch (selectEntryRoute(launchSettings)) {
   case 'live-voice-geometry':
     require('./liveVoiceGeometryEntry');
     break;
+  case 'live-voice-status-speech':
+    require('./liveVoiceStatusSpeechEntry');
+    break;
   case 'agent-memory':
     require('./agentMemoryProbeEntry');
     break;
