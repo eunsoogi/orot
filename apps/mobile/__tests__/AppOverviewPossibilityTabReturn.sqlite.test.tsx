@@ -24,7 +24,7 @@ import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
 } from '../src/storage/secureDatabase';
-import * as possibility from '../src/routes/overview/readOverviewPossibilitySelection';
+import * as possibility from '../src/generatedReports/readLatestOwnedPossibility';
 
 jest.mock('../src/ragConversation/conversationExecutionNative');
 jest.mock('../src/backup/backupSupport', () => ({
@@ -69,10 +69,7 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
   jest
     .mocked(isCurrentLocalAgentMemoryDatabase)
     .mockImplementation(candidate => candidate === data.database);
-  const read = jest.spyOn(
-    possibility,
-    'loadOverviewPossibilityFollowingWriters',
-  );
+  const read = jest.spyOn(possibility, 'readLatestOwnedPossibility');
   let view: Awaited<ReturnType<typeof render>> | undefined;
   try {
     view = await render(<App loadRecordings={async () => []} />);
@@ -90,6 +87,11 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
     expect(screen.getByTestId('records-title')).toBeVisible();
     await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
     expect(within(overview).getByText(answer.observations)).toBeVisible();
+    expect(
+      within(overview).queryByText(
+        '저장한 질병 가능성 보고서를 확인하고 있어요.',
+      ),
+    ).toBeNull();
     expect(read).toHaveBeenCalledTimes(reads);
     expect(generate).toHaveBeenCalledTimes(1);
 
