@@ -97,9 +97,10 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
         }
         app.launch()
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        let page = try openHealthLibrary(app)
+        let page = try openHealthLibrary(app, category: "health-record-filter-heart_rate")
         try captureHealthLibraryDrag(app, page: page, layout: "compact")
         try expandScene(app, page: page, session: session)
+        XCTAssertTrue(app.buttons["health-record-filter-heart_rate"].isSelected, "The same native Heart Rate chip must remain selected after reflow without reopening or retapping.")
         // Reopen at the top of the expanded list before sampling its indicator and positioning the menu.
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["records-title"])
@@ -113,14 +114,13 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func openHealthLibrary(_ app: XCUIApplication) throws -> XCUIElement {
+    private func openHealthLibrary(_ app: XCUIApplication, category: String = "health-record-filter-all") throws -> XCUIElement {
         try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "records-open-health-library", owners: [.init(identifier: "navigation-route-scroll")], testCase: self)
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
-        let all = "health-record-filter-all"
-        try HealthRecordsBoundaryUITestConditions.tap(app, identifier: all, owners: [
+        try HealthRecordsBoundaryUITestConditions.tap(app, identifier: category, owners: [
             .init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true),
         ], testCase: self)
-        XCTAssertTrue(app.buttons[all].isSelected, "An unobstructed category touch must still be delivered to the menu.")
+        XCTAssertTrue(app.buttons[category].isSelected, "An unobstructed category touch must still be delivered to the menu.")
         return UITestConditions.element(app, "health-records-scroll")
     }
 

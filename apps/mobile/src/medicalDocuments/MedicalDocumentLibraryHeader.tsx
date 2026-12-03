@@ -71,13 +71,15 @@ const materialFirstRowExtension = 40;
 const medicalDocumentLibraryMaterialReach =
   medicalDocumentLibraryTitleGap + materialFirstRowExtension;
 
-/** One fixed, touch-transparent material over the scrolling photos. The sharp
+/** One touch-transparent material behind the catalog heading. The sharp
  * heading is a sibling, and the navigation rail stays above the route. */
 export function MedicalDocumentLibraryHeader({
   title,
   onHeight,
+  scrollsWithRows,
 }: {
   readonly title: string;
+  readonly scrollsWithRows: boolean;
   readonly onHeight: (height: number) => void;
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
@@ -134,7 +136,7 @@ export function MedicalDocumentLibraryHeader({
     <View
       ref={ref}
       onLayout={measure}
-      style={styles.header}
+      style={scrollsWithRows ? styles.flowHeader : styles.header}
       pointerEvents="box-none"
       testID="medical-document-library-header"
     >
@@ -163,6 +165,10 @@ export function MedicalDocumentLibraryHeader({
 
 const styles = StyleSheet.create({
   header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
+  flowHeader: {
+    position: 'relative',
+    marginBottom: medicalDocumentLibraryTitleGap,
+  },
   material: {
     position: 'absolute',
     top: 0,

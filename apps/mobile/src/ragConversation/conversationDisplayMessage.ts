@@ -24,6 +24,7 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly archivedDirectPhotoId?: string;
   /** A live display-only row may ask the protected archive after publication settles. */
   readonly directPhotoStorageSettled?: true;
+  readonly directPhotoStorageUnconfirmed?: true;
   readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
   readonly savedCitations?: readonly import('./savedArchivedCitations').SavedArchivedCitation[];
   /** Original accepted reply instant; omitted for legacy messages without one. */

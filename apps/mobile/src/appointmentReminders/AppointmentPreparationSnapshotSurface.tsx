@@ -26,6 +26,7 @@ export const hasAppointmentPreparationSnapshotSurface = Surface !== null;
 /** The native cover is installed only when UIKit reports protected-data loss. */
 export function AppointmentPreparationSnapshotSurface({
   onLocalized,
+  onBound,
   presentationGeneration,
   onDetached,
   retireOnWindowRebind,
@@ -33,6 +34,7 @@ export function AppointmentPreparationSnapshotSurface({
   ...props
 }: ViewProps & {
   onLocalized(generation: number): void;
+  onBound?(generation: number): void;
   onDetached?(generation: number): void;
   retireOnWindowRebind?: boolean;
   parkOnSameWindowDetach?: boolean;
@@ -49,6 +51,7 @@ export function AppointmentPreparationSnapshotSurface({
         // Only a fresh read started after this exact active generation may
         // reveal the native surface. Covered/detached deliveries cannot ack.
         if (!Number.isSafeInteger(generation) || generation <= 0) return;
+        if (kind === 'bound') onBound?.(generation);
         if (kind === 'localized') onLocalized(generation);
         if (kind === 'detached') onDetached?.(generation);
       }}
