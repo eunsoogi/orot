@@ -1,21 +1,21 @@
 import {
   startupCanonicalReportPresentation as presentation,
   startupSummaryFallbackPresentation,
-  useRetireReportActionOnUnmount,
 } from './startupCanonicalReportPresentation';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
+import { createOverviewReportSceneReceipt } from '../../generatedReports/overviewReportSceneReceipt';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { useGeneratedReportAccess } from '../../generatedReports/useGeneratedReportAccess';
+import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { entryIntentSender } from '../../ragConversation/entryIntentSender';
+import { useOverviewHealthSummaryGeneration } from './useOverviewHealthSummaryGeneration';
 import {
-  canSelectConversationChoice,
-  selectConversationChoice,
-} from '../../ragConversation/selectConversationChoice';
-import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
+  currentOverviewHealthSummaryKey,
+  useOverviewHealthSummarySelection,
+} from './useOverviewHealthSummarySelection';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import {
   OverviewHealthSummaryResult,
@@ -23,13 +23,11 @@ import {
   type SummarySourceNavigation,
 } from './OverviewHealthSummaryResult';
 import {
-  canReadOverviewHealthSummary,
-  newestOverviewHealthSummary,
   ownsOverviewHealthSummarySelection,
   openOverviewHealthSummaryStorage,
-  readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
-import { useOverviewSummaryUnlock } from './useOverviewSummaryUnlock';
+import { readWithOverviewSummaryContinuity } from './readOverviewSummaryWithContinuity';
+import { useRetainedNativeUnlock } from '../../navigation/confirmRetainedNativeForeground';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
@@ -56,64 +54,69 @@ export function useOverviewHealthSummaryArtifactState({
   ...navigation
 }: OverviewHealthSummaryOwner) {
   const epoch = useRef<AbortController | undefined>(undefined);
-  const start = useRef<Promise<unknown> | undefined>(undefined);
   const failed = useRef<string | undefined>(undefined);
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
-  const [busy, setBusy] = useState(false);
   const protect =
     useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
+  const retained =
+    useRef<ReturnType<typeof holdOverviewSavedReportContinuity>>(undefined);
+  const settled = useRef(false);
   const abort = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
     protect.current = undefined;
+    retained.current = undefined;
+    settled.current = false;
   }, []);
   const invalidate = useCallback(() => {
     abort();
     setState({ status: 'loading' });
     wake();
   }, [abort]);
-  const { canAccess, accessVersion } = useGeneratedReportAccess(
-    active,
-    ownership,
-    invalidate,
-    abort,
-  );
-  useOverviewSummaryUnlock(active, canAccess, invalidate);
+  const { canAccess, accessVersion, actionVersion } =
+    useOverviewSavedReportAccess(
+      active,
+      ownership,
+      invalidate,
+      abort,
+      retained,
+      actionsCurrent,
+    );
+  useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
-  const snapshot = useConversationPresentationSnapshot(store, canAccess);
-  const session = snapshot.sessions.find(
-    value => value.id === snapshot.activeId,
-  );
-  const candidate = newestOverviewHealthSummary(session);
-  const lease = canReadOverviewHealthSummary(session)
-    ? store.savedReportLease(snapshot.activeId)
-    : undefined;
-  const key = stableJson([snapshot.activeId, lease, candidate]);
-  const latest = useRef({ key, lease, candidate });
-  latest.current = { key, lease, candidate };
+  const { snapshot, session, lease, latest, key } =
+    useOverviewHealthSummarySelection(store, canAccess);
   useEffect(() => {
     if (!canAccess()) return;
     const asked = latest.current;
     if (asked.key !== key) return;
     const controller = new AbortController();
     epoch.current = controller;
-    const current = () =>
+    const owns = () =>
       epoch.current === controller &&
       !controller.signal.aborted &&
-      canAccess() &&
-      latest.current.key === asked.key &&
+      (ownership?.isCurrent() ?? true) &&
+      currentOverviewHealthSummaryKey(store) === asked.key &&
       ownsOverviewHealthSummarySelection(store, snapshot.activeId, asked.lease);
+    const current = () => owns() && canAccess();
     const deny = () => {
-      if (!current()) return;
+      if (epoch.current !== controller || controller.signal.aborted) return;
       abort();
       setState({ status: 'error' });
     };
     setState({ status: 'loading' });
-    const native = watchSavedReportNativeProtection(controller.signal, deny);
+    const native = watchSavedReportNativeProtection(
+      controller.signal,
+      deny,
+      undefined,
+      () => retained.current !== undefined && owns(),
+    );
+    const scene = createOverviewReportSceneReceipt(controller.signal, owns);
     const read = async () => {
       try {
         if (!native || !(await native.confirm()) || !current()) return;
+        if (!(await scene.open()) || !current()) return deny();
         protect.current = native;
         if (!asked.lease && !asked.candidate) {
           setState({
@@ -122,16 +125,30 @@ export function useOverviewHealthSummaryArtifactState({
           return;
         }
         if (!asked.lease) return deny();
-        const value = await readOverviewHealthSummary(
+        const { value, continuity } = await readWithOverviewSummaryContinuity(
           openStorage,
           asked.lease,
           asked.candidate,
           current,
+          {
+            signal: controller.signal,
+            scene,
+            owns,
+            retire: reason => {
+              if (epoch.current !== controller || controller.signal.aborted)
+                return;
+              if (reason === 'writer') invalidate();
+              else deny();
+            },
+          },
         );
         if (!(await native.confirm()) || !current()) return;
-        if (value?.status === 'saved')
+        if (!(await scene.confirmRead()) || !current()) return deny();
+        if (value?.status === 'saved') {
+          retained.current = continuity;
+          settled.current = continuity?.isRetained() === true;
           setState({ status: 'saved', value, key: asked.key });
-        else
+        } else
           setState({
             status:
               value === null && failed.current !== asked.key
@@ -151,8 +168,11 @@ export function useOverviewHealthSummaryArtifactState({
     abort,
     accessVersion,
     canAccess,
+    invalidate,
     key,
+    latest,
     openStorage,
+    ownership,
     snapshot.activeId,
     store,
     ver,
@@ -165,61 +185,32 @@ export function useOverviewHealthSummaryArtifactState({
         epoch.current === renderedEpoch &&
         !renderedEpoch.signal.aborted &&
         canAccess() &&
-        latest.current.key === key &&
+        currentOverviewHealthSummaryKey(store) === key &&
         store.getSnapshot().activeId === snapshot.activeId &&
         stableJson(store.savedReportLease(snapshot.activeId)) ===
           stableJson(lease),
       ),
     [canAccess, key, lease, renderedEpoch, snapshot.activeId, store],
   );
-  const canAct = () => current() && actionsCurrent?.() !== false;
-  const disabled =
-    busy ||
-    !canAct() ||
-    !protect.current ||
-    !session ||
-    !canSelectConversationChoice(store, session);
-  const create = async () => {
-    const native = protect.current;
-    if (disabled || start.current || !native || !canAct()) return;
-    // Own the synchronous tap before the protected native probe yields.
-    const operation = (async () => {
-      if (!(await native.confirm()) || !canAct()) return;
-      if (!selectConversationChoice(store, 'health-summary', canAct)) return;
-      const selected = store
-        .getSnapshot()
-        .sessions.find(row => row.id === snapshot.activeId);
-      if (!selected?.entryPrompt || !canAct()) return;
-      failed.current = undefined;
-      await store.sendQuickPrompt(
-        selected.id,
-        selected.entryPrompt,
-        entryIntentSender(store, selected.id, services.sendRagMessage),
-      );
-      if (
-        store.getSnapshot().sessions.find(row => row.id === selected.id)
-          ?.error &&
-        current()
-      )
-        failed.current = key;
-    })();
-    start.current = operation;
-    setBusy(true);
-    try {
-      await operation;
-    } catch {
-      if (current()) failed.current = key;
-    } finally {
-      if (start.current === operation) {
-        start.current = undefined;
-        setBusy(false);
-        if (current()) invalidate();
-      }
-    }
-  };
-  useRetireReportActionOnUnmount(start);
-  if (!canAccess()) return undefined;
-  if (state.status === 'saved' && state.key === key && current())
+  const renderAction = actionVersion.current;
+  const generationActionsCurrent = () =>
+    actionVersion.current === renderAction && actionsCurrent?.() !== false;
+  const { canAct, disabled, create, busy } = useOverviewHealthSummaryGeneration(
+    {
+      current,
+      actionsCurrent: generationActionsCurrent,
+      store,
+      session,
+      activeId: snapshot.activeId,
+      key,
+      protect,
+      failed,
+      invalidate,
+      send: services.sendRagMessage,
+    },
+  );
+  if (!active) return undefined;
+  if (canAccess() && state.status === 'saved' && state.key === key && current())
     return presentation(
       true,
       <OverviewHealthSummaryResult
@@ -235,7 +226,7 @@ export function useOverviewHealthSummaryArtifactState({
       />,
     );
   return startupSummaryFallbackPresentation(
-    state,
+    !canAccess() ? { status: 'loading' } : state,
     Boolean(session?.restoring),
     current,
     Boolean(lease),

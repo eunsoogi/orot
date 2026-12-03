@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -19,6 +20,7 @@ import {
 import { openVisitWidgetJoinFixture } from './overviewVisitWidgetJoinFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+registerOverviewNativeSceneFixture();
 jest.mock('../../layout/AppButton', () => {
   const actual: typeof import('../../layout/AppButton') = jest.requireActual(
     '../../layout/AppButton',
