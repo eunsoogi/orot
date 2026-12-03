@@ -5,6 +5,8 @@ export const systemDisplayModeTest =
 export const iosAcceptanceDiagnosticTests = [
   // This fresh-install probe reads protected Apple pages without configuring a model.
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
+  // Use a fresh native Apple protected owner and a finite synthetic model script.
+  'OrotUITests/AppleProtectedTranscriptUITests/testProtectedAppleReviewRequiresFreshApprovalAfterForegroundReturn',
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
   // The held Visit request must lose its actual short lease on an owned Core Simulator.
