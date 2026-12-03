@@ -1,4 +1,7 @@
-import { AppointmentQuestionRoutes } from './AppointmentQuestionRoutes';
+import {
+  AppointmentManagementRoute,
+  AppointmentQuestionRoutes,
+} from './AppointmentQuestionRoutes';
 import { useVisitDayQuestionsEntry } from './useVisitDayQuestionsEntry';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
@@ -8,8 +11,6 @@ import { useIsFocused } from '@react-navigation/native';
 import { RecordingReviewRoute } from './RecordingReviewRoute';
 import RecordingScreen from '../recording/RecordingScreen';
 import { transcriptEvidenceService } from '../transcription/transcriptEvidenceService';
-import { t } from '../i18n';
-import { RouteLoadError } from './RouteLoadError';
 import OverviewRoute from './OverviewRoute';
 import { SavedRecordingsRoute } from './SavedRecordingsRoute';
 import { RecordsRoute } from './RecordsRoute';
@@ -17,7 +18,6 @@ import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
 import { SettingsRoute } from './SettingsRoute';
 import { SettingsDetailsRoute } from './SettingsDetailsRoute';
 import { HealthRecordsDestination } from './HealthRecordsRoute';
-import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import { useRootTabPresentation } from './RetainedRootTabPresentation';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -209,18 +209,9 @@ export function AppRouteContent({
       return <RecordsMaterialDestination {...props} />;
     }
     case 'appointments':
-      return appointmentRepository ? (
-        <AppointmentsScreen
-          fullNavigationLane
-          active={active}
-          repository={appointmentRepository}
-          onAppointmentsChanged={() => refreshAppointments()}
-        />
-      ) : (
-        <RouteLoadError
-          title={t('appointments.title')}
-          message={t('appointments.openError')}
-          onRetry={() => refreshAppointments()}
+      return (
+        <AppointmentManagementRoute
+          {...{ actions, active, appointmentRepository, refreshAppointments }}
         />
       );
     case 'settings-accounts':

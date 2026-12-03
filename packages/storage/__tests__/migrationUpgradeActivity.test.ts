@@ -82,7 +82,7 @@ test.each(['committed', 'failed'] as const)(
           operation({
             ...tx,
             async execute(sql, binds) {
-              if (sql === 'PRAGMA user_version = 20') {
+              if (sql === 'PRAGMA user_version = 21') {
                 enter();
                 await held;
                 if (outcome === 'failed') throw new Error('Synthetic migration I/O failure.');
@@ -152,7 +152,7 @@ test.each(['missing', 'present'] as const)(
       });
       expect(observeUpgrade).not.toHaveBeenCalled();
       expect((await connection.database.execute('PRAGMA user_version')).rows[0].user_version).toBe(
-        20,
+        21,
       );
     } finally {
       connection.close();
