@@ -22,6 +22,7 @@ import type { NavigationLeaveState } from '../navigation';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import MedicalAppointmentClassificationScreen from './MedicalAppointmentClassificationScreen';
+import { useMedicalAppointmentRepository } from './useMedicalAppointmentRepository';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 
 interface MedicalAppointmentRouteProps {
@@ -59,31 +60,13 @@ export default function MedicalAppointmentRoute({
   selectedAiResolverOptions,
 }: MedicalAppointmentRouteProps) {
   const focused = useIsFocused();
-  const [repository, setRepository] = useState<AppointmentRepository | null>(
-    null,
-  );
-  const [repositoryLoadError, setRepositoryLoadError] = useState(false);
-  const [repositoryLoadAttempt, setRepositoryLoadAttempt] = useState(0);
+  const { repository, repositoryLoadError, retryRepository } =
+    useMedicalAppointmentRepository(loadAppointments, focused);
   const [selectedAi, setSelectedAi] = useState<SelectedAiResolution | null>(
     null,
   );
 
-  useEffect(() => {
-    let active = true;
-    setRepository(null);
-    setRepositoryLoadError(false);
-    Promise.resolve()
-      .then(loadAppointments)
-      .then(value => {
-        if (active) setRepository(value);
-      })
-      .catch(() => {
-        if (active) setRepositoryLoadError(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [loadAppointments, repositoryLoadAttempt]);
+  const [providerChecking, setProviderChecking] = useState(true);
 
   useEffect(() => {
     // The retained scene must reload selection after returning from the model settings page.
@@ -95,7 +78,13 @@ export default function MedicalAppointmentRoute({
     }
 
     let active = true;
-    setSelectedAi(null);
+    setProviderChecking(true);
+    setSelectedAi(current =>
+      current?.status === 'ready' &&
+      current.option.privacyBoundary === 'on-device'
+        ? current
+        : null,
+    );
     // Provider and account lookups are independent from the local manual repository.
     Promise.resolve()
       .then(() => resolveCalendarModel(selectedAiResolverOptions))
@@ -104,6 +93,9 @@ export default function MedicalAppointmentRoute({
       })
       .catch(() => {
         if (active) setSelectedAi({ status: 'unavailable' });
+      })
+      .finally(() => {
+        if (active) setProviderChecking(false);
       });
     return () => {
       active = false;
@@ -120,7 +112,7 @@ export default function MedicalAppointmentRoute({
             accessibilityLabel: retryLabel,
             testID: 'medical-appointments-retry',
             systemImageName: 'arrow.clockwise',
-            onPress: () => setRepositoryLoadAttempt(attempt => attempt + 1),
+            onPress: retryRepository,
           },
         ]
       : [],
@@ -135,7 +127,7 @@ export default function MedicalAppointmentRoute({
         <Text accessibilityRole="alert">{t('appointments.openError')}</Text>
         {!hasDock ? (
           <Button
-            onPress={() => setRepositoryLoadAttempt(attempt => attempt + 1)}
+            onPress={retryRepository}
             testID="medical-appointments-retry"
             title={t('appointments.retry')}
           />
@@ -184,6 +176,7 @@ export default function MedicalAppointmentRoute({
         repository={repository}
         selectedProvider={resolvedAi?.option ?? null}
         recipient={resolvedAi?.recipient ?? null}
+        executionAllowed={focused && !providerChecking}
         selectedProviderUnavailable={selectedAi.status === 'unavailable'}
         onOpenCalendarSettings={onOpenCalendarSettings}
         onOpenProviderSelection={onOpenProviderSelection}
