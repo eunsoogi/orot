@@ -102,10 +102,10 @@ import XCTest
             let companion = node(app, "conversation-composer-companion")
             let composer = node(app, "rag-conversation-composer")
             let draft = node(app, "rag-conversation-input")
-            let body = companion.descendants(matching: .any).matching(identifier: "overview-pending-photo-body").firstMatch
             let previews = companion.buttons.matching(identifier: "conversation-sent-photo-open")
             let receipt = companion.staticTexts.matching(identifier: "conversation-message-receipt")
             let window = app.windows.firstMatch
+            let captionScrolls = window.scrollViews.containing(.any, identifier: "conversation-user-message")
             var recorded = Set<String>()
             /// Save the first sample at each boundary even if XCTest is interrupted inside the wait.
             func record(_ boundary: String, _ sample: @autoclosure () -> String) {
@@ -119,16 +119,24 @@ import XCTest
             let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 guard draft.exists, let draftValue = draft.value as? String,
                       draftValue.isEmpty || draftValue == draft.placeholderValue,
-                      composer.exists, companion.exists, body.exists, window.exists
+                      composer.exists, companion.exists, window.exists
                 else {
-                    record("ownership not visible", "companion=\(companion.exists), body=\(body.exists), composer=\(composer.exists)")
+                    record("ownership not visible", "companion=\(companion.exists), composer=\(composer.exists)")
                     return false
                 }
-                let captionScroll = body.elementType == .scrollView ? body : body.scrollViews.firstMatch
-                guard captionScroll.exists else { return false }
                 let frames = SentPhotoObservation.exactVisibleMessageFrames(
                     in: app, transcript: window, bodyID: "conversation-user-message", text: caption,
                 )
+                // The painted caption can outlive its wrapper's AX identifier. Require its actual native scroll owner.
+                let scrollFrames = captionScrolls.allElementsBoundByIndex.map(\.frame)
+                let companionFrame = companion.frame
+                guard frames.count == 1, let scrollFrame = pendingCaptionScrollFrame(
+                    containing: frames[0], in: companionFrame, candidates: scrollFrames,
+                ) else {
+                    record("caption scroll owner unresolved",
+                           "exact caption frames=\(frames), companion=\(companionFrame), scroll candidates=\(scrollFrames)")
+                    return false
+                }
                 let keyboard = app.keyboards.firstMatch
                 let bounds = window.frame
                 let composerFrame = composer.frame
@@ -136,9 +144,8 @@ import XCTest
                 let bottom = min(composerFrame.minY, keyboardFrame?.minY ?? bounds.maxY)
                 let unobscured = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width,
                                         height: max(0, bottom - bounds.minY))
-                let scrollFrame = captionScroll.frame
                 let viewport = scrollFrame.intersection(unobscured)
-                let captionFits = frames.count == 1 && captionFrameIsVisible(frames[0], in: viewport, fully: colors.count == 1)
+                let captionFits = captionFrameIsVisible(frames[0], in: viewport, fully: colors.count == 1)
                 record(captionFits ? "caption geometry accepted" : "caption geometry rejected",
                        "exact caption frames=\(frames), scroll=\(scrollFrame), viewport=\(viewport), window=\(bounds), composer=\(composerFrame), keyboard=\(String(describing: keyboardFrame))")
                 guard captionFits else { return false }
@@ -201,6 +208,14 @@ import XCTest
                 XCTAssertEqual(UITestConditions.wait(for: [arrived]), .completed, "Fixture did not report \(result)")
             }
         }
+    }
+
+    /// A route scroll or an ambiguous nested scroll cannot establish ownership of the pending caption.
+    private func pendingCaptionScrollFrame(containing caption: CGRect, in companion: CGRect, candidates: [CGRect]) -> CGRect? {
+        let owned = candidates.filter {
+            FormScrollGeometry.valid($0) && companion.contains($0) && !$0.intersection(caption).isEmpty
+        }
+        return owned.count == 1 ? owned[0] : nil
     }
 
     /// The short caption must fit. The deliberately long caption may extend below its scroll viewport.
