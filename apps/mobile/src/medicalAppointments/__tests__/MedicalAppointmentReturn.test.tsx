@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   renderWithRootSafeArea,
   withRootSafeArea,
@@ -40,7 +40,7 @@ async function openClassification() {
     recipient: 'local',
     remoteProcessing: false,
   });
-  jest
+  const classify = jest
     .spyOn(workflow, 'classifyCalendarEvents')
     .mockResolvedValue(result([candidate]));
   let owner = {};
@@ -77,6 +77,8 @@ async function openClassification() {
   await screen.findByText('기존 진료 일정');
   return {
     candidate,
+    classify,
+    previous,
     loadAppointments,
     replaceDatabase: () => {
       owner = {};
@@ -106,4 +108,26 @@ test('reopens the repository after going back with the same loader and a new dat
     await screen.findByTestId('medical-appointment-fullscreen'),
   ).toBeVisible();
   expect(screen.queryByText('기존 진료 일정')).toBeNull();
+});
+
+test('retires settled and delayed results when Calendar becomes write-only', async () => {
+  const { candidate, classify, previous, rerender } =
+    await openClassification();
+  await rerender(calendarSyncState([candidate], 'writeOnly'));
+  expect(screen.queryByText('기존 진료 일정')).toBeNull();
+  await rerender(calendarSyncState([candidate]));
+  let finish!: (value: workflow.ClassificationRunResult) => void;
+  classify.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve;
+      }),
+  );
+  await fireEvent.press(screen.getByTestId('medical-appointment-import'));
+  await waitFor(() => expect(classify).toHaveBeenCalledTimes(2));
+  const saves = jest.mocked(previous.confirmCalendarEvent).mock.calls.length;
+  await rerender(calendarSyncState([candidate], 'writeOnly'));
+  await act(async () => finish(result([candidate])));
+  expect(screen.queryByText('기존 진료 일정')).toBeNull();
+  expect(previous.confirmCalendarEvent).toHaveBeenCalledTimes(saves);
 });

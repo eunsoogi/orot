@@ -13,7 +13,6 @@ import {
 
 import { subscribeClassificationRevocation } from './subscribeClassificationRevocation';
 import type { MedicalAppointmentClassificationScreenProps } from './medicalAppointmentClassificationScreenProps';
-
 /** Import only confidently medical occurrences from the current authorized Calendar view. */
 export default function MedicalAppointmentClassificationScreen({
   bridge,
@@ -46,7 +45,9 @@ export default function MedicalAppointmentClassificationScreen({
       : selectedProvider;
 
   const calendarAccessRevoked =
-    calendarSync.access === 'denied' || calendarSync.access === 'restricted';
+    calendarSync.access === 'denied' ||
+    calendarSync.access === 'restricted' ||
+    calendarSync.access === 'writeOnly';
   useEffect(() => {
     function retire() {
       activeRun.current?.abort();
