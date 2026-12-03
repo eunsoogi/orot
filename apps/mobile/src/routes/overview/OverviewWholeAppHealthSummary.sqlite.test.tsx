@@ -71,6 +71,7 @@ function protection() {
 
 test.each([
   'displayed',
+  'legacy-archive',
   'native-denied',
   'exact-projection-rejected',
   'in-period-stock-write',
@@ -124,6 +125,25 @@ test.each([
         throw new Error('Synthetic lease missing');
       const saved = await f.storage.list();
       expect(saved).toHaveLength(1);
+      if (reason === 'legacy-archive') {
+        // An older protected archive committed the typed reference directly,
+        // before request and completion checkpoints were persisted.
+        const legacyId = 'synthetic-legacy-summary';
+        await f.database.execute(
+          `INSERT INTO conversation_artifacts (id, session_id, created_at, result_json)
+           SELECT ?, session_id, created_at, json_set(result_json, '$.id', ?)
+           FROM conversation_artifacts WHERE id = ?`,
+          [legacyId, legacyId, id],
+        );
+        await f.database.execute(
+          'DELETE FROM conversation_artifacts WHERE id = ?',
+          [id],
+        );
+        const read = await openOverviewHealthSummaryStorage();
+        expect(await read.newestSummaryId?.({ id: sessionId, version })).toBe(
+          legacyId,
+        );
+      }
       if (reason === 'exact-projection-rejected') {
         // Reproduce the shape a legacy-period quarantine can retain: the exact
         // conversation linkage survives, but the backing Summary is not eligible.

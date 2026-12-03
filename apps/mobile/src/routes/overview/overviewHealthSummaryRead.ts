@@ -43,18 +43,21 @@ type Storage = Pick<
   readonly newestSummaryId?: (lease: Lease) => Promise<string | null>;
 };
 
-const newestSelected = `SELECT a.id
-  FROM conversation_artifacts a
-  JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=? AND s.hidden=0
-  JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-  JOIN conversation_completions c ON c.message_id=a.id AND c.session_id=a.session_id
-  WHERE s.id=? AND CASE WHEN json_valid(a.result_json) THEN
+// Locate the typed reference before validating the checkpoint and backing
+// Summary. A failed proof must not be mistaken for an empty authorized lease.
+const newestSelected = `SELECT (
+  SELECT a.id FROM conversation_artifacts a
+  WHERE a.session_id=s.id AND CASE WHEN json_valid(a.result_json) THEN
     json_type(a.result_json, '$.healthSummary') IS NOT NULL AND
     json_extract(a.result_json, '$.status')='complete' ELSE 0 END
-  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)
   AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
   AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id=a.id)
-  ORDER BY a.created_at DESC, a.id DESC LIMIT 1`;
+  ORDER BY a.created_at DESC, a.id DESC LIMIT 1
+) AS id
+FROM conversation_artifact_sessions s
+JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
+WHERE s.version=? AND s.id=? AND s.hidden=0
+AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)`;
 
 /** Discover identity only, on the exact protected attached lease; the ordinary
  * presentation reader still validates the selected original's full lineage. */
@@ -80,7 +83,7 @@ export function createOverviewHealthSummaryStorage(
         lease.version,
         lease.id,
       ]);
-      if (!current(database))
+      if (!current(database) || rows.length !== 1)
         throw new Error('The saved Summary owner retired.');
       const id = rows[0]?.id;
       return typeof id === 'string' && id ? id : null;
