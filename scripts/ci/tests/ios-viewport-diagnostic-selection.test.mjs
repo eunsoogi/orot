@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import test from 'node:test';
 import {
+  compactLiveVoiceSpeechDiagnostic,
   duoAcceptanceDiagnosticTests,
   iosAcceptanceDiagnosticTests,
 } from '../ios-acceptance-diagnostic-inventory.mjs';
@@ -83,4 +84,73 @@ test('Recent Records outer drag selects only the explicit Duo journey', () => {
     () => resolveIosTestProfileSelection('core', [recent]),
     /Duo or their existing fixture profile/,
   );
+});
+
+test('expanded Live large-text transcript stays an explicit single Duo diagnostic', () => {
+  const selector =
+    'OrotUITests/LiveVoiceExpandedTranscriptUITests/testExpandedLiveStackWithLargeTextAndLongTranscript';
+  assert.ok(duoAcceptanceDiagnosticTests.includes(selector));
+  assert.ok(!iosTestInventory('duo').includes(selector));
+  assert.deepEqual(resolveIosTestProfileSelection('duo', [selector]), {
+    fixtureSelection: null,
+    hostPreparation: false,
+    isFixtureProfile: false,
+  });
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [selector]),
+    /Duo or their existing fixture profile/,
+  );
+});
+
+test('Live VoiceOver comparison requires one explicitly selected diagnostic on its own profile', () => {
+  const expanded =
+    'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsExpandedLiveStatusAndControlsInOrder';
+  const compact = compactLiveVoiceSpeechDiagnostic;
+  assert.ok(iosAcceptanceDiagnosticTests.includes(compact));
+  assert.ok(duoAcceptanceDiagnosticTests.includes(expanded));
+  assert.ok(!iosTestInventory('core').includes(compact));
+  assert.ok(!iosTestInventory('duo').includes(expanded));
+  assert.doesNotThrow(() => resolveIosTestProfileSelection('core', [compact]));
+  assert.doesNotThrow(() => resolveIosTestProfileSelection('duo', [expanded]));
+  for (const profile of ['duo', 'speech', 'fixtures']) {
+    assert.throws(
+      () => resolveIosTestProfileSelection(profile, [compact]),
+      /explicit single Core diagnostic/,
+    );
+  }
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [compact, iosTestInventory('core')[0]]),
+    /explicit single Core diagnostic/,
+  );
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [expanded]),
+    /Duo acceptance diagnostics require Duo/,
+  );
+  assert.throws(
+    () => resolveIosTestProfileSelection('duo', [expanded, iosTestInventory('duo')[0]]),
+    /explicit single journey/,
+  );
+});
+
+test('Health Records rail and moving-indicator evidence requires explicit Duo selection', () => {
+  const selector =
+    'OrotUITests/HealthScrollIndicatorUITests/testHealthLibraryMovingIndicatorAndOverlappingRailBack';
+  assert.ok(duoAcceptanceDiagnosticTests.includes(selector));
+  assert.ok(!iosTestInventory('duo').includes(selector));
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [selector]),
+    /requires Duo|require Duo/,
+  );
+  const selected = fixture(0, 'duo', 'all', [selector]);
+  try {
+    assert.equal(selected.outcome.status, 0, selected.outcome.stderr);
+    assert.deepEqual(
+      selected.calls
+        .find((call) => call.name === 'xcodebuild')
+        .args.filter((arg) => arg.startsWith('-only-testing:')),
+      ['-only-testing:' + selector],
+    );
+  } finally {
+    rmSync(selected.directory, { recursive: true, force: true });
+  }
 });

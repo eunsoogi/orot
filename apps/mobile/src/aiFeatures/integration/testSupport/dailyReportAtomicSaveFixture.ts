@@ -7,12 +7,14 @@ import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthC
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import * as recovery from '../dailyReportRecoveryBridge';
-import { stableJson } from '../evidenceUtils';
 import {
   atomicReportService,
   edited,
   interleaveDailyReportSave,
+  includedAfterProof,
   outside,
+  proofProjection,
+  readAtomicReportPersistence,
 } from './dailyReportAtomicSaveDatabase';
 import {
   prepareReportDatabase,
@@ -24,9 +26,13 @@ export const candidate = 'synthetic-run';
 export const competing = 'competing-run';
 type Scenario =
   | 'equivalent'
+  | 'unavailable first proof'
+  | 'unavailable proof with deletion'
   | 'included edit'
   | 'unrelated deletion'
   | 'repeated drift'
+  | 'repeated drift calendar'
+  | 'new included during reproof'
   | 'competing head'
   | 'stop'
   | 'read error'
@@ -52,11 +58,10 @@ export async function runAtomicSaveRace(scenario: Scenario) {
   const native = scenario.includes('calendar') ? calendarFixture() : undefined;
   const listEvents = native && jest.spyOn(native.bridge, 'listEventsInRange');
   const remote = scenario.startsWith('remote') || scenario === 'refused';
-  const hasPrior = [
-    'repeated drift',
-    'competing head',
-    'head during reproof',
-  ].includes(scenario);
+  const hasPrior =
+    scenario.startsWith('repeated drift') ||
+    scenario === 'competing head' ||
+    scenario === 'head during reproof';
   const store = createDailyReportStorage(connection.database, native?.read);
   const { auth, live, selectionWitness, switchSelection } =
     dailyReportAtomicSaveConsent(
@@ -78,6 +83,7 @@ export async function runAtomicSaveRace(scenario: Scenario) {
     await prepareReportDatabase(connection.database);
     const repository = createRecordRepository(connection.database);
     if (
+      scenario === 'unavailable proof with deletion' ||
       scenario === 'unrelated deletion' ||
       scenario === 'delete during reproof'
     )
@@ -90,17 +96,6 @@ export async function runAtomicSaveRace(scenario: Scenario) {
     if (window.status !== 'ready') throw new Error('Missing synthetic day.');
     const snapshot = () =>
       readDailyReportSnapshot(connection.database, window.context, {});
-    const projection = async () => {
-      const current = await snapshot();
-      return stableJson({
-        ...current,
-        sourceSnapshot: {
-          ...current.sourceSnapshot,
-          revision: null,
-          mutationGeneration: null,
-        },
-      });
-    };
     if (hasPrior) {
       const seed = await atomicReportService(
         connection.database,
@@ -137,10 +132,14 @@ export async function runAtomicSaveRace(scenario: Scenario) {
       if (native) expect(native.listeners.size).toBeGreaterThan(0);
       switch (scenario) {
         case 'repeated drift':
+        case 'repeated drift calendar':
           await repository.put('health_observation', outside('outside-second'));
           break;
         case 'head during reproof':
           await publishCompeting();
+          break;
+        case 'new included during reproof':
+          await repository.put('health_observation', includedAfterProof);
           break;
         case 'edit during reproof':
           await repository.put('health_observation', edited);
@@ -163,9 +162,17 @@ export async function runAtomicSaveRace(scenario: Scenario) {
       }
     };
     const interleaving = interleaveDailyReportSave(connection.database, {
+      async beforeProof(reads) {
+        if (reads !== 1 || !scenario.startsWith('unavailable')) return;
+        if (scenario === 'unavailable proof with deletion')
+          await repository.delete('health_observation', 'outside-delete');
+        else
+          await repository.put('health_observation', outside('outside-first'));
+      },
       async afterProof(reads) {
+        if (reads === 1 && scenario.startsWith('unavailable')) return;
         if (reads === 1) {
-          const before = await projection();
+          const before = proofProjection(await snapshot());
           if (scenario === 'included edit')
             await repository.put('health_observation', edited);
           else if (scenario === 'unrelated deletion')
@@ -178,7 +185,7 @@ export async function runAtomicSaveRace(scenario: Scenario) {
             );
           }
           if (scenario === 'equivalent')
-            expect(await projection()).toBe(before);
+            expect(proofProjection(await snapshot())).toBe(before);
         } else if (reads === 2) await late();
       },
       beforeWrite: attempt => {
@@ -220,25 +227,17 @@ export async function runAtomicSaveRace(scenario: Scenario) {
         : {}),
     });
     if (listEvents) expect(listEvents).toHaveBeenCalled();
-    const heads = (
-      await connection.database.execute(
-        'SELECT active_run_id FROM daily_report_heads',
-      )
-    ).rows;
-    const row = (
-      await connection.database.execute(
-        'SELECT id FROM symptom_summary_runs WHERE id = ?',
-        [candidate],
-      )
-    ).rows;
+    const persisted = await readAtomicReportPersistence(
+      connection.database,
+      candidate,
+    );
     const saved = await store.lookup(window.context.identity);
     return {
       outcome,
       auth,
       dispatched,
       ...interleaving.observations(),
-      heads,
-      row,
+      ...persisted,
       saved,
       native,
       pendingStages,

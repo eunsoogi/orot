@@ -69,13 +69,10 @@ test('a stock nine-segment start cannot adopt a later selection after the first 
   }
 });
 
-// Transport discovery and issuer readiness differ, but neither permits submission here.
-test.each([
-  { bridgeInstalled: false, expectedStatus: 'transcript-too-long' },
-  { bridgeInstalled: true, expectedStatus: 'unavailable' },
-])(
-  'stock Plan reports $expectedStatus without an issuer (bridge installed: $bridgeInstalled)',
-  async ({ bridgeInstalled, expectedStatus }) => {
+// Both native readiness failures must stop before consent or submission.
+test.each([false, true])(
+  'stock Plan reports unavailable without an issuer (bridge installed: %s)',
+  async bridgeInstalled => {
     const f = await harness(9, 'plan');
     const authorize = jest.fn(async () => 'authorized' as const);
     const restoreBridge = bridgeInstalled
@@ -88,7 +85,7 @@ test.each([
     );
     try {
       await controller.start({ authorize });
-      expect(controller.state.status).toBe(expectedStatus);
+      expect(controller.state.status).toBe('unavailable');
       expect(authorize).not.toHaveBeenCalled();
       expect(f.calls()).toBe(0);
       expect(f.prepare).not.toHaveBeenCalled();
@@ -145,16 +142,19 @@ test('the page dispatch rechecks the original selection after a successful async
   }
 });
 
-test.each(['unsupported', 'plan-no-owner'] as const)(
-  'no no-owner long remote execution: %s',
-  async lane => {
+test.each([
+  ['unsupported', 'transcript-too-long'],
+  ['plan-no-owner', 'unavailable'],
+] as const)(
+  'long review rejects %s before remote execution',
+  async (lane, expectedStatus) => {
     const { controller, calls } = await harness(9, lane);
     const authorize = jest.fn(async () => 'authorized' as const);
     const resolve = jest.mocked(resolveSelectedAiProvider);
     resolve.mockClear();
     try {
       await controller.start({ authorize });
-      expect(controller.state.status).toBe('transcript-too-long');
+      expect(controller.state.status).toBe(expectedStatus);
       expect(resolve).not.toHaveBeenCalled();
       expect(authorize).not.toHaveBeenCalled();
       expect(calls()).toBe(0);

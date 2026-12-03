@@ -68,6 +68,7 @@ export const providerSelectionTests = [
   'OrotUITests/ProviderCatalogAccountUITests/testAccountActionStaysAccessibleAndCenteredWithLargeText',
   'OrotUITests/ProviderCatalogAccountUITests/testLongKoreanPermissionGuidanceWrapsBeforeTheRefreshAction',
   'OrotUITests/SettingsConsentUITests/testExplicitThreeTabGrantsAndRevocationSurviveProcessRestart',
+  'OrotUITests/SettingsVoiceCatalogUITests/testCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh',
   'OrotUITests/DailyReportLocalRecoveryUITests/testPublishedFinalOutputRestartsAndOnlyExplicitCurrentResumeSaves',
   'OrotUITests/DailyReportLocalRecoveryUITests/testActualRecoveryConsumerRestartsWithoutAutomaticSaveAndSavesOnceExplicitly',
 ];
@@ -89,6 +90,7 @@ export const fixtureTests = [
   'OrotUITests/RecordingLibraryUITests/testRecordingConsentAndSeparateLibraryAcrossAppearanceChanges',
   'OrotUITests/RecordingLibraryUITests/testActiveAndPausedRecordingControlsAcrossAppearanceChanges',
   'OrotUITests/RecordingLibraryUITests/testLargeTextKeepsTranscriptSaveReachableWithKeyboardVisible',
+  'OrotUITests/RecordingLibraryUITests/testLargeTextSavedRecordingCorrectionSurvivesReopening',
   'OrotUITests/RecordingLibraryUITests/testSavedRecordingRowsRemainReadableInA320PointViewport',
   // This disposable fixture records the production confirmation-to-refresh timing distribution.
   'OrotUITests/RecordingDeletionLatencyUITests/testSyntheticRecordingDeletionTimingDistribution',
@@ -121,6 +123,7 @@ export const fixtureTests = [
   'OrotUITests/ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
   'OrotUITests/ConversationHealthSummaryUITests/testSyntheticSummaryCardSourceRetryAndVoiceOver',
   'OrotUITests/RecordsReadingUITests/testCompactSavedMemoryAndSummaryRemainReadableAtLargeText',
+  'OrotUITests/RecordsReadingUITests/testHistoricalMemoryReopensSameOriginalAfterForegroundReturn',
   // Keep the visit-entry review, long question, large text and native keyboard boundary in the fixture suite.
   'OrotUITests/ConversationVisitPreparationUITests/testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard',
   'OrotUITests/KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes',
@@ -140,6 +143,7 @@ export const fixtureTests = [
   'OrotUITests/AppointmentTextSelectionUITests/testAppointmentClinicReplacementClearsASCIIAndUnicodeValues',
   // Large-text fallback is general UI coverage; Duo inventory owns live reflow coverage.
   'OrotUITests/AppointmentsUITests/testLargeTextKeepsAppointmentDetailsInOneReadableColumn',
+  'OrotUITests/VisitPreparationUITests/testVisitPreparationNotePersistsForSelectedAppointment',
   'OrotUITests/AppointmentReminderJourneyUITests/testDiagnosticConfirmedRejectionStopsBeforeOriginalSuccessAssertions',
   'OrotUITests/AppointmentReminderJourneyUITests/testActualRNFailureOriginSurvivesCleanupAndQueuedReconciliation',
   'OrotUITests/AppointmentReminderJourneyUITests/testLocalReplacementCancellationAndActualRunningAndColdNotificationTaps',

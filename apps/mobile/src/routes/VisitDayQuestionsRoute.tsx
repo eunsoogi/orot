@@ -1,5 +1,6 @@
+import { readVisitProtectionGeneration } from '../encounterReview/localEncounterProtection';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, NativeModules, StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { Appointment } from '@orot/storage';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
@@ -23,8 +24,10 @@ import { appColors } from '../layout/appColors';
 export function VisitDayQuestionsRoute({
   routeKey,
   loadSavedQuestions,
+  onOpenPreparation,
 }: {
   readonly routeKey: string;
+  readonly onOpenPreparation?: () => void;
   readonly loadSavedQuestions?: AiFeatureServices['loadSavedVisitQuestions'];
 }) {
   const runtime = useAppointmentReminderRuntime();
@@ -217,30 +220,24 @@ export function VisitDayQuestionsRoute({
             />
           </>
         ) : visible?.saved.status === 'ready' ? (
-          <VisitDayQuestionsContent
-            appointment={visible.appointment}
-            saved={visible.saved}
-          />
+          <>
+            <VisitDayQuestionsContent
+              appointment={visible.appointment}
+              saved={visible.saved}
+            />
+            {onOpenPreparation ? (
+              <AppButton
+                title={t('appointments.preparation.preparationTitle')}
+                onPress={onOpenPreparation}
+              />
+            ) : null}
+          </>
         ) : (
           <AppText>{t('appointments.preparation.loading')}</AppText>
         )}
       </View>
     </NavigationRouteScrollView>
   );
-}
-/** A native lock/unlock cycle can retire a settled display even when JS was suspended. */
-async function readVisitProtectionGeneration() {
-  const bridge = NativeModules.ConversationExecutionModule as
-    { encounterProtectedDataGeneration?: () => Promise<unknown> } | undefined;
-  try {
-    const value = await bridge?.encounterProtectedDataGeneration?.();
-    return typeof value === 'string' &&
-      /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(value)
-      ? value
-      : undefined;
-  } catch {
-    return undefined;
-  }
 }
 const styles = StyleSheet.create({
   container: { padding: 24, gap: 16 },

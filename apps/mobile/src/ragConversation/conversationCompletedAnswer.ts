@@ -185,6 +185,9 @@ export function conversationCompletedAnswer(input: {
                 ? { overviewPlainFinal: true as const }
                 : {}),
               citations: outcome.citations,
+              ...(outcome.localClaimPassages
+                ? { localClaimPassages: outcome.localClaimPassages }
+                : {}),
               ...(!input.retentionUnavailable &&
               !outcome.completion &&
               !session.pendingMessage?.withholdHealthBody &&

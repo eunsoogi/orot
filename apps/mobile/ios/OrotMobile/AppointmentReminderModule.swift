@@ -171,7 +171,7 @@ public final class AppointmentReminderModule: RCTEventEmitter {
     public func authorizationStatus(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
         Task {
             await withAppointmentReminderDiagnosticOperation {
-                await resolve(AppointmentReminderNotifications.shared.authorizationStatus())
+                await resolve(readAppointmentReminderAuthorizationForBridge())
             }
         }
     }

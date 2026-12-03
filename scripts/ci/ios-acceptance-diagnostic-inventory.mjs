@@ -1,12 +1,23 @@
+import { notificationTriggerClassDiagnosticTests } from './ios-test-trigger-class-diagnostic.mjs';
+
 export const systemDisplayModeTest =
   'OrotUITests/RootNavigationUITests/testDisplayModeSystemFollowsDeviceAcrossColdRelaunch';
+
+export const compactLiveVoiceSpeechDiagnostic =
+  'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsCompactLiveStatusAndControlsInOrder';
 
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
   // This fresh-install probe reads protected Apple pages without configuring a model.
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
+  // Use a fresh native Apple protected owner and a finite synthetic model script.
+  'OrotUITests/AppleProtectedTranscriptUITests/testProtectedAppleReviewRequiresFreshApprovalAfterForegroundReturn',
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
+  // Explicit Core run. Seed the generated red and blue photos on an owned, disposable Simulator.
+  'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoAppearsAboveComposerAndSurvivesTabAndForeground',
+  // The held Visit request must lose its actual short lease on an owned Core Simulator.
+  'OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
   'OrotUITests/SelectedEncounterNativeUITests/testStockPanelDispatchesOnceAndRejectsStoppedOrRevokedPages',
   'OrotUITests/SelectedEncounterNativeUITests/testSavedRecordingDetailReviewsTerminalRevisionAndSavesOnlyOnApproval',
@@ -27,12 +38,16 @@ export const iosAcceptanceDiagnosticTests = [
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
   'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
+  'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogOpensEachSelectedSourceAtLargestText',
+  'OrotUITests/SavedDocumentNavigationUITests/testGalleryPhotoThumbnailRecoversAfterRotation',
   // Synthetic UI and pure queue policy: no microphone or provider calls.
   'OrotUITests/VoiceConversationCallUITests/testSyntheticFullScreenCallMuteResumeAndEndWithLargeText',
   // The status-bar gesture needs the compact phone's horizontal system bar.
   'OrotUITests/EvidenceSourceDuoUITests/testStatusBarScrollToTopKeepsTheOlderCitationAcrossSourceReturns',
   // Select a compact native viewport explicitly for the synthetic Live connection transition.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInCompactWindow',
+  // Temporarily enable VoiceOver on the explicitly selected Core simulator.
+  compactLiveVoiceSpeechDiagnostic,
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexOutputQueueHasFiniteBudget',
   'OrotIntegrationTests/VoiceConversationLifecycleTests/testDuplexCallbackBudgetSurvivesGenerationReset',
   // Existing-authorized on-device recognition with checked-in PCM; never opens input hardware.
@@ -42,6 +57,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotIntegrationTests/AutomaticRecapPersistenceIntegrationTests/testSyntheticTranscriptionAutomaticallySavesOfficialRecap',
   'OrotIntegrationTests/AutomaticRecapPersistenceIntegrationTests/testOfficialRecapReadbackMatchesAfterNewProcess',
   'OrotIntegrationTests/DailyReminderSystemCenterTests/testDailyPreferenceRegistersPrivacySafeRequestWithSystemCenter',
+  'OrotIntegrationTests/DailyReminderSystemCenterTests/testDailyCalendarTriggerRegistrationComparedWithOneShot',
+  ...notificationTriggerClassDiagnosticTests,
   'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testSavedAudioReopensAfterBackgroundAndRelaunch',
   'OrotUITests/ChartFoundationUITests/testDenseChartPagesKeepOutlierReachable',
@@ -55,18 +72,28 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/EvidenceSourceDuoUITests/testOlderCitationFollowsTheReaderAcrossSourceReturns',
   // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
+  // The expanded Live transcript diagnostic uses large text and a synthetic call.
+  'OrotUITests/LiveVoiceExpandedTranscriptUITests/testExpandedLiveStackWithLargeTextAndLongTranscript',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitShowsEmptyAfterScheduleRetry',
   'OrotUITests/ConversationHistoryDuoUITests/testPreparedVisitKeepsRenderedOutgoingTextInsideItsBubble',
+  // A held synthetic proposal observes one real continued grant and protected commit.
+  'OrotUITests/ConversationBackgroundRoutingUITests/testOrdinaryProposalCommitsUnderContinuedBackgroundGrant',
   'OrotUITests/TestHostConnectionTests/testAppointmentRotationGeometryObservation',
   'OrotUITests/ChartConsumerAcceptanceUITests/testBloodPressureValuesAndDiastolicVoiceOver',
+  // This speech test temporarily owns VoiceOver on the explicitly selected Duo simulator.
+  'OrotUITests/LiveVoiceStatusSpeechUITests/testVoiceOverReadsExpandedLiveStatusAndControlsInOrder',
   'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerCancelRestoresInteraction',
   'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
   // Opt-in synthetic Health Data capture saves native drag frames for visual inspection.
   'OrotUITests/HealthScrollIndicatorUITests/testExpandedDarkHealthDataMovingIndicator',
+  // The stock Health Records viewport supplies its own drag PNGs and actual rail overlap tap.
+  'OrotUITests/HealthScrollIndicatorUITests/testHealthLibraryMovingIndicatorAndOverlappingRailBack',
   // A populated stock Recent Records list exercises its outer drag strip and the shared Back target.
   'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack',
   // Explicitly observe long-content bounds beside the native rail; keep default suites unchanged.
   'OrotUITests/RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testCancelAndSaveReopenExactRecordingAfterWindowReflow',
+  // Compare scheduled registration on the Duo destination without running the banner journey.
+  ...notificationTriggerClassDiagnosticTests,
 ];

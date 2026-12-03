@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { EvidenceCandidateScope } from '../../healthEvidence/evidenceCandidateScope';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
@@ -29,7 +29,7 @@ export function createDailyReportSnapshotRefresh(
 ) {
   const expected = admitted(original);
   const scopeIdentity = stableJson([calendar, scope]);
-  const inspect = async (signal: AbortSignal) => {
+  const inspect = async (signal: AbortSignal, transaction?: SqlExecutor) => {
     if (signal.aborted || stableJson([calendar, scope]) !== scopeIdentity)
       return { status: 'retired' as const };
     const current = await readDailyReportSnapshot(
@@ -37,10 +37,13 @@ export function createDailyReportSnapshotRefresh(
       calendar,
       scope,
       signal,
+      transaction,
     );
     // Native direct writes can interleave with a read transaction. Check after its
     // commit, without throwing inside it and rolling back somebody else's write.
-    const generation = await readHealthContextGeneration(database);
+    const generation = await readHealthContextGeneration(
+      transaction ?? database,
+    );
     if (signal.aborted || stableJson([calendar, scope]) !== scopeIdentity)
       return { status: 'retired' as const };
     if (
@@ -59,8 +62,8 @@ export function createDailyReportSnapshotRefresh(
     return 'snapshot' in result ? result.snapshot : null;
   };
   return Object.assign(
-    async (signal: AbortSignal) => {
-      const result = await inspect(signal);
+    async (signal: AbortSignal, transaction?: SqlExecutor) => {
+      const result = await inspect(signal, transaction);
       return result.status === 'equivalent' ? result.snapshot : null;
     },
     { read, inspect },

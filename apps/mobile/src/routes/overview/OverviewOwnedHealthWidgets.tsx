@@ -33,6 +33,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
   const artifact = useOverviewPossibilityArtifact({
     store: owner.store,
     active: owner.active,
+    ownership: owner.ownership,
     isCurrent: owner.isCurrent,
     actionsCurrent: owner.actionsCurrent,
     openDatabase: openLocalConversationArchiveDatabase,
@@ -43,7 +44,11 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     artifact.state === 'ready'
       ? artifact.detail.conversationSources?.target
       : undefined;
-  const open = useArchivedCitationOpen(target, owner.onOpenSource, onLinkError);
+  const open = useArchivedCitationOpen(
+    target && !('standaloneSummaryRevision' in target) ? target : undefined,
+    owner.onOpenSource,
+    onLinkError,
+  );
   return {
     summary: summary?.view,
     summarySettled: summary?.settled === true,
@@ -54,8 +59,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
           artifact={artifact}
           onOpenCitation={(selection, citation) => {
             if (
-              !owner.isCurrent() ||
-              owner.actionsCurrent?.() === false ||
+              !artifact.canAct() ||
               selection.target !== target ||
               artifact.state !== 'ready' ||
               artifact.detail.possibilityOriginalCurrent?.() === false

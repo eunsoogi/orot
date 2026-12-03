@@ -57,6 +57,7 @@ struct DailyReminderPreference {
 protocol DailyReminderCenter {
     func authorizationStatus() async -> String
     func requestAuthorization() async throws -> String
+    func pendingRequest(_ identifier: String) async -> UNNotificationRequest?
     func add(_ request: UNNotificationRequest) async throws
     func cancel(_ identifier: String)
 }
@@ -69,6 +70,10 @@ private struct SystemDailyReminderCenter: DailyReminderCenter {
 
     func requestAuthorization() async throws -> String {
         try await AppointmentReminderNotifications.shared.requestAuthorization()
+    }
+
+    func pendingRequest(_ identifier: String) async -> UNNotificationRequest? {
+        await center.pendingNotificationRequests().first { $0.identifier == identifier }
     }
 
     func add(_ request: UNNotificationRequest) async throws {
@@ -86,13 +91,33 @@ private struct SystemDailyReminderCenter: DailyReminderCenter {
     }
 }
 
+private extension UNNotificationRequest {
+    /// An older title, payload or wall-clock trigger still needs replacement.
+    func matchesDailyReminder(_ expected: UNNotificationRequest) -> Bool {
+        guard identifier == expected.identifier,
+              let current = trigger as? UNCalendarNotificationTrigger,
+              let desired = expected.trigger as? UNCalendarNotificationTrigger,
+              current.repeats == desired.repeats,
+              current.dateComponents == desired.dateComponents
+        else { return false }
+        return content.title == expected.content.title &&
+            content.subtitle == expected.content.subtitle &&
+            content.body == expected.content.body &&
+            content.sound == expected.content.sound &&
+            content.badge == expected.content.badge &&
+            content.attachments.isEmpty &&
+            (content.userInfo as NSDictionary).isEqual(expected.content.userInfo as NSDictionary)
+    }
+}
+
 /// Serializes asynchronous updates so an older add cannot undo a later disable.
 actor DailyReminderNotifications {
     static let shared = DailyReminderNotifications()
     static let requestIdentifier = "com.orot.daily-report"
     private let defaults: UserDefaults
     private let center: any DailyReminderCenter
-    private let key = "com.orot.daily-report.preference"
+    private static let preferenceKey = "com.orot.daily-report.preference"
+    private var preference: DailyReminderPreference?
     private var pending: Task<[String: Any], Never>?
 
     init(defaults: UserDefaults = .standard, center: (any DailyReminderCenter)? = nil) {
@@ -101,8 +126,18 @@ actor DailyReminderNotifications {
     }
 
     func read() -> [String: Any]? {
-        guard let value = defaults.dictionary(forKey: key), let preference = DailyReminderPreference(value) else { return nil }
-        return preference.dictionary
+        savedPreference()?.dictionary
+    }
+
+    private func savedPreference() -> DailyReminderPreference? {
+        if let preference {
+            return preference
+        }
+        // This actor is the only writer. Reuse a known value, but do not
+        // cache an unavailable preference while protected storage may be locked.
+        guard let value = defaults.dictionary(forKey: Self.preferenceKey) else { return nil }
+        preference = DailyReminderPreference(value)
+        return preference
     }
 
     func save(_ value: [String: Any]) async -> [String: Any] {
@@ -110,7 +145,8 @@ actor DailyReminderNotifications {
             recordDailyReminderDiagnostic(.dailyInvalidPreference)
             return ["status": "error", "requestIdentifiers": []]
         }
-        defaults.set(preference.dictionary, forKey: key)
+        defaults.set(preference.dictionary, forKey: Self.preferenceKey)
+        self.preference = preference
         return await enqueue(requestPermission: preference.enabled)
     }
 
@@ -129,7 +165,7 @@ actor DailyReminderNotifications {
     }
 
     private func apply(requestPermission: Bool) async -> [String: Any] {
-        guard let value = defaults.dictionary(forKey: key), let preference = DailyReminderPreference(value), preference.enabled else {
+        guard let preference = savedPreference(), preference.enabled else {
             recordDailyReminderDiagnostic(.dailyDisabled)
             cancel()
             return ["status": "disabled", "requestIdentifiers": []]
@@ -146,7 +182,11 @@ actor DailyReminderNotifications {
                 return ["status": authorization == "denied" ? "denied" : "error",
                         "authorization": authorization, "requestIdentifiers": []]
             }
-            try await center.add(preference.request())
+            let request = preference.request()
+            // Avoid replacing an already valid request on foreground reconciliation.
+            if await center.pendingRequest(request.identifier)?.matchesDailyReminder(request) != true {
+                try await center.add(request)
+            }
             return ["status": "scheduled", "authorization": authorization,
                     "requestIdentifiers": [Self.requestIdentifier]]
         } catch {

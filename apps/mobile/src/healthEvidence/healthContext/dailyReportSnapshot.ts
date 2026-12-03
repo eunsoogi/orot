@@ -10,7 +10,7 @@ import {
   parseRecord,
   STORAGE_TABLES,
 } from '@orot/storage';
-import type { RecordKind, SqlDatabase } from '@orot/storage';
+import type { RecordKind, SqlDatabase, SqlExecutor } from '@orot/storage';
 import type {
   DailyReportSourceCoverage,
   DailyReportSourceRecord,
@@ -43,18 +43,20 @@ export async function readDailyReportSnapshot(
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
   signal?: AbortSignal,
+  withinSave?: SqlExecutor,
 ) {
   validateDailyReportCalendarWindow(calendar);
   if (scope.timeRange)
     throw new Error('Daily report scope cannot replace its calendar window.');
   // Sorting selected health records must not create plaintext temporary files.
-  await database.execute('PRAGMA temp_store = MEMORY');
+  if (!withinSave) await database.execute('PRAGMA temp_store = MEMORY');
   let output: Parameters<typeof finishDailyReportSnapshot>[0] | undefined;
   const revisions: SnapshotRevisionInput[] = [];
-  const preparation = dailyReportGenerationPreparation(database);
+  const preparation = dailyReportGenerationPreparation(database, withinSave);
   await preparation.transaction(
     async tx => {
-      if (!(await preparation.reuse(tx))) await preparation.prepare(tx);
+      if (!withinSave && !(await preparation.reuse(tx)))
+        await preparation.prepare(tx);
       const generation = await readHealthContextGeneration(tx);
       const values: LocalHealthEvidenceRecord[] = [];
       const coverage: DailyReportSourceCoverage[] = [];

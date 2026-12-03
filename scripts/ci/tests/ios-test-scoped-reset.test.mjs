@@ -131,10 +131,12 @@ test('fresh creation, visit preparation, migration, document import, backup and 
     'OrotUITests/ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
     'OrotUITests/ConversationHealthSummaryUITests/testSyntheticSummaryCardSourceRetryAndVoiceOver',
     'OrotUITests/RecordsReadingUITests/testCompactSavedMemoryAndSummaryRemainReadableAtLargeText',
+    'OrotUITests/RecordsReadingUITests/testHistoricalMemoryReopensSameOriginalAfterForegroundReturn',
     // The visit-preparation UI fixture keeps its synthetic conversation in a fresh app container.
     'OrotUITests/ConversationVisitPreparationUITests/testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard',
     'OrotUITests/StorageMigrationUITests/testLegacyEncryptedSchemaReopensThroughAppointmentsAfterProcessRestart',
     'OrotUITests/AppointmentTextSelectionUITests/testAppointmentClinicReplacementClearsASCIIAndUnicodeValues',
+    'OrotUITests/VisitPreparationUITests/testVisitPreparationNotePersistsForSelectedAppointment',
     'OrotUITests/AppointmentReminderJourneyUITests/testDiagnosticConfirmedRejectionStopsBeforeOriginalSuccessAssertions',
     'OrotUITests/AppointmentReminderJourneyUITests/testActualRNFailureOriginSurvivesCleanupAndQueuedReconciliation',
     'OrotUITests/AppointmentReminderJourneyUITests/testLocalReplacementCancellationAndActualRunningAndColdNotificationTaps',

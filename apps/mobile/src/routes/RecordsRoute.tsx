@@ -2,19 +2,14 @@ import { NavigationInlineTransition } from '../navigation/NavigationInlineTransi
 import { useContext, useEffect } from 'react';
 import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
-import { VerticalPageSections } from '../layout/VerticalPageSections';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
 import { MedicalDocumentSourceView } from '../medicalDocuments/MedicalDocumentSourceView';
-import {
-  MedicalDocumentReview,
-  MedicalDocumentReviewPreview,
-} from '../medicalDocuments/MedicalDocumentReview';
+import { RecordsDocumentReview } from './RecordsDocumentReview';
 import { useMedicalDocumentImport } from '../medicalDocuments/useMedicalDocumentImport';
 import type { MedicalDocumentImportService } from '../medicalDocuments/medicalDocumentImportService';
 import { useRecordsSourcePaging } from './RecordsSourcePagingContext';
 import { RecordsRecentSources } from './RecordsRecentSources';
 import { RecentMaterialReadinessContext } from './RecentMaterialReadinessContext';
-import { hubSpacing } from '../layout/hubSpacing';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import { RecordsHeading, RecordsRouteEntries } from './RecordsRouteEntries';
 import type { RecordsTabAuthority } from './useAppRootTab';
@@ -46,6 +41,7 @@ export interface RecordsRouteProps {
   readonly onOpenSavedRecordings: () => void;
   readonly onOpenRecording: () => void;
   readonly onOpenHealthLibrary: () => void;
+  readonly onOpenHealthTimeline?: () => void;
   readonly documentImportService?: MedicalDocumentImportService;
   readonly onOpenManualHistory?: () => void;
 }
@@ -71,6 +67,7 @@ export function RecordsRoute({
   onRetryRecordings,
   onOpenSavedRecordings,
   onOpenHealthLibrary,
+  onOpenHealthTimeline,
   documentImportService,
   onOpenManualHistory,
 }: RecordsRouteProps) {
@@ -131,19 +128,12 @@ export function RecordsRoute({
         depth={1}
         style={styles.transition}
       >
-        <VerticalPageSections
-          primary={
-            <MedicalDocumentReview
-              document={stagedDocument}
-              busy={activity !== null}
-              message={message}
-              onSave={guard(saveMedicalDocument)}
-              onCancel={guard(discardMedicalDocument)}
-            />
-          }
-          secondary={<MedicalDocumentReviewPreview document={stagedDocument} />}
-          sectionGap={hubSpacing.item}
-          testID="records-document-review-layout"
+        <RecordsDocumentReview
+          document={stagedDocument}
+          busy={activity !== null}
+          message={message}
+          onSave={guard(saveMedicalDocument)}
+          onCancel={guard(discardMedicalDocument)}
         />
       </NavigationInlineTransition>
     );
@@ -211,6 +201,9 @@ export function RecordsRoute({
                 onOpenSavedRecordings={onOpenSavedRecordings}
                 onOpenSchedule={onOpenSchedule}
                 onOpenHealthLibrary={onOpenHealthLibrary}
+                onOpenHealthTimeline={
+                  onOpenHealthTimeline && guard(onOpenHealthTimeline)
+                }
                 onOpenManualHistory={onOpenManualHistory}
                 medicalDocumentOpening={activity === 'selecting'}
                 medicalDocumentDisabled={activity !== null}

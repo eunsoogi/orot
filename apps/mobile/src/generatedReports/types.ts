@@ -36,21 +36,32 @@ export interface GeneratedReportDetail {
   readonly paragraphs: readonly string[];
   readonly warning?: string;
   readonly conversationSources?: {
-    readonly target: import('../ragConversation/useArchivedCitationOpen').ArchivedCitationTarget;
+    readonly target: GeneratedReportSourceTarget;
     readonly citations: readonly import('../ragConversation/savedArchivedCitations').SavedArchivedCitation[];
   };
   /** Bound only to the exact rendered committed standalone possibility snapshot. */
   readonly bookmarkOriginal?: (current: () => boolean) => Promise<boolean>;
 }
+export type StandaloneSummarySourceTarget = Readonly<{
+  turnId: string;
+  createdAt: string;
+  standaloneSummaryRevision: string;
+}>;
+export type GeneratedReportSourceTarget =
+  | import('../ragConversation/useArchivedCitationOpen').ArchivedCitationTarget
+  | StandaloneSummarySourceTarget;
 /** Only the existing archive selector's exact protected identity crosses the native stack. */
 export interface GeneratedReportCitationSelection {
-  readonly target: import('../ragConversation/useArchivedCitationOpen').ArchivedCitationTarget;
+  readonly target: GeneratedReportSourceTarget;
   readonly ordinal: number;
 }
 export interface GeneratedReportReader {
   /** Optional for reader-only previews, which must never mint source actions. */
   readonly archivedSources?: ReturnType<
     typeof import('../aiFeatures/integration/archivedCitationService').createArchivedCitationService
+  >;
+  readonly standaloneSummarySources?: ReturnType<
+    typeof import('./standaloneSummarySources').createStandaloneSummarySources
   >;
   readonly prepareCatalogRemoval?: (
     row: GeneratedReportRow,

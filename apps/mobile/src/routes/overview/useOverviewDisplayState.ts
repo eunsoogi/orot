@@ -4,6 +4,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
 import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
 import {
+  appendDefaultOverviewArtifacts,
+  coalesceOverviewHeartSelection,
   defaultOverviewMetrics,
   saveOverviewMetricSelection,
   type OverviewMetric,
@@ -14,7 +16,6 @@ import {
   useDeferredOverviewSteps,
   type OverviewStepRequest,
 } from './useDeferredOverviewSteps';
-import { prepareOverviewStepHandoff } from './overviewStepReadPlan';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
@@ -36,7 +37,7 @@ export function useOverviewDisplayState(
   const [metrics, setMetrics] = useState<
     Partial<Record<OverviewMetric, OverviewMetricProjection>>
   >({});
-  const [partialStep, setPartialStep] = useState(false);
+  const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
   const [chartCovered, setChartCovered] = useState(false);
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
@@ -57,15 +58,17 @@ export function useOverviewDisplayState(
   );
   const displayedMetrics = useMemo(() => {
     if (mergedSteps?.status !== 'ready') return metrics;
-    if (mergedSteps.metric) return { ...metrics, steps: mergedSteps.metric };
+    if (mergedSteps.metric && mergedSteps.metric !== 'partial-empty')
+      return { ...metrics, steps: mergedSteps.metric };
     const others = { ...metrics };
     delete others.steps;
     return others;
   }, [mergedSteps?.status, mergedSteps?.metric, metrics]);
   const stepsStatus =
-    partialStep && mergedSteps?.status !== 'ready'
-      ? ('partial-source' as const)
-      : mergedSteps?.status;
+    mergedSteps?.metric === 'partial-empty'
+      ? ('partial-empty' as const)
+      : (mergedSteps?.status ??
+        (unconfirmedSteps ? ('partial-empty' as const) : undefined));
   const chartContinuity = useRef<{
     revision: number;
     prove: OverviewReadContinuity;
@@ -78,14 +81,18 @@ export function useOverviewDisplayState(
       prove?: OverviewReadContinuity,
     ) => {
       chartContinuity.current = prove ? { revision, prove } : undefined;
-      const { partial: source, read } = prepareOverviewStepHandoff(
-        snapshot.chart.deferredSteps,
-        snapshot.chart.metrics.steps,
-        prove,
-      );
+      const plan = snapshot.chart.deferredSteps;
+      const read = plan && prove ? { plan, confirm: prove } : undefined;
       if (selectionGeneration.current === revision) {
         setSelection(snapshot.selection);
-        setWidgets(snapshot.widgets);
+        // Even legacy defaults become an admitted configuration after this
+        // read. Clearing protected values must not drop the enabled slots.
+        setWidgets(
+          snapshot.widgets ??
+            appendDefaultOverviewArtifacts(
+              coalesceOverviewHeartSelection(snapshot.selection),
+            ),
+        );
         setStepRequest(existing =>
           !read
             ? undefined
@@ -94,12 +101,11 @@ export function useOverviewDisplayState(
               : { ...read, revision },
         );
       }
-      setPartialStep(Boolean(source));
-      setMetrics(
-        source
-          ? { ...snapshot.chart.metrics, steps: source }
-          : snapshot.chart.metrics,
-      );
+      // The daily source projection does not prove that its packets fit the day.
+      const nextMetrics = { ...snapshot.chart.metrics };
+      if (plan) delete nextMetrics.steps;
+      setUnconfirmedSteps(Boolean(plan));
+      setMetrics(nextMetrics);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
       setChartCovered(false);
@@ -135,7 +141,7 @@ export function useOverviewDisplayState(
       setHeart(undefined);
       setMetrics({});
       setStepRequest(undefined);
-      setPartialStep(false);
+      setUnconfirmedSteps(false);
       setQuantityTruncated(false);
       setChartCovered(false);
       setState('loading');

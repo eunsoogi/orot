@@ -1,3 +1,4 @@
+import { createVisitPreparationTable } from './visitPreparation';
 import { createCalendarClassificationCacheTable } from './calendarClassificationCache';
 import { createHealthObservationLibraryIndex } from './healthObservationPageFilter';
 import { createHealthMedicationLibraryIndex } from './healthMedicationPages';
@@ -21,9 +22,7 @@ import { createRecapBindingTables } from './recapBinding';
 import { createRecentSourcePageIndex } from './recentSourcePage';
 import { readUserVersion } from './schemaVersion';
 import { observeMigrationUpgradeTransaction } from './migrationUpgradeTransaction';
-
-export const CURRENT_SCHEMA_VERSION = 20;
-
+export const CURRENT_SCHEMA_VERSION = 21;
 async function createInitialTables(transaction: SqlExecutor): Promise<void> {
   for (const definition of Object.values(STORAGE_TABLES)) {
     const nullableSourceTimes =
@@ -145,7 +144,6 @@ async function createSourceEvidenceIntegrity(transaction: SqlExecutor): Promise<
     "CREATE TRIGGER IF NOT EXISTS evidence_spans_require_source_update BEFORE UPDATE OF payload_json ON evidence_spans WHEN NOT EXISTS (SELECT 1 FROM source_records WHERE id = json_extract(NEW.payload_json, '$.sourceRecordId')) BEGIN SELECT RAISE(ABORT, 'Evidence span source record does not exist.'); END",
   );
 }
-
 async function hasLegacyTable(transaction: SqlExecutor): Promise<boolean> {
   const result = await transaction.execute(
     "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = 'records' LIMIT 1",
@@ -172,7 +170,6 @@ async function insertLegacyRecord<K extends RecordKind>(
     ],
   );
 }
-
 async function migrateLegacyRows(transaction: SqlExecutor): Promise<void> {
   const legacy = await transaction.execute('SELECT record_type, payload_json FROM records');
   for (const row of legacy.rows) {
@@ -191,7 +188,6 @@ async function migrateLegacyRows(transaction: SqlExecutor): Promise<void> {
     await insertLegacyRecord(transaction, row.record_type, parseRecord(row.record_type, payload));
   }
 }
-
 export async function runMigrations(
   database: SqlDatabase,
   observeUpgrade?: (running: boolean) => void,
@@ -200,7 +196,10 @@ export async function runMigrations(
   if (currentVersion > CURRENT_SCHEMA_VERSION) {
     throw new Error('The database schema is newer than this application supports.');
   }
-  if (currentVersion === CURRENT_SCHEMA_VERSION) return ensureSourceDeletionCascades(database);
+  if (currentVersion === CURRENT_SCHEMA_VERSION) {
+    await createVisitPreparationTable(database);
+    return ensureSourceDeletionCascades(database);
+  }
   const migrate = async (transaction: SqlExecutor, startUpgrade: () => void) => {
     // Report after the actual transaction starts. A brand-new version-zero
     // store has no legacy table and must not publish migration activity.
@@ -244,7 +243,8 @@ export async function runMigrations(
     if (currentVersion < 19) await addAgentMemoryClockWitness(transaction);
     if (currentVersion < 20) await createCalendarClassificationCacheTable(transaction);
     if (currentVersion >= 14) await replaceSourceDeletionCascades(transaction);
-    await transaction.execute('PRAGMA user_version = 20');
+    if (currentVersion < 21) await createVisitPreparationTable(transaction);
+    await transaction.execute('PRAGMA user_version = 21');
   };
   await observeMigrationUpgradeTransaction(database, observeUpgrade, migrate);
 }

@@ -122,8 +122,7 @@
     import CoreGraphics
     import ImageIO
 
-    /// Replace the network client only in the opted-in Simulator test binary.
-    /// Requests still cross the real decoder, response parser.
+    /// Use an offline Simulator transport with the stock request and response parsers.
     enum OwnedSentPhotoTransportFixture {
         static var requested: Bool {
             let preferences = UserDefaults.standard
@@ -154,7 +153,9 @@
             request
         }
 
-        override func stopLoading() {}
+        override func stopLoading() {
+            PendingSentPhotoFixture.current?.cancel(self)
+        }
 
         override func startLoading() {
             guard let url = request.url else { return }
@@ -164,9 +165,10 @@
             if request.httpMethod == "GET", url.path == "/v1/models" {
                 return respond(url, status: 200, body: #"{"models":[{"slug":"gpt-6.2-sol","display_name":"Synthetic Photo","visibility":"list"}]}"#)
             }
-            guard request.httpMethod == "POST", url.path == "/v1/responses", Self.matchesExactSend(request)
+            guard request.httpMethod == "POST", url.path == "/v1/responses",
+                  PendingSentPhotoFixture.admit(self, valid: Self.matchesExactSend(request))
             else { return respond(url, status: 400, body: #"{"error":{"code":"unexpected_synthetic_photo_request"}}"#) }
-            respond(url, status: 200, body: """
+            let receipt = { self.respond(url, status: 200, body: """
             event: response.output_text.delta
             data: {"type":"response.output_text.delta","delta":"Synthetic photo receipt"}
 
@@ -174,7 +176,14 @@
             data: {"type":"response.completed","response":{"status":"completed","output_text":"Synthetic photo receipt"}}
 
 
-            """, contentType: "text/event-stream")
+            """, contentType: "text/event-stream") }
+            if let fixture = PendingSentPhotoFixture.current {
+                if !fixture.hold(self, respond: receipt) {
+                    respond(url, status: 409, body: "{}")
+                }
+            } else {
+                receipt()
+            }
         }
 
         private static func matchesExactSend(_ request: URLRequest) -> Bool {
@@ -184,11 +193,14 @@
                   payload["store"] as? Bool == false, payload["stream"] as? Bool == true,
                   let input = payload["input"] as? [[String: Any]], input.count == 1,
                   input[0]["role"] as? String == "user",
-                  let parts = input[0]["content"] as? [[String: String]], parts.count == 2,
-                  parts[0]["type"] == "input_text",
-                  parts[0]["text"] == "Synthetic red photo"
+                  let parts = input[0]["content"] as? [[String: String]], (2 ... 3).contains(parts.count),
+                  parts[0]["type"] == "input_text", matchesColor(parts[1], red: true)
             else { return false }
-            return matchesColor(parts[1], red: true)
+            if PendingSentPhotoFixture.current != nil {
+                return (parts.count == 2 && parts[0]["text"] == "Synthetic pending red") ||
+                    (parts.count == 3 && parts[0]["text"] == PendingSentPhotoFixture.groupCaption && matchesColor(parts[2], red: false))
+            }
+            return parts.count == 2 && parts[0]["text"] == "Synthetic red photo"
         }
 
         /// Validate the transformed JPEGs in the actual provider body.

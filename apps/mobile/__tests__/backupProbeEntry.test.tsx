@@ -5,6 +5,7 @@ import type {
   RefObject,
   SetStateAction,
 } from 'react';
+import { BackupRollbackProbeFailure } from '../e2e/backupProbeFailure';
 
 jest.mock('react-native', () => ({
   AppRegistry: { registerComponent: jest.fn() },
@@ -42,6 +43,9 @@ type ReactHookMocks = {
 // Jest hook stubs need the real parameter and return contracts.
 const react = require('react') as ReactHookMocks;
 const backupProbe = require('../e2e/backupProbe');
+require('../e2e/backupProbeEntry');
+const renderBackupProbe =
+  reactNative.AppRegistry.registerComponent.mock.calls[0][1]();
 
 type TestElement = {
   props?: {
@@ -95,9 +99,7 @@ test('does not auto-start and ignores results after teardown', async () => {
     return [value, stateCall === 1 ? setState : setResult];
   });
 
-  require('../e2e/backupProbeEntry');
-  const probe = reactNative.AppRegistry.registerComponent.mock.calls[0][1]();
-  const screen = probe();
+  const screen = renderBackupProbe();
   const start = findByTestId(screen, 'backup-probe-start');
   const cleanup = effect?.();
 
@@ -114,4 +116,49 @@ test('does not auto-start and ignores results after teardown', async () => {
   await Promise.resolve();
   expect(setResult).not.toHaveBeenCalled();
   expect(setState).toHaveBeenCalledTimes(1);
+});
+
+test('publishes only the fixed rollback receipt before exposing the failure marker', async () => {
+  let stateCall = 0;
+  const setState = jest.fn<void, [SetStateAction<unknown>]>();
+  const setResult = jest.fn<void, [SetStateAction<unknown>]>();
+  const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  backupProbe.getBackupProbeMode.mockReturnValue('rollback');
+  backupProbe.runBackupProbe.mockRejectedValue(
+    new BackupRollbackProbeFailure(
+      'keychain-state',
+      new Error('synthetic-key /private/path record-id'),
+    ),
+  );
+  react.useEffect.mockImplementation(() => undefined);
+  react.useRef.mockImplementation(value => ({ current: value }));
+  react.useState.mockImplementation(value => {
+    stateCall += 1;
+    return [value, stateCall === 1 ? setState : setResult];
+  });
+
+  try {
+    const start = findByTestId(renderBackupProbe(), 'backup-probe-start');
+    start?.props?.onPress?.();
+    await Promise.resolve();
+
+    expect(setResult).toHaveBeenCalledWith({
+      stage: 'rollback',
+      reason: 'unclassified-probe-failure',
+      rollbackStep: 'keychain-state',
+    });
+    expect(setState).toHaveBeenLastCalledWith('failure');
+    expect(setResult.mock.invocationCallOrder[0]).toBeLessThan(
+      setState.mock.invocationCallOrder[1]!,
+    );
+    expect(log).toHaveBeenCalledWith(
+      'Backup probe failed at stage:',
+      'rollback',
+      'unclassified-probe-failure',
+      'keychain-state',
+    );
+  } finally {
+    log.mockRestore();
+  }
 });

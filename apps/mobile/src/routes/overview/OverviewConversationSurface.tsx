@@ -25,6 +25,7 @@ import {
 } from '../../ragConversation/FloatingComposerSurface';
 import {
   isOverviewKeyboardAtContentBottom,
+  OverviewComposerCompactPlaceholder,
   OverviewComposerKeyboardGap,
   OverviewComposerOmitsFooter,
   overviewKeyboardVisualGap,
@@ -36,6 +37,7 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 export function OverviewConversationSurface({
   session,
   composer,
+  composerCompanion,
   children,
   profileVisualLift,
   mayShowReply = false,
@@ -43,6 +45,7 @@ export function OverviewConversationSurface({
 }: {
   readonly session: ConversationSession;
   readonly composer: ReactNode;
+  readonly composerCompanion?: ReactNode;
   readonly children: ReactNode;
   readonly profileVisualLift?: number;
   readonly mayShowReply?: boolean;
@@ -85,6 +88,12 @@ export function OverviewConversationSurface({
   } | null>(null);
   // At accessibility sizes the dock and dashboard need separate hit-tested bands.
   const docked = fontScale >= 2;
+  const directPhotoActivity =
+    mayShowReply && hasOverviewDirectPhotoActivity(session);
+  const compactPendingComposer =
+    docked && Boolean(composerCompanion) && directPhotoActivity;
+  // Keep spoken activity without wrapping a second visible status into the photo lane.
+  const showProfileStatusText = !compactPendingComposer;
   const reply = overviewProfileReply(session, mayShowReply);
   const appearance = useAssistantAppearance();
   const bodyViewport =
@@ -115,10 +124,9 @@ export function OverviewConversationSurface({
       session={session}
       profileVisualLift={profileVisualLift}
       profileStatus={
-        mayShowReply && hasOverviewDirectPhotoActivity(session)
-          ? t('assistantAppearance.waiting')
-          : undefined
+        directPhotoActivity ? t('assistantAppearance.waiting') : undefined
       }
+      showProfileStatusText={showProfileStatusText}
       bottomViewportClearance={keyboardClearance}
       reply={
         floating ? (
@@ -147,13 +155,18 @@ export function OverviewConversationSurface({
       <FloatingComposerSurface
         docked={docked}
         onDockLayout={setDockHeight}
+        composerCompanion={composerCompanion}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
             <OverviewComposerKeyboardGap.Provider
               value={keyboardAtContentBottom ? overviewKeyboardVisualGap : 0}
             >
               <NavigationOcclusionContext.Provider value={composerOcclusion}>
-                {composer}
+                <OverviewComposerCompactPlaceholder.Provider
+                  value={compactPendingComposer}
+                >
+                  {composer}
+                </OverviewComposerCompactPlaceholder.Provider>
               </NavigationOcclusionContext.Provider>
             </OverviewComposerKeyboardGap.Provider>
           </OverviewComposerOmitsFooter.Provider>

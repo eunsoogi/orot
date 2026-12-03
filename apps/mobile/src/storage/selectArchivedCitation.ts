@@ -52,7 +52,16 @@ export function selectArchivedCitation(
         citations: [candidate],
       }),
     );
-    return selected?.sources[0] ?? null;
+    const source = selected?.sources[0];
+    if (!source) return null;
+    // Only a typed saved report can open a corrected record in its viewer.
+    const report =
+      value.possibilityOriginal || value.visitQuestions
+        ? decodeConversationArtifact(JSON.stringify(value))
+        : null;
+    return report?.possibilityOriginal || report?.visitQuestions
+      ? { ...source, savedReportDisplay: true as const }
+      : source;
   } catch {
     return null;
   }

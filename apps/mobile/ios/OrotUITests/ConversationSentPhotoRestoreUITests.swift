@@ -19,8 +19,7 @@ import XCTest
             let tray = node(app, "conversation-photo-tray")
             let stop = node(app, "rag-conversation-cancel")
             let failure = node(app, "rag-conversation-error")
-            // Keep the composer visible until it settles so switching routes cannot
-            // cancel an unacknowledged send. Idle state is only a navigation prerequisite.
+            // Wait for the send to settle before switching routes, which could cancel an unacknowledged send.
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 failure.exists || (!stop.exists && !tray.exists && draft.exists && draft.value as? String != self.firstCaption)
             }, object: nil)
@@ -58,18 +57,28 @@ import XCTest
             XCTAssertTrue(thumbnail.exists)
         }
 
-        func launchStockPhotoApp(_ app: XCUIApplication) {
+        func launchStockPhotoApp(_ app: XCUIApplication, pendingSession: UUID? = nil) {
             app.launchArguments = [
                 "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
                 "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic", "-OROT_TEST_SENT_PHOTO", "synthetic",
                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
+            if let pendingSession {
+                app.launchArguments += [
+                    "-OROT_TEST_PENDING_PHOTO_SESSION", pendingSession.uuidString,
+                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL",
+                ]
+            }
             app.launch()
         }
 
-        func approveSend(_ app: XCUIApplication) throws {
+        func approveSend(_ app: XCUIApplication, tapSetup: (@MainActor (XCUIApplication, String, String) throws -> Void)? = nil) throws {
             try openModelSettings(app)
-            tap(app, "settings-provider-load-models")
+            if let tapSetup {
+                try tapSetup(app, "settings-provider-load-models", "settings-provider-screen")
+            } else {
+                tap(app, "settings-provider-load-models")
+            }
             let option = app.descendants(matching: .any).matching(NSPredicate(
                 format: "identifier BEGINSWITH %@ AND (label CONTAINS %@ OR label CONTAINS %@)",
                 "provider-option-", "Synthetic Photo", "GPT-6.2 Sol",
@@ -78,7 +87,11 @@ import XCTest
             UITestConditions.scrollTo(option, in: node(app, "settings-provider-screen"))
             option.tap()
             tap(app, "provider-selection-confirm")
-            tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+            if let tapSetup {
+                try tapSetup(app, "inference-disclosure-allow", "inference-disclosure-content")
+            } else {
+                tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
+            }
             // The provider route closes only after the approved model selection settles.
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !app.buttons["inference-disclosure-allow"].exists && !app.buttons["provider-selection-confirm"].exists
@@ -88,7 +101,7 @@ import XCTest
             try openOverview(app)
         }
 
-        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color]) throws {
+        func submitPhotoGroup(_ app: XCUIApplication, caption: String, inOrder colors: [Color], selectPhoto: @MainActor (XCUIElement, XCUIApplication, Color) throws -> Void = { photo, _, _ in photo.tap() }, beforeSend: () -> Void = {}) throws {
             let input = node(app, "rag-conversation-input")
             XCTAssertTrue(input.waitForAppearance() && input.isHittable, app.debugDescription)
             tapReadyPhotoButton(app.buttons["사진 첨부"], in: app)
@@ -97,10 +110,10 @@ import XCTest
             XCTAssertTrue(grid.firstMatch.waitForAppearance())
             for color in colors {
                 let matches = grid.allElementsBoundByIndex.filter { color.matchesCenter(of: $0) }
-                try XCTUnwrap(
+                try selectPhoto(XCTUnwrap(
                     matches.count == 1 ? matches.first : nil,
                     "Expected one uniquely identifiable synthetic Photos asset for \(color).",
-                ).tap()
+                ), picker, color)
             }
             let add = picker.buttons["Add"]
             XCTAssertTrue(add.waitForAppearance() && add.isHittable, picker.debugDescription)
@@ -109,6 +122,7 @@ import XCTest
             input.tap()
             input.typeText(caption)
             XCTAssertEqual(input.value as? String, caption)
+            beforeSend()
             tapReadyPhotoButton(app.buttons["rag-conversation-send"], in: app)
         }
 
@@ -180,6 +194,7 @@ import XCTest
     enum SentPhotoObservation {
         enum SyntheticPhotoColor: Int {
             case red = 0
+            case blue = 2
 
             @MainActor
             func matchesCenter(of image: XCUIElement) -> Bool {
@@ -198,13 +213,13 @@ import XCTest
         /// Count visible exact message text by position. Fabric can expose the same
         /// text through more than one owner, but a second bubble has a different frame.
         static func exactVisibleMessageFrames(
-            in app: XCUIApplication, transcript: XCUIElement, bodyID: String, text: String,
+            in app: XCUIApplication, transcript: XCUIElement, bodyID: String, text: String, ownerScope: XCUIElement? = nil,
         ) -> [CGRect] {
             guard transcript.exists else { return [] }
             let visible = transcript.frame.intersection(app.frame)
             guard !visible.isEmpty else { return [] }
             let exactText = NSPredicate(format: "label == %@ OR value == %@", text, text)
-            let owners = app.descendants(matching: .any).matching(identifier: bodyID).allElementsBoundByIndex
+            let owners = (ownerScope ?? app).descendants(matching: .any).matching(identifier: bodyID).allElementsBoundByIndex
             var frames: [CGRect] = []
             for owner in owners where owner.exists {
                 let descendants = owner.descendants(matching: .any)
@@ -226,7 +241,7 @@ import XCTest
             return frames
         }
 
-        private static func samePaintedFrame(_ first: CGRect, _ second: CGRect) -> Bool {
+        nonisolated static func samePaintedFrame(_ first: CGRect, _ second: CGRect) -> Bool {
             // One point allows native rounding, but does not combine distinct bubble positions.
             abs(first.minX - second.minX) <= 1 && abs(first.minY - second.minY) <= 1 &&
                 abs(first.maxX - second.maxX) <= 1 && abs(first.maxY - second.maxY) <= 1

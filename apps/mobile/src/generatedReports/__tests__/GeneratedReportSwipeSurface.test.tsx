@@ -44,15 +44,10 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test.each([
-  ['ios', false],
-  ['ios', true],
-  ['android', false],
-  ['android', true],
-] as const)(
-  'the report list uses a circular action and reveals only the right edge (%s, RTL: %s)',
-  async (platform, rtl) => {
-    jest.replaceProperty(Platform, 'OS', platform);
+test.each([false, true])(
+  'the non-iOS fallback uses a circular action and reveals only the right edge (RTL: %s)',
+  async rtl => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     jest.replaceProperty(I18nManager, 'isRTL', rtl);
     const anchor = rtl ? { start: 0 } : { end: 0 };
     AppState.currentState = 'active';

@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { useOwnedOverviewContent } from '../../aiFeatures/integration/useOwnedOverviewContent';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
@@ -108,9 +102,20 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
         return () => watchers.delete(listener);
       },
     });
+    let routeOwned = true;
+    const routeChanges = new Set<() => void>();
+    const setRouteOwned = (next: boolean) => {
+      routeOwned = next;
+      for (const listener of [...routeChanges]) listener();
+    };
     const ownership = {
-      isCurrent: () => true,
-      subscribe: () => () => undefined,
+      isCurrent: () => routeOwned,
+      subscribe(listener: () => void) {
+        routeChanges.add(listener);
+        return () => {
+          routeChanges.delete(listener);
+        };
+      },
     };
     const renderDashboard = (
       selected: boolean,
@@ -150,28 +155,15 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       await view.rerender(renderDashboard(true));
       expect(screen.getByTestId(body)).toBeVisible();
       expect(database).toHaveBeenCalledTimes(reads);
-      // A nested presentation is not a sibling root and retires the report.
+      // A nested presentation covers the private body but retains its day.
       await view.rerender(renderDashboard(true, true, true));
-      expect(screen.queryByTestId(body)).toBeNull();
-      let releaseRead!: () => void;
-      const heldRead = new Promise<typeof admittedDatabase>(resolve => {
-        releaseRead = () => resolve(admittedDatabase);
-      });
-      const readsBeforeReturn = database.mock.calls.length;
-      database.mockImplementationOnce(() => heldRead);
-      try {
-        await view.rerender(renderDashboard(true));
-        await waitFor(() =>
-          expect(database).toHaveBeenCalledTimes(readsBeforeReturn + 1),
-        );
-        expect(screen.queryByTestId(body)).toBeNull();
-        expect(
-          screen.getByTestId('overview-artifact-daily-report-create'),
-        ).toBeDisabled();
-      } finally {
-        await act(async () => releaseRead());
-      }
-      await screen.findByTestId(body);
+      expect(
+        screen.queryByTestId(body, { includeHiddenElements: true }),
+      ).toBeNull();
+      expect(database).toHaveBeenCalledTimes(reads);
+      await view.rerender(renderDashboard(true));
+      expect(await screen.findByTestId(body)).toBeVisible();
+      expect(database).toHaveBeenCalledTimes(reads);
 
       // Real native protection loss also withdraws rows while this root is parked.
       await view.rerender(renderDashboard(false));
@@ -183,11 +175,14 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       await screen.findByTestId(body);
 
       // A true route loss is not a parked sibling tab and must revoke display.
+      const readsBeforeRetirement = database.mock.calls.length;
+      await act(async () => setRouteOwned(false));
       await view.rerender(renderDashboard(false, false));
       expect(screen.queryByTestId(body)).toBeNull();
+      await act(async () => setRouteOwned(true));
       await view.rerender(renderDashboard(true));
       await screen.findByTestId(body);
-      expect(database.mock.calls.length).toBeGreaterThan(reads);
+      expect(database.mock.calls.length).toBeGreaterThan(readsBeforeRetirement);
       expect(fixture.generate).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();

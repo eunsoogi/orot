@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import {
   ConversationSessionsProvider,
@@ -9,6 +9,13 @@ import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
+import { notifyConversationVisibilityChanged } from '../../storage/conversationVisibilityEvents';
+import { reconcileStoredConversationPhotos } from '../conversationStoredPhotos';
+
+jest.mock('../conversationStoredPhotos', () => ({
+  ...jest.requireActual('../conversationStoredPhotos'),
+  reconcileStoredConversationPhotos: jest.fn().mockResolvedValue(true),
+}));
 
 function SessionView() {
   const store = useConversationSessions();
@@ -71,4 +78,49 @@ test('committed source removal clears visible conversation content through the a
   });
   expect(screen.queryByText('private answer')).toBeNull();
   expect(screen.getByText('empty')).toBeTruthy();
+});
+
+test('foreground preserves the settled conversation and retries only unconfirmed photo reconciliation', async () => {
+  const reconcile = jest.mocked(reconcileStoredConversationPhotos);
+  reconcile.mockClear();
+  const retryConfirmedPhotoCleanup = jest.fn().mockResolvedValue(undefined);
+  const appState = jest.spyOn(AppState, 'addEventListener');
+  try {
+    await render(
+      <ConversationSessionsProvider options={{ retryConfirmedPhotoCleanup }}>
+        <SessionView />
+      </ConversationSessionsProvider>,
+    );
+    await act(() => {
+      screen.getByText('empty').props.onPress();
+    });
+    const draft = screen.getByText('private draft');
+    const listeners = appState.mock.calls
+      .filter(([event]) => event === 'change')
+      .map(([, listener]) => listener);
+    expect(listeners.length).toBeGreaterThan(0);
+    const foreground = async () =>
+      act(async () => {
+        for (const phase of ['background', 'active'] as const)
+          for (const listener of listeners) listener(phase);
+      });
+
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(1);
+    await foreground();
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('private draft')).toBe(draft);
+    expect(reconcile).toHaveBeenCalledTimes(1);
+
+    reconcile.mockResolvedValueOnce(false);
+    await act(async () => notifyConversationVisibilityChanged());
+    expect(reconcile).toHaveBeenCalledTimes(2);
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(3);
+    await foreground();
+    expect(reconcile).toHaveBeenCalledTimes(3);
+    await foreground();
+    expect(reconcile).toHaveBeenCalledTimes(3);
+    expect(retryConfirmedPhotoCleanup).toHaveBeenCalledTimes(5);
+  } finally {
+    appState.mockRestore();
+  }
 });

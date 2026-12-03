@@ -104,7 +104,9 @@ const nativeCodes = new Set<MedicalDocumentImportErrorCode>([
 
 let fileOperationTail: Promise<void> = Promise.resolve();
 
-function serializeFileOperation<T>(operation: () => Promise<T>): Promise<T> {
+export function serializeFileOperation<T>(
+  operation: () => Promise<T>,
+): Promise<T> {
   const result = fileOperationTail.then(operation);
   fileOperationTail = result.then(
     () => undefined,

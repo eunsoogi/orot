@@ -27,7 +27,12 @@ export function useSavedReportPublicCitation() {
     revokeReport: () => void,
     beginExternalTrip: () => () => void,
   ) {
-    if (ownerSignal.aborted || !isCurrent()) return;
+    if (
+      ownerSignal.aborted ||
+      !isCurrent() ||
+      'standaloneSummaryRevision' in selection.target
+    )
+      return;
     running.current?.abort();
     const controller = new AbortController();
     const { signal } = controller;

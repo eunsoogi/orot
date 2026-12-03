@@ -32,7 +32,7 @@ export type StoreDirectPhoto = (
   reply: string,
   images: readonly string[],
   current: Current,
-) => Promise<void>;
+) => Promise<boolean>;
 
 function nativeFiles(): NativeFiles | undefined {
   const files = NativeModules.ConversationStoredPhotoModule;
@@ -68,7 +68,7 @@ export function createConversationStoredPhotos(
       const files = getFiles();
       const protection = createNativeProtectedDataWitness();
       if (!files || !images || !protection || !storedPhotoReplyID.test(reply))
-        return;
+        return false;
       const generation = currentMedicalDocumentGeneration();
       let retired = false;
       // The native save independently admits background only under the original short lease.
@@ -84,19 +84,32 @@ export function createConversationStoredPhotos(
           !(await protection.confirmAvailable()) ||
           !(await owned(storage, lease, reply, current))
         )
-          return;
+          return false;
         if ((await files.save(reply, lease.id, lease.version, images)) !== true)
-          return;
+          return false;
         if (
           !(await protection.confirmAvailable()) ||
           !(await owned(storage, lease, reply, current))
         ) {
           // A lost route or a pending Undo must not erase a published bundle.
           await files.reconcile(await storage.listStoredPhotoReplies());
+          return false;
         }
+        return true;
       } finally {
         stop();
       }
+    });
+  const reconcileInventory = () =>
+    serialize(async () => {
+      const files = getFiles();
+      if (!files) return true;
+      const storage = await open();
+      // Native returns no confirmation when protected data or foreground
+      // authority disappears before reconciliation can finish.
+      return (
+        (await files.reconcile(await storage.listStoredPhotoReplies())) === true
+      );
     });
   return {
     store,
@@ -109,13 +122,10 @@ export function createConversationStoredPhotos(
       if (images && (await owned(storage, lease, reply, current)))
         return images;
     },
-    reconcile: () =>
-      serialize(async () => {
-        const files = getFiles();
-        if (!files) return;
-        const storage = await open();
-        await files.reconcile(await storage.listStoredPhotoReplies());
-      }),
+    async reconcile() {
+      await reconcileInventory();
+    },
+    reconcileInventory,
   };
 }
 
@@ -133,4 +143,4 @@ const stock = createConversationStoredPhotos(async () => {
   );
 });
 export const readStoredConversationPhoto = stock.read;
-export const reconcileStoredConversationPhotos = stock.reconcile;
+export const reconcileStoredConversationPhotos = stock.reconcileInventory;

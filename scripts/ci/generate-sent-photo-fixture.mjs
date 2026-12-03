@@ -38,13 +38,15 @@ function photo(color) {
   ]);
 }
 
-const [output] = process.argv.slice(2);
-if (!output || process.argv.length !== 3) {
+const [output, variant, extra] = process.argv.slice(2);
+if (!output || extra || (variant !== undefined && variant !== '--include-blue')) {
   throw new Error(
-    'Usage: node scripts/ci/generate-sent-photo-fixture.mjs <existing output directory>',
+    'Usage: node scripts/ci/generate-sent-photo-fixture.mjs <existing output directory> [--include-blue]',
   );
 }
-for (const [name, color] of [['red', [220, 32, 32]]]) {
+const colors = [['red', [220, 32, 32]]];
+if (variant === '--include-blue') colors.push(['blue', [32, 32, 220]]);
+for (const [name, color] of colors) {
   writeFileSync(join(output, `synthetic-sent-${name}.png`), photo(Buffer.from(color)), {
     flag: 'wx',
   });

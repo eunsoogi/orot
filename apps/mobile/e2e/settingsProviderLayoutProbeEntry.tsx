@@ -6,6 +6,11 @@ import { SettingsRoute } from '../src/routes/SettingsRoute';
 import { SettingsProviderRoute } from '../src/routes/SettingsProviderRoute';
 import type { AppNavigationRoute } from '../src/routes/appNavigationRoute';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
+import {
+  NavigationGlassSurface,
+  type NavigationGlassSurfaceProps,
+} from '../src/navigation/NavigationGlassSurface';
+import { NavigationGlassFallbackSurface } from '../src/navigation/NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../src/navigation/navigationController';
 import type { NavigationRouteActions } from '../src/navigation/NavigationRouteAdapter';
@@ -16,6 +21,31 @@ import type {
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import { name as appName } from '../app.json';
+import {
+  ModelSettingsServicesContext,
+  useModelSettingsServices,
+  type ModelSettingsServices,
+} from '../src/agent/execution/ModelSettingsServices';
+
+const cachedVoice: ModelSettingsServices['voice'] = {
+  load: async () => ({
+    mode: 'local',
+    model: 'apple-system-speech',
+    hasApiKey: true,
+  }),
+  accountStatus: async () => ({ connected: true, revision: 1 }),
+  accountRevisionMatches: revision => revision === 1,
+  loadDisplayModelCatalog: async revision =>
+    revision === 1 ? ['gpt-live-1.1', 'gpt-6-sol'] : [],
+  subscribe: () => () => undefined,
+  discoverModels: async () => {
+    // Exercise the real Refresh error UI without credentials or a provider call.
+    throw new Error('network');
+  },
+  save: async () => {
+    throw new Error('The catalog fixture does not support saving.');
+  },
+};
 
 const fixtureAccount = {
   issuedClientID: 'synthetic-settings-layout-account',
@@ -62,8 +92,25 @@ const serviceDependencies: AiFeatureServiceDependencies = {
   },
 };
 
+/** Switch only the contextual right rail and its dock in this opt-in fixture. */
+function ProviderReactRail(props: NavigationGlassSurfaceProps) {
+  if (
+    props.layoutMode !== 'right' ||
+    props.actions?.some(action => action.rootTab)
+  ) {
+    return <NavigationGlassSurface {...props} />;
+  }
+
+  return (
+    <NavigationGlassFallbackSurface
+      {...props}
+      testID={`react-${props.testID}`}
+    />
+  );
+}
+
 // Host the real Settings provider route under the production adapter and geometry policy.
-function SettingsProviderLayoutProbe() {
+function SettingsProviderLayoutProbe({ reactRail }: { reactRail: boolean }) {
   const controller = useMemo(
     () => createNavigationController<AppNavigationRoute>('root'),
     [],
@@ -91,6 +138,7 @@ function SettingsProviderLayoutProbe() {
           : undefined
       }
       scrollable={route => route.name === 'root'}
+      surface={reactRail ? ProviderReactRail : undefined}
     >
       {actions => renderRoute(actions, selectedProvider, onSelectionCommitted)}
     </NavigationRouteAdapter>
@@ -133,4 +181,24 @@ function renderRoute(
   );
 }
 
-AppRegistry.registerComponent(appName, () => SettingsProviderLayoutProbe);
+function SettingsVoiceCatalogProbe() {
+  const services = useModelSettingsServices();
+  return (
+    <ModelSettingsServicesContext.Provider
+      value={{ ...services, voice: cachedVoice }}
+    >
+      <SettingsProviderLayoutProbe reactRail={false} />
+    </ModelSettingsServicesContext.Provider>
+  );
+}
+
+/** Keep the synthetic Voice catalog independent from the contextual React rail. */
+export function registerSettingsProviderLayoutProbe(
+  mode: 'standard' | 'react-rail' | 'voice-catalog',
+) {
+  AppRegistry.registerComponent(appName, () =>
+    mode === 'voice-catalog'
+      ? SettingsVoiceCatalogProbe
+      : () => <SettingsProviderLayoutProbe reactRail={mode === 'react-rail'} />,
+  );
+}

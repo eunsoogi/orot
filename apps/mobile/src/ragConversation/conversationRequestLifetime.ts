@@ -5,6 +5,7 @@ import {
   observeContinuedConversationActivity,
   revokeContinuedConversationWork,
 } from './conversationContinuedWork';
+import { bindContinuedTextOwner } from './continuedTextOwner';
 import { registerConversationPause } from './conversationDeferredPause';
 import { adoptConversationLifetimeLease } from './conversationLifetimeLeaseAdoption';
 import { takeWarmExecution } from './conversationWarmExecutionHandoff';
@@ -121,6 +122,12 @@ export function createConversationRequestLifetime(input: {
     executionObserver(controller: AbortController) {
       return {
         ...statusObserver(() => owners.get(controller)),
+        continuedText: bindContinuedTextOwner(
+          controller,
+          owners,
+          entries,
+          input.execution,
+        ),
         onApprovalWait: (waiting: boolean, kind?: 'checkpoint-only') => {
           // The runtime still owns its pause signal and journal; no person is waiting here.
           if (kind === 'checkpoint-only') return;

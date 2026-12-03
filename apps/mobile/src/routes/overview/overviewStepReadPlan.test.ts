@@ -1,7 +1,6 @@
 import { settleDeferredStepDisplay } from './settleDeferredStepDisplay';
 import {
   overviewStepReadWindowCurrent,
-  prepareOverviewStepHandoff,
   type OverviewStepReadPlan,
 } from './overviewStepReadPlan';
 import type { OverviewMetricProjection } from './metricProjection';
@@ -23,24 +22,6 @@ const original = {
   comparison: { previous: 80 },
   days: [{ date: '2026-10-14', value: 100, partial: false }],
 } as unknown as OverviewMetricProjection;
-
-test('an absent or detached late continuity cannot erase or upgrade the admitted source', async () => {
-  const late = Promise.resolve(async () => true);
-  const admitted = prepareOverviewStepHandoff(plan, original, undefined);
-  expect(admitted.read).toBeUndefined();
-  expect(admitted.partial).toMatchObject({
-    latest: { value: 100 },
-    days: [{ partial: true }],
-    comparison: null,
-  });
-  const arrival = await late;
-  // Only a publication carrying the proof starts a stage. Its detached
-  // arrival cannot alter the scope or interpretation of an older handoff.
-  expect(admitted.read).toBeUndefined();
-  expect(
-    prepareOverviewStepHandoff(plan, original, arrival).read,
-  ).toMatchObject({ plan, confirm: arrival });
-});
 
 test.each([
   { ...window, fromInclusive: '2026-10-02T00:00:00Z' },

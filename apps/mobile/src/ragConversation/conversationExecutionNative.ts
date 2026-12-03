@@ -23,6 +23,7 @@ type NativeExecution = {
   ): void;
   committed?(requestId: string): void;
   isActive(requestId: string): Promise<boolean>;
+  isContinuedWorkCurrent?(requestId: string): Promise<boolean>;
   isPauseCurrent?(requestId: string, warning: string): Promise<boolean>;
   protectedDataAvailable(): Promise<boolean>;
   addListener(event: string): void;
@@ -57,6 +58,8 @@ export function conversationExecutionNative(): ConversationExecutionAdapter | nu
       else module[stage]?.(id);
     },
     isActive: id => module.isActive(id),
+    isContinuedWorkCurrent: async id =>
+      (await module.isContinuedWorkCurrent?.(id)) === true,
     pauseStillCurrent: async (id, warning) =>
       (await module.isPauseCurrent?.(id, warning)) === true,
     protectedDataAvailable: () => module.protectedDataAvailable(),
@@ -92,6 +95,8 @@ export function conversationExecutionNative(): ConversationExecutionAdapter | nu
             });
           else if (event.kind === 'foreground')
             listener({ kind: 'foreground' });
+          else if (event.kind === 'overview-scene-retired')
+            listener({ kind: 'overview-scene-retired' });
           else if (event.kind === 'continuation-foreground')
             listener({ kind: 'continuation-foreground' });
           else if (

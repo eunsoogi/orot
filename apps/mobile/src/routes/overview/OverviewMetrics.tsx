@@ -22,6 +22,7 @@ import {
 } from './OverviewMetricCard';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import { OverviewReportGridCard } from './OverviewReportGridCard';
+import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import {
@@ -60,9 +61,13 @@ export function OverviewMetrics({
         : appendDefaultOverviewArtifacts(cards)),
     [data.widgets, data.state, cards],
   );
-  const widgets = configured.filter(
-    choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
-  );
+  // Once admitted, configuration owns slot identity and order. A protected
+  // provider can withhold its body without hiding the user's enabled card.
+  const widgets =
+    data.widgets ??
+    configured.filter(
+      choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
+    );
   const selection = useMemo<StartupOverviewFrame['selection']>(() => {
     if (data.state === 'loading') return { state: 'pending' };
     const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
@@ -112,13 +117,14 @@ export function OverviewMetrics({
         ? 'loading'
         : steps === 'unavailable'
           ? 'error'
-          : placeholderStatus;
+          : steps === 'partial-empty'
+            ? 'partial'
+            : placeholderStatus;
     return data.metrics[metric] ? (
       <OverviewMetricCard
         metric={data.metrics[metric]!}
         width={width}
         chartStatus={chartStatus}
-        partialStepSource={steps === 'partial-source'}
       />
     ) : (
       <OverviewMetricChartPlaceholder
@@ -127,12 +133,14 @@ export function OverviewMetrics({
         initialPending={metricStatus === 'loading'}
         width={width}
         emptyMessage={
-          metricStatus === 'empty' &&
-          (data.state === 'ready' || data.state === 'refreshing')
-            ? metric !== 'sleep' && data.quantityTruncated
-              ? t('overview.metricTruncated')
-              : t('overview.metricWindowEmpty')
-            : undefined
+          metricStatus === 'partial'
+            ? t('chart.state.partial')
+            : metricStatus === 'empty' &&
+                (data.state === 'ready' || data.state === 'refreshing')
+              ? metric !== 'sleep' && data.quantityTruncated
+                ? t('overview.metricTruncated')
+                : t('overview.metricWindowEmpty')
+              : undefined
         }
       />
     );
@@ -203,7 +211,7 @@ export function OverviewMetrics({
                 }
                 width={width}
               >
-                {reports[metric]}
+                {reports[metric] ?? <OverviewArtifactHeading intent={metric} />}
               </OverviewReportGridCard>
             ) : metric === 'heartRate' ? (
               cover(

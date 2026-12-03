@@ -17,12 +17,14 @@ export function ConversationMessageReceipt({
   now,
   testID = 'conversation-message-receipt',
   pending = false,
+  inlinePending = false,
   localChoicePending = false,
 }: {
   readonly delivery?: ConversationMessageDelivery;
   readonly now?: number;
   readonly testID?: string;
   readonly pending?: boolean;
+  readonly inlinePending?: boolean;
   readonly localChoicePending?: boolean;
 }) {
   const value = parseConversationMessageDelivery(delivery);
@@ -61,20 +63,24 @@ export function ConversationMessageReceipt({
     sameMode && observed
       ? conversationMessageTimestamp(observed, clock)
       : undefined;
+  // In the narrow pending-photo row, preserve the time in the spoken receipt.
+  const statusOnly = inlinePending && pending && !observed;
   return (
     <AppText
       testID={testID}
-      style={styles.receipt}
+      style={[styles.receipt, statusOnly && styles.inlinePending]}
       accessibilityLiveRegion="polite"
       accessibilityLabel={`${t('conversationDelivery.submitted')} ${submission}${label ? ` · ${label}${observedDisplay ? ` ${observedDisplay}` : ''}` : ''}`}
       accessibilityHint={
         value.readAt ? t('conversationDelivery.readMeaning') : undefined
       }
     >
-      {submission}
-      {label
-        ? ` · ${label}${observedDisplay && observedDisplay !== submission ? ` ${observedDisplay}` : ''}`
-        : ''}
+      {statusOnly
+        ? label
+        : submission +
+          (label
+            ? ` · ${label}${observedDisplay && observedDisplay !== submission ? ` ${observedDisplay}` : ''}`
+            : '')}
     </AppText>
   );
 }
@@ -100,4 +106,5 @@ export function ConversationDailyReportIdentity({
 
 const styles = StyleSheet.create({
   receipt: { alignSelf: 'flex-end', fontSize: 12, marginTop: 4 },
+  inlinePending: { alignSelf: 'center', flexShrink: 1, marginTop: 0 },
 });

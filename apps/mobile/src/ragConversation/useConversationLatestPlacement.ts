@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { canApplyConversationScrollGeometry } from './conversationHistoryScrollEvents';
 import { followConversationLatest } from './followConversationLatest';
 
 type Input = Omit<
   Parameters<typeof followConversationLatest>[0],
   'contentHeight'
 > & {
+  readonly canApplyGeometry: () => boolean;
   readonly initialOnly: boolean;
   readonly sessionId?: number;
   readonly reading: {
@@ -31,6 +31,7 @@ export function useConversationLatestPlacement(input: Input) {
     };
   const entry = initial.current;
   const followLatest = (contentHeight?: number) => {
+    if (!input.canApplyGeometry()) return;
     if (input.initialOnly) {
       if (initial.current !== entry) return;
       if (contentHeight !== undefined) entry.height = contentHeight;
@@ -38,7 +39,6 @@ export function useConversationLatestPlacement(input: Input) {
         entry.spent = true;
       if (
         entry.spent ||
-        !canApplyConversationScrollGeometry() ||
         !input.hasMessages ||
         input.focused ||
         input.reading.pending

@@ -1,5 +1,6 @@
 /** Maps Swift test files that extend an XCTest suite declared in another source file. */
 export const swiftSuiteExtensions = new Map([
+  ['OrotUITests/DailyReminderHistoryRetryObservation.swift', 'DailyReminderDeliveryUITests'],
   ['OrotUITests/ClassificationReaderGeometryUITests.swift', 'AppointmentConsentUITests'],
   ['OrotUITests/ClassificationStagesUITests.swift', 'AppointmentConsentUITests'],
   ['OrotIntegrationTests/RealtimeVoiceToolLifecycleTests.swift', 'RealtimeVoiceLifecycleTests'],
@@ -20,6 +21,8 @@ export const swiftSuiteExtensions = new Map([
     'RealtimeVoiceLifecycleTests',
   ],
   ['OrotUITests/OverviewComposerHistoryUITests.swift', 'ConversationHistoryDuoUITests'],
+  ['OrotUITests/ConversationPendingPhotoUITests.swift', 'ConversationSentPhotoRestoreUITests'],
+  ['OrotUITests/SavedDocumentCatalogReadingUITests.swift', 'SavedDocumentNavigationUITests'],
   ['OrotUITests/ConversationSourceReturnUITests.swift', 'EvidenceSourceDuoUITests'],
   ['OrotUITests/HealthRecordsDetailDuoUITests.swift', 'HealthImportDuoUITests'],
   ['OrotUITests/SettingsBackupDuoUITests.swift', 'RootNavigationUITests'],
@@ -31,4 +34,5 @@ export const swiftSuiteExtensions = new Map([
   ['OrotUITests/AppointmentNextVisitUITests.swift', 'AppointmentsUITests'],
   ['OrotUITests/AppointmentIdentityDuoUITests.swift', 'AppointmentsUITests'],
   ['OrotUITests/AppointmentEdgeScrollUITests.swift', 'AppointmentsUITests'],
+  ['OrotUITests/SavedDocumentGalleryRotationUITests.swift', 'SavedDocumentNavigationUITests'],
 ]);

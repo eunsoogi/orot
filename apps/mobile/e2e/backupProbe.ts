@@ -18,11 +18,11 @@ import { saveRecordingSource } from '../src/recording/recordingPersistence';
 import { openLocalStorage } from '../src/storage/secureDatabase';
 import { runStorageProbe } from '../src/storage/e2eProbe';
 import syntheticFixture from './transcription/fixtures/synthetic-korean.json';
+import { prepareLegacyRecording } from './backupProbeRecording';
 import {
-  prepareLegacyRecording,
   runKeyRollbackProbe,
   verifyRollbackRecovery,
-} from './backupProbeRecording';
+} from './backupProbeRollback';
 import { recoverSnapshotProbe, seedSnapshotProbe } from './backupProbeSnapshot';
 import type { BackupProbeMode, BackupProbeResult } from './backupProbeTypes';
 

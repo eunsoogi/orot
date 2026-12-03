@@ -186,6 +186,12 @@ export function NavigationPageActionDock({
     actions.length,
     onRowMetrics,
   ]);
+  // React page actions use the same dock allocation as the native surface.
+  const rightRail = surfaceProps.layoutMode === 'right';
+  const railPosition = {
+    top: surfaceProps.railTopInset,
+    right: surfaceProps.railRightInset,
+  };
   const dispatch = (id: string) =>
     id === 'overflow' ? showOverflow() : invoke(id);
   return (
@@ -216,7 +222,9 @@ export function NavigationPageActionDock({
       }
       testID="navigation-page-action-surface"
     >
-      <View style={styles.actions}>
+      <View
+        style={rightRail ? [styles.railActions, railPosition] : styles.actions}
+      >
         {shown.map(action => (
           <NavigationActionButton
             accessibilityLabel={action.accessibilityLabel}
@@ -227,6 +235,7 @@ export function NavigationPageActionDock({
             symbol={action.systemImageName}
             onPress={() => dispatch(action.id)}
             primary
+            rail={rightRail}
             testID={action.testID}
           />
         ))}
@@ -237,4 +246,5 @@ export function NavigationPageActionDock({
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  railActions: { position: 'absolute', gap: 4 },
 });

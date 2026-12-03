@@ -1,4 +1,3 @@
-import CoreFoundation
 import Foundation
 import React
 import UIKit
@@ -23,6 +22,10 @@ final class ConversationNativeSceneOwnership {
         guard let window, let scene else { return false }
         return window === (UIApplication.shared.delegate as? AppDelegate)?.window &&
             window.windowScene === scene
+    }
+
+    var hasAttachedScene: Bool {
+        hasCurrentWindow && scene?.activationState != .unattached
     }
 
     var hasVisibleForegroundOwner: Bool {
@@ -178,37 +181,28 @@ func conversationLeaseTerminalEvent(_ module: ConversationExecutionModule, reque
 }
 
 func observeConversationBackgroundFixtureFailure(_ module: ConversationExecutionModule) {
-    #if OROT_TESTS && targetEnvironment(simulator)
+    #if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
         if let token = UserDefaults.standard.string(forKey: "OROT_TEST_BACKGROUND_TOKEN") {
             module.signalBackgroundFailure(token)
         }
     #endif
 }
 
-#if OROT_TESTS && targetEnvironment(simulator)
-    extension ConversationExecutionModule {
-        func ownsShortLease(_ requestId: String) -> Bool {
-            shortLeaseWitness(requestId) != nil
-        }
-
-        /// Signal the test host only after the saved answer and an actual background lease coexist.
-        @objc(signalBackgroundCommit:token:resolver:rejecter:)
-        func signalBackgroundCommit(_ requestId: String, token: String, resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
-            guard UserDefaults.standard.string(forKey: "OROT_TEST_SCENARIO") == "conversation-background-retention",
-                  UUID(uuidString: token) != nil,
-                  UIApplication.shared.applicationState == .background,
-                  ownsShortLease(requestId) else { resolve(false); return }
-            let name = CFNotificationName("com.orot.tests.conversation-background.\(token)" as CFString)
-            CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
-            resolve(true)
-        }
-    }
-#endif
-
 /// Process-scoped, not bridge-scoped: a JS reload must never look like owner death.
 private let conversationProcessInstance = UUID().uuidString
 
 extension ConversationExecutionModule {
+    func shortLeaseWitness(_ requestId: String, original: Bool = false) -> ConversationShortLeaseWitness? {
+        nativeOwnership.shortLeaseWitness(requestId, original: original)
+    }
+
+    /// Unlike isActive, this is a real granted continued task, never a
+    /// foreground visibility heuristic or a short-only UIKit reservation.
+    @objc(isContinuedWorkCurrent:resolver:rejecter:)
+    func isContinuedWorkCurrent(_ requestId: String, resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
+        resolve(ownsContinuedWork(requestId))
+    }
+
     /// Retention borrows only the original grant. A rearmed grant cannot adopt its bytes.
     @MainActor
     func photoReplyShortLeaseWitness(_ replyID: String) -> ConversationShortLeaseWitness? {

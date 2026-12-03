@@ -1,5 +1,6 @@
 import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
-import { restoreOverviewWorkoutProof } from './restoreOverviewWorkoutProof';
+import { createWorkoutProofRecovery } from './restoreOverviewWorkoutProof';
+import type { WorkoutProofVerdict } from './restoreOverviewWorkoutProof';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
@@ -9,8 +10,7 @@ import {
   captureOverviewForegroundOffset,
   createOverviewForegroundRecovery,
 } from './overviewForegroundReadPolicy';
-/** Reconcile both foreground signals. A settled panel reuses unchanged data;
- * only unfinished or invalidated work can request a fresh protected read. */
+/** Reconcile foreground signals without rereading a settled owned panel. */
 export function useOverviewProtectedParentActivity(
   input: OverviewProtectedParentActivityInput,
 ) {
@@ -43,6 +43,13 @@ export function useOverviewProtectedParentActivity(
     let phaseRevision = 0;
     let mounted = true;
     let offset: ReturnType<typeof captureOverviewForegroundOffset>;
+    const workoutProof = createWorkoutProofRecovery({
+      revision: () => phaseRevision,
+      restoreOffset: owner => restoreOffset(owner),
+      publish: publishWorkout,
+      retire: retireWorkout,
+      sourceChanged: retry,
+    });
     let parkedRefusal: typeof heartReceipt.current;
     const recovery = createOverviewForegroundRecovery();
     const foreground = () =>
@@ -104,19 +111,20 @@ export function useOverviewProtectedParentActivity(
         if (deferredRead.current !== undefined || takeStartupWake()) {
           offset = undefined;
           recovery.clear();
+          workoutProof.clear();
           markResumed();
           retry();
-        } else if (interruptedWorkout.current?.resume() || recovery.resume()) {
+        } else if (
+          interruptedWorkout.current?.resume() ||
+          recovery.resume() ||
+          workoutProof.resume()
+        ) {
           markResumed();
         } else if (parked && receipt?.revalidate) {
           markResumed();
           const stillOwned = () =>
             mounted && generation === loadGeneration.current && !sawLock;
-          const finish = (
-            verdict: Awaited<
-              ReturnType<NonNullable<typeof receipt.revalidate>>
-            >,
-          ) => {
+          const finish = (verdict: WorkoutProofVerdict) => {
             if (
               receipt !== heartReceipt.current ||
               !stillOwned() ||
@@ -161,16 +169,10 @@ export function useOverviewProtectedParentActivity(
               },
               reject: () => clearSnapshot(false, true),
               accept() {
-                restoreOffset(current);
-                restoreOverviewWorkoutProof(receipt, {
-                  current: () =>
-                    current() &&
-                    revision === phaseRevision &&
-                    receipt === heartReceipt.current,
-                  publish: publishWorkout,
-                  retire: retireWorkout,
-                  sourceChanged: retry,
-                });
+                workoutProof.request(
+                  receipt,
+                  () => current() && receipt === heartReceipt.current,
+                );
               },
               reportUnavailable() {
                 offset = undefined;
@@ -182,9 +184,6 @@ export function useOverviewProtectedParentActivity(
           receipt.revalidate().then(finish, () => finish('unavailable'));
         } else if (parked && parkedRefusal && receipt === parkedRefusal) {
           markResumed();
-          // Refusal is terminal for these data. Only restore the viewport;
-          // the existing capture yields to new touches and the predicate
-          // rejects a replaced, locked, or no-longer-presented owner.
           restoreOffset(
             () =>
               receipt === heartReceipt.current &&
@@ -193,19 +192,27 @@ export function useOverviewProtectedParentActivity(
         } else offset = undefined;
       }
     };
+    const discardProtectedState = () => {
+      offset = undefined;
+      recovery.clear();
+      workoutProof.clear();
+      startupProtection.clear();
+      loadGeneration.current++;
+      clearSnapshot();
+    };
     const app = AppState.addEventListener('change', phaseChanged);
     const unsubscribe = native?.bridgeAvailable
       ? native.subscribe(event => {
           if (event.kind === 'phase' || event.kind === 'foreground') {
             phaseChanged(native.currentPhase?.() ?? 'unknown');
+          } else if (event.kind === 'overview-scene-retired') {
+            resumed = false;
+            deferredRead.current ??= 0;
+            discardProtectedState();
           } else if (event.kind === 'protectedData') {
             if (!event.available) {
               sawLock = true;
-              startupProtection.clear();
-              offset = undefined;
-              recovery.clear();
-              loadGeneration.current++;
-              clearSnapshot();
+              discardProtectedState();
             } else if (sawLock) {
               sawLock = false;
               retry();

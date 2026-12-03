@@ -1,16 +1,19 @@
 import {
   candidate,
   competing,
-  previous,
   runAtomicSaveRace,
 } from '../testSupport/dailyReportAtomicSaveFixture';
 
 // Keep every row the same width so Jest does not inject a done callback.
 test.each([
   ['equivalent', 2, 2, candidate, null],
+  ['unavailable first proof', 2, 2, candidate, null],
+  ['unavailable proof with deletion', 1, 1, null, null],
   ['included edit', 1, 1, null, null],
   ['unrelated deletion', 1, 1, null, null],
-  ['repeated drift', 2, 2, previous, null],
+  ['repeated drift', 2, 2, candidate, null],
+  ['repeated drift calendar', 2, 2, candidate, null],
+  ['new included during reproof', 2, 2, null, null],
   ['competing head', 1, 1, competing, null],
   ['stop', 2, 1, null, 'cancelled'],
   ['read error', 2, 1, null, null],
@@ -75,7 +78,9 @@ test.each([
         runId: candidate,
       });
     if (attempt.outcome.status === 'completed') {
-      expect(attempt.outcome.context.sourceSnapshot.mutationGeneration).toBe(1);
+      expect(attempt.outcome.context.sourceSnapshot.mutationGeneration).toBe(
+        scenario.startsWith('repeated drift') ? 2 : 1,
+      );
       expect(Boolean(attempt.outcome.context.systemCalendar)).toBe(
         Boolean(attempt.native),
       );

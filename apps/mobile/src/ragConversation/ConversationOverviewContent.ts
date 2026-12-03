@@ -14,6 +14,9 @@ export const ConversationOverviewVisibility = createContext(true);
 /** The Overview dock omits the separate footer without changing other composers. */
 export const OverviewComposerOmitsFooter = createContext(false);
 
+/** A pending photo at large text sizes shares the Overview dock with the empty editor. */
+export const OverviewComposerCompactPlaceholder = createContext(false);
+
 /** A visual separation above a docked keyboard; this is not another safe-area inset. */
 export const OverviewComposerKeyboardGap = createContext(0);
 export const overviewKeyboardVisualGap = 4;

@@ -1,14 +1,9 @@
-import { AppState, Linking, StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { DailyReminderNativeModule } from '../../dailyReminders/nativeDailyReminder';
-import { dailyReminderNative } from '../../dailyReminders/nativeDailyReminder';
+import { native } from '../testSupport/settingsDailyReminderNativeFixture';
+import { Linking, StyleSheet } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import { SettingsDailyReminderSection } from '../SettingsDailyReminderSection';
-
-jest.mock('../../dailyReminders/nativeDailyReminder', () => ({
-  dailyReminderNative: jest.fn(),
-}));
 
 jest.mock('@react-native-community/datetimepicker', () => {
   const React = jest.requireActual('react');
@@ -35,34 +30,6 @@ jest.mock('@react-native-community/datetimepicker', () => {
         React.createElement(Text, null, 'Choose time'),
       ),
   };
-});
-
-const native = {
-  read: jest.fn(),
-  reconcile: jest.fn(),
-  save: jest.fn(),
-};
-const dailyReminderNativeMock = jest.mocked(dailyReminderNative);
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  native.read.mockResolvedValue(null);
-  native.reconcile.mockResolvedValue({
-    status: 'disabled',
-    requestIdentifiers: [],
-  });
-  native.save.mockImplementation(async preference =>
-    preference.enabled
-      ? {
-          status: 'scheduled',
-          authorization: 'authorized',
-          requestIdentifiers: ['com.orot.daily-report'],
-        }
-      : { status: 'disabled', requestIdentifiers: [] },
-  );
-  dailyReminderNativeMock.mockReturnValue(
-    native as unknown as DailyReminderNativeModule,
-  );
 });
 
 test('shows a saved local time and current denied permission state after reopening Settings', async () => {
@@ -102,40 +69,6 @@ test('shows a saved local time and current denied permission state after reopeni
     expect(openSettings).toHaveBeenCalledTimes(1);
   } finally {
     openSettings.mockRestore();
-  }
-});
-
-test('refreshes revoked notification access when the app returns to Settings', async () => {
-  native.read.mockResolvedValue({ enabled: true, hour: 9, minute: 5 });
-  native.reconcile.mockResolvedValue({
-    status: 'scheduled',
-    authorization: 'authorized',
-    requestIdentifiers: ['com.orot.daily-report'],
-  });
-  const appState = jest.spyOn(AppState, 'addEventListener');
-  try {
-    await render(<SettingsDailyReminderSection />);
-    expect(
-      await screen.findByText(
-        t('settings.dailyReminder.scheduled', { time: '09:05' }),
-      ),
-    ).toBeTruthy();
-
-    native.reconcile.mockResolvedValue({
-      status: 'denied',
-      authorization: 'denied',
-      requestIdentifiers: [],
-    });
-    const onChange = appState.mock.calls[0]?.[1];
-    expect(onChange).toBeDefined();
-    await act(async () => onChange?.('active'));
-
-    expect(
-      await screen.findByText(t('settings.dailyReminder.denied')),
-    ).toBeTruthy();
-    expect(native.save).not.toHaveBeenCalled();
-  } finally {
-    appState.mockRestore();
   }
 });
 

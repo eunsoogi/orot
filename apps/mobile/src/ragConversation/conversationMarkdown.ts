@@ -6,6 +6,7 @@ type Heading = {
 };
 type Paragraph = {
   readonly kind: 'paragraph';
+  readonly originalText?: string;
   readonly runs: readonly MarkdownRun[];
 };
 type Code = { readonly kind: 'code'; readonly text: string };
@@ -28,6 +29,7 @@ const item = /^ {0,3}([-+*]|\d{1,9}[.)])[ \t]+(.+)$/u;
 /** Presentation-only admission. Over-budget/plain content keep the existing text path. */
 export function parseAssistantMarkdown(
   content: string,
+  includeOriginalParagraphs = false,
 ): readonly MarkdownBlock[] | undefined {
   if (content.length > maxLength || !/[\n\\`_*#[+~-]/u.test(content))
     return undefined;
@@ -35,6 +37,17 @@ export function parseAssistantMarkdown(
   if (lines.length > maxLines) return undefined;
   const blocks: MarkdownBlock[] = [];
   let paragraph: string[] = [];
+  let paragraphStart = 0;
+  const sourceLineStarts = includeOriginalParagraphs
+    ? [
+        0,
+        ...Array.from(
+          content.matchAll(/\r\n?|\n/gu),
+          match => match.index + match[0].length,
+        ),
+      ]
+    : undefined;
+  const sourceEnd = includeOriginalParagraphs ? content.trimEnd().length : 0;
   let markup = false;
   let runsCount = 0;
 
@@ -50,7 +63,22 @@ export function parseAssistantMarkdown(
   };
   const flush = () => {
     if (!paragraph.length) return;
-    blocks.push({ kind: 'paragraph', runs: runs(paragraph.join('\n')) });
+    const originalText = paragraph.join('\n');
+    const start = sourceLineStarts?.[paragraphStart];
+    const end = start === undefined ? 0 : start + originalText.length;
+    // A heading, list or fence may split one record into several Markdown
+    // blocks. Only a block spanning the entire raw passage may carry a source.
+    const matchesPassage =
+      start !== undefined &&
+      (start === 0 ||
+        content.slice(Math.max(0, start - 2), start) === '\n\n') &&
+      (end === sourceEnd || content.startsWith('\n\n', end)) &&
+      content.slice(start, end) === originalText;
+    blocks.push({
+      kind: 'paragraph',
+      runs: runs(originalText),
+      ...(matchesPassage ? { originalText } : {}),
+    });
     paragraph = [];
   };
   for (let i = 0; i < lines.length; i += 1) {
@@ -92,6 +120,7 @@ export function parseAssistantMarkdown(
       const marker = list[1]!.length === 1 ? '•' : list[1]!;
       blocks.push({ kind: 'item', marker, runs: runs(list[2]!) });
     } else if (line.trim()) {
+      if (!paragraph.length) paragraphStart = i;
       paragraph.push(line);
     } else {
       flush();

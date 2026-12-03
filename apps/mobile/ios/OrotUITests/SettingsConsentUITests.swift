@@ -24,8 +24,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         tap(app, "voice-model-refresh", scroll: "settings-provider-screen")
         tap(app, "voice-model-gpt-live-1.1", scroll: "settings-provider-screen")
         tap(app, "voice-tool-model-gpt-6-luna", scroll: "settings-provider-screen")
-        let disclosure = node(app, "model-settings-transmission-disclosure")
-        XCTAssertFalse(disclosure.exists)
+        XCTAssertFalse(node(app, "model-settings-transmission-disclosure").exists)
         tap(app, "voice-settings-save", scroll: "settings-provider-screen")
         let voiceApproval = node(app, "inference-disclosure-recipient")
         XCTAssertTrue(UITestConditions.exists(voiceApproval))
@@ -33,7 +32,8 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
         XCTAssertTrue(wait { UITestConditions.text(voiceApproval).contains("OpenAI Responses (Live)") })
         tap(app, "inference-disclosure-allow", scroll: "inference-disclosure-content")
-        XCTAssertTrue(wait { self.node(app, "voice-current-model").exists && UITestConditions.text(self.node(app, "voice-current-model")).contains("GPT-Live-1.1") })
+        XCTAssertTrue(UITestConditions.exists(app.staticTexts["음성 설정을 저장했습니다. 통화는 대화 화면에서 별도로 시작해 주세요."]))
+        XCTAssertTrue(node(app, "voice-model-gpt-live-1.1").isSelected, "The committed speech model remains selected")
         inspect(app, expected: "authorized")
         app.terminate()
         launch(app, identifier, "reopen", canonicalQueue: true)
@@ -126,6 +126,19 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         }
 
         verifyComposedCanonicalOpen(app)
+        let openStatus = node(app, "settings-canonical-open-status")
+        let runHeadless = { (scenario: String, outcome: String) in
+            XCTAssertEqual(app.alerts.count, 0)
+            self.tap(app, "settings-canonical-" + scenario)
+            // Observe the real app alert surface before each terminal receipt.
+            XCTAssertTrue(self.wait {
+                XCTAssertEqual(app.alerts.count, 0)
+                return UITestConditions.text(openStatus) == scenario + "-" + outcome
+            })
+        }
+        for scenario in ["open-headless-granted", "open-headless-missing", "open-headless-stale"] {
+            runHeadless(scenario, "passed")
+        }
 
         // Retain stored pair/SQL rows deliberately while invalidating the authority witness.
         tap(app, prefix + "review")
@@ -139,9 +152,9 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         XCTAssertTrue(wait { UITestConditions.text(completed) == "8" })
         expectStatus("rejected")
         expectInvocations(3)
+        runHeadless("open-headless-granted", "blocked")
     }
 
-    /// Separate UUIDs keep credential mutation and bridge cancellation independent.
     @MainActor
     private func verifyNativeBoundaries(_ app: XCUIApplication) {
         let credential = "test-settings-consent-\(UUID().uuidString.lowercased())"

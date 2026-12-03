@@ -82,10 +82,10 @@ export function createReplyNotificationStorage(
         }
       }
     },
-    hideSession: (id, version) =>
+    hideSession: (id, version, generation) =>
       serial(id, async () => {
         await remove(id);
-        return storage.hideSession(id, version);
+        return storage.hideSession(id, version, generation);
       }),
     deleteSession: id =>
       serial(id, async () => {

@@ -155,13 +155,25 @@ export function createConversationSummaryIntegration(input: {
           select: input.selectedAi,
           consent: input.consent,
         });
+        // Only the already-started ordinary proposal can continue without
+        // foreground UI. New typed template actions retain foreground admission.
+        const backgroundOrdinary =
+          !admission.current() &&
+          proposed?.intent === 'ordinary' &&
+          admission.retainedRouteCurrent?.() === true &&
+          (await originalObserver?.templateProposalOwner?.routing?.recheck(
+            operationSignal,
+          )) === true &&
+          admission.retainedRouteCurrent() &&
+          originalObserver?.templateProposalOwner?.routing?.current() === true;
         if (
           operationSignal.aborted ||
-          !admission.current() ||
+          (!admission.current() && !backgroundOrdinary) ||
           originalObserver?.expectedConversationModel?.isCurrent?.() ===
             false ||
           proposed?.ownerChanged ||
           (proposed?.intent !== undefined &&
+            !backgroundOrdinary &&
             !originalObserver?.templateProposalOwner?.current())
         )
           return { status: 'failure', kind: 'cancelled' } as const;

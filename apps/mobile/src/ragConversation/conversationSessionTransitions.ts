@@ -38,7 +38,11 @@ export function removeConversation(
   return {
     sessions: remaining,
     activeId: snapshot.activeId === id ? remaining[0]!.id : snapshot.activeId,
-    deleted: { session, index, ...(handle !== undefined ? { handle } : {}) },
+    deleted: {
+      session,
+      index,
+      ...(handle !== undefined ? { handle, previous: snapshot.deleted } : {}),
+    },
   };
 }
 
@@ -67,7 +71,7 @@ export function undoRetainedConversation(
   };
   const sessions = [...snapshot.sessions];
   sessions.splice(Math.min(deleted.index, sessions.length), 0, session);
-  return { activeId: session.id, sessions, deleted: null };
+  return { activeId: session.id, sessions, deleted: deleted.previous ?? null };
 }
 
 /** Creating and selecting a session never starts inference or changes another draft. */

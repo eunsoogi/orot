@@ -21,6 +21,7 @@ export const ragConversationKo = {
   ...conversationToolKo,
   'ragConversation.title': '기록과 대화',
   'ragConversation.placeholder': '기록에 관해 물어보세요',
+  'ragConversation.pendingPhotoPlaceholder': '메시지',
   'ragConversation.send': '질문하기',
   ...conversationAttachmentKo,
   ...conversationDirectPhotoKo,
@@ -152,6 +153,12 @@ export const ragConversationKo = {
   'ragConversation.history.deleteAction': '삭제',
   'ragConversation.history.deleted': '대화를 삭제했어요.',
   'ragConversation.history.undoDelete': '실행 취소',
+  'ragConversation.history.confirmDelete': '영구 삭제',
+  'ragConversation.history.pendingDeleteTarget': '대화 {number}번 · {time}',
+  'ragConversation.history.confirmDeleteMessage':
+    '{target}\n\n이 대화와 앱에서 이 대화에만 보관된 첨부 파일을 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
+  'ragConversation.history.confirmDeleteLocalMessage':
+    '{target}\n\n이 대화를 영구 삭제해요. 삭제 후에는 복구할 수 없어요.',
   'ragConversation.history.previewTitle': '대화 미리보기',
   'ragConversation.history.previewEmpty': '이 대화에는 아직 메시지가 없어요.',
   'ragConversation.history.retryRestore': '대화 다시 불러오기',
@@ -188,6 +195,9 @@ export const ragConversationKo = {
     '대화를 복원하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.conversation.toolActivitySaveFailed':
     '도구 실행 기록을 저장하지 못했어요.',
+  'ragConversation.conversation.passageSource': '기록 출처',
+  'ragConversation.conversation.passageSourceLabel':
+    '{number}번째 문단의 기록 출처 열기',
   'ragConversation.conversation.linkEvidenceSource':
     '원문 근거 열기 · {title}{provenance}{date}',
   'ragConversation.conversation.moreEvidence': '근거 {count}개 더 보기',

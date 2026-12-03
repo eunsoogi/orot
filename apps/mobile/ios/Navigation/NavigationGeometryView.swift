@@ -175,6 +175,14 @@ final class NavigationGeometryView: UIView {
         return frame
     }
 
+    #if OROT_TESTS
+        /// This fresh UIKit sample stays unavailable when the owning window is ambiguous.
+        static func testVerticalIndicator(in window: UIWindow, visibleKeys: [UIWindow]) -> Bool? {
+            guard #available(iOS 27.1, *), visibleKeys.count == 1, visibleKeys.first === window else { return nil }
+            return window.traitCollection.verticalBarEdge != .unspecified
+        }
+    #endif
+
     @available(iOS 27.1, *)
     private func serializeReservedRegions(
         for regions: [UIView.ReservedRegion],

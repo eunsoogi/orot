@@ -52,3 +52,73 @@ test('lends the rail only to the full-width health library list and horizontal c
     StyleSheet.flatten(menu.parent?.props.style)?.marginRight,
   ).toBeUndefined();
 });
+
+test('recalculates the category strip touch clearance when the Records rail reflows', async () => {
+  const loadObservations = async () => ({ records: [], nextCursor: null });
+  const onBack = jest.fn();
+  const onOpenHealthImport = jest.fn();
+  const onOpenDetail = jest.fn();
+  const library = (contentFrame: NavigationContentFrame) => (
+    <NavigationContentFrameContext.Provider value={contentFrame}>
+      <HealthRecordsLibraryScreen
+        loadObservations={loadObservations}
+        onBack={onBack}
+        onOpenHealthImport={onOpenHealthImport}
+        onOpenDetail={onOpenDetail}
+      />
+    </NavigationContentFrameContext.Provider>
+  );
+  const view = await render(library(frame));
+  const measurePanel = (width: number) =>
+    fireEvent(
+      screen.getByTestId('health-records-primary-scroll-host'),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 0, width, height: 678 } },
+      },
+    );
+  const shield = () =>
+    screen.queryByTestId('navigation-edge-menu-touch-clearance', {
+      includeHiddenElements: true,
+    });
+  const selected = (filter: string) =>
+    screen.getByTestId(`health-record-filter-${filter}`).props
+      .accessibilityState?.selected;
+
+  await measurePanel(382);
+  expect(StyleSheet.flatten(shield()?.props.style)).toMatchObject({
+    right: 0,
+    width: 84,
+  });
+  await fireEvent.press(screen.getByTestId('health-record-filter-heart_rate'));
+  expect(selected('heart_rate')).toBe(true);
+
+  await view.rerender(
+    library({
+      ...frame,
+      availableContentFrame: { ...windowFrame, width: 342 },
+      navigationFrame: { x: 366, y: 174, width: 88, height: 270 },
+    }),
+  );
+  // A previous panel measurement must not keep the menu in the new rail.
+  expect(shield()).toBeNull();
+  await measurePanel(342);
+  expect(StyleSheet.flatten(shield()?.props.style)).toMatchObject({
+    right: 0,
+    width: 124,
+  });
+  expect(selected('heart_rate')).toBe(true);
+
+  await view.rerender(
+    library({
+      ...frame,
+      side: 'bottom',
+      availableContentFrame: { ...windowFrame, height: 610 },
+      navigationFrame: { x: 0, y: 610, width: 466, height: 68 },
+    }),
+  );
+  await measurePanel(466);
+  expect(shield()).toBeNull();
+  await fireEvent.press(screen.getByTestId('health-record-filter-workouts'));
+  expect(selected('workouts')).toBe(true);
+});

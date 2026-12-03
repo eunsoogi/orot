@@ -22,7 +22,7 @@ import {
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
-test('native change during SQLite save cannot return or reopen completed prose', async () => {
+test('native change during SQLite save rolls back the unpublished report', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   const database: SqlDatabase = {
@@ -51,14 +51,19 @@ test('native change during SQLite save cannot return or reopen completed prose',
       status: 'failed',
       code: 'source_unconfirmed_after_dispatch',
     });
-    expect(
-      (
-        await database.execute(
-          'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
-          ['calendar-report'],
-        )
-      ).rows,
-    ).toHaveLength(1);
+    // Calendar loss before commit rolls the publication back. The separate
+    // post-commit case below still requires the durable invalidation fence.
+    for (const table of [
+      'symptom_summary_runs',
+      'symptom_summary_sources',
+      'daily_report_revisions',
+      'daily_report_heads',
+      'conversation_invalid_summaries',
+    ]) {
+      expect((await database.execute(`SELECT * FROM ${table}`)).rows).toEqual(
+        [],
+      );
+    }
     expect(native.listeners.size).toBe(0);
   } finally {
     connection.close();

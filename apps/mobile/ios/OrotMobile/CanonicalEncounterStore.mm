@@ -170,4 +170,22 @@ bool ownsStoredPhotoReply(sqlite3 *db, NSString *reply, NSString *session, NSInt
         return ownsStoredPhotoReply(db, reply, session, version) && _owner->isOpen() && publish();
     });
 }
+
+- (BOOL)withPendingConversationPhotoCleanup:(NSString *)source
+                                    discard:(BOOL(NS_NOESCAPE ^)(void))discard {
+    if (!_owner || source.length != 36 || !discard)
+        return NO;
+    return _owner->withProtectedReadFence([&](sqlite3 *db) {
+        auto rows = texts(db,
+                          "SELECT p.source_id FROM conversation_session_photo_cleanup p "
+                          "WHERE p.source_id=? AND p.pending=1 "
+                          "AND EXISTS (SELECT 1 FROM conversation_request_removed_sources m WHERE "
+                          "m.id=p.source_id) "
+                          "AND NOT EXISTS (SELECT 1 FROM source_records d WHERE d.id=p.source_id) "
+                          "AND NOT EXISTS (SELECT 1 FROM conversation_request_sources x WHERE "
+                          "x.source_id=p.source_id)",
+                          source);
+        return rows.count == 1 && _owner->isOpen() && discard();
+    });
+}
 @end
