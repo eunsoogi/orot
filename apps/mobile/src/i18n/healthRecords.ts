@@ -11,6 +11,10 @@ export const healthRecordsKo = {
   'healthTimeline.end': '종료일 {day}',
   'healthTimeline.loading': '건강 기록을 불러오는 중이에요.',
   'healthTimeline.restricted': '현재 보호된 건강 기록에 접근할 수 없어요.',
+  'healthTimeline.calendarChecking': '캘린더 접근 권한을 확인하고 있어요.',
+  'healthTimeline.availableEmpty':
+    '선택한 기간과 유형에 표시할 수 있는 기록이 없어요.',
+  'healthTimeline.detailRetired': '열어 둔 기록을 더 이상 볼 수 없어요.',
   'healthTimeline.calendarRestricted':
     '캘린더에 접근할 수 없어 캘린더에서 가져온 진료는 표시하지 않아요.',
   'healthTimeline.empty': '선택한 기간과 유형에 해당하는 저장된 기록이 없어요.',

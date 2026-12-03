@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { bridge } from '../calendar/calendarTestUtils';
 import {
   act,
@@ -65,6 +66,7 @@ test('the mounted list opens its exact source and removes detail on protection l
       for (const listener of listeners) listener();
     });
     expect(screen.queryByTestId('health-timeline-detail-title')).toBeNull();
+    expect(screen.getByTestId('health-timeline-detail-retired')).toBeVisible();
     expect(screen.queryByTestId('health-timeline-source')).toBeNull();
     expect(screen.getByText(t('healthTimeline.restricted'))).toBeVisible();
 
@@ -89,9 +91,54 @@ test('the mounted list opens its exact source and removes detail on protection l
     await waitFor(() =>
       expect(screen.queryByTestId('health-timeline-detail-title')).toBeNull(),
     );
-    expect(await screen.findByText(t('healthTimeline.empty'))).toBeVisible();
+    expect(
+      await screen.findByText(t('healthTimeline.availableEmpty')),
+    ).toBeVisible();
   } finally {
     await view.unmount();
     close();
+  }
+});
+
+test('Calendar access checking does not show an empty or unavailable state prematurely', async () => {
+  const original = AppState.currentState;
+  AppState.currentState = 'active';
+  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
+    isForeground: () => true,
+    readAvailability: async () => true,
+    confirmAvailable: async () => true,
+    subscribeToLoss: () => jest.fn(),
+  });
+  let fail!: (error: Error) => void;
+  const calendar = bridge({
+    listUpcomingEvents: () =>
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+  });
+  const read: typeof readProtectedTimeline = operation =>
+    operation({ execute: async () => ({ rows: [] }) });
+  const view = await render(
+    <HealthTimelineScreen active calendarBridge={calendar} read={read} />,
+  );
+  try {
+    expect(
+      await screen.findByText(t('healthTimeline.calendarChecking')),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(t('healthTimeline.calendarRestricted')),
+    ).toBeNull();
+    expect(screen.queryByText(t('healthTimeline.empty'))).toBeNull();
+    expect(screen.queryByText(t('healthTimeline.availableEmpty'))).toBeNull();
+    await act(() => fail(new Error('synthetic Calendar error')));
+    expect(
+      await screen.findByText(t('healthTimeline.calendarRestricted')),
+    ).toBeVisible();
+    expect(
+      await screen.findByText(t('healthTimeline.availableEmpty')),
+    ).toBeVisible();
+  } finally {
+    await view.unmount();
+    AppState.currentState = original;
   }
 });

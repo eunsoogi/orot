@@ -41,18 +41,18 @@ test('returning from Settings retires the Calendar grant before pending, failed,
     useTimelineCalendarAccess(true, calendar),
   );
   try {
-    await waitFor(() => expect(view.result.current).not.toBeNull());
-    const originalGrant = view.result.current!;
+    await waitFor(() => expect(view.result.current.status).toBe('allowed'));
+    const originalGrant = view.result.current.grant!;
     await act(() => setPhase('background'));
     expect(originalGrant.current()).toBe(false);
     await act(() => setPhase('active'));
-    expect(view.result.current).toBeNull();
+    expect(view.result.current.status).toBe('checking');
     await act(() => fail(new Error('synthetic recheck failure')));
-    expect(view.result.current).toBeNull();
+    expect(view.result.current.status).toBe('restricted');
     await act(() => setPhase('active'));
-    expect(view.result.current).toBeNull();
+    expect(view.result.current.status).toBe('checking');
     await act(() => denied({ access: 'denied', events: [] }));
-    expect(view.result.current).toBeNull();
+    expect(view.result.current.status).toBe('restricted');
   } finally {
     await view.unmount();
     AppState.currentState = original;

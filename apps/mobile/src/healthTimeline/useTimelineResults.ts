@@ -32,6 +32,7 @@ export function useTimelineResults(
   range: TimelineQuery['range'] | null,
   kind: TimelineFilter | null,
   calendarAllowed: boolean,
+  onDetailState: (state: 'opened' | 'closed' | 'retired') => void,
 ) {
   const [page, setPage] = useState<PageState>(initialPage);
   const [attempt, setAttempt] = useState(0);
@@ -98,9 +99,11 @@ export function useTimelineResults(
     } catch (error) {
       if (generation.active) {
         if (error instanceof TimelineReadRetired) {
+          if (detail !== null) onDetailState('retired');
           setDetail(null);
           setPage({ ...initialPage, status: 'failed' });
         } else if (error instanceof TimelineReadRestricted) {
+          if (detail !== null) onDetailState('retired');
           setDetail(null);
           setPage({ ...initialPage, status: 'restricted' });
         } else {
@@ -116,6 +119,7 @@ export function useTimelineResults(
     const generation = lifetime.current;
     if (!generation?.active) return;
     const request = ++selection.current;
+    onDetailState('opened');
     setDetail('loading');
     try {
       const result = await read(
@@ -132,9 +136,11 @@ export function useTimelineResults(
     } catch (error) {
       if (!generation.active || selection.current !== request) return;
       if (error instanceof TimelineReadRetired) {
+        onDetailState('retired');
         setDetail(null);
         setPage({ ...initialPage, status: 'failed' });
       } else if (error instanceof TimelineReadRestricted) {
+        onDetailState('retired');
         setDetail(null);
         setPage({ ...initialPage, status: 'restricted' });
       } else {
@@ -145,6 +151,7 @@ export function useTimelineResults(
 
   function closeDetail() {
     selection.current++;
+    onDetailState('closed');
     setDetail(null);
   }
 

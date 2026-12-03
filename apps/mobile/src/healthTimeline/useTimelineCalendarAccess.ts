@@ -6,11 +6,17 @@ import {
   type readProtectedTimeline,
 } from './timelineReadAccess';
 
-type CalendarGrant = {
+export type CalendarGrant = {
   readonly id: number;
   readonly bridge: CalendarBridge;
   readonly current: () => boolean;
 };
+
+type CalendarAccess =
+  | { readonly status: 'checking' | 'restricted'; readonly grant: null }
+  | { readonly status: 'allowed'; readonly grant: CalendarGrant };
+const checking: CalendarAccess = { status: 'checking', grant: null };
+const restricted: CalendarAccess = { status: 'restricted', grant: null };
 
 /** Admission needs a fresh EventKit result for this foreground and route.
  * Schedule's retained snapshot can still describe an earlier permission. */
@@ -18,7 +24,7 @@ export function useTimelineCalendarAccess(
   active: boolean,
   bridge: CalendarBridge,
 ) {
-  const [grant, setGrant] = useState<CalendarGrant | null>(null);
+  const [access, setAccess] = useState<CalendarAccess>(checking);
   const grantId = useRef(0);
 
   useLayoutEffect(() => {
@@ -26,29 +32,37 @@ export function useTimelineCalendarAccess(
     let revision = 0;
     const retire = () => {
       revision++;
-      setGrant(null);
+      setAccess(checking);
     };
     const refresh = () => {
       retire();
       const request = revision;
-      if (AppState.currentState !== 'active' || !bridge.listUpcomingEvents)
+      if (!bridge.listUpcomingEvents) {
+        setAccess(restricted);
         return;
+      }
+      if (AppState.currentState !== 'active') return;
       bridge.listUpcomingEvents().then(
         result => {
-          if (
-            request === revision &&
-            AppState.currentState === 'active' &&
+          if (request !== revision || AppState.currentState !== 'active')
+            return;
+          setAccess(
             result.access === 'fullAccess'
-          )
-            setGrant({
-              id: ++grantId.current,
-              bridge,
-              current: () =>
-                request === revision && AppState.currentState === 'active',
-            });
+              ? {
+                  status: 'allowed',
+                  grant: {
+                    id: ++grantId.current,
+                    bridge,
+                    current: () =>
+                      request === revision &&
+                      AppState.currentState === 'active',
+                  },
+                }
+              : restricted,
+          );
         },
         () => {
-          // A failed recheck leaves linked records withheld.
+          if (request === revision) setAccess(restricted);
         },
       );
     };
@@ -62,11 +76,17 @@ export function useTimelineCalendarAccess(
       revision++;
       phase.remove();
       events.remove();
-      setGrant(null);
+      setAccess(checking);
     };
   }, [active, bridge]);
 
-  return active && grant?.bridge === bridge && grant.current() ? grant : null;
+  if (!active) return checking;
+  if (
+    access.grant &&
+    (access.grant.bridge !== bridge || !access.grant.current())
+  )
+    return checking;
+  return access;
 }
 
 /** A queued tap or query may outlive the last committed React render. */
