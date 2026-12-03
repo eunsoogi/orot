@@ -1,4 +1,8 @@
 import {
+  openLocalStorage,
+  isCurrentLocalRecordRepository,
+} from '../../storage/secureDatabase';
+import {
   fireEvent,
   render,
   screen,
@@ -16,7 +20,8 @@ jest.mock('@orot/storage', () => ({
   saveVisitPreparation: jest.fn(),
 }));
 jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({}),
+  openLocalStorage: jest.fn(),
+  isCurrentLocalRecordRepository: jest.fn(),
 }));
 jest.mock('../../encounterReview/localEncounterProtection', () => ({
   bindLocalProtectedDataGeneration: jest.fn(),
@@ -42,15 +47,25 @@ const saved: RestoredSavedVisitQuestions = {
   })),
 };
 
+const records = {} as Awaited<ReturnType<typeof openLocalStorage>>;
+const token = {
+  records,
+  appointmentId: 'visit',
+  generation: 'fixture-owner',
+  payload: null,
+};
 const initialAppState = AppState.currentState;
 
 beforeEach(() => {
   AppState.currentState = 'active';
+  jest.mocked(openLocalStorage).mockReset().mockResolvedValue(records);
+  jest.mocked(isCurrentLocalRecordRepository).mockReturnValue(true);
+  jest.mocked(saveVisitPreparation).mockClear();
   jest
     .mocked(bindLocalProtectedDataGeneration)
     .mockReturnValue(async () => true);
   jest.mocked(readVisitPreparation).mockResolvedValue({
-    token: null,
+    token,
     preparation: null,
     references: [],
     recent: [
@@ -62,7 +77,9 @@ beforeEach(() => {
       },
     ],
   });
-  jest.mocked(saveVisitPreparation).mockResolvedValue('new-token');
+  jest
+    .mocked(saveVisitPreparation)
+    .mockResolvedValue({ ...token, payload: 'updated' });
 });
 
 afterEach(() => {
@@ -95,10 +112,10 @@ test('edits, filters and reorders reviewed questions and saves the selected refe
   await fireEvent.press(screen.getByTestId('visit-preparation-save'));
   await waitFor(() =>
     expect(saveVisitPreparation).toHaveBeenCalledWith(
-      {},
+      records,
       'visit',
       when,
-      null,
+      token,
       {
         appointmentDate: when,
         note: 'Local note',
@@ -127,4 +144,33 @@ test('withholds the preparation and saved question text without a positive prote
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.queryByText('Question a')).toBeNull();
   expect(readVisitPreparation).not.toHaveBeenCalled();
+});
+
+test('shows the title of an older selected reference and retires a draft when its repository changes', async () => {
+  jest.mocked(readVisitPreparation).mockResolvedValue({
+    token,
+    recent: [],
+    references: [{ id: 'older', title: 'Older report', available: true }],
+    preparation: {
+      appointmentDate: when,
+      questions: [],
+      sourceIds: ['older'],
+      note: 'Original',
+    },
+  });
+  await render(
+    <VisitPreparationEditor appointment={appointment} saved={saved} />,
+  );
+  expect(await screen.findByText('Older report')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('visit-preparation-edit'));
+  await fireEvent.changeText(
+    screen.getByTestId('visit-preparation-note'),
+    'Retired draft',
+  );
+  jest.mocked(isCurrentLocalRecordRepository).mockReturnValue(false);
+  await fireEvent.press(screen.getByTestId('visit-preparation-save'));
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByDisplayValue('Retired draft')).toBeNull();
+  expect(saveVisitPreparation).not.toHaveBeenCalled();
+  expect(openLocalStorage).toHaveBeenCalledTimes(1);
 });

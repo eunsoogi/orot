@@ -87,12 +87,16 @@ export function useVisitPreparationEditor({
       if (!(await current())) throw new Error('Protected data unavailable.');
       const {
         openLocalStorage,
+        isCurrentLocalRecordRepository,
       }: typeof import('../storage/secureDatabase') = require('../storage/secureDatabase');
-      const result = await readVisitPreparation(
-        await openLocalStorage(),
-        appointment.id,
-      );
-      if (!(await current())) throw new Error('Protected data unavailable.');
+      const records = await openLocalStorage();
+      const owned = async () =>
+        (await current()) && isCurrentLocalRecordRepository(records);
+      if (!(await owned())) throw new Error('Protected data unavailable.');
+      const result = await readVisitPreparation(records, appointment.id);
+      if (!result.token || !(await owned()))
+        throw new Error('Protected data unavailable.');
+      proof.current = owned;
       setLoaded(result);
       setDraft({
         appointmentDate:
@@ -121,10 +125,9 @@ export function useVisitPreparationEditor({
     setBusy(true);
     setFailed(false);
     try {
-      const {
-        openLocalStorage,
-      }: typeof import('../storage/secureDatabase') = require('../storage/secureDatabase');
-      const records = await openLocalStorage();
+      if (!loaded.token || !(await current()))
+        throw new Error('Protected data unavailable.');
+      const records = loaded.token.records;
       const token = await saveVisitPreparation(
         records,
         appointment.id,
@@ -138,7 +141,15 @@ export function useVisitPreparationEditor({
         setEditing(false);
       }
     } catch {
-      if (proof.current === current) setFailed(true);
+      const ownsDraft = await current();
+      if (proof.current === current) {
+        if (!ownsDraft) {
+          setLoaded(undefined);
+          setDraft(undefined);
+          setEditing(false);
+        }
+        setFailed(true);
+      }
     } finally {
       saving.current = false;
       if (proof.current === current) setBusy(false);

@@ -72,11 +72,12 @@ export function VisitPreparationEditor({
     if (!choices.has(row.id))
       choices.set(
         row.id,
-        t(
-          row.available
-            ? 'visitPreparation.untitledRecord'
-            : 'visitPreparation.missingRecord',
-        ),
+        row.title ??
+          t(
+            row.available
+              ? 'visitPreparation.untitledRecord'
+              : 'visitPreparation.missingRecord',
+          ),
       );
   }
   return (

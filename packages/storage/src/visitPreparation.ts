@@ -25,6 +25,16 @@ export async function createVisitPreparationTable(sql: SqlExecutor) {
     appointment_id TEXT PRIMARY KEY NOT NULL,
     payload_json TEXT NOT NULL
   )`);
+  await sql.execute(`CREATE TABLE IF NOT EXISTS visit_preparation_owners (
+    appointment_id TEXT PRIMARY KEY NOT NULL,
+    generation TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
+  )`);
+  // A deleted appointment removes its preparation and invalidates every open draft.
+  await sql.execute(`CREATE TRIGGER IF NOT EXISTS visit_preparation_retire_appointment
+    AFTER DELETE ON appointments BEGIN
+      DELETE FROM visit_preparations WHERE appointment_id = OLD.id;
+      DELETE FROM visit_preparation_owners WHERE appointment_id = OLD.id;
+    END`);
 }
 
 async function readPayload(sql: SqlExecutor, id: string) {
@@ -36,11 +46,36 @@ async function readPayload(sql: SqlExecutor, id: string) {
   return typeof value === 'string' ? value : null;
 }
 
+interface PreparationToken {
+  readonly records: RecordRepository;
+  readonly appointmentId: string;
+  readonly generation: string;
+  readonly payload: string | null;
+}
+
+async function readGeneration(sql: SqlExecutor, id: string) {
+  const { rows } = await sql.execute(
+    'SELECT generation FROM visit_preparation_owners WHERE appointment_id = ?',
+    [id],
+  );
+  return rows[0]?.generation;
+}
+
 export async function readVisitPreparation(records: RecordRepository, appointmentId: string) {
   return records.transaction(async (writer, sql) => {
     if (!sql) throw new Error('Visit preparation storage unavailable.');
-    const token = await readPayload(sql, appointmentId);
-    const preparation = token === null ? null : PreparationSchema.parse(JSON.parse(token));
+    const appointment = await writer.get('appointment', appointmentId);
+    if (!appointment || appointment.status === 'cancelled')
+      return { token: null, preparation: null, recent: [], references: [] };
+    await sql.execute(
+      'INSERT OR IGNORE INTO visit_preparation_owners (appointment_id) VALUES (?)',
+      [appointmentId],
+    );
+    const generation = await readGeneration(sql, appointmentId);
+    if (typeof generation !== 'string') throw new Error('Visit preparation unavailable.');
+    const payload = await readPayload(sql, appointmentId);
+    const token: PreparationToken = { records, appointmentId, generation, payload };
+    const preparation = payload === null ? null : PreparationSchema.parse(JSON.parse(payload));
     const recent = await listRecentSourcePage(sql);
     const references = await Promise.all(
       (preparation?.sourceIds ?? []).map(async (id) => {
@@ -57,10 +92,16 @@ export async function saveVisitPreparation(
   records: RecordRepository,
   appointmentId: string,
   expectedDate: string,
-  expectedToken: string | null,
+  expectedToken: PreparationToken | null,
   value: VisitPreparation,
   current: () => Promise<boolean>,
 ) {
+  if (
+    !expectedToken ||
+    expectedToken.records !== records ||
+    expectedToken.appointmentId !== appointmentId
+  )
+    throw new Error('Visit preparation changed.');
   return records.transaction(async (writer, sql) => {
     if (!sql || !(await current())) throw new Error('Visit preparation unavailable.');
     const appointment = await writer.get('appointment', appointmentId);
@@ -68,7 +109,8 @@ export async function saveVisitPreparation(
       !appointment ||
       appointment.status === 'cancelled' ||
       appointment.effectiveAt !== expectedDate ||
-      (await readPayload(sql, appointmentId)) !== expectedToken
+      (await readGeneration(sql, appointmentId)) !== expectedToken.generation ||
+      (await readPayload(sql, appointmentId)) !== expectedToken.payload
     ) {
       throw new Error('Visit preparation changed.');
     }
@@ -80,6 +122,6 @@ export async function saveVisitPreparation(
       [appointmentId, payload],
     );
     if (!(await current())) throw new Error('Visit preparation unavailable.');
-    return payload;
+    return { ...expectedToken, payload };
   });
 }

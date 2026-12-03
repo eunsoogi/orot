@@ -46,9 +46,17 @@ test('reopens an ordered preparation by its original appointment and resolves de
       title: 'Synthetic report',
     });
     expect((await readVisitPreparation(records, 'visit')).recent).toMatchObject([{ id: 'report' }]);
-    const token = await saveVisitPreparation(records, 'visit', when, null, preparation, available);
+    const initial = (await readVisitPreparation(records, 'visit')).token;
+    const token = await saveVisitPreparation(
+      records,
+      'visit',
+      when,
+      initial,
+      preparation,
+      available,
+    );
     await expect(
-      saveVisitPreparation(records, 'visit', when, null, preparation, available),
+      saveVisitPreparation(records, 'visit', when, initial, preparation, available),
     ).rejects.toThrow('changed');
     await appointments.update('visit', { effectiveAt: later });
     await expect(
@@ -72,13 +80,14 @@ test('reopens an ordered preparation by its original appointment and resolves de
       recent: [],
       references: [{ id: 'report', title: undefined, available: false }],
     });
+    const reopenedToken = (await readVisitPreparation(records, 'visit')).token;
     let proofs = 0;
     await expect(
       saveVisitPreparation(
         records,
         'visit',
         later,
-        token,
+        reopenedToken,
         {
           ...preparation,
           note: 'Write must roll back',
@@ -89,8 +98,9 @@ test('reopens an ordered preparation by its original appointment and resolves de
     await expect(readVisitPreparation(records, 'visit')).resolves.toMatchObject({ preparation });
     await records.delete('appointment', 'visit');
     await expect(
-      saveVisitPreparation(records, 'visit', later, token, preparation, available),
+      saveVisitPreparation(records, 'visit', later, reopenedToken, preparation, available),
     ).rejects.toThrow('changed');
+    expect((await readVisitPreparation(records, 'visit')).preparation).toBeNull();
     await records.deleteAllLocalData();
     await expect(readVisitPreparation(records, 'visit')).resolves.toMatchObject({
       preparation: null,
@@ -98,5 +108,56 @@ test('reopens an ordered preparation by its original appointment and resolves de
   } finally {
     fixture.close();
     rmSync(directory, { recursive: true });
+  }
+});
+
+test('rejects ownership transfer to a lookalike database or a recreated appointment', async () => {
+  const a = openSqliteTestDatabase(':memory:');
+  const b = openSqliteTestDatabase(':memory:');
+  try {
+    await runMigrations(a.database);
+    await runMigrations(b.database);
+    const recordsA = createRecordRepository(a.database);
+    const recordsB = createRecordRepository(b.database);
+    const appointmentsA = createAppointmentRepository(recordsA, a.database, {
+      createId: () => 'visit',
+    });
+    const visit = await appointmentsA.create({ effectiveAt: when, clinicLabel: 'Fixture clinic' });
+    await recordsB.put('appointment', visit);
+    const originalEmpty = (await readVisitPreparation(recordsA, 'visit')).token;
+    await expect(
+      saveVisitPreparation(recordsB, 'visit', when, originalEmpty, preparation, available),
+    ).rejects.toThrow('changed');
+    expect((await readVisitPreparation(recordsB, 'visit')).preparation).toBeNull();
+    await recordsA.delete('appointment', 'visit');
+    await recordsA.put('appointment', visit);
+    const recreatedEmpty = (await readVisitPreparation(recordsA, 'visit')).token;
+    await expect(
+      saveVisitPreparation(recordsA, 'visit', when, originalEmpty, preparation, available),
+    ).rejects.toThrow('changed');
+    const originalSaved = await saveVisitPreparation(
+      recordsA,
+      'visit',
+      when,
+      recreatedEmpty,
+      preparation,
+      available,
+    );
+    await recordsA.delete('appointment', 'visit');
+    expect(await readVisitPreparation(recordsA, 'visit')).toEqual({
+      token: null,
+      preparation: null,
+      recent: [],
+      references: [],
+    });
+    expect((await a.database.execute('SELECT * FROM visit_preparations')).rows).toEqual([]);
+    await recordsA.put('appointment', visit);
+    expect((await readVisitPreparation(recordsA, 'visit')).preparation).toBeNull();
+    await expect(
+      saveVisitPreparation(recordsA, 'visit', when, originalSaved, preparation, available),
+    ).rejects.toThrow('changed');
+  } finally {
+    a.close();
+    b.close();
   }
 });
