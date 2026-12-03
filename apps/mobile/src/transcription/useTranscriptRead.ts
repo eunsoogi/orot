@@ -31,6 +31,7 @@ export function useTranscriptRead(
   const [loading, setLoading] = useState(true);
   const request = useRef(0);
   const ownerRevision = useRef(0);
+  const deleted = useRef(new Set<string>());
   const view =
     result &&
     result.id === id &&
@@ -48,7 +49,9 @@ export function useTranscriptRead(
   const setView = useCallback(
     (next: TranscriptRecordingView | null) => {
       setResult(
-        next && next.ownerCurrent?.() !== false
+        next &&
+          !deleted.current.has(next.source.id) &&
+          next.ownerCurrent?.() !== false
           ? { id, service, view: next }
           : undefined,
       );
@@ -68,6 +71,7 @@ export function useTranscriptRead(
     };
     const clear = subscribeLocalDataClear(retire);
     const deletion = subscribeLocalSourceDeletion((_origin, ids) => {
+      if (ids) for (const deletedId of ids) deleted.current.add(deletedId);
       if (!ids || (lastSource.current && ids.has(lastSource.current))) retire();
     });
     const protection = conversationExecutionNative()?.subscribe(event => {
@@ -117,7 +121,10 @@ export function useTranscriptRead(
     return async () => {
       if (!current()) return;
       const next = await service.load(id);
-      if (current()) setView(next);
+      if (!current()) return;
+      request.current++;
+      setView(next);
+      setLoading(false);
     };
   };
   return { view, prepareReload, loading };

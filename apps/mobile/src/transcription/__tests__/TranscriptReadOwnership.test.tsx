@@ -58,3 +58,54 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
     expect(hook.result.current.view).toBeNull();
   },
 );
+
+test('a deletion before the latest recording is known rejects its late result', async () => {
+  const source = { id: 'latest-deleted' } as SourceRecord;
+  let finish!: (next: TranscriptRecordingView) => void;
+  const service = {
+    load: () =>
+      new Promise(resolve => {
+        finish = resolve;
+      }),
+  } as TranscriptEvidenceService;
+  const setError = jest.fn();
+  const hook = await renderHook(() =>
+    useTranscriptRead(undefined, service, undefined, setError),
+  );
+  await act(() => {
+    notifyLocalSourceDeleted('local', new Set([source.id]));
+    finish({ source, segments: [], staleArtifacts: [] });
+  });
+  expect(hook.result.current.view).toBeNull();
+  expect(hook.result.current.loading).toBe(false);
+});
+
+test('a late automatic read cannot roll back a published manual correction', async () => {
+  const source = { id: 'edited' } as SourceRecord;
+  const original = { source, segments: [], staleArtifacts: [] };
+  const corrected = { ...original };
+  let finish!: (next: TranscriptRecordingView) => void;
+  const load = jest
+    .fn()
+    .mockResolvedValueOnce(original)
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(corrected);
+  const service = { load } as TranscriptEvidenceService;
+  const setError = jest.fn();
+  const hook = await renderHook(
+    (status: string) => useTranscriptRead(source.id, service, status, setError),
+    { initialProps: 'running' },
+  );
+  await waitFor(() => expect(hook.result.current.view).toBe(original));
+  await hook.rerender('complete');
+  await act(() => hook.result.current.prepareReload()());
+  expect(hook.result.current.view).toBe(corrected);
+  await act(() => finish(original));
+  expect(hook.result.current.view).toBe(corrected);
+  expect(hook.result.current.loading).toBe(false);
+});
