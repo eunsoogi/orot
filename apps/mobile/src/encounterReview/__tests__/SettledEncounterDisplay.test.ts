@@ -30,6 +30,7 @@ afterEach(() => {
 });
 
 test.each([
+  'current approval',
   'lock',
   'DB replacement',
   'selection',
@@ -91,10 +92,21 @@ test.each([
       sourceId: 'A',
       threadId: 'approved',
       segments: [],
-      candidates: [],
+      candidates: [
+        {
+          id: 'candidate',
+          kind: 'plan',
+          speaker: 'unknown',
+          text: 'original',
+          evidence: [],
+        },
+      ],
       conflicts: [],
     } satisfies EncounterPending;
-    const decide = jest.fn();
+    const decide = jest.fn(async () => ({
+      status: 'saved' as const,
+      recordIds: ['saved'],
+    }));
     const controller = new EncounterReviewController(
       'A',
       {
@@ -111,12 +123,22 @@ test.each([
     );
     await controller.restore();
     const original = controller.state.pending;
+    if (scenario === 'current approval') {
+      controller.edit('candidate', 'text', 'edited');
+      await controller.decide('approve');
+      expect(decide).toHaveBeenCalledTimes(1);
+      expect(controller.state.status).toBe('saved');
+      lifetime.abort();
+      return;
+    }
     await move('background');
     emit({ kind: 'phase' });
     approval.abort();
     await move('active');
     expect(controller.state.pending).toBe(original);
     expect(controller.state.approvalRetired).toBe(true);
+    controller.edit('candidate', 'text', 'edited');
+    expect(controller.state.candidates[0]?.text).toBe('original');
     await controller.decide('approve');
     expect(decide).not.toHaveBeenCalled();
 

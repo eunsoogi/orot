@@ -128,9 +128,11 @@ export function EncounterReviewPanel({
         style={styles.status}
         testID="encounter-status"
       >
-        {pending && !pending.candidates.length
-          ? copy.empty
-          : copy[state.status]}
+        {pending && state.approvalRetired
+          ? t('encounterReview.approvalExpired')
+          : pending && !pending.candidates.length
+            ? copy.empty
+            : copy[state.status]}
       </AppText>
       {state.status === 'running' && state.completedBatches !== undefined ? (
         <AppText
