@@ -38,11 +38,13 @@ export function activityLabel(session: ConversationSession): string | null {
 export function AssistantHeader({
   session,
   status,
+  showStatusText = true,
   editable = true,
   visualLift = 0,
 }: {
   session: ConversationSession;
   status?: string | null;
+  showStatusText?: boolean;
   editable?: boolean;
   visualLift?: number;
 }) {
@@ -52,6 +54,7 @@ export function AssistantHeader({
       session={session}
       appearance={appearance}
       status={status}
+      showStatusText={showStatusText}
       editable={editable}
       visualLift={visualLift}
     />
@@ -63,11 +66,13 @@ function ActiveAssistantHeader({
   session,
   appearance,
   status,
+  showStatusText,
   editable,
   visualLift,
 }: {
   session: ConversationSession;
   status?: string | null;
+  showStatusText: boolean;
   editable: boolean;
   visualLift: number;
   appearance: NonNullable<ReturnType<typeof useAssistantAppearance>>;
@@ -132,7 +137,7 @@ function ActiveAssistantHeader({
           {appearance.value.name ?? defaultAssistantName}
         </AppText>
         {/* Reuse the bounded, localized phase; never render tool arguments here. */}
-        {stage ? (
+        {stage && showStatusText ? (
           <AppText style={styles.activity} testID="assistant-current-activity">
             {stage}
           </AppText>
