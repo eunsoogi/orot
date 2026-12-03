@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import { generatedReportCopy as copy } from './text';
 import { HealthSummarySections } from '../ragConversation/HealthSummarySections';
 import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
@@ -25,9 +26,11 @@ export function GeneratedReportContent({
   detail,
   onOpenCitation,
   controlsDisabled,
+  savedReader = false,
 }: {
   readonly detail: GeneratedReportDetail;
   readonly controlsDisabled?: boolean;
+  readonly savedReader?: boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
     citation: SavedArchivedCitation,
@@ -38,6 +41,50 @@ export function GeneratedReportContent({
   const report = detail.dailyReport ?? detail.conversationPossibility;
   const summary =
     detail.analysis?.presentation === 'symptom_summary' && detail.analysis;
+  const hasNarrative =
+    report ||
+    (summary
+      ? summary.hypotheses.length > 0
+      : !detail.visitQuestions && detail.paragraphs.length > 0);
+  const body = report ? (
+    <ConversationReportText
+      report={report}
+      testID="generated-report-conversation-template"
+      showTitle={false}
+      paragraphTestIDPrefix={
+        detail.dailyReport ? 'generated-report-paragraph' : undefined
+      }
+    />
+  ) : summary ? (
+    <HealthSummarySections
+      sections={summary.hypotheses.map(readableHypothesis)}
+      renderSectionTail={section => (
+        <AppText>
+          {copy.evidenceCounts(
+            section.title,
+            section.supportingEvidence.length,
+            section.contraryEvidence.length,
+          )}
+        </AppText>
+      )}
+    />
+  ) : detail.visitQuestions ? (
+    <GeneratedVisitQuestions questions={detail.visitQuestions} />
+  ) : (
+    detail.paragraphs.map((text, index) => {
+      const id = `generated-report-paragraph-${index}`;
+      const parts = detail.savedPossibilityNarrative
+        ? savedPossibilityNarrativeParts(text)
+        : undefined;
+      return parts ? (
+        <SavedPossibilityNarrative key={index} testID={id} parts={parts} />
+      ) : (
+        <AiResponseText key={index} testID={id}>
+          {text}
+        </AiResponseText>
+      );
+    })
+  );
   return (
     <View testID="generated-report-detail">
       {detail.warning ? <AppText>{detail.warning}</AppText> : null}
@@ -48,44 +95,10 @@ export function GeneratedReportContent({
         <AppText>{INCOMPLETE_SUMMARY_EVIDENCE_NOTE}</AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
-      {report ? (
-        <ConversationReportText
-          report={report}
-          testID="generated-report-conversation-template"
-          showTitle={false}
-          paragraphTestIDPrefix={
-            detail.dailyReport ? 'generated-report-paragraph' : undefined
-          }
-        />
-      ) : summary ? (
-        <HealthSummarySections
-          sections={summary.hypotheses.map(readableHypothesis)}
-          renderSectionTail={section => (
-            <AppText>
-              {copy.evidenceCounts(
-                section.title,
-                section.supportingEvidence.length,
-                section.contraryEvidence.length,
-              )}
-            </AppText>
-          )}
-        />
-      ) : detail.visitQuestions ? (
-        <GeneratedVisitQuestions questions={detail.visitQuestions} />
+      {savedReader && hasNarrative ? (
+        <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
-        detail.paragraphs.map((text, index) => {
-          const id = `generated-report-paragraph-${index}`;
-          const parts = detail.savedPossibilityNarrative
-            ? savedPossibilityNarrativeParts(text)
-            : undefined;
-          return parts ? (
-            <SavedPossibilityNarrative key={index} testID={id} parts={parts} />
-          ) : (
-            <AiResponseText key={index} testID={id}>
-              {text}
-            </AiResponseText>
-          );
-        })
+        body
       )}
       {!summary &&
         detail.analysis?.hypotheses.map((h, index) => (
