@@ -12,7 +12,7 @@ import type {
   TaskResponderContract,
   TaskResponderInput,
 } from '@orot/agent-runtime';
-import type { LocalClaimIdentity } from './localEvidenceClaims';
+import type { LocalClaimAnswer } from './localEvidenceClaims';
 import {
   conversationResultSchema,
   selectConversationResultSchema,
@@ -37,7 +37,7 @@ export interface RagConversationMessage {
   readonly role: 'user' | 'assistant';
   readonly content: string;
 }
-export interface GroundedRagAnswer {
+export interface GroundedRagAnswer extends LocalClaimAnswer {
   readonly answer: string;
   readonly proactiveMemory?: true;
   readonly replyPreferenceSpan?: string;
@@ -47,7 +47,6 @@ export interface GroundedRagAnswer {
   /** Omitted legacy values remain grounded; only explicit social/clarifying replies need no sources. */
   readonly answerKind?: 'grounded' | 'conversation' | 'prior_output';
   readonly literatureReferences?: readonly LiteratureIdentity[];
-  readonly localReferences?: readonly LocalClaimIdentity[];
 }
 /** Distinguishes dialogue from claims needing current sources; history is context only.
  * Publish prose only after complete-response validation. Tool progress has its own observer.

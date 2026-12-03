@@ -168,9 +168,9 @@ test('profiles terminal tool writes with all retained record dependencies', asyn
       expect(profile.get('dependency-index')?.calls).toBe(1);
       // The owning schema installs policy before the write; warm writes must not repeat DDL.
       expect(schemaCalls).toBe(0);
-      // Keep one owning transaction and remove two standalone policy calls.
+      // The owner fence and prior event share one read in the owning transaction.
       expect(activeTransactions).toBe(1);
-      expect([...profile.values()].reduce((n, p) => n + p.calls, 0)).toBe(8);
+      expect([...profile.values()].reduce((n, p) => n + p.calls, 0)).toBe(7);
       const indexed = await database.execute(
         'SELECT count(*) AS count FROM conversation_tool_dependencies',
       );

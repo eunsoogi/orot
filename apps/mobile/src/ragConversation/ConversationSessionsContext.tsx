@@ -41,31 +41,63 @@ export function ConversationSessionsProvider({
   subscribeRootConversationVisibility?: SubscribeRootConversationVisibility;
 }) {
   // Standalone callers retain memory-only behavior; the app owner supplies durable options.
-  const [store] = useState(() => createConversationSessions(options));
+  const [{ store, retryConfirmedPhotoCleanup }] = useState(() => ({
+    store: createConversationSessions(options),
+    retryConfirmedPhotoCleanup: options?.retryConfirmedPhotoCleanup,
+  }));
   useLayoutEffect(
     () =>
       subscribeRootConversationVisibility?.(store.setRootConversationVisible),
     [store, subscribeRootConversationVisibility],
   );
   useEffect(() => {
+    let revision = 0;
+    let pending = false;
+    let needsRetry = false;
+    let resumedWhilePending = false;
     const reconcile = () => {
-      reconcileStoredConversationPhotos().catch(() => {});
+      const started = ++revision;
+      pending = true;
+      needsRetry = false;
+      resumedWhilePending = false;
+      const recordResult = (finished: boolean) => {
+        if (started !== revision) return;
+        pending = false;
+        needsRetry = !finished;
+        if (needsRetry && resumedWhilePending) reconcile();
+      };
+      reconcileStoredConversationPhotos().then(recordResult, () =>
+        recordResult(false),
+      );
     };
-    reconcile();
+    const reconcileAfterStorageChange = () => {
+      reconcile();
+      retryConfirmedPhotoCleanup?.().catch(() => {});
+    };
+    reconcileAfterStorageChange();
     const clear = subscribeLocalDataClear(() => {
       store.invalidateAll();
-      reconcile();
+      reconcileAfterStorageChange();
     });
-    const visibility = subscribeConversationVisibility(reconcile);
+    const visibility = subscribeConversationVisibility(
+      reconcileAfterStorageChange,
+    );
     const foreground = AppState.addEventListener('change', phase => {
-      if (phase === 'active') reconcile();
+      // A successful inventory is invalidated by a storage change, not by
+      // showing the app again. Retry work that native protection interrupted.
+      if (phase !== 'active') return;
+      // Resume finalized deletion work independently of the presentation inventory.
+      retryConfirmedPhotoCleanup?.().catch(() => {});
+      if (needsRetry) reconcile();
+      else if (pending) resumedWhilePending = true;
     });
     return () => {
+      revision++;
       clear();
       visibility();
       foreground.remove();
     };
-  }, [store]);
+  }, [store, retryConfirmedPhotoCleanup]);
   useEffect(
     () => subscribeLocalSourceDeletion(store.refreshAfterSourceDeletion),
     [store],

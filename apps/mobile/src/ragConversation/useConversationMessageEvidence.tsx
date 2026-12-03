@@ -94,5 +94,23 @@ export function useConversationMessageEvidence({
         onLinkError={onLinkError}
       />
     ) : null;
-  return { message, openSource, citations, openArchivedSummary };
+  // Archived actions must reread the owning protected archive through its existing opener.
+  const passageEvidence =
+    showCitations &&
+    !message.archivedCitationTarget &&
+    message.localClaimPassages?.length &&
+    message.citations?.length
+      ? {
+          passages: message.localClaimPassages,
+          citations: message.citations,
+          open: openSource,
+        }
+      : undefined;
+  return {
+    message,
+    openSource,
+    citations,
+    openArchivedSummary,
+    passageEvidence,
+  };
 }

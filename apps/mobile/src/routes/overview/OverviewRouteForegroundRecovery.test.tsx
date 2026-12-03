@@ -186,6 +186,7 @@ test.each([
         });
         expect(confirm).toHaveBeenCalledTimes(2);
         expect(screen.queryByText('76 BPM')).toBeNull();
+        expect(screen.queryByText('120 BPM')).toBeNull();
         await act(async () => {
           app.move('active');
           lane.transition('active');
@@ -216,7 +217,7 @@ test.each([
         expect(await screen.findByText('76 BPM')).toBeVisible();
         if (outcome !== 'locked') {
           if (outcome === 'second-background')
-            expect(screen.queryByText('120 BPM')).toBeNull();
+            expect(await screen.findByText('120 BPM')).toBeVisible();
           expect(screen.queryByRole('alert')).toBeNull();
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         }

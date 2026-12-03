@@ -2,16 +2,22 @@ import type { createConversationArtifactStorage } from '../storage/conversationA
 import { protectConversationPhotosForUndo } from '../storage/conversationPhotoUndoProtection';
 import type { ConversationRetentionSlot } from './conversationSessionTurns';
 
-type Protection = { version: number; release: () => void };
-type Handle = { id: string; version: number | null } | null;
+type Storage = ReturnType<typeof createConversationArtifactStorage>;
+type Handle = Readonly<{ id: string; version: number | null }> | null;
+type Protection = {
+  release: () => void;
+  receipt?: {
+    readonly handle: NonNullable<Handle>;
+    readonly storage: Storage;
+    readonly generation: number;
+  };
+};
 
 /** Keep restore-only photo files through the durable hide and live Undo window. */
 export function createConversationRetentionRemoval(
   input: {
-    openStorage: () => Promise<
-      ReturnType<typeof createConversationArtifactStorage>
-    >;
-    retirePhoto?: (sourceId: string) => Promise<void>;
+    openStorage: () => Promise<Storage>;
+    retryConfirmedPhotoCleanup?: () => Promise<void>;
     reconcileStoredPhotos?: () => Promise<void>;
   },
   slots: Map<number, ConversationRetentionSlot>,
@@ -32,8 +38,7 @@ export function createConversationRetentionRemoval(
       slot.hidden = true;
       // Register the next version before SQLite can expose the hidden row.
       const version = slot.version + 1;
-      const protection = {
-        version,
+      const protection: Protection = {
         release: protectConversationPhotosForUndo(slot.id, version),
       };
       release(slot.id, protections.get(slot.id));
@@ -41,9 +46,20 @@ export function createConversationRetentionRemoval(
       let hiddenVersion: number | null = null;
       try {
         const storage = await input.openStorage();
-        hiddenVersion = await storage.hideSession(slot.id, slot.version);
+        const generation = await storage.currentGeneration();
+        hiddenVersion = await storage.hideSession(
+          slot.id,
+          slot.version,
+          generation,
+        );
         for (const turn of slot.turns) turn.discardRetry();
-        return { id: slot.id, version: hiddenVersion };
+        const handle = { id: slot.id, version: hiddenVersion };
+        if (
+          hiddenVersion === version &&
+          protections.get(slot.id) === protection
+        )
+          protection.receipt = { handle, storage, generation };
+        return handle;
       } finally {
         if (hiddenVersion !== version) release(slot.id, protection);
       }
@@ -58,25 +74,59 @@ export function createConversationRetentionRemoval(
         return;
       }
       const protection = protections.get(slot.id);
-      const storage = await input.openStorage();
-      slot.version = await storage.undoHiddenSession(slot.id, handle.version);
+      const receipt = protection?.receipt;
+      // A replacement archive may reuse the same ID and revision. Only the
+      // original hide receipt can restore this entry, including its generation.
+      if (
+        !receipt ||
+        receipt.handle !== handle ||
+        (await input.openStorage()) !== receipt.storage ||
+        protections.get(slot.id) !== protection
+      )
+        throw new Error('Conversation is unavailable.');
+      slot.version = await receipt.storage.undoHiddenSession(
+        slot.id,
+        handle.version,
+        receipt.generation,
+      );
       slot.hidden = false;
-      if (protection?.version === handle.version) release(slot.id, protection);
+      release(slot.id, protection);
     },
-    async finalize(handle: Handle) {
-      if (handle?.version == null) return;
+    async finalize(handle: Handle): Promise<boolean> {
+      if (!handle) return true;
+      if (handle.version == null) return false;
       const protection = protections.get(handle.id);
-      const storage = await input.openStorage();
-      const sources = await storage.finalizeHiddenSession(
+      const receipt = protection?.receipt;
+      if (!receipt || receipt.handle !== handle) return false;
+      const current = () => protections.get(handle.id) === protection;
+      // Keep the Undo capability if SQLite has not committed finalization.
+      // A replacement archive never inherits the old storage owner's receipt.
+      if ((await input.openStorage()) !== receipt.storage || !current())
+        return false;
+      const sources = await receipt.storage.finalizeHiddenSession(
         handle.id,
         handle.version,
+        receipt.generation,
       );
-      if (protection?.version === handle.version)
+      if (sources === null) return false;
+      try {
+        if (
+          current() &&
+          (await input.openStorage()) === receipt.storage &&
+          (await receipt.storage.currentGeneration()) === receipt.generation &&
+          current()
+        ) {
+          await Promise.allSettled([
+            sources.length ? input.retryConfirmedPhotoCleanup?.() : undefined,
+            input.reconcileStoredPhotos?.(),
+          ]);
+        }
+      } catch {
+        // The durable claim can be retried when the current archive reopens.
+      } finally {
         release(handle.id, protection);
-      await Promise.allSettled([
-        ...sources.map(source => input.retirePhoto?.(source)),
-        input.reconcileStoredPhotos?.(),
-      ]);
+      }
+      return true;
     },
   };
 }

@@ -107,11 +107,17 @@ test.each([
       f.delayWorker(async sql => {
         evidence.push(sql);
       });
+      const transaction = jest.spyOn(raw, 'transaction');
       const receipt = await readStartupOverviewSavedSession({
         database: db,
         isCurrentDatabase: candidate => current && candidate === db,
         signal,
       });
+      if (mode === 'stable') {
+        // The exact pointer and session are selected in a single statement.
+        expect(evidence).toHaveLength(3);
+        expect(transaction).not.toHaveBeenCalled();
+      }
       expect(
         evidence.every(sql =>
           /^(SELECT|PRAGMA data_version)/.test(sql.trimStart()),

@@ -1,7 +1,10 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readOverviewPossibilityOriginal } from '../conversationTools/overviewPossibilityOriginal';
 import { readPossibilityOriginal } from '../conversationTools/possibilityOriginalReceipt';
-import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
+import {
+  assertConversationArtifactCurrent,
+  assertSavedReportDisplayCurrent,
+} from './conversationArtifactFreshness';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 import {
@@ -40,7 +43,7 @@ export async function selectConversationPossibilityOriginal(
   >,
   current: () => boolean,
   validate: ReadOnlyPeriodValidation,
-  presentation: 'strict' | 'overview' = 'strict',
+  presentation: 'strict' | 'overview' | 'saved' = 'strict',
 ) {
   const {
     artifactId,
@@ -84,13 +87,16 @@ export async function selectConversationPossibilityOriginal(
         ? readPossibilityOriginal(original.possibilityOriginal, original.answer)
         : undefined;
   if (!result) return null;
-  await assertConversationArtifactCurrent(
-    tx,
-    database,
-    original,
-    false,
-    validate,
-  );
+  if (presentation === 'saved')
+    await assertSavedReportDisplayCurrent(tx, database, original, validate);
+  else
+    await assertConversationArtifactCurrent(
+      tx,
+      database,
+      original,
+      false,
+      validate,
+    );
   return current() ? { raw, original, result } : null;
 }
 
@@ -101,6 +107,7 @@ export function createConversationPossibilityOriginalReader(
     tx: SqlExecutor,
     input: ConversationPossibilityOriginalInput,
   ) => Promise<boolean>,
+  savedDisplay = false,
 ) {
   return async function read(input: ConversationPossibilityOriginalInput) {
     const {
@@ -131,6 +138,7 @@ export function createConversationPossibilityOriginalReader(
           { artifactId, createdAt, lease: { id: sessionId, version } },
           current,
           createReadOnlyPeriodValidation(tx),
+          savedDisplay ? 'saved' : 'strict',
         );
       });
       return current() ? holder.value : null;
@@ -142,7 +150,11 @@ export function createConversationPossibilityOriginalReader(
       if (!first || (await confirmProtected()) !== true || !current())
         return null;
       const last = await selected();
-      return last && last.raw === first.raw && current() ? last.result : null;
+      if (!last || last.raw !== first.raw || !current()) return null;
+      return {
+        ...last.result,
+        ...(savedDisplay ? { savedArtifact: last.original } : {}),
+      };
     } catch {
       return null;
     } finally {

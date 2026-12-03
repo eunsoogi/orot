@@ -154,6 +154,9 @@ export async function conversationWorkflowOutcome(
               ? `${result.value.answer}\n\n${t('ragConversation.literature.historicalRankedEvidence')}`
               : `${result.value.answer}\n\n${t('ragConversation.literature.historicalEvidence')}`,
       citations: presentation.citations,
+      ...(result.value.localClaimPassages
+        ? { localClaimPassages: result.value.localClaimPassages }
+        : {}),
       // A separately verified current authorship span is not an evidence or
       // answer excerpt. Forward it only after the grounded answer gates pass.
       ...(result.value.replyPreferenceSpan

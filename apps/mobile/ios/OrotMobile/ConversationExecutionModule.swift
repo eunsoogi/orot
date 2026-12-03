@@ -7,10 +7,11 @@ import UIKit
 @objc(ConversationExecutionModule)
 final class ConversationExecutionModule: RCTEventEmitter {
     private var requests = Set<String>()
-    private let nativeOwnership = ConversationNativeSceneOwnership()
+    let nativeOwnership = ConversationNativeSceneOwnership()
     private var continuedEpochs: [String: UUID] = [:]
-    private var continued: [String: Any] = [:]
+    private(set) var continued: [String: Any] = [:]
     private var saved = Set<String>()
+    private var protectedRetired = Set<String>()
     private var observers: [NSObjectProtocol] = []
     private var listening = false
     private var deadlineTimer: Timer?
@@ -48,6 +49,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
                 // The will-unavailable notification precedes the getter changing to false.
                 let available = notification.name == UIApplication.protectedDataDidBecomeAvailableNotification
                 if !available, let self {
+                    protectedRetired.formUnion(requests)
                     observeConversationBackgroundFixtureFailure(self)
                 }
                 self?.publish(["kind": "protectedData", "available": available])
@@ -183,17 +185,11 @@ final class ConversationExecutionModule: RCTEventEmitter {
         resolve(pauseWarnings[requestId]?.uuidString == warning)
     }
 
-    func shortLeaseWitness(_ requestId: String, original: Bool = false) -> ConversationShortLeaseWitness? {
-        nativeOwnership.shortLeaseWitness(requestId, original: original)
+    func ownsContinuedWork(_ requestId: String) -> Bool {
+        listening && requests.contains(requestId) && !protectedRetired.contains(requestId) &&
+            nativeOwnership.hasAttachedScene && UIApplication.shared.isProtectedDataAvailable &&
+            conversationContinuedWorkIsActive(continued[requestId])
     }
-
-    #if OROT_TESTS && targetEnvironment(simulator)
-        /// Read-only fixture access; the original UIKit lease must have been released.
-        func continuedGrantWithoutShortLease(_ requestId: String) -> Any? {
-            !nativeOwnership.hasShortLease(requestId) ? continued[requestId] : nil
-        }
-
-    #endif
 
     /// Milestones contain no prompt, answer, provider identifiers or sensitive metadata.
     @objc(reportStatus:stage:)
@@ -226,6 +222,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
 
     private func endLease(_ requestId: String) {
         requests.remove(requestId)
+        protectedRetired.remove(requestId)
         pauseWarnings.removeValue(forKey: requestId)
         continuedEpochs.removeValue(forKey: requestId)
         if requests.isEmpty {

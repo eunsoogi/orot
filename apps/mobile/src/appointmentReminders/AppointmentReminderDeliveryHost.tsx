@@ -2,6 +2,10 @@ import { createReminderHostDeliveries } from './createReminderHostDeliveries';
 import { StartupInitialEntry } from '../appEntry/StartupOverviewCanonicalEntry';
 import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
 import { createStartupReminderEvidence } from './startupReminderEvidence';
+import {
+  createDailyReminderNavigationWake,
+  navigationRouteKeys,
+} from './dailyReminderNavigationWake';
 import { useContext, useEffect, useRef } from 'react';
 import { useConversationSessions } from '../ragConversation/ConversationSessionsContext';
 import { AppState } from 'react-native';
@@ -23,14 +27,11 @@ import { createReminderRouteCleanups } from './reminderRouteCleanups';
 import type { ReplyDeliverySettings } from '../replyNotifications/replyDeliverySettings';
 import { useReplyDeliveryFromHost } from '../replyNotifications/observeReplyFromHost';
 import { subscribeAppointmentReminderOpened } from './nativeReminderBridge';
-
 /** One inbox drain lives outside retained navigation scenes. */
 export function AppointmentReminderDeliveryHost(
   props: {
     readonly controller: NavigationController<AppNavigationRoute>;
-    readonly executeReminderEntry?: (
-      work: () => Promise<void>,
-    ) => Promise<void>;
+    readonly executeReminderEntry?: typeof executeReminderWork;
     readonly promptAllowed?: () => boolean;
     readonly capturePromptRoot?: () => () => boolean;
     readonly canRestoreEntry?: () => Promise<boolean>;
@@ -39,12 +40,14 @@ export function AppointmentReminderDeliveryHost(
 ) {
   const {
     controller,
-    executeReminderEntry,
-    canRestoreEntry,
     promptAllowed,
+    canEnterReply,
+    retention,
+    openConversationRoot,
     capturePromptRoot,
     onExplicitReminderOpened,
-    openConversationRoot,
+    executeReminderEntry,
+    canRestoreEntry,
   } = props;
   const runtime = useAppointmentReminderRuntime();
   const sessions = useConversationSessions();
@@ -54,26 +57,30 @@ export function AppointmentReminderDeliveryHost(
   const runtimeActiveRef = useRef(runtimeActive);
   runtimeActiveRef.current = runtimeActive;
   const reconcile = useRef<() => void>(() => {});
-
   useEffect(() => {
     if (!runtime) return;
     let active = true;
     const lifetime = new AbortController();
+    const canReport = () => active && AppState.currentState === 'active';
     const pass = createStartupReminderEvidence(
       status => initial?.classify('reminders', status),
-      () =>
-        active &&
-        AppState.currentState === 'active' &&
-        promptAllowed?.() !== false,
+      () => canReport() && promptAllowed?.() !== false,
     );
     let retryWhenNavigationAvailable = false;
     const retryNavigation = () => {
       retryWhenNavigationAvailable = true;
     };
+    const dailyNavigationWake = createDailyReminderNavigationWake({
+      isSettled: () => !controller.getSnapshot().isTransitioning,
+      // Wake the existing route and protection checks, not just startup evidence.
+      canWake: () => active,
+      retry: () => drainDaily(),
+    });
     const navigationDecisions = createReminderNavigationDecisions(
       controller,
       runtime,
       retryNavigation,
+      () => dailyNavigationWake.confirm(controller.requestTabSwitchDecision),
     );
     const { destination, deliverDaily, deliver } = createReminderHostDeliveries(
       {
@@ -83,21 +90,21 @@ export function AppointmentReminderDeliveryHost(
         sessions,
         active: () => active,
         signal: lifetime.signal,
-        canEnterReply: props.canEnterReply,
-        retention: props.retention,
+        canEnterReply,
+        retention,
         openConversationRoot,
         promptAllowed,
         capturePromptRoot,
         onExplicitReminderOpened,
         retryNavigation,
+        retryDailyNavigation: dailyNavigationWake.busy,
         drainConversation: () => drainConversation(),
       },
     );
     runtime.dailyReportSelection.selectReminder = destination.select;
     const unregisterDaily = registerDailyReminderConsumer(destination.accept);
-    reconcile.current = () => {
+    reconcile.current = () =>
       runtime.coordinator.reconcile().catch(() => undefined);
-    };
     let appointmentQueue = Promise.resolve();
     let conversationQueue = Promise.resolve();
     let conversationRestorePending = true;
@@ -147,11 +154,12 @@ export function AppointmentReminderDeliveryHost(
         .catch(() => pass.record('restore', 'unavailable'));
     };
     const dailyDrain = createDailyReminderDrain({
+      runNavigationAttempt: dailyNavigationWake.attempt,
       cleanup: cleanups.daily,
       shouldRestore: canRestoreEntry,
       restore: destination.restore,
       deliver: deliverDaily,
-      onBusy: retryNavigation,
+      onBusy: dailyNavigationWake.busy,
       onClosed: drainConversation,
       onInitialResult: result => pass.record('daily', result),
     });
@@ -162,12 +170,8 @@ export function AppointmentReminderDeliveryHost(
       appointmentQueue = execute(async () => {
         await previous;
         const result = await deliver();
-        pass.record(
-          'appointment',
-          result === 'deferred' || result === 'error'
-            ? 'unavailable'
-            : 'settled',
-        );
+        const unavailable = result === 'deferred' || result === 'error';
+        pass.record('appointment', unavailable ? 'unavailable' : 'settled');
       }).catch(() => undefined);
       drainConversation();
       drainDaily();
@@ -179,31 +183,28 @@ export function AppointmentReminderDeliveryHost(
       // Reconciliation exposes a missing bridge as an error, never a fake schedule.
     }
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') {
-        cleanups.conversation();
-        if (conversationRestoreDeferred) {
-          conversationRestorePending = true;
-          conversationRestoreDeferred = false;
-        }
-        if (runtimeActiveRef.current) reconcile.current();
-        drain();
+      if (state !== 'active') return;
+      cleanups.conversation();
+      if (conversationRestoreDeferred) {
+        conversationRestorePending = true;
+        conversationRestoreDeferred = false;
       }
+      if (runtimeActiveRef.current) reconcile.current();
+      drain();
     });
-    let routeKeys = controller
-      .getSnapshot()
-      .routes.map(route => route.key)
-      .join('|');
+    let routeKeys = navigationRouteKeys(controller.getSnapshot());
     const navigation = controller.subscribe(() => {
       const snapshot = controller.getSnapshot();
-      const nextRouteKeys = snapshot.routes.map(route => route.key).join('|');
+      dailyNavigationWake.settled();
+      const nextRouteKeys = navigationRouteKeys(snapshot);
       const routesChanged = routeKeys !== nextRouteKeys;
       routeKeys = nextRouteKeys;
-      pruneClosedReminderRoutes(runtime, key =>
-        snapshot.routes.some(route => route.key === key),
-      );
+      const activeRoute = (key: string) =>
+        snapshot.routes.some(route => route.key === key);
+      pruneClosedReminderRoutes(runtime, activeRoute);
       cleanups.conversation();
       const dailyRouteClosed = [...runtime.dailyReportTargets.keys()].some(
-        key => !snapshot.routes.some(route => route.key === key),
+        key => !activeRoute(key),
       );
       if (retryWhenNavigationAvailable && !snapshot.isTransitioning) {
         retryWhenNavigationAvailable = false;
@@ -239,8 +240,8 @@ export function AppointmentReminderDeliveryHost(
     onExplicitReminderOpened,
     sessions,
     openConversationRoot,
-    props.canEnterReply,
-    props.retention,
+    canEnterReply,
+    retention,
   ]);
   useEffect(() => {
     if (runtimeActive && initial) reconcile.current();

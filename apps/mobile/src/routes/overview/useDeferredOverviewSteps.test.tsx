@@ -29,7 +29,9 @@ function View({
   revision: { current: number };
 }) {
   const result = useDeferredOverviewSteps(request, true, focused, revision);
-  return <Text>{result?.metric?.latest.value ?? result?.status}</Text>;
+  const metric = result?.metric;
+  if (metric === 'partial-empty') return <Text>partial-empty</Text>;
+  return <Text>{metric?.latest.value ?? result?.status}</Text>;
 }
 
 test('Steps wait for reveal and settled exact result does not reopen on ordinary return', async () => {

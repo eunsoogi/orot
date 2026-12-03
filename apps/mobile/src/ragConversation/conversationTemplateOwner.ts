@@ -10,10 +10,14 @@ export type TemplateSelectionIdentity = Model & {
   readonly lease: NonNullable<RagConversationObserver['retentionSession']>;
   readonly requestId: string;
 };
-export interface ConversationTemplateOwner extends Model {
+interface ProposalOwner {
   current(): boolean;
   recheck(signal: AbortSignal): Promise<boolean>;
   watch(retire: () => void): () => void;
+}
+export interface ConversationTemplateOwner extends Model, ProposalOwner {
+  /** Optional internal router only; memory and other foreground actions may not borrow it. */
+  readonly routing?: ProposalOwner;
 }
 
 /** Bind one retained, foreground send without changing how its provider or OS lease was admitted. */
@@ -40,7 +44,7 @@ export function captureConversationTemplateOwner(
   const id = store.getSnapshot().activeId;
   const proof = captureTemplateSelection?.({ ...model, lease, requestId });
   if (!proof) return;
-  const current = () => {
+  const sameOwner = () => {
     const snapshot = store.getSnapshot();
     const active = snapshot.sessions.find(session => session.id === id);
     const latest = retention?.activeLease(id);
@@ -48,7 +52,6 @@ export function captureConversationTemplateOwner(
       !signal.aborted &&
       started >= 0 &&
       epoch() === started &&
-      execution.currentPhase?.() === 'active' &&
       proof.current() &&
       snapshot.activeId === id &&
       !!active &&
@@ -60,38 +63,57 @@ export function captureConversationTemplateOwner(
       latest.version === lease.version
     );
   };
+  const foreground = () => execution.currentPhase?.() === 'active';
+  const current = () => foreground() && sameOwner();
   if (!current()) return;
-  return {
-    ...model,
-    current,
+  const scope = (
+    now: () => boolean,
+    permit?: () => Promise<boolean>,
+    keepsPhase = () => false,
+  ): ProposalOwner => ({
+    current: now,
     async recheck(checkSignal) {
       try {
         return (
           !checkSignal.aborted &&
-          current() &&
+          now() &&
+          (!permit || (await permit())) &&
           (await execution.protectedDataAvailable()) === true &&
           !checkSignal.aborted &&
-          current() &&
+          now() &&
           (await proof.recheckOwner(checkSignal)) &&
           !checkSignal.aborted &&
-          current() &&
+          now() &&
           (await execution.protectedDataAvailable()) === true &&
+          (!permit || (await permit())) &&
           !checkSignal.aborted &&
-          current()
+          now()
         );
       } catch {
         return false;
       }
     },
     watch(retire) {
-      // Leaving foreground and returning during an await cannot revive this proposal.
       return execution.subscribe(event => {
         if (
-          event.kind === 'phase' ||
+          (event.kind === 'phase' && (!keepsPhase() || !now())) ||
           (event.kind === 'protectedData' && !event.available)
         )
           retire();
       });
     },
+  });
+  const retained = observer?.continuedText;
+  const routing =
+    retained &&
+    scope(
+      () => sameOwner() && (foreground() || retained.current()),
+      async () => foreground() || (await retained.confirm()),
+      retained.current,
+    );
+  return {
+    ...model,
+    ...scope(current),
+    ...(routing && { routing }),
   };
 }

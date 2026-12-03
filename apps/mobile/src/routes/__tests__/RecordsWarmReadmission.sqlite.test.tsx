@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
@@ -22,7 +23,6 @@ type Row = Readonly<{ key: string; createdAt: string }>;
 const mediaRow = { key: 'synthetic-media', createdAt: '2026-12-01' };
 const materialRow = { key: 'synthetic-material', createdAt: '2026-12-01' };
 const originalPaint = { rows: [mediaRow, materialRow] } as const;
-
 test('retained Records cover reuses a certified pair, not its old cursor', async () => {
   const oldPhase = AppState.currentState;
   AppState.currentState = 'active';
@@ -57,6 +57,8 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
     subscribe: subscribe(tabEvents),
   };
   const changes = subscribe(sourceEvents);
+  const ownedChanges = (_current: () => boolean, invalidate: () => void) =>
+    changes(invalidate);
   const paintOwner = { database, isCurrent: () => true };
   const admit = () => {
     const lease: RecentMaterialReadyLease = {
@@ -118,16 +120,24 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       undefined,
       port(current.publishMedia),
     );
+    const lease = ready;
+    const scopedMaterial = useMemo(
+      () =>
+        Object.assign(() => material(), {
+          sourceIsCurrent: () => lease?.isCurrent() === true,
+        }),
+      [lease],
+    );
     useRecentSavedMaterial(
       visible && !!ready,
       undefined,
-      material,
+      scopedMaterial,
       false,
       true,
       tab,
       changes,
       true,
-      undefined,
+      ownedChanges,
       port(current.publishMaterial),
     );
     capture.resolve();
@@ -174,13 +184,20 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       });
       const mediaReceipt = await issue('media', mediaRow);
       const materialReceipt = await issue('material', materialRow);
-      expect(mediaReceipt).toBeDefined();
-      expect(materialReceipt).toBeDefined();
+      expect([mediaReceipt, materialReceipt]).not.toContain(undefined);
       await act(async () => {
         current.publishMedia(mediaReceipt);
         current.publishMaterial(materialReceipt);
         current.recordPaint(originalPaint, true, [mediaRow], [materialRow]);
       });
+      // Replacing the read lease is not a source mutation or an AppState event.
+      await act(async () => {
+        admit();
+        await screen.rerender(<TestRoute />);
+      });
+      expect(material).toHaveBeenCalledTimes(1);
+      expect(media).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(current.warm).toBe(originalPaint));
       const switchTab = (next: boolean) =>
         act(async () => {
           visible = next;

@@ -14,9 +14,11 @@ RCT_EXTERN_METHOD(committed : (NSString *)requestId)
 RCT_EXTERN_METHOD(end : (NSString *)requestId)
 RCT_EXTERN_METHOD(isPauseCurrent : (NSString *)requestId warning : (NSString *)warning resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(isContinuedWorkCurrent : (NSString *)requestId resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(isActive : (NSString *)requestId resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
-#if OROT_TESTS && TARGET_OS_SIMULATOR
+#if OROT_TESTS && (TARGET_OS_SIMULATOR || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
 RCT_EXTERN_METHOD(signalBackgroundCommit : (NSString *)requestId token : (NSString *)
                       token resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)

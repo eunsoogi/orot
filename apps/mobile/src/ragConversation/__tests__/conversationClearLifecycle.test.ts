@@ -60,7 +60,7 @@ test('clearing local data invalidates cached text and prevents late committed an
   }
 });
 
-test('disposing while a committed hide awaits acknowledgement finalizes its hidden data', async () => {
+test('disposing before acknowledging a committed hide keeps its data hidden and recoverable', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -73,19 +73,23 @@ test('disposing while a committed hide awaits acknowledgement finalizes its hidd
       hidden = resolve;
     });
     let sequence = 0;
+    // A stable archive facade ensures that loss of the live caller, not
+    // replacement of the archive, is what prohibits physical finalization.
+    const archive = {
+      ...storage,
+      async hideSession(...args: Parameters<typeof storage.hideSession>) {
+        const version = await storage.hideSession(...args);
+        hidden();
+        await gate;
+        return version;
+      },
+    };
     const retention = createConversationSessionRetention({
-      openStorage: async () => ({
-        ...storage,
-        async hideSession(...args) {
-          const version = await storage.hideSession(...args);
-          hidden();
-          await gate;
-          return version;
-        },
-      }),
+      openStorage: async () => archive,
       createId: () => `id-${++sequence}`,
       now: () => '2026-10-05T00:00:00.000Z',
     });
+    const finalize = jest.spyOn(retention, 'finalize');
     const store = createConversationSessions({
       retention,
       restoreSession: async () => [],
@@ -110,22 +114,21 @@ test('disposing while a committed hide awaits acknowledgement finalizes its hidd
     store.dispose();
     release();
     await removing;
+    expect(finalize).not.toHaveBeenCalled();
     expect(
       (
         await f.database.execute(
-          'SELECT id FROM conversation_artifact_sessions WHERE id = ?',
+          'SELECT id, hidden, version FROM conversation_artifact_sessions WHERE id = ?',
           ['id-1'],
         )
       ).rows,
-    ).toEqual([]);
-    expect(
-      (
-        await f.database.execute(
-          'SELECT id FROM conversation_artifacts WHERE id = ?',
-          ['id-2'],
-        )
-      ).rows,
-    ).toEqual([]);
+    ).toEqual([{ id: 'id-1', hidden: 1, version: 1 }]);
+    expect(await storage.read('id-2')).toBeNull();
+    await expect(storage.undoHiddenSession('id-1', 1)).resolves.toBe(2);
+    expect(await storage.read('id-2')).toMatchObject({
+      question: 'question',
+      answer: 'answer',
+    });
   } finally {
     f.close();
   }

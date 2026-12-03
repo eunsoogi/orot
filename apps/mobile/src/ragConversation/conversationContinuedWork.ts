@@ -77,6 +77,7 @@ export function revokeContinuedConversationWork(
   execution?: ConversationExecutionAdapter,
 ) {
   entry.backgroundStatus?.suspend();
+  entry.continuedGranted = undefined;
   const requested = entry.continuedRequested;
   entry.continuedDeferred = false;
   if (!requested) return;
@@ -126,6 +127,7 @@ function observeContinuedOpportunity(
   // work notification. A new explicit lease has a different execution ID.
   if (event === 'continued-refused') {
     entry.continuedRefused = entry.executionId;
+    entry.continuedGranted = undefined;
     entry.backgroundStatus?.suspend();
     entry.continuedDeferred = false;
     return;
@@ -144,8 +146,10 @@ function observeContinuedOpportunity(
     // Scheduler refusal/grant is a real attempt, not a foreground retry permit.
     entry.continuedDeferred = false;
     entry.continuedRequested = true;
-    if (event === 'continued-granted')
+    if (event === 'continued-granted') {
+      entry.continuedGranted = entry.executionId;
       entry.backgroundStatus?.grantProviderReporting();
+    }
   }
 }
 

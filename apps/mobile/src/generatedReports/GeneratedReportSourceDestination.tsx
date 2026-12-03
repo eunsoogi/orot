@@ -9,6 +9,7 @@ import type {
   GeneratedReportReader,
 } from './types';
 import { openGeneratedReportReader } from './readers';
+import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 
 const unavailable = { status: 'unavailable' } as const;
 const denyGenericRead = async () => unavailable;
@@ -17,6 +18,16 @@ type LocalCitation = Extract<
   Awaited<ReturnType<Archive['resolve']>>,
   { readonly kind: 'detail' }
 >;
+
+type StandaloneSource = NonNullable<
+  Awaited<
+    ReturnType<NonNullable<GeneratedReportReader['standaloneSummarySources']>>
+  >
+>;
+type SourceResult = { readonly controller: AbortController } & (
+  | { readonly citation: LocalCitation; readonly archive: Archive }
+  | { readonly standalone: StandaloneSource }
+);
 
 /** The child receives IDs only and reopens only the selected source under its own route lease. */
 export function GeneratedReportSourceDestination({
@@ -32,11 +43,7 @@ export function GeneratedReportSourceDestination({
   readonly ownership?: NavigationRouteOwnership;
   readonly onBack: () => void;
 }) {
-  const [result, setResult] = useState<{
-    readonly citation: LocalCitation;
-    readonly controller: AbortController;
-    readonly archive: Archive;
-  } | null>();
+  const [result, setResult] = useState<SourceResult | null>();
   const [blocked, setBlocked] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const abort = useCallback(() => {
@@ -63,31 +70,53 @@ export function GeneratedReportSourceDestination({
     const { signal } = controller;
     setResult(undefined);
     setBlocked(false);
-    const settle = (value: LocalCitation | null, archive?: Archive) => {
+    const settle = (value: SourceResult | null) => {
       if (!signal.aborted && pending.current === controller && canAccess())
-        setResult(
-          value && archive ? { citation: value, controller, archive } : null,
-        );
+        setResult(value);
     };
     async function resolve() {
-      const archive = (await openGeneratedReportReader()).archivedSources;
-      if (!archive || signal.aborted || !canAccess()) return settle(null);
-      const source = await archive.resolve(
-        selection.target,
-        selection.ordinal,
-        signal,
-      );
+      const { target, ordinal } = selection;
+      {
+        // The destination owns the witness through display, including after the
+        // source query has finished and released its own protection watcher.
+        let protection: ReturnType<typeof watchSavedReportNativeProtection>;
+        protection = watchSavedReportNativeProtection(signal, () => {
+          if (
+            (protection || 'standaloneSummaryRevision' in target) &&
+            pending.current === controller
+          )
+            clear();
+        });
+        if (
+          (protection && !(await protection.confirm())) ||
+          (!protection && 'standaloneSummaryRevision' in target) ||
+          signal.aborted
+        )
+          return settle(null);
+      }
+      const reader = await openGeneratedReportReader();
+      if (signal.aborted || !canAccess()) return settle(null);
+      if ('standaloneSummaryRevision' in target) {
+        const standalone = await reader.standaloneSummarySources?.(
+          target,
+          ordinal,
+          signal,
+        );
+        return settle(standalone ? { standalone, controller } : null);
+      }
+      const archive = reader.archivedSources;
+      if (!archive) return settle(null);
+      const citation = await archive.resolve(target, ordinal, signal);
       settle(
-        source?.kind === 'detail' &&
-          source.reference.sourceKind === 'personal_record'
-          ? source
+        citation?.kind === 'detail' &&
+          citation.reference.sourceKind === 'personal_record'
+          ? { citation, archive, controller }
           : null,
-        archive,
       );
     }
     resolve().catch(() => settle(null));
     return () => controller.abort();
-  }, [active, canAccess, selection]);
+  }, [active, canAccess, clear, selection]);
   if (!active || ownership?.isCurrent() === false) return null;
   if (blocked || result === null)
     return (
@@ -105,9 +134,25 @@ export function GeneratedReportSourceDestination({
       </AppText>
     );
 
-  const { citation, controller, archive } = result;
+  const { controller } = result;
   const owns = () =>
     pending.current === controller && !controller.signal.aborted && canAccess();
+  if ('standalone' in result) {
+    const { standalone } = result;
+    return (
+      <EvidenceSourceDetailScreen
+        navigationRouteKey={routeKey}
+        reference={standalone.reference}
+        onBack={onBack}
+        readSource={async (reference, signal) =>
+          owns() && reference === standalone.reference
+            ? standalone.read(signal)
+            : unavailable
+        }
+      />
+    );
+  }
+  const { citation, archive } = result;
   return (
     <EvidenceSourceDetailScreen
       navigationRouteKey={routeKey}

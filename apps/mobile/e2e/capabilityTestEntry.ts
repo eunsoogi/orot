@@ -85,10 +85,13 @@ export function registerCapabilityTestEntry(
       require('./conversationRetentionProbeEntry');
       break;
     case 'conversation-background-retention':
+      // The shared scenario keeps both explicitly opted-in diagnostic entries.
       if (settings.OROT_TEST_VISIT_RETRY_LIFECYCLE === 'YES')
         require('./conversationVisitRetryLifecycleProbeEntry').registerVisitRetryLifecycleProbe(
           settings.OROT_TEST_VISIT_RETRY_RELEASE === '1',
         );
+      else if (settings.OROT_TEST_BACKGROUND_ROUTING === '1')
+        require('./conversationBackgroundRoutingProbeEntry');
       else require('./conversationBackgroundRetentionProbeEntry');
       break;
     case 'conversation-lease-release':

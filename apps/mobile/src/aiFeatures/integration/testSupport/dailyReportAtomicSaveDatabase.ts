@@ -1,5 +1,7 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
+import type { DailyReportSnapshotResult } from '../../../healthEvidence/healthContext/dailyReportSnapshotResult';
+import { stableJson } from '../evidenceUtils';
 import { createDailyReportService } from '../dailyReportService';
 import type { OnDeviceSelectionWitness } from '../provider';
 import type { calendarFixture } from './dailyReportCalendarTestFixture';
@@ -39,9 +41,11 @@ const generationQuery =
 export function interleaveDailyReportSave(
   underlying: SqlDatabase,
   hooks: {
+    beforeProof?(read: number): Promise<void>;
     afterProof(read: number): Promise<void>;
     beforeWrite(attempt: number): void;
     didWrite(attempt: number): void;
+    afterFinalGeneration?(attempt: number): void;
     didCommit(attempt: number): void;
   },
 ) {
@@ -51,9 +55,11 @@ export function interleaveDailyReportSave(
   let writes = 0;
   const database: SqlDatabase = {
     async execute(sql, args) {
+      const observingProof =
+        providerReturned && sql.startsWith(generationQuery);
+      if (observingProof) await hooks.beforeProof?.(reads + 1);
       const result = await underlying.execute(sql, args);
-      if (providerReturned && sql.startsWith(generationQuery))
-        await hooks.afterProof(++reads);
+      if (observingProof) await hooks.afterProof(++reads);
       return result;
     },
     async transaction(operation) {
@@ -72,6 +78,8 @@ export function interleaveDailyReportSave(
               sql.startsWith('INSERT INTO daily_report_heads');
             if (writing) hooks.beforeWrite(saveAttempts);
             const statementResult = await tx.execute(sql, args);
+            if (writes > before && sql.startsWith(generationQuery))
+              hooks.afterFinalGeneration?.(saveAttempts);
             if (writing) {
               writes++;
               hooks.didWrite(saveAttempts);
@@ -100,7 +108,40 @@ export const outside = (id: string) => ({
   recordedAt: '2035-01-02T01:00:00Z',
   ingestedAt: '2035-01-02T01:00:00Z',
 });
+export const includedAfterProof = {
+  ...reportObservation,
+  id: 'included-after-proof',
+};
+
 export const edited = {
   ...reportObservation,
   value: { kind: 'quantity' as const, amount: 92, unit: 'count/min' },
 };
+
+/** Compare admitted facts without counting a write to an unrelated record as a data change. */
+export function proofProjection(snapshot: DailyReportSnapshotResult) {
+  return stableJson({
+    ...snapshot,
+    sourceSnapshot: {
+      ...snapshot.sourceSnapshot,
+      revision: null,
+      mutationGeneration: null,
+    },
+  });
+}
+
+/** Read the active pointer and candidate row directly from the test database. */
+export async function readAtomicReportPersistence(
+  database: SqlDatabase,
+  candidate: string,
+) {
+  const heads = (
+    await database.execute('SELECT active_run_id FROM daily_report_heads')
+  ).rows;
+  const row = (
+    await database.execute('SELECT id FROM symptom_summary_runs WHERE id = ?', [
+      candidate,
+    ])
+  ).rows;
+  return { heads, row };
+}

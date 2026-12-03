@@ -74,21 +74,6 @@ export function createDailyReminderConversation(input: {
       entry.selectedRequest?.localDate ?? entry.dateInObservedTimeZone,
       entry.selectedRequest?.timeZone ?? entry.observedTimeZone,
     );
-    let fresh = false;
-    if (
-      prepareFresh &&
-      input.capturePromptRoot &&
-      input.promptAllowed?.() &&
-      !entry.selectedRequest &&
-      identity.key === todayIdentity()?.key
-    ) {
-      try {
-        fresh = (await input.claimPrompt?.(entry.deliveredAt)) === true;
-      } catch {
-        // A missing protected receipt denies automation, not the existing manual report route.
-      }
-    }
-    if (!current()) return 'busy' as const;
     const retained = input.sessions
       .getSnapshot()
       .sessions.find(session => session.id === owner)
@@ -97,12 +82,20 @@ export function createDailyReminderConversation(input: {
       return 'unavailable' as const;
     // A user may have explicitly selected another day after a failed inbox acknowledgement.
     // Reopening that same retained card must never overwrite its choice or committed result.
-    if (!retained && !fresh)
-      await input.sessions.saveTaskCard(owner, entry.entryKey, {
+    const canRequestFresh =
+      !retained &&
+      prepareFresh &&
+      input.capturePromptRoot &&
+      input.promptAllowed?.() &&
+      !entry.selectedRequest &&
+      identity.key === todayIdentity()?.key;
+    const savePreparation = () =>
+      input.sessions.saveTaskCard(owner, entry.entryKey, {
         kind: 'daily_report',
         identity,
         reminder: true,
       });
+    if (!retained && !canRequestFresh) await savePreparation();
     if (!current() || !input.openRoot(before.currentRoute.key))
       return 'busy' as const;
     if (input.canEnter?.() === false || input.isCurrent?.() === false)
@@ -110,13 +103,15 @@ export function createDailyReminderConversation(input: {
     input.sessions.select(owner);
     if (input.canEnter?.() === false || input.isCurrent?.() === false)
       return 'busy' as const;
-    if (fresh && !retained && prepareFresh) {
+    if (canRequestFresh && prepareFresh) {
       const root = input.controller.getSnapshot();
       const rootCurrent = input.capturePromptRoot?.();
-      const stillOwned = () => {
+      const lease = input.retention?.activeLease(owner);
+      const stillOwned = (): boolean => {
         const navigation = input.controller.getSnapshot();
+        const currentLease = input.retention?.activeLease(owner);
         // A settled transition can republish the same stack while the intent
-        // write finishes. A changed stack or tab epoch loses the handoff.
+        // write finishes. A changed stack, lease or tab epoch loses the handoff.
         return (
           !input.signal?.aborted &&
           input.isCurrent?.() !== false &&
@@ -124,19 +119,35 @@ export function createDailyReminderConversation(input: {
           !navigation.isTransitioning &&
           navigation.routes === root.routes &&
           input.sessions.getSnapshot().activeId === owner &&
+          (!input.retention ||
+            (lease != null &&
+              currentLease?.id === lease.id &&
+              currentLease.version === lease.version)) &&
           identity.key === todayIdentity()?.key
         );
       };
-      prepareFresh(() => {
-        if (input.canEnter?.() !== false && stillOwned()) {
-          dailyReminderPromptRendezvous(input.sessions).offer({
-            sessionId: owner,
-            reportIdentity: identity,
-            rootKey: root.currentRoute.key,
-            isCurrent: stillOwned,
-          });
-        }
-      });
+      if (!stillOwned()) return 'busy' as const;
+      // A failed root commit leaves the live tap pending; never burn its
+      // durable at-most-once receipt before the root can actually accept it.
+      let fresh = false;
+      try {
+        fresh = (await input.claimPrompt?.(entry.deliveredAt)) === true;
+      } catch {
+        // Missing protected proof leaves only the existing preparation card.
+      }
+      if (input.canEnter?.() === false || !stillOwned()) return 'busy' as const;
+      if (!fresh) await savePreparation();
+      else
+        prepareFresh(() => {
+          if (input.canEnter?.() !== false && stillOwned()) {
+            dailyReminderPromptRendezvous(input.sessions).offer({
+              sessionId: owner,
+              reportIdentity: identity,
+              rootKey: root.currentRoute.key,
+              isCurrent: stillOwned,
+            });
+          }
+        });
     }
     return 'opened' as const;
   };

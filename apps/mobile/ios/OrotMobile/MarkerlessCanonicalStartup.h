@@ -59,9 +59,13 @@ inline Catalog readCatalog(sqlite3 *database) {
 
 inline bool hasCurrentSettings(sqlite3 *database) {
     // Reading the protected Settings schema does not grant provider consent.
+    // Versions 20 and 21 share the Settings schema. Version 21 also owns visit preparation.
     // An empty Settings table is valid. Existing rows must be readable.
     return orot::readTrue(database,
-                          "SELECT (SELECT user_version FROM pragma_user_version)=20 AND "
+                          "SELECT ((SELECT user_version FROM pragma_user_version)=20 OR "
+                          "((SELECT user_version FROM pragma_user_version)=21 AND "
+                          "EXISTS(SELECT 1 FROM main.sqlite_schema WHERE type='table' "
+                          "AND name='visit_preparations'))) AND "
                           "(SELECT count(*) FROM main.sqlite_schema WHERE "
                           "(type='table' AND name IN ('settings_inference_grants',"
                           "'settings_joint_activation_receipts')) OR "

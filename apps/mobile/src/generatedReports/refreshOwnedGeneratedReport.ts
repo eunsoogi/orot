@@ -18,8 +18,17 @@ export function isSameRefreshedReport(
   prior: ReportTarget,
   next: ReportTarget | undefined,
 ) {
+  if ('standaloneSummaryRevision' in prior)
+    return Boolean(
+      next &&
+      'standaloneSummaryRevision' in next &&
+      next.turnId === prior.turnId &&
+      next.createdAt === prior.createdAt &&
+      next.standaloneSummaryRevision === prior.standaloneSummaryRevision,
+    );
+  if (!next || 'standaloneSummaryRevision' in next) return false;
   return (
-    next?.sessionId === prior.sessionId &&
+    next.sessionId === prior.sessionId &&
     next.sessionVersion === prior.sessionVersion &&
     next.turnId === prior.turnId &&
     next.createdAt === prior.createdAt &&

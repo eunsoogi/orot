@@ -69,11 +69,11 @@ export interface ConversationExecutionAdapter extends ConversationBackgroundRepo
   work?(requestId: string, active: boolean): void;
   milestone?(requestId: string, stage: 'answered' | 'committed'): void;
   isActive(requestId: string): Promise<boolean>;
+  isContinuedWorkCurrent?(requestId: string): Promise<boolean>;
   pauseStillCurrent?(requestId: string, warning: string): Promise<boolean>;
   protectedDataAvailable(): Promise<boolean | null>;
   subscribe(listener: (event: ConversationExecutionEvent) => void): () => void;
 }
-
 /** Owns one bounded iOS lease and fences events that arrive after its request ends. */
 export async function beginConversationExecutionLease(
   adapter: ConversationExecutionAdapter,

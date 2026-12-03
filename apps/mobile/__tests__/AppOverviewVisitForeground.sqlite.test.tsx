@@ -174,6 +174,13 @@ test.each(['saved', 'generated'] as const)(
       expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
       expect(loadAppointments).toHaveBeenCalledTimes(appReads);
       expect(generated.prepare).toHaveBeenCalledTimes(prepared);
+      await fireEvent.press(screen.getByTestId('navigation-tab-records'));
+      await screen.findByTestId('records-title');
+      await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+      expect(await waitForBody()).toBeVisible();
+      expect(screen.getByTestId('overview-overview-sections')).toBe(dashboard);
+      expect(readSaved).toHaveBeenCalledTimes(savedReads);
+      expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
     } finally {
       await act(async () => release?.(false));
       await view?.unmount();

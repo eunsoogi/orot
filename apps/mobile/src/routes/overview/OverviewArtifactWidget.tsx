@@ -2,7 +2,7 @@ import {
   StartupVisitPreviewReceipt,
   useStartupOverviewGroupReceipt,
 } from '../../appEntry/StartupOverviewViewReceipts';
-import { useContext } from 'react';
+import { useContext, useRef } from 'react';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
@@ -46,7 +46,9 @@ type Artifacts = {
 };
 
 type WidgetState<Intent extends OverviewArtifactIntent> =
-  | { readonly status: 'empty' | 'loading' | 'error' | 'ineligible' }
+  | {
+      readonly status: 'empty' | 'loading' | 'error' | 'ineligible' | 'covered';
+    }
   | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] };
 
 export type OverviewArtifactWidgetProps = {
@@ -140,6 +142,7 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const role = roles[intent];
+  const lastHeight = useRef<number>(undefined);
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
   const savedPreview = useContext(StartupVisitPreviewReceipt);
@@ -153,7 +156,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           : undefined;
   useStartupOverviewGroupReceipt(
     group,
-    state.status === 'loading'
+    state.status === 'loading' || state.status === 'covered'
       ? undefined
       : intent === 'visit-questions'
         ? !savedPreview
@@ -180,7 +183,22 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     props.state.status === 'settled' &&
     props.state.artifact.ownsCreateAction;
   return (
-    <View style={contained ? styles.contained : styles.widget} testID={testID}>
+    <View
+      style={[
+        contained ? styles.contained : styles.widget,
+        // Hiding private content must not collapse the scrollable layout
+        // while access is being re-proved.
+        state.status === 'covered' && { minHeight: lastHeight.current },
+      ]}
+      onLayout={
+        state.status === 'covered'
+          ? undefined
+          : event => {
+              lastHeight.current = event.nativeEvent.layout.height;
+            }
+      }
+      testID={testID}
+    >
       <OverviewArtifactHeading
         intent={intent}
         reportDate={
@@ -193,7 +211,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         <View style={styles.body} testID={`${testID}-body`}>
           {renderArtifact(props, testID)}
         </View>
-      ) : (
+      ) : state.status === 'covered' ? null : (
         <AppText
           accessibilityRole={state.status === 'error' ? 'alert' : undefined}
           accessibilityLiveRegion={state.status === 'empty' ? 'none' : 'polite'}
@@ -210,7 +228,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           )}
         </AppText>
       )}
-      {!displayOnly && !ownsCreateAction ? (
+      {state.status !== 'covered' && !displayOnly && !ownsCreateAction ? (
         <AppButton
           testID={`${testID}-create`}
           title={t(role.create)}

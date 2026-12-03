@@ -1,3 +1,4 @@
+import type { SqlExecutor } from '@orot/storage';
 import type { DailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import type { DailyReportContext } from '@orot/domain';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
@@ -31,20 +32,21 @@ async function refreshedCandidate(
   calendar: DailyReportCalendarWindow,
   signal: AbortSignal,
   proof: LocalReproof,
+  transaction?: SqlExecutor,
 ): Promise<ContextCandidate | null> {
+  // Storage holds and revalidates its own native Calendar lease for an atomic refresh.
+  const calendarCurrent = transaction ? undefined : proof.calendarCurrent;
   try {
     if (!proof.refresh || signal.aborted || !proof.current()) return null;
-    if (proof.calendarCurrent && !(await proof.calendarCurrent(signal)))
-      return null;
+    if (calendarCurrent && !(await calendarCurrent(signal))) return null;
     if (signal.aborted || !proof.current()) return null;
     const latest = await observeDailyReportData(
       'daily_report_data_save_reproof',
       signal,
-      () => proof.refresh!(signal),
+      () => proof.refresh!(signal, transaction),
     );
     if (!latest || signal.aborted || !proof.current()) return null;
-    if (proof.calendarCurrent && !(await proof.calendarCurrent(signal)))
-      return null;
+    if (calendarCurrent && !(await calendarCurrent(signal))) return null;
     if (signal.aborted || !proof.current()) return null;
     const original = candidate.context.sourceSnapshot;
     const token = latest.sourceSnapshot;
@@ -94,12 +96,10 @@ export async function persistDailyReportCandidate(
   const save = async (
     value: ContextCandidate,
     saveSignal: AbortSignal,
-    initialProof = false,
+    options?: Parameters<typeof input.storage.save>[2],
   ): ReturnType<typeof input.storage.save> => {
     try {
-      return initialProof
-        ? await input.storage.save(value, saveSignal, { mutationReproof: true })
-        : await input.storage.save(value, saveSignal);
+      return await input.storage.save(value, saveSignal, options);
     } catch {
       return saveSignal.aborted ? { status: 'cancelled' } : { status: 'error' };
     }
@@ -109,11 +109,13 @@ export async function persistDailyReportCandidate(
     : proof.selected.option.privacyBoundary === 'on-device'
       ? proof.selected.onDeviceSelectionWitness
       : undefined;
-  let saved = await save(
-    candidate,
-    signal,
-    !!proof.refresh && owner?.isCurrent() === true,
-  );
+  const current = () => proof.current() && owner?.isCurrent() !== false;
+  let saved = await save(candidate, signal, {
+    current,
+    ...(proof.refresh && owner?.isCurrent() === true
+      ? { mutationReproof: true as const }
+      : {}),
+  });
   let reproved = false;
   if (saved.status === 'stale' && saved.mutationOnly && owner) {
     const retry = new AbortController();
@@ -137,7 +139,24 @@ export async function persistDailyReportCandidate(
         candidate = refreshed;
         reproved = true;
         // The normal transaction still verifies native Calendar, sources, deletion and the active head.
-        saved = await save(candidate, retry.signal);
+        saved = await save(candidate, retry.signal, {
+          current,
+          refreshInsideSave: async transaction => {
+            const rechecked = await refreshedCandidate(
+              refreshed,
+              calendar,
+              retry.signal,
+              proof,
+              transaction,
+            );
+            if (!rechecked) return null;
+            const { mutationGeneration, revision } =
+              rechecked.context.sourceSnapshot;
+            return { mutationGeneration, revision };
+          },
+        });
+        if (saved.refreshedContext)
+          candidate = { ...candidate, context: saved.refreshedContext };
       }
     } finally {
       release();

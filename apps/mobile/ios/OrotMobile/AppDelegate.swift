@@ -63,6 +63,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil,
     ) -> Bool {
+        #if OROT_TESTS && OROT_PHYSICAL_BACKGROUND_ROUTING_TEST && !targetEnvironment(simulator)
+            guard PhysicalConversationRoutingIsolation.permitsLaunch() else { return false }
+        #endif
         self.launchOptions = launchOptions
         // The bootstrap may begin before React's scene becomes active. The
         // DB needs unlocked data here; encounter dispatch separately requires

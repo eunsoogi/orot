@@ -145,7 +145,6 @@ export async function generateDailyReportWithCalendar(
     sleepFacts,
   } = currentSelection.prepared);
   let proven = currentSelection.proven;
-  let optionalProofUnavailable = false;
   if (refresh) {
     const latest = await reportData.postProviderProof(
       request.signal,
@@ -162,9 +161,6 @@ export async function generateDailyReportWithCalendar(
           : 'source_unconfirmed_after_dispatch',
       );
     if (latest.status === 'equivalent') proven = latest.snapshot;
-    // An unsettled optional read does not authorize a new proof token. The
-    // admitted snapshot is still subject to the exact ordinary save transaction.
-    optionalProofUnavailable = latest.status === 'unavailable';
   }
   if (!currentSelection.currentOwner()) return fail('cancelled');
   context = createDailyReportContext(
@@ -226,7 +222,9 @@ export async function generateDailyReportWithCalendar(
     request.signal,
     {
       selected,
-      refresh: optionalProofUnavailable ? undefined : refresh,
+      // An unavailable optional read keeps the original token. Only the atomic
+      // save can identify mutation-only drift and admit another local proof.
+      refresh,
       dispatchAuthority: input.dispatchAuthority,
       current: currentSelection.currentOwner,
       calendarCurrent: external?.snapshot.revalidate,

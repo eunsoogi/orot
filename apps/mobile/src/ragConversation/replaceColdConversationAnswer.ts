@@ -51,6 +51,9 @@ export function replaceColdConversationAnswer(input: {
             ...message,
             content: outcome.answer,
             citations: outcome.citations,
+            ...(outcome.localClaimPassages
+              ? { localClaimPassages: outcome.localClaimPassages }
+              : {}),
             healthSources: outcome.healthSources,
             completion: outcome.completion,
             healthSummary: outcome.healthSummary,

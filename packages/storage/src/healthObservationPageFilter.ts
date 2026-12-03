@@ -101,3 +101,11 @@ export function healthObservationCategoryScope(category: HealthObservationPageCa
     .join(' OR ');
   return { where: admitted + ` AND NOT COALESCE((${derived}), 0)`, parameters: [category] };
 }
+
+/** The monthly weight chart also admits the legacy alias from the indexed other bucket. */
+export function healthObservationMonthBodyMassScope() {
+  return {
+    where: `(${categoryExpression}) IN (?, ?) AND ${concept} IN ('body_mass', 'weight')`,
+    parameters: ['body_mass', 'other'],
+  };
+}

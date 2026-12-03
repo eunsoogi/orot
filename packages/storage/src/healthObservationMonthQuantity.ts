@@ -2,6 +2,7 @@ import { isAppleDerivedHeartRateCategory } from './appleDerivedHeartRate';
 import { TimestampSchema } from '@orot/domain';
 import {
   healthObservationCategoryScope,
+  healthObservationMonthBodyMassScope,
   type HealthObservationPageCategory,
 } from './healthObservationPageFilter';
 import { localQueryTimestampKey, localQueryTimestampKeyExpression } from './localQueryTimestamp';
@@ -146,17 +147,20 @@ function sampledDerivedQuantitySql(measures: string) {
 
 /** SQLite sees every matching sample in the bounded month; JS gets at most
  * 1024 grouped results, not an unbounded raw observation or newest-page sample.
- * Match the same indexed category/origin predicates as detail paging. */
+ * Reuse the indexed detail categories, adding legacy weight aliases for charting. */
 export async function readHealthObservationMonthQuantity(
   executor: SqlExecutor,
   category: HealthObservationPageCategory,
   window: HealthObservationMonthWindow,
 ): Promise<readonly HealthObservationQuantityBucket[]> {
   const days = healthObservationMonthBoundaries(window);
-  const scope = healthObservationCategoryScope(category);
+  const bodyMass = category === 'body_mass';
+  const scope = bodyMass
+    ? healthObservationMonthBodyMassScope()
+    : healthObservationCategoryScope(category);
   const amount = payload('value.amount');
   const unitSql = payload('value.unit');
-  const conceptSql = payload('concept');
+  const conceptSql = bodyMass ? "'body_mass'" : payload('concept');
   const bind: SqlValue[] = days.flatMap((day) => [day.effectiveAt, day.lower, day.upper]);
   const observations = `FROM (SELECT ? AS bucket_at, ? AS lower_key, ? AS upper_key
        ${days
@@ -175,16 +179,15 @@ export async function readHealthObservationMonthQuantity(
     ${sourceExpression} AS source`;
   const measured = `SELECT ${projection}, id, ${amount} AS amount, (${sortTime}) AS at_key ${observations}`;
   const fields = `bucket_at, concept, unit${preserveStepSources ? ', source' : ''}`;
-  const summary =
-    category === 'body_mass'
-      ? // Never average a body-weight reading or combine incompatible units.
-        `SELECT bucket_at, concept, unit, source, 1 AS sample_count,
+  const summary = bodyMass
+    ? // Never average a body-weight reading or combine incompatible units.
+      `SELECT bucket_at, concept, unit, source, 1 AS sample_count,
          amount AS min, amount AS max, amount AS mean, amount AS total
        FROM (SELECT *, row_number() OVER (
          PARTITION BY bucket_at, concept, unit ORDER BY at_key DESC, source, id
        ) AS rank FROM (${measured})) WHERE rank = 1
        ORDER BY bucket_at, concept, unit LIMIT ?`
-      : `SELECT ${fields}${preserveStepSources ? '' : ', ' + monthChartSourceProjection(combinedQuantitySource)},
+    : `SELECT ${fields}${preserveStepSources ? '' : ', ' + monthChartSourceProjection(combinedQuantitySource)},
          COUNT(*) AS sample_count, MIN(amount) AS min, MAX(amount) AS max,
          AVG(amount) AS mean, SUM(CAST(amount AS REAL)) AS total
        FROM (${measured}${
