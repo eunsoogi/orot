@@ -12,6 +12,12 @@ import type { ConversationSessions } from './conversationSessions';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import type { ReportBookmarkVisibility } from './reportBookmarkOwnership';
 
+function ownsDisplayRoute(route: ReportBookmarkVisibility | undefined) {
+  return (
+    route?.route?.isCurrent() === true && (route.routeOwnsDraft?.() ?? route())
+  );
+}
+
 type Lease = Readonly<{ id: string; version: number }>;
 type Row = Readonly<{
   question: string;
@@ -56,9 +62,7 @@ export function usePreviousConversationDisplay(
   const id = lease?.id;
   const version = lease?.version;
   const read = store?.readPreviousDisplay;
-  const enabled = Boolean(
-    displayAdmitted && route?.route?.isCurrent() && route(),
-  );
+  const enabled = Boolean(displayAdmitted && ownsDisplayRoute(route));
   const [view, setView] = useState<{
     current: () => boolean;
     messages: readonly DisplayMessage[];
@@ -84,8 +88,7 @@ export function usePreviousConversationDisplay(
       const now = store.savedReportLease(sessionId);
       return (
         alive &&
-        route.route?.isCurrent() === true &&
-        route() &&
+        ownsDisplayRoute(route) &&
         store.getSnapshot().activeId === sessionId &&
         now?.id === id &&
         now.version === version
@@ -101,7 +104,7 @@ export function usePreviousConversationDisplay(
     };
     const load = () => {
       retire();
-      if (!owns()) return;
+      if (!owns() || !route()) return;
       const controller = new AbortController();
       flight = controller;
       const native = watchSavedReportNativeProtection(
@@ -111,7 +114,8 @@ export function usePreviousConversationDisplay(
         canPark,
       );
       if (!native) return;
-      const current = () => flight === controller && owns() && native.current();
+      const current = () =>
+        flight === controller && owns() && route() && native.current();
       const loadBound = async () => {
         if (!current() || !(await native.confirm()) || !current()) return;
         const readback = await read({ id, version }, controller.signal);

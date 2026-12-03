@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
+import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { conversationExecutionNative } from '../conversationExecutionNative';
@@ -100,13 +101,22 @@ function prepare() {
   };
 }
 
+function useProductPreviousDisplay(owner: PreviousDisplayOwner) {
+  const route = useConversationVisibility(
+    owner.route,
+    false,
+    false,
+    true,
+    owner.route,
+  );
+  return usePreviousConversationDisplay(42, { ...owner, route }, true);
+}
+
 test.each(['lock', 'deletion', 'database', 'version'] as const)(
   'keeps only same-owner settled rows through normal return, then retires on %s',
   async kind => {
     const f = prepare();
-    const view = await renderHook(() =>
-      usePreviousConversationDisplay(42, f.owner, true),
-    );
+    const view = await renderHook(() => useProductPreviousDisplay(f.owner));
     await waitFor(() => expect(view.result.current).toHaveLength(2));
     const displayed = view.result.current;
     await f.phase('background');
@@ -139,9 +149,7 @@ test('normal return cannot publish the late unfinished read of a parked screen',
         }),
     )
     .mockResolvedValueOnce(undefined);
-  const view = await renderHook(() =>
-    usePreviousConversationDisplay(42, f.owner, true),
-  );
+  const view = await renderHook(() => useProductPreviousDisplay(f.owner));
   await waitFor(() => expect(f.read).toHaveBeenCalledTimes(1));
   await f.phase('background');
   await f.phase('active');
