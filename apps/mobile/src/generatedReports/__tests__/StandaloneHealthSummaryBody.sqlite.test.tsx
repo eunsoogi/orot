@@ -19,7 +19,6 @@ jest.mock('../readers', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-
 const original = '심박수 128 count/min 기록이 있어요.';
 
 async function fixture() {
@@ -32,11 +31,13 @@ async function fixture() {
     records: async () => f.repository,
   });
   const row = (await reader.list()).find(item => item.id === f.saved.id)!;
-  const revise = (amount: number) =>
-    f.database.execute(
-      "UPDATE health_observations SET payload_json=json_set(payload_json,'$.value.amount', ?) WHERE id=?",
-      [amount, f.inside.id],
+  const revise = (value: number | string) => {
+    const path = typeof value === 'number' ? '$.value.amount' : '$.value.unit';
+    return f.database.execute(
+      'UPDATE health_observations SET payload_json=json_set(payload_json,?,?) WHERE id=?',
+      [path, value, f.inside.id],
     );
+  };
   const body = async () =>
     (
       await f.database.execute(
@@ -82,37 +83,36 @@ function nativeProtection() {
 beforeEach(() => {
   nativeProtection();
 });
-
-test('a real same-record amount correction keeps only the original saved content', async () => {
-  const f = await fixture();
-  try {
-    const bytes = await f.body();
-    await f.revise(83);
-    expect(await f.body()).toBe(bytes);
-    const row = await recent(f);
-    expect(row).toEqual({ ...f.row, unavailable: false });
-    if (!row || row.origin !== 'summary') throw new Error('Missing summary.');
-    const signal = new AbortController().signal;
-    const detail = await f.reader.read(row, signal, jest.fn());
-    expect(detail?.paragraphs).toContain(original);
-    expect(detail?.warning).toBe(copy.historicalHealthSummary);
-    expect(detail?.conversationSources).toBeUndefined();
-    expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
-    const ui = await render(
-      <NavigationMotionContext.Provider value>
-        <GeneratedReportContent detail={detail!} />
-      </NavigationMotionContext.Provider>,
-    );
-    expect(ui.getByText(original)).toBeVisible();
-    expect(ui.queryByRole('link')).toBeNull();
-    await ui.unmount();
-    await f.quarantine();
-    expect(await recent(f)).toBeUndefined();
-    expect(await f.read()).toBeNull();
-  } finally {
-    f.close();
-  }
-});
+test.each([83, 'beats/min'])(
+  'same-record correction to %s keeps the exact body',
+  async value => {
+    const f = await fixture();
+    try {
+      const bytes = await f.body();
+      await f.revise(value);
+      expect(await f.body()).toBe(bytes);
+      expect(await recent(f)).toEqual({ ...f.row, unavailable: false });
+      const detail = await f.read();
+      expect(detail?.paragraphs).toContain(original);
+      expect(detail?.warning).toBe(copy.historicalHealthSummary);
+      expect(detail?.conversationSources).toBeUndefined();
+      expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
+      const ui = await render(
+        <NavigationMotionContext.Provider value>
+          <GeneratedReportContent detail={detail!} />
+        </NavigationMotionContext.Provider>,
+      );
+      expect(ui.getByText(original)).toBeVisible();
+      expect(ui.queryByRole('link')).toBeNull();
+      await ui.unmount();
+      await f.quarantine();
+      expect(await recent(f)).toBeUndefined();
+      expect(await f.read()).toBeNull();
+    } finally {
+      f.close();
+    }
+  },
+);
 
 test.each([
   'rewrite-and-restore',
