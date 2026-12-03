@@ -124,7 +124,9 @@ final class MedicalDocumentThumbnailView: UIView {
                 evaluate()
             } else {
                 view.isHidden = true
-                if displayed == nil { retire() }
+                if displayed == nil {
+                    retire()
+                }
             }
         }
         subscriptions.append(center.addObserver(
