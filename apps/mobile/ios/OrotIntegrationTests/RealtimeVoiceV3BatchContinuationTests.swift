@@ -8,7 +8,7 @@ import XCTest
         func testV3BatchContinuationRequiresAllOwnedWireReceipts() async throws {
             let rejected = ["missing-announcement", "missing-done", "output-gap", "duplicate-output", "conflicting-replay",
                             "foreign-output", "foreign-terminal", "cancel-before-close", "replace-before-close"]
-            for mode in ["success", "first-failed", "second-failed", "continuation-failed", "partial", "stop", "replaced"] + rejected {
+            for mode in ["success", "conflicting-continuation-replay", "first-failed", "second-failed", "continuation-failed", "partial", "stop", "replaced"] + rejected {
                 let wire = V3BatchFixtureWire(), replacement = V3BatchFixtureWire()
                 var replaceSocket = false
                 let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { replaceSocket ? replacement : wire }))
@@ -101,11 +101,11 @@ import XCTest
                     active = false; bridge?.retire()
                 }
                 try await wire.complete(0, fails: mode == "first-failed")
-                if ["success", "second-failed", "continuation-failed"].contains(mode) {
+                if ["success", "conflicting-continuation-replay", "second-failed", "continuation-failed"].contains(mode) {
                     XCTAssertEqual(wire.types, ["response.item.create", "response.item.create"])
                     try await wire.complete(1, fails: mode == "second-failed")
                 }
-                if ["success", "continuation-failed"].contains(mode) {
+                if ["success", "conflicting-continuation-replay", "continuation-failed"].contains(mode) {
                     XCTAssertEqual(wire.types, ["response.item.create", "response.item.create", "response.create"])
                     let command = try XCTUnwrap(wire.frames.last?["event_id"] as? String)
                     let successor: [String: Any] = ["type": "response.event", "event_id": "successor",
@@ -123,11 +123,20 @@ import XCTest
                         XCTAssertEqual(wire.types.count, 3)
                         continue
                     }
-                    try await wire.deliver(indexedOutput("done", index: 0, function: "function-c", response: "response-b", echo: command))
+                    let done = indexedOutput("done", index: 0, function: "function-c", response: "response-b", echo: command)
+                    try await wire.deliver(done)
+                    let conflicts = mode == "conflicting-continuation-replay"
+                    var replay = done
+                    replay["client_event_id"] = conflicts ? command + "-different" : command
+                    try await wire.deliver(replay)
                     try await wire.deliver(["type": "response.event", "event_id": "successor-ended",
                                             "delegation_id": "delegation-a", "client_event_id": command,
                                             "event": ["type": "response.completed", "response": ["id": "response-b", "status": "completed"]]])
-                    XCTAssertEqual(approvals, ["response-a", "response-b"])
+                    XCTAssertEqual(approvals, conflicts ? ["response-a"] : ["response-a", "response-b"])
+                    if conflicts {
+                        XCTAssertEqual(executed, ["function-a", "function-b"])
+                        XCTAssertEqual(wire.types.count, 3)
+                    }
                 } else {
                     XCTAssertFalse(wire.types.contains("response.create"))
                 }

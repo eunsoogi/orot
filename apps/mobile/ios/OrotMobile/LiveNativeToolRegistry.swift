@@ -191,7 +191,9 @@ struct LiveCompletedFunctionSet {
         else { return nil }
         let item = event["item"] as? [String: Any]
         let response = event["response"] as? [String: Any]
-        let fields: [Any?] = [type, envelope["delegation_id"], envelope["response_id"], event["response_id"],
+        // A replay must also retain the command that authorized this continuation.
+        let fields: [Any?] = [type, envelope["delegation_id"], envelope["client_event_id"],
+                              envelope["response_id"], event["response_id"],
                               event["output_index"], item?["id"], item?["type"], item?["call_id"], item?["name"],
                               item?["arguments"], response?["id"], response?["status"]]
         guard let bytes = try? JSONSerialization.data(withJSONObject: fields.map { $0 ?? NSNull() }),
@@ -206,7 +208,9 @@ struct LiveCompletedFunctionSet {
         guard reported.allSatisfy({ $0 as? String == response }) else { return false }
         if type == "response.completed" {
             // The Live terminal snapshot omits output. Close what was announced,
-            // and fail closed when any observed slot lacks its completion.
+            // and fail closed when any observed slot lacks its completion. A
+            // completely absent tail is indistinguishable from a shorter response.
+            // This observation alone cannot authorize production batch proofs.
             guard let terminal = event["response"] as? [String: Any], terminal["id"] as? String == response,
                   terminal["status"] as? String == "completed" else { return false }
             return announced.count == completed.count && Set(announced.keys) == Set(0 ..< announced.count)
