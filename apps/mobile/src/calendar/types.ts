@@ -26,7 +26,14 @@ export interface CalendarQueryCoverage {
   readonly omittedEventCount: number;
 }
 
+/** Access and native change identity can be checked without reading event data. */
+export interface CalendarSourceState {
+  readonly access: CalendarAccessState;
+  readonly generation: string;
+}
+
 export interface UpcomingCalendarEvents {
+  readonly sourceState?: CalendarSourceState;
   access: CalendarAccessState;
   events: CalendarEvent[];
   /** Older injected adapters may omit coverage; absence never proves completeness. */
@@ -39,8 +46,13 @@ export interface CalendarEventLookup {
 }
 
 export interface CalendarBridge {
+  readEventSourceState?: () => Promise<CalendarSourceState>;
   requestEventAccess?: () => Promise<CalendarAccessState>;
   listUpcomingEvents?: () => Promise<UpcomingCalendarEvents>;
+  listScheduleUpcomingEvents?: (
+    fromInclusive: string,
+    toExclusive: string,
+  ) => Promise<UpcomingCalendarEvents>;
   requestAccessAndListUpcomingEvents(): Promise<UpcomingCalendarEvents>;
   findEvent(
     calendarEventIdentifier: string,

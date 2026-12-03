@@ -100,6 +100,17 @@ export function createConversationStoredPhotos(
         stop();
       }
     });
+  const reconcileInventory = () =>
+    serialize(async () => {
+      const files = getFiles();
+      if (!files) return true;
+      const storage = await open();
+      // Native returns no confirmation when protected data or foreground
+      // authority disappears before reconciliation can finish.
+      return (
+        (await files.reconcile(await storage.listStoredPhotoReplies())) === true
+      );
+    });
   return {
     store,
     async read(lease: Lease, reply: string, current: Current) {
@@ -111,13 +122,10 @@ export function createConversationStoredPhotos(
       if (images && (await owned(storage, lease, reply, current)))
         return images;
     },
-    reconcile: () =>
-      serialize(async () => {
-        const files = getFiles();
-        if (!files) return;
-        const storage = await open();
-        await files.reconcile(await storage.listStoredPhotoReplies());
-      }),
+    async reconcile() {
+      await reconcileInventory();
+    },
+    reconcileInventory,
   };
 }
 
@@ -135,4 +143,4 @@ const stock = createConversationStoredPhotos(async () => {
   );
 });
 export const readStoredConversationPhoto = stock.read;
-export const reconcileStoredConversationPhotos = stock.reconcile;
+export const reconcileStoredConversationPhotos = stock.reconcileInventory;

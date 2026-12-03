@@ -1,5 +1,7 @@
 import type { RecordRepository } from '@orot/storage';
 
+import { notifyOverviewWidgetSelectionChanged } from './overviewWidgetSelectionEvents';
+
 export const overviewMetrics = [
   'sleep',
   'heartRate',
@@ -244,4 +246,5 @@ export async function saveOverviewWidgetSelection(
       updatedAt,
     });
   });
+  notifyOverviewWidgetSelectionChanged();
 }

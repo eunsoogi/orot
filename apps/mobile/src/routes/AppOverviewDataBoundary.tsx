@@ -28,6 +28,7 @@ type AppointmentData = Pick<
   OwnerData,
   | 'appointmentRepository'
   | 'appointmentState'
+  | 'appointmentVerificationPending'
   | 'nextAppointment'
   | 'refreshAppointments'
 >;
@@ -58,6 +59,7 @@ export function AppOverviewDataBoundary({
   const {
     appointmentRepository,
     appointmentState,
+    appointmentVerificationPending,
     nextAppointment,
     recordings,
     recordingState,
@@ -75,12 +77,14 @@ export function AppOverviewDataBoundary({
     () => ({
       appointmentRepository,
       appointmentState,
+      appointmentVerificationPending,
       nextAppointment,
       refreshAppointments,
     }),
     [
       appointmentRepository,
       appointmentState,
+      appointmentVerificationPending,
       nextAppointment,
       refreshAppointments,
     ],
@@ -115,6 +119,7 @@ type RouteProps = Omit<AppRouteContentProps, keyof OwnerData>;
 const idleAppointments: AppointmentData = {
   appointmentRepository: null,
   appointmentState: 'loading',
+  appointmentVerificationPending: true,
   nextAppointment: null,
   refreshAppointments: async () => {},
 };

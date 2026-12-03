@@ -22,6 +22,7 @@ import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 export interface OverviewRouteProps extends OverviewPreparationLoaders {
   /** A supplied inline owner replaces the legacy Visit actions as one unit. */
   readonly visitQuestionsTemplate?: ReactElement;
+  readonly quickActions?: ReactElement;
   readonly dailyReportTemplate?: ReactElement;
   readonly diseasePossibilityWidget?: ReactElement;
   readonly healthSummaryWidget?: ReactElement;
@@ -56,6 +57,7 @@ function OverviewRouteBody({
   appointment,
   appointmentState,
   onPrepareVisit,
+  quickActions,
   onOpenSchedule,
   onEditMetricSelection,
   onImportFirstRecord,
@@ -88,6 +90,7 @@ function OverviewRouteBody({
             onRecordVisit={onRecordFirstVisit}
           />
         )}
+        {quickActions}
         <OverviewNextVisitCard
           appointment={appointment}
           appointmentState={appointmentState}

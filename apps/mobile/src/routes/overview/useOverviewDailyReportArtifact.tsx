@@ -74,15 +74,16 @@ export function useOverviewDailyReportArtifact(
       async () => (await admitted?.confirm()) === true,
     );
   }, []);
-  const { accessVersion, canAccess, canAct } = useRetainedRouteDataAccess(
-    active,
-    ownership,
-    invalidate,
-    abort,
-    () => settled.current,
-    confirmForeground,
-    actionsCurrent,
-  );
+  const { accessVersion, canAccess, canAct, canPresent } =
+    useRetainedRouteDataAccess(
+      active,
+      ownership,
+      invalidate,
+      abort,
+      () => settled.current,
+      confirmForeground,
+      actionsCurrent,
+    );
   useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
@@ -212,14 +213,18 @@ export function useOverviewDailyReportArtifact(
     },
     [],
   );
-  // Keep the owned cached result, but never paint it without foreground proof.
-  if (!canAccess()) return undefined;
+  // Keep the card mounted during foreground proof without exposing its
+  // metadata, body or actions until the retained permission is confirmed.
+  const viewing = canAccess();
+  const covered = !viewing && active && canPresent();
+  if (!viewing && !covered) return undefined;
   const allowedBody =
     allowed.current &&
     read.status === 'saved' &&
     read.value.context.identity.key === todayKey;
   return (
     <OverviewRetainedDailyWidget
+      covered={covered}
       read={
         read.status === 'saved' && !allowedBody ? { status: 'error' } : read
       }

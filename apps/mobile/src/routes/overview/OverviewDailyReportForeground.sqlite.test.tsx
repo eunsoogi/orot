@@ -99,6 +99,10 @@ test('Daily return does not reread the settled strict report but true lock withd
 
     await fireEvent.press(screen.getByTestId(create));
     expect(await screen.findByTestId(body)).toBeVisible();
+    const shell = screen.getByTestId('overview-artifact-daily-report');
+    await fireEvent(shell, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 240 } },
+    });
     const initial = lookup.mock.calls.length;
     expect(initial).toBeGreaterThan(0);
     for (const order of ['native-first', 'react-first'] as const) {
@@ -117,6 +121,12 @@ test('Daily return does not reread the settled strict report but true lock withd
         app.move('active');
       });
       if (order === 'react-first') {
+        expect(screen.getByTestId('overview-artifact-daily-report')).toBe(
+          shell,
+        );
+        expect(shell).toBeVisible();
+        expect(shell).toHaveStyle({ minHeight: 240 });
+        expect(screen.queryByTestId(create, hidden)).toBeNull();
         expect(screen.queryByTestId(body, hidden)).toBeNull();
         expect(screen.queryByText(loading, hidden)).toBeNull();
         expect(lookup).toHaveBeenCalledTimes(initial);

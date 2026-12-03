@@ -15,7 +15,7 @@ import {
 import type { UpcomingCalendarEvents } from '../../calendar/types';
 import { ScheduleRoute } from '../ScheduleRoute';
 
-test('rereading EventKit on return keeps the chosen month and date painted until actual changes arrive', async () => {
+test('unchanged EventKit return keeps the selected month and reads again on a source change', async () => {
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
   const appStateListeners = new Set<(value: AppStateStatus) => void>();
@@ -34,12 +34,25 @@ test('rereading EventKit on return keeps the chosen month and date painted until
   const earlier = event('First calendar month', '2035-05-17T09:00:00Z');
   const updated = event('Updated calendar event', baseEvent.effectiveAt);
   const repo = repository(async () => []);
+  const changeListeners = new Set<() => void>();
+  const sourceState = { access: 'fullAccess' as const, generation: 'initial' };
+  const readEventSourceState = jest.fn(async () => sourceState);
   const native = bridge({
+    addEventStoreListener: listener => {
+      changeListeners.add(listener);
+      return {
+        remove: () => {
+          changeListeners.delete(listener);
+        },
+      };
+    },
+    readEventSourceState,
     listUpcomingEvents: jest
       .fn()
       .mockResolvedValueOnce({
         access: 'fullAccess',
         events: [earlier, baseEvent],
+        sourceState,
       })
       .mockReturnValueOnce(pending),
   });
@@ -92,7 +105,8 @@ test('rereading EventKit on return keeps the chosen month and date painted until
         for (const listener of appStateListeners) listener(phase);
       }
     });
-    expect(native.listUpcomingEvents).toHaveBeenCalledTimes(2);
+    expect(readEventSourceState).toHaveBeenCalledTimes(1);
+    expect(native.listUpcomingEvents).toHaveBeenCalledTimes(1);
     expect(repo.list).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('calendar-month-title')).toBe(title);
     expect(screen.getByTestId('calendar-screen')).toBe(calendar);
@@ -100,6 +114,11 @@ test('rereading EventKit on return keeps the chosen month and date painted until
     expect(screen.getByText('Original calendar event')).toBeTruthy();
     expect(screen.queryByTestId('calendar-storage-loading')).toBeNull();
 
+    await act(async () => {
+      for (const listener of changeListeners) listener();
+    });
+    expect(native.listUpcomingEvents).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Original calendar event')).toBeTruthy();
     await act(async () => resolve({ access: 'fullAccess', events: [updated] }));
     expect(screen.getByTestId('calendar-month-title')).toBe(title);
     expect(screen.getByTestId('calendar-screen')).toBe(calendar);
