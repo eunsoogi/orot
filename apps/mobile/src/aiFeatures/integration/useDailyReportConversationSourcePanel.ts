@@ -219,17 +219,16 @@ export function useDailyReportConversationSourcePanel({
           !current(slot)
         )
           return;
-        if (result.status === 'stale' || result.status === 'deleted') {
+        if (result.status === 'stale' || result.status === 'deleted')
           reportChanged(slot);
-          return;
-        }
-        if (result.status === 'current' && result.sources[selectedIndex]) {
-          const source = result.sources[selectedIndex]!;
+        else if (result.status === 'current' && result.sources[selectedIndex]) {
           retire(slot);
-          onOpen(source);
+          onOpen(result.sources[selectedIndex]!);
         } else failed();
       } catch {
         failed();
+      } finally {
+        if (slot.ownerCurrent?.() === false) retire(slot);
       }
     }
     openSelected(index);

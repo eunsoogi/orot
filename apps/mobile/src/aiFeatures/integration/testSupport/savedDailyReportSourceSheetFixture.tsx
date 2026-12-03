@@ -110,7 +110,7 @@ export async function mount(testStatus: ReactNode = null) {
     expect(screen.getByTestId(sheetID)).toBeVisible();
     expect(screen.getByTestId(loadingID)).toBeVisible();
     expect(screen.queryByText('기록 출처 1 열기')).toBeNull();
-    expect(pendingSignal).toBeUndefined();
+    expect(pendingSignal?.aborted ?? true).toBe(true);
     await fireEvent(screen.getByTestId('ai-feature-source-detail'), 'layout');
     expect(pendingSignal).toBeDefined();
     expect(pendingSignal?.aborted).toBe(false);

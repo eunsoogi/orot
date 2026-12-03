@@ -129,3 +129,29 @@ test('an opt-in read status is a descendant of the active source sheet', async (
   expect(screen.queryByTestId(marker)).toBeNull();
   await f.settle();
 });
+
+test('a replaced database retires a pending handoff and permits reopening', async () => {
+  const f = await mount();
+  await f.tap();
+  let owner = true;
+  await f.settle({ ...baseResult, presentationOwnerCurrent: () => owner });
+  let finish!: (result: typeof baseResult) => void;
+  f.resolve.mockImplementationOnce(
+    async () =>
+      new Promise(done => {
+        finish = done;
+      }),
+  );
+  const dismiss = screen.getByTestId(sheetID).props.onDismiss;
+  await fireEvent.press(screen.getByText('기록 출처 1 열기'));
+  await act(() => dismiss());
+  expect(f.resolve).toHaveBeenCalledTimes(3);
+  owner = false;
+  await act(() => finish(baseResult));
+  expect(f.opened).not.toHaveBeenCalled();
+  expect(f.signal()?.aborted).toBe(true);
+
+  await f.tap();
+  await f.settle({ ...baseResult, presentationOwnerCurrent: () => true });
+  expect(screen.getByText('기록 출처 1 열기')).toBeEnabled();
+});
