@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
   subscribeLocalDataClear,
@@ -21,6 +22,7 @@ export const StoredPhotoRouteContext = createContext<
 export function useStoredConversationPhoto(message: DisplayMessage) {
   const owner = useContext(StoredPhotoRouteContext);
   const reply = storedPhotoReplyForMessage(message);
+  const unconfirmed = message.directPhotoStorageUnconfirmed === true;
   const [photo, setPhoto] = useState<{
     owner: StoredPhotoRoute;
     reply: string;
@@ -35,9 +37,11 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
     let invalidated = false;
     let flight: object | undefined;
     let recoveryPending = false;
+    let readAttempted = false;
     const retire = () => {
       flight = undefined;
       recoveryPending = false;
+      readAttempted = false;
       setPhoto(undefined);
     };
     const invalidate = () => {
@@ -47,7 +51,7 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
     const owns = () =>
       !invalidated && owner.current() && protection.isForeground();
     const admit = () => {
-      if (!owns()) return;
+      if (!owns() || (unconfirmed && readAttempted)) return;
       if (flight) {
         recoveryPending = true;
         return;
@@ -59,6 +63,9 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
       (async () => {
         if (!current() || !(await protection.confirmAvailable()) || !current())
           return;
+        // A second positive notification may wake a blocked protection probe,
+        // but it must not replay an unconfirmed row's completed physical read.
+        readAttempted = true;
         const images = await readStoredConversationPhoto(
           owner.lease,
           reply,
@@ -109,14 +116,20 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
     } catch {
       // Loss remains sticky if the recovery listener cannot be installed.
     }
+    const foreground = unconfirmed
+      ? AppState.addEventListener('change', phase => {
+          if (phase === 'active') queueMicrotask(admit);
+        })
+      : undefined;
     admit();
     return () => {
       invalidated = true;
       flight = undefined;
       stopRecovery?.();
+      foreground?.remove();
       stop.forEach(remove => remove());
     };
-  }, [owner, reply]);
+  }, [owner, reply, unconfirmed]);
   return photo?.owner === owner && photo?.reply === reply && photo?.current()
     ? photo?.images
     : undefined;

@@ -1,3 +1,4 @@
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -81,6 +82,7 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
       addListener: () => {},
       removeListeners: () => {},
     };
+    const scene = installOverviewNativeSceneFixture();
     installProtection(mode === 'summary');
     const model =
       mode === 'summary'
@@ -236,6 +238,7 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
       controller.abort();
       store.dispose();
       AppState.currentState = appState;
+      scene.restore();
       NativeModules.ConversationExecutionModule = native;
       f.close();
     }

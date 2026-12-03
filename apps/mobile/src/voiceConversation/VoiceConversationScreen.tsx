@@ -1,6 +1,6 @@
 import { voiceConversationScreenStyles as styles } from './voiceConversationScreenStyles';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { Fragment, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Pressable, View } from 'react-native';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { AppText } from '../layout/AppText';
@@ -12,6 +12,7 @@ import { VoiceActivityIndicator } from './VoiceActivityIndicator';
 import {
   fixedVoiceCallStyles,
   useFixedVoiceCallFrame,
+  type FixedVoiceCallLayoutReader,
 } from './useFixedVoiceCallFrame';
 import {
   VoiceTranscriptViewport,
@@ -36,6 +37,7 @@ export function VoiceConversationScreen({
   manualInterrupt = false,
   manualFinish = true,
   fixedLiveLayout = false,
+  fixedLayoutReader,
   supportedOrientations,
 }: {
   visible: boolean;
@@ -55,12 +57,19 @@ export function VoiceConversationScreen({
   onInterrupt?: () => void;
   manualFinish?: boolean;
   fixedLiveLayout?: boolean;
+  fixedLayoutReader?: Ref<FixedVoiceCallLayoutReader>;
   supportedOrientations?: ComponentProps<
     typeof NavigationModal
   >['supportedOrientations'];
 }) {
   const muted = phase === 'stopped' || phase === 'ended';
-  const layout = useFixedVoiceCallFrame(fixedLiveLayout);
+  const showSecondaryActions =
+    !fixedLiveLayout || manualFinish || manualInterrupt;
+  const layout = useFixedVoiceCallFrame(
+    fixedLiveLayout,
+    showSecondaryActions,
+    fixedLayoutReader,
+  );
   const { compact } = layout;
   const Focus = fixedLiveLayout ? View : Fragment;
   const action = (
@@ -112,7 +121,11 @@ export function VoiceConversationScreen({
           : t('realtimeDisplay.realtimeTitle')}
       </AppText>
       <View
-        style={[styles.center, compact && fixedVoiceCallStyles.compactCenter]}
+        style={[
+          styles.center,
+          compact && fixedVoiceCallStyles.compactCenter,
+          layout.groupSpacing,
+        ]}
       >
         <Focus {...layout.focusProps}>
           <View style={styles.identity}>
@@ -141,9 +154,12 @@ export function VoiceConversationScreen({
         <VoiceTranscriptViewport
           lines={transcript ?? []}
           fitFixedFrame={fixedLiveLayout}
+          onViewportLayout={
+            fixedLiveLayout ? layout.onTranscriptLayout : undefined
+          }
         />
       </View>
-      {(!fixedLiveLayout || manualFinish || manualInterrupt) && (
+      {showSecondaryActions && (
         <View style={styles.actions}>
           {manualFinish &&
             phase === 'listening' &&

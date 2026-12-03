@@ -1,3 +1,4 @@
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -51,6 +52,7 @@ test('the shared tool exposes only the exact displayed Summary and retires all u
   NativeModules.ConversationExecutionModule = {
     encounterProtectedDataGeneration: async () => currentNative.generation,
   };
+  const scene = installOverviewNativeSceneFixture();
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
@@ -202,6 +204,7 @@ test('the shared tool exposes only the exact displayed Summary and retires all u
     await view.unmount();
     store.dispose();
     AppState.currentState = phase;
+    scene.restore();
     if (original === undefined)
       delete NativeModules.ConversationExecutionModule;
     else NativeModules.ConversationExecutionModule = original;

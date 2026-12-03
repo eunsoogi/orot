@@ -648,6 +648,14 @@ A denied, foreign-owner or unsettled receipt fails; no mask, constraint, frame
 or production scene policy is changed. The original 466x678 native failure is
 preserved and this local prototype has not been compiled or rerun natively.
 
+### Local Gallery rotation with an operator-seeded photo
+
+Use this diagnostic only on a reserved, owned Core Simulator. Drop the checked-in synthetic medical document PNG into that Simulator window and observe the document in its Photos library. Retain the observation alongside the owner file. Create a JSON receipt with `method` set to `simulator-window-drop`, `simulatorUdid` set to the owner file's UUID, and `assetSha256` set to the SHA-256 of `scripts/ci/fixtures/synthetic-medical-document.png`.
+
+Set `OROT_IOS_GALLERY_PHOTO_RECEIPT` to that receipt file for the existing `run-ios-tests.mjs core` invocation. Pass only `OrotUITests/SavedDocumentNavigationUITests/testGalleryPhotoThumbnailRecoversAfterRotation` with the normal signed products and owner file. The local runner binds the receipt to the owned destination and checked-in input. The XCTest still uses the real Photos picker, checks the synthetic image and OCR, observes the landscape reflow, and opens the same original.
+
+The automated fixture continues to seed Photos through its existing command. CI rejects the operator receipt. Retain any fixture failure and the focused native result separately. This diagnostic supplies evidence for the selected journey. Use the separate automated, Full, and release results for their respective gates.
+
 ### Generated material swipe reversal
 
 The explicit Core selector `OrotUITests/AiFeatureNavigationUITests/testGeneratedMaterialClosesAfterOneContinuousReversal` requires a fresh owned Simulator and an operator at its visible window. Use the normal Core test runner with `TEST_RUNNER_OROT_MATERIAL_SWIPE_INPUT=YES` and this selector alone. The test seeds the existing synthetic Records fixture and opens the generated material action before printing the ready message. This selector is outside the default CI suites.

@@ -148,11 +148,13 @@ test.each([
       const voice = screen.getByTestId('live-voice-voice');
       expect(language).toHaveProp('accessibilityValue', { text: '한국어' });
       expect(voice).toHaveProp('accessibilityValue', { text: '노을 · 한국어' });
-      for (const model of [
-        'voice-model-gpt-live-1.1',
-        'voice-tool-model-gpt-6-sol',
+      for (const [rowId, name, modelId] of [
+        ['voice-model-gpt-live-1.1', 'GPT-Live-1.1', 'gpt-live-1.1'],
+        ['voice-tool-model-gpt-6-sol', 'GPT-6 Sol', 'gpt-6-sol'],
       ]) {
-        expect(screen.getByTestId(model)).toHaveProp(
+        const row = screen.getByTestId(rowId);
+        expect(row).toHaveTextContent(name + modelId);
+        expect(row).toHaveProp(
           'accessibilityState',
           expect.objectContaining({ selected: true, disabled: true }),
         );
