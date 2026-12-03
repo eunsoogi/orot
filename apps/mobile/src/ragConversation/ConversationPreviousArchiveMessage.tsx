@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { AppText } from '../layout/AppText';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import { ConversationInitialResponse } from './ConversationInitialResponse';
@@ -7,6 +8,20 @@ import { styles } from './ConversationScreen.styles';
 /** A prior owner's plain projection deliberately has no citation, links,
  * menus, disclosure, or retry action to hand to the current conversation. */
 export function ConversationPreviousArchiveMessage({
+  message,
+}: {
+  readonly message: DisplayMessage;
+}) {
+  return (
+    <AppointmentPreparationSnapshotSurface
+      onLocalized={() => message.onPreviousDisplayCovered?.()}
+    >
+      <PreviousArchiveContent message={message} />
+    </AppointmentPreparationSnapshotSurface>
+  );
+}
+
+function PreviousArchiveContent({
   message,
 }: {
   readonly message: DisplayMessage;
