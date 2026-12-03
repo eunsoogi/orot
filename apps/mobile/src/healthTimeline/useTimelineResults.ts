@@ -54,10 +54,13 @@ export function useTimelineResults(
     [from, to, kind, calendarAllowed],
   );
 
-  const scope = useMemo(
-    () => ({ session: {} as TimelineReadSession, settled: false }),
-    [access, attempt, query, read],
-  );
+  const scopeRef = useRef<{
+    query: TimelineQuery;
+    read: typeof readProtectedTimeline;
+    attempt: number;
+    session: TimelineReadSession;
+    settled: boolean;
+  } | null>(null);
   useLayoutEffect(() => {
     if (!ready) {
       if (detail === 'loading') {
@@ -75,6 +78,16 @@ export function useTimelineResults(
   }, [detail, onDetailState, ready]);
   useLayoutEffect(() => {
     if (access !== 'allowed' || !query || !ready) return;
+    let scope = scopeRef.current;
+    if (
+      !scope ||
+      scope.query !== query ||
+      scope.read !== read ||
+      scope.attempt !== attempt
+    ) {
+      scope = { query, read, attempt, session: {}, settled: false };
+      scopeRef.current = scope;
+    }
     if (!isCurrentTimelineReadSession(scope.session)) {
       scope.session = {};
       scope.settled = false;
@@ -109,7 +122,7 @@ export function useTimelineResults(
       generation.active = false;
       reading.current = false;
     };
-  }, [access, onDetailState, query, read, ready, scope]);
+  }, [access, attempt, onDetailState, query, read, ready]);
 
   async function loadMore() {
     const generation = lifetime.current;
