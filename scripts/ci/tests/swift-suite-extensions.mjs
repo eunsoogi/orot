@@ -1,6 +1,5 @@
 /** Maps Swift test files that extend an XCTest suite declared in another source file. */
 export const swiftSuiteExtensions = new Map([
-  ['OrotUITests/GeneratedRecordsRoutesUITestConditions.swift', 'AiFeatureNavigationUITests'],
   ['OrotUITests/ClassificationReaderGeometryUITests.swift', 'AppointmentConsentUITests'],
   ['OrotUITests/ClassificationStagesUITests.swift', 'AppointmentConsentUITests'],
   ['OrotIntegrationTests/RealtimeVoiceToolLifecycleTests.swift', 'RealtimeVoiceLifecycleTests'],
