@@ -7,6 +7,42 @@ import { executionOptions } from '../featureServiceExecution';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { conversationHistoryActionFixture as fixture } from '../testSupport/conversationHistoryActionFixture';
 
+test.each(['current', 'replaced-call', 'replaced-socket'] as const)(
+  'finalized Live input is issued only for the captured call and socket: %s',
+  mode => {
+    const owner = {
+      callId: 'call',
+      sessionId: 'live',
+      delegationId: 'round',
+      responseId: 'response',
+    };
+    const request = '  이 문장을 기록해 주세요.  ';
+    const socket = Symbol('socket generation');
+    let activeCall = owner.callId;
+    let activeSocket = socket;
+    const controller = new AbortController();
+
+    // The app captures the owner when it confirms the input, before dispatch.
+    const submission = {
+      kind: 'confirmed-user-request' as const,
+      owner,
+      request,
+      signal: controller.signal,
+      current: () => activeCall === owner.callId && activeSocket === socket,
+    };
+    if (mode === 'replaced-call') activeCall = 'replacement-call';
+    if (mode === 'replaced-socket') activeSocket = Symbol('replacement socket');
+
+    const receipt = bindOwnedLiveFinalizedRequest(submission);
+    if (mode === 'current') {
+      expect(receipt).toMatchObject({ kind: 'app-finalized', owner, request });
+      expect(receipt?.current()).toBe(true);
+    } else {
+      expect(receipt).toBeUndefined();
+    }
+  },
+);
+
 test.each([
   'confirmed',
   'caption',
