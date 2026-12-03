@@ -62,7 +62,9 @@ function resultStatus(
 export function useDailyReminderSettings() {
   const [state, setState] = useState(initialState);
   const requestID = useRef(0);
-  const savedPreference = useRef<DailyReminderPreference | null>(null);
+  const savedPreference = useRef<DailyReminderPreference | null | undefined>(
+    undefined,
+  );
   const updatingPreference = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -172,14 +174,14 @@ export function useDailyReminderSettings() {
   useEffect(() => {
     refresh();
     const subscription = AppState.addEventListener('change', nextState => {
+      if (nextState !== 'active' || updatingPreference.current) return;
+      if (savedPreference.current === undefined) {
+        refresh();
+        return;
+      }
       // The mounted form owns its saved value. iOS can independently change
       // notification access while backgrounded, so reconcile only scheduling.
-      if (
-        nextState !== 'active' ||
-        updatingPreference.current ||
-        !savedPreference.current?.enabled
-      )
-        return;
+      if (!savedPreference.current?.enabled) return;
       const request = ++requestID.current;
       const reconcile = async () => {
         try {

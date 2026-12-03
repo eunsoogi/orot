@@ -140,6 +140,78 @@ describe('CalendarAutoSyncController', () => {
     }
   });
 
+  it('refreshes the one-year window after a local day change with the same EventKit generation', async () => {
+    const original = AppState.currentState;
+    AppState.currentState = 'active';
+    jest.useFakeTimers();
+    const beforeMidnight = new Date(2034, 5, 1, 23, 55);
+    jest.setSystemTime(beforeMidnight);
+    let onPhase: ((state: AppStateStatus) => void) | undefined;
+    const subscribe = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event, listener) => {
+        onPhase = listener;
+        return { remove: jest.fn() } as never;
+      });
+    const sourceState = { access: 'fullAccess' as const, generation: 'same' };
+    const query = {
+      fromInclusive: beforeMidnight.toISOString(),
+      toExclusive: new Date(2035, 5, 1, 23, 55).toISOString(),
+      horizonYears: 1 as const,
+      resultLimit: null,
+      complete: true,
+      omittedEventCount: 0,
+    };
+    const newlyCovered = {
+      ...event('newly-covered'),
+      effectiveAt: new Date(2035, 5, 2, 0, 1).toISOString(),
+      endsAt: new Date(2035, 5, 2, 1, 0).toISOString(),
+    };
+    const listUpcomingEvents = jest
+      .fn()
+      .mockResolvedValueOnce({ ...fullAccess(), query, sourceState })
+      .mockResolvedValueOnce({
+        ...fullAccess(newlyCovered),
+        query: {
+          ...query,
+          fromInclusive: new Date(2034, 5, 2, 0, 5).toISOString(),
+          toExclusive: new Date(2035, 5, 2, 0, 5).toISOString(),
+        },
+        sourceState,
+      });
+    const controller = new CalendarAutoSyncController(
+      bridge({
+        listUpcomingEvents,
+        readEventSourceState: jest.fn().mockResolvedValue(sourceState),
+      }).value,
+    );
+    const eventLoop = async () => {
+      onPhase?.('background');
+      onPhase?.('active');
+      await jest.advanceTimersByTimeAsync(0);
+    };
+
+    try {
+      await controller.start();
+      jest.setSystemTime(new Date(2034, 5, 1, 23, 59));
+      await eventLoop();
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(1);
+      expect(controller.getSnapshot().events).toEqual([]);
+
+      jest.setSystemTime(new Date(2034, 5, 2, 0, 5));
+      await eventLoop();
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(2);
+      expect(controller.getSnapshot().events).toEqual([newlyCovered]);
+      await eventLoop();
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(2);
+    } finally {
+      controller.stop();
+      subscribe.mockRestore();
+      AppState.currentState = original;
+      jest.useRealTimers();
+    }
+  });
+
   it('refreshes on a changed native generation and clears revoked events without a payload read', async () => {
     const original = AppState.currentState;
     AppState.currentState = 'active';

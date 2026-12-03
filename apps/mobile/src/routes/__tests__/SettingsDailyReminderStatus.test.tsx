@@ -159,6 +159,36 @@ test('keeps settled Settings without rereading the reminder and detects revoked 
   }
 });
 
+test.each(['read', 'reconcile'] as const)(
+  'retries an initial %s failure on foreground return and leaves settled disabled reminders alone',
+  async failedMethod => {
+    native[failedMethod].mockRejectedValueOnce(new Error('locked'));
+    const appState = jest.spyOn(AppState, 'addEventListener');
+    try {
+      await render(<SettingsDailyReminderSection />);
+      expect(native.read).toHaveBeenCalledTimes(1);
+      expect(native.reconcile).toHaveBeenCalledTimes(1);
+      const onChange = appState.mock.calls[0]?.[1];
+
+      await act(async () => {
+        onChange?.('background');
+        onChange?.('active');
+      });
+      expect(native.read).toHaveBeenCalledTimes(2);
+      expect(native.reconcile).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        onChange?.('background');
+        onChange?.('active');
+      });
+      expect(native.read).toHaveBeenCalledTimes(2);
+      expect(native.reconcile).toHaveBeenCalledTimes(2);
+    } finally {
+      appState.mockRestore();
+    }
+  },
+);
+
 test('keeps a scheduling failure visible and allows an explicit retry', async () => {
   native.read.mockResolvedValue({ enabled: true, hour: 8, minute: 0 });
   native.reconcile.mockResolvedValue({

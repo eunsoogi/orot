@@ -144,9 +144,16 @@ export class CalendarAutoSyncController {
         this.withholdCalendar(source.access);
       return;
     }
+    // The upcoming window advances with the local day, even if EventKit is unchanged.
+    const query = this.snapshot.query;
+    const queryDayChanged =
+      query !== null &&
+      new Date(query.fromInclusive).toDateString() !==
+        new Date().toDateString();
     if (
       settled?.access !== 'fullAccess' ||
       settled.generation !== source.generation ||
+      queryDayChanged ||
       this.snapshot.error ||
       !this.timelineAuthority.getSnapshot()
     )
