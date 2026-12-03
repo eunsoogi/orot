@@ -203,8 +203,16 @@ export function createRecordingTitleGeneration({
       return {
         title,
         signal: protection.signal,
-        recheck: async () =>
-          !used && current() && (await protection.recheck()) && current(),
+        async recheck(latest = () => true) {
+          if (!latest() || used) return false;
+          if (!current()) {
+            dispose();
+            return false;
+          }
+          const ready = await protection.recheck(latest);
+          if (latest() && !current()) dispose();
+          return latest() && ready && current();
+        },
         discard() {
           used = true;
           dispose();

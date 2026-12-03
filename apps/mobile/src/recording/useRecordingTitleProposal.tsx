@@ -37,7 +37,7 @@ export function useRecordingTitleProposal(
       setBlocked(true);
       if (phase !== 'active') return;
       proposal
-        .recheck()
+        .recheck(() => revision === request)
         .then(ready => {
           if (!ready || revision !== request || proposal.signal.aborted) return;
           waiting.current = false;

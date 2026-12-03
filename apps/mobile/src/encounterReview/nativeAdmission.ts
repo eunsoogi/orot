@@ -68,11 +68,12 @@ export function watchEncounterNativeAdmission(
   return {
     signal: controller.signal,
     dispose,
-    async recheck() {
-      if (!current()) return false;
+    async recheck(latest: () => boolean) {
+      if (!latest() || !current()) return false;
       const available = await probe().catch(() => null);
-      if (available === false && current()) dispose();
-      return available === true && current();
+      if (!latest() || !current()) return false;
+      if (available === false) dispose();
+      return available === true;
     },
     async confirm() {
       if (current()) {

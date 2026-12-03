@@ -22,6 +22,7 @@ test.each([
   'save',
   'same-title',
   'return',
+  'replacement',
   'correction',
   'deleted source',
   'provider changed',
@@ -50,13 +51,15 @@ test.each([
     type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
     const handlers = new Set<Parameters<Native['subscribe']>[0]>();
     let phase: ReturnType<NonNullable<Native['currentPhase']>> = 'active';
+    let ownsDatabase = true;
+    const protectedDataAvailable = jest.fn().mockResolvedValue(true);
     const native: Native = {
       currentPhase: () => phase,
       bridgeAvailable: true,
       begin: async () => false,
       end() {},
       isActive: async () => false,
-      protectedDataAvailable: async () => true,
+      protectedDataAvailable,
       subscribe(handler) {
         handlers.add(handler);
         return () => {
@@ -90,7 +93,8 @@ test.each([
       }),
       storage: async () => ({
         openLocalAgentMemoryDatabase: async () => connection.database,
-        isCurrentLocalAgentMemoryDatabase: db => db === connection.database,
+        isCurrentLocalAgentMemoryDatabase: db =>
+          ownsDatabase && db === connection.database,
       }),
       resolve: async () => ({
         status: 'ready',
@@ -115,7 +119,7 @@ test.each([
       source.id,
       new AbortController().signal,
       () => true,
-      scenario === 'return',
+      scenario === 'return' || scenario === 'replacement',
     );
     if (scenario === 'remote') {
       expect(result).toBeUndefined();
@@ -143,13 +147,36 @@ test.each([
     if (scenario === 'locked')
       for (const handler of handlers)
         handler({ kind: 'protectedData', available: false });
-    if (scenario === 'return') {
+    if (scenario === 'return' || scenario === 'replacement') {
       phase = 'inactive';
       for (const handler of handlers) handler({ kind: 'phase' });
       expect(result?.signal.aborted).toBe(false);
       expect(await result?.recheck()).toBe(false);
       phase = 'active';
-      expect(await result?.recheck()).toBe(true);
+      if (scenario === 'replacement') {
+        ownsDatabase = false;
+        expect(await result?.recheck()).toBe(false);
+        expect(result?.signal.aborted).toBe(true);
+        expect(await result?.save()).toBe(false);
+        expect(committed).not.toHaveBeenCalled();
+        return;
+      }
+      let finishStale!: (available: boolean) => void;
+      protectedDataAvailable.mockReturnValueOnce(
+        new Promise(resolve => {
+          finishStale = resolve;
+        }),
+      );
+      let latest = 1;
+      const stale = result?.recheck(() => latest === 1);
+      phase = 'background';
+      for (const handler of handlers) handler({ kind: 'phase' });
+      latest = 2;
+      phase = 'active';
+      expect(await result?.recheck(() => latest === 2)).toBe(true);
+      finishStale(false);
+      expect(await stale).toBe(false);
+      expect(result?.signal.aborted).toBe(false);
       expect(await result?.save()).toBe(true);
       expect((await repo.get('source_record', source.id))?.title).toBe(
         suggested,
