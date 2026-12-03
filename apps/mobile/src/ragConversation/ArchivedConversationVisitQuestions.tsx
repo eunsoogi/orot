@@ -121,7 +121,10 @@ export function ArchivedConversationVisitQuestions({
         if (!(await native.confirm()) || !current()) return;
         // The final asynchronous read is the source/row proof. Native loss
         // during that read still retires this operation through the watcher.
-        const currentRead = () => native.current() && current();
+        const currentRead = () =>
+          native.current() &&
+          current() &&
+          storage.isCurrentDatabase?.() !== false;
         const preview = await storage.readArchivedVisitBookmarkPreview({
           marker,
           lease,

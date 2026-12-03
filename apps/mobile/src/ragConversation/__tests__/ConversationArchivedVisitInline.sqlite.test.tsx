@@ -1,5 +1,5 @@
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createNextVisitQuestionsTheme } from '../../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
@@ -38,6 +38,7 @@ test.each([
   'replaced',
   'return',
   'new database',
+  'replacement before paint',
 ] as const)(
   'the exact original Visit appears inline only while protected: %s',
   async mode => {
@@ -135,6 +136,10 @@ test.each([
       open.mockClear().mockResolvedValue({
         ...withUnownedBookmarkCatalogFixture(f.storage),
         isCurrentDatabase: () => databaseCurrent,
+        abandonArchivedVisitBookmarkPreview: preview => {
+          f.storage.abandonArchivedVisitBookmarkPreview(preview);
+          if (mode === 'replacement before paint') databaseCurrent = false;
+        },
       });
       const recover = jest.fn(async () => {
         throw new Error('No regen or full restore');
@@ -170,7 +175,11 @@ test.each([
           )}
         />,
       );
-      if (mode !== 'locked' && mode !== 'replaced') {
+      if (mode === 'replacement before paint') {
+        await waitFor(() => expect(databaseCurrent).toBe(false));
+        expect(screen.queryByText('Synthetic selected question')).toBeNull();
+        expect(open).toHaveBeenCalledTimes(1);
+      } else if (mode !== 'locked' && mode !== 'replaced') {
         expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
         expect(screen.queryByText(t('visitQuestions.inline.title'))).toBeNull();
         expect(screen.getByTestId('next-visit-question-0')).toBeTruthy();
