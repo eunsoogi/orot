@@ -73,3 +73,38 @@ test('ambiguous, altered, and stale passages do not grant source access', () => 
     ]).size,
   ).toBe(0);
 });
+
+test('a Markdown fragment inside a second record cannot open the first record', async () => {
+  const first = { ...local, content: '수면 7시간' };
+  const splitRecord = {
+    ...second,
+    content: '복약 메모\n# 어제의 요약\n기록 원문: 수면 7시간',
+  };
+  const answer = renderLocalClaims(
+    [first, splitRecord].map(record => ({ ...record, span: record.content })),
+    [first, splitRecord],
+  )!;
+  const open = jest.fn();
+  await render(
+    <ConversationMessage
+      message={{
+        id: 1,
+        role: 'assistant',
+        content: answer.answer,
+        citations: [first, splitRecord],
+        localClaimPassages: answer.passages,
+      }}
+      onOpenSource={open}
+      onLinkError={jest.fn()}
+    />,
+  );
+
+  expect(screen.getByRole('header', { name: '어제의 요약' })).toBeTruthy();
+  const inline = screen.getAllByRole('button', {
+    name: /번째 문단의 기록 출처 열기/u,
+  });
+  expect(inline).toHaveLength(1);
+  await fireEvent.press(inline[0]!);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith(first);
+});
