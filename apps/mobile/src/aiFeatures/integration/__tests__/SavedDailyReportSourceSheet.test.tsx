@@ -176,3 +176,32 @@ test('old native dismissal cannot keep or retire the replacement sheet', async (
   expect(screen.getByText('기록 출처 1 열기')).toBe(member);
   expect(f.signal()?.aborted).toBe(false);
 });
+
+test('late handoff completion cannot close an already reopened sheet', async () => {
+  const f = await mount();
+  await f.tap();
+  let owner = true;
+  await f.settle({ ...baseResult, presentationOwnerCurrent: () => owner });
+  let finish!: (result: typeof baseResult) => void;
+  f.resolve.mockImplementationOnce(
+    async () =>
+      new Promise(done => {
+        finish = done;
+      }),
+  );
+  const dismiss = screen.getByTestId(sheetID).props.onDismiss;
+  await fireEvent.press(screen.getByText('기록 출처 1 열기'));
+  await act(() => dismiss());
+  expect(f.resolve).toHaveBeenCalledTimes(3);
+
+  owner = false;
+  await act(() => dismiss());
+  await f.tap();
+  await f.settle({ ...baseResult, presentationOwnerCurrent: () => true });
+  const member = screen.getByText('기록 출처 1 열기');
+
+  await act(() => finish(baseResult));
+  expect(f.opened).not.toHaveBeenCalled();
+  expect(screen.getByText('기록 출처 1 열기')).toBe(member);
+  expect(f.signal()?.aborted).toBe(false);
+});
