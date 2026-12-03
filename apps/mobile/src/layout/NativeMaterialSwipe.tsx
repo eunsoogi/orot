@@ -12,11 +12,16 @@ import {
   type SwipeActionIconTile,
 } from './SwipeActionIconTiles';
 
+export type NativeMaterialDeleteAppearance = 'full-size-delete';
+
 interface NativeProps extends ViewProps {
   readonly materialActions: readonly (Pick<
     SwipeActionIconTile,
     'label' | 'symbol' | 'tone' | 'testID'
-  > & { readonly caption: string })[];
+  > & {
+    readonly caption: string;
+    readonly appearance?: NativeMaterialDeleteAppearance;
+  })[];
   readonly materialDisabled: boolean;
   readonly materialRevealed: boolean;
   readonly onMaterialSwipeAction: (
@@ -40,6 +45,7 @@ export function NativeMaterialSwipe({
   revealed,
   onRevealedChange,
   testID,
+  deleteAppearance,
 }: {
   readonly actions: readonly SwipeActionIconTile[];
   readonly children: ReactNode;
@@ -47,6 +53,7 @@ export function NativeMaterialSwipe({
   readonly revealed: boolean;
   readonly onRevealedChange: (revealed: boolean) => void;
   readonly testID: string;
+  readonly deleteAppearance?: NativeMaterialDeleteAppearance;
 }) {
   const pressCancellation = useMemo(
     () =>
@@ -77,6 +84,9 @@ export function NativeMaterialSwipe({
           symbol: action.symbol,
           tone: action.tone,
           testID: action.testID,
+          ...(deleteAppearance && action.tone === 'destructive'
+            ? { appearance: deleteAppearance }
+            : {}),
         }))}
         materialDisabled={disabled}
         materialRevealed={revealed}

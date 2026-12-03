@@ -95,7 +95,6 @@
         enumerateObjectsWithOptions:NSEnumerationReverse
                          usingBlock:^(NSDictionary *descriptor, NSUInteger index, BOOL *stop) {
                            NSString *label = descriptor[@"label"];
-                           NSString *symbol = descriptor[@"symbol"];
                            BOOL destructive = [descriptor[@"tone"] isEqual:@"destructive"];
                            NSString *title = destructive ? descriptor[@"caption"] : label;
                            __weak MaterialSwipeSurface *weakSelf = self;
@@ -119,7 +118,7 @@
                                                        });
                                                    complete(YES);
                                                  }];
-                           OrotApplyMaterialSwipeArtwork(action, symbol, tableView, indexPath);
+                           OrotApplyMaterialSwipeArtwork(action, descriptor, tableView, indexPath);
                            if (destructive)
                                action.accessibilityLabel = label;
                            else
