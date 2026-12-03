@@ -17,7 +17,6 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { webReference } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { prepareConversationCatalogRemoval } from '../../generatedReports/conversationCatalogExclusions';
 import { listGeneratedReports } from '../../generatedReports/catalog';
-import { readConversationReportEvidence } from '../../generatedReports/conversationReportEvidence';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
@@ -32,13 +31,18 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
+import {
+  expectLegacyCatalogIdentity,
+  legacyObservation,
+  seedMixedOverviewPossibilityReports,
+} from './testSupport/overviewSavedPossibilityFixtures';
+
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
-const legacyObservation = 'Synthetic older-format observation.';
 const empty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
 const modes = [
   'strict',
@@ -98,40 +102,12 @@ test.each(modes)(
         await unmount();
         unmount = undefined;
       }
-      if (mode === 'latest legacy' || mode === 'latest receipt') {
-        const {
-          items: [typed],
-        } = await first.storage.list('selected');
-        const original = typed && (await first.storage.read(typed.id));
-        if (!original?.possibilityOriginal)
-          throw new Error('Expected a committed typed fixture.');
-        const identity = {
-          id: 'synthetic-legacy-possibility',
-          sessionId: chosen,
-          sessionVersion: 0,
-          question: original.question,
-          createdAt: new Date(
-            Date.parse(original.createdAt) +
-              (mode === 'latest legacy' ? 1000 : -1000),
-          ).toISOString(),
-        };
-        await first.storage.startRequest(identity);
-        await first.storage.append({
-          ...original,
-          ...identity,
-          possibilityOriginal: undefined,
-          initialResponse: undefined,
-          answer: original.answer.replace(
-            answer.observations,
-            legacyObservation,
-          ),
-        });
-        expect(await first.storage.read(identity.id)).toMatchObject({
-          createdAt: identity.createdAt,
-          answer: expect.stringContaining(legacyObservation),
-        });
-        expect((await first.storage.list(chosen)).items).toHaveLength(2);
-      }
+      if (mode === 'latest legacy' || mode === 'latest receipt')
+        await seedMixedOverviewPossibilityReports(
+          first.storage,
+          chosen,
+          mode === 'latest legacy',
+        );
       if (chosen === 'unrelated')
         await first.storage.createSession(
           chosen,
@@ -200,20 +176,7 @@ test.each(modes)(
           expect(artifact?.possibilityOriginal).toBeUndefined();
           expect(artifact?.possibilityOverviewOriginal).toBeUndefined();
           expect(artifact?.answer).toContain(answer.observations);
-          const catalog = await readConversationReportEvidence(
-            cold.database,
-            row!,
-            new AbortController().signal,
-          );
-          expect(
-            catalog?.conversationPossibility?.sections[0]?.content.trim(),
-          ).toBe(answer.observations);
-          expect(catalog?.conversationSources?.target).toMatchObject({
-            sessionId: chosen,
-            sessionVersion: 0,
-            turnId: row!.id,
-            createdAt: row!.createdAt,
-          });
+          await expectLegacyCatalogIdentity(cold.database, row!, chosen);
         }
       }
       const owner = {

@@ -20,6 +20,11 @@ import {
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 
+import {
+  quarantineOverviewHealthSummary,
+  seedLegacyOverviewHealthSummary,
+} from './testSupport/overviewHealthSummaryArchiveFixtures';
+
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 jest.mock('@op-engineering/op-sqlite', () => ({
@@ -125,44 +130,19 @@ test.each([
         throw new Error('Synthetic lease missing');
       const saved = await f.storage.list();
       expect(saved).toHaveLength(1);
-      if (reason === 'legacy-archive') {
-        // An older protected archive committed the typed reference directly,
-        // before request and completion checkpoints were persisted.
-        const legacyId = 'synthetic-legacy-summary';
-        await f.database.execute(
-          `INSERT INTO conversation_artifacts (id, session_id, created_at, result_json)
-           SELECT ?, session_id, created_at, json_set(result_json, '$.id', ?)
-           FROM conversation_artifacts WHERE id = ?`,
-          [legacyId, legacyId, id],
-        );
-        await f.database.execute(
-          'DELETE FROM conversation_artifacts WHERE id = ?',
-          [id],
-        );
-        const read = await openOverviewHealthSummaryStorage();
-        expect(await read.newestSummaryId?.({ id: sessionId, version })).toBe(
-          legacyId,
-        );
-      }
-      if (reason === 'exact-projection-rejected') {
-        // Reproduce the shape a legacy-period quarantine can retain: the exact
-        // conversation linkage survives, but the backing Summary is not eligible.
-        await f.database.execute(
-          "UPDATE summary_period_policy SET status = 'quarantined' WHERE summary_id = ?",
-          [saved[0]!.id],
-        );
-        const read = await openOverviewHealthSummaryStorage();
-        expect(await read.newestSummaryId?.({ id: sessionId, version })).toBe(
+      if (reason === 'legacy-archive')
+        await seedLegacyOverviewHealthSummary(
+          f.database,
           id,
-        );
-        const [row] = await read.readSessionPresentationMany(
           sessionId,
           version,
-          [id],
         );
-        expect(row?.id).toBe(id);
-        expect(row?.status === 'complete' && row.healthSummary).toBeUndefined();
-      }
+      if (reason === 'exact-projection-rejected')
+        await quarantineOverviewHealthSummary(f.database, saved[0]!.id, {
+          id,
+          sessionId,
+          version,
+        });
       if (
         reason === 'in-period-stock-write' ||
         reason === 'outside-period-stock-write'
