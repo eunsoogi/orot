@@ -215,14 +215,13 @@ final class LiveResponsesToolBridge {
                 return results.allSatisfy { self.admission.mayDisclose($0.0, $0.1) } && current() && cycle == expectedCycle && pending == expected
             }
             guard permitted() else { retire(); return }
-            if results.count != 1 {
-                if !admission.queueProofBatch(results, expected: expected, current: permitted, send: sendBatch) {
-                    retire()
-                }
-                return
-            }
             let continuation = UUID().uuidString
             issuedContinuation = admission.serialV3 == nil ? nil : continuation
+            if results.count != 1 {
+                guard admission.queueProofBatch(results, expected: expected, continuation: issuedContinuation,
+                                                current: permitted, send: sendBatch) else { retire(); return }
+                return
+            }
             let frames = Self.resultFrames(results, continuation)
             let ticket = admission.dispatchTicket?(results[0].0, results[0].1)
             if admission.dispatchTicket != nil, ticket == nil {

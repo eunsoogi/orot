@@ -20,7 +20,7 @@ struct LiveContinuationIngress {
 
     mutating func begin(_ write: RealtimeSocketWrite) {
         guard write.finalResultContinuation, let command = write.managedEventID,
-              let delegation = write.permit?.ticket?.continuationDelegation
+              let delegation = write.permit?.continuationDelegation
         else { return }
         self = Self()
         owner = (command, delegation)

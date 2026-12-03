@@ -151,10 +151,7 @@ final class LiveCanonicalContextV3Transport {
         let ledger = LiveV3SerialLedger()
         let allowed = { [weak self] in
             guard let self else { return false }
-            if let acknowledged {
-                return isCurrent(acknowledged)
-            }
-            return configurationForStartup() != nil
+            return acknowledged.map(isCurrent) ?? (configurationForStartup() != nil)
         }
         return LiveResponsesAdmission(
             backendModel: initial.backendModel, functionName: Self.name, backendAllowed: allowed,
@@ -195,7 +192,10 @@ final class LiveCanonicalContextV3Transport {
                     return ledger.resume(id, response: response) { self.advance(empty: false) }
                 },
                 stale: ledger.stale, allowsFreshSpeech: { [weak self] in self?.canAdvance(empty: $0) == true },
-                rememberFunction: ledger.rememberFunction,
+                rememberFunction: ledger.rememberFunction, acknowledgeBatch: { [weak self] requests in
+                    guard let self, pending == nil, !wireAcknowledged, requests.count > 1, requests.allSatisfy(isCurrentRequest) else { return }
+                    wireAcknowledged = true
+                },
             ),
         )
     }

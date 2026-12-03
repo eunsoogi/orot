@@ -112,6 +112,7 @@ struct LiveV3SerialTransitions {
     let stale: (String) -> Bool
     let allowsFreshSpeech: (Bool) -> Bool
     let rememberFunction: (String) -> Bool
+    let acknowledgeBatch: ([LiveResponsesAdmission.Request]) -> Void
 }
 
 @MainActor
