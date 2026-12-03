@@ -3,6 +3,24 @@ import XCTest
 extension HealthImportUITests {
     /// Prove the general pulse reached Records before checking whether it contributes to the workout chart.
     @MainActor
+    func launch(
+        _ app: XCUIApplication, scenario: String, updated: Bool = false,
+        workoutFixture: (mode: String, utcMidnight: Int64)? = nil,
+    ) {
+        // This journey tests health import, not first-run appearance onboarding.
+        app.launchArguments = [
+            "-OROT_TEST_SCENARIO", scenario,
+            "-OROT_HEALTH_IMPORT_APPEARANCE", "synthetic",
+        ] + (updated ? ["-OROT_HEALTH_FIXTURE_UPDATED"] : [])
+            + (workoutFixture.map {
+                ["-OROT_RECORDS_WORKOUT_FIXTURE", $0.mode, "-OROT_RECORDS_WORKOUT_UTC_MIDNIGHT", String($0.utcMidnight)]
+            } ?? [])
+        app.launch()
+        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        DebugUITestConditions.dismissWarningToast(app)
+    }
+
+    @MainActor
     func assertGeneralHeartRateDetail(_ app: XCUIApplication, bpm: Int) {
         tap(app, "health-record-filter-heart_rate")
         tap(app, "health-record-open-detail-heart_rate")
