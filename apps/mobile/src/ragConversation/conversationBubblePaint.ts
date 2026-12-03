@@ -31,7 +31,7 @@ export function storedPhotoReplyForMessage(message: DisplayMessage) {
     !message.savedHistoryDisplayOnly &&
     !message.restoredHistory &&
     !message.deliveryPending &&
-    message.directPhotoStorageSettled
+    (message.directPhotoStorageSettled || message.directPhotoStorageUnconfirmed)
   )
     return message.directPhotoTurnId;
   return undefined;

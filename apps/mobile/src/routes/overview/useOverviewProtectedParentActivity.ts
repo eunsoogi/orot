@@ -9,8 +9,7 @@ import {
   captureOverviewForegroundOffset,
   createOverviewForegroundRecovery,
 } from './overviewForegroundReadPolicy';
-/** Reconcile both foreground signals. A settled panel reuses unchanged data;
- * only unfinished or invalidated work can request a fresh protected read. */
+/** Reconcile foreground signals without rereading a settled owned panel. */
 export function useOverviewProtectedParentActivity(
   input: OverviewProtectedParentActivityInput,
 ) {
@@ -182,9 +181,7 @@ export function useOverviewProtectedParentActivity(
           receipt.revalidate().then(finish, () => finish('unavailable'));
         } else if (parked && parkedRefusal && receipt === parkedRefusal) {
           markResumed();
-          // Refusal is terminal for these data. Only restore the viewport;
-          // the existing capture yields to new touches and the predicate
-          // rejects a replaced, locked, or no-longer-presented owner.
+          // A terminal refusal restores only the exact live viewport, yielding to touch.
           restoreOffset(
             () =>
               receipt === heartReceipt.current &&
@@ -198,6 +195,15 @@ export function useOverviewProtectedParentActivity(
       ? native.subscribe(event => {
           if (event.kind === 'phase' || event.kind === 'foreground') {
             phaseChanged(native.currentPhase?.() ?? 'unknown');
+          } else if (event.kind === 'overview-scene-retired') {
+            // Do not let an already-dispatched stamp outlive its scene.
+            resumed = false;
+            offset = undefined;
+            recovery.clear();
+            startupProtection.clear();
+            loadGeneration.current++;
+            deferredRead.current ??= 0;
+            clearSnapshot();
           } else if (event.kind === 'protectedData') {
             if (!event.available) {
               sawLock = true;
