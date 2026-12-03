@@ -2,13 +2,13 @@ import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import {
   authorizeModelCall,
   type EvidenceBatch,
+  type EvidenceReference,
   type ExecutionConsentPort,
   type LiveToolCall,
   type MultiAgentExecutionIdentity,
 } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
-import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
 import type { nativeLiveCommonConversation } from './nativeLiveCommonConversation';
@@ -21,7 +21,10 @@ export type CommonHealthSource = Readonly<{
   call: LiveToolCall;
   data: AiFeatureLocalData;
   batch: EvidenceBatch;
-  registry: LocalEvidenceReferenceRegistry;
+  revalidateEvidence(
+    references: readonly EvidenceReference[],
+    signal: AbortSignal,
+  ): Promise<boolean>;
 }>;
 
 /** Only the same admitted handle can recover the existing canonical health
@@ -109,7 +112,7 @@ async function prepare({
             const reproved =
               (await protectedDataAvailable()) &&
               owns(call) &&
-              (await source.registry.revalidateEvidence(
+              (await source.revalidateEvidence(
                 source.batch.items,
                 stop.signal,
               ));

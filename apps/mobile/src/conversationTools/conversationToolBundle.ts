@@ -25,6 +25,7 @@ import { conversationGeneratedTools } from '../aiFeatures/integration/conversati
 import { observeLocalSearchFailures } from '../aiFeatures/integration/observeLocalSearchFailures';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import {
+  bindFeatureEvidenceRevalidation,
   executionOptions,
   toolsFor,
 } from '../aiFeatures/integration/featureServiceExecution';
@@ -174,6 +175,12 @@ export function createConversationToolBundle(input: {
   const toolExecution = { tools, typedHeartRateDispatch: typed?.dispatch };
   return {
     tools,
+    bindRevalidation() {
+      return bindFeatureEvidenceRevalidation({
+        registry: input.registry,
+        typedHeartRateDispatch: typed?.dispatch,
+      });
+    },
     /** Prepare only from the exact catalog and registry created for this turn.
      * The transport still owns selection, consent, and any later action guards. */
     prepareExecution(

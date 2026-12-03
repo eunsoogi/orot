@@ -146,7 +146,7 @@ test.each([
   );
   expect(expected?.map(tool => tool.name)).toEqual(row.names);
   expect(textWorkflow.actions).toEqual([]);
-  const liveTools = bindOwnedLiveConversationInvocation({
+  const live = bindOwnedLiveConversationInvocation({
     data: f.data,
     registry: f.registry,
     observer: f.observer,
@@ -154,7 +154,7 @@ test.each([
     permits,
     beforeRead: f.beforeRead,
   });
-  expect(liveTools).toBeDefined();
+  expect(live).toBeDefined();
   const select = jest.fn(
     async (
       _manifest: Parameters<
@@ -163,7 +163,7 @@ test.each([
     ) => undefined,
   );
   await runOwnedLiveGraphTool({
-    workflow: f.workflow(liveTools!),
+    workflow: f.workflow(live!.tools),
     owner,
     signal,
     utterance: { kind: 'context-free', current: () => true },

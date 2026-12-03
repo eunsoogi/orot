@@ -61,7 +61,12 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
   }),
 }));
 
-test.each(['stock-read', 'prepare-settlement', 'mute-during-read'] as const)(
+test.each([
+  'stock-read',
+  'prepare-settlement',
+  'mute-during-read',
+  'stop-before-settlement',
+] as const)(
   'native retirement frees only the superseded local turn: %s',
   async held => {
     const storage = await fixture();
@@ -86,7 +91,8 @@ test.each(['stock-read', 'prepare-settlement', 'mute-during-read'] as const)(
     if (!stock) throw new Error('Missing the actual stock reader.');
     let signal: AbortSignal | undefined;
     let stockFinished: Promise<unknown> | undefined;
-    if (held !== 'prepare-settlement')
+    const stopsCall = held === 'stop-before-settlement';
+    if (held !== 'prepare-settlement' && !stopsCall)
       storage.read.mockImplementationOnce(async (...args) => {
         signal = args[2];
         const finished = gate.then(() => stock(...args));
@@ -109,7 +115,7 @@ test.each(['stock-read', 'prepare-settlement', 'mute-during-read'] as const)(
       openData: storage.openData,
     });
     const beforeSettlement = port.prepareSettlement.bind(port);
-    let holdSettlement = held === 'prepare-settlement';
+    let holdSettlement = held === 'prepare-settlement' || stopsCall;
     const common = {
       ...port,
       async prepareSettlement(
@@ -162,6 +168,20 @@ test.each(['stock-read', 'prepare-settlement', 'mute-during-read'] as const)(
         emitFakeLiveReadyBatch(callId, registration, challenge);
       });
       await waitFor(() => expect(signal).toBeDefined());
+      if (stopsCall) {
+        await fireEvent.press(screen.getByTestId('voice-call-end'));
+        expect(signal?.aborted).toBe(true);
+        await act(async () => {
+          release();
+          await stockFinished;
+        });
+        expect(bridge.closeLiveCall).toHaveBeenCalledTimes(1);
+        expect(bridge.claimLiveCommonConversationResult).not.toHaveBeenCalled();
+        expect(
+          bridge.settleLiveCommonConversationResult,
+        ).not.toHaveBeenCalled();
+        return;
+      }
       const state = (livePhase: 'processing' | 'speaking' | 'listening') =>
         DeviceEventEmitter.emit('VoiceRealtimeState', {
           callId,

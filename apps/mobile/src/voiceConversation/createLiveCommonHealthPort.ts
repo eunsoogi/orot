@@ -161,7 +161,9 @@ export function createLiveCommonHealthPort(input: {
               });
             if (!selection) return;
             let evidenceRead: (() => void) | undefined;
-            const tools = bindOwnedLiveConversationInvocation({
+            const invocation: ReturnType<
+              typeof bindOwnedLiveConversationInvocation
+            > = bindOwnedLiveConversationInvocation({
               data,
               registry,
               current: () => owns(call),
@@ -172,17 +174,22 @@ export function createLiveCommonHealthPort(input: {
               },
               startStockRead: () => startLiveCommonHealthTiming('stock_read'),
               didRead(id, result) {
-                if (id === call.name && owns(call)) {
-                  retained = { call, data, batch: result, registry };
+                if (invocation && id === call.name && owns(call)) {
+                  retained = {
+                    call,
+                    data,
+                    batch: result,
+                    revalidateEvidence: invocation.revalidateEvidence,
+                  };
                   evidenceRead?.();
                   evidenceRead = undefined;
                 }
               },
             });
             if (
-              !tools ||
+              !invocation ||
               !matchesOwnedLiveConversationDeclarations(
-                tools,
+                invocation.tools,
                 registration.tools,
               ) ||
               !owns(call)
@@ -209,9 +216,7 @@ export function createLiveCommonHealthPort(input: {
                 // This tool is context-free; no finalized transcript is inferred.
                 request: '',
                 consent,
-                revalidateEvidence: (references, signal) =>
-                  registry.revalidateEvidence(references, signal),
-                tools,
+                ...invocation,
               },
             });
           };

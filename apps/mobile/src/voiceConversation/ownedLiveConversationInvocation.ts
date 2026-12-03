@@ -31,10 +31,10 @@ export function bindOwnedLiveConversationInvocation(input: {
   ) => Promise<boolean | CurrentConversationRead>;
   readonly startStockRead?: () => () => void;
   readonly didRead?: (id: string, result: EvidenceBatch) => void;
-}): readonly EvidenceSearchTool[] | undefined {
+}) {
   if (input.current() !== true) return;
   const { data, registry, observer } = input;
-  const { tools } = createConversationToolBundle({
+  const { tools, bindRevalidation } = createConversationToolBundle({
     data,
     registry,
     observer,
@@ -94,5 +94,6 @@ export function bindOwnedLiveConversationInvocation(input: {
       },
     ];
   });
-  return selected.length && input.current() === true ? selected : undefined;
+  if (selected.length && input.current() === true)
+    return { tools: selected, revalidateEvidence: bindRevalidation() };
 }
