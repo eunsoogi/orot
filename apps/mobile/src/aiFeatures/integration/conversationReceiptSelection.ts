@@ -1,5 +1,8 @@
 import { warmConversationProviderGuard } from './warmConversationProviderGuard';
-import type { SelectedAiResolution } from './provider';
+import {
+  AiProviderSelectionError,
+  type SelectedAiResolution,
+} from './provider';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { conversationBackgroundProvider } from './conversationBackgroundProvider';
 import { conversationReceiptProvider } from './conversationReceiptProvider';
@@ -26,7 +29,7 @@ export function conversationReceiptSelection<T extends SelectedAiResolution>(
       selected.modelId !== expected.modelId ||
       expected.isCurrent?.() === false)
   )
-    throw new Error('The conversation model changed before dispatch.');
+    throw new AiProviderSelectionError('selection-required');
   if (
     selected.status !== 'ready' ||
     (!observer?.onProviderReceipt &&

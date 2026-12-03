@@ -3,15 +3,16 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 
-const unavailable = () =>
+const selectionChanged = () =>
   providerFailure({
-    code: 'provider_unavailable',
+    code: 'invalid_provider',
     message: 'The conversation model changed before dispatch.',
     retryable: false,
   });
 
 /** An account/model epoch can retire after the late catalog check or while
- * required consent is pending. Only the already-authorized call is guarded.
+ * required consent is pending. Return a selection failure before entering
+ * transport so the caller does not mistake an expired owner for an outage.
  */
 export function warmConversationProviderGuard(
   provider: LanguageModelProvider,
@@ -26,13 +27,13 @@ export function warmConversationProviderGuard(
     async generate(request, options) {
       return (await permitted()) && current()
         ? provider.generate(request, options)
-        : unavailable();
+        : selectionChanged();
     },
     ...(provider.stream
       ? ({
           async *stream(request, options) {
             if (!(await permitted()) || !current()) {
-              yield unavailable();
+              yield selectionChanged();
               return;
             }
             yield* provider.stream!(request, options);
@@ -44,7 +45,7 @@ export function warmConversationProviderGuard(
           async searchPublicWeb(request, options) {
             return (await permitted()) && current()
               ? provider.searchPublicWeb!(request, options)
-              : unavailable();
+              : selectionChanged();
           },
         } satisfies Pick<LanguageModelProvider, 'searchPublicWeb'>)
       : {}),
