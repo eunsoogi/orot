@@ -10,12 +10,11 @@ export type OverviewStepReadPlan = Omit<OverviewChartHealthContext, 'sleep'>;
  */
 export function makeOverviewStepReadPlan(
   report: OverviewChartHealthContext,
-): OverviewStepReadPlan | undefined {
+): OverviewStepReadPlan {
   const quantities = report.quantities.filter(
     item => item.concept === 'step_count' && item.unit === 'count',
   );
-  // Daily sample counts describe starts, not packets spanning a boundary.
-  if (!quantities.length) return;
+  // Even an empty series can have a packet that started before the window.
   return {
     window: report.window,
     days: report.days,

@@ -4,25 +4,32 @@ import { ensureHealthContextGeneration } from '../../healthEvidence/healthContex
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
 import { projectOverviewMetricSnapshot } from './metricLoader';
 
-test.each([false, true])(
-  'selects packets from one admitted tracker (crosses midnight: %s)',
-  async boundary => {
+test.each(['overlap', 'midnight', 'window-start', 'empty'] as const)(
+  'selects packets from one admitted tracker (%s)',
+  async scenario => {
+    const boundary = scenario === 'midnight';
     const { database, close } = openSqliteTestDatabase(':memory:');
     const time = (hour: number) => new Date(2035, 0, 13, hour).toISOString();
     try {
       await runMigrations(database);
       await ensureHealthContextGeneration(database);
       const repository = createRecordRepository(database);
-      for (const { id, start, end, count } of boundary
-        ? [
-            { id: 'night', start: -1, end: 1, count: 100 },
-            { id: 'next', start: 0, end: 1, count: 50 },
-          ]
-        : [
-            { id: 'first', start: 7, end: 8, count: 100 },
-            { id: 'overlap', start: 7, end: 9, count: 120 },
-            { id: 'disjoint', start: 9, end: 10, count: 200 },
-          ]) {
+      const packets =
+        scenario === 'empty'
+          ? []
+          : scenario === 'window-start'
+            ? [{ id: 'boundary', start: -337, end: -335, count: 100 }]
+            : boundary
+              ? [
+                  { id: 'night', start: -1, end: 1, count: 100 },
+                  { id: 'next', start: 0, end: 1, count: 50 },
+                ]
+              : [
+                  { id: 'first', start: 7, end: 8, count: 100 },
+                  { id: 'overlap', start: 7, end: 9, count: 120 },
+                  { id: 'disjoint', start: 9, end: 10, count: 200 },
+                ];
+      for (const { id, start, end, count } of packets) {
         await repository.put('health_observation', {
           id,
           effectiveAt: time(start),
@@ -55,13 +62,21 @@ test.each([false, true])(
         database,
         deferredSteps!,
       );
-      expect(selected?.latest.value).toBe(boundary ? 50 : 300);
-      expect(selected?.days.at(-1)).toEqual({
+      if (scenario === 'window-start' || scenario === 'empty') {
+        expect(selected).toBe(
+          scenario === 'window-start' ? 'partial-empty' : null,
+        );
+        return;
+      }
+      if (!selected || selected === 'partial-empty')
+        throw new Error('Expected a step total');
+      expect(selected.latest.value).toBe(boundary ? 50 : 300);
+      expect(selected.days.at(-1)).toEqual({
         date: '2035-01-13',
         value: boundary ? 50 : 300,
         partial: true,
       });
-      expect(selected?.days.slice(0, -1).every(day => day.value === null)).toBe(
+      expect(selected.days.slice(0, -1).every(day => day.value === null)).toBe(
         true,
       );
       expect(await repository.list('health_observation')).toHaveLength(

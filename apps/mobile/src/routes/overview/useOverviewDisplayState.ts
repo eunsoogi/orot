@@ -59,15 +59,18 @@ export function useOverviewDisplayState(
   );
   const displayedMetrics = useMemo(() => {
     if (mergedSteps?.status !== 'ready') return metrics;
-    if (mergedSteps.metric) return { ...metrics, steps: mergedSteps.metric };
+    if (mergedSteps.metric && mergedSteps.metric !== 'partial-empty')
+      return { ...metrics, steps: mergedSteps.metric };
     const others = { ...metrics };
     delete others.steps;
     return others;
   }, [mergedSteps?.status, mergedSteps?.metric, metrics]);
   const stepsStatus =
-    partialStep && mergedSteps?.status !== 'ready'
-      ? ('partial-source' as const)
-      : mergedSteps?.status;
+    mergedSteps?.metric === 'partial-empty'
+      ? ('partial-empty' as const)
+      : partialStep && mergedSteps?.status !== 'ready'
+        ? ('partial-source' as const)
+        : mergedSteps?.status;
   const chartContinuity = useRef<{
     revision: number;
     prove: OverviewReadContinuity;

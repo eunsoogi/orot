@@ -134,9 +134,11 @@ export function OverviewMetrics({
         emptyMessage={
           metricStatus === 'empty' &&
           (data.state === 'ready' || data.state === 'refreshing')
-            ? metric !== 'sleep' && data.quantityTruncated
-              ? t('overview.metricTruncated')
-              : t('overview.metricWindowEmpty')
+            ? steps === 'partial-empty'
+              ? t('chart.state.partial')
+              : metric !== 'sleep' && data.quantityTruncated
+                ? t('overview.metricTruncated')
+                : t('overview.metricWindowEmpty')
             : undefined
         }
       />

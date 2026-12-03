@@ -21,9 +21,11 @@ export type OverviewStepRequest = {
   readonly revision: number;
 };
 
+type StepDisplay = OverviewMetricProjection | 'partial-empty';
+
 type Result = {
   readonly request: OverviewStepRequest;
-  readonly metric?: OverviewMetricProjection | null;
+  readonly metric?: StepDisplay | null;
   readonly status: 'ready' | 'unavailable';
 };
 
@@ -77,31 +79,24 @@ export function useDeferredOverviewSteps(
         setResult({ request, status: 'unavailable' });
         return;
       }
-      const transition =
-        await settleDeferredStepDisplay<OverviewMetricProjection>({
-          signal,
-          current,
-          initial: confirm,
-          read: async () => {
-            let admission: DeferredStepAdmission<OverviewMetricProjection> = {
-              kind: 'unavailable',
-            };
-            const outcome = await reader(
-              request.plan,
-              signal,
-              (steps, proof) => {
-                if (proof && current() && steps !== undefined)
-                  admission = { kind: 'ready', steps, confirm: proof };
-              },
-            );
-            return outcome === 'published'
-              ? admission
-              : { kind: 'unavailable' };
-          },
-          publish(metric) {
-            setResult({ request, metric, status: 'ready' });
-          },
-        });
+      const transition = await settleDeferredStepDisplay<StepDisplay>({
+        signal,
+        current,
+        initial: confirm,
+        read: async () => {
+          let admission: DeferredStepAdmission<StepDisplay> = {
+            kind: 'unavailable',
+          };
+          const outcome = await reader(request.plan, signal, (steps, proof) => {
+            if (proof && current() && steps !== undefined)
+              admission = { kind: 'ready', steps, confirm: proof };
+          });
+          return outcome === 'published' ? admission : { kind: 'unavailable' };
+        },
+        publish(metric) {
+          setResult({ request, metric, status: 'ready' });
+        },
+      });
       if (transition !== 'published' && current())
         setResult({ request, status: 'unavailable' });
     }, 0);
