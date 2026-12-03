@@ -2,6 +2,7 @@ import { captureConversationSources } from '../captureConversationSources';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { decodeConversationArtifact } from '../../../storage/conversationArtifactCodec';
+import { expectSourceLessSleepEpisodeUnavailable } from '../testSupport/sourceLessSleepEpisodeFixture';
 import { readSelectedOverviewSleepEpisode } from '../../../routes/overview/selectedOverviewSleepEpisode';
 import { NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
@@ -219,6 +220,9 @@ test('the live ordinary registry reads and restores one exact Sleep episode afte
       signal,
     });
     expect(reopened?.answer).toBe(artifact.answer);
+    await expectSourceLessSleepEpisodeUnavailable(database, now, record, () =>
+      live.search(request),
+    );
     generation = '00000000-0000-4000-8000-000000000002';
     compare.mockClear();
     expect(await registry.revalidateEvidence(result.items, signal)).toBe(false);
