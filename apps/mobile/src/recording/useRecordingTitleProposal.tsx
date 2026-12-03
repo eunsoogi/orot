@@ -1,5 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState, StyleSheet } from 'react-native';
+import {
+  AppointmentPreparationSnapshotSurface,
+  hasAppointmentPreparationSnapshotSurface,
+} from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
@@ -19,6 +23,33 @@ export function useRecordingTitleProposal(
   const [proposal, setProposal] = useState<Proposal>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [coverage, setCoverage] = useState<number>();
+  const [blocked, setBlocked] = useState(false);
+  const waiting = useRef(false);
+  useEffect(() => {
+    waiting.current = false;
+    setBlocked(false);
+    if (!proposal) return;
+    let revision = 0;
+    const change = AppState.addEventListener('change', phase => {
+      const request = ++revision;
+      waiting.current = true;
+      setBlocked(true);
+      if (phase !== 'active') return;
+      proposal
+        .recheck()
+        .then(ready => {
+          if (!ready || revision !== request || proposal.signal.aborted) return;
+          waiting.current = false;
+          setBlocked(false);
+        })
+        .catch(() => undefined);
+    });
+    return () => {
+      ++revision;
+      change.remove();
+    };
+  }, [proposal]);
   useLayoutEffect(() => {
     const retire = () => {
       attempt.current?.abort.abort();
@@ -57,6 +88,7 @@ export function useRecordingTitleProposal(
         sourceId,
         run.abort.signal,
         current,
+        hasAppointmentPreparationSnapshotSurface,
       );
       if (!proposed || !current() || proposed.signal.aborted) {
         proposed?.discard();
@@ -75,7 +107,8 @@ export function useRecordingTitleProposal(
 
   async function save() {
     const current = attempt.current;
-    if (!current || !proposal || busy || !owner?.isCurrent()) return;
+    if (!current || !proposal || busy || waiting.current || !owner?.isCurrent())
+      return;
     setBusy(true);
     const title = proposal.title;
     const stored = await proposal.save();
@@ -91,7 +124,14 @@ export function useRecordingTitleProposal(
     draft: !!proposal,
     view:
       proposal || error ? (
-        <View style={styles.draft}>
+        <AppointmentPreparationSnapshotSurface
+          style={styles.draft}
+          onLocalized={generation => {
+            proposal?.discard();
+            setCoverage(generation);
+          }}
+          presentationGeneration={coverage}
+        >
           {error ? (
             <AppText accessibilityRole="alert">
               {t('recording.detail.aiTitleUnavailable')}
@@ -104,7 +144,7 @@ export function useRecordingTitleProposal(
               </AppText>
               <AppButton
                 title={t('recording.detail.aiTitleSave')}
-                disabled={busy}
+                disabled={busy || blocked}
                 onPress={save}
                 testID="recording-title-save"
               />
@@ -116,7 +156,7 @@ export function useRecordingTitleProposal(
               />
             </>
           ) : null}
-        </View>
+        </AppointmentPreparationSnapshotSurface>
       ) : null,
   };
 }

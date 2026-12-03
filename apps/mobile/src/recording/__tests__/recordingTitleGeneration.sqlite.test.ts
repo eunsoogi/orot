@@ -21,6 +21,7 @@ import { createRecordingTitleGeneration } from '../recordingTitleGeneration';
 test.each([
   'save',
   'same-title',
+  'return',
   'correction',
   'deleted source',
   'provider changed',
@@ -48,8 +49,9 @@ test.each([
     await repo.transcripts.append(rows);
     type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
     const handlers = new Set<Parameters<Native['subscribe']>[0]>();
+    let phase: ReturnType<NonNullable<Native['currentPhase']>> = 'active';
     const native: Native = {
-      currentPhase: () => 'active',
+      currentPhase: () => phase,
       bridgeAvailable: true,
       begin: async () => false,
       end() {},
@@ -113,6 +115,7 @@ test.each([
       source.id,
       new AbortController().signal,
       () => true,
+      scenario === 'return',
     );
     if (scenario === 'remote') {
       expect(result).toBeUndefined();
@@ -140,6 +143,20 @@ test.each([
     if (scenario === 'locked')
       for (const handler of handlers)
         handler({ kind: 'protectedData', available: false });
+    if (scenario === 'return') {
+      phase = 'inactive';
+      for (const handler of handlers) handler({ kind: 'phase' });
+      expect(result?.signal.aborted).toBe(false);
+      expect(await result?.recheck()).toBe(false);
+      phase = 'active';
+      expect(await result?.recheck()).toBe(true);
+      expect(await result?.save()).toBe(true);
+      expect((await repo.get('source_record', source.id))?.title).toBe(
+        suggested,
+      );
+      expect(committed).toHaveBeenCalledTimes(1);
+      return;
+    }
     if (scenario === 'save') {
       const service = createRecordingLibraryService({
         loadRepository: async () => repo,
