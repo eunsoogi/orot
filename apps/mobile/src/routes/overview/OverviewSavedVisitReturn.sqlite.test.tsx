@@ -1,13 +1,8 @@
 import { useContext } from 'react';
-import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
+import { installSavedVisitReturnFixture } from './testSupport/savedVisitReturnFixture';
 import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import {
-  AppState,
-  Text,
-  View as MockView,
-  type AppStateStatus,
-} from 'react-native';
+import { AppState, Text, View as MockView } from 'react-native';
 import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,
@@ -23,7 +18,6 @@ import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 
@@ -50,35 +44,8 @@ test.each([
     AppState.currentState = 'active';
     jest.useFakeTimers({ now: new Date(now) });
     const f = await visitHealthFixture();
-    const app = new Set<(state: AppStateStatus) => void>();
-    const appEvents = jest
-      .spyOn(AppState, 'addEventListener')
-      .mockImplementation((_, fn) => {
-        app.add(fn);
-        return { remove: () => app.delete(fn) };
-      });
-    const native = new Set<
-      Parameters<
-        NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
-      >[0]
-    >();
-    let authorized = true;
-    const scene = installOverviewNativeSceneFixture();
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      bridgeAvailable: true,
-      currentPhase: () =>
-        AppState.currentState === 'active' ? 'active' : 'background',
-      protectedDataAvailable: async () => authorized,
-      begin: async () => true,
-      isActive: async () => true,
-      end: jest.fn(),
-      subscribe(cb) {
-        native.add(cb);
-        return () => {
-          native.delete(cb);
-        };
-      },
-    });
+    const lifecycle = installSavedVisitReturnFixture();
+    const { app, native, scene } = lifecycle;
     const runtime = createAppointmentReminderRuntime(async () =>
       createAppointmentRepository(f.records, f.database),
     );
@@ -202,7 +169,7 @@ test.each([
           transition ===
           'bound app return with protection loss before readiness'
         ) {
-          authorized = false;
+          lifecycle.setAuthorized(false);
           await act(async () => {
             scene.lock();
             for (const notify of [...native])
@@ -238,7 +205,7 @@ test.each([
           notify({ kind: 'protectedData', available: true });
       });
       expect(reads).toHaveBeenCalledTimes(1);
-      authorized = false;
+      lifecycle.setAuthorized(false);
       await act(async () => {
         scene.lock();
         for (const notify of [...native])
@@ -252,7 +219,7 @@ test.each([
       expect(
         screen.getByTestId('synthetic-startup-visit-receipt'),
       ).toHaveTextContent('unavailable');
-      authorized = true;
+      lifecycle.setAuthorized(true);
       await act(async () => {
         for (const notify of [...native])
           notify({ kind: 'protectedData', available: true });
@@ -270,8 +237,7 @@ test.each([
     } finally {
       await view?.unmount();
       f.close();
-      scene.restore();
-      appEvents.mockRestore();
+      lifecycle.restore();
       AppState.currentState = previous;
       jest.useRealTimers();
     }
