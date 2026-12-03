@@ -8,9 +8,21 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
+import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { t } from '../../i18n';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock(
+  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () => ({
+    hasAppointmentPreparationSnapshotSurface: true,
+    AppointmentPreparationSnapshotSurface: ({
+      children,
+    }: {
+      children: import('react').ReactNode;
+    }) => children,
+  }),
+);
 jest.mock('../conversationExecutionNative');
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -19,12 +31,21 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { ConversationMessage } from '../ConversationMessage';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 
-test.each(['valid', 'corrected', 'locked', 'replaced'] as const)(
+test.each([
+  'valid',
+  'corrected',
+  'locked',
+  'replaced',
+  'return',
+  'new database',
+] as const)(
   'the exact original Visit appears inline only while protected: %s',
   async mode => {
     const f = await setup();
     const phase = AppState.currentState;
     AppState.currentState = 'active';
+    const move = installReportAppState();
+    let databaseCurrent = true;
     try {
       await f.repository.put('appointment', appointment);
       const original = (await f.repository.get('appointment', appointment.id))!;
@@ -97,7 +118,8 @@ test.each(['valid', 'corrected', 'locked', 'replaced'] as const)(
       const listeners = new Set<(event: ConversationExecutionEvent) => void>();
       jest.mocked(conversationExecutionNative).mockReturnValue({
         bridgeAvailable: true,
-        currentPhase: () => 'active',
+        currentPhase: () =>
+          AppState.currentState === 'active' ? 'active' : 'inactive',
         protectedDataAvailable: async () => mode !== 'locked',
         subscribe(listener) {
           listeners.add(listener);
@@ -110,9 +132,10 @@ test.each(['valid', 'corrected', 'locked', 'replaced'] as const)(
         isActive: async () => true,
       });
       const open = jest.mocked(openSavedGeneratedReportReferences);
-      open
-        .mockClear()
-        .mockResolvedValue(withUnownedBookmarkCatalogFixture(f.storage));
+      open.mockClear().mockResolvedValue({
+        ...withUnownedBookmarkCatalogFixture(f.storage),
+        isCurrentDatabase: () => databaseCurrent,
+      });
       const recover = jest.fn(async () => {
         throw new Error('No regen or full restore');
       });
@@ -147,7 +170,7 @@ test.each(['valid', 'corrected', 'locked', 'replaced'] as const)(
           )}
         />,
       );
-      if (mode === 'valid' || mode === 'corrected') {
+      if (mode !== 'locked' && mode !== 'replaced') {
         expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
         expect(screen.queryByText(t('visitQuestions.inline.title'))).toBeNull();
         expect(screen.getByTestId('next-visit-question-0')).toBeTruthy();
@@ -158,6 +181,24 @@ test.each(['valid', 'corrected', 'locked', 'replaced'] as const)(
           screen.getByTestId('visit-rationale-preview-0'),
         ).toHaveTextContent('Synthetic retained reason');
         expect(screen.queryByTestId('visit-review-controls-0')).toBeNull();
+        if (mode === 'return' || mode === 'new database') {
+          const question = screen.getByText('Synthetic selected question');
+          await move('background');
+          await act(() => {
+            listeners.forEach(notify => notify({ kind: 'phase' }));
+          });
+          databaseCurrent = mode === 'return';
+          await move('active');
+          if (databaseCurrent) {
+            expect(screen.getByText('Synthetic selected question')).toBe(
+              question,
+            );
+            expect(open).toHaveBeenCalledTimes(1);
+          } else
+            expect(
+              screen.queryByText('Synthetic selected question'),
+            ).toBeNull();
+        }
         await act(() => {
           for (const notify of [...listeners])
             notify({ kind: 'protectedData', available: false });
@@ -183,6 +224,7 @@ test.each(['valid', 'corrected', 'locked', 'replaced'] as const)(
       expect(listeners.size).toBe(0);
     } finally {
       AppState.currentState = phase;
+      jest.restoreAllMocks();
       f.close();
     }
   },

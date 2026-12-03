@@ -6,6 +6,7 @@ import type { SubscribeRootConversationVisibility } from './ConversationSessions
 export type ReportBookmarkVisibility = (() => boolean) &
   Partial<{
     readonly route: NavigationRouteOwnership;
+    readonly routeOwnsDraft: () => boolean;
     readonly subscribeRoot: SubscribeRootConversationVisibility;
   }>;
 
@@ -18,6 +19,7 @@ export function captureReportBookmarkOwner(input: {
   readonly mounted?: () => boolean;
   readonly allowDraftChanges?: boolean;
   readonly allowOwnSend?: boolean;
+  readonly parkDisplay?: () => boolean;
   readonly onLost?: () => void;
 }) {
   const { store, sessionId, current } = input;
@@ -58,9 +60,12 @@ export function captureReportBookmarkOwner(input: {
         input.allowOwnSend ||
         (!session.busy && !session.preparingSend)) &&
       (input.mounted?.() ?? true) &&
-      AppState.currentState === 'active' &&
       (route?.isCurrent() ?? true) &&
-      (current?.() ?? true),
+      ((AppState.currentState === 'active' && (current?.() ?? true)) ||
+        ((AppState.currentState === 'inactive' ||
+          AppState.currentState === 'background') &&
+          input.parkDisplay?.() === true &&
+          current?.routeOwnsDraft?.() !== false)),
     );
   };
   const close = () => {
@@ -90,7 +95,13 @@ export function captureReportBookmarkOwner(input: {
     }),
   );
   const appState = AppState.addEventListener('change', state => {
-    if (state !== 'active') revoke();
+    if (state === 'active') return;
+    if (
+      (state === 'inactive' || state === 'background') &&
+      input.parkDisplay?.()
+    )
+      check();
+    else revoke();
   });
   track(() => appState.remove());
   return { current: check, close };

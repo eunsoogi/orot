@@ -11,6 +11,7 @@ export function withUnownedBookmarkCatalogFixture<T extends BookmarkReaders>(
 ) {
   return {
     ...storage,
+    isCurrentDatabase: () => false,
     async listSavedBookmarkRemovalCatalog() {
       const [generated, answers] = await Promise.all([
         storage.listSavedGeneratedReportReferences(),

@@ -18,6 +18,7 @@ export async function openSavedGeneratedReportReferences() {
     isCurrentLocalAgentMemoryDatabase(database) && current();
   return {
     ...storage,
+    isCurrentDatabase: () => isCurrentLocalAgentMemoryDatabase(database),
     listSavedBookmarkRemovalCatalog: () =>
       readSavedBookmarkRemovalCatalog(
         database,
