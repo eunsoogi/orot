@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -10,6 +11,7 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+const nativeScene = registerOverviewNativeSceneFixture();
 
 test.each(['ordinary return', 'protection lost'] as const)(
   'a held writer does not break admission for a cold, exact saved possibility: %s',
@@ -57,6 +59,7 @@ test.each(['ordinary return', 'protection lost'] as const)(
       expect(await screen.findByText(answer.observations)).toBeTruthy();
       expect(generate).toHaveBeenCalledTimes(1);
       await act(async () => {
+        nativeScene().status('pending');
         phase('background');
         protection.phase();
       });
@@ -73,18 +76,21 @@ test.each(['ordinary return', 'protection lost'] as const)(
       const started = new Promise<void>(resolve => {
         entered = resolve;
       });
-      writer = database.transaction(async tx => {
-        await tx.execute(
-          'UPDATE conversation_artifact_sessions SET hidden=hidden WHERE id=?',
-          ['selected'],
-        );
-        entered();
-        await held;
+      await act(async () => {
+        writer = database.transaction(async tx => {
+          await tx.execute(
+            'UPDATE conversation_artifact_sessions SET hidden=hidden WHERE id=?',
+            ['selected'],
+          );
+          entered();
+          await held;
+        });
+        await started;
       });
-      await started;
       openDatabase.mockClear();
       await act(async () => {
         phase('active');
+        nativeScene().status('ready');
       });
       expect(openDatabase).toHaveBeenCalledTimes(1);
       expect(screen.queryByText(answer.observations)).toBeNull();

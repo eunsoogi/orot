@@ -18,10 +18,13 @@ interface ChatGPTSelectionActionsOptions {
     preferredID?: string,
   ) => Promise<readonly OpenAIAccountSummary[]>;
   readonly selectedAccountID: string | null;
-  readonly captureCatalogRefresh?: (
-    account: string,
-  ) => Promise<
-    | ((models: readonly ChatGPTPlanModelDescriptor[]) => Promise<void>)
+  readonly captureCatalogRefresh?: (account: string) => Promise<
+    | {
+        current: () => boolean;
+        remember: (
+          models: readonly ChatGPTPlanModelDescriptor[],
+        ) => Promise<void>;
+      }
     | undefined
   >;
   readonly setAccountListError: Dispatch<SetStateAction<boolean>>;
@@ -71,6 +74,7 @@ export function useChatGPTSelectionActions({
     setActionBusy(true);
     setActionError(false);
     setActionStatus(providerSelectionText.chatGPTChecking);
+    let catalogCurrent = () => true;
     try {
       if (!account || account.requiresSignIn || !account.hasDirectPlanAccess) {
         setSigningIn(true);
@@ -86,10 +90,14 @@ export function useChatGPTSelectionActions({
         return;
       }
 
-      const remember = await captureCatalogRefresh?.(
+      const refresh = await captureCatalogRefresh?.(
         account.issuedClientID,
       ).catch(() => undefined);
+      if (refresh) catalogCurrent = refresh.current;
+      if (!catalogCurrent()) return;
       const models = await chatGPTServices.listModels(account.issuedClientID);
+      // The same account ID can outlive the credential that owned this discovery.
+      if (!catalogCurrent()) return;
       if (!models.ok) {
         // A failed remote catalog keeps ChatGPT unavailable; it never chooses Apple as a substitute.
         if (models.error.code === 'authentication_required') {
@@ -108,9 +116,11 @@ export function useChatGPTSelectionActions({
         ...current.filter(option => option.privacyBoundary === 'on-device'),
         ...remoteOptions,
       ]);
-      await remember?.(models.value).catch(() => undefined);
-      setActionStatus(providerSelectionText.chatGPTModelsLoaded);
+      await refresh?.remember(models.value).catch(() => undefined);
+      if (catalogCurrent())
+        setActionStatus(providerSelectionText.chatGPTModelsLoaded);
     } catch (error) {
+      if (!catalogCurrent()) return;
       if (isSignInCancelled(error)) {
         setActionStatus(providerSelectionText.chatGPTLoginCancelled);
         setActionError(false);
@@ -125,6 +135,7 @@ export function useChatGPTSelectionActions({
         }
       }
     } finally {
+      if (!catalogCurrent()) setActionStatus('');
       setSigningIn(false);
       setActionBusy(false);
       actionInProgress.current = false;

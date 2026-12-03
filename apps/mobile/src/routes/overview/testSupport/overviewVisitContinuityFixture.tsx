@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { installOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
 import {
   appointment,
   candidate,
@@ -29,7 +30,9 @@ afterEach(() => {
   AppState.currentState = originalPhase;
 });
 export async function fixture() {
+  const scene = installOverviewNativeSceneFixture();
   let unlocked = true;
+  let nativePhase: 'active' | 'background' = 'active';
   const confirmProtection = jest.fn(async () => unlocked);
   const observers = new Set<
     Parameters<
@@ -38,8 +41,7 @@ export async function fixture() {
   >();
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
-    currentPhase: () =>
-      AppState.currentState === 'active' ? 'active' : 'background',
+    currentPhase: () => nativePhase,
     protectedDataAvailable: confirmProtection,
     begin: async () => true,
     isActive: async () => true,
@@ -50,9 +52,8 @@ export async function fixture() {
     },
   });
   const retention = await setup();
-  const store = createConversationSessions({
-    retention: retention.options.retention,
-  });
+  const sessionOptions = { retention: retention.options.retention };
+  const store = createConversationSessions(sessionOptions);
   const sourceValid = jest.fn(async () => true);
   type Prepare = NonNullable<ConversationScreenProps['prepareVisitQuestions']>;
   const prepare = jest.fn<ReturnType<Prepare>, Parameters<Prepare>>(
@@ -120,13 +121,18 @@ export async function fixture() {
     },
   } satisfies OverviewVisitQuestionsOwner;
   return {
-    phase() {
-      for (const observer of observers)
-        observer({
-          kind: AppState.currentState === 'active' ? 'foreground' : 'phase',
-        });
+    phase(
+      next: 'active' | 'background' = AppState.currentState === 'active'
+        ? 'active'
+        : 'background',
+    ) {
+      nativePhase = next;
+      scene.status(next === 'active' ? 'ready' : 'pending');
+      for (const observer of [...observers])
+        observer({ kind: next === 'active' ? 'foreground' : 'phase' });
     },
     props,
+    sessionOptions,
     confirmProtection,
     store,
     prepare,
@@ -135,6 +141,7 @@ export async function fixture() {
     database: retention.database,
     protect(next: boolean) {
       unlocked = next;
+      if (!next) scene.lock();
       for (const observer of observers)
         observer({ kind: 'protectedData', available: next });
     },
@@ -142,6 +149,7 @@ export async function fixture() {
       store.dispose();
       retention.store.dispose();
       retention.close();
+      scene.restore();
     },
   };
 }

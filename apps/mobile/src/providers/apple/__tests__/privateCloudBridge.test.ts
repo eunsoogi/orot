@@ -18,6 +18,7 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
     generate: jest.fn<Promise<typeof response>, [AppleNativeRequest, string]>(
       async () => response,
     ),
+    generateEncounterPage: jest.fn(async () => response),
     startStream: jest.fn(),
     cancel: jest.fn(),
   };
@@ -51,6 +52,32 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
         'recap-transformation',
       );
       expect(native.generate.mock.calls[2][0]).not.toHaveProperty('modelRoute');
+      const { bindAppleEncounterPage } =
+        require('../encounterPageBinding') as typeof import('../encounterPageBinding');
+      const receipt = {
+        operation: 'synthetic-operation',
+        source: 'synthetic-recording',
+        owner: 'synthetic-owner',
+        revision: 'synthetic-revision',
+        protection: 'synthetic-protection',
+      };
+      bindAppleEncounterPage(request, receipt, 1);
+      await expect(local.generate(request, 'protected-page')).resolves.toEqual(
+        response,
+      );
+      expect(native.generateEncounterPage).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          receipt,
+          modelRoute: 'private-cloud-compute',
+        }),
+        'protected-page',
+        receipt,
+        1,
+      );
+      await expect(local.generate(request, 'replayed-page')).rejects.toThrow(
+        'not registered',
+      );
+      expect(native.generate).toHaveBeenCalledTimes(3);
       pcc.cancel('pcc-request');
       expect(native.cancel).toHaveBeenCalledWith('pcc-request');
     });

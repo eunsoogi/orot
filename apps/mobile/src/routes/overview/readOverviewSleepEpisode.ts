@@ -5,6 +5,7 @@ import {
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import {
+  fillLatestSleepEpisodeGaps,
   overviewSleepStage,
   selectLatestSleepEpisode,
 } from './overviewSleepEpisode';
@@ -18,7 +19,8 @@ export async function readOverviewSleepEpisode(
   tx: SqlExecutor,
   latestAsleepStart: string,
   window: { fromInclusive: string; toExclusive: string },
-  observeMembers?: (ids: readonly string[]) => void,
+  observeMembers?: (ids: readonly string[], combinedSources: boolean) => void,
+  presentation?: 'overview-display',
 ) {
   const newest = Date.parse(latestAsleepStart);
   const through = Date.parse(window.toExclusive);
@@ -75,18 +77,35 @@ export async function readOverviewSleepEpisode(
   )
     return;
   const { episode, source } = selected;
+  const fillIds: string[] = [];
+  const projected =
+    presentation === 'overview-display'
+      ? fillLatestSleepEpisodeGaps(
+          episode,
+          source,
+          samples,
+          observeMembers
+            ? contributors => {
+                for (const { id } of contributors) fillIds.push(id);
+              }
+            : undefined,
+        )
+      : episode;
   if (observeMembers)
     observeMembers(
-      samples
-        .filter(
-          sample =>
-            sample.source === source &&
-            sample.end > sample.start &&
-            sample.end > episode.from &&
-            sample.start < episode.to,
-        )
-        .map(sample => sample.id)
-        .sort(),
+      [
+        ...samples
+          .filter(
+            sample =>
+              sample.source === source &&
+              sample.end > sample.start &&
+              sample.end > episode.from &&
+              sample.start < episode.to,
+          )
+          .map(sample => sample.id),
+        ...fillIds,
+      ].sort(),
+      fillIds.length > 0,
     );
-  return episode;
+  return projected;
 }

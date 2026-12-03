@@ -1,3 +1,4 @@
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
   render,
@@ -80,3 +81,10 @@ test('the real Home owner gives a protected committed possibility the shared wid
     f.close();
   }
 });
+
+// Exercise the stock admission reader with the same native scene contract.
+let restoreOverviewScene: (() => void) | undefined;
+beforeEach(() => {
+  restoreOverviewScene = installOverviewNativeSceneFixture().restore;
+});
+afterEach(() => restoreOverviewScene?.());

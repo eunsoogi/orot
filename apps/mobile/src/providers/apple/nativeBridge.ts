@@ -6,6 +6,8 @@ import type {
   AppleNativeStreamPacket,
 } from '@orot/provider-apple';
 import type { AppleNativeRequest } from './schema';
+import { takeAppleEncounterPage } from './encounterPageBinding';
+import type { AppleTranscriptReceipt } from '../../encounterReview/appleTranscriptRevisionLease';
 import {
   serializeAppleRequest,
   serializeAppleRecapRequest,
@@ -21,6 +23,12 @@ interface NativeAppleModule {
   generate(
     request: AppleNativeRequest,
     requestId: string,
+  ): Promise<LanguageModelResponse>;
+  generateEncounterPage?(
+    request: AppleNativeRequest,
+    requestId: string,
+    receipt: AppleTranscriptReceipt,
+    page: number,
   ): Promise<LanguageModelResponse>;
   startStream(request: AppleNativeRequest, requestId: string): void;
   cancel(requestId: string): void;
@@ -44,6 +52,17 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
 
     async generate(request, requestId) {
       if (!nativeModule) throw bridgeUnavailable();
+      const page = takeAppleEncounterPage(request);
+      if (page === null) throw bridgeUnavailable();
+      if (page) {
+        if (!nativeModule.generateEncounterPage) throw bridgeUnavailable();
+        return nativeModule.generateEncounterPage(
+          serializeAppleRequest(request),
+          requestId,
+          page.receipt,
+          page.index,
+        );
+      }
       return nativeModule.generate(serializeAppleRequest(request), requestId);
     },
 

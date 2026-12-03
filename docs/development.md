@@ -66,6 +66,14 @@ GitHub Actions runs this canonical check as the direct `Source LOC policy` job i
 
 Simulator 필요성, 테스트 선택, 증거 재사용, 자원 배정과 소유권, 보존 및 정리 규칙은 root [TEST.md](../TEST.md)를 따르세요. 이 문서는 그 정책을 실행하는 환경 준비, 빌드, 테스트, shutdown, deletion 명령을 정의합니다.
 
+시스템 화면 모드 추종과 재실행을 검증하려면 기존 Core 테스트 제품과 새 Core Simulator를 사용하세요. 전용 runner는 XCTest가 화면 모드 선택을 확인한 뒤 Apple의 [`simctl ui appearance`](https://developer.apple.com/documentation/xcode-release-notes/xcode-11_4-release-notes)로 소유 UUID의 외형을 바꾸고 즉시 시스템 값을 다시 읽습니다. XCTest는 앱이 전면에 있는 동안 실제 UIKit 창과 React Native 외형을 함께 확인하고 창 override가 없는지 검사합니다. 재실행 뒤에도 같은 창 상태와 저장된 시스템 선택을 확인합니다. runner가 종료하면 원래 외형을 확인한 뒤 소유 Simulator를 정리하세요.
+
+```bash
+node scripts/ci/ios-test-simulator.mjs prepare core build/ios-system-appearance-owner.json
+node scripts/ci/run-ios-system-appearance-test.mjs "$XCTESTRUN" build/ios-system-appearance-owner.json build/ios-system-appearance.xcresult
+node scripts/ci/ios-test-simulator.mjs cleanup core build/ios-system-appearance-owner.json
+```
+
 ## iOS 빌드
 
 Keychain entitlement를 사용하는 Simulator 검증은 저장소의 서명 기본값을 유지해야 합니다. `pnpm ios:build`와 [`scripts/ci/build-ios-simulator-app.sh`](../scripts/ci/build-ios-simulator-app.sh)는 `CODE_SIGNING_ALLOWED=NO`를 전달하므로 이 검증에는 사용하지 않습니다. CocoaPods를 준비하고, 기본값 검증을 마친 뒤 서명 설정을 따로 덮어쓰지 않고 빌드하세요.
@@ -179,6 +187,10 @@ OROT_IOS_TEST_SUITE=ui node scripts/ci/run-ios-tests.mjs core build/integration-
 OROT_IOS_TEST_SUITE=ui node scripts/ci/ios-test-results.mjs core build/ios-core-ui.xcresult build/ios-core-ui-results.json
 node scripts/ci/ios-test-simulator.mjs cleanup core build/ios-core-owner.json
 ```
+
+진료 질문의 백그라운드 중단과 재요청은 별도 Core 진단으로 실행합니다. 새로 소유한 Simulator에서 `run-ios-tests.mjs`와 `ios-test-results.mjs`에 `OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn` 한 건을 명시합니다. 합성 요청을 보류한 뒤 홈으로 이동하고, 같은 앱 프로세스에서 네이티브 실행권 종료와 복귀를 확인합니다. 재요청은 같은 합성 예약의 검토 카드 한 개와 SQLite 완료 한 건을 확인합니다. 기존 Core 빌드, 소유권 파일 및 정리 절차를 따릅니다.
+
+같은 선택자에 `TEST_RUNNER_OROT_VISIT_RETRY_RELEASE=1`을 지정하면, 실제 Home 전환 후 테스트 fixture가 기존 네이티브 API로 원래 요청의 실행권을 반납합니다. 앱의 실제 포그라운드 확인이 실행권 상실을 감지해야 하며, SQLite에는 원래 요청의 중단 사유 `lease-check-failed`와 재요청 완료 한 건이 남아야 합니다. 기본 실행은 OS 자연 만료를 기다리며, 실행권을 반납하는 모드의 결과는 자연 만료의 증거와 구분합니다.
 
 전사 후보 검토의 영속화는 `encounter-review-persistence` 전용 cohort에서 별도로 실행합니다. 기존 state/shared persistence 묶음이 저장한 건강 관찰도 실제 충돌 검사 대상이므로 같은 데이터베이스의 다음 단계로 덧붙이지 않습니다. 다른 작업과 겹치지 않는 제품 경로와 소유권 파일을 사용하세요.
 

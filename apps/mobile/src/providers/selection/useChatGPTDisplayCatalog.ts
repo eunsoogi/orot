@@ -141,16 +141,20 @@ export function useChatGPTDisplayCatalog(accountID: string | undefined) {
     if (!accountID || accountID !== issuedClientID) return;
     const scope = owner.current;
     const revision = scope.revision;
-    const witness = await readChatGPTConsentCredential();
-    if (!witness?.isCurrent()) return;
-    return async (catalog: readonly ChatGPTPlanModelDescriptor[]) => {
-      const current = () =>
-        scope.mounted &&
-        scope.revision === revision &&
-        scope.accountID === issuedClientID &&
-        witness.isCurrent();
+    // A stable legacy account can lack a durable epoch, but a pending mutation cannot publish a list.
+    const mutation = chatGPTCredentialMutation.capture();
+    const witness = mutation
+      ? await readChatGPTConsentCredential().catch(() => null)
+      : null;
+    const current = () =>
+      mutation?.() === true &&
+      scope.mounted &&
+      scope.revision === revision &&
+      scope.accountID === issuedClientID &&
+      (witness?.isCurrent() ?? true);
+    const remember = async (catalog: readonly ChatGPTPlanModelDescriptor[]) => {
       const models = parseModels(catalog);
-      if (!models || !current()) return;
+      if (!witness || !models || !current()) return;
       setSnapshot({ accountID: issuedClientID, models, current });
       // An older in-flight Keychain write cannot overwrite a newer credential's catalog.
       const write = (cacheWrites.get(issuedClientID) ?? Promise.resolve())
@@ -176,6 +180,7 @@ export function useChatGPTDisplayCatalog(accountID: string | undefined) {
       cacheWrites.set(issuedClientID, write);
       await write;
     };
+    return { current, remember };
   }
 
   const shown =
@@ -216,14 +221,19 @@ export function useConversationCatalogState(input: {
     selectionStore,
     account && saved?.id === account ? saved.selection : null,
   );
-  // Upgrading an existing install may have an exact saved title but not a full cache.
-  const displayModels =
-    catalog.shown ??
-    (title && saved
-      ? [{ slug: saved.selection.modelId, displayName: title }]
-      : []);
+  const displayModels = catalog.shown ?? [];
+  // A partial cache can omit the saved choice. Its exact credential-bound title
+  // supplies a display-only row without establishing current availability.
+  const savedSlug = saved?.selection.modelId;
+  const missingSavedModel =
+    title && savedSlug && !displayModels.some(model => model.slug === savedSlug)
+      ? [{ slug: savedSlug, displayName: title }]
+      : [];
   const cachedOptions = account
-    ? createChatGPTSelectionOptions(account, displayModels).map(option => ({
+    ? createChatGPTSelectionOptions(account, [
+        ...displayModels,
+        ...missingSavedModel,
+      ]).map(option => ({
         ...option,
         availability: { status: 'unavailable' as const, message: '' },
       }))

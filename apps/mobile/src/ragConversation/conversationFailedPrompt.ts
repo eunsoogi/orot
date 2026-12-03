@@ -23,9 +23,33 @@ export function conversationFailureReporter(
       | Extract<RagConversationOutcome, { status: 'failure' }>,
     partialCopy?: string,
     rejectedOpeningTurnId?: string,
+    interruptedVisit?: ConversationSession['messages'],
   ) => {
     const kind = typeof failure === 'string' ? failure : failure.kind;
     const failureCopy = getRagConversationFailureCopy(kind);
+    if (interruptedVisit) {
+      const { messages } = find(id);
+      const response = interruptedVisit.at(-1);
+      const question = interruptedVisit.at(-2);
+      // Before retention starts, the attempt owns only its optimistic prompt.
+      // Restore the exact recovery pair even if dispatch hid the failed prompt.
+      if (
+        response &&
+        question?.role === 'user' &&
+        messages.at(-2) === response &&
+        messages.at(-1)?.id === request.userMessageId
+      ) {
+        const earlier = messages
+          .slice(0, -2)
+          .filter(row => row.id !== question.id);
+        update(id, {
+          pendingMessage: null,
+          messages: [...earlier, question, response],
+          error: failureCopy,
+        });
+        return;
+      }
+    }
     if (
       kind === 'validation_failed' ||
       kind === 'provider_response_malformed' ||

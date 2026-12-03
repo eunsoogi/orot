@@ -6,6 +6,8 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Display-only origin marker; never a provider-history or persistence permission. */
   readonly savedHistoryDisplayOnly?: true;
   readonly previousDisplayOnly?: true;
+  /** Live plain final reply eligible for the Overview overlay. Never persisted. */
+  readonly overviewPlainFinal?: true;
   /** Cold affordance only. No candidates, citations or save authority cross this path. */
   readonly archivedVisitBookmark?: import('../storage/archivedVisitBookmarkIdentity').ArchivedVisitBookmarkMarker;
   /** Rendering marker for an already admitted saved Possibility artifact. */
@@ -22,6 +24,7 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly archivedDirectPhotoId?: string;
   /** A live display-only row may ask the protected archive after publication settles. */
   readonly directPhotoStorageSettled?: true;
+  readonly directPhotoStorageUnconfirmed?: true;
   readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
   readonly savedCitations?: readonly import('./savedArchivedCitations').SavedArchivedCitation[];
   /** Original accepted reply instant; omitted for legacy messages without one. */

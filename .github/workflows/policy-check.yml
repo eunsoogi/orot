@@ -12,9 +12,10 @@ on:
 permissions:
   contents: read
 
-# Keep cancellation scoped to this workflow so parallel check sets do not cancel each other.
+# Isolate main commits because push events can be delivered out of order.
+# Keep per-PR supersession and same-commit deduplication.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
   cancel-in-progress: true
 
 env:

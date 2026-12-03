@@ -2,15 +2,22 @@ import type { createConversationArtifactStorage } from '../storage/conversationA
 import { protectConversationPhotosForUndo } from '../storage/conversationPhotoUndoProtection';
 import type { ConversationRetentionSlot } from './conversationSessionTurns';
 
-type Protection = { version: number; release: () => void };
-type Handle = { id: string; version: number | null } | null;
+type Storage = ReturnType<typeof createConversationArtifactStorage>;
+type Handle = Readonly<{ id: string; version: number | null }> | null;
+type Protection = {
+  version: number;
+  release: () => void;
+  finalization?: {
+    readonly handle: NonNullable<Handle>;
+    readonly storage: Storage;
+    readonly generation: number;
+  };
+};
 
 /** Keep restore-only photo files through the durable hide and live Undo window. */
 export function createConversationRetentionRemoval(
   input: {
-    openStorage: () => Promise<
-      ReturnType<typeof createConversationArtifactStorage>
-    >;
+    openStorage: () => Promise<Storage>;
     retirePhoto?: (sourceId: string) => Promise<void>;
     reconcileStoredPhotos?: () => Promise<void>;
   },
@@ -32,7 +39,7 @@ export function createConversationRetentionRemoval(
       slot.hidden = true;
       // Register the next version before SQLite can expose the hidden row.
       const version = slot.version + 1;
-      const protection = {
+      const protection: Protection = {
         version,
         release: protectConversationPhotosForUndo(slot.id, version),
       };
@@ -41,9 +48,16 @@ export function createConversationRetentionRemoval(
       let hiddenVersion: number | null = null;
       try {
         const storage = await input.openStorage();
+        const generation = await storage.currentGeneration();
         hiddenVersion = await storage.hideSession(slot.id, slot.version);
         for (const turn of slot.turns) turn.discardRetry();
-        return { id: slot.id, version: hiddenVersion };
+        const handle = { id: slot.id, version: hiddenVersion };
+        if (
+          hiddenVersion === version &&
+          protections.get(slot.id) === protection
+        )
+          protection.finalization = { handle, storage, generation };
+        return handle;
       } finally {
         if (hiddenVersion !== version) release(slot.id, protection);
       }
@@ -66,18 +80,34 @@ export function createConversationRetentionRemoval(
     async finalize(handle: Handle) {
       if (handle?.version == null) return;
       const protection = protections.get(handle.id);
-      const storage = await input.openStorage();
-      const sources = await storage.finalizeHiddenSession(
-        handle.id,
-        handle.version,
-      );
-      if (protection?.version === handle.version)
+      const receipt = protection?.finalization;
+      if (!receipt || receipt.handle !== handle) return;
+      const current = () => protections.get(handle.id) === protection;
+      try {
+        // A restored archive can reuse visible IDs and revision numbers. A live
+        // finalization capability belongs to the storage object that hid it.
+        if ((await input.openStorage()) !== receipt.storage || !current())
+          return;
+        const sources = await receipt.storage.finalizeHiddenSession(
+          handle.id,
+          handle.version,
+          receipt.generation,
+        );
+        if (!current()) return;
+        if (
+          (await input.openStorage()) !== receipt.storage ||
+          (await receipt.storage.currentGeneration()) !== receipt.generation ||
+          !current()
+        )
+          return;
+        await Promise.allSettled([
+          // The legacy void discard is best-effort, never a durable removal receipt.
+          ...sources.map(source => input.retirePhoto?.(source)),
+          input.reconcileStoredPhotos?.(),
+        ]);
+      } finally {
         release(handle.id, protection);
-      await Promise.allSettled([
-        // The legacy void discard is best-effort, never a durable removal receipt.
-        ...sources.map(source => input.retirePhoto?.(source)),
-        input.reconcileStoredPhotos?.(),
-      ]);
+      }
     },
   };
 }

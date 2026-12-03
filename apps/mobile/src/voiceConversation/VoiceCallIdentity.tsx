@@ -23,6 +23,8 @@ export function SavedVoiceCallIdentity({
 }) {
   return (
     <View
+      // Preserve the avatar and name under the same native identity for geometry capture.
+      collapsable={false}
       style={[styles.identity, compact && styles.compactIdentity]}
       testID="voice-call-identity"
     >
@@ -32,6 +34,8 @@ export function SavedVoiceCallIdentity({
         </View>
       </View>
       <AppText
+        // The exact name node anchors geometry and touch even when UIKit repeats its label.
+        testID="voice-call-assistant-name"
         accessibilityRole="header"
         maxFontSizeMultiplier={1.5}
         style={[styles.name, compact && styles.compactName]}

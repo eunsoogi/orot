@@ -1,3 +1,9 @@
+import {
+  pooledWorkoutDurationSeries,
+  workoutDurationConcept,
+  workoutDurationSqlAmount,
+  workoutDurationUnit,
+} from '../../healthkit/workoutDurationAggregation';
 import { quantitySensorSourceSql } from './quantitySensorSourceSql';
 import { defaultQuantityObservationEvidence } from '../defaultObservationEvidence';
 import {
@@ -31,6 +37,7 @@ export async function readHealthQuantityContext(
   dataAvailableThrough?: string,
   indexedLatest = false,
   calendarTimestampKeys?: string,
+  presentation?: 'overviewCharts' | 'overview-display',
 ): Promise<{ series: readonly HealthQuantitySeries[]; truncated: boolean }> {
   if (!days.length) throw new RangeError('Invalid health context days.');
   if (signal?.aborted) throw new Error('Health context was cancelled.');
@@ -65,7 +72,17 @@ export async function readHealthQuantityContext(
             ELSE ${concept} END`;
   const unit = "json_extract(r.payload_json, '$.value.unit')";
   const amount = "json_extract(r.payload_json, '$.value.amount')";
-  const sensor = quantitySensorSourceSql;
+  // Retain exact protected report cohorts. Display alone pools ordinary heart samples.
+  const poolWorkoutDuration = presentation !== undefined;
+  const workout = `${concept} = '${workoutDurationConcept}'`;
+  const sensor = poolWorkoutDuration
+    ? `CASE WHEN ${workout} THEN '${pooledWorkoutDurationSeries}'
+       ${presentation === 'overview-display' ? `WHEN ${concept} = 'heart_rate' AND ${unit} = 'count/min' THEN 'ordinary-heart-rate-display'` : ''}
+       ELSE (${quantitySensorSourceSql}) END`
+    : quantitySensorSourceSql;
+  const workoutFilter = poolWorkoutDuration
+    ? `AND (NOT (${workout}) OR (${unit} = '${workoutDurationUnit}' AND ${workoutDurationSqlAmount(amount)}))`
+    : '';
   const kind = "json_extract(r.payload_json, '$.observationKind')";
   // A measurements-only history read already excludes workout_duration.
   // There, the equivalent kind equality also rejects the clinical kinds.
@@ -79,11 +96,16 @@ export async function readHealthQuantityContext(
     family === 'activity' ? '' : defaultQuantityObservationEvidence();
   const admitted = `${admittedKind}
           ${familyFilter}
+          ${workoutFilter}
           AND ${currentEvidenceCondition('health_observation')}
           ${derivedExclusion}
           AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
           AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
           AND json_type(r.payload_json, '$.value.unit') = 'text'`;
+  // Match the exact selected-widget contributor proof without sorting other metrics.
+  const rankedSum = poolWorkoutDuration
+    ? `coalesce(sum(amount ORDER BY at_key DESC, id) FILTER (WHERE concept = '${workoutDurationConcept}'), sum(amount))`
+    : 'sum(amount)';
   const rankedDaily = `dated AS (
         SELECT id, at, at_key, concept, unit, amount, sensor, date FROM observations
       ), ranked AS (
@@ -93,7 +115,7 @@ export async function readHealthQuantityContext(
       ), daily AS MATERIALIZED (
         SELECT date, concept, unit, sensor, count(*) AS samples,
           min(amount) AS minimum, max(amount) AS maximum, avg(amount) AS mean,
-          sum(amount) AS total, max(CASE WHEN newest = 1 THEN amount END) AS latest,
+          ${rankedSum} AS total, max(CASE WHEN newest = 1 THEN amount END) AS latest,
           min(CASE WHEN newest = 1 THEN at END) AS last_at,
           min(at_key || hex(id) || '"' || at) AS first_row
         FROM ranked GROUP BY date, concept, unit, sensor

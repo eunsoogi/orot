@@ -33,11 +33,13 @@ export function UpcomingVisitDetails({
   title,
   time,
   startsAt,
+  stackTitle = false,
   testIDs,
 }: {
   readonly title: string;
   readonly time: string;
   readonly startsAt: string;
+  readonly stackTitle?: boolean;
   readonly testIDs: {
     readonly details?: string;
     readonly titleRow: string;
@@ -50,9 +52,16 @@ export function UpcomingVisitDetails({
   const countdown = visitCountdown(startsAt);
   return (
     <View style={styles.details} testID={testIDs.details}>
-      <View style={styles.titleRow} testID={testIDs.titleRow}>
-        {/* Let a long title wrap without shifting the fixed countdown below it. */}
-        <Text style={styles.title} testID={testIDs.title}>
+      <View
+        style={[styles.titleRow, stackTitle && styles.stackedTitleRow]}
+        testID={testIDs.titleRow}
+      >
+        {/* At accessibility sizes, use the full card width so long clinic
+            names can wrap at the system text size. */}
+        <Text
+          style={[styles.title, stackTitle && styles.stackedTitle]}
+          testID={testIDs.title}
+        >
           {title}
         </Text>
         {countdown ? (
@@ -79,7 +88,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stackedTitleRow: { flexDirection: 'column', alignItems: 'flex-start' },
   title: { color: appColors.text, flex: 1, fontSize: 28, fontWeight: '700' },
+  stackedTitle: { flex: 0, width: '100%' },
   countdown: {
     flexShrink: 0,
     color: appColors.primaryText,

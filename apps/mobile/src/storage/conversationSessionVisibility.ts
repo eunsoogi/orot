@@ -106,11 +106,15 @@ export function createConversationSessionVisibility(
       notifyConversationVisibilityChanged();
       return expectedVersion + 1;
     },
-    async finalizeHiddenSession(id: string, version: number) {
+    async finalizeHiddenSession(
+      id: string,
+      version: number,
+      generation?: number,
+    ) {
       await ensure();
       let sources: string[] = [];
       await database.transaction(async tx => {
-        sources = await finalizeHiddenConversation(tx, id, version);
+        sources = await finalizeHiddenConversation(tx, id, version, generation);
       });
       return sources;
     },
@@ -133,10 +137,11 @@ async function finalizeHiddenConversation(
   tx: SqlExecutor,
   id: string,
   version: number,
+  generation?: number,
 ) {
   const found = await tx.execute(
-    'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ?',
-    [id, version],
+    'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 1 AND s.version = ? AND g.generation = COALESCE(?, g.generation)',
+    [id, version, generation ?? null],
   );
   if (!found.rows.length) return [];
   const sources = await tx.execute(

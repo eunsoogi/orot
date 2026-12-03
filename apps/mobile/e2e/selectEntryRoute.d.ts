@@ -1,5 +1,6 @@
 export type E2EEntryRoute =
   | 'voice-call'
+  | 'live-voice-geometry'
   | 'storage'
   | 'agent-memory'
   | 'appointments'

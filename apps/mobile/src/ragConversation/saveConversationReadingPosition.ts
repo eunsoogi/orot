@@ -1,22 +1,14 @@
 import type { Owner } from './conversationReadingPositionTypes';
 import type { useConversationReadingPosition } from './useConversationReadingPosition';
 import { conversationReadingKey } from './conversationReadingAnchor';
-/** Coalesce reader events while serializing protected writes; never save rendered text. */
+/** Capture the durable row at the end of the gesture, before hydration can move it. */
 export function saveConversationReadingPosition(
   state: Owner,
   input: Parameters<typeof useConversationReadingPosition>[0],
   current: () => boolean,
   override?: { offset?: number; bottom?: boolean },
 ) {
-  if (
-    !current() ||
-    !state.ready ||
-    !state.storage ||
-    state.version === undefined ||
-    input.blocked ||
-    input.focused
-  )
-    return;
+  if (!current() || !state.id || input.blocked || input.focused) return;
   const offset = override?.offset ?? input.geometry.current?.offset;
   if (offset === undefined || state.origin === null) return;
   const origin = state.origin;
@@ -40,22 +32,32 @@ export function saveConversationReadingPosition(
     offset: Math.max(0, offset - chosen.y),
     bottom: override?.bottom ?? input.followsBottom.current,
   };
-  if (state.writing) return;
+  flushConversationReadingPosition(state, current);
+}
+
+/** Serialize the latest reader position only under the current protected lease. */
+export function flushConversationReadingPosition(
+  state: Owner,
+  current: () => boolean,
+) {
+  if (!current() || !state.ready || state.writing || !state.write) return;
+  const { id, storage, version } = state;
+  if (!id || !storage || version === undefined) {
+    state.write = undefined;
+    return;
+  }
   state.writing = true;
   (async () => {
     try {
       while (current() && state.write) {
         const position = state.write;
         state.write = undefined;
-        await state.storage!.write(
-          state.id!,
-          state.version!,
-          position,
-          current,
-        );
+        try {
+          await storage.write(id, version, position, current);
+        } catch {
+          // A rejected coordinate must not strand a newer position under this lease.
+        }
       }
-    } catch {
-      /* A failed position save never changes transcript retention or consent. */
     } finally {
       state.writing = false;
     }

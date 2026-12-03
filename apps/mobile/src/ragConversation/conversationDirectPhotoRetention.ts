@@ -94,10 +94,19 @@ export function createConversationDirectPhotoRetention(
         });
         return true;
       },
+      activate() {
+        if (!current() || !ownsPending() || pendingId === undefined)
+          return false;
+        live.update(sessionId, { directPhotoActivityId: pendingId });
+        return true;
+      },
       cancel() {
         const session = live.find(sessionId);
         if (!session || !ownsPending()) return;
         live.update(sessionId, {
+          ...(session.directPhotoActivityId === pendingId
+            ? { directPhotoActivityId: undefined }
+            : {}),
           currentDisplayMessages: session.currentDisplayMessages?.filter(
             message => message.id !== pendingId,
           ),
@@ -124,8 +133,11 @@ export function createConversationDirectPhotoRetention(
         );
         if (!ownsReply()) return false;
         const session = live.find(sessionId)!;
-        // Replace the status in place and append the answer in one store update.
+        // Complete the profile activity and publish the exact plain reply together.
         live.update(sessionId, {
+          ...(session.directPhotoActivityId === pendingId
+            ? { directPhotoActivityId: undefined }
+            : {}),
           currentDisplayMessages: [
             ...(session.currentDisplayMessages ?? []).map(message =>
               message.id === pendingId
@@ -139,6 +151,7 @@ export function createConversationDirectPhotoRetention(
               answerCreatedAt,
               directPhotoTurnId: id,
               directPhotoReply: true,
+              overviewPlainFinal: true,
             },
           ],
         });
@@ -152,10 +165,16 @@ export function createConversationDirectPhotoRetention(
         // optional file without undoing the committed text or restoring its draft.
         const ownsStoredReply = () => current() && admitted();
         if (!options.storeDirectPhoto || !ownsStoredReply()) return;
-        await options.storeDirectPhoto(lease, id, images, ownsStoredReply);
-        if (!ownsStoredReply()) return;
-        // A mounted History route must not read before the file writer settles.
-        // This is only readiness metadata; the protected reader checks ownership again.
+        const stored = await options
+          .storeDirectPhoto(lease, id, images, ownsStoredReply)
+          .catch(() => false);
+        // The exact committed row can be considered for a protected read
+        // once an attempt ends. A lost native ack is not proof of missing bytes.
+        if (!current()) return;
+        const outcome =
+          stored === true && ownsStoredReply()
+            ? { directPhotoStorageSettled: true as const }
+            : { directPhotoStorageUnconfirmed: true as const };
         const session = live.find(sessionId)!;
         live.update(sessionId, {
           currentDisplayMessages: session.currentDisplayMessages?.map(
@@ -163,7 +182,7 @@ export function createConversationDirectPhotoRetention(
               message.id === pendingId &&
               message.directPhotoTurnId === id &&
               !message.deliveryPending
-                ? { ...message, directPhotoStorageSettled: true }
+                ? { ...message, ...outcome }
                 : message,
           ),
         });

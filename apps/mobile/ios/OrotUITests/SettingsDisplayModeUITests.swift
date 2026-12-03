@@ -15,7 +15,7 @@ extension RootNavigationUITests {
             capture(app, "display-mode-explicit-\(scheme)")
             app.terminate()
             app.launch()
-            assertRelaunchedAppearance(scheme, in: app)
+            assertWindowAppearance(scheme, in: app)
             capture(app, "display-mode-cold-start-\(scheme)")
             try openDisplayMode(app)
             assertDisplayMode(label, in: app)
@@ -29,6 +29,42 @@ extension RootNavigationUITests {
         case .dark: assertApplicationScheme("dark", in: app)
         default: XCTFail("Expected a concrete system appearance after restoring System")
         }
+    }
+
+    /// Prove natural system propagation and persisted System on one disposable device.
+    @MainActor
+    func testDisplayModeSystemFollowsDeviceAcrossColdRelaunch() async throws {
+        let originalScheme = try XCTUnwrap(ProcessInfo.processInfo.environment["OROT_IOS_SYSTEM_APPEARANCE_BASELINE"])
+        XCTAssertTrue(["light", "dark"].contains(originalScheme))
+        let changedScheme = originalScheme == "dark" ? "light" : "dark"
+        let app = XCUIApplication()
+        app.launchArguments = displayModeArguments() + AppearanceUITestConditions.observationArguments
+            + ["-OROT_TEST_OBSERVE_SYSTEM_APPEARANCE", "YES"]
+        defer { app.terminate() }
+        app.launch()
+        try openDisplayMode(app)
+        chooseDisplayMode("다크 모드", in: app)
+        chooseDisplayMode("시스템", in: app)
+        assertWindowAppearance(originalScheme, in: app, observingSystem: true)
+
+        try await changeSystemDisplayAppearance("change-system-appearance", to: changedScheme, in: app)
+        assertDisplayMode("시스템", in: app)
+
+        app.terminate()
+        app.launch()
+        assertWindowAppearance(changedScheme, in: app, observingSystem: true)
+        try openDisplayMode(app)
+        assertDisplayMode("시스템", in: app)
+        try await changeSystemDisplayAppearance("restore-system-appearance", to: originalScheme, in: app)
+        assertDisplayMode("시스템", in: app)
+    }
+
+    @MainActor
+    private func changeSystemDisplayAppearance(_ stage: String, to scheme: String, in app: XCUIApplication) async throws {
+        XCTAssertEqual(app.state, .runningForeground)
+        try await requestHostFixtureBoundary(stage)
+        assertWindowAppearance(scheme, in: app, observingSystem: true)
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     @MainActor
@@ -73,21 +109,30 @@ extension RootNavigationUITests {
     }
 
     @MainActor
-    private func assertRelaunchedAppearance(_ expected: String, in app: XCUIApplication) {
+    private func assertWindowAppearance(_ expected: String, in app: XCUIApplication, observingSystem: Bool = false) {
         let marker = app.staticTexts["application-appearance-refresh"]
-        let expectedOverride = expected == "dark" ? 2 : 1
+        let expectedStyle = expected == "dark" ? 2 : 1
+        let expectedOverride = observingSystem ? 0 : expectedStyle
         var lastObservation: String?
-        // Sample before interacting with the new process. This receipt measures the ready window, not its first frame.
+        // The passive receipt pairs the real RN subscription with UIKit's current window and override.
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             lastObservation = (try? marker.snapshot())?.label
             guard let label = lastObservation,
                   let observation = AppearanceUITestConditions.decodeObservation(label)
             else { return false }
             return observation.status == "refreshed" && observation.command == "none" && observation.appliedCount == 0 &&
-                observation.applicationScheme == expected && observation.windowStyle == expectedOverride &&
+                (!observingSystem || observation.strategy == "system-trait-observation") &&
+                observation.applicationScheme == expected && observation.windowStyle == expectedStyle &&
                 observation.overrideStyle == expectedOverride && observation.originalOverrideStyle == expectedOverride
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed,
-                       "Expected \(expected) before opening Settings. Last observation: \(lastObservation ?? "unavailable")")
+        let result = UITestConditions.wait(for: [ready])
+        if observingSystem {
+            let attachment = XCTAttachment(string: lastObservation ?? "unavailable")
+            attachment.name = "system-window-appearance-\(expected)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        XCTAssertEqual(result, .completed,
+                       "Expected window and application scheme \(expected). Last observation: \(lastObservation ?? "unavailable")")
     }
 }

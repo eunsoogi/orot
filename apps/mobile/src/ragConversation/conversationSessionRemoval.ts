@@ -84,11 +84,9 @@ export function createConversationSessionRemoval(input: {
         input.apply({ ...input.snapshot(), deleted: null });
       }
       const handle = await options.retention!.hide(id);
-      if (input.disposed()) {
-        await options.retention!.finalize(handle);
-        return;
-      }
-      if (input.lifecycle() !== started) return;
+      // Losing the live caller cannot authorize permanent deletion of an
+      // already-hidden entry whose Undo was never presented.
+      if (input.disposed() || input.lifecycle() !== started) return;
       drafts.delete(id);
       requests.forgetSaves(id);
       input.update(id, { ...quarantineConversation(), busy: false });

@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -39,6 +40,7 @@ jest.mock('../../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 jest.mock('../../../ragConversation/conversationExecutionNative');
+registerOverviewNativeSceneFixture();
 
 const prompt = '기록에 근거해서 어떤 질환 가능성이 있는지 보고서를 작성해 줘';
 

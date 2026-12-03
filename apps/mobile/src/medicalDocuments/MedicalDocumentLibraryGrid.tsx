@@ -11,6 +11,7 @@ import { AppText } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
+import { MeasuredCatalogRow } from './MeasuredCatalogRow';
 import { MedicalDocumentThumbnailHost } from './MedicalDocumentThumbnailHost';
 import {
   nextMedicalDocumentThumbnailRevision,
@@ -57,10 +58,11 @@ export function MedicalDocumentLibraryGrid({
   }>();
   const available =
     measurement?.key === widthKey ? measurement.width : widthKey;
-  const columns = containedColumns(available, fontScale);
+  const largeText = fontScale >= 2;
+  const columns = largeText ? 1 : containedColumns(available, fontScale);
   const side =
     Math.floor(((available - gap * (columns - 1)) / columns) * scale) / scale;
-  const mode = `${available}:${columns}:${side}:${viewport.height}`;
+  const mode = `${fontScale}:${available}:${columns}:${side}:${viewport.height}`;
   const [pin, setPin] = useState<{
     scope: MedicalDocumentThumbnailScope;
     mode: string;
@@ -111,43 +113,76 @@ export function MedicalDocumentLibraryGrid({
             const top = Math.floor(index / columns) * (side + gap);
             const inViewport =
               top < viewport.y + viewport.height && top + side > viewport.y;
-            const thumbnailHash =
-              photo && inViewport && admitted?.scope.admits(document)
-                ? document.contentHash
-                : undefined;
             const accessory = renderCellAccessory?.(document);
-            const tile = (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${title}, ${t('medicalDocument.source.importedAt', { date })}`}
-                disabled={disabled}
-                key={document.id}
-                onPress={() => onOpenDocument(document.id)}
-                testID={`medical-document-source-${index}`}
-                style={[styles.tile, { width: side, height: side }]}
-              >
+            const renderTile = (visible: boolean) => {
+              const thumbnail =
+                photo &&
+                visible &&
+                document.contentHash &&
+                admitted?.scope.admits(document) ? (
+                  <MedicalDocumentThumbnailHost
+                    sourceId={document.id}
+                    expectedContentHash={document.contentHash}
+                    ownerRevision={admitted.revision}
+                    protectionGeneration={admitted.scope.protectionGeneration}
+                  />
+                ) : null;
+              const symbol = (
                 <AppSymbol
                   name={photo ? 'photo' : 'doc.text'}
                   color={appColors.primary}
                   size={26}
                 />
-                <AppText
-                  allowFontScaling
-                  style={styles.title}
-                  numberOfLines={2}
+              );
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${title}, ${t('medicalDocument.source.importedAt', { date })}`}
+                  disabled={disabled}
+                  key={document.id}
+                  onPress={() => onOpenDocument(document.id)}
+                  testID={`medical-document-source-${index}`}
+                  style={[
+                    styles.tile,
+                    largeText
+                      ? [styles.readingTile, { width: side }]
+                      : { width: side, height: side },
+                  ]}
                 >
-                  {title}
-                </AppText>
-                {thumbnailHash && admitted ? (
-                  <MedicalDocumentThumbnailHost
-                    sourceId={document.id}
-                    expectedContentHash={thumbnailHash}
-                    ownerRevision={admitted.revision}
-                    protectionGeneration={admitted.scope.protectionGeneration}
-                  />
-                ) : null}
-              </Pressable>
-            );
+                  {largeText ? (
+                    <View style={styles.preview}>
+                      {symbol}
+                      {thumbnail}
+                    </View>
+                  ) : (
+                    symbol
+                  )}
+                  <AppText
+                    allowFontScaling
+                    style={[styles.title, largeText && styles.readingTitle]}
+                    numberOfLines={largeText ? undefined : 2}
+                  >
+                    {title}
+                  </AppText>
+                  {!largeText && thumbnail}
+                </Pressable>
+              );
+            };
+            if (largeText)
+              return (
+                <MeasuredCatalogRow
+                  key={`${document.id}:${index}:${mode}`}
+                  viewport={viewport}
+                >
+                  {visible => (
+                    <>
+                      {renderTile(visible)}
+                      {accessory}
+                    </>
+                  )}
+                </MeasuredCatalogRow>
+              );
+            const tile = renderTile(inViewport);
             return accessory == null ? (
               tile
             ) : (
@@ -177,5 +212,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     overflow: 'hidden',
   },
+  readingTile: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    gap: 12,
+  },
+  preview: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  readingTitle: { flex: 1, textAlign: 'auto' },
   title: { textAlign: 'center', fontSize: 13, fontWeight: '600' },
 });

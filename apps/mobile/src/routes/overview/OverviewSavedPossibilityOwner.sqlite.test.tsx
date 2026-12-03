@@ -1,3 +1,4 @@
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -206,3 +207,10 @@ test.each(modes)(
     }
   },
 );
+
+// Exercise the stock admission reader with the same native scene contract.
+let restoreOverviewScene: (() => void) | undefined;
+beforeEach(() => {
+  restoreOverviewScene = installOverviewNativeSceneFixture().restore;
+});
+afterEach(() => restoreOverviewScene?.());
