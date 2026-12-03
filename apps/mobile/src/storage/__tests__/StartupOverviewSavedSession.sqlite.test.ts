@@ -1,3 +1,7 @@
+import {
+  readDuringStartupWriter,
+  startupReadGate,
+} from '../__fixtures__/readDuringStartupWriter';
 import { seedInterruptedStartupConversation } from '../__fixtures__/seedInterruptedStartupConversation';
 import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import {
@@ -28,14 +32,6 @@ const selection = {
   modelId: 'apple-foundation-models-system-default',
 };
 
-function gate() {
-  let release!: () => void;
-  const reached = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { reached, release };
-}
-
 test.each([
   'stable',
   'same-pointer canonical admission',
@@ -46,6 +42,8 @@ test.each([
   'hidden session',
   'other handle',
   'writer',
+  'pending startup writer',
+  'protection lost while writer pending',
   'selection ABA',
   'denied',
   'silent lock',
@@ -108,11 +106,17 @@ test.each([
         evidence.push(sql);
       });
       const transaction = jest.spyOn(raw, 'transaction');
-      const receipt = await readStartupOverviewSavedSession({
+      const input: Parameters<typeof readStartupOverviewSavedSession>[0] = {
         database: db,
         isCurrentDatabase: candidate => current && candidate === db,
         signal,
-      });
+      };
+      const revoke = mode === 'protection lost while writer pending';
+      const receipt =
+        revoke || mode === 'pending startup writer'
+          ? await readDuringStartupWriter(input, evidence, revoke)
+          : await readStartupOverviewSavedSession(input);
+      if (revoke) return;
       if (mode === 'stable') {
         // The exact pointer and session are selected in a single statement.
         expect(evidence).toHaveLength(3);
@@ -202,8 +206,8 @@ test.each([
       if (mode === 'owner replaced') current = false;
       if (mode === 'cancelled') controller.abort();
       if (mode === 'silent lock') {
-        const entered = gate();
-        const continueRead = gate();
+        const entered = startupReadGate();
+        const continueRead = startupReadGate();
         f.delayWorker(async sql => {
           if (sql !== 'PRAGMA data_version') return;
           entered.release();
@@ -216,7 +220,9 @@ test.each([
         expect(await confirming).toBe(false);
       }
       const confirms =
-        mode === 'stable' || mode === 'same-pointer canonical admission';
+        mode === 'stable' ||
+        mode === 'same-pointer canonical admission' ||
+        mode === 'pending startup writer';
       expect(await receipt.confirm()).toBe(confirms);
       expect(receipt.current()).toBe(confirms);
       if (mode === 'stable') {
