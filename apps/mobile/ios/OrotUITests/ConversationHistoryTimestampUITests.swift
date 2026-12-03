@@ -52,9 +52,8 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         let visible = receipt ? "\(expected) · 보냄" : expected
         let timestampIdentifiers = ["conversation-message-receipt", "conversation-answer-timestamp"]
         // iOS flattens reading rows in AX order. The next message body bounds the current message's timestamp.
-        let elements = transcript.staticTexts.matching(
-            NSPredicate(format: "label IN %@ OR identifier IN %@", bodies, timestampIdentifiers)
-        ).allElementsBoundByAccessibilityElement
+        let membership = NSPredicate(format: "label IN %@ OR identifier IN %@", bodies, timestampIdentifiers)
+        let elements = transcript.staticTexts.matching(membership).allElementsBoundByAccessibilityElement
         let snapshots = try elements.map { try $0.snapshot() }
         let indices = timestampIndices(in: snapshots.map { ($0.label, $0.identifier) }, body: body, bodies: bodies, identifiers: timestampIdentifiers)
         XCTAssertEqual(indices.count, 1, body)
