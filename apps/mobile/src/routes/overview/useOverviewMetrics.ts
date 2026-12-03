@@ -131,7 +131,6 @@ export function useOverviewMetrics() {
       continuity?: OverviewReadContinuity,
     ) => {
       if (!mayPublish()) {
-        heartRead.acceptOrdinary(false);
         return;
       }
       startupProtection.current.clear();
@@ -139,7 +138,6 @@ export function useOverviewMetrics() {
       publishChart(snapshot, selectionStart, continuity);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
-      heartRead.acceptOrdinary(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) setHeart(undefined);
     };

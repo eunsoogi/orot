@@ -80,7 +80,6 @@ export function createOverviewInterruptedWorkout(input: {
         if (!selectionCurrent() || !sameWindow()) return invalidate();
         if (prove.afterForeground) input.coverChart?.(false);
         const replacement = createOverviewHeartGeneration(owner.signal, live);
-        replacement.acceptOrdinary(true);
         const receipt = await replacement.settled;
         if (!live()) return;
         const valid =

@@ -50,7 +50,7 @@ function metric(
   };
 }
 
-test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
+test.each(['restore', 'new-drag', 'locked', 'terminal', 'busy'] as const)(
   'foreground respects settled content, its scroll witness, and source changes: %s',
   async outcome => {
     const lane = await setup();
@@ -72,12 +72,16 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
       return 'published';
     });
     lane.queryWorkoutPeriodHeartRate
-      .mockImplementationOnce(async q => ({
-        ...resultFor(q),
-        ...(outcome === 'terminal'
-          ? { status: 'unavailable' as const }
-          : { mean: 121 }),
-      }))
+      .mockImplementationOnce(async q => {
+        if (outcome === 'busy')
+          return { ...resultFor(q), status: 'unavailable', reason: 'busy' };
+        return {
+          ...resultFor(q),
+          ...(outcome === 'terminal'
+            ? { status: 'unavailable' as const }
+            : { mean: 121 }),
+        };
+      })
       .mockImplementationOnce(async q => ({ ...resultFor(q), mean: 123 }));
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
     const view = await render(
@@ -100,10 +104,29 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
       expect(
         await screen.findByTestId('overview-workout-heart-rate-result'),
       ).toHaveTextContent(
-        outcome === 'terminal' ? '건강 기록을 불러오지 못했어요.' : '121 BPM',
+        outcome === 'terminal' || outcome === 'busy'
+          ? '건강 기록을 불러오지 못했어요.'
+          : '121 BPM',
       );
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       expect(screen.getByText('74 BPM')).toBeVisible();
+      if (outcome === 'busy') {
+        await move('background');
+        await move('active');
+        expect(await screen.findByText('123 BPM')).toBeVisible();
+        expect(screen.getByText('74 BPM')).toBeVisible();
+        expect(isolated).toHaveBeenCalledTimes(1);
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        expect(
+          lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
+        ).toEqual(lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts);
+        await move('background');
+        await move('active');
+        expect(screen.getByText('123 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
+        return;
+      }
       if (outcome === 'terminal') {
         await move('inactive');
         await move('active');

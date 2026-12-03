@@ -23,15 +23,8 @@ export function createOverviewHeartGeneration(
   current: () => boolean,
   now = new Date(),
 ) {
-  let acceptOrdinary!: (value: boolean) => void;
-  const ordinaryReady = new Promise<boolean>(resolve => {
-    acceptOrdinary = resolve;
-  });
   const workoutOwner = new AbortController();
-  const retire = () => {
-    acceptOrdinary(false);
-    workoutOwner.abort();
-  };
+  const retire = () => workoutOwner.abort();
   const ownerRetired = new Promise<undefined>(resolve => {
     const cancel = () => {
       retire();
@@ -40,12 +33,7 @@ export function createOverviewHeartGeneration(
     if (signal.aborted) cancel();
     else signal.addEventListener('abort', cancel, { once: true });
   });
-  const workout = readOverviewHeartWorkout(
-    workoutOwner,
-    current,
-    ordinaryReady,
-    now,
-  );
+  const workout = readOverviewHeartWorkout(workoutOwner, current, now);
   const snapshotOf = (
     result: Awaited<typeof workout>,
   ): OverviewHeartWorkoutSnapshot => ({
@@ -84,5 +72,5 @@ export function createOverviewHeartGeneration(
       clearTimeout(timeout);
     }
   };
-  return { now, acceptOrdinary, retire, settled: settle() };
+  return { now, retire, settled: settle() };
 }

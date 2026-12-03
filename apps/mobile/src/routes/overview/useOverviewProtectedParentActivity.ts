@@ -1,5 +1,8 @@
 import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
-import { createWorkoutProofRecovery } from './restoreOverviewWorkoutProof';
+import {
+  createWorkoutProofRecovery,
+  resumeUnavailableWorkout,
+} from './restoreOverviewWorkoutProof';
 import type { WorkoutProofVerdict } from './restoreOverviewWorkoutProof';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
@@ -184,6 +187,23 @@ export function useOverviewProtectedParentActivity(
           receipt.revalidate().then(finish, () => finish('unavailable'));
         } else if (parked && parkedRefusal && receipt === parkedRefusal) {
           markResumed();
+          const current = (owner: typeof receipt) =>
+            owner === heartReceipt.current &&
+            mounted &&
+            !sawLock &&
+            foreground() &&
+            presentationFocused.current &&
+            generation === loadGeneration.current &&
+            revision === phaseRevision;
+          if (receipt.recoverWorkoutOnForeground) {
+            resumeUnavailableWorkout(
+              receipt,
+              current,
+              publishWorkout,
+              restoreOffset,
+            );
+            return;
+          }
           restoreOffset(
             () =>
               receipt === heartReceipt.current &&

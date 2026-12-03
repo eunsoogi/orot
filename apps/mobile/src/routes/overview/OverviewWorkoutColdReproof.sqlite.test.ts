@@ -66,7 +66,6 @@ test.each([
       const read = await readOverviewHeartWorkout(
         abort,
         () => true,
-        Promise.resolve(true),
         new Date(),
       );
       await Promise.all(pending);
@@ -112,3 +111,30 @@ test.each([
     }
   },
 );
+
+test('a workout epoch lost before cohort collection recovers independently', async () => {
+  const lane = await setup();
+  const abort = new AbortController();
+  const database = await openLocalAgentMemoryDatabase();
+  const execute = lane.statements.getMockImplementation()!;
+  let writer: Promise<unknown> | undefined;
+  lane.statements.mockImplementation((sql, ...args) => {
+    if (!writer && sql === 'PRAGMA data_version') {
+      writer = database.execute(
+        'UPDATE health_observations SET ingested_at = ingested_at',
+      );
+    }
+    return execute(sql, ...args);
+  });
+  try {
+    const read = await readOverviewHeartWorkout(abort, () => true, new Date());
+    expect(writer).toBeDefined();
+    expect(read.result).toMatchObject({ status: 'available', mean: 120 });
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
+  } finally {
+    abort.abort();
+    await writer;
+    await lane.close();
+  }
+});

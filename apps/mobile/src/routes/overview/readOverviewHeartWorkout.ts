@@ -52,7 +52,6 @@ const unavailable: Read = { result: unavailableOverviewWorkout };
 export async function readOverviewHeartWorkout(
   abort: AbortController,
   parentCurrent: () => boolean,
-  ordinaryReady: Promise<boolean>,
   now: Date,
   previous?: PreviousWorkoutOwner,
 ): Promise<Read> {
@@ -127,7 +126,7 @@ export async function readOverviewHeartWorkout(
           admitted: eligible,
           cohort: cohort.dispatched,
         });
-        const { result, nativeUnavailable, explicitNativeRefusal } =
+        const { result, nativeUnavailable, transientBridgeFailure } =
           await readOverviewWorkoutChoicePeriod(undefined, period, {
             repository,
             signal,
@@ -146,11 +145,10 @@ export async function readOverviewHeartWorkout(
               (priorChoice === undefined || observedChoice === priorChoice) &&
               cohort.admit(value),
           });
-        let finalProtection: boolean | undefined;
         const resultCurrent = async () =>
           (!hasPendingWorkoutMetadata(database) || (await settle())) &&
           eligible() &&
-          (finalProtection = await confirm()) &&
+          (await confirm()) &&
           (await dataVersion()) === version &&
           eligible();
         // An epoch lost after the shared proof uses the same one reacquisition.
@@ -176,21 +174,19 @@ export async function readOverviewHeartWorkout(
           }
           // An epoch lost before native dispatch cannot spend that recovery.
           preparedForRecovery = recoveredNative;
-          if (priorCohort || (await ordinaryReady)) continue;
+          // The replacement reads its own durable selection and cohort.
+          // An unrelated chart may still be blocked on its own reader.
+          continue;
         }
-        // A refused stale epoch only defers reproof to a distinct foreground.
-        const mayParkRefusal =
-          !validated &&
-          finalProtection !== false &&
-          !previous &&
-          explicitNativeRefusal &&
-          target.epoch?.current() === false &&
-          owned();
-        if (!mayParkRefusal && !validated) return unavailable;
-        if (!result || result.status === 'unavailable') {
+        if (!validated || !result) return unavailable;
+        if (result.status === 'unavailable') {
           const dispatched = cohort.dispatched();
+          // A protection refusal or stale owner is terminal. A busy bridge can be
+          // re-read once on foreground with the same protected source.
           if (
+            previous ||
             !nativeUnavailable ||
+            !transientBridgeFailure ||
             !dispatched?.length ||
             observedChoice === undefined
           )
@@ -199,7 +195,7 @@ export async function readOverviewHeartWorkout(
             database,
             period,
             choice: observedChoice,
-            ...(mayParkRefusal ? { dataVersion: version } : {}),
+            dataVersion: version,
             cohort: dispatched.map(workout => ({ ...workout })),
           };
           let recoveryClaimed = false;
@@ -214,7 +210,6 @@ export async function readOverviewHeartWorkout(
               return await readOverviewHeartWorkout(
                 abort,
                 parentCurrent,
-                Promise.resolve(true),
                 now,
                 dispatchedOwner,
               );
