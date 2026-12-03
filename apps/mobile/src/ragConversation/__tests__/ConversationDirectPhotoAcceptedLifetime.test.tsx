@@ -89,8 +89,8 @@ test.each([
       },
     });
     let releaseAttachment = () => {};
-    const attachment = new Promise<void>(resolve => {
-      releaseAttachment = resolve;
+    const attachment = new Promise<boolean>(resolve => {
+      releaseAttachment = () => resolve(true);
     });
     const storeDirectPhoto = jest.fn(async () => attachment);
     const f = await directPhotoComposerFixture({

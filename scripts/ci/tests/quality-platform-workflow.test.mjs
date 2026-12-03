@@ -191,10 +191,9 @@ test('uses singular workflow names and matching paths with direct checks and can
   assert.match(e2eWorkflow, /^name: E2E Test$/m);
   for (const workflow of [codeWorkflow, unitTestWorkflow, policyCheckWorkflow]) {
     assert.ok(workflow.replace(/^ {4}#.*\n/gm, '').includes(staticTriggers));
-    assert.ok(
-      workflow.includes(
-        'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}',
-      ),
+    assert.equal(
+      yaml.load(workflow).concurrency.group,
+      "${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}",
     );
     assert.ok(workflow.includes('cancel-in-progress: true'));
     assert.match(workflow, /^permissions:\n[ ]{2}contents: read/m);

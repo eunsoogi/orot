@@ -32,7 +32,7 @@ export type StoreDirectPhoto = (
   reply: string,
   images: readonly string[],
   current: Current,
-) => Promise<void>;
+) => Promise<boolean>;
 
 function nativeFiles(): NativeFiles | undefined {
   const files = NativeModules.ConversationStoredPhotoModule;
@@ -68,7 +68,7 @@ export function createConversationStoredPhotos(
       const files = getFiles();
       const protection = createNativeProtectedDataWitness();
       if (!files || !images || !protection || !storedPhotoReplyID.test(reply))
-        return;
+        return false;
       const generation = currentMedicalDocumentGeneration();
       let retired = false;
       // The native save independently admits background only under the original short lease.
@@ -84,16 +84,18 @@ export function createConversationStoredPhotos(
           !(await protection.confirmAvailable()) ||
           !(await owned(storage, lease, reply, current))
         )
-          return;
+          return false;
         if ((await files.save(reply, lease.id, lease.version, images)) !== true)
-          return;
+          return false;
         if (
           !(await protection.confirmAvailable()) ||
           !(await owned(storage, lease, reply, current))
         ) {
           // A lost route or a pending Undo must not erase a published bundle.
           await files.reconcile(await storage.listStoredPhotoReplies());
+          return false;
         }
+        return true;
       } finally {
         stop();
       }

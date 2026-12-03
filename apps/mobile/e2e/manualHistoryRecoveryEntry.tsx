@@ -17,9 +17,12 @@ function MemoryHistoryEntry() {
   useEffect(() => {
     const seed = async () => {
       await seedMemoryHistory(settings.OROT_TEST_MEMORY_SEED);
-      if (settings.OROT_TEST_MEMORY_SEED !== 'reading') return;
-      const database = await openLocalAgentMemoryDatabase();
-      await seedRecordsReading(database);
+      if (settings.OROT_TEST_MEMORY_SEED === 'historical') {
+        const { seedHistoricalMemory } = await import('./historicalMemorySeed');
+        await seedHistoricalMemory(await openLocalAgentMemoryDatabase());
+      } else if (settings.OROT_TEST_MEMORY_SEED === 'reading') {
+        await seedRecordsReading(await openLocalAgentMemoryDatabase());
+      }
     };
     seed().then(
       () => setState('ready'),
@@ -40,6 +43,8 @@ function MemoryHistoryEntry() {
   }, []);
   if (state !== 'ready')
     return <Text testID="memory-fixture-state">{state}</Text>;
+  // The historical case must reach the stock selected-detail reader and native protection.
+  if (settings.OROT_TEST_MEMORY_SEED === 'historical') return <App />;
   // This injected reader retains normal privacy guards but does not schedule projection maintenance.
   return (
     <SavedMemoryLoaderContext.Provider value={load}>
