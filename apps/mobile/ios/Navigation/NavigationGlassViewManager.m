@@ -6,6 +6,35 @@
 #import "MaterialSwipeTableGeometry.h"
 #import "SharedTrailingSwipe.h"
 
+// Supply only artwork; UIKit still owns the action's bounds, caption, and touch handling.
+// A square image keeps the red disc independent of the height of the owning row.
+static UIImage *OrotMaterialDeleteArtwork(UIImage *symbol, UITraitCollection *traits,
+                                          CGFloat rowHeight) {
+    if (!symbol || symbol.size.width <= 0 || symbol.size.height <= 0)
+        return nil;
+    // Leave space for UIKit's caption and insets on compact material rows.
+    const CGFloat diameter = MIN(48, rowHeight - 32);
+    if (diameter < 28)
+        return nil;
+    const CGFloat glyphSize = MIN(20, diameter / 2);
+    CGRect circle = CGRectMake(0, 0, diameter, diameter);
+    UIColor *fill = [UIColor.systemRedColor resolvedColorWithTraitCollection:traits];
+    UIImage *glyph = [symbol imageWithTintColor:UIColor.whiteColor
+                                 renderingMode:UIImageRenderingModeAlwaysOriginal];
+    CGFloat factor = glyphSize / MAX(glyph.size.width, glyph.size.height);
+    CGSize glyphBounds = CGSizeMake(glyph.size.width * factor, glyph.size.height * factor);
+    CGRect glyphRect = CGRectMake((diameter - glyphBounds.width) / 2,
+                                 (diameter - glyphBounds.height) / 2,
+                                 glyphBounds.width, glyphBounds.height);
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:circle.size];
+    UIImage *artwork = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [fill setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:circle] fill];
+        [glyph drawInRect:glyphRect];
+    }];
+    return [artwork imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+}
+
 // React retains the actual row and its accessibility children. The one-row
 // non-scrolling table owns only UIKit's trailing action presentation.
 @interface MaterialSwipeSurface : RCTView <UITableViewDataSource, UITableViewDelegate>
@@ -119,11 +148,20 @@
                                                        });
                                                    complete(YES);
                                                  }];
-                           action.image = [UIImage systemImageNamed:symbol];
+                           UIImage *icon = [UIImage systemImageNamed:symbol];
+                           action.image = icon;
                            if (destructive)
                                action.accessibilityLabel = label;
                            else
                                action.backgroundColor = UIColor.systemBlueColor;
+                           CGFloat rowHeight = CGRectGetHeight([tableView rectForRowAtIndexPath:indexPath]);
+                           UIImage *artwork = destructive
+                               ? OrotMaterialDeleteArtwork(icon, self.traitCollection, rowHeight)
+                               : nil;
+                           if (artwork) {
+                               action.image = artwork;
+                               action.backgroundColor = UIColor.clearColor;
+                           }
                            [actions addObject:action];
                          }];
     // Material actions require an explicit tap and retain their existing confirmation.
