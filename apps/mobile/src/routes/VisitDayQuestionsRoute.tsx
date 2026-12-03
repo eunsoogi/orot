@@ -187,13 +187,14 @@ export function VisitDayQuestionsRoute({
       }
       readVisitProtectionGeneration().then(current => {
         if (disposed || version !== exact) return;
-        if (
-          generation.current === expected &&
-          current !== expected &&
-          (current !== undefined || !hasAppointmentPreparationSnapshotSurface)
-        )
-          invalidate();
-        else if (current === expected) setActionAdmitted(true);
+        if (generation.current === expected) {
+          if (current === expected) setActionAdmitted(true);
+          else if (
+            current !== undefined ||
+            !hasAppointmentPreparationSnapshotSurface
+          )
+            invalidate();
+        }
         setForeground(true);
       });
     });

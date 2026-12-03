@@ -36,9 +36,10 @@ jest.mock('../AppointmentPreparationSnapshotSurface', () => ({
 let mockHasNativeSurface: boolean;
 let mockFocused = true;
 
-test.each([true, false])(
-  'preparation lifecycle with native surface available: %s',
-  async hasSurface => {
+test.each(['native', 'fallback', 'expired reminder'])(
+  'preparation lifecycle: %s',
+  async scenario => {
+    const hasSurface = scenario !== 'fallback';
     mockHasNativeSurface = hasSurface;
     const previous = AppState.currentState;
     AppState.currentState = 'active';
@@ -133,8 +134,22 @@ test.each([true, false])(
       }
       mockFocused = false;
       await view.rerender(preparation());
+      const clock = jest.spyOn(Date, 'now');
+      if (scenario === 'expired reminder')
+        clock.mockReturnValue(Date.parse(visit.effectiveAt) + 1);
       mockFocused = true;
-      await view.rerender(preparation());
+      try {
+        await view.rerender(preparation());
+      } finally {
+        clock.mockRestore();
+      }
+      if (scenario === 'expired reminder') {
+        expect(screen.queryByText('Synthetic clinic')).toBeNull();
+        expect(list).toHaveBeenCalledTimes(2);
+        expect(load).toHaveBeenCalledTimes(1);
+        await view.unmount();
+        return;
+      }
       expect(screen.getByText('Synthetic clinic')).toBe(settledClinic);
       for (const background of [false, true]) {
         await act(() => phase('inactive'));

@@ -140,111 +140,111 @@ test('never reads questions when the bound visit has been removed', async () => 
   expect(await screen.findByTestId('visit-day-questions-retry')).toBeTruthy();
   expect(f.load).not.toHaveBeenCalled();
 });
-test('keeps a settled visit through unchanged child and app returns and reloads only on committed or protection changes', async () => {
-  const initialNative = NativeModules.ConversationExecutionModule;
-  const app = captureOverviewAppState();
-  let generation = '01010101-0101-0101-0101-010101010101';
-  const stamp = jest.fn(async () => generation);
-  const protectedDataAvailable = jest.fn(async () => true);
-  let nativeEvent!: Parameters<
-    Parameters<
-      NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
-    >[0]
-  >[0];
-  let emit!: (event: typeof nativeEvent) => void;
-  NativeModules.ConversationExecutionModule = {
-    encounterProtectedDataGeneration: stamp,
-  };
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    protectedDataAvailable,
-    begin: jest.fn(),
-    end: jest.fn(),
-    isActive: jest.fn(),
-    subscribe(listener) {
-      emit = listener;
-      return () => {};
-    },
-  });
-  const onOpen = jest.fn();
-  const f = fixture(undefined, onOpen);
-  const preparation = () =>
-    screen.getByRole('button', {
-      name: t('appointments.preparation.preparationTitle'),
+test.each([true, false])(
+  'retains the settled visit and requires a positive action witness: %s',
+  async positive => {
+    const initialNative = NativeModules.ConversationExecutionModule;
+    const app = captureOverviewAppState();
+    let generation = '01010101-0101-0101-0101-010101010101';
+    const stamp = jest.fn(async () => generation);
+    const protectedDataAvailable = jest.fn(async () => true);
+    let nativeEvent!: Parameters<
+      Parameters<
+        NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
+      >[0]
+    >[0];
+    let emit!: (event: typeof nativeEvent) => void;
+    NativeModules.ConversationExecutionModule = {
+      encounterProtectedDataGeneration: stamp,
+    };
+    jest.mocked(conversationExecutionNative).mockReturnValue({
+      bridgeAvailable: true,
+      protectedDataAvailable,
+      begin: jest.fn(),
+      end: jest.fn(),
+      isActive: jest.fn(),
+      subscribe(listener) {
+        emit = listener;
+        return () => {};
+      },
     });
-  const view = await render(f.view());
-  try {
-    expect(await screen.findByText('Synthetic question')).toBeVisible();
-    const settledNode = screen.getByText('Synthetic question');
-    const settledNative = stamp.mock.calls.length;
-    jest.mocked(useIsFocused).mockReturnValue(false);
-    await view.rerender(f.view());
-    jest.mocked(useIsFocused).mockReturnValue(true);
-    await view.rerender(f.view());
-    expect(screen.getByText('Synthetic question')).toBeVisible();
-    expect(f.load).toHaveBeenCalledTimes(1);
-    expect(f.runtime.list).toHaveBeenCalledTimes(2);
-    expect(stamp).toHaveBeenCalledTimes(settledNative);
-    await act(() => app.move('background'));
-    let completeProof!: (value: string) => void;
-    stamp.mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          completeProof = resolve;
-        }),
-    );
-    await act(() => app.move('active'));
-    expect(screen.getByText('Synthetic question')).toBe(settledNode);
-    expect(settledNode).toBeVisible();
-    expect(f.load).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('visit-day-questions')).toHaveProp(
-      'pointerEvents',
-      'auto',
-    );
-    expect(preparation()).toHaveProp('accessibilityState', {
-      disabled: true,
-      busy: true,
-    });
-    await fireEvent.press(preparation());
-    expect(onOpen).not.toHaveBeenCalled();
-    await act(() => completeProof(generation));
-    expect(preparation()).toBeEnabled();
-    expect(settledNode).toBeVisible();
-    expect(stamp).toHaveBeenCalledTimes(settledNative + 1);
-    expect(protectedDataAvailable).toHaveBeenCalledTimes(1);
-    expect(f.load).toHaveBeenCalledTimes(1);
-    expect(f.runtime.list).toHaveBeenCalledTimes(2);
+    const onOpen = jest.fn();
+    const f = fixture(undefined, onOpen);
+    const preparation = () =>
+      screen.getByRole('button', {
+        name: t('appointments.preparation.preparationTitle'),
+      });
+    const view = await render(f.view());
+    try {
+      expect(await screen.findByText('Synthetic question')).toBeVisible();
+      const settledNode = screen.getByText('Synthetic question');
+      const settledNative = stamp.mock.calls.length;
+      jest.mocked(useIsFocused).mockReturnValue(false);
+      await view.rerender(f.view());
+      jest.mocked(useIsFocused).mockReturnValue(true);
+      await view.rerender(f.view());
+      expect(screen.getByText('Synthetic question')).toBeVisible();
+      expect(f.load).toHaveBeenCalledTimes(1);
+      expect(f.runtime.list).toHaveBeenCalledTimes(2);
+      await act(() => app.move('background'));
+      let completeProof!: (value: string) => void;
+      stamp.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            completeProof = resolve;
+          }),
+      );
+      await act(() => app.move('active'));
+      expect(screen.getByText('Synthetic question')).toBe(settledNode);
+      expect(screen.getByTestId('visit-day-questions')).toHaveProp(
+        'pointerEvents',
+        'auto',
+      );
+      expect(preparation()).toHaveProp('accessibilityState', {
+        disabled: true,
+        busy: true,
+      });
+      await fireEvent.press(preparation());
+      expect(onOpen).not.toHaveBeenCalled();
+      await act(() => completeProof(positive ? generation : ''));
+      expect(preparation().props.accessibilityState.disabled).toBe(!positive);
+      expect(settledNode).toBeVisible();
+      expect(stamp).toHaveBeenCalledTimes(settledNative + 1);
+      expect(protectedDataAvailable).toHaveBeenCalledTimes(1);
+      expect(f.load).toHaveBeenCalledTimes(1);
+      expect(f.runtime.list).toHaveBeenCalledTimes(2);
 
-    await act(() => notifyReviewedQuestionCommit('other'));
-    expect(f.load).toHaveBeenCalledTimes(1);
-    f.load.mockResolvedValue(
-      savedOverviewQuestions('visit', ['Saved replacement']),
-    );
-    await act(() => notifyReviewedQuestionCommit('visit'));
-    expect(await screen.findByText('Saved replacement')).toBeVisible();
-    expect(f.load).toHaveBeenCalledTimes(2);
+      await act(() => notifyReviewedQuestionCommit('other'));
+      expect(f.load).toHaveBeenCalledTimes(1);
+      f.load.mockResolvedValue(
+        savedOverviewQuestions('visit', ['Saved replacement']),
+      );
+      await act(() => notifyReviewedQuestionCommit('visit'));
+      expect(await screen.findByText('Saved replacement')).toBeVisible();
+      expect(f.load).toHaveBeenCalledTimes(2);
 
-    await act(() => emit({ kind: 'protectedData', available: false }));
-    expect(screen.queryByText('Saved replacement')).toBeNull();
-    generation = '02020202-0202-0202-0202-020202020202';
-    await act(() => emit({ kind: 'protectedData', available: true }));
-    expect(await screen.findByText('Saved replacement')).toBeVisible();
-    expect(f.load).toHaveBeenCalledTimes(3);
+      await act(() => emit({ kind: 'protectedData', available: false }));
+      expect(screen.queryByText('Saved replacement')).toBeNull();
+      generation = '02020202-0202-0202-0202-020202020202';
+      await act(() => emit({ kind: 'protectedData', available: true }));
+      expect(await screen.findByText('Saved replacement')).toBeVisible();
+      expect(f.load).toHaveBeenCalledTimes(3);
 
-    // A missed JS notification is not permission to restore an old read.
-    await act(() => app.move('background'));
-    generation = '03030303-0303-0303-0303-030303030303';
-    f.load.mockResolvedValue(
-      savedOverviewQuestions('visit', ['Current generation']),
-    );
-    await act(() => app.move('active'));
-    expect(screen.queryByText('Saved replacement')).toBeNull();
-    expect(await screen.findByText('Current generation')).toBeVisible();
-    expect(f.load).toHaveBeenCalledTimes(4);
-  } finally {
-    await view.unmount();
-    app.restore();
-    NativeModules.ConversationExecutionModule = initialNative;
-    jest.mocked(conversationExecutionNative).mockReset();
-  }
-});
+      // A missed JS notification is not permission to restore an old read.
+      await act(() => app.move('background'));
+      generation = '03030303-0303-0303-0303-030303030303';
+      f.load.mockResolvedValue(
+        savedOverviewQuestions('visit', ['Current generation']),
+      );
+      await act(() => app.move('active'));
+      expect(screen.queryByText('Saved replacement')).toBeNull();
+      expect(await screen.findByText('Current generation')).toBeVisible();
+      expect(f.load).toHaveBeenCalledTimes(4);
+    } finally {
+      await view.unmount();
+      app.restore();
+      NativeModules.ConversationExecutionModule = initialNative;
+      jest.mocked(conversationExecutionNative).mockReset();
+    }
+  },
+);

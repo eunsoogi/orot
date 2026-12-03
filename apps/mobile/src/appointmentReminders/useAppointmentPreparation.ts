@@ -201,7 +201,14 @@ export function useAppointmentPreparation({
           generation++;
           pending = false;
         }
-      } else if (!published) load().catch(() => undefined);
+      } else if (!published) {
+        load().catch(() => undefined);
+      } else if (!target([published.appointment])) {
+        // A reminder-scoped workspace expires even while a child covers it.
+        // The settled appointment is enough to check expiry without a query.
+        discard();
+        setError(true);
+      }
     };
     load().catch(() => undefined);
     return () => {
