@@ -1,0 +1,163 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { Alert, AppState, StyleSheet, View } from 'react-native';
+import { selectionStore } from '../../aiFeatures/integration/featureServiceFixtures';
+import type { NavigationSurfaceProps } from '../../navigation/NavigationActionBar';
+import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
+import {
+  appContentLayoutOwner,
+  appRouteIsScrollable,
+} from '../../navigation/appContentLayoutPolicy';
+import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { createNavigationController } from '../../navigation/navigationController';
+import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
+import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
+import { createAppleSelectionOption } from '../../providers/selection/options';
+import { AppRouteContent } from '../AppRouteContent';
+import type { AppNavigationRoute } from '../appNavigationRoute';
+import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('../../storage/settingsConsentRepository', () => ({
+  settingsConsentRepository: jest.fn(async () => {
+    throw new Error('Synthetic settings fixture has no persistent consent');
+  }),
+}));
+
+function ReactSurface({ children, testID, style }: NavigationSurfaceProps) {
+  return (
+    <View pointerEvents="box-none" style={style} testID={testID}>
+      {children}
+    </View>
+  );
+}
+
+test.each(['privacy', 'stay-then-discard', 'save'] as const)(
+  'the expanded React Settings rail keeps Back above the page action: %s',
+  async outcome => {
+    const phase = AppState.currentState;
+    AppState.currentState = 'active';
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const controller = createNavigationController<AppNavigationRoute>('root');
+    const persisted = selectionStore(null);
+    const committed = jest.fn();
+    const option = createAppleSelectionOption('available');
+    const settings = recordsRouteTestProps();
+    const serviceDependencies = {
+      selectedAi: {
+        selectionStore: persisted,
+        loadAppleOption: async () => option,
+      },
+    };
+    const view = await render(
+      <NavigationRouteAdapter
+        controller={controller}
+        contentLayoutOwner={appContentLayoutOwner}
+        scrollable={route => appRouteIsScrollable(route, 'settings')}
+        surface={ReactSurface}
+      >
+        {actions => (
+          <AppRouteContent
+            {...settings}
+            activeTab="settings"
+            actions={actions}
+            openProviderSettings={() => controller.push('settings-provider')}
+            serviceDependencies={serviceDependencies}
+            onProviderSelectionCommitted={committed}
+          />
+        )}
+      </NavigationRouteAdapter>,
+    );
+    try {
+      await fireEvent(
+        screen.getByTestId('navigation-window-geometry-sensor'),
+        'geometryChange',
+        { nativeEvent: openGeometry },
+      );
+      const privacy = outcome === 'privacy';
+      const route = privacy ? 'settings-privacy' : 'settings-provider';
+      await fireEvent.press(
+        screen.getByTestId(
+          privacy ? 'settings-open-privacy' : 'settings-open-provider',
+        ),
+      );
+      await screen.findByTestId(
+        privacy ? 'settings-privacy-title' : 'settings-provider-screen',
+      );
+      expect(controller.getSnapshot().currentRoute.name).toBe(route);
+      expect(screen.getByTestId('navigation-right-rail')).toBeVisible();
+      const layout = resolveNavigationRootLayout(
+        createNavigationGeometrySnapshot(openGeometry),
+      );
+      if (layout.placement !== 'right')
+        throw new Error('The Open fixture must admit the right rail');
+      const back = screen.getByTestId('navigation-back');
+      expect(screen.getAllByTestId('navigation-back')).toHaveLength(1);
+      expect(back).toBeEnabled();
+      expect(StyleSheet.flatten(back.parent?.props.style)).toMatchObject({
+        position: 'absolute',
+        top: layout.railTopInset,
+        right: layout.railRightInset,
+      });
+
+      if (privacy) {
+        await fireEvent.press(back);
+      } else {
+        const apple = await screen.findByRole('radio', {
+          name: 'Apple Intelligence',
+        });
+        expect(apple).toBeEnabled();
+        await fireEvent.press(apple);
+        const save = await screen.findByTestId('provider-selection-confirm');
+        expect(save).toBeEnabled();
+        expect(
+          StyleSheet.flatten(save.parent?.props.style).top,
+        ).toBeGreaterThanOrEqual(layout.railTopInset + 48);
+        if (outcome === 'save') {
+          await fireEvent.press(save);
+          const allow = await screen.findByTestId('inference-disclosure-allow');
+          expect(allow).toBeEnabled();
+          expect(persisted.save).not.toHaveBeenCalled();
+          await fireEvent.press(
+            screen.getByTestId('inference-disclosure-cancel'),
+          );
+          expect(controller.getSnapshot().currentRoute.name).toBe(route);
+          expect(persisted.save).not.toHaveBeenCalled();
+          expect(committed).not.toHaveBeenCalled();
+          return;
+        }
+        await fireEvent.press(back);
+        await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+        const stay = alert.mock.calls
+          .at(-1)?.[2]
+          ?.find(button => button.style === 'cancel');
+        await act(async () => stay?.onPress?.());
+        expect(controller.getSnapshot().currentRoute.name).toBe(route);
+        expect(persisted.save).not.toHaveBeenCalled();
+        await fireEvent.press(back);
+        await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
+        const discard = alert.mock.calls
+          .at(-1)?.[2]
+          ?.find(button => button.style === 'destructive');
+        await act(async () => discard?.onPress?.());
+      }
+      await waitFor(() =>
+        expect(controller.getSnapshot().currentRoute.name).toBe('root'),
+      );
+      expect(persisted.save).not.toHaveBeenCalled();
+      expect(committed).not.toHaveBeenCalled();
+    } finally {
+      AppState.currentState = phase;
+      alert.mockRestore();
+      await view.unmount();
+    }
+  },
+);

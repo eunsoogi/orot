@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
+import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT as railSize } from './navigationRootLayout';
 
 interface NavigationActionButtonProps {
   readonly accessibilityLabel: string;
@@ -11,6 +12,7 @@ interface NavigationActionButtonProps {
   readonly onPress: () => void;
   readonly primary?: boolean;
   readonly circular?: boolean;
+  readonly rail?: boolean;
   readonly testID?: string;
 }
 
@@ -24,6 +26,7 @@ export function NavigationActionButton({
   onPress,
   primary = false,
   circular = false,
+  rail = false,
   testID,
 }: NavigationActionButtonProps) {
   return (
@@ -36,6 +39,7 @@ export function NavigationActionButton({
       style={[
         styles.action,
         circular && styles.circular,
+        rail && styles.rail,
         isDarkAppearance && !primary && styles.darkAction,
         primary && styles.primaryAction,
         disabled && styles.disabled,
@@ -73,6 +77,12 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     minWidth: 50,
+    paddingHorizontal: 0,
+  },
+  rail: {
+    minWidth: railSize,
+    width: railSize,
+    minHeight: railSize,
     paddingHorizontal: 0,
   },
   darkAction: { borderColor: '#ffffff' },
