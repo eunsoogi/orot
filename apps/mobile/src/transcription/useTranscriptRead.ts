@@ -57,9 +57,12 @@ export function useTranscriptRead(
   );
 
   useLayoutEffect(() => {
-    const retire = () => {
+    const invalidateOwner = () => {
       request.current++;
       ownerRevision.current++;
+    };
+    const retire = () => {
+      invalidateOwner();
       setResult(undefined);
       setLoading(false);
     };
@@ -74,8 +77,7 @@ export function useTranscriptRead(
       if (value === 'active' && readOwner.current?.() === false) retire();
     });
     return () => {
-      request.current++;
-      ownerRevision.current++;
+      invalidateOwner();
       clear();
       deletion();
       protection?.();
@@ -102,9 +104,10 @@ export function useTranscriptRead(
       .finally(() => {
         if (revision === request.current) setLoading(false);
       });
-    return () => {
+    function cancelRead() {
       request.current++;
-    };
+    }
+    return cancelRead;
   }, [id, service, status, setError, setView]);
 
   const prepareReload = () => {
