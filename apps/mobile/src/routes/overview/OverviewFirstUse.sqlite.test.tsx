@@ -51,6 +51,15 @@ test('confirmed empty Overview offers optional model settings, draft-only exampl
   const ui = await render(f.dashboard());
   try {
     await screen.findByRole('header', { name: title });
+    expect(
+      screen
+        .getAllByTestId(/^overview-(first-use|quick-actions|next-visit-panel)$/)
+        .map(element => element.props.testID),
+    ).toEqual([
+      'overview-first-use',
+      'overview-quick-actions',
+      'overview-next-visit-panel',
+    ]);
     await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
     expect(f.openModel).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: example }));
