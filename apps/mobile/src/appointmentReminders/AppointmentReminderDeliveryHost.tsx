@@ -61,10 +61,10 @@ export function AppointmentReminderDeliveryHost(
     if (!runtime) return;
     let active = true;
     const lifetime = new AbortController();
-    const canWake = () => active && AppState.currentState === 'active';
+    const canReport = () => active && AppState.currentState === 'active';
     const pass = createStartupReminderEvidence(
       status => initial?.classify('reminders', status),
-      () => canWake() && promptAllowed?.() !== false,
+      () => canReport() && promptAllowed?.() !== false,
     );
     let retryWhenNavigationAvailable = false;
     const retryNavigation = () => {
@@ -77,7 +77,8 @@ export function AppointmentReminderDeliveryHost(
     );
     const dailyNavigationWake = createDailyReminderNavigationWake({
       isSettled: () => !controller.getSnapshot().isTransitioning,
-      canWake,
+      // Wake the existing route and protection checks, not just startup evidence.
+      canWake: () => active,
       retry: () => drainDaily(),
     });
     const { destination, deliverDaily, deliver } = createReminderHostDeliveries(
