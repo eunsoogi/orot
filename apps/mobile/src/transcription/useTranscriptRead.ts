@@ -19,19 +19,19 @@ import type {
 
 export function useTranscriptRead(
   id: string | undefined,
-  service: TranscriptEvidenceService,
+  service: Pick<TranscriptEvidenceService, 'load'>,
   status: string | undefined,
   setError: (error: TranscriptError | null) => void,
 ) {
   const [result, setResult] = useState<{
     id: typeof id;
-    service: TranscriptEvidenceService;
+    service: Pick<TranscriptEvidenceService, 'load'>;
     view: TranscriptRecordingView;
   }>();
   const [loading, setLoading] = useState(true);
   const request = useRef(0);
   const ownerRevision = useRef(0);
-  const deleted = useRef(new Set<string>());
+  const pendingDeletions = useRef(new Set<Set<string>>());
   const view =
     result &&
     result.id === id &&
@@ -49,9 +49,7 @@ export function useTranscriptRead(
   const setView = useCallback(
     (next: TranscriptRecordingView | null) => {
       setResult(
-        next &&
-          !deleted.current.has(next.source.id) &&
-          next.ownerCurrent?.() !== false
+        next && next.ownerCurrent?.() !== false
           ? { id, service, view: next }
           : undefined,
       );
@@ -71,7 +69,9 @@ export function useTranscriptRead(
     };
     const clear = subscribeLocalDataClear(retire);
     const deletion = subscribeLocalSourceDeletion((_origin, ids) => {
-      if (ids) for (const deletedId of ids) deleted.current.add(deletedId);
+      if (ids)
+        for (const pending of pendingDeletions.current)
+          for (const deletedId of ids) pending.add(deletedId);
       if (!ids || (lastSource.current && ids.has(lastSource.current))) retire();
     });
     const protection = conversationExecutionNative()?.subscribe(event => {
@@ -92,6 +92,9 @@ export function useTranscriptRead(
   useEffect(() => {
     const revision = ++request.current;
     const previousOwner = readOwner.current;
+    const pending = pendingDeletions.current;
+    const deleted = new Set<string>();
+    pending.add(deleted);
     setLoading(true);
     setError(null);
     service
@@ -99,16 +102,23 @@ export function useTranscriptRead(
       .then(
         next => {
           if (revision === request.current)
-            setView(previousOwner?.() === false ? null : next);
+            setView(
+              previousOwner?.() === false ||
+                (next && deleted.has(next.source.id))
+                ? null
+                : next,
+            );
         },
         () => {
           if (revision === request.current) setError('load');
         },
       )
       .finally(() => {
+        pending.delete(deleted);
         if (revision === request.current) setLoading(false);
       });
     function cancelRead() {
+      pending.delete(deleted);
       request.current++;
     }
     return cancelRead;
@@ -120,11 +130,18 @@ export function useTranscriptRead(
       revision === ownerRevision.current && view?.ownerCurrent?.() !== false;
     return async () => {
       if (!current()) return;
-      const next = await service.load(id);
-      if (!current()) return;
-      request.current++;
-      setView(next);
-      setLoading(false);
+      const pending = pendingDeletions.current;
+      const deleted = new Set<string>();
+      pending.add(deleted);
+      try {
+        const next = await service.load(id);
+        if (!current() || (next && deleted.has(next.source.id))) return;
+        request.current++;
+        setView(next);
+        setLoading(false);
+      } finally {
+        pending.delete(deleted);
+      }
     };
   };
   return { view, prepareReload, loading };
