@@ -1,3 +1,4 @@
+import { appointmentStartTime } from '../calendar/appointmentTime';
 import { View } from 'react-native';
 import { AppointmentFacts } from '../appointments/AppointmentFacts';
 import { LegacySymptomFacts } from '../routes/LegacySymptomFacts';
@@ -43,7 +44,10 @@ export function HealthTimelineRecordDetail({
         </>
       ) : null}
       {row.kind === 'appointment' ? (
-        <AppointmentFacts appointment={row.record} />
+        <AppointmentFacts
+          appointment={row.record}
+          startTime={appointmentStartTime(row.record)}
+        />
       ) : null}
       {row.kind === 'dose_event' && row.record.eventKind !== 'observed' ? (
         <>

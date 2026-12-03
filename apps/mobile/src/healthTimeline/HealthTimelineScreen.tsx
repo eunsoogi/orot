@@ -1,4 +1,10 @@
+import { timelineRecordTime } from './timelineAppointmentTime';
 import { useTimelineResults } from './useTimelineResults';
+import {
+  useCalendarCheckedTimelineReader,
+  useTimelineCalendarAccess,
+} from './useTimelineCalendarAccess';
+import type { CalendarBridge } from '../calendar/types';
 import { useMemo, useRef, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
@@ -34,11 +40,11 @@ type Reader = typeof readProtectedTimeline;
 /** The list owns one vertical scroll lane; source detail has its own native modal. */
 export function HealthTimelineScreen({
   active,
-  calendarAllowed,
+  calendarBridge,
   read = readProtectedTimeline,
 }: {
   readonly active: boolean;
-  readonly calendarAllowed: boolean;
+  readonly calendarBridge: CalendarBridge;
   readonly read?: Reader;
 }) {
   const [dates, setDates] = useState(() => {
@@ -49,6 +55,8 @@ export function HealthTimelineScreen({
   });
   const [kind, setKind] = useState<TimelineFilter | null>(null);
   const { access, revision } = useTimelineReadAccess(active);
+  const calendarGrant = useTimelineCalendarAccess(active, calendarBridge);
+  const checkedRead = useCalendarCheckedTimelineReader(calendarGrant, read);
   // A foreground revision can follow a device time-zone change.
   const range = timelineRange(dates.start, dates.end);
   useNavigationLeaveStateRegistration({
@@ -61,15 +69,15 @@ export function HealthTimelineScreen({
   });
   return (
     <TimelineResults
-      key={JSON.stringify([active, revision, calendarAllowed, dates, kind])}
+      key={JSON.stringify([active, revision, calendarGrant?.id, dates, kind])}
       access={active ? access : 'restricted'}
-      calendarAllowed={calendarAllowed}
+      calendarAllowed={calendarGrant !== null}
       dates={dates}
       kind={kind}
       onDatesChange={setDates}
       onFilterChange={setKind}
       range={range}
-      read={read}
+      read={checkedRead}
     />
   );
 }
@@ -142,7 +150,7 @@ function TimelineResults({
             title={
               label(item.kind === 'encounter' ? 'appointment' : item.kind) +
               ' · ' +
-              formatRecordedAt(item.record.effectiveAt)
+              formatRecordedAt(timelineRecordTime(item))
             }
             summary={timelinePreview(item)}
             testID="health-timeline-source"

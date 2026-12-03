@@ -118,7 +118,7 @@ function isObservationSelection(
 export function HealthRecordsDestination({
   active,
   actions,
-  calendarAllowed,
+  calendarBridge,
   healthRecordDetailSelection,
   loadHealthObservations,
   loadHealthRecordMedications,
@@ -130,11 +130,14 @@ export function HealthRecordsDestination({
   | 'loadHealthObservations'
   | 'loadHealthRecordMedications'
   | 'onHealthRecordDetailSelectionChange'
-> & { readonly active: boolean; readonly calendarAllowed: boolean }) {
+> & {
+  readonly active: boolean;
+  readonly calendarBridge: AppRouteContentProps['calendarBridge'];
+}) {
   const name = actions.route.name;
   if (name === 'health-timeline')
     return (
-      <HealthTimelineScreen active={active} calendarAllowed={calendarAllowed} />
+      <HealthTimelineScreen active={active} calendarBridge={calendarBridge} />
     );
   if (name !== 'health-records' && name !== 'health-records-detail')
     return null;

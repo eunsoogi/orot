@@ -1,3 +1,4 @@
+import { timelineRecordTime } from './timelineAppointmentTime';
 import { appointmentClinicName } from '../appointments/appointmentsPresentation';
 import { displayRecordValue } from '../healthkit/healthRecordsDetailPresentation';
 import {
@@ -39,7 +40,7 @@ export function timelineSections(
 ): TimelineSection[] {
   const sections = new Map<string, TimelineSection>();
   for (const row of records) {
-    const date = new Date(row.record.effectiveAt);
+    const date = new Date(timelineRecordTime(row));
     const key = timelineDay(date);
     let section = sections.get(key);
     if (!section) {

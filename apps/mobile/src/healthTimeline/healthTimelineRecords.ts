@@ -1,4 +1,9 @@
 import {
+  floatingAppointmentPredicate,
+  mergeFloatingAppointments,
+  timelineCursor,
+} from './timelineAppointmentTime';
+import {
   STORAGE_TABLES,
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
@@ -24,7 +29,7 @@ export type TimelineRecord = {
   };
 }[TimelineKind];
 
-type TimelineCursor = {
+export type TimelineCursor = {
   readonly at: string;
   readonly kind: TimelineKind;
   readonly id: string;
@@ -145,6 +150,7 @@ export async function readTimelinePage(
     WHERE source.effective_at IS NOT NULL
       AND ${timeKey} >= ? AND ${timeKey} < ?
       ${sourceCondition(kind, query.calendarAllowed)}
+      ${kind === 'appointment' && query.calendarAllowed ? `AND NOT ${floatingAppointmentPredicate}` : ''}
       ${cursor ? `AND (${timeKey}, '${kind}', source.id) < (?, ?, ?)` : ''}
     ORDER BY time DESC, source.id DESC LIMIT ?
   )`,
@@ -165,24 +171,26 @@ export async function readTimelinePage(
       limit,
     ],
   );
-  const records = result.rows
-    .slice(0, timelinePageSize)
-    .map(row =>
+  const candidates = await mergeFloatingAppointments(
+    sql,
+    query,
+    result.rows.map(row =>
       decode(
         row.kind as TimelineKind,
         row.payload_json,
         row.medication_payload,
         row.assertion_payload,
       ),
-    );
+    ),
+    payload => decode('appointment', payload, null, null),
+    limit,
+    cursor,
+  );
+  const records = candidates.slice(0, timelinePageSize);
   const last = records.at(-1);
   const next =
-    last && result.rows.length > timelinePageSize
-      ? {
-          at: localQueryTimestampKey(last.record.effectiveAt),
-          kind: last.kind,
-          id: last.record.id,
-        }
+    last && candidates.length > timelinePageSize
+      ? timelineCursor(last)
       : undefined;
   return { records, next };
 }

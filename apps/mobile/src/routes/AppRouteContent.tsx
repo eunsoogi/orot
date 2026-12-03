@@ -197,7 +197,7 @@ export function AppRouteContent({
           {...healthRecords}
           actions={actions}
           active={active}
-          calendarAllowed={calendarSync.access === 'fullAccess'}
+          calendarBridge={calendarBridge}
         />
       );
     case 'manual-history':

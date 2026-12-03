@@ -8,10 +8,12 @@ import { appointmentStatusLabel } from './appointmentsPresentation';
 /** Shares the saved appointment detail fields without mounting reminder or edit controls. */
 export function AppointmentFacts({
   appointment,
+  startTime = Date.parse(appointment.effectiveAt),
 }: {
   readonly appointment: Appointment;
+  readonly startTime?: number;
 }) {
-  const formattedDateTime = formatDateTime(new Date(appointment.effectiveAt));
+  const formattedDateTime = formatDateTime(new Date(startTime));
   return (
     <View style={styles.cardFacts}>
       <Text

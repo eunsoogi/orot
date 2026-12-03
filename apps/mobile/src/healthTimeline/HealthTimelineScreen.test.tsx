@@ -1,3 +1,4 @@
+import { bridge } from '../calendar/calendarTestUtils';
 import {
   act,
   fireEvent,
@@ -52,7 +53,7 @@ test('the mounted list opens its exact source and removes detail on protection l
       ? Promise.reject(new Error('synthetic read failure'))
       : operation(database);
   const view = await render(
-    <HealthTimelineScreen active calendarAllowed read={read} />,
+    <HealthTimelineScreen active calendarBridge={bridge()} read={read} />,
   );
   try {
     await fireEvent.press(await screen.findByTestId('health-timeline-source'));

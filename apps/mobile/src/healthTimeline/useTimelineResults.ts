@@ -9,6 +9,8 @@ import {
 } from './healthTimelineRecords';
 import {
   TimelineReadRestricted,
+  TimelineReadRetired,
+  type TimelineReadSession,
   type TimelineAccess,
   type readProtectedTimeline,
 } from './timelineReadAccess';
@@ -38,7 +40,10 @@ export function useTimelineResults(
   const [detail, setDetail] = useState<
     TimelineRecord | 'loading' | 'missing' | 'failed' | null
   >(null);
-  const lifetime = useRef<{ active: boolean } | null>(null);
+  const lifetime = useRef<{
+    active: boolean;
+    session: TimelineReadSession;
+  } | null>(null);
   const from = range?.from;
   const to = range?.to;
   const query = useMemo(
@@ -48,9 +53,9 @@ export function useTimelineResults(
 
   useLayoutEffect(() => {
     if (access !== 'allowed' || !query) return;
-    const generation = { active: true };
+    const generation = { active: true, session: {} };
     lifetime.current = generation;
-    read(sql => readTimelinePage(sql, query)).then(
+    read(sql => readTimelinePage(sql, query), generation.session).then(
       result => {
         if (generation.active) setPage({ ...result, status: 'ready' });
       },
@@ -75,7 +80,10 @@ export function useTimelineResults(
     reading.current = true;
     setPage({ ...page, status: 'loading' });
     try {
-      const result = await read(sql => readTimelinePage(sql, query, page.next));
+      const result = await read(
+        sql => readTimelinePage(sql, query, page.next),
+        generation.session,
+      );
       if (!generation.active) return;
       // Keep source identity scoped to its family, even if a source changes during paging.
       const seen = new Set(page.records.map(timelineIdentity));
@@ -89,7 +97,10 @@ export function useTimelineResults(
       });
     } catch (error) {
       if (generation.active) {
-        if (error instanceof TimelineReadRestricted) {
+        if (error instanceof TimelineReadRetired) {
+          setDetail(null);
+          setPage({ ...initialPage, status: 'failed' });
+        } else if (error instanceof TimelineReadRestricted) {
           setDetail(null);
           setPage({ ...initialPage, status: 'restricted' });
         } else {
@@ -107,18 +118,23 @@ export function useTimelineResults(
     const request = ++selection.current;
     setDetail('loading');
     try {
-      const result = await read(sql =>
-        readTimelineRecord(
-          sql,
-          { kind: row.kind, id: row.record.id },
-          calendarAllowed,
-        ),
+      const result = await read(
+        sql =>
+          readTimelineRecord(
+            sql,
+            { kind: row.kind, id: row.record.id },
+            calendarAllowed,
+          ),
+        generation.session,
       );
       if (generation.active && selection.current === request)
         setDetail(result ?? 'missing');
     } catch (error) {
       if (!generation.active || selection.current !== request) return;
-      if (error instanceof TimelineReadRestricted) {
+      if (error instanceof TimelineReadRetired) {
+        setDetail(null);
+        setPage({ ...initialPage, status: 'failed' });
+      } else if (error instanceof TimelineReadRestricted) {
         setDetail(null);
         setPage({ ...initialPage, status: 'restricted' });
       } else {
