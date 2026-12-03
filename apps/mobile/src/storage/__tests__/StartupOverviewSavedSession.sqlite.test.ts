@@ -46,6 +46,8 @@ test.each([
   'hidden session',
   'other handle',
   'writer',
+  'pending startup writer',
+  'protection lost while writer pending',
   'selection ABA',
   'denied',
   'silent lock',
@@ -108,11 +110,46 @@ test.each([
         evidence.push(sql);
       });
       const transaction = jest.spyOn(raw, 'transaction');
-      const receipt = await readStartupOverviewSavedSession({
+      const startupWriter =
+        mode === 'pending startup writer' ||
+        mode === 'protection lost while writer pending';
+      const writerEntered = gate();
+      const writerExit = gate();
+      const writer = startupWriter
+        ? db.transaction(async tx => {
+            await tx.execute(
+              'CREATE TABLE synthetic_startup_writer (id INTEGER)',
+            );
+            writerEntered.release();
+            await writerExit.reached;
+          })
+        : undefined;
+      if (writer) {
+        await writerEntered.reached;
+        evidence.length = 0;
+      }
+      const reading = readStartupOverviewSavedSession({
         database: db,
         isCurrentDatabase: candidate => current && candidate === db,
         signal,
       });
+      if (writer) {
+        try {
+          if (mode === 'protection lost while writer pending') {
+            DeviceEventEmitter.emit('ConversationExecutionChanged', {
+              kind: 'protectedData',
+              available: false,
+            });
+            await expect(reading).resolves.toEqual({ status: 'unavailable' });
+          }
+          expect(evidence).toEqual([]);
+        } finally {
+          writerExit.release();
+          await writer;
+        }
+        if (mode === 'protection lost while writer pending') return;
+      }
+      const receipt = await reading;
       if (mode === 'stable') {
         // The exact pointer and session are selected in a single statement.
         expect(evidence).toHaveLength(3);
@@ -216,7 +253,9 @@ test.each([
         expect(await confirming).toBe(false);
       }
       const confirms =
-        mode === 'stable' || mode === 'same-pointer canonical admission';
+        mode === 'stable' ||
+        mode === 'same-pointer canonical admission' ||
+        mode === 'pending startup writer';
       expect(await receipt.confirm()).toBe(confirms);
       expect(receipt.current()).toBe(confirms);
       if (mode === 'stable') {
