@@ -13,7 +13,15 @@ export const recordingExportOptionStyles = StyleSheet.create({
     minHeight: 112,
     padding: 16,
   },
-  stackedCard: { alignItems: 'stretch', flexDirection: 'column', gap: 8 },
+  stackedCard: { padding: 0 },
+  stackedAction: {
+    alignItems: 'stretch',
+    flexDirection: 'column',
+    gap: 8,
+    padding: 16,
+    paddingBottom: 8,
+  },
+  stackedDescription: { paddingHorizontal: 16, paddingBottom: 16 },
   // Keep the share glyph beside the compact icon, not in the scaled copy column.
   stackedHeader: {
     alignItems: 'center',

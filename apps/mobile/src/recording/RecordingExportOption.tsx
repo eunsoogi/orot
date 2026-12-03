@@ -34,6 +34,7 @@ export default function RecordingExportOption({
   // The fixed side icons leave too little room for scaled copy in an inline card.
   const { fontScale } = useWindowDimensions();
   const stacked = !listRow && fontScale > 1.3;
+  const regularLayout = listRow ? styles.listRow : styles.card;
   const icon = (
     <View
       style={[
@@ -54,7 +55,7 @@ export default function RecordingExportOption({
       <AppSymbol name="chevron.right" size={15} color={appColors.secondary} />
     </View>
   );
-  return (
+  const action = (
     <Pressable
       accessibilityHint={hint}
       accessibilityLabel={title}
@@ -64,10 +65,9 @@ export default function RecordingExportOption({
       onPress={onPress}
       style={[
         styles.option,
-        listRow ? styles.listRow : styles.card,
-        stacked && styles.stackedCard,
+        stacked ? styles.stackedAction : regularLayout,
         divider && materialLibraryStyles.divider,
-        disabled && styles.disabled,
+        disabled && !stacked && styles.disabled,
       ]}
       testID={testID}
     >
@@ -81,10 +81,25 @@ export default function RecordingExportOption({
       )}
       <View style={stacked ? styles.stackedCopy : styles.copy}>
         <AppText style={styles.title}>{title}</AppText>
-        <AppText style={styles.description}>{description}</AppText>
+        {!stacked && (
+          <AppText style={styles.description}>{description}</AppText>
+        )}
       </View>
       {!stacked && trailing}
     </Pressable>
+  );
+  if (!stacked) return action;
+
+  // The full-size explanation remains readable without enlarging the button's hit frame.
+  return (
+    <View
+      style={[styles.card, styles.stackedCard, disabled && styles.disabled]}
+    >
+      {action}
+      <AppText style={[styles.description, styles.stackedDescription]}>
+        {description}
+      </AppText>
+    </View>
   );
 }
 
