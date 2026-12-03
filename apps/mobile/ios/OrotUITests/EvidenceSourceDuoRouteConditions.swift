@@ -149,6 +149,7 @@ extension EvidenceSourceDuoUITests {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         guard outcome == .completed else {
+            attachHistoryOwnershipFailure(app, name: name)
             XCTFail("Native read-only History answer, dated source and closed keyboard were not observed: " + name)
             throw SettledRouteError.unsatisfied
         }
@@ -167,6 +168,50 @@ extension EvidenceSourceDuoUITests {
         geometry.lifetime = .keepAlways
         add(geometry)
         return citation
+    }
+
+    /// Inventory matching owners separately so a retained Overview cannot stand in for History.
+    @MainActor
+    private func attachHistoryOwnershipFailure(_ app: XCUIApplication, name: String) {
+        func matching(_ owner: XCUIElement, identifier: String) -> XCUIElementQuery {
+            owner.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", identifier))
+        }
+
+        // Bound frame reads per query and capture neither draft values nor arbitrary labels.
+        func describe(_ label: String, _ query: XCUIElementQuery) -> [String] {
+            let count = query.count
+            return ["\(label): count=\(count)"] + (0..<min(count, 4)).map { index in
+                let element = query.element(boundBy: index)
+                return "  [\(index)] role=\(element.elementType) frame=\(element.frame)"
+            }
+        }
+
+        let roots = matching(app, identifier: "conversation-read-only-transcript")
+        var lines = describe("read-only History roots", roots)
+        for index in 0..<min(roots.count, 4) {
+            let root = roots.element(boundBy: index)
+            let scrolls = matching(root, identifier: "rag-conversation-history")
+            lines += describe("History root \(index) scroll candidates", scrolls)
+            for scrollIndex in 0..<min(scrolls.count, 4) {
+                let scroll = scrolls.element(boundBy: scrollIndex)
+                lines += describe("  Scroll \(scrollIndex) synthetic answer", scroll.descendants(matching: .any).matching(NSPredicate(
+                    format: "identifier == %@ AND label CONTAINS %@",
+                    "rag-conversation-answer-body", "화면 동작 확인을 위한 합성 원문입니다.",
+                )))
+                lines += describe("  Scroll \(scrollIndex) dated citation", scroll.descendants(matching: .any).matching(NSPredicate(
+                    format: "identifier MATCHES %@ AND label CONTAINS %@",
+                    "rag-conversation-message-[0-9]+-citation-[0-9]+", "건강 기록 · 2026-10-20",
+                )))
+            }
+        }
+        lines += describe("Overview title", matching(app, identifier: "overview-title"))
+        lines += describe("Overview composer input", matching(app, identifier: "rag-conversation-input"))
+        lines += describe("Overview History action", matching(app, identifier: "conversation-composer-history"))
+        lines += describe("Keyboard", app.keyboards)
+        let attachment = XCTAttachment(string: lines.joined(separator: "\n"))
+        attachment.name = name + "-ownership-failure"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     @MainActor
