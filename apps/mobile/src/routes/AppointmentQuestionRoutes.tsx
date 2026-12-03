@@ -1,3 +1,9 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import {
+  appointmentRepositoryOwnerKey,
+  isCurrentAppointmentRepository,
+} from '../storage/appointmentRepositoryOwner';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import { RouteLoadError } from './RouteLoadError';
 import { t } from '../i18n';
@@ -58,8 +64,31 @@ export function AppointmentManagementRoute({
   'actions' | 'appointmentRepository' | 'refreshAppointments'
 > & { active: boolean }) {
   const openPreparation = useOpenAppointmentPreparation(actions);
-  return appointmentRepository ? (
+  const [, recheckOwner] = useState(0);
+  useEffect(() => {
+    if (!active || !appointmentRepository) return;
+    let refreshing = false;
+    const check = () => {
+      if (isCurrentAppointmentRepository(appointmentRepository)) return;
+      recheckOwner(value => value + 1);
+      if (refreshing) return;
+      refreshing = true;
+      refreshAppointments()
+        .catch(() => undefined)
+        .finally(() => {
+          refreshing = false;
+        });
+    };
+    const phase = AppState.addEventListener('change', value => {
+      if (value === 'active') check();
+    });
+    if (AppState.currentState === 'active') check();
+    return () => phase.remove();
+  }, [active, appointmentRepository, refreshAppointments]);
+  return appointmentRepository &&
+    isCurrentAppointmentRepository(appointmentRepository) ? (
     <AppointmentsScreen
+      key={appointmentRepositoryOwnerKey(appointmentRepository)}
       fullNavigationLane
       active={active}
       repository={appointmentRepository}
