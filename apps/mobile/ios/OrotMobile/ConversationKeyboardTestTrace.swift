@@ -118,6 +118,14 @@
             NotificationCenter.default.removeObserver(self)
         }
 
+        /// Observe the UIKit editing boundary without replacing React Native's text view delegate.
+        @objc private func didBeginEditing(_ note: Notification) {
+            guard let input, note.object as? UITextView === input,
+                  let root, let window, owns(root, window), input.window === window
+            else { return }
+            record("input-did-begin-editing")
+        }
+
         @objc private func hiding(_ note: Notification) {
             if accepts(note) {
                 hideCount += 1
@@ -175,6 +183,10 @@
                 // idle and arrive after the keyboard is already gone. This seam is test-only.
                 if focusAccepted == nil, let input, input.window === window, !input.isFirstResponder {
                     record("refocus-request", top: top)
+                    NotificationCenter.default.addObserver(
+                        self, selector: #selector(didBeginEditing),
+                        name: UITextView.textDidBeginEditingNotification, object: input,
+                    )
                     focusAccepted = input.becomeFirstResponder()
                     record(focusAccepted == true ? "refocus-accepted" : "refocus-rejected", top: top)
                 }
@@ -191,6 +203,9 @@
             guard timeline.count < 180 else { droppedEvents += 1; return }
             var entry: [String: Any] = ["event": event, "time": CACurrentMediaTime(), "hideCount": hideCount]
             entry["top"] = top
+            if event != "frame" {
+                entry["inputIsFirstResponder"] = input?.isFirstResponder
+            }
             timeline.append(entry)
         }
 
