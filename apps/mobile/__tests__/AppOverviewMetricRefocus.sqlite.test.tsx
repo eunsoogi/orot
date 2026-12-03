@@ -106,6 +106,21 @@ test.each(['deleted', 'settled'] as const)(
       else expect(ordinaryValue()).toBeVisible();
       expect(workout).toHaveBeenCalledTimes(mode === 'deleted' ? 2 : 1);
       expect(f.queries.filter(chartQuery)).toHaveLength(+(mode === 'deleted'));
+      if (mode === 'settled') {
+        const charts = screen.getByTestId('overview-health-sections');
+        await fireEvent.press(edit());
+        await screen.findByTestId('overview-metric-selection-screen');
+        await waitFor(() =>
+          expect(screen.getByTestId('navigation-back')).toBeEnabled(),
+        );
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+        expect(await screen.findByTestId('overview-health-sections')).toBe(
+          charts,
+        );
+        expect(ordinaryValue()).toBeVisible();
+        expect(workout).toHaveBeenCalledTimes(1);
+        expect(f.queries.filter(chartQuery)).toHaveLength(0);
+      }
       await view.unmount();
     } finally {
       jest.useRealTimers();

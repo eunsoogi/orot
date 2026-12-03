@@ -105,7 +105,7 @@ test('shows a saved local time and current denied permission state after reopeni
   }
 });
 
-test('refreshes revoked notification access when the app returns to Settings', async () => {
+test('keeps settled Settings without rereading the reminder and detects revoked access on return', async () => {
   native.read.mockResolvedValue({ enabled: true, hour: 9, minute: 5 });
   native.reconcile.mockResolvedValue({
     status: 'scheduled',
@@ -121,18 +121,38 @@ test('refreshes revoked notification access when the app returns to Settings', a
       ),
     ).toBeTruthy();
 
+    const onChange = appState.mock.calls[0]?.[1];
+    expect(onChange).toBeDefined();
+    const scheduled = screen.getByText(
+      t('settings.dailyReminder.scheduled', { time: '09:05' }),
+    );
+    const visibleTime = screen.getByText('09:05');
+    const returnToSettings = async () =>
+      act(async () => {
+        onChange?.('background');
+        onChange?.('active');
+      });
+
+    await returnToSettings();
+    expect(native.read).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('09:05')).toBe(visibleTime);
+    expect(
+      screen.getByText(
+        t('settings.dailyReminder.scheduled', { time: '09:05' }),
+      ),
+    ).toBe(scheduled);
+
     native.reconcile.mockResolvedValue({
       status: 'denied',
       authorization: 'denied',
       requestIdentifiers: [],
     });
-    const onChange = appState.mock.calls[0]?.[1];
-    expect(onChange).toBeDefined();
-    await act(async () => onChange?.('active'));
-
+    await returnToSettings();
     expect(
       await screen.findByText(t('settings.dailyReminder.denied')),
     ).toBeTruthy();
+    expect(screen.getByText('09:05')).toBe(visibleTime);
+    expect(native.read).toHaveBeenCalledTimes(1);
     expect(native.save).not.toHaveBeenCalled();
   } finally {
     appState.mockRestore();

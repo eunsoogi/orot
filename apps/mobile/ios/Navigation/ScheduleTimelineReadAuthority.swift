@@ -22,6 +22,11 @@ final class ScheduleTimelineReadAuthority: @unchecked Sendable {
     private var generation = UUID()
     private var owners: [String: Owner] = [:]
 
+    /// The same invalidation that retires a range can reject a parked upcoming snapshot.
+    var currentGeneration: String {
+        lock.withLock { generation.uuidString }
+    }
+
     func issueOwner() -> String? {
         lock.withLock {
             guard owners.count < 16 else { return nil }

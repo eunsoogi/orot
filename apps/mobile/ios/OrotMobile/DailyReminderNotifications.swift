@@ -116,7 +116,8 @@ actor DailyReminderNotifications {
     static let requestIdentifier = "com.orot.daily-report"
     private let defaults: UserDefaults
     private let center: any DailyReminderCenter
-    private let key = "com.orot.daily-report.preference"
+    private static let preferenceKey = "com.orot.daily-report.preference"
+    private var preference: DailyReminderPreference?
     private var pending: Task<[String: Any], Never>?
 
     init(defaults: UserDefaults = .standard, center: (any DailyReminderCenter)? = nil) {
@@ -125,8 +126,18 @@ actor DailyReminderNotifications {
     }
 
     func read() -> [String: Any]? {
-        guard let value = defaults.dictionary(forKey: key), let preference = DailyReminderPreference(value) else { return nil }
-        return preference.dictionary
+        savedPreference()?.dictionary
+    }
+
+    private func savedPreference() -> DailyReminderPreference? {
+        if let preference {
+            return preference
+        }
+        // This actor is the only writer. Reuse a known value, but do not
+        // cache an unavailable preference while protected storage may be locked.
+        guard let value = defaults.dictionary(forKey: Self.preferenceKey) else { return nil }
+        preference = DailyReminderPreference(value)
+        return preference
     }
 
     func save(_ value: [String: Any]) async -> [String: Any] {
@@ -134,7 +145,8 @@ actor DailyReminderNotifications {
             recordDailyReminderDiagnostic(.dailyInvalidPreference)
             return ["status": "error", "requestIdentifiers": []]
         }
-        defaults.set(preference.dictionary, forKey: key)
+        defaults.set(preference.dictionary, forKey: Self.preferenceKey)
+        self.preference = preference
         return await enqueue(requestPermission: preference.enabled)
     }
 
@@ -153,7 +165,7 @@ actor DailyReminderNotifications {
     }
 
     private func apply(requestPermission: Bool) async -> [String: Any] {
-        guard let value = defaults.dictionary(forKey: key), let preference = DailyReminderPreference(value), preference.enabled else {
+        guard let preference = savedPreference(), preference.enabled else {
             recordDailyReminderDiagnostic(.dailyDisabled)
             cancel()
             return ["status": "disabled", "requestIdentifiers": []]

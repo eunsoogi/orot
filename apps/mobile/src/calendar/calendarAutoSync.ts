@@ -9,6 +9,7 @@ import type {
   CalendarBridge,
   CalendarEvent,
   CalendarQueryCoverage,
+  CalendarSourceState,
 } from './types';
 
 export interface CalendarAutoSyncState {
@@ -45,6 +46,8 @@ export class CalendarAutoSyncController {
   private eventSubscription: { remove: () => void } | undefined;
   private appStateSubscription: { remove: () => void } | undefined;
   private refreshIntent = 0;
+  private phaseRevision = 0;
+  private settledSource: CalendarSourceState | undefined;
   private preservation: ReturnType<ScheduleUpcomingAuthority['getSnapshot']> =
     null;
   private accessRequests = 0;
@@ -81,12 +84,13 @@ export class CalendarAutoSyncController {
         (this.previousAppState === 'background' ||
           this.previousAppState === 'inactive') &&
         state === 'active';
+      if (state !== this.previousAppState) this.phaseRevision += 1;
       this.previousAppState = state;
-      if (
-        returnedToForeground ||
-        (state === 'active' && this.timelineAuthority.getSnapshot() === null)
-      )
+      if (returnedToForeground) {
+        this.revalidateForeground();
+      } else if (state === 'active' && this.snapshot.access === null) {
         this.enqueueRefresh(this.timelineAuthority.getSnapshot());
+      }
     });
     return this.refresh();
   };
@@ -94,6 +98,8 @@ export class CalendarAutoSyncController {
   readonly stop = (): void => {
     if (!this.started) return;
     this.started = false;
+    this.phaseRevision += 1;
+    this.settledSource = undefined;
     this.timelineAuthority.invalidate();
     this.eventSubscription?.remove();
     this.appStateSubscription?.remove();
@@ -106,6 +112,60 @@ export class CalendarAutoSyncController {
    * Serializes event-change and foreground reads, discarding a snapshot when a newer trigger arrived.
    */
   readonly refresh = (): Promise<void> => this.enqueueRefresh(null);
+
+  /**
+   * A return checks permission and change identity separately from event data.
+   * A newer refresh, permission prompt, or lifecycle transition wins over this probe.
+   */
+  private async revalidateForeground(): Promise<void> {
+    const readSource = this.bridge.readEventSourceState;
+    const settled = this.settledSource;
+    if (!readSource) {
+      await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
+      return;
+    }
+    const phase = this.phaseRevision;
+    const intent = this.refreshIntent;
+    const current = () =>
+      this.started &&
+      this.previousAppState === 'active' &&
+      this.phaseRevision === phase &&
+      this.refreshIntent === intent;
+    let source: CalendarSourceState;
+    try {
+      source = await readSource();
+    } catch {
+      if (current()) this.withholdCalendar(null);
+      return;
+    }
+    if (!current()) return;
+    if (source.access !== 'fullAccess') {
+      if (this.snapshot.access !== source.access)
+        this.withholdCalendar(source.access);
+      return;
+    }
+    if (
+      settled?.access !== 'fullAccess' ||
+      settled.generation !== source.generation ||
+      this.snapshot.error ||
+      !this.timelineAuthority.getSnapshot()
+    )
+      await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
+  }
+
+  private withholdCalendar(access: CalendarAccessState | null): void {
+    this.settledSource = undefined;
+    this.refreshIntent += 1;
+    this.timelineAuthority.invalidate();
+    this.update({
+      ...this.snapshot,
+      access,
+      events: [],
+      query: null,
+      loading: false,
+      error: access === null,
+    });
+  }
 
   private enqueueRefresh(
     park: ReturnType<ScheduleUpcomingAuthority['getSnapshot']>,
@@ -133,6 +193,7 @@ export class CalendarAutoSyncController {
           const result = await listUpcomingEvents();
           // A later trigger makes this response stale; its queued read will publish the current view.
           if (this.started && queryIntent === this.refreshIntent) {
+            this.settledSource = result.sourceState;
             this.update({
               ...this.snapshot,
               access: result.access,

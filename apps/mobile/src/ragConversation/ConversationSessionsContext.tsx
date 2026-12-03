@@ -48,8 +48,24 @@ export function ConversationSessionsProvider({
     [store, subscribeRootConversationVisibility],
   );
   useEffect(() => {
+    let revision = 0;
+    let pending = false;
+    let needsRetry = false;
+    let resumedWhilePending = false;
     const reconcile = () => {
-      reconcileStoredConversationPhotos().catch(() => {});
+      const started = ++revision;
+      pending = true;
+      needsRetry = false;
+      resumedWhilePending = false;
+      const recordResult = (finished: boolean) => {
+        if (started !== revision) return;
+        pending = false;
+        needsRetry = !finished;
+        if (needsRetry && resumedWhilePending) reconcile();
+      };
+      reconcileStoredConversationPhotos().then(recordResult, () =>
+        recordResult(false),
+      );
     };
     reconcile();
     const clear = subscribeLocalDataClear(() => {
@@ -58,9 +74,14 @@ export function ConversationSessionsProvider({
     });
     const visibility = subscribeConversationVisibility(reconcile);
     const foreground = AppState.addEventListener('change', phase => {
-      if (phase === 'active') reconcile();
+      // A successful inventory is invalidated by a storage change, not by
+      // showing the app again. Retry work that native protection interrupted.
+      if (phase !== 'active') return;
+      if (needsRetry) reconcile();
+      else if (pending) resumedWhilePending = true;
     });
     return () => {
+      revision++;
       clear();
       visibility();
       foreground.remove();

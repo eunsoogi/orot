@@ -1,5 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
+import { subscribeOverviewWidgetSelection } from './metricSelection';
 import { overviewMetricWindow } from './overviewMetricWindow';
 import type { subscribeOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import {
@@ -19,8 +20,8 @@ import {
 import { StartupOverviewContext } from './startupOverviewHandoff';
 import { AppState } from 'react-native';
 
-/** A covered but still mounted root may finish already-dispatched work; opening
- * a different route always ends that read. No hidden root can start a read. */
+/** A mounted root may keep its settled snapshot behind a tab or child route.
+ * Opening a child retires pending work. A hidden root cannot start a read. */
 export function useOverviewPendingTabRead() {
   const routeFocused = useIsFocused();
   const dashboardVisible = useContext(ConversationOverviewVisibility);
@@ -95,7 +96,9 @@ export function useOverviewPendingTabRead() {
     visible,
     tabRead,
     claimStartup,
-    readOwner: routeFocused && (focused || tabRead.current !== null),
+    readOwner:
+      typeof tabRead.current === 'function' ||
+      (routeFocused && (focused || tabRead.current === 'pending')),
   };
 }
 
@@ -142,11 +145,13 @@ export function useOverviewPresentationInvalidators(
   useEffect(() => {
     const clear = subscribeLocalDataClear(invalidate);
     const deletion = subscribeLocalSourceDeletion(invalidate);
+    const selection = subscribeOverviewWidgetSelection(retry);
     return () => {
       clear();
       deletion();
+      selection();
     };
-  }, [invalidate]);
+  }, [invalidate, retry]);
   useEffect(
     () => (focused ? armOverviewMetricDayBoundary(retry) : undefined),
     [focused, attempt, retry],

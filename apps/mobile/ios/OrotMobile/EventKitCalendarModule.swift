@@ -54,14 +54,32 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         }
     }
 
+    /// Sample authorization and the EventKit change generation without fetching any events.
+    @objc(readEventSourceState:rejecter:)
+    public func readEventSourceState(
+        _ resolve: @escaping RCTPromiseResolveBlock,
+        rejecter _: @escaping RCTPromiseRejectBlock,
+    ) {
+        eventQueue.async {
+            resolve(Self.eventSourceState() as NSDictionary)
+        }
+    }
+
+    private static func eventSourceState() -> [String: String] {
+        _ = ScheduleTimelineStoreInvalidation.observe
+        return [
+            "access": EventKitCalendarSnapshot.currentAccess(),
+            "generation": ScheduleTimelineReadAuthority.shared.currentGeneration,
+        ]
+    }
+
     @objc(listUpcomingEvents:rejecter:)
     public func listUpcomingEvents(
         _ resolve: @escaping RCTPromiseResolveBlock,
         rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            let access = EventKitCalendarSnapshot.currentAccess()
-            resolve(self.upcomingEvents(access: access) as NSDictionary)
+            resolve(self.upcomingEvents() as NSDictionary)
         }
     }
 
@@ -111,8 +129,8 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            self.requestAccessIfNeeded { access in
-                resolve(self.upcomingEvents(access: access) as NSDictionary)
+            self.requestAccessIfNeeded { _ in
+                resolve(self.upcomingEvents() as NSDictionary)
             }
         }
     }
@@ -171,7 +189,9 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         }
     }
 
-    private func upcomingEvents(access: String) -> [String: Any] {
+    private func upcomingEvents() -> [String: Any] {
+        let source = Self.eventSourceState()
+        let access = source["access"] ?? "denied"
         let start = Date()
         let end = Calendar.current.date(byAdding: .year, value: 1, to: start) ?? start
         let predicate = eventStore.predicateForEvents(
@@ -189,9 +209,18 @@ public final class EventKitCalendarModule: RCTEventEmitter {
                 return $0.startDate < $1.startDate
             }
         let events = matching.compactMap(EventKitCalendarSnapshot.serialize)
+        let current = Self.eventSourceState()
+        if current["access"] != access {
+            // A grant during a read cannot turn an unread calendar into an
+            // authorized empty result. A revocation always withholds old data.
+            let withheld = access == "fullAccess" ? current : source
+            return ["access": withheld["access"] ?? "denied", "events": [], "sourceState": withheld]
+        }
+        // Capture the generation before the read so an overlapping change cannot validate stale data.
         // A missing stable identifier cannot be revalidated; disclose any omitted occurrence.
         return [
             "access": access,
+            "sourceState": source,
             "events": events,
             "query": [
                 "fromInclusive": Self.fractionalTimestampFormatter.string(from: start),

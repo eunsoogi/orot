@@ -1,5 +1,15 @@
 import type { RecordRepository } from '@orot/storage';
 
+const widgetSelectionListeners = new Set<() => void>();
+
+/** The parked dashboard invalidates on a committed edit, independently of navigation. */
+export function subscribeOverviewWidgetSelection(listener: () => void) {
+  widgetSelectionListeners.add(listener);
+  return () => {
+    widgetSelectionListeners.delete(listener);
+  };
+}
+
 export const overviewMetrics = [
   'sleep',
   'heartRate',
@@ -244,4 +254,5 @@ export async function saveOverviewWidgetSelection(
       updatedAt,
     });
   });
+  for (const listener of widgetSelectionListeners) listener();
 }

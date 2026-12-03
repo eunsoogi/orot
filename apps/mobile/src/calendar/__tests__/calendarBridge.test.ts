@@ -130,3 +130,23 @@ test('range reads use only the explicit query and never request access', async (
   expect(query).toHaveBeenCalledWith(from, to);
   expect(request).not.toHaveBeenCalled();
 });
+
+test('source state checks read only authorization and change identity', async () => {
+  const state = { access: 'fullAccess' as const, generation: 'synthetic' };
+  const native = {
+    readEventSourceState: jest.fn(async () => state),
+    requestEventAccess: jest.fn(),
+    listUpcomingEvents: jest.fn(),
+    requestAccessAndListUpcomingEvents: jest.fn(),
+    findEvent: jest.fn(),
+    addListener: jest.fn(),
+    removeListeners: jest.fn(),
+  };
+
+  await expect(
+    createCalendarBridge(native).readEventSourceState?.(),
+  ).resolves.toEqual(state);
+  expect(native.readEventSourceState).toHaveBeenCalledTimes(1);
+  expect(native.listUpcomingEvents).not.toHaveBeenCalled();
+  expect(native.requestEventAccess).not.toHaveBeenCalled();
+});

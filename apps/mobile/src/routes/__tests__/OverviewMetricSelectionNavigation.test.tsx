@@ -167,6 +167,7 @@ test('separate editor discards Cancel and saves all five ordered cards into the 
     await fireEvent.press(cancel());
     await screen.findByTestId('overview-metric-grid');
     expect(controller.getSnapshot().currentRoute.name).toBe('root');
+    expect(loadOverviewMetrics).toHaveBeenCalledTimes(metricLoads);
     expect(await loadOverviewMetricSelection(records)).toEqual(initial);
     await openEditor();
     expect(choice('sleep').props.accessibilityState.checked).toBe(true);

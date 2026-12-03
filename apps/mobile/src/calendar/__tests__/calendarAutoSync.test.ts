@@ -140,6 +140,66 @@ describe('CalendarAutoSyncController', () => {
     }
   });
 
+  it('refreshes on a changed native generation and clears revoked events without a payload read', async () => {
+    const original = AppState.currentState;
+    AppState.currentState = 'active';
+    let onPhase: ((state: AppStateStatus) => void) | undefined;
+    const subscribe = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_event, listener) => {
+        onPhase = listener;
+        return { remove: jest.fn() } as never;
+      });
+    const startup = { access: 'fullAccess' as const, generation: 'start' };
+    const edited = { ...startup, generation: 'edited' };
+    const denial = { ...edited, access: 'denied' as const };
+    const readEventSourceState = jest
+      .fn()
+      .mockResolvedValueOnce(edited)
+      .mockResolvedValueOnce(denial);
+    const listUpcomingEvents = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ...fullAccess(event('startup')),
+        sourceState: startup,
+      })
+      .mockResolvedValueOnce({
+        ...fullAccess(event('edited')),
+        sourceState: edited,
+      });
+    const calendar = bridge({ listUpcomingEvents, readEventSourceState });
+    const controller = new CalendarAutoSyncController(calendar.value);
+    const returnToForeground = () => {
+      onPhase?.('background');
+      onPhase?.('active');
+    };
+
+    try {
+      await controller.start();
+      const changed = waitForEvents(controller, 'edited');
+      returnToForeground();
+      await changed;
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(2);
+
+      returnToForeground();
+      await Promise.resolve();
+      expect(controller.getSnapshot()).toMatchObject({
+        access: 'denied',
+        events: [],
+        query: null,
+        loading: false,
+      });
+      expect(
+        controller.getSnapshot().timelineAuthority?.getSnapshot(),
+      ).toBeNull();
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(2);
+    } finally {
+      controller.stop();
+      subscribe.mockRestore();
+      AppState.currentState = original;
+    }
+  });
+
   it('serializes overlapping refreshes and publishes only the latest EventKit snapshot', async () => {
     const first = deferred<UpcomingCalendarEvents>();
     const second = deferred<UpcomingCalendarEvents>();

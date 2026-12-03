@@ -62,9 +62,12 @@ function resultStatus(
 export function useDailyReminderSettings() {
   const [state, setState] = useState(initialState);
   const requestID = useRef(0);
+  const savedPreference = useRef<DailyReminderPreference | null>(null);
+  const updatingPreference = useRef(false);
 
   const refresh = useCallback(async () => {
     const request = ++requestID.current;
+    updatingPreference.current = true;
     setState(current => ({
       ...current,
       loading: !current.hasLoaded,
@@ -77,6 +80,7 @@ export function useDailyReminderSettings() {
         native.reconcile(),
       ]);
       if (request !== requestID.current) return;
+      savedPreference.current = preference;
       setState(current => {
         const pendingMatches =
           current.pendingPreference != null &&
@@ -118,11 +122,14 @@ export function useDailyReminderSettings() {
         saving: false,
         status: 'error',
       }));
+    } finally {
+      if (request === requestID.current) updatingPreference.current = false;
     }
   }, []);
 
   const save = useCallback(async (preference: DailyReminderPreference) => {
     const request = ++requestID.current;
+    updatingPreference.current = true;
     setState(current => ({
       ...current,
       loadError: false,
@@ -133,6 +140,7 @@ export function useDailyReminderSettings() {
     try {
       const result = await dailyReminderNative().save(preference);
       if (request !== requestID.current) return;
+      savedPreference.current = preference;
       setState(current => ({
         ...current,
         authorization: result.authorization,
@@ -156,13 +164,42 @@ export function useDailyReminderSettings() {
         saving: false,
         status: 'error',
       }));
+    } finally {
+      if (request === requestID.current) updatingPreference.current = false;
     }
   }, []);
 
   useEffect(() => {
     refresh();
     const subscription = AppState.addEventListener('change', nextState => {
-      if (nextState === 'active') refresh();
+      // The mounted form owns its saved value. iOS can independently change
+      // notification access while backgrounded, so reconcile only scheduling.
+      if (
+        nextState !== 'active' ||
+        updatingPreference.current ||
+        !savedPreference.current?.enabled
+      )
+        return;
+      const request = ++requestID.current;
+      const reconcile = async () => {
+        try {
+          const result = await dailyReminderNative().reconcile();
+          if (request !== requestID.current) return;
+          setState(current => ({
+            ...current,
+            authorization: result.authorization,
+            status: resultStatus(result),
+          }));
+        } catch {
+          if (request !== requestID.current) return;
+          setState(current => ({
+            ...current,
+            authorization: undefined,
+            status: 'error',
+          }));
+        }
+      };
+      reconcile();
     });
     return () => {
       requestID.current += 1;
