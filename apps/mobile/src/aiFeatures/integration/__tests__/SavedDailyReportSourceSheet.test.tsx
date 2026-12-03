@@ -155,3 +155,24 @@ test('a replaced database retires a pending handoff and permits reopening', asyn
   await f.settle({ ...baseResult, presentationOwnerCurrent: () => true });
   expect(screen.getByText('기록 출처 1 열기')).toBeEnabled();
 });
+
+test('old native dismissal cannot keep or retire the replacement sheet', async () => {
+  const f = await mount();
+  await f.tap();
+  let owner = true;
+  await f.settle({ ...baseResult, presentationOwnerCurrent: () => owner });
+  const dismiss = screen.getByTestId(sheetID).props.onDismiss;
+  await fireEvent.press(screen.getByText('기록 출처 1 열기'));
+  owner = false;
+  await act(() => dismiss());
+  expect(f.opened).not.toHaveBeenCalled();
+  expect(f.resolve).toHaveBeenCalledTimes(2);
+  expect(f.signal()?.aborted).toBe(true);
+
+  await f.tap();
+  await f.settle({ ...baseResult, presentationOwnerCurrent: () => true });
+  const member = screen.getByText('기록 출처 1 열기');
+  await act(() => dismiss());
+  expect(screen.getByText('기록 출처 1 열기')).toBe(member);
+  expect(f.signal()?.aborted).toBe(false);
+});

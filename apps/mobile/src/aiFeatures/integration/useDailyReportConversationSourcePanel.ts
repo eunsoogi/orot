@@ -192,12 +192,10 @@ export function useDailyReportConversationSourcePanel({
     setPanel({ slot: panel.slot, state: 'closing' });
   };
   const dismissed = (slot: Slot) => {
+    if (slot.ownerCurrent?.() === false) return retire(slot);
     if (!current(slot) || slot.handingOff) return;
     const index = slot.selected;
-    if (index === undefined || !resolve) {
-      retire(slot);
-      return;
-    }
+    if (index === undefined || !resolve) return retire(slot);
     slot.handingOff = true;
     const failed = () => {
       if (!current(slot)) return;
