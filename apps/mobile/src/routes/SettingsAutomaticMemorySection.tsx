@@ -10,11 +10,6 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 
-type MemorySettingsKeys =
-  | 'settings.automaticMemory'
-  | 'settings.routineMemory'
-  | 'settings.authoredNoteMemory';
-
 type DeviceModule =
   typeof import('../storage/ordinaryConversationMemoryDeviceOwner');
 type Owner = Awaited<

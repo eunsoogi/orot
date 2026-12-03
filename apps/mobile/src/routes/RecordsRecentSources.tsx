@@ -90,6 +90,11 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   // A retained, exactly bound native list remains painted for ordinary
   // multitasking. The native shield still conceals real protected-data loss.
   const hidePaint = covered && !(holdingMountedList && shieldBound);
+  // The focused native list stays readable to VoiceOver during reproof.
+  // Its row actions still wait for the live source lease.
+  const readableRetained =
+    !suspension.hidden && !hidePaint && holdingMountedList;
+  const hideAccessibility = inert && !readableRetained;
   // A source failure must not add an error banner to records that are already usable.
   const hasRecords = records.length > 0;
   const statusAtTail = hasRecords && showAll;
@@ -130,8 +135,10 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           : presentationRevision
       }
       pointerEvents={inert ? 'none' : 'auto'}
-      accessibilityElementsHidden={inert}
-      importantForAccessibility={inert ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={hideAccessibility}
+      importantForAccessibility={
+        hideAccessibility ? 'no-hide-descendants' : 'auto'
+      }
       style={[styles.container, hidePaint && styles.covered]}
       testID="records-recent-sources"
     >
@@ -142,6 +149,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
         {!showAll && records.length > 0 && onViewAll ? (
           <AppButton
             accessibilityLabel={t('records.recent.viewAll')}
+            disabled={inert}
             onPress={() => !inert && isCurrent() && onViewAll()}
             size="compact"
             testID="records-recent-view-all"
@@ -178,6 +186,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
                     key={`${record.kind}:${record.id}`}
                     documentIndex={record.documentIndex}
                     documentsOpening={documentsOpening}
+                    disabled={inert}
                     groupLabel={group.label}
                     onOpen={() => {
                       if (!inert) openRecord(record);
