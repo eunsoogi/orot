@@ -1,5 +1,6 @@
 import { traceSavedMemoryDeletion } from './savedMemoryDeletionDiagnostics';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
 import { StyleSheet, View } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
@@ -44,6 +45,15 @@ export function HistoryMemoryDetail({
   const [error, setError] = useState('');
   const alive = useRef(true);
   const busy = useRef(false);
+  const settled = useRef(false);
+  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
+  const committedCorrection = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const { getDraft, recordDraft, clearDraft } =
     useManualHistoryDraftState(saving);
   const key = 'correction:' + record.id;
@@ -54,7 +64,7 @@ export function HistoryMemoryDetail({
     [key, record, recordDraft],
   );
   useLayoutEffect(() => {
-    alive.current = true;
+    settled.current = false;
     setError('');
     let mounted = true;
     const current = () => mounted && (isReadCurrent?.() ?? true);
@@ -69,24 +79,45 @@ export function HistoryMemoryDetail({
         // selected tip owns the current body and whole-lineage delete action.
         if (versions[versions.length - 1]?.id !== record.id)
           throw new Error('Selected history is no longer current.');
+        settled.current = true;
         setRepository(repo);
         setHistory(versions);
       } catch {
-        if (current()) setError(t('manualHistory.error.history'));
+        if (current()) {
+          settled.current = true;
+          setError(t('manualHistory.error.history'));
+        }
       }
     }
     load();
     return () => {
       mounted = false;
-      alive.current = false;
     };
-  }, [record.id, openRepository, revision, isReadCurrent]);
+  }, [attempt, record.id, openRepository, revision, isReadCurrent]);
+
+  const publishCorrection = useCallback(() => {
+    const committed = committedCorrection.current;
+    if (!committed || !alive.current || isReadCurrent?.() === false) return;
+    committedCorrection.current = undefined;
+    clearDraft(key);
+    setEditing(false);
+    onChanged(committed);
+  }, [clearDraft, isReadCurrent, key, onChanged]);
+  useLayoutEffect(() => {
+    if (!blocked) publishCorrection();
+  }, [blocked, publishCorrection]);
 
   async function mutate(input?: ManualHistoryScreenDraft) {
     // Native Back/lock can revoke the ready read before React removes this
     // button or form. Never let its already queued callback edit an old row.
     const current = () => alive.current && (isReadCurrent?.() ?? true);
-    if (!repository || busy.current || !current()) return;
+    if (
+      !repository ||
+      busy.current ||
+      committedCorrection.current ||
+      !current()
+    )
+      return;
     busy.current = true;
     setSaving(true);
     setError('');
@@ -94,10 +125,9 @@ export function HistoryMemoryDetail({
       // Reuse repository source/deletion fences; never recreate a missing original.
       if (input) {
         const saved = await repository.correct(record.id, input);
-        if (current()) {
-          clearDraft(key);
-          setEditing(false);
-          onChanged('manual-history:' + saved.id);
+        if (alive.current) {
+          committedCorrection.current = 'manual-history:' + saved.id;
+          publishCorrection();
         }
       } else {
         traceSavedMemoryDeletion('saved_memory_delete_confirmation', 'started');
@@ -120,7 +150,7 @@ export function HistoryMemoryDetail({
         );
     } finally {
       busy.current = false;
-      if (current()) setSaving(false);
+      if (alive.current) setSaving(false);
     }
   }
   return (
@@ -160,7 +190,8 @@ export function HistoryMemoryDetail({
               provenanceNote={t('manualHistory.provenance')}
               entry={record}
               history={history}
-              deleting={saving || blocked}
+              deleting={saving}
+              mutationBlocked={blocked}
               onCorrect={() => {
                 if (!busy.current) setEditing(true);
               }}

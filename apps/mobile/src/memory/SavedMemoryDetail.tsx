@@ -153,6 +153,8 @@ export function SavedMemoryDetail({
             reportKind={row.reportKind}
             onCurrentHealthSummary={readyRead.resumeCurrentHealthSummary}
             isReadCurrent={readyRead.isCurrent}
+            canDisplay={readyRead.canDisplay}
+            blocked={blocked}
           />
         )}
         {readyRead && row && isConversationAnswerMemory(row) && (
@@ -160,6 +162,8 @@ export function SavedMemoryDetail({
             key={JSON.stringify([readyRead.request, row.id])}
             artifactId={row.artifactId}
             isReadCurrent={readyRead.isCurrent}
+            canDisplay={readyRead.canDisplay}
+            blocked={blocked}
           />
         )}
         {row &&
