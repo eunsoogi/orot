@@ -51,6 +51,8 @@ export function watchSavedReportNativeProtection(
     unsubscribe = native.subscribe(event => {
       if (
         (event.kind === 'phase' && !parked()) ||
+        (event.kind === 'overview-scene-retired' &&
+          parkSettledSnapshot !== undefined) ||
         (event.kind === 'protectedData' && !event.available)
       )
         revoke();

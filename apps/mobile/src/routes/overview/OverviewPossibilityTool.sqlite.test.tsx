@@ -1,3 +1,4 @@
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
   fireEvent,
@@ -32,6 +33,7 @@ const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...parts: string[]): string };
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+registerOverviewNativeSceneFixture();
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
@@ -51,6 +53,7 @@ test.each(['live', 'reopened'] as const)(
     const protection = installProtection(true);
     let generation: string | null = '00000000-0000-4000-8000-000000000001';
     NativeModules.ConversationExecutionModule = {
+      ...previousNative,
       encounterProtectedDataGeneration: async () => generation,
     };
     let dispose: (() => void) | undefined;

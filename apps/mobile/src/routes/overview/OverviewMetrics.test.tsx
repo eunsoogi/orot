@@ -1,5 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { OverviewMetrics } from './OverviewMetrics';
+import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import type { OverviewMetricProjection } from './metricProjection';
 
@@ -108,4 +114,65 @@ test('shows accessible gaps and delegates editing to a separate route', async ()
   await fireEvent.press(screen.getByRole('button', { name: '편집' }));
   expect(open).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+test('configured report slots keep their identity and order with no authorized body', async () => {
+  const snapshot = {
+    state: 'ready' as const,
+    selection: ['sleep'] as const,
+    metrics: {},
+    quantityTruncated: false,
+    retry: jest.fn(),
+    save: jest.fn(),
+  };
+  const configured = ['possibilities', 'sleep', 'health-summary'] as const;
+  mocked.mockReturnValue({ ...snapshot, widgets: configured });
+  const create = jest.fn();
+  const view = await render(
+    <OverviewMetrics
+      diseasePossibilityWidget={
+        <OverviewArtifactWidget
+          intent="possibilities"
+          state={{ status: 'empty' }}
+          onCreate={create}
+        />
+      }
+      healthSummaryWidget={
+        <OverviewArtifactWidget
+          intent="health-summary"
+          state={{ status: 'empty' }}
+          onCreate={create}
+        />
+      }
+    />,
+  );
+  const disease = 'overview-disease-widget-slot';
+  const summary = 'overview-summary-widget-slot';
+  const shell = screen.getByTestId(summary);
+  const diseaseShell = screen.getByTestId(disease);
+  for (const state of ['loading', 'failed'] as const) {
+    mocked.mockReturnValue({ ...snapshot, widgets: configured, state });
+    await view.rerender(<OverviewMetrics />);
+    expect(screen.getByTestId(summary)).toBe(shell);
+    expect(screen.getByTestId(disease)).toBe(diseaseShell);
+    expect(within(shell).getByText('건강 기록 요약')).toBeVisible();
+    expect(within(diseaseShell).getByText('질병 가능성')).toBeVisible();
+    const grid = screen.getByTestId('overview-metric-grid');
+    expect(grid.children).toEqual(
+      configured.map(choice =>
+        screen.getByTestId(`overview-metric-tile-${choice}`),
+      ),
+    );
+    expect(
+      screen.queryByTestId('overview-artifact-health-summary-create'),
+    ).toBeNull();
+    expect(screen.queryByTestId('overview-create-possibility')).toBeNull();
+  }
+  mocked.mockReturnValue({
+    ...snapshot,
+    widgets: ['possibilities', 'sleep'],
+  });
+  await view.rerender(<OverviewMetrics />);
+  expect(screen.queryByTestId(summary)).toBeNull();
+  expect(screen.getByTestId(disease)).toBe(diseaseShell);
 });

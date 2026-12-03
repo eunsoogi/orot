@@ -84,3 +84,19 @@ test('Recent Records outer drag selects only the explicit Duo journey', () => {
     /Duo or their existing fixture profile/,
   );
 });
+
+test('expanded Live large-text transcript stays an explicit single Duo diagnostic', () => {
+  const selector =
+    'OrotUITests/LiveVoiceExpandedTranscriptUITests/testExpandedLiveStackWithLargeTextAndLongTranscript';
+  assert.ok(duoAcceptanceDiagnosticTests.includes(selector));
+  assert.ok(!iosTestInventory('duo').includes(selector));
+  assert.deepEqual(resolveIosTestProfileSelection('duo', [selector]), {
+    fixtureSelection: null,
+    hostPreparation: false,
+    isFixtureProfile: false,
+  });
+  assert.throws(
+    () => resolveIosTestProfileSelection('core', [selector]),
+    /Duo or their existing fixture profile/,
+  );
+});

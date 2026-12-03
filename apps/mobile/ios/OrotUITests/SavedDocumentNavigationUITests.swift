@@ -120,24 +120,8 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
     /// Exercise the actual catalog with a persisted photo and synthetic file tiles.
     func testImportedCatalogKeepsItsScrollPositionAfterDetailBack() throws {
         let app = XCUIApplication()
-        app.launchArguments = [
-            "-OROT_TEST_PROFILE", "core",
-            "-OROT_E2E_PROBE", "medical-document-import",
-            "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic",
-            "-OROT_TEST_SAVED_DOCUMENT_NAVIGATION", "catalog",
-            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-        ]
-        app.launch()
         defer { app.terminate() }
-        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
-        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        try importCatalogPhoto(app)
-        let destination = UITestConditions.element(app, "records-open-imported-medical-documents")
-        FormUITestConditions.reveal(destination, in: app, scrollID: "navigation-route-scroll")
-        XCTAssertTrue(destination.isHittable, app.debugDescription)
-        destination.tap()
-        let scroll = UITestConditions.element(app, "medical-document-library-scroll")
-        XCTAssertTrue(scroll.waitForAppearance(), app.debugDescription)
+        let scroll = try openSyntheticPhotoCatalog(app)
         let header = UITestConditions.element(app, "medical-document-library-header")
         let first = UITestConditions.element(app, "medical-document-source-0")
         let target = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic catalog 25.pdf")).firstMatch
@@ -181,33 +165,8 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         XCTAssertFalse(first.isHittable, app.debugDescription)
     }
 
-    private func importCatalogPhoto(_ app: XCUIApplication) throws {
-        // Select and save through the product so the catalog uses a native stored original and its hash.
-        let action = UITestConditions.element(app, "records-import-medical-photo")
-        FormUITestConditions.reveal(action, in: app, scrollID: "navigation-route-scroll")
-        XCTAssertTrue(action.isHittable, app.debugDescription)
-        action.tap()
-        let photos = app.navigationBars["Photos"]
-        let status = UITestConditions.element(app, "medical-document-import-status")
-        // A rejected pre-picker import reports a terminal Records status without presenting Photos.
-        let openedOrRejected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            photos.exists || status.exists
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [openedOrRejected]), .completed)
-        _ = try XCTUnwrap(photos.exists ? photos : nil, "Photo picker did not open: \(UITestConditions.text(status))")
-        try MedicalDocumentPhotoSelectionUITestConditions.selectLeadingPhotoAndAwaitReview(app, testCase: self)
-        let text = UITestConditions.element(app, "medical-document-review-text-0")
-        XCTAssertTrue(UITestConditions.text(text).lowercased().contains("synthetic clinic"), app.debugDescription)
-        let save = UITestConditions.element(app, "medical-document-save")
-        FormUITestConditions.reveal(save, in: app, scrollID: "navigation-route-scroll")
-        XCTAssertTrue(save.isHittable, app.debugDescription)
-        save.tap()
-        XCTAssertTrue(status.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(UITestConditions.text(status).contains("문서와 출처를 저장했어요."), app.debugDescription)
-    }
-
     /// Keep the actual window for visual review of material outside the content lane.
-    private func captureCatalog(_ app: XCUIApplication, _ name: String) {
+    func captureCatalog(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

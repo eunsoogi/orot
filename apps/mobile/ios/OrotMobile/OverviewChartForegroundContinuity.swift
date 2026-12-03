@@ -54,6 +54,10 @@ private final class OverviewChartForegroundClock: NSObject {
         countedActive = false
     }
 
+    func hasReachedActivation(window: UIWindow, scene: UIWindowScene) -> Bool {
+        self.window !== window || self.scene !== scene || countedActive
+    }
+
     func sample(_ application: UIApplication) -> [String: Any]? {
         guard let delegate = application.delegate as? AppDelegate,
               let lock = delegate.currentEncounterProtectionGeneration(in: application),
@@ -78,9 +82,51 @@ private final class OverviewChartForegroundClock: NSObject {
 
 extension ConversationExecutionModule {
     @MainActor
+    @objc(overviewSceneReadiness:rejecter:)
+    func overviewSceneReadiness(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
+        let application = UIApplication.shared
+        guard application.isProtectedDataAvailable,
+              let delegate = application.delegate as? AppDelegate,
+              let window = delegate.window,
+              let scene = window.windowScene,
+              !window.isHidden,
+              window.rootViewController?.viewIfLoaded?.window === window
+        else { resolve("denied"); return }
+        guard application.applicationState == .active, scene.activationState == .foregroundActive,
+              OverviewChartForegroundClock.shared.hasReachedActivation(window: window, scene: scene)
+        else { resolve("pending"); return }
+        resolve(delegate.currentEncounterProtectionGeneration(in: application) == nil ? "denied" : "ready")
+    }
+
+    @MainActor
     @objc(overviewChartForegroundStamp:rejecter:)
     func overviewChartForegroundStamp(_ resolve: RCTPromiseResolveBlock, reject _: RCTPromiseRejectBlock) {
         let sample = OverviewChartForegroundClock.shared.sample(.shared)
         resolve(sample as Any? ?? NSNull())
     }
+}
+
+/// Native readiness notifications are wakes or retirements, never affirmative proof.
+func observeOverviewNativeScene(
+    _ center: NotificationCenter,
+    publish: @escaping (String) -> Void,
+) -> [NSObjectProtocol] {
+    let app = center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+        publish("overview-scene")
+    }
+    let scene = center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
+        publish("overview-scene")
+    }
+    let replaced = center.addObserver(forName: ConversationNativeSceneOwnership.windowReplaced, object: nil, queue: .main) { _ in
+        publish("overview-scene-retired")
+    }
+    let detached = center.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { notification in
+        guard let disconnectedScene = notification.object as? UIWindowScene,
+              let delegate = UIApplication.shared.delegate as? AppDelegate
+        else { return }
+        if delegate.window?.windowScene == nil || delegate.window?.windowScene === disconnectedScene {
+            publish("overview-scene-retired")
+        }
+    }
+    return [app, scene, replaced, detached]
 }
