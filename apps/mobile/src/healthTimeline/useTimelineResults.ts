@@ -9,6 +9,7 @@ import {
   type TimelineRecord,
 } from './healthTimelineRecords';
 import {
+  captureTimelineReadOwner,
   isCurrentTimelineReadRevision,
   isCurrentTimelineReadSession,
   TimelineReadRestricted,
@@ -17,7 +18,6 @@ import {
   type TimelineAccess,
   type readProtectedTimeline,
 } from './timelineReadAccess';
-
 type ReadPage = Awaited<ReturnType<typeof readTimelinePage>>;
 type PageState = ReadPage & {
   readonly status: 'loading' | 'ready' | 'failed' | 'restricted';
@@ -27,7 +27,6 @@ const initialPage: PageState = {
   records: [],
   next: undefined,
 };
-
 /** Keeps pending pages and point reads tied to this mounted filter and protection generation. */
 export function useTimelineResults(
   access: TimelineAccess,
@@ -55,7 +54,6 @@ export function useTimelineResults(
     () => (from && to ? { range: { from, to }, kind, calendarAllowed } : null),
     [from, to, kind, calendarAllowed],
   );
-
   const scopeRef = useRef<{
     query: TimelineQuery;
     read: typeof readProtectedTimeline;
@@ -93,7 +91,6 @@ export function useTimelineResults(
           ? { ...previous, status: 'ready' }
           : previous,
       );
-      return;
     }
   }, [detail, onDetailState, ready]);
   useLayoutEffect(() => {
@@ -152,7 +149,6 @@ export function useTimelineResults(
     read,
     ready,
   ]);
-
   async function loadMore() {
     const generation = lifetime.current;
     if (
@@ -199,7 +195,6 @@ export function useTimelineResults(
       if (generation.active) reading.current = false;
     }
   }
-
   async function openRecord(row: TimelineRecord) {
     const generation = lifetime.current;
     if (!scopeRef.current?.settled || !generation?.active) return;
@@ -233,17 +228,23 @@ export function useTimelineResults(
       }
     }
   }
-
   function closeDetail() {
     selection.current++;
     onDetailState('closed');
     setDetail(null);
   }
-
   function retry() {
     setPage(initialPage);
     setAttempt(value => value + 1);
   }
-
-  return { page, detail, loadMore, openRecord, closeDetail, retry };
+  return {
+    page,
+    detail,
+    loadMore,
+    openRecord,
+    closeDetail,
+    retry,
+    captureOwner: () =>
+      captureTimelineReadOwner(scopeRef.current?.session.owner),
+  };
 }

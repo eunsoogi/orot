@@ -60,17 +60,24 @@ export function TimelineResults({
 }) {
   const calendarAllowed = calendarStatus === 'allowed';
   const includesVisits = !kind || kind === 'appointment';
-  const { page, detail, loadMore, openRecord, closeDetail, retry } =
-    useTimelineResults(
-      access,
-      ready,
-      read,
-      range,
-      kind,
-      calendarAllowed,
-      onDetailState,
-    );
-  const picker = useTimelineDates(dates, ready, onDatesChange);
+  const {
+    page,
+    detail,
+    loadMore,
+    openRecord,
+    closeDetail,
+    retry,
+    captureOwner,
+  } = useTimelineResults(
+    access,
+    ready,
+    read,
+    range,
+    kind,
+    calendarAllowed,
+    onDetailState,
+  );
+  const picker = useTimelineDates(dates, ready, onDatesChange, captureOwner);
 
   const restricted = access === 'restricted' || page.status === 'restricted';
   const sections = useMemo(
@@ -129,13 +136,13 @@ export function TimelineResults({
             <AppButton
               variant="secondary"
               title={t('healthTimeline.start', { day: dates.start })}
-              disabled={!ready}
+              disabled={!picker.canOpen}
               onPress={() => picker.open('start')}
             />
             <AppButton
               variant="secondary"
               title={t('healthTimeline.end', { day: dates.end })}
-              disabled={!ready}
+              disabled={!picker.canOpen}
               onPress={() => picker.open('end')}
             />
             {picker.dateError ? (

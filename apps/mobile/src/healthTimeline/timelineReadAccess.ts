@@ -31,6 +31,11 @@ export function isCurrentTimelineReadSession(session: TimelineReadSession) {
   return isCurrentLocalAgentMemoryDatabase(session.owner);
 }
 
+/** Native date sheets may complete after this database was retired. */
+export function captureTimelineReadOwner(owner: SqlDatabase | undefined) {
+  return () => Boolean(owner && isCurrentTimelineReadSession({ owner }));
+}
+
 /** The displayed owner may survive a write, but old cursors cannot serve new reads. */
 export function isCurrentTimelineReadRevision(session: TimelineReadSession) {
   return (
