@@ -79,3 +79,36 @@ test('keeps the report rows during reproof and drops them when the database chan
   expect(screen.queryByTestId(rowID)).toBeNull();
   await waitFor(() => expect(successor.list).toHaveBeenCalledTimes(1));
 });
+
+test('restarts a first catalog read interrupted by a focus change', async () => {
+  AppState.currentState = 'active';
+  let resolvePrevious!: (rows: readonly GeneratedReportRow[]) => void;
+  const oldPage = new Promise<readonly GeneratedReportRow[]>(resolve => {
+    resolvePrevious = resolve;
+  });
+  const later = { ...row, key: 'summary:successor' };
+  const list = jest
+    .fn()
+    .mockReturnValueOnce(oldPage)
+    .mockResolvedValue([later]);
+  const open = async () => ({ list, read: jest.fn() });
+  const select = jest.fn();
+  const browser = (active: boolean) => (
+    <GeneratedReportBrowser
+      destination
+      active={active}
+      open={open}
+      onOpenDestination={select}
+    />
+  );
+  const view = await render(browser(true));
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+  await view.rerender(browser(false));
+  await view.rerender(browser(true));
+  expect(
+    await screen.findByTestId('generated-report-summary:successor'),
+  ).toBeVisible();
+  await act(() => resolvePrevious([row]));
+  expect(screen.queryByTestId('generated-report-summary:synthetic')).toBeNull();
+  expect(list).toHaveBeenCalledTimes(2);
+});

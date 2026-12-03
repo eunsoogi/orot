@@ -55,6 +55,7 @@ export function GeneratedReportBrowser({
     removal.current?.abort();
     request.current = null;
     setPagination(previous => (previous === 'loading' ? 'ready' : previous));
+    setState(previous => (previous === 'loading' ? 'idle' : previous));
     inactiveOwner.current = {};
   }, []);
   const invalidate = useCallback(() => {

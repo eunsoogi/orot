@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionAdapter } from '../../../ragConversation/conversationExecutionLease';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
@@ -21,7 +21,7 @@ test.each(['lock', 'delete', 'owner replacement'])(
   async retirement => {
     const previous = AppState.currentState;
     let ownerCurrent = true;
-    let phase!: (next: typeof AppState.currentState) => void;
+    let phase!: (next: AppStateStatus) => void;
     const app = jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation((_event, listener) => {
