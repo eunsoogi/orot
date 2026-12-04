@@ -10,6 +10,32 @@ extension RealtimeVoiceLifecycleTests {
             LiveResponsesAdmission.Request(owner: owner, delegationID: "delegation", responseID: "response",
                                            functionID: $0, name: "local-health-context")
         }
+        // The app seals only the explicitly observed slots at the owned completion.
+        var observed = LiveCompletedFunctionSet()
+        func observe(_ type: String, _ fields: [String: Any]) -> Bool {
+            observed.observe(["response_id": "response"], event: fields, type: type, response: "response")
+        }
+        for (index, request) in expected.enumerated() {
+            XCTAssertTrue(observe("response.output_item.added", [
+                "output_index": index, "item": ["id": "item-" + request.functionID, "type": "function_call", "call_id": request.functionID],
+            ]))
+        }
+        let terminal = ["response": ["id": "response", "status": "completed"]]
+        XCTAssertFalse(observe("response.completed", terminal))
+        for (index, request) in expected.enumerated().reversed() {
+            XCTAssertTrue(observe("response.output_item.done", [
+                "output_index": index, "item": ["id": "item-" + request.functionID, "type": "function_call", "call_id": request.functionID],
+            ]))
+        }
+        XCTAssertNil(observed.completedRequests(expected))
+        XCTAssertTrue(observe("response.completed", terminal))
+        XCTAssertFalse(observe("response.completed", terminal))
+        XCTAssertNil(observed.completedRequests([expected[0], expected[0]]))
+        XCTAssertNil(observed.completedRequests([expected[0]]))
+        guard let ordered = observed.completedRequests(Array(expected.reversed())) else {
+            XCTFail("The owned completion must yield its observed ordered calls"); return
+        }
+        XCTAssertEqual(ordered, expected)
         let valid = ["first", "second"]
         for mode in ["owned", "unapproved", "no-source", "no-recipient", "cancelled", "replaced"] {
             var issued = [String](), delivered = 0
@@ -35,7 +61,7 @@ extension RealtimeVoiceLifecycleTests {
                 let outputs = ids.map { LiveNativeResultBatch.PreparedOutput(id: $0, output: "synthetic") }
                 let allowed = mode == "owned" && ids == valid
                 let current = { !["cancelled", "replaced"].contains(mode) }
-                XCTAssertEqual(admission.queuePreparedProofBatch(outputs, expected: expected, current: current) { batch in
+                XCTAssertEqual(admission.queuePreparedProofBatch(outputs, expected: ordered, current: current) { batch in
                     delivered += 1; batch.retire(); return true
                 }, allowed, mode)
                 XCTAssertEqual(issued, allowed ? valid : [], mode)

@@ -183,6 +183,7 @@ struct LiveCompletedFunctionSet {
 
     private var announced: [Int: Item] = [:]
     private var completed = Set<Int>()
+    private var closedResponse: String?
 
     /// Bind replay detection to the event metadata as well as the call payload.
     func receipt(_ envelope: [String: Any]) -> ManagedToolEventReceipt? {
@@ -205,7 +206,7 @@ struct LiveCompletedFunctionSet {
         guard ["response.output_item.added", "response.output_item.done", "response.completed"].contains(type)
         else { return true }
         let reported = [envelope["response_id"], event["response_id"]].compactMap(\.self)
-        guard reported.allSatisfy({ $0 as? String == response }) else { return false }
+        guard closedResponse == nil, reported.allSatisfy({ $0 as? String == response }) else { return false }
         if type == "response.completed" {
             // The Live terminal snapshot omits output. Close what was announced,
             // and fail closed when any observed slot lacks its completion. A
@@ -213,7 +214,9 @@ struct LiveCompletedFunctionSet {
             // This observation alone cannot authorize production batch proofs.
             guard let terminal = event["response"] as? [String: Any], terminal["id"] as? String == response,
                   terminal["status"] as? String == "completed" else { return false }
-            return announced.count == completed.count && Set(announced.keys) == Set(0 ..< announced.count)
+            guard announced.count == completed.count, Set(announced.keys) == Set(0 ..< announced.count) else { return false }
+            closedResponse = response
+            return true
         }
         guard let number = event["output_index"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
               let index = Int(exactly: number.doubleValue), (0 ..< 64).contains(index),
@@ -233,12 +236,13 @@ struct LiveCompletedFunctionSet {
         return true
     }
 
-    func ordered(_ requests: [LiveResponsesAdmission.Request]) -> [LiveResponsesAdmission.Request] {
-        let order = announced.reduce(into: [String: Int]()) { result, entry in
-            if let function = entry.value.function {
-                result[function] = entry.key
-            }
-        }
-        return requests.sorted { (order[$0.functionID] ?? Int.max) < (order[$1.functionID] ?? Int.max) }
+    /// This app-owned receipt describes the observed slots, never unseen provider output.
+    func completedRequests(_ requests: [LiveResponsesAdmission.Request]) -> [LiveResponsesAdmission.Request]? {
+        let ids = (0 ..< announced.count).compactMap { announced[$0]?.function }
+        guard let closedResponse, let first = requests.first, requests.count == ids.count,
+              Set(requests.map(\.functionID)) == Set(ids),
+              requests.allSatisfy({ $0.owner == first.owner && $0.delegationID == first.delegationID && $0.responseID == closedResponse })
+        else { return nil }
+        return ids.compactMap { id in requests.first { $0.functionID == id } }
     }
 }

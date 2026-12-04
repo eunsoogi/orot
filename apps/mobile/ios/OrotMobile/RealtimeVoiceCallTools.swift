@@ -177,7 +177,8 @@ final class LiveResponsesToolBridge {
         case ("response.failed", "failed"), ("response.incomplete", "incomplete"):
             retire(); return
         case ("response.completed", "completed") where !pending.isEmpty:
-            pending = indexed?.ordered(pending) ?? pending
+            guard let owned = indexed == nil ? pending : indexed?.completedRequests(pending) else { retire(); return }
+            pending = owned
         case ("response.completed", "completed") where admission.serialV3 != nil && pending.isEmpty:
             emptyTerminal = true; spent = true
             return
