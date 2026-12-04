@@ -18,6 +18,7 @@ import {
   AppOverviewDataRouteContent,
 } from '../AppOverviewDataBoundary';
 import type { AppNavigationRoute } from '../appNavigationRoute';
+import { createVisitShortcutTargets } from '../overview/testSupport/visitShortcutTargets';
 
 const mockStore = createConversationSessions();
 jest.mock('../../ragConversation/ConversationSessionsContext', () => ({
@@ -43,10 +44,7 @@ test('the real Overview root has no daily report entry and still opens its guard
     name: 'visit-day-questions',
     key: 'day-route',
   }));
-  const runtime = {
-    overviewPreparationTargets: new Map(),
-    visitDayExpectedStarts: new Map(),
-  };
+  const runtime = createVisitShortcutTargets();
   const id = mockStore.getSnapshot().activeId;
   mockStore.setDraft(id, 'Existing synthetic conversation draft');
   const before = mockStore.getSnapshot();
@@ -99,10 +97,7 @@ test.each([
   async (appointmentState, hasVisit, visitLabel, visitRoute) => {
     const push = jest.fn(name => ({ name, key: 'selected-route' }));
     const isCurrent = jest.fn(() => true);
-    const runtime = {
-      overviewPreparationTargets: new Map(),
-      visitDayExpectedStarts: new Map(),
-    };
+    const runtime = createVisitShortcutTargets();
     const before = mockStore.getSnapshot();
     await render(
       <AppointmentReminderProvider runtime={runtime as never}>
@@ -196,10 +191,7 @@ test('a tab-return reread retains the visit card while withholding quick visit p
   const loadRecordings = async () => [];
   const controller = createNavigationController<AppNavigationRoute>('root');
   const push = jest.fn();
-  const runtime = {
-    overviewPreparationTargets: new Map(),
-    visitDayExpectedStarts: new Map(),
-  };
+  const runtime = createVisitShortcutTargets();
   type RouteProps = Parameters<typeof AppOverviewDataRouteContent>[0];
   function scene(activeTab: 'overview' | 'settings') {
     return (

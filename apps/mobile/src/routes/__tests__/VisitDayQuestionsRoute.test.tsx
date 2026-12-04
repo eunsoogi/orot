@@ -31,6 +31,7 @@ const appointment: Appointment = {
   status: 'scheduled',
   clinicLabel: 'Synthetic clinic',
 };
+const scheduledStart = Date.parse(appointment.effectiveAt);
 function fixture(
   load = jest.fn(async () =>
     savedOverviewQuestions('visit', ['Synthetic question']),
@@ -49,13 +50,25 @@ function fixture(
   return { runtime, load, view };
 }
 
-test('reads the exact visit and refreshes safely after a source deletion', async () => {
+test('reads the labeled visit in saved order and refreshes after a source deletion', async () => {
   const f = fixture();
+  f.runtime.visitDayExpectedStarts.set('route', scheduledStart);
+  f.runtime.list.mockResolvedValue([
+    { ...appointment, id: 'other' },
+    appointment,
+  ]);
+  f.load.mockResolvedValue(
+    savedOverviewQuestions('visit', [
+      'Synthetic question',
+      'Second saved question',
+    ]),
+  );
   await render(f.view());
   expect(await screen.findByText('Synthetic question')).toBeTruthy();
   expect(
     screen.getByTestId('visit-day-question-synthetic-0'),
   ).toHaveTextContent('Synthetic question');
+  expect(f.load).toHaveBeenCalledTimes(1);
   expect(f.load).toHaveBeenCalledWith('visit');
   f.load.mockResolvedValue(savedOverviewQuestions('visit'));
   await act(() => notifyLocalSourceDeleted());
@@ -131,10 +144,7 @@ test.each(['removed', 'rescheduled'] as const)(
   'never reads another visit after the dated target was %s',
   async change => {
     const f = fixture();
-    f.runtime.visitDayExpectedStarts.set(
-      'route',
-      Date.parse(appointment.effectiveAt),
-    );
+    f.runtime.visitDayExpectedStarts.set('route', scheduledStart);
     const otherVisit = { ...appointment, id: 'other' };
     f.runtime.list.mockResolvedValue(
       change === 'removed'
@@ -153,31 +163,6 @@ test.each(['removed', 'rescheduled'] as const)(
     expect(f.load).not.toHaveBeenCalled();
   },
 );
-
-test('reads the labeled visit even when another visit comes first', async () => {
-  const f = fixture(
-    jest.fn(async () =>
-      savedOverviewQuestions('visit', [
-        'First saved question',
-        'Second saved question',
-      ]),
-    ),
-  );
-  f.runtime.visitDayExpectedStarts.set(
-    'route',
-    Date.parse(appointment.effectiveAt),
-  );
-  f.runtime.list.mockResolvedValue([
-    { ...appointment, id: 'other', effectiveAt: '2035-06-01T00:00:00Z' },
-    appointment,
-  ]);
-  await render(f.view());
-  expect(
-    await screen.findByTestId('visit-day-question-synthetic-0'),
-  ).toHaveTextContent('First saved question');
-  expect(f.load).toHaveBeenCalledTimes(1);
-  expect(f.load).toHaveBeenCalledWith('visit');
-});
 
 test('keeps a settled visit through unchanged child and app returns and reloads only on committed or protection changes', async () => {
   const initialNative = NativeModules.ConversationExecutionModule;
