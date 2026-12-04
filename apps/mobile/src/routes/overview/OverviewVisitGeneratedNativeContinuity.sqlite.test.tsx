@@ -15,7 +15,7 @@ jest.mock(
       .overviewSnapshotSurfaceFixture,
 );
 
-test('generated Visit shares the retained owner and rechecks protection without reading on return', async () => {
+test('generated Visit keeps the same card without protection probes or reads on return', async () => {
   const callbacks = new Set<(phase: AppStateStatus) => void>();
   const previousAppEvents = jest
     .mocked(AppState.addEventListener)
@@ -43,11 +43,14 @@ test('generated Visit shares the retained owner and rechecks protection without 
       includeHiddenElements: true,
     });
   try {
-    await fireEvent.press(await screen.findByTestId(create));
+    const createButton = await screen.findByTestId(create);
+    expect(f.confirmProtection).not.toHaveBeenCalled();
+    await fireEvent.press(createButton);
+    const explicitChecks = f.confirmProtection.mock.calls.length;
     const question = await screen.findByTestId('inline-visit-select-0');
     const appointmentReads = f.loadAppointment.mock.calls.length;
-    expect(shield().props.parkOnSameWindowDetach).toBe(true);
-    expect(shield().props.retireOnWindowRebind).toBe(true);
+    expect(shield().props.parkOnSameWindowDetach).toBeUndefined();
+    expect(shield().props.retireOnWindowRebind).toBeUndefined();
 
     await move('inactive');
     await move('background');
@@ -73,6 +76,7 @@ test('generated Visit shares the retained owner and rechecks protection without 
     expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
     expect(screen.queryByText(loading, all)).toBeNull();
     expect(f.prepare).toHaveBeenCalledTimes(1);
+    expect(f.confirmProtection).toHaveBeenCalledTimes(explicitChecks);
 
     // Same owner and phase order, but actual native protection denies it.
     await move('background');

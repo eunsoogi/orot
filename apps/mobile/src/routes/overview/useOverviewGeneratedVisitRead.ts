@@ -1,16 +1,10 @@
 import {
-  readOverviewNativeSceneIdentity,
-  type OverviewNativeSceneIdentity,
-} from '../../navigation/overviewNativeSceneAdmission';
-import { sameInitialVisitScene } from './visitNativeSceneStamp';
-import {
   useEffect,
   type Dispatch,
   type RefObject,
   type SetStateAction,
 } from 'react';
 import type { Appointment } from '@orot/domain';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 import {
   admitOverviewVisit,
@@ -31,8 +25,6 @@ type Inputs = {
   epoch: RefObject<AbortController | undefined>;
   settledRead: RefObject<boolean>;
   admittedSession: RefObject<number | null | undefined>;
-  nativeWitness: RefObject<ReturnType<typeof watchSavedReportNativeProtection>>;
-  nativeAnchor: RefObject<OverviewNativeSceneIdentity | undefined>;
   live: RefObject<{
     current: (
       owner: AbortController | undefined,
@@ -60,8 +52,6 @@ export function useOverviewGeneratedVisitRead({
   epoch,
   settledRead,
   admittedSession,
-  nativeWitness,
-  nativeAnchor,
   live,
   latest,
   setAdmittedAppointment,
@@ -73,7 +63,6 @@ export function useOverviewGeneratedVisitRead({
     setAdmittedAppointment(undefined);
     setAdmittedReceipt(undefined);
     if (!appointment || isIneligibleOverviewVisit(appointment)) {
-      nativeAnchor.current = undefined;
       settledRead.current = true;
       setRead(appointment ? 'ineligible' : 'empty');
       return;
@@ -88,22 +77,11 @@ export function useOverviewGeneratedVisitRead({
       setAdmittedReceipt(undefined);
       setRead('error');
     };
-    const native = watchSavedReportNativeProtection(
-      controller.signal,
-      deny,
-      undefined,
-      () => settledRead.current,
-    );
-    nativeWitness.current = native;
     setRead('loading');
     const check = async () => {
       try {
-        if (!native) return;
-        const first = await readOverviewNativeSceneIdentity();
-        if (!valid()) return;
         const outcome = await admitOverviewVisit({
           current: valid,
-          confirm: native.confirm,
           appointment: () => live.current.loadAppointment(appointment),
           message: () => latest.current.message,
           receipt,
@@ -111,14 +89,7 @@ export function useOverviewGeneratedVisitRead({
         });
         if (outcome === 'denied') return deny();
         if (outcome === 'retired' || !valid()) return;
-        const last = await readOverviewNativeSceneIdentity();
-        if (!valid()) return;
-        if ((first || last) && !sameInitialVisitScene(first, last))
-          return deny();
-        nativeAnchor.current = sameInitialVisitScene(first, last)
-          ? last
-          : undefined;
-        settledRead.current = outcome === 'current' && !!nativeAnchor.current;
+        settledRead.current = true;
         admittedSession.current = activeId;
         setAdmittedAppointment(appointment);
         setAdmittedReceipt(outcome === 'current' ? receipt : undefined);
@@ -145,8 +116,6 @@ export function useOverviewGeneratedVisitRead({
     epoch,
     latest,
     live,
-    nativeWitness,
-    nativeAnchor,
     setAdmittedAppointment,
     setAdmittedReceipt,
     setRead,

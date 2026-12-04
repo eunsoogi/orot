@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { OverviewProtectedSnapshot } from './OverviewProtectedSnapshot';
+import { View } from 'react-native';
 import { ConversationVisitQuestionCard } from '../../aiFeatures/integration/ConversationVisitQuestionCard';
 
 type Props = ComponentProps<typeof ConversationVisitQuestionCard>;
@@ -9,12 +9,10 @@ export function OverviewVisitQuestionsEditor({
   revalidate,
   operations,
   onOpenSource,
-  onCovered,
   ...props
 }: Props & {
   readonly current: () => boolean;
   readonly revalidate: () => Promise<boolean>;
-  readonly onCovered: () => void;
 }) {
   const card = (
     <ConversationVisitQuestionCard
@@ -44,12 +42,8 @@ export function OverviewVisitQuestionsEditor({
     />
   );
   return (
-    <OverviewProtectedSnapshot
-      testID="overview-visit-snapshot-surface"
-      contentTestID="overview-visit-snapshot-content"
-      onCovered={onCovered}
-    >
-      {card}
-    </OverviewProtectedSnapshot>
+    <View testID="overview-visit-snapshot-surface">
+      <View testID="overview-visit-snapshot-content">{card}</View>
+    </View>
   );
 }

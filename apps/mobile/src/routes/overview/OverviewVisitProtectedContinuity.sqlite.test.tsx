@@ -32,8 +32,6 @@ jest.mock(
 
 for (const retire of [
   'native lock',
-  'native localized',
-  'native detached',
   'route ABA',
   'source deleted',
   'route replaced',
@@ -125,15 +123,6 @@ for (const retire of [
       });
       if (retire === 'native lock') {
         await act(async () => f.protect(false));
-      } else if (
-        retire === 'native localized' ||
-        retire === 'native detached'
-      ) {
-        await act(async () => {
-          retained.props[
-            retire === 'native localized' ? 'onLocalized' : 'onDetached'
-          ](19);
-        });
       } else if (retire === 'route ABA') {
         await act(async () => {
           sameRoute = false;

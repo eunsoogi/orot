@@ -1,10 +1,5 @@
 import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import {
-  readOverviewNativeSceneIdentity,
-  type OverviewNativeSceneIdentity,
-} from '../../navigation/overviewNativeSceneAdmission';
-import { sameInitialVisitScene } from './visitNativeSceneStamp';
-import {
   useCallback,
   useEffect,
   useReducer,
@@ -19,14 +14,13 @@ import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePrepar
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
 import { t } from '../../i18n';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { isEligibleNextVisit } from '../nextAppointment';
-import { useOverviewVisitUnlock } from './useOverviewVisitUnlock';
+import { useOverviewVisitFileAccess } from './useOverviewVisitFileAccess';
 export type Published = {
   readonly appointment: Appointment;
   readonly controller: AbortController;
@@ -66,32 +60,25 @@ export function useOverviewSavedVisitPreviewState({
   const [published, setPublished] = useState<Published>();
   const epoch = useRef<AbortController | undefined>(undefined);
   const settled = useRef(false);
-  const nativeAnchor = useRef<OverviewNativeSceneIdentity | undefined>(
-    undefined,
-  );
-  const witness =
-    useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const retire = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
     settled.current = false;
-    nativeAnchor.current = undefined;
-    witness.current = undefined;
   }, []);
   const invalidate = useCallback(() => {
     retire();
     setPublished(undefined);
     refresh();
   }, [retire]);
+  const fileAccessible = useOverviewVisitFileAccess(invalidate);
   const { canAccess, canPresent, accessVersion } = useRetainedRouteDataAccess(
-    active,
+    active && fileAccessible,
     ownership,
     invalidate,
     retire,
     () => settled.current,
     actionsCurrent,
   );
-  useOverviewVisitUnlock(active, canAccess, invalidate, settled);
   useEffect(() => {
     const unsubscribe = subscribeAppointmentChanges(invalidate);
     return () => {
@@ -116,21 +103,6 @@ export function useOverviewSavedVisitPreviewState({
       canAccess() &&
       displayed.current &&
       samePreparedVisit(displayed.current, appointment);
-    const loseProtection = () => {
-      if (epoch.current !== controller || controller.signal.aborted) return;
-      controller.abort();
-      settled.current = false;
-      nativeAnchor.current = undefined;
-      witness.current = undefined;
-      setPublished({ appointment, controller, status: 'unavailable' });
-    };
-    const native = watchSavedReportNativeProtection(
-      controller.signal,
-      loseProtection,
-      undefined,
-      () => settled.current,
-    );
-    witness.current = native;
     const exact = async () => {
       const selected = (await runtime.list()).find(
         row => row.id === appointment.id,
@@ -144,7 +116,7 @@ export function useOverviewSavedVisitPreviewState({
     const unavailable = async (
       message = t('appointments.preparation.changed'),
     ) => {
-      if (native && current() && (await native.confirm()) && current())
+      if (current())
         setPublished({
           appointment,
           controller,
@@ -154,9 +126,6 @@ export function useOverviewSavedVisitPreviewState({
     };
     const read = async () => {
       try {
-        if (!native || !(await native.confirm()) || !current()) return;
-        const first = await readOverviewNativeSceneIdentity();
-        if (!current()) return;
         if (!(await exact())) return unavailable();
         if (!current()) return;
         const saved = await observeColdOverview('visitQuestions', 'read', () =>
@@ -166,15 +135,8 @@ export function useOverviewSavedVisitPreviewState({
         if (saved.appointmentId !== appointment.id || !(await exact()))
           return unavailable();
         if (saved.status !== 'ready') return unavailable(saved.message);
-        if ((await native.confirm()) && current()) {
-          const last = await readOverviewNativeSceneIdentity();
-          if (!current()) return;
-          if ((first || last) && !sameInitialVisitScene(first, last))
-            return loseProtection();
-          nativeAnchor.current = sameInitialVisitScene(first, last)
-            ? last
-            : undefined;
-          settled.current = nativeAnchor.current !== undefined;
+        if (current()) {
+          settled.current = true;
           setPublished(
             saved.questions.length
               ? { appointment, controller, status: 'populated', saved }
@@ -221,9 +183,6 @@ export function useOverviewSavedVisitPreviewState({
   const content = renderSavedVisitPreview({
     appointment,
     published,
-    onCovered: () => {
-      if (epoch.current === published.controller) invalidate();
-    },
   });
   return { status, content };
 }

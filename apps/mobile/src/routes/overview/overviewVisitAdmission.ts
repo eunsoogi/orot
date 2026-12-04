@@ -31,13 +31,12 @@ export async function exactOverviewAppointment(
 
 export async function admitOverviewVisit(input: {
   readonly current: () => boolean;
-  readonly confirm: () => Promise<boolean>;
   readonly appointment: () => Promise<boolean>;
   readonly message: () => DisplayMessage | undefined;
   readonly receipt?: string;
   readonly signal: AbortSignal;
 }): Promise<'current' | 'retired' | 'denied' | 'source-unavailable'> {
-  if (!(await input.confirm()) || !input.current()) return 'retired';
+  if (!input.current()) return 'retired';
   if (!(await input.appointment())) return 'denied';
   const message = input.message();
   const visit = message?.visitQuestions;
@@ -53,11 +52,7 @@ export async function admitOverviewVisit(input: {
         return 'source-unavailable';
     }
   }
-  if (
-    !(await input.confirm()) ||
-    !input.current() ||
-    input.message()?.retainedTurnId !== input.receipt
-  )
+  if (!input.current() || input.message()?.retainedTurnId !== input.receipt)
     return 'retired';
   return 'current';
 }
