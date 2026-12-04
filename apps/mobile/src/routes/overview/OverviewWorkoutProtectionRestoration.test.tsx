@@ -88,7 +88,7 @@ test.each(['same scope', 'owner replaced', 'protection revoked'] as const)(
 );
 
 test.each(['same scope', 'owner replaced', 'protection revoked'] as const)(
-  'a writer invalidating a settled card during foreground reconfirmation: %s',
+  'a writer invalidating a settled card while the app is away: %s',
   async outcome => {
     const lane = await setup();
     try {
@@ -96,30 +96,22 @@ test.each(['same scope', 'owner replaced', 'protection revoked'] as const)(
         <OverviewWorkoutHeartRateCard active width={302} />,
       );
       await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
-      const probe = lane.holdFirstProtectionProbe();
       await act(async () => {
         lane.transition('inactive');
-        lane.transition('active');
       });
-      await probe.entered;
       await act(async () => {
         const writer = await lane.holdStartupWriter();
         await writer.release();
         if (outcome === 'owner replaced') lane.replaceOwner();
         if (outcome === 'protection revoked') lane.revoke();
-        probe.release(true);
+        if (outcome === 'same scope') notifyWorkoutImportCommitted();
+        lane.transition('active');
       });
       if (outcome === 'same scope') {
-        await waitFor(() =>
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
-        );
         await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
-        const [first, second] = lane.queryWorkoutPeriodHeartRate.mock.calls;
-        expect(second?.[0]).toMatchObject({
-          fromInclusive: first?.[0].fromInclusive,
-          toExclusive: first?.[0].toExclusive,
-          workouts: first?.[0].workouts,
-        });
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+        const [original, next] = lane.queryWorkoutPeriodHeartRate.mock.calls;
+        expect(next?.[0].workouts).toEqual(original?.[0].workouts);
       } else {
         await waitFor(() =>
           expect(result()).toHaveTextContent(/심박수를 확인할 수 없어요/),

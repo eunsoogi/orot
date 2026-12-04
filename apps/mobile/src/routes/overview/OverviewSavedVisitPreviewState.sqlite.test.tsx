@@ -23,6 +23,8 @@ const cases = [
   'error',
   'mismatched',
   'denied',
+  'locked-after-display',
+  'lock-before-initial-status',
   'replaced',
 ] as const;
 test.each(cases)(
@@ -42,18 +44,41 @@ test.each(cases)(
     });
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
-      if (mode === 'saved' || mode === 'replaced') await f.save();
+      if (
+        [
+          'saved',
+          'replaced',
+          'denied',
+          'locked-after-display',
+          'lock-before-initial-status',
+        ].includes(mode)
+      )
+        await f.save();
+      let notify:
+        | Parameters<
+            NonNullable<
+              ReturnType<typeof conversationExecutionNative>
+            >['subscribe']
+          >[0]
+        | undefined;
+      const initialHeld =
+        mode === 'denied' || mode === 'lock-before-initial-status';
       jest.mocked(conversationExecutionNative).mockReturnValue({
         bridgeAvailable: true,
         currentPhase: () => 'active',
         protectedDataAvailable: async () => {
-          if (mode === 'denied') await gate;
+          if (initialHeld) await gate;
           return mode !== 'denied';
         },
         begin: async () => true,
         isActive: async () => true,
         end: jest.fn(),
-        subscribe: () => () => {},
+        subscribe: callback => {
+          notify = callback;
+          return () => {
+            notify = undefined;
+          };
+        },
       });
       const load = jest.fn<
         ReturnType<AiFeatureServices['loadSavedVisitQuestions']>,
@@ -95,7 +120,7 @@ test.each(cases)(
         'pending',
       );
       expect(screen.queryByTestId('overview-saved-visit-questions')).toBeNull();
-      if (mode !== 'denied')
+      if (!initialHeld)
         await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
       if (mode === 'replaced') {
         // Same identifier, different canonical revision while the old request is held.
@@ -104,17 +129,30 @@ test.each(cases)(
         );
         expect(screen.queryByText(f.question.questionText)).toBeNull();
       }
+      if (mode === 'lock-before-initial-status')
+        await act(async () =>
+          notify?.({ kind: 'protectedData', available: false }),
+        );
       await act(async () => release());
       await waitFor(() =>
         expect(screen.getByTestId('preview-read-status')).toHaveTextContent(
-          mode === 'saved'
+          mode === 'saved' || mode === 'locked-after-display'
             ? 'populated'
             : mode === 'empty'
               ? 'empty'
               : 'unavailable',
         ),
       );
-      if (mode === 'saved') {
+      if (mode === 'locked-after-display') {
+        expect(screen.getByText(f.question.questionText)).toBeVisible();
+        await act(async () =>
+          notify?.({ kind: 'protectedData', available: false }),
+        );
+        expect(screen.getByTestId('preview-read-status')).toHaveTextContent(
+          'unavailable',
+        );
+        expect(screen.queryByText(f.question.questionText)).toBeNull();
+      } else if (mode === 'saved') {
         expect(screen.getByText(f.question.questionText)).toBeVisible();
         await view.rerender(
           tree({ ...appointment, id: 'synthetic-selection-change' }),
@@ -124,7 +162,7 @@ test.each(cases)(
       } else {
         expect(screen.queryByText(f.question.questionText)).toBeNull();
       }
-      if (mode === 'denied') {
+      if (initialHeld) {
         expect(load).not.toHaveBeenCalled();
         expect(
           screen.queryByTestId('overview-saved-visit-questions'),

@@ -58,9 +58,9 @@ export function useOverviewVisitQuestionsArtifact(
     setRead('loading');
     reload();
   }, [retire]);
-  const fileAccessible = useOverviewVisitFileAccess(invalidate);
+  const fileAccess = useOverviewVisitFileAccess(invalidate);
   const access = useRetainedRouteDataAccess(
-    active && fileAccessible,
+    active && fileAccess === 'available',
     ownership,
     invalidate,
     retire,

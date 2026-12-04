@@ -1,10 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
-import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+import { setup } from './testSupport/overviewWorkoutCardHarness';
 
 const { mkdtempSync, rmSync } = require('node:fs') as {
   mkdtempSync(prefix: string): string;
@@ -28,20 +28,12 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each([
-  ['changed', false],
-  ['unreadable', false],
-  ['probe-rejected', false],
-  ['changed', true],
-  ['unreadable', true],
-  ['probe-rejected', true],
-] as const)(
-  'a real second-writer change requires a positively known foreground version (%s, canonical facade %s)',
-  async (outcome, canonicalFacade) => {
+test.each([false, true])(
+  'ordinary return preserves the workout after unrelated SQL writes (canonical facade %s)',
+  async canonicalFacade => {
     const directory = mkdtempSync(join(tmpdir(), 'workout-external-version-'));
     const file = join(directory, 'fixture.sqlite');
     const connection = openSqliteTestDatabase(file);
-    const execute = connection.database.execute.bind(connection.database);
     const lane = await setup(connection, canonicalFacade);
     const sibling = openSqliteTestDatabase(file);
     const before = AppState.currentState;
@@ -60,62 +52,27 @@ test.each([
       try {
         expect(await screen.findByText('120 BPM')).toBeVisible();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        const oldVersion = (
-          await connection.database.execute('PRAGMA data_version')
-        ).rows[0]?.data_version;
-        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
-          async query => ({
-            ...resultFor(query),
-            membershipRevision: 'v1:' + '1'.repeat(64),
-            mean: 125,
-          }),
+        const reads = lane.statements.mock.calls.length;
+        const protection = jest.spyOn(
+          conversationExecutionNative()!,
+          'protectedDataAvailable',
         );
+        const checks = protection.mock.calls.length;
         await act(async () => {
           lane.transition('inactive');
-          // Real committed unrelated metadata; no synthetic source-commit notification.
           await sibling.database.execute(
             'CREATE TABLE fixture_unrelated(value INTEGER)',
           );
-          expect(
-            (await connection.database.execute('PRAGMA data_version')).rows[0]
-              ?.data_version,
-          ).not.toBe(oldVersion);
-          if (outcome === 'unreadable') {
-            lane.statements.mockImplementation((query, parameters) =>
-              query === 'PRAGMA data_version'
-                ? Promise.resolve({ rows: [] })
-                : execute(query, parameters),
-            );
-          }
-          if (outcome === 'probe-rejected')
-            jest
-              .spyOn(conversationExecutionNative()!, 'protectedDataAvailable')
-              .mockRejectedValueOnce(
-                new Error('Synthetic bridge interruption'),
-              );
           lane.transition('active');
         });
-        if (outcome === 'probe-rejected') {
-          expect(screen.getByText('120 BPM')).toBeVisible();
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-          await act(async () => lane.transition('background'));
-          await act(async () => lane.transition('active'));
-        }
-        if (outcome !== 'unreadable') {
-          await waitFor(() =>
-            expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
-          );
-          expect(await screen.findByText('125 BPM')).toBeVisible();
-          expect(
-            lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
-          ).toEqual(
-            lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts,
-          );
-        } else {
-          await waitFor(() => expect(screen.queryByText('120 BPM')).toBeNull());
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        }
-        expect(screen.queryByText('120 BPM')).toBeNull();
+        await act(async () => {
+          lane.transition('background');
+          lane.transition('active');
+        });
+        expect(screen.getByText('120 BPM')).toBeVisible();
+        expect(lane.statements).toHaveBeenCalledTimes(reads);
+        expect(protection).toHaveBeenCalledTimes(checks);
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       } finally {
         await view.unmount();

@@ -134,13 +134,15 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
         nativeEvent: { contentOffset: { x: 0, y: 0 } },
       });
       await move('background');
-      await move('active');
-      await waitFor(() => expect(probe.probes()).toBeGreaterThan(0));
-      expect(scrollTo).not.toHaveBeenCalled();
-      if (outcome === 'new-drag') await fireEvent(scroller, 'scrollBeginDrag');
+      if (outcome === 'locked') await act(async () => lane.revoke());
+      await act(async () => {
+        app.move('active');
+        lane.transition('active');
+        if (outcome === 'new-drag')
+          await fireEvent(scroller, 'scrollBeginDrag');
+      });
+      expect(probe.probes()).toBe(0);
       if (outcome === 'locked') {
-        await act(async () => lane.revoke());
-        await act(async () => probe.release(true));
         expect(screen.queryByText('121 BPM')).toBeNull();
         expect(screen.queryByText('74 BPM')).toBeNull();
         expect(scrollTo).not.toHaveBeenCalled();
@@ -162,15 +164,7 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
             animated: false,
           }),
         );
-      else {
-        await act(
-          async () =>
-            new Promise<void>(resolve =>
-              requestAnimationFrame(() => resolve()),
-            ),
-        );
-        expect(scrollTo).not.toHaveBeenCalled();
-      }
+      else expect(scrollTo).not.toHaveBeenCalled();
     } finally {
       scrollTo.mockRestore();
       await view.unmount();
@@ -229,10 +223,7 @@ test.each([false, true])(
       const proof = lane.holdFirstProtectionProbe();
       await move('background');
       await move('active');
-      await proof.entered;
-      // A fresh positive native probe follows a transient negative on the
-      // return; no protected-data-loss event or replacement is observed.
-      await act(async () => proof.release(false));
+      expect(proof.probes()).toBe(0);
       expect(await screen.findByText('122 BPM')).toBeVisible();
       expect(screen.getByText('74 BPM')).toBeVisible();
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();

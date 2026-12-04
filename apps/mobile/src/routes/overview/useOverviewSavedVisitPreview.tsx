@@ -70,9 +70,9 @@ export function useOverviewSavedVisitPreviewState({
     setPublished(undefined);
     refresh();
   }, [retire]);
-  const fileAccessible = useOverviewVisitFileAccess(invalidate);
+  const fileAccess = useOverviewVisitFileAccess(invalidate);
   const { canAccess, canPresent, accessVersion } = useRetainedRouteDataAccess(
-    active && fileAccessible,
+    active && fileAccess === 'available',
     ownership,
     invalidate,
     retire,
@@ -162,6 +162,7 @@ export function useOverviewSavedVisitPreviewState({
     revision,
     runtime,
   ]);
+  if (fileAccess === 'locked') return { status: 'unavailable' };
   const canCertify = canAccess();
   const retained = active && canPresent();
   if (!appointment || (!canCertify && !retained)) return { status: 'pending' };

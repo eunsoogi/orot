@@ -37,10 +37,8 @@ export function useOverviewMetrics() {
     publishChart,
     clearSnapshot,
     discardOrdinaryChart,
-    reportUnavailable,
     retireWorkout,
     publishWorkout,
-    readOrdinary,
   } = display;
   const [attempt, setAttempt] = useState(0);
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
@@ -69,14 +67,10 @@ export function useOverviewMetrics() {
     loadGeneration,
     activeRead,
     interruptedWorkout,
-    heartReceipt,
+    hasSnapshot,
     deferredRead,
     retry,
     clearSnapshot,
-    readOrdinary,
-    retireWorkout,
-    publishWorkout,
-    reportUnavailable,
     setProtectedDataLocked,
     startupProtection: startupProtection.current,
   });

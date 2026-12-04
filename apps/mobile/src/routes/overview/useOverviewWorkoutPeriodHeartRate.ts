@@ -206,8 +206,6 @@ export function useOverviewWorkoutPeriodHeartRate(
       createOverviewWorkoutForeground({
         phase,
         owner: () => slot.owner,
-        confirm,
-        current,
         retire,
         start,
         pause: admission.pause,

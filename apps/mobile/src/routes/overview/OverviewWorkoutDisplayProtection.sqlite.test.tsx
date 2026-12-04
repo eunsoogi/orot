@@ -1,3 +1,4 @@
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -43,7 +44,7 @@ test.each([
   'interrupted',
   'external',
   'cohort',
-  'lock-during-reproof',
+  'lock-after-return',
   'lock-during-first-read',
 ] as const)(
   'embedded Overview admits only the correct workout owner (%s)',
@@ -128,8 +129,7 @@ test.each([
       }
       await screen.findByText('120 BPM');
       if (mode === 'external') {
-        // The owner remains the same, but a commit from another connection is
-        // not a proved app write and may never reuse its admitted display.
+        // An unrelated checkpoint from another connection does not change the workout.
         const { DatabaseSync } = require('node:sqlite');
         const peer = new DatabaseSync(storage.filename);
         try {
@@ -139,49 +139,24 @@ test.each([
         } finally {
           peer.close();
         }
-        const proof = lane.holdFirstProtectionProbe();
-        const successor = gate();
-        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async input => {
-          await successor.ready;
-          return { ...resultFor(input), mean: 131 };
+        await act(async () => {
+          phase('inactive');
+          phase('background');
+          phase('active');
         });
-        try {
-          await act(async () => {
-            phase('inactive');
-            phase('background');
-            phase('active');
-          });
-          await proof.entered;
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-          await act(async () => proof.release(true));
-          await waitFor(() =>
-            expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
-          );
-          // The isolated foreign commit retires the old receipt. A new bridge
-          // call must prove its own exact current owner before it can paint.
-          expect(screen.queryByText('120 BPM')).toBeNull();
-          expect(screen.queryByText('131 BPM')).toBeNull();
-          await act(async () => successor.release());
-          expect(await screen.findByText('131 BPM')).toBeVisible();
-          expect(screen.queryByText('120 BPM')).toBeNull();
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
-        } finally {
-          proof.release(false);
-          successor.release();
-        }
+        expect(screen.getByText('120 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         return;
       }
-      const held = lane.holdFirstProtectionProbe();
       await act(async () => {
         phase('inactive');
         phase('background');
         phase('active');
       });
-      await held.entered;
       if (mode === 'cohort') {
         await act(async () => {
           await repository.delete('health_observation', lane.first.id);
-          held.release(true);
+          notifyLocalSourceDeleted('local', new Set([lane.first.id]));
         });
         await waitFor(() =>
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
@@ -194,39 +169,10 @@ test.each([
         expect(next).toHaveLength(1);
         expect(await screen.findByText('120 BPM')).toBeVisible();
       } else {
-        const readingReceipt = gate();
-        const continueReceipt = gate();
-        let blocked = false;
-        storage.delayWorker(async query => {
-          if (
-            !blocked &&
-            query.includes(
-              'SELECT payload_json FROM health_observations WHERE',
-            ) &&
-            query.includes(' ORDER BY ')
-          ) {
-            blocked = true;
-            readingReceipt.release();
-            await continueReceipt.ready;
-          }
-        });
-        try {
-          await act(async () => {
-            await settleSteps();
-            held.release(true);
-          });
-          await act(async () => readingReceipt.ready);
-          expect(result()).toHaveTextContent('120 BPM');
-          await act(async () => {
-            lane.revoke();
-            expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-            continueReceipt.release();
-          });
-          expectUnifiedHeartLoading();
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        } finally {
-          continueReceipt.release();
-        }
+        expect(result()).toHaveTextContent('120 BPM');
+        await act(async () => lane.revoke());
+        expectUnifiedHeartLoading();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       }
     } finally {
       first.release();

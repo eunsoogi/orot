@@ -44,7 +44,7 @@ test('generated Visit keeps the same card without protection probes or reads on 
     });
   try {
     const createButton = await screen.findByTestId(create);
-    expect(f.confirmProtection).not.toHaveBeenCalled();
+    expect(f.confirmProtection).toHaveBeenCalledTimes(1);
     await fireEvent.press(createButton);
     const explicitChecks = f.confirmProtection.mock.calls.length;
     const question = await screen.findByTestId('inline-visit-select-0');
