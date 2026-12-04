@@ -2,7 +2,10 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationOutcome } from './outcome';
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
-import { removedRecord } from '../storage/localDataClearEvents';
+import {
+  removedRecord,
+  type RemovedRecord,
+} from '../storage/localDataClearEvents';
 import { removalTouchesPeriod } from './healthPeriodDeletionScope';
 
 /** True marks a derived or opaque source that cannot be narrowed to concrete record IDs. */
@@ -74,9 +77,10 @@ function periodUsesDeletion(
   topic: unknown,
   window: { readonly fromInclusive?: unknown; readonly toExclusive?: unknown },
   deletedIds: ReadonlySet<string>,
+  lookup: (id: string) => RemovedRecord | undefined,
 ) {
   for (const id of deletedIds) {
-    const removed = removedRecord(id);
+    const removed = lookup(id);
     if (!removed || removalTouchesPeriod(removed, topic, window)) return true;
   }
   return false;
@@ -85,10 +89,13 @@ function periodUsesDeletion(
 /** Whether a committed deletion can affect these citations. A text-range
  * citation depends only on its own stored source, a health period citation on
  * rows that its topic aggregate counts in its window, and other citations on the record IDs
- * they name. An unnamed deletion or an opaque citation counts as affected. */
+ * they name. An unnamed deletion or an opaque citation counts as affected.
+ * `lookup` gives what each removed row recorded; a caller judging an event
+ * later passes the facts that event carried, since an ID can be reused. */
 export function citationsUseDeletion(
   citations: readonly EvidenceReference[],
   deletedIds?: ReadonlySet<string>,
+  lookup: (id: string) => RemovedRecord | undefined = removedRecord,
 ) {
   if (!deletedIds) return citations.length > 0;
   return citations.some(reference => {
@@ -106,7 +113,12 @@ export function citationsUseDeletion(
     )
       return deletedIds.has(reference.sourceId);
     if (locator?.kind === 'health_context_period' && locator.window)
-      return periodUsesDeletion(locator.topic, locator.window, deletedIds);
+      return periodUsesDeletion(
+        locator.topic,
+        locator.window,
+        deletedIds,
+        lookup,
+      );
     return matchesDeletion(healthSourceDependencies([reference]), deletedIds);
   });
 }

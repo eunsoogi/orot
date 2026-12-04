@@ -9,8 +9,10 @@ import {
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { citationsUseDeletion } from '../../ragConversation/conversationHealthDeletion';
 import {
+  removedRecord,
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
+  type RemovedRecord,
 } from '../../storage/localDataClearEvents';
 import { subscribeCommittedTranscriptCorrection } from '../../storage/transcriptCorrectionVisibility';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
@@ -24,22 +26,34 @@ import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
  * event the single snapshot is published without a second read. */
 export function fenceSavedVisitQuestionRead(appointmentId: string) {
   let outdated = false;
-  let corrected = false;
-  const deletions: (ReadonlySet<string> | undefined)[] = [];
+  let corrections = 0;
+  // Each deletion keeps the facts its own event carried: a later removal of
+  // a reused ID must not change how an earlier one is judged.
+  const deletions: {
+    readonly ids?: ReadonlySet<string>;
+    readonly facts: ReadonlyMap<string, RemovedRecord | undefined>;
+  }[] = [];
   const outdate = () => {
     outdated = true;
   };
   const stops = [
     subscribeReviewedQuestionCommit(appointmentId, outdate),
     subscribeLocalDataClear(outdate),
-    subscribeLocalSourceDeletion((_origin, ids) => deletions.push(ids)),
+    subscribeLocalSourceDeletion((_origin, ids) =>
+      deletions.push({
+        ids,
+        facts: new Map([...(ids ?? [])].map(id => [id, removedRecord(id)])),
+      }),
+    ),
     subscribeCommittedTranscriptCorrection(() => {
-      corrected = true;
+      corrections++;
     }),
   ];
   return {
-    /** Judge the events seen during one restored read. Transcript
-     * invalidations are read again only after a committed correction. */
+    /** Judge every event seen during one restored read, including those
+     * that arrive while this check waits. Transcript invalidations are read
+     * again only after a committed correction, and again if another one
+     * commits meanwhile. */
     async assertCurrent(
       input: {
         readonly records: RecordRepository;
@@ -54,15 +68,22 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
           ...(question.generatedArtifactContext ?? []),
         ].map(item => input.registry.resolve(item) ?? item),
       );
-      if (
-        outdated ||
-        deletions.some(ids => !ids || citationsUseDeletion(citations, ids))
-      )
-        throw new SavedVisitQuestionsReadError('changed_saved_questions');
-      if (!corrected) return;
-      const stale = await readCurrentTranscriptInvalidations(input.records);
-      if (rows.some(row => hasStaleVisitQuestionEvidence(stale, row)))
-        throw new SavedVisitQuestionsReadError('stale_artifact');
+      let checked = 0;
+      for (;;) {
+        if (
+          outdated ||
+          deletions.some(
+            ({ ids, facts }) =>
+              !ids || citationsUseDeletion(citations, ids, id => facts.get(id)),
+          )
+        )
+          throw new SavedVisitQuestionsReadError('changed_saved_questions');
+        if (corrections === checked) return;
+        checked = corrections;
+        const stale = await readCurrentTranscriptInvalidations(input.records);
+        if (rows.some(row => hasStaleVisitQuestionEvidence(stale, row)))
+          throw new SavedVisitQuestionsReadError('stale_artifact');
+      }
     },
     stop() {
       for (const stop of stops) stop();
