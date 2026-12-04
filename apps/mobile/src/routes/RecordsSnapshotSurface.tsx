@@ -42,6 +42,8 @@ export function RecordsSnapshotSurface({
   revision,
   active,
   onBound,
+  onReturnCover,
+  confirmedReturnGeneration,
   onRowsCommitted,
   neutral,
   terminal,
@@ -52,6 +54,8 @@ export function RecordsSnapshotSurface({
   revision?: string;
   active: boolean;
   onBound(bound: boolean): void;
+  onReturnCover?: (generation: number) => void;
+  confirmedReturnGeneration?: number;
   onRowsCommitted?: () => void;
   neutral: ReactNode;
   terminal: boolean;
@@ -62,6 +66,7 @@ export function RecordsSnapshotSurface({
   );
   const lastPaint = useRef<string | undefined>(undefined);
   const acknowledgedReturn = useRef<number | undefined>(undefined);
+  const latestReturnCover = useRef(0);
   const beforeSuspension = useRef<{ revision?: string } | undefined>(undefined);
   const [covered, setCovered] = useState<{
     generation: number;
@@ -120,6 +125,10 @@ export function RecordsSnapshotSurface({
         return;
       }
       if (kind !== 'covered' && kind !== 'localized') return;
+      if (ordinaryReturn && generation > latestReturnCover.current) {
+        latestReturnCover.current = generation;
+        onReturnCover?.(generation);
+      }
       const baseline = beforeSuspension.current;
       const previousRevision = baseline?.revision ?? lastPaint.current;
       setCovered(previous => {
@@ -136,7 +145,7 @@ export function RecordsSnapshotSurface({
         };
       });
     },
-    [onBound],
+    [onBound, onReturnCover],
   );
   const locallyProtected =
     active && covered?.local && AppState.currentState === 'active';
@@ -150,8 +159,11 @@ export function RecordsSnapshotSurface({
     locallyProtected &&
     returnKnown &&
     (terminal || (!covered.ordinaryReturn && !fresh && !covered.baselineKnown));
+  const currentProof =
+    !covered?.ordinaryReturn ||
+    confirmedReturnGeneration === covered.generation;
   const acknowledgment =
-    locallyProtected && returnKnown && (neutralPaint || fresh)
+    locallyProtected && returnKnown && (neutralPaint || (fresh && currentProof))
       ? covered.generation
       : undefined;
   const ordinaryPending =

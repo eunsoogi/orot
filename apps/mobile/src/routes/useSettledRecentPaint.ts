@@ -8,10 +8,11 @@ import type { RecordsTabAuthority } from './useAppRootTab';
 import {
   captureRecentPaintReceipt,
   createRecentPaintReadmission,
-  matchingRecentPaintPair,
+  captureSettledRecentPaint,
   suspendedRecentPaint,
   type RecentPaint,
-  type RecentReceiptSlot,
+  type RecentPaintFrame,
+  releaseRecentPaintReceipt as release,
   type RecentReceiptSlots,
 } from './recentPaintReadmission';
 import {
@@ -28,10 +29,10 @@ export function useSettledRecentPaint<T>(
   freshLease?: RecentMaterialReadyLease,
   visible = true,
   rejectPaint?: () => void,
+  nativeReturnGeneration?: number,
 ) {
   const latest = useRef<RecentReceiptSlots>({});
   const painted = useRef<RecentPaint<T> | undefined>(undefined);
-  const generation = useRef(0);
   const { routeIdentity, admission } = useMemo(
     () => ({
       routeIdentity: { eligible, ownership, tab, paintOwner },
@@ -42,12 +43,8 @@ export function useSettledRecentPaint<T>(
   const [wake, setWake] = useState(0);
   const [warm, setWarm] = useState<WarmRecentPaint<T>>();
   const [blocked, setBlocked] = useState(false);
-  const release = useCallback((slot?: RecentReceiptSlot) => {
-    slot?.release();
-    slot?.receipt.dispose();
-  }, []);
+  const [confirmedReturnGeneration, confirmNativeReturn] = useState<number>();
   const dispose = useCallback(() => {
-    generation.current++;
     admission.revoke();
     const slots = new Set([
       latest.current.media,
@@ -58,7 +55,7 @@ export function useSettledRecentPaint<T>(
     latest.current = {};
     painted.current = undefined;
     for (const slot of slots) release(slot);
-  }, [admission, release]);
+  }, [admission]);
   const clear = useCallback(() => {
     dispose();
     setWarm(undefined);
@@ -72,7 +69,7 @@ export function useSettledRecentPaint<T>(
       if (previous && previous !== painted.current?.[role]) release(previous);
       latest.current[role] = next;
     },
-    [clear, release],
+    [clear],
   );
   const publishMedia = useCallback(
     (r?: SettledRecentReceipt) => receive('media', r),
@@ -104,7 +101,7 @@ export function useSettledRecentPaint<T>(
             else if (phase === 'background') clear();
             else if (paintOwner) setWake(value => value + 1);
             else if (phase === 'inactive') {
-              generation.current++;
+              admission.cover();
               setWarm(undefined);
               setBlocked(Boolean(painted.current));
             }
@@ -139,19 +136,16 @@ export function useSettledRecentPaint<T>(
         return;
       }
       if (phase === 'inactive' && previous === 'active') {
-        generation.current++;
+        admission.cover();
         setWarm(undefined);
         setBlocked(Boolean(painted.current));
       }
       if (phase !== 'active' || previous !== 'inactive') return;
       const exact = painted.current;
-      const ticket = generation.current;
-      if (!exact || !native?.bridgeAvailable) {
-        clear();
-        return;
-      }
+      const ticket = admission.take();
+      if (!exact || !ticket || !native?.bridgeAvailable) return clear();
       const current = () =>
-        generation.current === ticket &&
+        ticket() &&
         AppState.currentState === 'active' &&
         native.currentPhase?.() === 'active' &&
         (ownership?.isCurrent() ?? true) &&
@@ -165,7 +159,7 @@ export function useSettledRecentPaint<T>(
           setBlocked(false);
         },
       ).then(ok => {
-        if (!ok && generation.current === ticket) clear();
+        if (!ok && ticket()) clear();
       });
     });
     return () => {
@@ -193,6 +187,8 @@ export function useSettledRecentPaint<T>(
     ownership,
     paintOwner,
     painted,
+    nativeReturnGeneration,
+    confirmNativeReturn,
     routeIdentity,
     rejectPaint,
     tab,
@@ -210,6 +206,7 @@ export function useSettledRecentPaint<T>(
   return {
     blocked: blocked || Boolean(currentWarm?.reprove),
     checkingReturn: blocked && !currentWarm,
+    confirmedReturnGeneration,
     rejectWarm: clear,
     warm: currentWarm?.value,
     suspendedPaint: suspendedRecentPaint(
@@ -223,27 +220,30 @@ export function useSettledRecentPaint<T>(
     publishMedia,
     publishMaterial,
     recordPaint(
-      value: T,
-      firstPage: boolean,
-      mediaRows: readonly { key: string; createdAt: string }[],
-      materialRows: readonly { key: string; createdAt: string }[],
+      ...[value, firstPage, mediaRows, materialRows]: RecentPaintFrame<T>
     ) {
       if (!eligible || !visible || AppState.currentState !== 'active') return;
-      if (!firstPage) {
-        if (painted.current) clear();
-        return;
-      }
-      const pair = matchingRecentPaintPair(
+      if (!firstPage) return painted.current ? clear() : undefined;
+      const next = captureSettledRecentPaint(
         latest.current,
+        painted.current,
+        value,
+        routeIdentity,
         mediaRows,
         materialRows,
+        release,
       );
-      if (!pair) return;
-      const old = painted.current;
-      if (old?.media !== pair.media) release(old?.media);
-      if (old?.material !== pair.material) release(old?.material);
-      painted.current = { routeIdentity, value, ...pair };
+      if (!next) return;
+      painted.current = next;
       if (warm !== undefined) setWarm(undefined);
+      if (
+        nativeReturnGeneration === undefined ||
+        confirmedReturnGeneration === nativeReturnGeneration
+      )
+        return;
+      admission.cover();
+      setBlocked(true);
+      setWake(value => value + 1);
     },
   };
 }

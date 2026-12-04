@@ -143,16 +143,17 @@ test('native return cover waits for delayed JS and a certified frame', async () 
     });
   AppState.currentState = 'active';
   const onBound = jest.fn();
-  const frame = (revision?: string, row = 'Old synthetic card') => (
+  const frame = (revision?: string, confirmedReturnGeneration?: number) => (
     <RecordsSnapshotSurface
       testID="return-surface"
       active
+      confirmedReturnGeneration={confirmedReturnGeneration}
       revision={revision}
       onBound={onBound}
       neutral={<Text>Neutral retry</Text>}
       terminal={false}
     >
-      <Text>{row}</Text>
+      <Text>Old synthetic card</Text>
     </RecordsSnapshotSurface>
   );
   const mounted = await render(frame('published:0'));
@@ -185,11 +186,26 @@ test('native return cover waits for delayed JS and a certified frame', async () 
     });
     await mounted.rerender(frame());
     concealed();
-    // The version witness has now admitted the same rows under a new revision.
-    await mounted.rerender(frame('published:1'));
-    expect(surface()).toHaveProp('presentationGeneration', 2);
+    for (const kind of ['covered', 'localized']) {
+      await fireEvent(surface(), 'recordsCoverage', {
+        nativeEvent: { kind, generation: 3, ordinaryReturn: true },
+      });
+    }
+    // The previous return completes before JS sees the newer suspension.
+    await mounted.rerender(frame('published:1', 2));
+    concealed();
+    await act(async () => {
+      AppState.currentState = 'background';
+      appStateChanged?.('background');
+      AppState.currentState = 'active';
+      appStateChanged?.('active');
+    });
+    await mounted.rerender(frame());
+    concealed();
+    await mounted.rerender(frame('published:2', 3));
+    expect(surface()).toHaveProp('presentationGeneration', 3);
     expect(screen.getByText('Old synthetic card')).toBeVisible();
-    await mounted.rerender(frame('published:1'));
+    await mounted.rerender(frame('published:2', 3));
     expect(screen.getByText('Old synthetic card')).toBeVisible();
   } finally {
     await mounted.unmount();

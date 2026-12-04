@@ -32,7 +32,11 @@ type RecentPaint = {
 };
 export function useRecordsRecentFeed(
   props: RecordsRecentSourcesProps,
-  shield?: Readonly<{ available: boolean; bound: boolean }>,
+  shield?: Readonly<{
+    available: boolean;
+    bound: boolean;
+    nativeReturnGeneration?: number;
+  }>,
 ) {
   const {
     active = true,
@@ -68,6 +72,7 @@ export function useRecordsRecentFeed(
     recentMaterialReadyLease,
     active,
     mounted.clear,
+    shield?.nativeReturnGeneration,
   );
   const clearMountedPaint = mounted.clear;
   const clearSettledPaint = painted.rejectWarm;
@@ -211,6 +216,7 @@ export function useRecordsRecentFeed(
       !checkingReturn && revision !== undefined
         ? [revision, painted.returnRevision ?? 0].join(':')
         : undefined,
+    confirmedReturnGeneration: painted.confirmedReturnGeneration,
     isFresh,
     warmPaint: Boolean(warm),
     warmInteractive: Boolean(warm && painted.reproveWarm),

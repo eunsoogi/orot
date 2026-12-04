@@ -28,6 +28,8 @@ export function useRetainedRecentReadmission<T>({
   ownership,
   paintOwner,
   painted,
+  nativeReturnGeneration,
+  confirmNativeReturn,
   routeIdentity,
   rejectPaint,
   tab,
@@ -42,6 +44,8 @@ export function useRetainedRecentReadmission<T>({
   freshLease?: RecentMaterialReadyLease;
   ownership?: NavigationRouteOwnership;
   paintOwner?: RecentMaterialReadyLease;
+  nativeReturnGeneration?: number;
+  confirmNativeReturn: (value: number | undefined) => void;
   painted: Readonly<{
     current:
       | {
@@ -63,6 +67,19 @@ export function useRetainedRecentReadmission<T>({
   live.current = { visible, freshLease };
   const previousLease = useRef(freshLease);
   const returnRevision = useRef(0);
+  useLayoutEffect(() => {
+    if (nativeReturnGeneration === undefined || !paintOwner) return;
+    admission.cover();
+    setWarm(undefined);
+    setBlocked(Boolean(painted.current));
+  }, [
+    admission,
+    nativeReturnGeneration,
+    paintOwner,
+    painted,
+    setBlocked,
+    setWarm,
+  ]);
   useLayoutEffect(() => {
     const previous = previousLease.current;
     previousLease.current = freshLease;
@@ -122,6 +139,7 @@ export function useRetainedRecentReadmission<T>({
         reject();
         return;
       }
+      confirmNativeReturn(nativeReturnGeneration);
       setWarm({
         value: exact.value,
         route: routeIdentity,
@@ -141,9 +159,11 @@ export function useRetainedRecentReadmission<T>({
   }, [
     admission,
     clear,
+    confirmNativeReturn,
     eligible,
     freshLease,
     ownership,
+    nativeReturnGeneration,
     paintOwner,
     painted,
     routeIdentity,

@@ -60,6 +60,11 @@ export type RecentReceiptSlot = {
   receipt: SettledRecentReceipt;
   release: () => void;
 };
+export function releaseRecentPaintReceipt(slot?: RecentReceiptSlot) {
+  slot?.release();
+  slot?.receipt.dispose();
+}
+
 export type RecentReceiptSlots = Partial<
   Record<'media' | 'material', RecentReceiptSlot>
 >;
@@ -90,9 +95,15 @@ export function suspendedRecentPaint<T>(
 }
 
 type RecentPosition = Readonly<{ key: string; createdAt: string }>;
+export type RecentPaintFrame<T> = [
+  value: T,
+  firstPage: boolean,
+  mediaRows: readonly RecentPosition[],
+  materialRows: readonly RecentPosition[],
+];
 
 /** Only a complete pair matching the displayed rows can become retained paint. */
-export function matchingRecentPaintPair(
+function matchingRecentPaintPair(
   { media, material }: RecentReceiptSlots,
   mediaRows: readonly RecentPosition[],
   materialRows: readonly RecentPosition[],
@@ -104,4 +115,24 @@ export function matchingRecentPaintPair(
     matchesRecentPaintRows(material.receipt, materialRows)
   )
     return { media, material };
+}
+
+export function captureSettledRecentPaint<T>(
+  latest: RecentReceiptSlots,
+  previous: RecentPaint<T> | undefined,
+  value: T,
+  routeIdentity: object,
+  mediaRows: readonly RecentPosition[],
+  materialRows: readonly RecentPosition[],
+  release: (slot?: RecentReceiptSlot) => void,
+) {
+  const pair = matchingRecentPaintPair(latest, mediaRows, materialRows);
+  if (
+    !pair ||
+    (previous?.media === pair.media && previous.material === pair.material)
+  )
+    return;
+  if (previous?.media !== pair.media) release(previous?.media);
+  if (previous?.material !== pair.material) release(previous?.material);
+  return { routeIdentity, value, ...pair };
 }
