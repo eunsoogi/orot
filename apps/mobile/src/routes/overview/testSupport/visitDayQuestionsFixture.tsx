@@ -1,7 +1,7 @@
 import type { Appointment } from '@orot/storage';
-import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
-import { AppointmentReminderProvider } from '../../appointmentReminders/AppointmentReminderContext';
-import { VisitDayQuestionsRoute } from '../VisitDayQuestionsRoute';
+import { savedOverviewQuestions } from '../../../../test-helpers/overviewFixtures';
+import { AppointmentReminderProvider } from '../../../appointmentReminders/AppointmentReminderContext';
+import { VisitDayQuestionsRoute } from '../../VisitDayQuestionsRoute';
 
 // Use a fresh mocked route owner for every visit-day reader case.
 export const appointment: Appointment = {

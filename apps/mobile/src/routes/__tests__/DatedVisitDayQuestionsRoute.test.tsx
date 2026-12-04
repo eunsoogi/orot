@@ -2,7 +2,10 @@ import { AppState } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { appointment, fixture } from './visitDayQuestionsFixture';
+import {
+  appointment,
+  fixture,
+} from '../overview/testSupport/visitDayQuestionsFixture';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),

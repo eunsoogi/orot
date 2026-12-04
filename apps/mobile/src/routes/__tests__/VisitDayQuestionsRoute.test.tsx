@@ -2,7 +2,10 @@ import { AppState, NativeModules } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
-import { appointment, fixture } from './visitDayQuestionsFixture';
+import {
+  appointment,
+  fixture,
+} from '../overview/testSupport/visitDayQuestionsFixture';
 import { savedOverviewQuestions } from '../../../test-helpers/overviewFixtures';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { notifyReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
