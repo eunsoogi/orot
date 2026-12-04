@@ -39,8 +39,8 @@ extension EventKitCalendarModule {
         resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
         DispatchQueue.main.async {
-            let current = UIApplication.shared.isProtectedDataAvailable
-                && EventKitCalendarSnapshot.currentAccess() == "fullAccess"
+            // Calendar access and the prepared receipts decide; app protection does not.
+            let current = EventKitCalendarSnapshot.currentAccess() == "fullAccess"
                 && ScheduleTimelineReadAuthority.shared.receiptsCurrent(owner: sourceOwner, receipts: receipts)
             resolve(current)
         }

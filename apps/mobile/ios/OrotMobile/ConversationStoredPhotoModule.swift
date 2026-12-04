@@ -169,7 +169,12 @@ final class ConversationStoredPhotoModule: NSObject {
     func read(_ reply: String, session: String,
               resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock)
     {
-        perform(resolve) { files, current, _ in try files.read(reply: reply, session: session, current: current) }
+        // A display read checks only the real file; app phase and protected-data
+        // state do not refuse or discard it. A real file read failure stays nil.
+        Self.worker.async {
+            let result = try? ConversationStoredPhotoFiles.local().read(reply: reply, session: session) { true }
+            DispatchQueue.main.async { resolve(result ?? nil) }
+        }
     }
 
     @objc(reconcile:resolver:rejecter:)

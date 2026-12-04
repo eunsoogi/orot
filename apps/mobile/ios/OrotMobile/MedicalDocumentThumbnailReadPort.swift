@@ -91,10 +91,17 @@ enum MedicalDocumentThumbnailReadPort {
         }
     }
 
-    static func read(_ source: VisibleSource) async -> MedicalDocumentPhotoThumbnail.Result? {
-        guard pending < capacity, available(source), !Task.isCancelled,
-              let root = try? MedicalDocumentFileStore().originalDirectoryLocation()
-        else { return nil }
+    /// A cancelled or interrupted read may be retried on the next activation;
+    /// only a real file read failure is terminal for the row.
+    enum Outcome {
+        case read(MedicalDocumentPhotoThumbnail.Result)
+        case interrupted
+        case failed
+    }
+
+    static func read(_ source: VisibleSource) async -> Outcome {
+        guard pending < capacity, available(source), !Task.isCancelled else { return .interrupted }
+        guard let root = try? MedicalDocumentFileStore().originalDirectoryLocation() else { return .failed }
         let id = source.sourceID, hash = source.expectedHash, current = source.workerCurrent
         let fence = Fence()
         let center = NotificationCenter.default
@@ -116,7 +123,7 @@ enum MedicalDocumentThumbnailReadPort {
                 DispatchQueue.main.async { center.post(name: capacityAvailable, object: nil) }
             }
         }
-        guard available(source) else { return nil }
+        guard available(source) else { return .interrupted }
         let thumbnail = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 worker.async {
@@ -128,8 +135,9 @@ enum MedicalDocumentThumbnailReadPort {
         } onCancel: {
             fence.retire()
         }
-        guard fence.current(), available(source), !Task.isCancelled else { return nil }
-        return thumbnail
+        guard fence.current(), available(source), !Task.isCancelled else { return .interrupted }
+        guard let thumbnail else { return .failed }
+        return .read(thumbnail)
     }
 
     private static func available(_ source: VisibleSource) -> Bool {

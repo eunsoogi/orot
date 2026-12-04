@@ -15,7 +15,7 @@ import {
   requestedCalendarAccessState,
   settledCalendarState,
   withheldCalendarState,
-  shouldRefreshCalendarOnReturn,
+  calendarWindowStaleOnReturn,
   type CalendarAutoSyncState,
 } from './calendarAutoSyncState';
 
@@ -97,14 +97,22 @@ export class CalendarAutoSyncController {
     this.refreshAgain = false;
   };
   readonly refresh = (): Promise<void> => this.enqueueRefresh(null);
-  /** Probe permission and source identity without replacing a settled event view. */
+  /** An unchanged return keeps a settled full-access view with no bridge
+   * read. Only a moved local day, a real earlier failure or a view that never
+   * settled with access reads again; edits come from the EventKit listener. */
   private async revalidateForeground(): Promise<void> {
-    const readSource = this.bridge.readEventSourceState;
-    const settled = this.settledSource;
-    if (!readSource) {
-      await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
+    if (this.snapshot.access === 'fullAccess' && this.snapshot.updatedAt) {
+      // A read that was still running when the app left is unfinished work.
+      if (
+        this.inFlight ||
+        calendarWindowStaleOnReturn(this.snapshot, this.bridge)
+      )
+        await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
+      else this.timelineAuthority.resumeRead();
       return;
     }
+    // Nothing settled with access is shown: a status probe decides the read.
+    const readSource = this.bridge.readEventSourceState;
     const phase = this.phaseRevision;
     const intent = this.refreshIntent;
     const current = () =>
@@ -112,25 +120,15 @@ export class CalendarAutoSyncController {
       this.previousAppState === 'active' &&
       this.phaseRevision === phase &&
       this.refreshIntent === intent;
-    let source: CalendarSourceState;
-    try {
-      source = await readSource();
-    } catch {
-      if (current() && this.snapshot.access !== 'fullAccess')
-        this.withholdCalendar(null);
-      return;
-    }
+    const source = readSource
+      ? await readSource().catch(() => null)
+      : undefined;
     if (!current()) return;
-    if (source.access !== 'fullAccess') {
+    if (source === null) this.withholdCalendar(null);
+    else if (source && source.access !== 'fullAccess') {
       if (this.snapshot.access !== source.access)
         this.withholdCalendar(source.access);
-      return;
-    }
-    if (
-      shouldRefreshCalendarOnReturn(this.snapshot, settled, source, this.bridge)
-    )
-      await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
-    else this.timelineAuthority.resumeRead();
+    } else await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
   }
 
   private withholdCalendar(access: CalendarAccessState | null): void {

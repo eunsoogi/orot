@@ -148,7 +148,7 @@ it.each(['lock', 'calendar-change'] as const)(
   },
 );
 
-it('clears previously parked events if exact foreground verification finds Calendar access revoked', async () => {
+it('clears previously parked events when an EventKit change reports Calendar access revoked', async () => {
   const setPhase = phases();
   const f = fixture();
   const view = await render(<f.Fixture />);
@@ -159,8 +159,12 @@ it('clears previously parked events if exact foreground verification finds Calen
   const previous = f.native().presentation;
   await act(() => setPhase('background'));
   expect(f.native().presentation).toBe(previous);
-  f.upcoming.mockResolvedValueOnce({ access: 'denied', events: [] });
+  // An unchanged return reads nothing; the revocation arrives as a real
+  // EventKit change notification and clears the parked rows.
   await act(() => setPhase('active'));
+  expect(f.native().presentation).toBe(previous);
+  f.upcoming.mockResolvedValueOnce({ access: 'denied', events: [] });
+  await act(() => f.change());
   await waitFor(() => expect(f.native().presentation).toBe(''));
   expect(f.range.listScheduleEventsInRange).toHaveBeenCalledTimes(3);
   await view.unmount();

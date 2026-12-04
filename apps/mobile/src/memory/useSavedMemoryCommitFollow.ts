@@ -3,7 +3,8 @@ import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibility
 
 /** A committed memory change re-reads the started list quietly. While another
  * screen covers the list, the commit is held and applied once on return; an
- * unchanged return reads nothing. */
+ * unchanged return reads nothing. A failed follow-up read shows the list's
+ * real failure state with Retry instead of keeping rows the commit changed. */
 export function useSavedMemoryCommitFollow(input: {
   enabled: boolean;
   started: RefObject<boolean>;

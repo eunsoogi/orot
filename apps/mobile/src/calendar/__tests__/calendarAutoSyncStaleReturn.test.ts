@@ -22,46 +22,39 @@ test('a late range response cannot reopen selection after a second suspension', 
     AppState.currentState = phase;
     receive(phase);
   };
-  const prior = { access: 'fullAccess' as const, generation: 'a' };
-  const changed = { ...prior, generation: 'b' };
   const events = fullAccess(event('same'));
   const range = deferred<UpcomingCalendarEvents>();
-  const check = deferred<void>();
   const started = deferred<void>();
   const calendar = bridge({
     listUpcomingEvents: jest
       .fn()
-      .mockResolvedValueOnce({ ...events, sourceState: prior })
+      .mockResolvedValueOnce(events)
       .mockImplementationOnce(() => {
         started.resolve();
         return range.promise;
-      }),
-    readEventSourceState: jest
-      .fn()
-      .mockResolvedValueOnce(changed)
-      .mockImplementationOnce(async () => {
-        await check.promise;
-        throw new Error('EventKit unavailable');
-      }),
+      })
+      .mockResolvedValue(events),
+    readEventSourceState: jest.fn(),
   });
   const controller = new CalendarAutoSyncController(calendar.value);
   try {
     await controller.start();
     const authority = controller.getSnapshot().timelineAuthority!;
     expect(authority.canRead()).toBe(true);
-    move('background');
-    move('active');
+    // A real EventKit change starts a read; the app leaves twice before it ends.
+    calendar.emitEventStoreChange();
     await started.promise;
     move('background');
     move('active');
-    range.resolve({ ...events, sourceState: changed });
-    await Promise.resolve();
-    expect(authority.canRead()).toBe(false);
-    check.resolve();
+    move('background');
+    range.resolve(events);
     await Promise.resolve();
     await Promise.resolve();
     expect(authority.canRead()).toBe(false);
+    move('active');
+    await new Promise<void>(resolve => setImmediate(() => resolve()));
     expect(controller.getSnapshot().events).toEqual(events.events);
+    expect(calendar.value.readEventSourceState).not.toHaveBeenCalled();
   } finally {
     controller.stop();
     app.mockRestore();

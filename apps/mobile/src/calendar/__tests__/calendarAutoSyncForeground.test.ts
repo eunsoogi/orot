@@ -159,7 +159,7 @@ describe('CalendarAutoSyncController foreground authority', () => {
     }
   });
 
-  it('refreshes on a changed native generation and clears revoked events without a payload read', async () => {
+  it('an unchanged return reads nothing; EventKit changes refresh edits and clear revoked events', async () => {
     const original = AppState.currentState;
     AppState.currentState = 'active';
     let onPhase: ((state: AppStateStatus) => void) | undefined;
@@ -171,12 +171,7 @@ describe('CalendarAutoSyncController foreground authority', () => {
       });
     const startup = { access: 'fullAccess' as const, generation: 'start' };
     const edited = { ...startup, generation: 'edited' };
-    const denial = { ...edited, access: 'denied' as const };
-    const readEventSourceState = jest
-      .fn()
-      .mockRejectedValueOnce(new Error('Temporary EventKit probe failure'))
-      .mockResolvedValueOnce(edited)
-      .mockResolvedValueOnce(denial);
+    const readEventSourceState = jest.fn().mockResolvedValue(startup);
     const listUpcomingEvents = jest
       .fn()
       .mockResolvedValueOnce({
@@ -186,7 +181,8 @@ describe('CalendarAutoSyncController foreground authority', () => {
       .mockResolvedValueOnce({
         ...fullAccess(event('edited')),
         sourceState: edited,
-      });
+      })
+      .mockResolvedValueOnce({ access: 'denied', events: [] });
     const calendar = bridge({ listUpcomingEvents, readEventSourceState });
     const controller = new CalendarAutoSyncController(calendar.value);
     const returnToForeground = () => {
@@ -201,27 +197,26 @@ describe('CalendarAutoSyncController foreground authority', () => {
       const oldRead = authority.captureRead();
       returnToForeground();
       await Promise.resolve();
+      // The settled view and its read authority stay; nothing is read. A
+      // read captured before the pause is unfinished work and stays retired.
       expect(controller.getSnapshot()).toBe(settled);
-      expect(authority.canRead()).toBe(false);
+      expect(authority.canRead()).toBe(true);
       expect(oldRead()).toBe(false);
+      expect(readEventSourceState).not.toHaveBeenCalled();
       expect(listUpcomingEvents).toHaveBeenCalledTimes(1);
+
       const changed = waitForEvents(controller, 'edited');
-      returnToForeground();
+      calendar.emitEventStoreChange();
       await changed;
       expect(listUpcomingEvents).toHaveBeenCalledTimes(2);
 
-      returnToForeground();
-      await Promise.resolve();
+      calendar.emitEventStoreChange();
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
       expect(controller.getSnapshot()).toMatchObject({
         access: 'denied',
         events: [],
-        query: null,
-        loading: false,
       });
-      expect(
-        controller.getSnapshot().timelineAuthority?.getSnapshot(),
-      ).toBeNull();
-      expect(listUpcomingEvents).toHaveBeenCalledTimes(2);
+      expect(readEventSourceState).not.toHaveBeenCalled();
     } finally {
       controller.stop();
       subscribe.mockRestore();

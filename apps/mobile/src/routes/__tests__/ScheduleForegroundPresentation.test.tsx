@@ -105,7 +105,8 @@ test('unchanged EventKit return keeps the selected month and reads again on a so
         for (const listener of appStateListeners) listener(phase);
       }
     });
-    expect(readEventSourceState).toHaveBeenCalledTimes(1);
+    // An unchanged return reads neither the source status nor the events.
+    expect(readEventSourceState).not.toHaveBeenCalled();
     expect(native.listUpcomingEvents).toHaveBeenCalledTimes(1);
     expect(repo.list).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('calendar-month-title')).toBe(title);

@@ -204,14 +204,26 @@ final class MedicalDocumentThumbnailView: UIView {
                 retire()
                 return
             }
-            let thumbnail = await MedicalDocumentThumbnailReadPort.read(.init(
+            let outcome = await MedicalDocumentThumbnailReadPort.read(.init(
                 sourceID: exact.id, expectedHash: exact.hash,
                 current: { [weak self] in self?.owns(exact) == true },
                 workerCurrent: { lease.current() },
             ))
             guard demand === lease else { return }
             work = nil
-            guard allowRead, lease.current(), owns(exact), let thumbnail, thumbnail.file.current() else { return }
+            let thumbnail: MedicalDocumentPhotoThumbnail.Result
+            switch outcome {
+            case let .read(value):
+                thumbnail = value
+            case .interrupted:
+                // Deactivation cancelled the first read; the next activation retries it.
+                demand = nil
+                attempted = false
+                return
+            case .failed:
+                return
+            }
+            guard allowRead, lease.current(), owns(exact), thumbnail.file.current() else { return }
             displayed = thumbnail.file
             thumbnail.file.observeRetirement { [weak self] in
                 DispatchQueue.main.async { [weak self] in

@@ -5,7 +5,6 @@ import type {
   CalendarBridge,
   CalendarEvent,
   CalendarQueryCoverage,
-  CalendarSourceState,
   UpcomingCalendarEvents,
 } from './types';
 
@@ -40,10 +39,11 @@ export function scheduleUpcomingWindow(now: Date) {
   };
 }
 
-export function shouldRefreshCalendarOnReturn(
+/** A settled full-access view needs no bridge read on return unless the
+ * local day moved its window or the earlier read really failed. Store edits
+ * arrive through the EventKit change listener instead. */
+export function calendarWindowStaleOnReturn(
   snapshot: CalendarAutoSyncState,
-  settled: CalendarSourceState | undefined,
-  source: CalendarSourceState,
   bridge: CalendarBridge,
 ): boolean {
   const query = snapshot.query;
@@ -56,8 +56,6 @@ export function shouldRefreshCalendarOnReturn(
       new Date(query.fromInclusive).toDateString() !==
         new Date(window.from).toDateString();
   return (
-    settled?.access !== 'fullAccess' ||
-    settled.generation !== source.generation ||
     windowChanged ||
     snapshot.error ||
     !snapshot.timelineAuthority?.getSnapshot()

@@ -173,8 +173,9 @@ export function useSavedMemories(
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {
-        if (!quiet && generation.current === request && ownsData()) {
-          reportSavedMemoryRead('saved_memory_wait', 'failed');
+        const live = !quiet || quietToken.current === token;
+        if (live && generation.current === request && ownsData()) {
+          if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'failed');
           setState('failed');
         }
       } finally {

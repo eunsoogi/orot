@@ -41,3 +41,36 @@ test('a displayed medical document thumbnail survives lock and key-window loss',
   // A real file replacement still retires the displayed image.
   expect(thumbnail).toMatch(/observeRetirement/);
 });
+
+test('opening a prepared schedule detail is not refused by app protection', () => {
+  const reader = native('OrotMobile/ScheduleTimelineRangeReader.swift');
+  const receipts = reader.slice(
+    reader.indexOf('func areScheduleTimelineSourceReceiptsCurrent'),
+  );
+  expect(receipts).not.toMatch(/isProtectedDataAvailable/);
+  // Calendar access and the prepared receipts still decide.
+  expect(receipts).toMatch(/currentAccess\(\) == "fullAccess"/);
+  expect(receipts).toMatch(/receiptsCurrent\(owner: sourceOwner/);
+});
+
+test('a stored conversation photo display read has no app-state guards', () => {
+  const module = native('OrotMobile/ConversationStoredPhotoModule.swift');
+  const read = module.slice(
+    module.indexOf('@objc(read:session:resolver:rejecter:)'),
+    module.indexOf('@objc(reconcile:resolver:rejecter:)'),
+  );
+  expect(read).not.toMatch(/perform\(/);
+  expect(read).not.toMatch(/isProtectedDataAvailable|applicationState/);
+  expect(read).toMatch(/\.read\(reply: reply, session: session\)/);
+  // The save path keeps its write guards.
+  expect(module).toMatch(/perform\(resolve, saving:/);
+});
+
+test('a first thumbnail read cancelled by deactivation is retried', () => {
+  const port = native('OrotMobile/MedicalDocumentThumbnailReadPort.swift');
+  const view = native('OrotMobile/MedicalDocumentThumbnailView.swift');
+  expect(port).toMatch(/case interrupted/);
+  expect(port).toMatch(/guard let thumbnail else \{ return \.failed \}/);
+  expect(view).toMatch(/case \.interrupted:[\s\S]*?attempted = false/);
+  expect(view).toMatch(/case \.failed:\s*return/);
+});
