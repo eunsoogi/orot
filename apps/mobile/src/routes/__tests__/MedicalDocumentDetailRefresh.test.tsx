@@ -208,41 +208,28 @@ test('ordinary app switching leaves painted document intact and retires the unse
   }
 });
 
-test('native protected-data loss removes already settled document text', async () => {
+test('native lock leaves settled document text and does not read again', async () => {
   const { getDocument } = await mount();
-  await act(async () => {
-    expect(publishProtection).toEqual(expect.any(Function));
-    publishProtection?.({ kind: 'protectedData', available: false });
-  });
-  expect(screen.queryByText('Original saved document')).toBeNull();
-  expect(screen.getByTestId('medical-document-detail-retry')).toBeTruthy();
+  const body = screen.getByText('Original saved document');
+  await act(async () =>
+    publishProtection?.({ kind: 'protectedData', available: false }),
+  );
+  expect(screen.getByText('Original saved document')).toBe(body);
   expect(getDocument).toHaveBeenCalledTimes(1);
 });
 
 test.each([true, false])(
-  'an inconclusive pull preserves the previous presentation (document: %s)',
+  'an actual failed explicit pull surfaces failure and can be retried (document: %s)',
   async hasDocument => {
     const { getDocument, refresh } = await mount();
     if (!hasDocument) {
       getDocument.mockResolvedValueOnce(null);
       await act(refresh);
     }
-    const painted = () =>
-      hasDocument
-        ? screen.getByText('Original saved document')
-        : screen.getByRole('alert');
-    const prior = painted();
-    check
-      .mockResolvedValueOnce(null)
-      .mockRejectedValueOnce(new Error('Probe failed'))
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(null);
+    getDocument.mockRejectedValueOnce(new Error('Synthetic file read error'));
     await act(refresh);
-    await act(refresh);
-    expect(getDocument).toHaveBeenCalledTimes(hasDocument ? 1 : 2);
-    getDocument.mockResolvedValueOnce(saved('Unproved detail'));
-    await act(refresh);
-    expect(painted()).toBe(prior);
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(getDocument).toHaveBeenCalledTimes(hasDocument ? 2 : 3);
     await act(refresh);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Original saved document')).toBeVisible();

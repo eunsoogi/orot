@@ -1,67 +1,44 @@
-import { AppState } from 'react-native';
+import { subscribeTranscriptCorrection } from '../storage/transcriptCorrectionVisibility';
 import type { EncounterPending } from '@orot/agent-runtime';
 import type { watchEncounterNativeAdmission } from './nativeAdmission';
 import type { SqlDatabase } from '@orot/storage';
-import { hasAppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
-import { isCurrentLocalAgentMemoryDatabase } from '../storage/secureDatabase';
 import { captureIndependentReadRevision } from '../storage/protectedReadRevision';
-import { readVisitProtectionGeneration } from './localEncounterProtection';
 
 /** The display lease can outlive Apple inference and approval receipts.
  * It has no API for reading transcript text or approving a result. */
 export async function settleEncounterDisplay(input: {
   database: SqlDatabase;
+  sourceId: string;
   pending: AbortSignal;
   lifetime: AbortSignal;
   current: () => boolean;
   subscribe: (changed: () => void) => () => void;
 }) {
-  const { database, pending, lifetime, current, subscribe } = input;
-  if (!hasAppointmentPreparationSnapshotSurface) return;
+  const { database, sourceId, pending, lifetime, current, subscribe } = input;
   const revision = captureIndependentReadRevision(database);
-  const generation = await readVisitProtectionGeneration();
-  if (!generation || !revision || pending.aborted || lifetime.aborted) return;
+  if (!revision || pending.aborted || lifetime.aborted) return;
   const owner = new AbortController();
   const retire = () => owner.abort();
   const owns = () =>
     !owner.signal.aborted &&
     !lifetime.aborted &&
     current() &&
-    isCurrentLocalAgentMemoryDatabase(database) &&
     revision.current();
   if (!owns()) return;
-  const witness = watchSavedReportNativeProtection(
-    owner.signal,
-    retire,
-    undefined,
-    owns,
-  );
-  if (!witness) return;
   const stopRevision = revision.watch(retire);
+  const stopCorrection = subscribeTranscriptCorrection(
+    database,
+    sourceId,
+    retire,
+  );
   const stopSelection = subscribe(() => {
     if (!owns()) retire();
-  });
-  let foreground = 0;
-  const phase = AppState.addEventListener('change', state => {
-    const request = ++foreground;
-    if (state !== 'active') return;
-    if (!owns()) return retire();
-    readVisitProtectionGeneration().then(next => {
-      if (
-        request === foreground &&
-        !owner.signal.aborted &&
-        next &&
-        next !== generation
-      )
-        retire();
-    });
   });
   const cleanup = () => {
     lifetime.removeEventListener('abort', retire);
     stopRevision?.();
+    stopCorrection();
     stopSelection();
-    phase.remove();
   };
   if (owner.signal.aborted) {
     cleanup();
@@ -69,8 +46,7 @@ export async function settleEncounterDisplay(input: {
   }
   owner.signal.addEventListener('abort', cleanup, { once: true });
   lifetime.addEventListener('abort', retire, { once: true });
-  if (!stopRevision || !owns() || pending.aborted || !witness.current())
-    retire();
+  if (!stopRevision || !owns() || pending.aborted) retire();
   if (!owner.signal.aborted)
     return { signal: owner.signal, current: owns, retire };
 }
@@ -98,6 +74,7 @@ export async function prepareLongEncounterDisplay(input: {
   const display = revisionLease
     ? await settleEncounterDisplay({
         database,
+        sourceId: pending.sourceId,
         pending: lease.signal,
         lifetime,
         current,

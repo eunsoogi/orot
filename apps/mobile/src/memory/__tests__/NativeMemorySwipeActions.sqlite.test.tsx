@@ -180,6 +180,12 @@ test.each([
             ?.find(button => button.style === 'destructive')
             ?.onPress?.();
         });
+        if (action === 'foreground ABA') {
+          // An ordinary app switch keeps the user's pending confirmation;
+          // the explicit destructive press still deletes the same row.
+          expect(await repository.list()).toEqual([]);
+          return;
+        }
         expect(await repository.list()).toEqual([original]);
         expect(
           SqlCipherRagEmbeddingStorage.forCallerTransaction,

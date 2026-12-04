@@ -40,6 +40,11 @@ export function GeneratedReportDetailDestination({
   const [state, setState] = useState<GeneratedReportDetailPresentationState>({
     status: 'loading',
   });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const readRef = useRef<() => void>(() => {});
   const abort = useCallback(() => {
     request.current?.abort();
     request.current = null;
@@ -50,6 +55,24 @@ export function GeneratedReportDetailDestination({
     abort();
     setState({ status: 'unavailable' });
   }, [abort]);
+  useLayoutEffect(
+    () =>
+      ownership?.subscribe(() => {
+        // Leaving or covering the route cancels only a first read that has
+        // not produced a body yet; displayed reports stay as they are.
+        if (ownership.isCurrent() !== false) {
+          if (started.current || !activeRef.current) return;
+          started.current = true;
+          readRef.current();
+          return;
+        }
+        if (!request.current || dataOwner.current) return;
+        if (stateRef.current.status === 'ready') return;
+        abort();
+        started.current = false;
+      }),
+    [abort, ownership],
+  );
   const { canAccess, ownsData } = useRetainedRouteDataAccess(
     active,
     ownership,
@@ -118,6 +141,9 @@ export function GeneratedReportDetailDestination({
     },
     [abort, canAccess, invalidate, ownsData, row],
   );
+  readRef.current = () => {
+    read().catch(() => undefined);
+  };
   useEffect(() => {
     if (started.current || !active || !ownsData()) return;
     started.current = true;

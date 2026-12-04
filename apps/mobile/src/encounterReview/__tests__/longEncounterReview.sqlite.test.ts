@@ -47,7 +47,8 @@ test.each(['save', 'edit', 'lock', 'dispose'] as const)(
         f.listeners.forEach(listener =>
           listener({ kind: 'protectedData', available: false }),
         );
-        expect(f.controller.state.status).toBe('unavailable');
+        expect(f.controller.state.status).toBe('pending');
+        expect(f.controller.state.approvalRetired).toBe(true);
       } else if (mode === 'dispose') {
         f.controller.dispose();
         f.controller.activate();

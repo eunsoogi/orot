@@ -206,9 +206,12 @@ test('only a displayed generated visit question can pin and reopen the typed ori
     expect(screen.getByText(rationale)).toBeVisible();
     expect(screen.getByText('AI가 만든 진료 질문')).toBeVisible();
     expect(screen.queryByText('편집된 목록의 다른 질문')).toBeNull();
-    expect(native.confirm).toHaveBeenCalledTimes(2);
+    // The saved original opens from the store with no app protection proof,
+    // and a lock notification keeps the displayed questions.
+    expect(native.confirm).not.toHaveBeenCalled();
+    const shown = screen.getByText(questionText);
     await act(() => native.lock());
-    expect(screen.queryByText(questionText)).toBeNull();
+    expect(screen.getByText(questionText)).toBe(shown);
 
     // Revoking the cited appointment hides both metadata and the exact original.
     await f.db.execute(

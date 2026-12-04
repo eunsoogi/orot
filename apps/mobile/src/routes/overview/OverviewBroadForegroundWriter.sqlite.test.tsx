@@ -35,7 +35,7 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
+test.each(['healthy', 'native lock', 'terminal settlement'] as const)(
   'mounted ordinary Overview uses no unprotected fallback: %s',
   async mode => {
     jest.clearAllMocks();
@@ -173,19 +173,17 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
       const writerResult = Promise.allSettled([writing]);
       await held.reached;
       await act(() => phase('active'));
-      await waitFor(() =>
-        expect(protection.mock.calls.length).toBeGreaterThanOrEqual(3),
-      );
+      await act(async () => {});
       expect(open).not.toHaveBeenCalled();
       expect(screen.queryByTestId('overview-metric-summary-steps')).toBeNull();
-      const priorChecks = protection.mock.calls.length;
-      available = mode !== 'native denial';
+      // A native lock report is not a display gate for the first chart.
+      available = mode !== 'native lock';
       await act(async () => {
         releaseWriter.release();
         await writerResult;
         f.observeControl();
       });
-      if (mode === 'healthy') {
+      if (mode !== 'terminal settlement') {
         expect(
           await screen.findByTestId('overview-metric-summary-steps'),
         ).toBeVisible();
@@ -202,7 +200,6 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
         expect(
           await screen.findByTestId('overview-recent-change-steps'),
         ).toBeVisible();
-        expect(protection.mock.calls.length).toBeGreaterThan(priorChecks);
         expect(jest.mocked(readIsolatedOverview)).toHaveBeenCalledTimes(2);
         expect(readDisplaySteps).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledTimes(2);
@@ -211,16 +208,11 @@ test.each(['healthy', 'native denial', 'terminal settlement'] as const)(
         );
         expect(writerQueries).toBe(submitted);
       } else {
-        if (mode === 'native denial')
-          await waitFor(() =>
-            expect(protection.mock.calls.length).toBeGreaterThan(priorChecks),
-          );
-        else
-          await waitFor(() =>
-            expect(isolatedFailure).toEqual(
-              new Error('Protected Overview read unavailable.'),
-            ),
-          );
+        await waitFor(() =>
+          expect(isolatedFailure).toEqual(
+            new Error('Protected Overview read unavailable.'),
+          ),
+        );
         expect(open).not.toHaveBeenCalled();
         expect(readDisplaySteps).not.toHaveBeenCalled();
         expect(

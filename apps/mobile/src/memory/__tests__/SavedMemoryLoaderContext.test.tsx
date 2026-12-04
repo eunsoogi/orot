@@ -32,7 +32,7 @@ it('uses the admitted reader, retries one failure and does not schedule projecti
   expect(load).toHaveBeenCalledTimes(2);
   expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
 });
-it('keeps foreground and late-result fences around an injected reader', async () => {
+it('an injected reader publishes its held first read once across backgrounding', async () => {
   let finish!: (rows: (typeof memory)[]) => void;
   const load = () =>
     new Promise<(typeof memory)[]>(resolve => {
@@ -44,8 +44,9 @@ it('keeps foreground and late-result fences around an injected reader', async ()
     </SavedMemoryLoaderContext.Provider>,
   );
   await act(async () => {
-    jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1]('background');
+    AppState.currentState = 'background';
   });
   await act(async () => finish([memory]));
-  expect(screen.queryByText(memory.text)).toBeNull();
+  AppState.currentState = 'active';
+  expect(screen.getByText(memory.text)).toBeTruthy();
 });

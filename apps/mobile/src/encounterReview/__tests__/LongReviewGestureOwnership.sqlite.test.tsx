@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
@@ -123,7 +124,7 @@ test('retired candidate callbacks cannot edit or approve the same ID in a replac
   }
 });
 
-test('a native protection change withdraws the mounted review before an edit or queued Save can commit', async () => {
+test('native changes stop queued edits and Save while retaining the mounted review', async () => {
   const f = await harness(9);
   jest
     .mocked(useInferenceConsent)
@@ -158,9 +159,12 @@ test('a native protection change withdraws the mounted review before an edit or 
       'Synthetic edit after protection changed',
     );
     expect(screen.getByTestId('encounter-status')).toHaveTextContent(
-      reviewCopy.unavailable,
+      t('encounterReview.approvalExpired'),
     );
-    expect(screen.queryByTestId(candidateId)).toBeNull();
+    expect(screen.getByTestId(candidateId)).toHaveProp(
+      'value',
+      'Synthetic edit while protected',
+    );
     expect(screen.queryByTestId('encounter-save')).toBeNull();
     await act(() => queuedSave());
     expect(screen.queryByText(reviewCopy.saved)).toBeNull();

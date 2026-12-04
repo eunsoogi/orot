@@ -63,7 +63,7 @@ export function EvidenceSourceDetailScreen({
       stack: next(previous.root === reference ? previous.stack : []),
     }));
   const selectedReference = sourceStack.at(-1) ?? reference;
-  const { state, onHeaderLayout, onContentLayout, onProtectionLost } =
+  const { state, onHeaderLayout, onContentLayout } =
     useEvidenceSourceDetailRead({
       reference: selectedReference,
       sourceOwner,
@@ -109,9 +109,6 @@ export function EvidenceSourceDetailScreen({
   return (
     <EvidenceRouteScrollView
       routeKey={navigationRouteKey}
-      onProtectionLost={
-        sourceOwner?.archiveCitation ? onProtectionLost : undefined
-      }
       localSheet={sheet}
       style={styles.screen}
       contentContainerStyle={sheet ? styles.sheetContainer : styles.container}

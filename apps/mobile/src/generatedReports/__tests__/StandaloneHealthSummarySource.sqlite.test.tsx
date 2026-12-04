@@ -168,8 +168,12 @@ test.each(['Back', 'native lock', 'database replacement'] as const)(
       expect(screen.getByTestId('ai-feature-source-content')).toBe(body);
       expect(protection.verify).toHaveBeenCalledTimes(proofCount);
       if (action !== 'Back') {
-        if (action === 'native lock') await act(async () => protection.lock());
-        else {
+        if (action === 'native lock') {
+          await act(async () => protection.lock());
+          expect(screen.getByTestId('ai-feature-source-content')).toBe(body);
+          expect(protection.verify).toHaveBeenCalledTimes(proofCount);
+          return;
+        } else {
           await move('background');
           await act(() => protection.phase());
           f.replaceOwner();

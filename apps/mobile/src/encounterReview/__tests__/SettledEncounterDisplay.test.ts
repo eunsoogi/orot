@@ -4,7 +4,7 @@ import type { EncounterPending } from '@orot/agent-runtime';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
-import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
 import { readVisitProtectionGeneration } from '../localEncounterProtection';
 import { settleEncounterDisplay } from '../settledEncounterDisplay';
@@ -17,9 +17,6 @@ jest.mock(
   }),
 );
 jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../../storage/protectedReadRevision');
 jest.mock('../localEncounterProtection');
 
@@ -57,14 +54,10 @@ test.each([
         };
       },
     } as NonNullable<ReturnType<typeof conversationExecutionNative>>);
-    let dbCurrent = true;
     let selectionCurrent = true;
     let currentGeneration = 'generation-A';
     let changedSelection = () => {};
     let changedRevision = () => {};
-    jest
-      .mocked(isCurrentLocalAgentMemoryDatabase)
-      .mockImplementation(() => dbCurrent);
     jest
       .mocked(readVisitProtectionGeneration)
       .mockImplementation(async () => currentGeneration);
@@ -79,6 +72,7 @@ test.each([
     const lifetime = new AbortController();
     const display = await settleEncounterDisplay({
       database: {} as SqlDatabase,
+      sourceId: 'A',
       pending: approval.signal,
       lifetime: lifetime.signal,
       current: () => selectionCurrent,
@@ -145,7 +139,7 @@ test.each([
     if (scenario === 'lock') emit({ kind: 'protectedData', available: false });
     if (scenario === 'DB replacement') {
       await move('background');
-      dbCurrent = false;
+      notifyLocalDataCleared();
       await move('active');
     }
     if (scenario === 'selection') {
@@ -158,7 +152,10 @@ test.each([
       currentGeneration = 'generation-B';
       await move('active');
     }
-    expect(controller.state.pending).toBeUndefined();
+    if (scenario === 'lock' || scenario === 'missed lock') {
+      expect(controller.state.pending).toBe(original);
+      expect(readVisitProtectionGeneration).not.toHaveBeenCalled();
+    } else expect(controller.state.pending).toBeUndefined();
     lifetime.abort();
   },
 );
@@ -169,6 +166,7 @@ test('an already retired inference cannot publish an independent display', async
   expect(
     await settleEncounterDisplay({
       database: {} as SqlDatabase,
+      sourceId: 'A',
       pending: retired.signal,
       lifetime: new AbortController().signal,
       current: () => true,

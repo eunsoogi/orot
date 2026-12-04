@@ -177,7 +177,7 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
   },
 );
 
-test('native synthetic seed reaches stock Memory detail and reopens the same body after foregrounding', async () => {
+test('native synthetic seed reaches stock Memory detail and keeps the same body after foregrounding', async () => {
   const { mkdtempSync, rmSync } = require('node:fs');
   const { tmpdir } = require('node:os');
   const { join } = require('node:path');
@@ -210,23 +210,18 @@ test('native synthetic seed reaches stock Memory detail and reopens the same bod
       expect(
         (await screen.findByTestId('saved-memory-verbatim')).props.children,
       ).toBe(original.text);
-      const lifecycle = jest.mocked(AppState.addEventListener).mock
-        .lastCall?.[1];
-      if (!lifecycle) throw new Error('No stock detail lifecycle listener.');
-      await act(async () => {
-        lifecycle('background');
-      });
-      expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
+      const shown = screen.getByTestId('saved-memory-verbatim');
       const checksBeforeReturn = checkProtection.mock.calls.length;
-      await act(async () => {
-        lifecycle('active');
-      });
-      expect(
-        (await screen.findByTestId('saved-memory-verbatim')).props.children,
-      ).toBe(original.text);
-      expect(checkProtection.mock.calls.length).toBeGreaterThan(
-        checksBeforeReturn,
-      );
+      for (const phase of ['background', 'active'] as const)
+        await act(async () => {
+          AppState.currentState = phase;
+          for (const [, listener] of jest.mocked(AppState.addEventListener).mock
+            .calls)
+            listener(phase);
+        });
+      // The same body stays through the app switch with no new check.
+      expect(screen.getByTestId('saved-memory-verbatim')).toBe(shown);
+      expect(checkProtection.mock.calls.length).toBe(checksBeforeReturn);
       expect(createAgentMemory).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();

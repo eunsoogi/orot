@@ -6,7 +6,6 @@ import {
   type ScrollViewProps,
   type LayoutChangeEvent,
 } from 'react-native';
-import { AppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { useNavigationEdgeVerticalScroll } from '../../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../../navigation/useNavigationContentInset';
 
@@ -22,7 +21,6 @@ export function EvidenceRouteScrollView({
   routeKey,
   localSheet,
   routeGutter = 20,
-  onProtectionLost,
   children,
   style,
   contentContainerStyle,
@@ -31,10 +29,8 @@ export function EvidenceRouteScrollView({
   readonly localSheet?: boolean;
   readonly routeKey?: string;
   readonly routeGutter?: number;
-  readonly onProtectionLost?: () => void;
   readonly children: ReactNode | ((lane: EvidenceRouteLane) => ReactNode);
 }) {
-  const [coverage, setCoverage] = useState<number>();
   const [width, setWidth] = useState(0);
   const inset = useNavigationContentInset();
   const lane = {
@@ -66,20 +62,7 @@ export function EvidenceRouteScrollView({
       {typeof children === 'function' ? children(lane) : children}
     </ScrollView>
   );
-  return onProtectionLost ? (
-    <AppointmentPreparationSnapshotSurface
-      {...frame}
-      onLocalized={generation => {
-        onProtectionLost();
-        setCoverage(generation);
-      }}
-      presentationGeneration={coverage}
-    >
-      {scroll}
-    </AppointmentPreparationSnapshotSurface>
-  ) : (
-    <View {...frame}>{scroll}</View>
-  );
+  return <View {...frame}>{scroll}</View>;
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1, minHeight: 0 } });

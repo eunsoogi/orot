@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -103,9 +104,13 @@ test.each(['current', 'retired'] as const)(
       await fireEvent.press(save);
 
       const expected =
-        protection === 'retired' ? reviewCopy.unavailable : reviewCopy.saved;
+        protection === 'retired'
+          ? t('encounterReview.approvalExpired')
+          : reviewCopy.saved;
       expect(await screen.findByText(expected)).toBeVisible();
-      expect(screen.queryByTestId(candidateId)).toBeNull();
+      if (protection === 'retired')
+        expect(screen.getByTestId(candidateId)).toHaveProp('value', approved);
+      else expect(screen.queryByTestId(candidateId)).toBeNull();
       expect(screen.queryByTestId('encounter-save')).toBeNull();
       if (protection === 'retired') {
         expect(decide).not.toHaveBeenCalled();
@@ -142,8 +147,10 @@ test('delivered Apple protection loss withdraws Save even after availability ret
       for (const listener of f.listeners)
         listener({ kind: 'protectedData', available: false });
     });
-    expect(await screen.findByText(reviewCopy.unavailable)).toBeVisible();
-    expect(screen.queryByTestId(candidateId)).toBeNull();
+    expect(
+      await screen.findByText(t('encounterReview.approvalExpired')),
+    ).toBeVisible();
+    expect(screen.getByTestId(candidateId)).toBeVisible();
     expect(screen.queryByTestId('encounter-save')).toBeNull();
 
     // Restoring native availability must not restore the retired review receipt.
@@ -152,8 +159,10 @@ test('delivered Apple protection loss withdraws Save even after availability ret
       for (const listener of f.listeners)
         listener({ kind: 'protectedData', available: true });
     });
-    expect(screen.getByText(reviewCopy.unavailable)).toBeVisible();
-    expect(screen.queryByTestId(candidateId)).toBeNull();
+    expect(
+      screen.getByText(t('encounterReview.approvalExpired')),
+    ).toBeVisible();
+    expect(screen.getByTestId(candidateId)).toBeVisible();
     expect(screen.queryByTestId('encounter-save')).toBeNull();
     expect(decide).not.toHaveBeenCalled();
     expect(await fixture.rows()).toEqual([]);

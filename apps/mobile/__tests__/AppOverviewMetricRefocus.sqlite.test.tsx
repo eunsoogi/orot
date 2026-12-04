@@ -208,11 +208,6 @@ test.each([
       expect(f.queries.filter(chartQuery).length).toBe(2);
       return;
     }
-    if (mode === 'locked') {
-      expect(screen.queryByLabelText(/72/u)).toBeNull();
-      expect(workouts).toHaveBeenCalledTimes(1);
-      return;
-    }
     await waitFor(() =>
       expect(
         within(screen.getByTestId('overview-metric-heartRate')).getByLabelText(

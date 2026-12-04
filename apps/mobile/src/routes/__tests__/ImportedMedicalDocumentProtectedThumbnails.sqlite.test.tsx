@@ -67,7 +67,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('only exact visible saved photo owners issue native views and Back reproofs the retained scroller', async () => {
+test('only exact visible saved photo owners issue native views and Back retains the scroller without reproof', async () => {
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
@@ -164,7 +164,7 @@ test('only exact visible saved photo owners issue native views and Back reproofs
     expect(host(photoId)).toBe(firstHost);
     expect(
       jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({ ownerRevision: firstRevision, allowRead: false });
+    ).toMatchObject({ ownerRevision: firstRevision, allowRead: true });
     await act(() => app.move('inactive'));
     unlocked = true;
     await act(() => app.move('active'));
@@ -201,17 +201,19 @@ test('only exact visible saved photo owners issue native views and Back reproofs
     });
     expect(parked).toBeDisabled();
     expect(witness).toHaveBeenCalledTimes(beforeReproof);
-    expect(screen.queryAllByTestId(/synthetic-preview-/u)).toHaveLength(0);
+    expect(host(fartherPhoto)).toBeVisible();
     await act(() => gate.release());
     await waitFor(() => expect(host(fartherPhoto)).toBeVisible());
     expect(host(photoId)).toBeNull();
     const renewed = jest.mocked(MedicalDocumentThumbnailHost).mock
       .lastCall?.[0];
-    expect(renewed?.ownerRevision).toBeGreaterThan(firstRevision ?? 0);
-    expect(renewed?.protectionGeneration).toBe(secondGeneration);
+    expect(renewed?.ownerRevision).toBe(firstRevision);
+    expect(renewed?.protectionGeneration).toBe(firstGeneration);
+    expect(witness).toHaveBeenCalledTimes(beforeReproof);
     unlocked = false;
     await act(() => emit({ kind: 'protectedData', available: false }));
-    expect(screen.queryAllByTestId(/synthetic-preview-/u)).toHaveLength(0);
+    expect(host(fartherPhoto)).toBeVisible();
+    expect(witness).toHaveBeenCalledTimes(beforeReproof);
     await view.unmount();
   } finally {
     await db.close();

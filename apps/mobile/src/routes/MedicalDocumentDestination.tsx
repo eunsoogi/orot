@@ -46,7 +46,7 @@ function ImportedMedicalDocuments({
     revision: 0,
     inputRevision: 0,
   });
-  const { state, opening, retry, open, ready, canOpen, thumbnailScope } =
+  const { state, retry, open, ready, canOpen, thumbnailScope } =
     useImportedMedicalDocumentCatalog({
       active,
       service,
@@ -69,12 +69,9 @@ function ImportedMedicalDocuments({
               ? t('medicalDocument.source.loadError')
               : null
           }
-          openingSource={opening}
           interactionDisabled={!canOpen}
           thumbnailScope={thumbnailScope}
-          onOpenDocument={id => {
-            open(id).catch(() => undefined);
-          }}
+          onOpenDocument={open}
           footer={
             state.status === 'unavailable' ? (
               <AppButton

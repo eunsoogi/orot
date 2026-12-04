@@ -59,48 +59,48 @@ test('production adapter opens the same existing owner and publishes only after 
     }),
   );
   expect(f.events).toEqual(['begin', 'settled', 'close', 'publish']);
-  expect(f.protectedDataAvailable).toHaveBeenCalledTimes(2);
-  expect(f.unsubscribe).toHaveBeenCalledTimes(1);
-  expect(f.unsubscribePhase).toHaveBeenCalledTimes(1);
+  // The first chart read asks no app-side protection witness.
+  expect(f.protectedDataAvailable).not.toHaveBeenCalled();
 });
 
-test.each(['writer', 'protected-data'] as const)(
-  'production adapter rejects %s revocation at synchronous close',
-  async kind => {
-    const f = fixture();
-    let nativeWrite: ReturnType<typeof f.writer.execute> | undefined;
-    f.close.mockImplementation(() => {
-      if (kind === 'writer')
-        nativeWrite = f.writer.execute('DELETE FROM health_observations');
-      else f.event({ kind: 'protectedData', available: false });
-    });
-    const publish = jest.fn();
-    expect(
-      await f.read(new Date(), new AbortController().signal, publish),
-    ).toBe('discarded');
-    await nativeWrite;
-    expect(publish).not.toHaveBeenCalled();
-    expect(f.unsubscribe).toHaveBeenCalledTimes(1);
-    expect(f.unsubscribePhase).toHaveBeenCalledTimes(1);
-  },
-);
-
-test('a delayed native protection event cannot turn an SQL/open error into fallback', async () => {
+test('production adapter rejects writer revocation at synchronous close', async () => {
   const f = fixture();
-  f.protectedDataAvailable
-    .mockResolvedValueOnce(true)
-    .mockResolvedValueOnce(false);
+  let nativeWrite: ReturnType<typeof f.writer.execute> | undefined;
+  f.close.mockImplementation(() => {
+    nativeWrite = f.writer.execute('DELETE FROM health_observations');
+  });
+  const publish = jest.fn();
+  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe(
+    'discarded',
+  );
+  await nativeWrite;
+  expect(publish).not.toHaveBeenCalled();
+});
+
+test('a lock notification during the first read does not discard the chart', async () => {
+  const f = fixture();
+  f.close.mockImplementation(() => {
+    f.event({ kind: 'protectedData', available: false });
+  });
+  const publish = jest.fn();
+  expect(await f.read(new Date(), new AbortController().signal, publish)).toBe(
+    'published',
+  );
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect(f.protectedDataAvailable).not.toHaveBeenCalled();
+});
+
+test('a real open failure stays a read failure without fallback', async () => {
+  const f = fixture();
   jest.mocked(open).mockImplementationOnce(() => {
-    throw new Error('Synthetic protection unavailable before event delivery.');
+    throw new Error('Synthetic open failure.');
   });
   const publish = jest.fn();
   await expect(
     f.read(new Date(), new AbortController().signal, publish),
-  ).resolves.toBe('discarded');
+  ).rejects.toThrow('Protected Overview read unavailable.');
   expect(publish).not.toHaveBeenCalled();
-  expect(f.protectedDataAvailable).toHaveBeenCalledTimes(2);
-  expect(f.unsubscribe).toHaveBeenCalledTimes(1);
-  expect(f.unsubscribePhase).toHaveBeenCalledTimes(1);
+  expect(f.protectedDataAvailable).not.toHaveBeenCalled();
 });
 
 test('legacy workout choice yields a protected receipt for the grouped heart card', async () => {

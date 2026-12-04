@@ -113,19 +113,19 @@ async function mount(firstHistory?: Promise<ManualHistoryScreenRecord[]>) {
   };
 }
 
-test('an unfinished history read restarts after permission returns', async () => {
+test('an unfinished first history read survives an app switch and reads once', async () => {
   const held = hold<ManualHistoryScreenRecord[]>();
   const { history, suspend, resume } = await mount(held.promise);
   await waitFor(() => expect(history).toHaveBeenCalledTimes(1));
   await suspend();
   await act(() => held.finish([original]));
-  expect(screen.queryByText(original.title)).toBeNull();
-  await resume();
   expect(await screen.findByText(original.title)).toBeVisible();
-  expect(history).toHaveBeenCalledTimes(2);
+  await resume();
+  expect(screen.getByText(original.title)).toBeVisible();
+  expect(history).toHaveBeenCalledTimes(1);
 });
 
-test('a committed correction is read on return without writing twice', async () => {
+test('a committed correction is shown from its own commit, not from the return', async () => {
   const { correct, load, suspend, resume, commit } = await mount();
   const held = hold<ManualHistoryScreenRecord>();
   correct.mockReturnValueOnce(held.promise);
@@ -140,22 +140,25 @@ test('a committed correction is read on return without writing twice', async () 
   commit();
   held.finish(corrected);
   await save;
-  expect(screen.getByTestId('manual-history-save')).toBeDisabled();
-  await resume();
   expect(
     await screen.findByTestId('manual-history-current-title'),
   ).toHaveTextContent(corrected.title);
+  const loads = load.mock.calls.length;
+  await resume();
+  expect(screen.getByTestId('manual-history-current-title')).toHaveTextContent(
+    corrected.title,
+  );
   expect(screen.queryByTestId('manual-history-save')).toBeNull();
   expect(correct).toHaveBeenCalledTimes(1);
-  expect(load).toHaveBeenCalledTimes(2);
+  expect(load).toHaveBeenCalledTimes(loads);
 });
 
-test('protection reproof disables deletion confirmation and keeps cancel available', async () => {
+test('an app switch keeps the deletion confirmation usable and cancel available', async () => {
   const { suspend } = await mount();
   await fireEvent.press(await screen.findByTestId('manual-history-delete'));
   await suspend();
   const confirm = screen.getByTestId('manual-history-confirm-delete');
-  expect(confirm).toBeDisabled();
+  expect(confirm).toBeEnabled();
   expect(confirm.props.accessibilityState.busy).toBe(false);
   const cancel = screen.getByTestId('manual-history-cancel-delete');
   expect(cancel).toBeEnabled();

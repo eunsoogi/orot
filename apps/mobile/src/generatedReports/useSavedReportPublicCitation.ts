@@ -3,7 +3,6 @@ import { Linking } from 'react-native';
 import type { SavedArchivedCitation } from '../ragConversation/savedArchivedCitations';
 import { openGeneratedReportReader } from './readers';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
-import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportDetail,
@@ -14,7 +13,7 @@ export type SavedReportSourceTrip = {
   readonly target: GeneratedReportCitationSelection['target'];
 };
 
-/** Press-only lookup owned by the exact currently displayed, protected Records read. */
+/** Press-only lookup owned by the exact currently displayed Records read. */
 export function useSavedReportPublicCitation() {
   const running = useRef<AbortController | null>(null);
   const [failedOwner, setFailedOwner] = useState<AbortSignal>();
@@ -40,16 +39,8 @@ export function useSavedReportPublicCitation() {
     setFailedOwner(undefined);
     const current = () =>
       !signal.aborted && !ownerSignal.aborted && isCurrent();
-    const protection = watchSavedReportNativeProtection(signal, () => {
-      if (current()) setFailedOwner(ownerSignal);
-      controller.abort();
-    });
-    const confirm = async () => {
-      if (!current()) return false;
-      if (protection && (await protection.confirm()) && current()) return true;
-      if (current()) setFailedOwner(ownerSignal);
-      return false;
-    };
+    // The tap reads the saved citation directly; no app protection witness.
+    const confirm = async () => current();
     try {
       if (!(await confirm())) return;
       const archive = (await openGeneratedReportReader()).archivedSources;
@@ -72,7 +63,6 @@ export function useSavedReportPublicCitation() {
     } catch {
       if (current()) setFailedOwner(ownerSignal);
     } finally {
-      protection?.dispose();
       ownerSignal.removeEventListener('abort', abort);
       if (running.current === controller) running.current = null;
     }

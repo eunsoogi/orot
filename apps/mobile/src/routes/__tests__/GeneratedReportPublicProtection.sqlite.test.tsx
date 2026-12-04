@@ -29,7 +29,7 @@ const click = () =>
 const body = 'Synthetic paragraph 1.';
 
 test.each([true, false])(
-  'a native lock (event=%s) cancels a held verified citation without a JS phase change',
+  'a native lock (event=%s) does not cancel the user-pressed citation or hide the body',
   async emit => {
     const native = reportNativeWitness();
     jest.mocked(conversationExecutionNative).mockReturnValue(native.adapter);
@@ -39,25 +39,24 @@ test.each([true, false])(
     const held = new Promise<void>(finish => {
       release = finish;
     });
-    let proved = false;
+    let resolved = false;
     resolve.mockImplementationOnce(async (...args) => {
       const selected = await realResolve(...args);
-      proved = selected?.kind === 'external';
+      resolved = selected?.kind === 'external';
       await held;
       return selected;
     });
     try {
       await click();
-      await waitFor(() => expect(proved).toBe(true));
+      await waitFor(() => expect(resolved).toBe(true));
       const signal = resolve.mock.calls[0]?.[2];
-      expect(AppState.currentState).toBe('active');
       await act(() => {
         native.set(false, emit);
-        if (emit) expect(signal?.aborted).toBe(true);
       });
+      expect(signal?.aborted).toBe(false);
       await act(release);
       expect(screen.getByText(body)).toBeVisible();
-      expect(browser).not.toHaveBeenCalled();
+      await waitFor(() => expect(browser).toHaveBeenCalledTimes(1));
     } finally {
       release();
       f.close();
@@ -105,14 +104,14 @@ test('a successful link with no prompt departure does not grant an unrelated lat
   }
 });
 
-test('no native bridge cannot authorize a browser handoff', async () => {
+test('a pressed citation opens from the saved record without a native protection bridge', async () => {
   jest.mocked(conversationExecutionNative).mockReturnValue(null);
   const { f, resolve, browser } = await openReport();
   try {
     await click();
     expect(screen.getByText(body)).toBeVisible();
-    expect(resolve).not.toHaveBeenCalled();
-    expect(browser).not.toHaveBeenCalled();
+    await waitFor(() => expect(browser).toHaveBeenCalledTimes(1));
+    expect(resolve).toHaveBeenCalledTimes(1);
   } finally {
     f.close();
   }

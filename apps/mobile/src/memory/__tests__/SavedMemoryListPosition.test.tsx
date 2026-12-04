@@ -25,7 +25,7 @@ const memory = {
   createdAt: 1000,
   provenance: { sourceIds: [], reviewState: 'user_confirmed' as const },
 };
-test('preserves before push and restores only after the returning list is ready', async () => {
+test('preserves before push and restores the same retained list on Back', async () => {
   AppState.currentState = 'active';
   jest.mocked(AppState.addEventListener).mockReturnValue({ remove: jest.fn() });
   let complete!: (rows: (typeof memory)[]) => void;
@@ -53,23 +53,15 @@ test('preserves before push and restores only after the returning list is ready'
   await view.rerender(
     <SavedMemoryBrowser load={load} onOpenMemory={open} active />,
   );
-  expect(screen.queryByText(memory.text)).toBeNull();
-  expect(mockPosition.restore).not.toHaveBeenCalled();
-  await act(async () => complete([memory]));
+  // Back shows the same retained list at once; it does not reread it.
   expect(screen.getByText(memory.text)).toBeTruthy();
   expect(mockPosition.restore).toHaveBeenCalledTimes(1);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(complete).toBeUndefined();
 });
 
-test.each([
-  'none',
-  'lock',
-  'owner ABA',
-  'owner ABA after scheduling',
-  'second suspension after scheduling',
-  'source deletion',
-  'denied',
-] as const)(
-  'retains only the position through a verified foreground refresh: %s',
+test.each(['none', 'lock', 'owner ABA', 'source deletion'] as const)(
+  'keeps the same list through suspension without rereading: %s',
   async interruption => {
     const before = AppState.currentState;
     AppState.currentState = 'active';
@@ -99,9 +91,7 @@ test.each([
       for (const listener of [...protectionListeners])
         listener({ kind: 'protectedData', available });
     };
-    mockProtected.protectedDataAvailable.mockResolvedValue(
-      interruption !== 'denied',
-    );
+    mockProtected.protectedDataAvailable.mockClear();
     const phase = (next: 'inactive' | 'background' | 'active') => {
       AppState.currentState = next;
       for (const listener of [...listeners]) listener(next);
@@ -117,25 +107,7 @@ test.each([
         };
       },
     };
-    const replaceOwner = () => {
-      current = false;
-      for (const listener of ownerListeners) listener();
-      current = true;
-      for (const listener of ownerListeners) listener();
-    };
-    let finish!: (rows: (typeof memory)[]) => void;
-    const load = jest
-      .fn()
-      .mockResolvedValue([memory])
-      .mockResolvedValueOnce([memory])
-      .mockImplementationOnce(
-        () =>
-          new Promise(resolve => {
-            finish = resolve;
-          }),
-      );
-    const scheduled = jest.fn();
-    mockPosition.capture.mockReset().mockReturnValue(scheduled);
+    const load = jest.fn().mockResolvedValue([memory]);
     const view = await render(
       <SavedMemoryBrowser load={load} ownership={owner} />,
     );
@@ -143,37 +115,28 @@ test.each([
       expect(await screen.findByText(memory.text)).toBeTruthy();
       await act(async () => phase('inactive'));
       await act(async () => phase('background'));
-      expect(screen.queryByText(memory.text)).toBeNull();
-      expect(mockPosition.capture).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(memory.text)).toBeTruthy();
       if (interruption === 'lock') {
         await act(async () => protection(false));
         await act(async () => protection(true));
       }
-      if (interruption === 'owner ABA') await act(async () => replaceOwner());
+      if (interruption === 'owner ABA')
+        await act(async () => {
+          current = false;
+          for (const listener of ownerListeners) listener();
+          current = true;
+          for (const listener of ownerListeners) listener();
+        });
       if (interruption === 'source deletion')
         await act(async () => notifyLocalSourceDeleted('local'));
       await act(async () => phase('active'));
-      expect(screen.queryByText(memory.text)).toBeNull();
-      expect(scheduled).not.toHaveBeenCalled();
-      await act(async () => finish([memory]));
-      expect(screen.getByText(memory.text)).toBeTruthy();
-      if (
-        interruption === 'none' ||
-        interruption === 'owner ABA after scheduling' ||
-        interruption === 'second suspension after scheduling'
-      ) {
-        expect(scheduled).toHaveBeenCalledTimes(1);
-        const ownsAnimationFrame = scheduled.mock.calls[0]![0] as () => boolean;
-        expect(ownsAnimationFrame()).toBe(true);
-        if (interruption === 'owner ABA after scheduling') {
-          await act(async () => replaceOwner());
-          expect(ownsAnimationFrame()).toBe(false);
-        }
-        if (interruption === 'second suspension after scheduling') {
-          await act(async () => phase('background'));
-          expect(ownsAnimationFrame()).toBe(false);
-        }
-      } else expect(scheduled).not.toHaveBeenCalled();
+      if (interruption === 'source deletion')
+        expect(screen.queryByText(memory.text)).toBeNull();
+      else expect(screen.getByText(memory.text)).toBeTruthy();
+      // A legacy owner without isRetained that loses the route is a new
+      // route entry, which reads once; retained tabs never do.
+      expect(load).toHaveBeenCalledTimes(interruption === 'owner ABA' ? 2 : 1);
+      expect(mockProtected.protectedDataAvailable).not.toHaveBeenCalled();
     } finally {
       await view.unmount();
       app.mockRestore();

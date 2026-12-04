@@ -2,7 +2,10 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionAdapter } from '../../../ragConversation/conversationExecutionLease';
-import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
+import {
+  notifyLocalDataCleared,
+  notifyLocalSourceDeleted,
+} from '../../../storage/localDataClearEvents';
 import { useEvidenceSourceDetailRead } from '../useEvidenceSourceDetailRead';
 import type { EvidenceSourceReadResult } from '../evidenceRegistry';
 
@@ -16,20 +19,26 @@ jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['lock', 'delete', 'owner replacement'])(
-  'settled archive evidence survives ordinary resumption and retires on %s',
+test.each(['lock', 'delete', 'local clear'])(
+  'settled archive evidence survives ordinary resumption and %s',
   async retirement => {
     const previous = AppState.currentState;
-    let ownerCurrent = true;
-    let phase!: (next: AppStateStatus) => void;
+    const listeners = new Set<(next: AppStateStatus) => void>();
     const app = jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation((_event, listener) => {
-        phase = listener;
-        return { remove: jest.fn() };
+        listeners.add(listener);
+        return { remove: () => listeners.delete(listener) };
       });
+    const phase = (next: AppStateStatus) => {
+      AppState.currentState = next;
+      for (const listener of [...listeners]) listener(next);
+    };
     type Handler = Parameters<ConversationExecutionAdapter['subscribe']>[0];
-    let emit!: Handler;
+    const handlers = new Set<Handler>();
+    const emit: Handler = event => {
+      for (const handler of [...handlers]) handler(event);
+    };
     AppState.currentState = 'active';
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
@@ -37,8 +46,8 @@ test.each(['lock', 'delete', 'owner replacement'])(
         AppState.currentState === 'active' ? 'active' : 'background',
       protectedDataAvailable: async () => true,
       subscribe(listener) {
-        emit = listener;
-        return () => {};
+        handlers.add(listener);
+        return () => handlers.delete(listener);
       },
       begin: jest.fn(),
       end: jest.fn(),
@@ -46,7 +55,7 @@ test.each(['lock', 'delete', 'owner replacement'])(
     });
     const state: EvidenceSourceReadResult = {
       status: 'available',
-      retainedSourceCurrent: () => ownerCurrent,
+      retainedSourceCurrent: () => true,
       document: { sourceKind: 'personal_record', records: [] },
     };
     const readColdSource = jest.fn(async () => state);
@@ -77,24 +86,23 @@ test.each(['lock', 'delete', 'owner replacement'])(
       await act(() => view.result.current.onHeaderLayout());
       await waitFor(() => expect(view.result.current.state).toBe(state));
       await act(() => {
-        AppState.currentState = 'background';
+        phase('background');
         emit({ kind: 'phase' });
       });
-      await act(() => {
-        AppState.currentState = 'active';
-      });
+      await act(() => phase('active'));
       expect(view.result.current.state).toBe(state);
       expect(readColdSource).toHaveBeenCalledTimes(1);
       await act(() => {
         if (retirement === 'lock')
           emit({ kind: 'protectedData', available: false });
         else if (retirement === 'delete') notifyLocalSourceDeleted();
-        else {
-          ownerCurrent = false;
-          phase('active');
-        }
+        else notifyLocalDataCleared();
       });
-      expect(view.result.current.state.status).toBe('unavailable');
+      if (retirement === 'lock') {
+        // A lock notification is not a data change: keep the same source.
+        expect(view.result.current.state).toBe(state);
+      } else expect(view.result.current.state.status).toBe('unavailable');
+      expect(readColdSource).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();
       app.mockRestore();

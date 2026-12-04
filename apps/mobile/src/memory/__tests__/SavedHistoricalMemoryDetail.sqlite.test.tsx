@@ -183,7 +183,7 @@ test.each(historicalMemoryBoundaryCases)(
   },
 );
 
-test('native protected-data loss hides an already-open historical snapshot with AppState still active', async () => {
+test('a native lock notification keeps an already-open historical snapshot', async () => {
   const file = await historicalMemoryFixture();
   try {
     const view = await render(<SavedMemoryDetail memoryId={file.id} />);
@@ -195,7 +195,7 @@ test('native protected-data loss hides an already-open historical snapshot with 
         );
       });
       expect(AppState.currentState).toBe('active');
-      expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
+      expect(screen.getByTestId('saved-memory-verbatim')).toBeTruthy();
     } finally {
       await view.unmount();
     }

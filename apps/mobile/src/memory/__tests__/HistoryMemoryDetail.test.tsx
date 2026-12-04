@@ -167,7 +167,7 @@ it('does not navigate or republish after a late mutation settles after unmount',
   expect(props.onDeleted).not.toHaveBeenCalled();
 });
 
-it('erases an actual memory destination on background while deletion is pending', async () => {
+it('keeps the memory destination on background while deletion is pending', async () => {
   AppState.currentState = 'active';
   jest.mocked(AppState.addEventListener).mockReturnValue({ remove: jest.fn() });
   const props = setup();
@@ -190,11 +190,14 @@ it('erases an actual memory destination on background while deletion is pending'
     jest.mocked(ManualHistoryEntryDetails).mock.calls.at(-1)![0].onDelete();
   });
   await act(async () => {
-    jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1]('background');
+    AppState.currentState = 'background';
   });
-  expect(screen.queryByTestId('history-memory-detail')).toBeNull();
-  await act(async () => finish());
-  expect(screen.queryByTestId('history-memory-detail')).toBeNull();
+  expect(screen.getByTestId('history-memory-detail')).toBeTruthy();
+  await act(async () => {
+    AppState.currentState = 'active';
+    finish();
+  });
+  // The pending deletion settles in place; the return itself rereads nothing.
   expect(load).toHaveBeenCalledTimes(1);
 });
 

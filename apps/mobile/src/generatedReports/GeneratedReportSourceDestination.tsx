@@ -1,7 +1,7 @@
+import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,14 +11,12 @@ import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { EvidenceSourceDetailScreen } from '../aiFeatures/integration/EvidenceSourceDetailScreen';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { hasAppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
-import { useGeneratedReportAccess } from './useGeneratedReportAccess';
+import { useRetainedRouteDataAccess } from '../navigation/useRetainedRouteDataAccess';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportReader,
 } from './types';
 import { openGeneratedReportReader } from './readers';
-import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 
 const unavailable = { status: 'unavailable' } as const;
 const denyGenericRead = async () => unavailable;
@@ -53,7 +51,6 @@ export function GeneratedReportSourceDestination({
   readonly onBack: () => void;
 }) {
   const [result, setResult] = useState<SourceResult | null>();
-  const [blocked, setBlocked] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const archiveOwner = useRef<(() => boolean) | undefined>(undefined);
   const abort = useCallback(() => {
@@ -64,63 +61,35 @@ export function GeneratedReportSourceDestination({
   const clear = useCallback(() => {
     abort();
     setResult(null);
-    setBlocked(true);
   }, [abort]);
-  const keepArchive = useCallback(() => {
-    if (!archiveOwner.current?.()) clear();
-  }, [clear]);
-  // Route blur, deletion and local clear invalidate both render and inner reads.
-  const { accessVersion, canAccess } = useGeneratedReportAccess(
+  const { ownsData } = useRetainedRouteDataAccess(
     active,
     ownership,
     clear,
     abort,
+    () => archiveOwner.current?.() !== false,
+    undefined,
     true,
-    keepArchive,
   );
-  useLayoutEffect(() => {
-    if (canAccess() && archiveOwner.current && !archiveOwner.current()) clear();
-  }, [accessVersion, canAccess, clear]);
+  const isConversation = !('standaloneSummaryRevision' in selection.target);
   useEffect(() => {
-    if (!canAccess()) return;
+    if (isConversation) return subscribeConversationVisibility(clear);
+  }, [clear, isConversation]);
+  useEffect(() => {
+    if (!ownsData()) return;
     const controller = new AbortController();
     pending.current = controller;
     archiveOwner.current = undefined;
     const { signal } = controller;
     setResult(undefined);
-    setBlocked(false);
     const settle = (value: SourceResult | null) => {
-      if (!signal.aborted && pending.current === controller && canAccess())
+      if (!signal.aborted && pending.current === controller && ownsData())
         setResult(value);
     };
     async function resolve() {
       const { target, ordinal } = selection;
-      {
-        // The destination owns the witness through display, including after the
-        // source query has finished and released its own protection watcher.
-        let protection: ReturnType<typeof watchSavedReportNativeProtection>;
-        protection = watchSavedReportNativeProtection(
-          signal,
-          () => {
-            if (
-              (protection || 'standaloneSummaryRevision' in target) &&
-              pending.current === controller
-            )
-              clear();
-          },
-          undefined,
-          () =>
-            pending.current === controller && archiveOwner.current?.() === true,
-        );
-        if (
-          (protection && !(await protection.confirm())) ||
-          (!protection && 'standaloneSummaryRevision' in target) ||
-          signal.aborted
-        )
-          return settle(null);
-      }
       const reader = await openGeneratedReportReader();
-      if (signal.aborted || !canAccess()) return settle(null);
+      if (signal.aborted || !ownsData()) return settle(null);
       if ('standaloneSummaryRevision' in target) {
         const standalone = await reader.standaloneSummarySources?.(
           target,
@@ -137,7 +106,7 @@ export function GeneratedReportSourceDestination({
         citation.reference.sourceKind === 'personal_record' &&
         pending.current === controller &&
         !signal.aborted &&
-        canAccess() &&
+        ownsData() &&
         reader.catalogOwnerCurrent?.()
       )
         archiveOwner.current = reader.catalogOwnerCurrent;
@@ -150,7 +119,7 @@ export function GeneratedReportSourceDestination({
     }
     resolve().catch(() => settle(null));
     return () => controller.abort();
-  }, [active, canAccess, clear, selection]);
+  }, [ownsData, selection]);
   type EvidenceReader = Pick<
     ComponentProps<typeof EvidenceSourceDetailScreen>,
     'reference' | 'sourceOwner' | 'readSource' | 'readColdSource'
@@ -161,7 +130,7 @@ export function GeneratedReportSourceDestination({
     const owns = () =>
       pending.current === controller &&
       !controller.signal.aborted &&
-      canAccess() &&
+      ownsData() &&
       (archiveOwner.current?.() ?? true);
     if ('standalone' in result) {
       const { standalone } = result;
@@ -172,10 +141,7 @@ export function GeneratedReportSourceDestination({
           const document = await standalone.read(signal);
           if (!owns() || signal.aborted || !standalone.ownerCurrent())
             return unavailable;
-          if (
-            document.status === 'available' &&
-            hasAppointmentPreparationSnapshotSurface
-          )
+          if (document.status === 'available')
             archiveOwner.current = standalone.ownerCurrent;
           return document;
         },
@@ -210,9 +176,9 @@ export function GeneratedReportSourceDestination({
         }
       },
     };
-  }, [canAccess, result]);
+  }, [ownsData, result]);
   if (!active || ownership?.isCurrent() === false) return null;
-  if (blocked || result === null)
+  if (archiveOwner.current?.() === false || result === null)
     return (
       <AppText
         accessibilityRole="alert"

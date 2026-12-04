@@ -179,7 +179,8 @@ test('canceling route departure preserves the editor until the draft is discarde
     expect(await screen.findByTestId(preferenceRow)).toBeTruthy();
     expect(screen.getByTestId(retainedRow)).toBeTruthy();
     expect(screen.queryByTestId(projectionRow)).toBeNull();
-    expect(loadBrowser).toHaveBeenCalledTimes(2);
+    // Back shows the retained list; it is not reread.
+    expect(loadBrowser).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByTestId(originalRow));
     expect(await screen.findByText(original.title)).toBeTruthy();
@@ -192,7 +193,7 @@ test('canceling route departure preserves the editor until the draft is discarde
   }
 });
 
-test('normal app return keeps the manual correction input mounted until actual lock', async () => {
+test('app return and lock notifications keep the manual correction input usable', async () => {
   AppState.currentState = 'active';
   const move = installReportAppState();
   const witness = reportNativeWitness();
@@ -223,7 +224,7 @@ test('normal app return keeps the manual correction input mounted until actual l
     await move('background');
     await move('active');
     expect(screen.getByDisplayValue('Unsaved correction')).toBe(input);
-    expect(screen.getByTestId('manual-history-save')).toBeDisabled();
+    expect(screen.getByTestId('manual-history-save')).toBeEnabled();
     await fireEvent.changeText(input, 'Still editing');
     await move('background');
     await move('active');
@@ -231,7 +232,8 @@ test('normal app return keeps the manual correction input mounted until actual l
     expect(screen.getByTestId('manual-history-save')).toBeEnabled();
     expect(load).toHaveBeenCalledTimes(1);
     await act(() => witness.set(false, true));
-    expect(screen.queryByDisplayValue('Still editing')).toBeNull();
+    expect(screen.getByDisplayValue('Still editing')).toBe(input);
+    expect(load).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
     jest.restoreAllMocks();
