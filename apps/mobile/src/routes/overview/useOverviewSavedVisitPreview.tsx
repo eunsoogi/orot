@@ -15,12 +15,11 @@ import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/revi
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { isEligibleNextVisit } from '../nextAppointment';
-import { useConversationRemoval } from './useSavedVisitConversationRemoval';
+import { useSavedVisitRowChanges } from './useSavedVisitRowChanges';
 import {
-  holdDeletion,
+  noHeldChanges,
   readAgainAfter,
-  savedQuestionsUseDeletion,
-  type HeldDeletion,
+  type HeldChanges,
 } from './savedVisitPreviewDeletion';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
@@ -58,8 +57,8 @@ export function useOverviewSavedVisitPreview(input: PreviewInput) {
  * tab or child returns perform no read. A committed reviewed-question edit or
  * appointment mutation re-reads in place, the card staying until the new
  * result replaces it; one that arrives while the card cannot read is read
- * once when it can. A source deletion matters only when it can touch the
- * shown citations. A re-read after an appointment mutation confirms the visit
+ * once when it can. A source deletion matters only when it removed a shown
+ * question row. A re-read after an appointment mutation confirms the visit
  * is unchanged; a local data clear or route retirement drops it. */
 export function useOverviewSavedVisitPreviewState({
   appointment,
@@ -76,7 +75,7 @@ export function useOverviewSavedVisitPreviewState({
   const epoch = useRef<AbortController | undefined>(undefined);
   const settled = useRef(false);
   const appointmentChanged = useRef(false);
-  const overlapped = useRef<HeldDeletion[]>([]);
+  const overlapped = useRef<HeldChanges>(noHeldChanges());
   const retire = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
@@ -98,18 +97,9 @@ export function useOverviewSavedVisitPreviewState({
   }, [retire]);
   const sourceDeleted = useCallback(
     (_origin: unknown, deletedIds?: ReadonlySet<string>) => {
-      const current = shown.current;
-      // Deletions during a read are judged on its result before publishing.
-      if (deletedIds && !settled.current)
-        overlapped.current.push(holdDeletion(deletedIds));
-      if (
-        deletedIds &&
-        (!settled.current ||
-          current?.status !== 'populated' ||
-          !savedQuestionsUseDeletion(current.saved, deletedIds))
-      )
-        return;
-      invalidate();
+      // A named deletion matters only through the question rows it removed.
+      if (deletedIds && !settled.current) overlapped.current.events++;
+      if (!deletedIds) invalidate();
     },
     [invalidate],
   );
@@ -132,7 +122,7 @@ export function useOverviewSavedVisitPreviewState({
       }),
     [changed],
   );
-  useConversationRemoval(settled, shown, overlapped, changed);
+  useSavedVisitRowChanges(settled, shown, overlapped, changed, invalidate);
   const appointmentId = appointment?.id;
   useEffect(
     () =>
@@ -156,7 +146,7 @@ export function useOverviewSavedVisitPreviewState({
       shown.current = next; // judged by deletions before it renders
       setPublished(next);
     };
-    overlapped.current = [];
+    overlapped.current = noHeldChanges();
     const verify = appointmentChanged.current;
     appointmentChanged.current = false;
     const exact = async () =>

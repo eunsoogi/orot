@@ -96,6 +96,7 @@ async function restoreFenced(
   let hasChangedOriginal = false;
   let hasChangedPeriod = false;
   let hasUnknownGeneratedSource = false;
+  const sessions = new Set<string>();
   const questions = await Promise.all(
     ordered.map(async row => {
       if (!isValidSavedVisitQuestion(row)) {
@@ -135,6 +136,7 @@ async function restoreFenced(
         input.registry,
       );
       hasUnknownGeneratedSource ||= generated.unknown;
+      generated.sessions.forEach(session => sessions.add(session));
       const generation = await restoreQuestionGeneration(
         row,
         [
@@ -177,7 +179,7 @@ async function restoreFenced(
   // Read once: each previous AI source was read and checked while it was
   // restored. Changes committed during the read are judged by the fence and
   // later ones are commit events that display owners apply by reading again.
-  await fence.assertCurrent(input, questions, ordered);
+  await fence.assertCurrent(input, ordered, sessions);
   const hasGeneratedOnly = questions.some(
     question =>
       question.citations.length === 0 &&
@@ -188,6 +190,7 @@ async function restoreFenced(
     appointmentId,
     questions,
     savedAppointmentDates: reviewedAppointmentDates(ordered, appointmentId),
+    ...(sessions.size ? { generatedSessions: [...sessions] } : {}),
     caveats: [...caveats],
     restorationWarning:
       hasChangedOriginal ||

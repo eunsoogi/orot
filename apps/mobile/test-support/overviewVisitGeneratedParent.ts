@@ -5,13 +5,19 @@ import { localData } from '../src/aiFeatures/integration/featureServiceFixtures'
 import type { visitHealthFixture } from '../src/agent/visitQuestions/testing/healthContextFixture';
 import { createRecursiveArtifactChain } from '../src/storage/testSupport/generatedArtifactChain';
 
+type Hide = (session?: string) => Promise<() => Promise<unknown>>;
+
 /** Make the saved Visit question rest only on a synthetic previous
  * conversation turn (`parent-turn` of `parent-session`). `duringRead` runs
  * once, right after the saved read first reads that conversation. */
 export function savedOnPreviousConversation(
-  duringRead?: (remove: (session?: string) => Promise<void>) => unknown,
+  duringRead?: (
+    remove: (session?: string) => Promise<void>,
+    hide: Hide,
+  ) => unknown,
 ) {
   let remove!: (session?: string) => Promise<void>;
+  let hide!: Hide;
   const afterSave = async (
     saved: Awaited<ReturnType<typeof visitHealthFixture>>,
   ) => {
@@ -20,6 +26,14 @@ export function savedOnPreviousConversation(
     );
     const parent = await conversations.read('parent-turn');
     if (!parent) throw new Error('Missing synthetic parent');
+    // Hide (returning its undo), as the conversation list does first.
+    hide = async (session = 'parent-session') => {
+      const generation = await conversations.currentGeneration();
+      const version = await conversations.hideSession(session, 0, generation);
+      if (version === null) throw new Error('Hide failed');
+      return () =>
+        conversations.undoHiddenSession(session, version, generation);
+    };
     // Hide, then finalize the deletion, as the conversation list does.
     remove = async (session = 'parent-session') => {
       const generation = await conversations.currentGeneration();
@@ -59,7 +73,7 @@ export function savedOnPreviousConversation(
             const artifact = await discovery.read(...args);
             if (first && artifact) {
               first = false;
-              await duringRead?.(remove);
+              await duringRead?.(remove, hide);
             }
             return artifact;
           },
@@ -68,5 +82,9 @@ export function savedOnPreviousConversation(
     });
     return data;
   };
-  return { afterSave, remove: (session?: string) => remove(session) };
+  return {
+    afterSave,
+    remove: (session?: string) => remove(session),
+    hide: (session?: string) => hide(session),
+  };
 }

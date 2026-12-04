@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
+import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
@@ -92,7 +93,7 @@ export function createConversationSessionVisibility(
           changed = true;
         }
       });
-      if (changed) notifyConversationVisibilityChanged();
+      if (changed) notifyConversationVisibilityChanged(id);
       return version;
     },
     async undoHiddenSession(
@@ -125,7 +126,7 @@ export function createConversationSessionVisibility(
           [expectedVersion + 1, id, expectedVersion - 1],
         );
       });
-      notifyConversationVisibilityChanged();
+      notifyConversationVisibilityChanged(id);
       return expectedVersion + 1;
     },
     /** Null means the exact hidden revision was absent. An empty list means no files were claimed. */
@@ -139,6 +140,9 @@ export function createConversationSessionVisibility(
       await database.transaction(async tx => {
         sources = await finalizeHiddenConversation(tx, id, version, generation);
       });
+      // The hidden conversation was already announced; its removal can take
+      // saved questions with it (storage triggers), which their displays follow.
+      if (sources) drainVisitQuestionRemovals();
       return sources;
     },
     async pendingHiddenSessionPhotoCleanup() {

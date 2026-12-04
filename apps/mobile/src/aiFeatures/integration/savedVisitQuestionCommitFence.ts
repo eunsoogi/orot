@@ -1,60 +1,51 @@
 import type { VisitQuestion } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
-import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import type { RestoredVisitQuestion } from './savedVisitQuestionTypes';
 import {
   hasStaleVisitQuestionEvidence,
   readCurrentTranscriptInvalidations,
 } from './transcriptInvalidations';
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
-import { citationsUseDeletion } from '../../ragConversation/conversationHealthDeletion';
 import {
-  removedRecord,
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
-  type RemovedRecord,
 } from '../../storage/localDataClearEvents';
 import { subscribeCommittedTranscriptCorrection } from '../../storage/transcriptCorrectionVisibility';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
+import {
+  subscribeVisitQuestionRemovals,
+  visitQuestionRemovalsSettled,
+} from '../../storage/visitQuestionRemovalLog';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
 /** Fence one saved-list read with commit events instead of re-reading. Every
  * committed change that can alter the list announces itself after its
- * commit: a reviewed-question save for this visit or a local data clear
- * outdates the read; a source removal outdates it only when it can touch the
- * read's citations (the same scope its storage triggers apply); a transcript
- * correction is checked against the read's transcript evidence; a committed
- * conversation hide or removal (an event without IDs) outdates a read that
- * restored a previous AI source. With no such event the single snapshot is
- * published without a second read. */
+ * commit: a reviewed-question save for this visit, a local data clear or a
+ * deletion that names no records outdates the read; a commit that removed
+ * one of the read question rows (by any source's storage rule) outdates it;
+ * hiding or restoring a conversation outdates a read that restored a
+ * previous AI result from it (any conversation when the event names none);
+ * a transcript correction is checked against the read's transcript
+ * evidence. With no such event the single snapshot is published without a
+ * second read. */
 export function fenceSavedVisitQuestionRead(appointmentId: string) {
   let outdated = false;
   let corrections = 0;
-  let conversations = false;
-  // Each deletion keeps the facts its own event carried: a later removal of
-  // a reused ID must not change how an earlier one is judged.
-  const deletions: {
-    readonly ids?: ReadonlySet<string>;
-    readonly facts: ReadonlyMap<string, RemovedRecord | undefined>;
-  }[] = [];
+  const removed = new Set<string>();
+  const conversations: (string | undefined)[] = [];
   const outdate = () => {
     outdated = true;
   };
   const stops = [
     subscribeReviewedQuestionCommit(appointmentId, outdate),
     subscribeLocalDataClear(outdate),
-    subscribeLocalSourceDeletion((_origin, ids) =>
-      deletions.push({
-        ids,
-        facts: new Map([...(ids ?? [])].map(id => [id, removedRecord(id)])),
-      }),
-    ),
+    subscribeLocalSourceDeletion((_origin, ids) => {
+      if (!ids) outdate();
+    }),
+    subscribeVisitQuestionRemovals(ids => ids.forEach(id => removed.add(id))),
     subscribeCommittedTranscriptCorrection(() => {
       corrections++;
     }),
-    subscribeConversationVisibility(() => {
-      conversations = true;
-    }),
+    subscribeConversationVisibility(session => conversations.push(session)),
   ];
   return {
     /** Judge every event seen during one restored read, including those
@@ -62,28 +53,20 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
      * again only after a committed correction, and again if another one
      * commits meanwhile. */
     async assertCurrent(
-      input: {
-        readonly records: RecordRepository;
-        readonly registry: LocalEvidenceReferenceRegistry;
-      },
-      questions: readonly RestoredVisitQuestion[],
+      input: { readonly records: RecordRepository },
       rows: readonly VisitQuestion[],
+      sessions: ReadonlySet<string>,
     ) {
-      const citations = questions.flatMap(question =>
-        [
-          ...question.citations,
-          ...(question.generatedArtifactContext ?? []),
-        ].map(item => input.registry.resolve(item) ?? item),
-      );
       let checked = 0;
       for (;;) {
+        // Removals announced so far are published before they are judged.
+        const settled = visitQuestionRemovalsSettled();
+        await settled;
+        if (settled !== visitQuestionRemovalsSettled()) continue;
         if (
           outdated ||
-          (conversations && usesGeneratedSources(questions)) ||
-          deletions.some(
-            ({ ids, facts }) =>
-              !ids || citationsUseDeletion(citations, ids, id => facts.get(id)),
-          )
+          rows.some(row => removed.has(row.id)) ||
+          conversations.some(session => touchesSessions(sessions, session))
         )
           throw new SavedVisitQuestionsReadError('changed_saved_questions');
         if (corrections === checked) return;
@@ -99,9 +82,14 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
   };
 }
 
-/** Whether restored questions rest on a previous AI result. */
-export function usesGeneratedSources(
-  questions: readonly RestoredVisitQuestion[],
+/** Whether a conversation hide or restore (of `session`, or of any
+ * conversation when it is undefined) can change results read from these
+ * conversations. */
+export function touchesSessions(
+  sessions: Iterable<string>,
+  session: string | undefined,
 ) {
-  return questions.some(question => question.generatedArtifactContext?.length);
+  for (const read of sessions)
+    if (session === undefined || read === session) return true;
+  return false;
 }

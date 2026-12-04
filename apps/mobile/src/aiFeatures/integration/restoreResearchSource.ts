@@ -33,10 +33,19 @@ export async function restoreResearchSource(
   };
   // Restoring reads once; opening or validating the source re-checks it.
   const readSource = (readSignal: AbortSignal) => read(readSignal, true);
-  if ((await read(signal, false)).status !== 'available' || signal.aborted)
-    return null;
+  const first = await read(signal, false);
+  if (first.status !== 'available' || signal.aborted) return null;
+  const metadata =
+    first.document.sourceKind === 'generated_artifact'
+      ? first.document.metadata
+      : undefined;
+  const originSession =
+    typeof metadata?.originSession === 'string'
+      ? metadata.originSession
+      : undefined;
   return {
     sourceStatus: 'unknown' as const,
+    ...(originSession ? { originSession } : {}),
     reference: referenceOnly(
       registry.add({
         reference: source.reference,

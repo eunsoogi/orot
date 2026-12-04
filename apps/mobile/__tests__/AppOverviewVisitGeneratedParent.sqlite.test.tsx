@@ -65,3 +65,68 @@ test.each([
     }
   },
 );
+
+/** Hiding a conversation keeps its rows (it can be undone) but its previous
+ * AI results cannot be read: the card follows the loader, and comes back on
+ * undo. Hiding another conversation reads nothing. */
+test.each([
+  ['the cited conversation', 'parent-session', false],
+  ['another conversation', 'second-session', true],
+] as const)(
+  'a shown saved Visit on a previous conversation after hiding %s, then undoing it',
+  async (_name, session, kept) => {
+    const parent = savedOnPreviousConversation();
+    const f = await mountVisitDeletionScope('saved', {
+      afterSave: parent.afterSave,
+    });
+    const settle = () =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+    try {
+      await waitFor(() => expect(f.body()).not.toBeNull());
+      const before = f.reads();
+      let undo!: () => Promise<unknown>;
+      await act(async () => {
+        undo = await parent.hide(session);
+      });
+      await settle();
+      expect(!!f.body()).toBe(kept);
+      if (kept) expect(f.reads()).toEqual(before);
+      await act(async () => {
+        await undo();
+      });
+      await settle();
+      expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+      expect(f.body()).not.toBeNull();
+      if (kept) expect(f.reads()).toEqual(before);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test.each([
+  ['the cited conversation', 'parent-session', false],
+  ['another conversation', 'second-session', true],
+] as const)(
+  'a saved Visit read overlapped by hiding %s is shown only when it can still be read',
+  async (_name, session, kept) => {
+    const parent = savedOnPreviousConversation((_remove, hide) =>
+      hide(session),
+    );
+    const f = await mountVisitDeletionScope('saved', {
+      afterSave: parent.afterSave,
+    });
+    try {
+      await waitFor(() => expect(f.reads().saved).toBeGreaterThan(0));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+      expect(!!f.body()).toBe(kept);
+      if (kept) expect(f.reads().saved).toBe(1);
+    } finally {
+      await f.close();
+    }
+  },
+);

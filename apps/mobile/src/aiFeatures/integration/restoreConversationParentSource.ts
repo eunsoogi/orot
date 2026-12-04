@@ -22,6 +22,8 @@ export async function restoreConversationParentSource(
   | {
       reference: EvidenceReference;
       sourceStatus: 'current' | 'unknown';
+      /** The conversation the parent belongs to, when it was read. */
+      originSession?: string;
     }
   | null
   | undefined
@@ -52,6 +54,7 @@ export async function restoreConversationParentSource(
     ? await initialSnapshot(discovery)
     : undefined;
   let sourceStatus: 'current' | 'unknown';
+  let originSession: string | undefined;
   if (snapshot !== undefined) {
     if (!snapshot || snapshot.revision !== source.revision || signal.aborted)
       return null;
@@ -66,9 +69,11 @@ export async function restoreConversationParentSource(
     )
       return null;
     sourceStatus = initial.document.sourceStatus;
+    originSession = initial.document.metadata.originSession ?? undefined;
   }
   return {
     sourceStatus,
+    ...(originSession ? { originSession } : {}),
     reference: referenceOnly(
       registry.add({
         reference: source.reference,

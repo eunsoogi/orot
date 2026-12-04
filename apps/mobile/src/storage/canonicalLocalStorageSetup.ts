@@ -1,3 +1,4 @@
+import { trackVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import {
   isRecordRepositoryForDatabase,
   type RecordRepository,
@@ -33,6 +34,9 @@ export async function completeCanonicalLocalStorageSetup(
     // commit the Visit bootstrap on an owner that can no longer be adopted.
     assertCurrent();
   });
+  assertCurrent();
+  // Saved Visit displays follow the question rows that commits remove.
+  await trackVisitQuestionRemovals(database);
   assertCurrent();
   const summary = createSymptomSummaryStorage(database);
   if (protectedDatabaseOwnerIdentity(database)) {
