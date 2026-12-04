@@ -122,9 +122,9 @@ enum ReminderJourneyForm {
         }
     }
 
-    static func inspectPreparation(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
-        for text in [clinic, note, "최근 증상 변화, 복용 정보와 확인할 기록을 준비해 주세요."] {
-            guard let element = preparationContent(app, text: text, name: name, testCase: testCase) else { return }
+    static func inspectSelectedAppointment(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
+        for text in [clinic, note] {
+            guard let element = selectedAppointmentContent(app, text: text, name: name, testCase: testCase) else { return }
             XCTAssertTrue(UITestConditions.exists(element))
             FormUITestConditions.reveal(element, in: app, scrollID: "navigation-route-scroll", towardTop: text == clinic)
             XCTAssertEqual(element.label, text)
@@ -136,14 +136,14 @@ enum ReminderJourneyForm {
             XCTAssertTrue(app.frame.insetBy(dx: 0, dy: 1).intersects(element.frame))
             ReminderJourneyObservation.capture(app, name + "-preparation-content", testCase: testCase)
         }
-        XCTAssertTrue(UITestConditions.element(app, "appointment-preparation").exists)
+        XCTAssertTrue(UITestConditions.element(app, "appointments-columns-secondary").exists)
     }
 
     /// A complete same-label, same-frame ancestor chain represents one rendered region; select its unique leaf.
-    private static func preparationContent(_ app: XCUIApplication, text: String, name: String, testCase: XCTestCase) -> XCUIElement? {
-        let route = UITestConditions.element(app, "appointment-preparation")
+    private static func selectedAppointmentContent(_ app: XCUIApplication, text: String, name: String, testCase: XCTestCase) -> XCUIElement? {
+        let route = UITestConditions.element(app, "appointments-columns-secondary")
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
-        guard route.exists, scroll.exists else { XCTFail("The preparation route must exist before content enumeration"); return nil }
+        guard route.exists, scroll.exists else { XCTFail("The appointment detail must exist before content enumeration"); return nil }
         let applicationFrame = app.frame
         let scrollFrame = scroll.frame
         let keyboard = app.keyboards.firstMatch

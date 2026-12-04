@@ -20,15 +20,17 @@ jest.mock('../../ragConversation/ManualVisitRecords', () => ({
   ManualVisitRecords: ({
     appointmentId,
     embedded,
+    onlyDeletedSources,
   }: {
     appointmentId: string;
     embedded?: boolean;
+    onlyDeletedSources?: boolean;
   }) => {
     const { Text } = require('react-native');
     return (
       <Text
         accessibilityHint={embedded ? 'embedded' : 'standalone'}
-      >{`prepared:${appointmentId}`}</Text>
+      >{`${onlyDeletedSources ? 'detached' : 'prepared'}:${appointmentId}`}</Text>
     );
   },
 }));
@@ -94,6 +96,7 @@ test('conversation retains recap results without duplicating the moved preparati
     />,
   );
   expect(screen.getByText('recap:synthetic-visit')).toBeTruthy();
+  expect(screen.getByText('detached:synthetic-visit')).toBeTruthy();
   expect(screen.queryByText('prepared:synthetic-visit')).toBeNull();
 });
 

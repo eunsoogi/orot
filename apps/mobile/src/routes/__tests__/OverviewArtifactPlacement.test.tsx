@@ -42,7 +42,6 @@ function stock(): OverviewRouteProps {
   return {
     appointment,
     appointmentState: 'ready',
-    onPrepareVisit: jest.fn(),
     onOpenSchedule: jest.fn(),
     onEditMetricSelection: jest.fn(),
   };
@@ -100,13 +99,12 @@ function ordered(...ids: string[]) {
   expect(offsets).toEqual(offsets.map((_, index) => offsets[0]! + index));
 }
 
-test('places actual typed widgets in their exact sections and removes only the replaced Visit actions', async () => {
+test('places actual typed widgets in their exact sections', async () => {
   const create = jest.fn();
   const legacy = stock();
   const all = artwork(create);
   const view = await render(<OverviewRoute {...legacy} />);
   try {
-    expect(screen.getByTestId('overview-prepare-visit')).toBeEnabled();
     expect(screen.getByTestId('legacy-prepared-visit')).toBeVisible();
     expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
     await view.rerender(<OverviewRoute {...legacy} {...all} />);
@@ -149,14 +147,12 @@ test('places actual typed widgets in their exact sections and removes only the r
       );
       expect(create).toHaveBeenLastCalledWith(kind);
     }
-    expect(legacy.onPrepareVisit).not.toHaveBeenCalled();
     await view.rerender(
       <OverviewRoute
         {...legacy}
         dailyReportTemplate={all.dailyReportTemplate}
       />,
     );
-    expect(screen.getByTestId('overview-prepare-visit')).toBeEnabled();
     expect(screen.getByTestId('legacy-prepared-visit')).toBeVisible();
     ordered(
       'overview-recent-changes-section',

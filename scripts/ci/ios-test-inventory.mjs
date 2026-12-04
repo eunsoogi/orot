@@ -144,7 +144,7 @@ export const fixtureTests = [
   'OrotUITests/AppointmentTextSelectionUITests/testAppointmentClinicReplacementClearsASCIIAndUnicodeValues',
   // Large-text fallback is general UI coverage; Duo inventory owns live reflow coverage.
   'OrotUITests/AppointmentsUITests/testLargeTextKeepsAppointmentDetailsInOneReadableColumn',
-  'OrotUITests/VisitPreparationUITests/testVisitPreparationNotePersistsForSelectedAppointment',
+  'OrotUITests/OverviewRetiredEntriesUITests/testRetiredEntriesStayAbsentFromOverviewRecordsAndSchedule',
   'OrotUITests/AppointmentReminderJourneyUITests/testDiagnosticConfirmedRejectionStopsBeforeOriginalSuccessAssertions',
   'OrotUITests/AppointmentReminderJourneyUITests/testActualRNFailureOriginSurvivesCleanupAndQueuedReconciliation',
   'OrotUITests/AppointmentReminderJourneyUITests/testLocalReplacementCancellationAndActualRunningAndColdNotificationTaps',

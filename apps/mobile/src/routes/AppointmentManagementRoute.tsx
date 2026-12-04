@@ -10,52 +10,9 @@ import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollVi
 import { RouteLoadError } from './RouteLoadError';
 import { t } from '../i18n';
 import { useAppointmentReminderRuntime } from '../appointmentReminders/AppointmentReminderContext';
-import { AppointmentPreparationRoute } from '../appointmentReminders/AppointmentPreparationRoute';
-import { VisitDayQuestionsRoute } from './VisitDayQuestionsRoute';
 import type { AppRouteContentProps } from './AppProps';
 
-/** Push the workspace with the appointment selected by the current route. */
-function useOpenAppointmentPreparation(
-  actions: AppRouteContentProps['actions'],
-) {
-  const runtime = useAppointmentReminderRuntime();
-  return (id: string) => {
-    if (!runtime || actions.ownership?.isCurrent() === false) return;
-    const route = actions.push('appointment-preparation');
-    if (route) runtime.overviewPreparationTargets.set(route.key, id);
-  };
-}
-
-/** Notification preparation and the local visit-day reader keep separate purposes. */
-export function AppointmentQuestionRoutes({
-  actions,
-  loadSavedVisitQuestions,
-}: Pick<AppRouteContentProps, 'actions' | 'loadSavedVisitQuestions'>) {
-  const runtime = useAppointmentReminderRuntime();
-  const openPreparation = useOpenAppointmentPreparation(actions);
-  if (actions.route.name === 'visit-day-questions')
-    return (
-      <VisitDayQuestionsRoute
-        routeKey={actions.route.key}
-        loadSavedQuestions={loadSavedVisitQuestions}
-        onOpenPreparation={() => {
-          const id = runtime?.overviewPreparationTargets.get(actions.route.key);
-          if (id) openPreparation(id);
-        }}
-      />
-    );
-  return (
-    <AppointmentPreparationRoute
-      routeKey={actions.route.key}
-      loadSavedQuestions={loadSavedVisitQuestions}
-      onOpenSchedule={() => {
-        actions.push('schedule');
-      }}
-    />
-  );
-}
-
-/** Open the workspace from current or historical appointments in the normal schedule. */
+/** Keep appointment management bound to the current repository owner. */
 export function AppointmentManagementRoute({
   actions,
   active,
@@ -69,7 +26,9 @@ export function AppointmentManagementRoute({
   | 'appointmentState'
   | 'refreshAppointments'
 > & { active: boolean }) {
-  const openPreparation = useOpenAppointmentPreparation(actions);
+  const reminderTarget = useAppointmentReminderRuntime()?.targets.get(
+    actions.route.key,
+  );
   const [, recheckOwner] = useState(0);
   useEffect(() => {
     if (!active || !appointmentRepository) return;
@@ -99,9 +58,9 @@ export function AppointmentManagementRoute({
       <AppointmentsScreen
         key={appointmentRepositoryOwnerKey(appointmentRepository)}
         fullNavigationLane
+        initialReminderTarget={reminderTarget}
         active={active}
         repository={appointmentRepository}
-        onOpenPreparation={active ? openPreparation : undefined}
         onAppointmentsChanged={() => refreshAppointments()}
       />
     );

@@ -144,6 +144,46 @@ test('keeps a manual history choice on re-entry and defaults after its removal',
   ).toBe(true);
 });
 
+test.each(['matches', 'changed', 'cancelled'] as const)(
+  'a reminder selects its original appointment only when the committed list %s',
+  async scenario => {
+    const start = now + 3_600_000;
+    const target = appointment('reminder', start);
+    const other = appointment('next', now + 60_000);
+    const current =
+      scenario === 'changed'
+        ? appointment(target.id, start + 60_000, 'rescheduled')
+        : scenario === 'cancelled'
+          ? appointment(target.id, start, 'cancelled')
+          : target;
+    const store = createAppointmentStore([other, current]);
+    await render(
+      <AppointmentsScreen
+        repository={store.repository}
+        initialReminderTarget={{
+          appointmentId: target.id,
+          timeKey: `instant:${start}`,
+        }}
+      />,
+    );
+
+    const row = await screen.findByTestId('appointment-select-reminder');
+    expect(row.props.accessibilityState.selected).toBe(scenario === 'matches');
+    expect(
+      screen.getByTestId('appointment-select-next').props.accessibilityState
+        .selected,
+    ).toBe(false);
+    if (scenario === 'matches') {
+      expect(screen.getByTestId('appointment-clinic-reminder')).toBeTruthy();
+    } else {
+      expect(screen.queryByTestId('appointment-clinic-reminder')).toBeNull();
+      expect(screen.getByTestId('appointments-selection-prompt')).toBeTruthy();
+      await fireEvent.press(row);
+      expect(screen.getByTestId('appointment-clinic-reminder')).toBeTruthy();
+    }
+  },
+);
+
 test('declaring the app active preserves the selected visit without reloading', async () => {
   const visit = appointment('retained', now + 60_000);
   const store = createAppointmentStore([visit]);

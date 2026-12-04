@@ -98,13 +98,11 @@ test('completion from a covered picker does not close the current route', async 
   await act(async () => {
     const selecting = chooseFile();
     expect(selectDocument).toHaveBeenCalledWith('files');
-    controller.push('appointment-preparation');
+    controller.push('appointments');
     finish(null);
     await selecting;
   });
-  expect(controller.getSnapshot().currentRoute.name).toBe(
-    'appointment-preparation',
-  );
+  expect(controller.getSnapshot().currentRoute.name).toBe('appointments');
   await act(async () => {
     expect(await controller.requestBack()).toBe(true);
   });

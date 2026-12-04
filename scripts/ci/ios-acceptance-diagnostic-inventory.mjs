@@ -38,7 +38,7 @@ export const iosAcceptanceDiagnosticTests = [
   // The saved-report sheet fixture holds protected evidence for an explicit dismissal check.
   'OrotUITests/ConversationSavedReportSourceUITests/testSavedReportSourceSheetPresentsBeforeReadingAndDismissesWhileLoading',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
-  'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
+  'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecordsSummary',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogOpensEachSelectedSourceAtLargestText',
   'OrotUITests/SavedDocumentNavigationUITests/testGalleryPhotoThumbnailRecoversAfterRotation',
@@ -92,7 +92,7 @@ export const duoAcceptanceDiagnosticTests = [
   // The stock Health Records viewport supplies its own drag PNGs and actual rail overlap tap.
   'OrotUITests/HealthScrollIndicatorUITests/testHealthLibraryMovingIndicatorAndOverlappingRailBack',
   // A populated stock Recent Records list exercises its outer drag strip and the shared Back target.
-  'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack',
+  'OrotUITests/SavedDocumentNavigationUITests/testDocumentCatalogOuterStripScrollsWithoutStealingBack',
   // Explicitly observe long-content bounds beside the native rail; keep default suites unchanged.
   'OrotUITests/RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testCancelAndSaveReopenExactRecordingAfterWindowReflow',

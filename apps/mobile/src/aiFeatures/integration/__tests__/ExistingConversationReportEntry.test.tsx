@@ -45,7 +45,7 @@ test('report choice preserves a blocked draft and starts one chat turn after it 
         isEntryCurrent={() => true}
         onOpenArticle={jest.fn()}
         navigation={{
-          route: { name: 'rag-conversation', key: 'root' },
+          route: { name: 'conversation-follow-up', key: 'root' },
           push,
           replace: jest.fn(),
           onBack: jest.fn(),
@@ -142,7 +142,7 @@ test('a single report-choice tap starts the consent-aware report adapter without
         isEntryCurrent={() => true}
         onOpenArticle={jest.fn()}
         navigation={{
-          route: { name: 'rag-conversation', key: 'root' },
+          route: { name: 'conversation-follow-up', key: 'root' },
           push: jest.fn(),
           replace: jest.fn(),
           onBack: jest.fn(),

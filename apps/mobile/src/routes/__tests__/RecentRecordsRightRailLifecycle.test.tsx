@@ -64,16 +64,13 @@ async function verifyBack(value: NavigationGeometryPayload) {
 }
 
 /** Mounted routes check bridge data and Back ownership, not actual UIKit pixel placement. */
-test('Recent Records and saved recording detail use the shared Back anchor across route and geometry changes', async () => {
+test('Saved recording detail use the shared Back anchor across route and geometry changes', async () => {
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
   const controller = createNavigationController<AppNavigationRoute>('root');
   const view = await renderRecords(controller, recentRouteProps());
   try {
     await geometry(openGeometry);
-    await fireEvent.press(await screen.findByTestId('records-recent-view-all'));
-    await verifyBack(openGeometry);
-    expect(controller.getSnapshot().currentRoute.name).toBe('recent-records');
 
     await fireEvent.press(
       await screen.findByTestId('records-recent-source-synthetic-4'),
@@ -84,9 +81,6 @@ test('Recent Records and saved recording detail use the shared Back anchor acros
     await geometry(rotatedGeometry);
     await verifyBack(rotatedGeometry);
 
-    await fireEvent.press(screen.getByTestId('navigation-back'));
-    expect(controller.getSnapshot().currentRoute.name).toBe('recent-records');
-    await verifyBack(rotatedGeometry);
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(controller.getSnapshot().currentRoute.name).toBe('root');
   } finally {

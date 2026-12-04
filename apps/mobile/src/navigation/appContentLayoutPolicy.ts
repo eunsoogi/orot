@@ -35,7 +35,6 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'health-records-detail' ||
     route.name === 'settings-health-data' ||
     route.name === 'saved-recordings' ||
-    route.name === 'recent-records' ||
     route.name === 'schedule' ||
     route.name === 'medical-document-import' ||
     route.name === 'medical-documents' ||
@@ -48,7 +47,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'entry' ||
     route.name === 'health-summary' ||
     // The conversation page chooses a native usable region for its single scroll owner.
-    route.name === 'rag-conversation' ||
+    route.name === 'conversation-follow-up' ||
     route.name === 'recording' ||
     // The recording review route already measures playback, transcript, and review panels together.
     route.name === 'recording-review' ||
@@ -79,7 +78,6 @@ export function appRouteIsScrollable(
   return (
     [
       'overview-metric-selection',
-      'recent-records',
       'medical-document-import',
       'medical-document-detail',
       'saved-memory-detail',

@@ -1,15 +1,12 @@
 import OverviewRoute from './OverviewRoute';
-import { OverviewQuickActions } from './overview/OverviewQuickActions';
-import { useVisitDayQuestionsEntry } from './useVisitDayQuestionsEntry';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
 
-/** Connect the dashboard to the existing stack and its visit target owner. */
+/** Connect the dashboard to the existing stack and its independent actions. */
 export function AppOverviewRoute({
   active,
   actions,
   appointmentState,
-  appointmentVerificationPending,
   nextAppointment,
   loadSavedVisitQuestions,
   discoverManualVisits,
@@ -17,44 +14,19 @@ export function AppOverviewRoute({
   AppRouteContentProps,
   | 'actions'
   | 'appointmentState'
-  | 'appointmentVerificationPending'
   | 'nextAppointment'
   | 'loadSavedVisitQuestions'
   | 'discoverManualVisits'
 > & { readonly active: boolean }) {
-  const openOverviewPreparation = useVisitDayQuestionsEntry(
-    active,
-    nextAppointment,
-    actions,
-  );
   const canOpenFromOverview = () =>
     active && actions.ownership?.isCurrent() !== false;
   const pushFromOverview = (destination: AppNavigationRoute) => {
     if (canOpenFromOverview()) actions.push(destination);
   };
-  // The data owner already filters to eligible visits. A failed or
-  // pending refresh can retain a visit without re-confirming it.
-  const visitFirst =
-    appointmentState === 'ready' &&
-    !appointmentVerificationPending &&
-    !!nextAppointment;
   return (
     <OverviewRoute
       appointment={nextAppointment}
       appointmentState={appointmentState}
-      quickActions={
-        <OverviewQuickActions
-          visitFirst={visitFirst}
-          onReview={() => pushFromOverview('recent-records')}
-          onVisit={
-            visitFirst
-              ? () => canOpenFromOverview() && openOverviewPreparation()
-              : () => pushFromOverview('schedule')
-          }
-          onAsk={() => pushFromOverview('rag-conversation')}
-        />
-      }
-      onPrepareVisit={openOverviewPreparation}
       onOpenSchedule={() => actions.push('schedule')}
       onImportFirstRecord={() => pushFromOverview('medical-document-import')}
       onRecordFirstVisit={() => pushFromOverview('recording')}

@@ -1,3 +1,4 @@
+import { allowsAppNavigationRoute } from './src/routes/appNavigationRoute';
 import { useAppAuxiliaryRuntime } from './src/appEntry/useAppAuxiliaryRuntime';
 import { AppCanonicalConversationScene } from './src/routes/AppCanonicalConversationScene';
 import {
@@ -85,7 +86,10 @@ function App({
   const [healthRecordDetailSelection, setHealthRecordDetailSelection] =
     useState<HealthRecordsDetailSelection | null>(null);
   const [appNavigation] = useState(() =>
-    createNavigationController<AppNavigationRoute>('root'),
+    createNavigationController<AppNavigationRoute>(
+      'root',
+      allowsAppNavigationRoute,
+    ),
   );
   function openRecording() {
     selectActiveTab('records');
@@ -187,9 +191,6 @@ function App({
                     }
                     openDiseaseHypotheses={() =>
                       appNavigation.push('disease-hypotheses')
-                    }
-                    openRagConversation={() =>
-                      appNavigation.push('rag-conversation')
                     }
                     openExternalEvidence={() =>
                       appNavigation.push('external-evidence')

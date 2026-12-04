@@ -65,7 +65,6 @@ export interface AiFeatureFlowScreenProps {
   readonly onBack: () => void;
   readonly onOpenVisitQuestions?: () => void;
   readonly onOpenDiseaseHypotheses: () => void;
-  readonly onOpenRagConversation: () => void;
   readonly onOpenDailyReport?: () => void;
   readonly onOpenHealthSummary?: () => void;
   readonly onOpenDailyReportChat?: (

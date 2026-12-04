@@ -105,9 +105,6 @@ function setup() {
     open: async () => {
       await renderRecords(controller, recentRouteProps());
       await fireEvent.press(
-        await screen.findByTestId('records-recent-view-all'),
-      );
-      await fireEvent.press(
         await screen.findByTestId(
           'records-recent-source-conversation:selected',
         ),

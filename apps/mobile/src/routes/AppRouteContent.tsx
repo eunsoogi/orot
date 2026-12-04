@@ -1,7 +1,4 @@
-import {
-  AppointmentManagementRoute,
-  AppointmentQuestionRoutes,
-} from './AppointmentQuestionRoutes';
+import { AppointmentManagementRoute } from './AppointmentManagementRoute';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
 import { useRecordNav } from './RecordSourceNavigation';
@@ -23,7 +20,6 @@ export type { AppNavigationRoute } from './appNavigationRoute';
 export function AppRouteContent(routeProps: AppRouteContentProps) {
   const {
     documentImportService,
-    loadSavedVisitQuestions,
     actions: routeActions,
     activeTab,
     recordsTabAuthority,
@@ -63,7 +59,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
               actions.push('medical-documents')
             }
             memoryActive={active}
-            onOpenRecentRecords={() => actions.push('recent-records')}
             onOpenSchedule={() => actions.push('schedule')}
             documentImportService={documentImportService}
             recordings={recordings}
@@ -110,11 +105,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
           onOpenMedicalAppointments={() => actions.push('medical')}
         />
       );
-    case 'visit-day-questions':
-    case 'appointment-preparation':
-      return (
-        <AppointmentQuestionRoutes {...{ actions, loadSavedVisitQuestions }} />
-      );
     case 'saved-memory-detail':
       return (
         <SavedMemoryDetail
@@ -132,21 +122,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
           ownership={actions.ownership}
           service={documentImportService}
           onBack={actions.onBack}
-        />
-      );
-    case 'recent-records':
-      // A native stack destination keeps the overview mounted and owns its own scroll position.
-      return (
-        <RecordsRoute
-          {...recordNav}
-          showAllRecent
-          documentImportService={documentImportService}
-          recordings={recordings}
-          recordingState={recordingState}
-          onRetryRecordings={() => refreshRecordings()}
-          onOpenSavedRecordings={() => actions.push('saved-recordings')}
-          onOpenRecording={openRecording}
-          onOpenHealthLibrary={() => actions.push('health-records')}
         />
       );
     case 'saved-recordings':

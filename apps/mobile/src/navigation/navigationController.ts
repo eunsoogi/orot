@@ -25,9 +25,9 @@ function createSnapshot<Name extends string>(
     isTransitioning,
   };
 }
-
 export function createNavigationController<Name extends string>(
   initialRoute: Name,
+  allowsRoute?: (name: Name) => boolean,
 ): NavigationController<Name> {
   const ownedPush = createOwnedNavigationPush<Name>();
   const listeners = new Set<() => void>();
@@ -75,7 +75,7 @@ export function createNavigationController<Name extends string>(
     replaceCurrent: boolean,
     onRoute?: (value: NavigationRoute<Name>) => void,
   ) {
-    if (isTransitioning) return null;
+    if (isTransitioning || allowsRoute?.(name) === false) return null;
     invalidateApproval();
     sequence += 1;
     const route = createRoute(name, sequence);

@@ -164,7 +164,7 @@ test('rechecks a real controller after a route change during the final read and 
   });
   try {
     await reading;
-    controller.push('rag-conversation');
+    controller.push('conversation-follow-up');
     controller.registerLeaveGuard(
       controller.getSnapshot().currentRoute.key,
       approve,

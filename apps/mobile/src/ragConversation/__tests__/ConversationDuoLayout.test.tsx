@@ -60,7 +60,7 @@ test('keeps the request, draft, and exact citations through adaptive reflow', as
 
   await render(
     <ConversationScreen
-      navigationRouteKey="rag-conversation"
+      navigationRouteKey="conversation-follow-up"
       onBack={jest.fn()}
       onOpenSource={onOpenSource}
       onSend={onSend}

@@ -51,9 +51,7 @@ jest.mock('../overview/selectedOverviewSnapshot', () =>
 jest.mock('../OverviewPreparedVisits', () => ({
   OverviewPreparedVisits: () => null,
 }));
-jest.mock('../AppointmentQuestionRoutes', () => ({
-  AppointmentQuestionRoutes: () => null,
-}));
+jest.mock('../AppointmentManagementRoute', () => ({}));
 jest.mock('../RecordsMaterialDestination', () => ({
   RecordsMaterialDestination: () => null,
 }));
