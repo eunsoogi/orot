@@ -224,23 +224,3 @@ extension LiveResponsesAdmission {
         }
     }
 }
-
-extension RealtimeVoiceLifecycleTests {
-    @MainActor
-    func testPreparedBatchRejectsMissingDuplicateAndReorderedOutputs() {
-        let owner = LiveResponsesAdmission.Owner(callID: "call", sessionID: "session", epoch: UUID())
-        let expected = ["first", "second"].map {
-            LiveResponsesAdmission.Request(owner: owner, delegationID: "delegation", responseID: "response",
-                                           functionID: $0, name: "local-health-context")
-        }
-        var admission = managedAdmission { _, _ in XCTFail("Preparation cannot execute a tool"); return {} }
-        admission.batchRecipient = { fixtureBatchRecipient }
-        admission.batchProof = { _, _ in XCTFail("Mismatched output cannot acquire source proof"); return nil }
-        for ids in [["first"], ["first", "first"], ["second", "first"], ["first", "foreign"]] {
-            let outputs = ids.map { LiveNativeResultBatch.PreparedOutput(id: $0, output: "synthetic") }
-            XCTAssertFalse(admission.queuePreparedProofBatch(outputs, expected: expected, current: { true }) { _ in
-                XCTFail("Mismatched output cannot reach the native queue"); return false
-            })
-        }
-    }
-}

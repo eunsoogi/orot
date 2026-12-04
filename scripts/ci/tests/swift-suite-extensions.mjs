@@ -5,6 +5,10 @@ export const swiftSuiteExtensions = new Map([
   ['OrotUITests/ClassificationStagesUITests.swift', 'AppointmentConsentUITests'],
   ['OrotIntegrationTests/RealtimeVoiceToolLifecycleTests.swift', 'RealtimeVoiceLifecycleTests'],
   ['OrotIntegrationTests/RealtimeVoiceResultDispatchTests.swift', 'RealtimeVoiceLifecycleTests'],
+  [
+    'OrotIntegrationTests/RealtimeVoiceBatchProofAdmissionTests.swift',
+    'RealtimeVoiceLifecycleTests',
+  ],
   ['OrotIntegrationTests/RealtimeVoiceManagedResponsesTests.swift', 'RealtimeVoiceLifecycleTests'],
   [
     'OrotIntegrationTests/RealtimeVoiceCanonicalHealthAdmissionAssertions.swift',

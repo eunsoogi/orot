@@ -201,7 +201,13 @@ extension LiveResponsesAdmission {
         else { return nil }
         let owner = LiveNativeResultBatch.Owner(call: first.owner.callID, session: first.owner.sessionID, epoch: first.owner.epoch,
                                                 delegation: first.delegationID, response: first.responseID, recipient: recipient)
-        let owned = { current() && batchRecipient() == recipient && current() }
+        // Check every app-approved result before acquiring any source proof.
+        let owned = {
+            current() && batchRecipient() == recipient &&
+                zip(expected, results).allSatisfy { self.mayDisclose($0.0, $0.1.output) } &&
+                current() && batchRecipient() == recipient
+        }
+        guard owned() else { return nil }
         var proofs: [LiveNativeResultBatch.Proof] = []
         var prepared: LiveNativeResultBatch?
         defer {
