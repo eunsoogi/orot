@@ -96,6 +96,7 @@
 		AC50F7116C46F4A96B65832CF /* AppointmentReminderFailureOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC50F7116C46F4A96B65832CF /* AppointmentReminderFailureOrigin.swift */; };
 		A68F00000000000000000002 /* AppointmentReminderTestObservation.m in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000002 /* AppointmentReminderTestObservation.m */; };
 		A68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift */; };
+		AA68F930CC4BC19132EDE890 /* OverviewRetiredEntriesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100ADBCE1838497E2FCA388 /* OverviewRetiredEntriesUITests.swift */; };
 		A68F00000000000000000004 /* ReminderJourneyObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000004 /* ReminderJourneyObservation.swift */; };
 		A68F00000000000000000005 /* ReminderJourneyForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000005 /* ReminderJourneyForm.swift */; };
 		A93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */; };
@@ -626,6 +627,7 @@
 		BC50F7116C46F4A96B65832CF /* AppointmentReminderFailureOrigin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/AppointmentReminderFailureOrigin.swift; sourceTree = "<group>"; };
 		B68F00000000000000000002 /* AppointmentReminderTestObservation.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = AppointmentReminderTestObservation.m; path = OrotMobile/AppointmentReminderTestObservation.m; sourceTree = "<group>"; };
 		B68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppointmentReminderJourneyUITests.swift; path = AppointmentReminderJourneyUITests.swift; sourceTree = "<group>"; };
+		B100ADBCE1838497E2FCA388 /* OverviewRetiredEntriesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OverviewRetiredEntriesUITests.swift; path = OverviewRetiredEntriesUITests.swift; sourceTree = "<group>"; };
 		B68F00000000000000000004 /* ReminderJourneyObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReminderJourneyObservation.swift; path = ReminderJourneyObservation.swift; sourceTree = "<group>"; };
 		B68F00000000000000000005 /* ReminderJourneyForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReminderJourneyForm.swift; path = ReminderJourneyForm.swift; sourceTree = "<group>"; };
 		B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderJourneyDiagnostic.swift; sourceTree = "<group>"; };
@@ -1604,6 +1606,7 @@
 				9840C21D343A6892D0D28121 /* BackupPersistenceUITests.swift */,
 				75895AA92B389B7625D33D96 /* StorageMigrationUITests.swift */,
 				B68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift */,
+				B100ADBCE1838497E2FCA388 /* OverviewRetiredEntriesUITests.swift */,
 				B68F00000000000000000004 /* ReminderJourneyObservation.swift */,
 				B68F00000000000000000005 /* ReminderJourneyForm.swift */,
 				B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */,
@@ -2304,6 +2307,7 @@
 				64739A39D7801CDD922F60E3 /* BackupPersistenceUITests.swift in Sources */,
 				4D43610E1739E517D500E672 /* StorageMigrationUITests.swift in Sources */,
 				A68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift in Sources */,
+				AA68F930CC4BC19132EDE890 /* OverviewRetiredEntriesUITests.swift in Sources */,
 				A68F00000000000000000004 /* ReminderJourneyObservation.swift in Sources */,
 				A68F00000000000000000005 /* ReminderJourneyForm.swift in Sources */,
 				A93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift in Sources */,
