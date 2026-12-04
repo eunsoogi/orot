@@ -9,10 +9,31 @@ export const productionCancellationTest =
   'OrotUITests/ProductionRagConversationUITests/testProductionCancellationBeforeSend';
 export const productionDailyReportTest =
   'OrotUITests/DailyReportEntryUITests/testDailyEntryAndConversationDateSurviveRestart';
+export const productionOverviewStorageTest =
+  'OrotUITests/OverviewUpgradeColdLaunchUITests/testStorageOnlyRestoresOverviewOnTwoColdLaunches';
+export const productionOverviewWorkoutTest =
+  'OrotUITests/OverviewUpgradeColdLaunchUITests/testNativeWorkoutAndSavedOverviewRestoreOnTwoColdLaunches';
+
+/** Bind the runner to one seeded installation and one evidence category. */
+export function overviewUpgradeSelection(flag, environment) {
+  const storage = flag === '--overview-upgrade-storage';
+  if (!storage && flag !== '--overview-upgrade-workout') return undefined;
+  const receipt = storage ? 'ready-storage-only' : 'ready-with-native-workout';
+  if (environment.OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT !== receipt)
+    throw new Error('The observed seed receipt must match the selected Overview upgrade case');
+  if (storage) return { test: productionOverviewStorageTest, receipt };
+  const expectedMean = environment.OROT_TEST_OVERVIEW_WORKOUT_MEAN_BPM;
+  if (!/^[1-9][0-9]{0,2}$/.test(expectedMean ?? ''))
+    throw new Error('Supply the expected native workout mean before running');
+  return { test: productionOverviewWorkoutTest, receipt, expectedMean };
+}
+
 export const productionTestInventory = [
   productionConversationTest,
   productionCancellationTest,
   productionDailyReportTest,
+  productionOverviewStorageTest,
+  productionOverviewWorkoutTest,
 ];
 
 /** A successful Xcode process is insufficient when the opt-in case was skipped. */
@@ -21,7 +42,23 @@ export function verifyDailyReportResult(report) {
 }
 
 /** Fail before installing a runner that cannot expose the selected XCTest case. */
-export function verifyProductionTestSymbols(symbols, strings, probe = false, dailyReport = false) {
+export function verifyProductionTestSymbols(
+  symbols,
+  strings,
+  probe = false,
+  dailyReport = false,
+  overviewUpgrade,
+) {
+  if (overviewUpgrade) {
+    if (
+      probe ||
+      dailyReport ||
+      !symbols.includes('OverviewUpgradeColdLaunchUITests') ||
+      !strings.includes(overviewUpgrade.test.split('/').at(-1) + 'AndReturnError:')
+    )
+      throw new Error('Production Overview upgrade test is absent from the runner');
+    return;
+  }
   if (dailyReport) {
     if (
       probe ||
@@ -65,9 +102,10 @@ export function productionTestingEnvironment(environment, testRoot) {
 }
 
 /** Bind Simulator installation to validated production and runner paths, never fixture products. */
-export function productionTestRun(input, probe, dailyReport = false) {
+export function productionTestRun(input, probe, dailyReport = false, overviewUpgrade) {
   validateProductionInputs(input);
-  if (probe && dailyReport) throw new Error('Conflicting production test modes');
+  if ((probe && dailyReport) || (overviewUpgrade && (probe || dailyReport)))
+    throw new Error('Conflicting production test modes');
   if (
     probe &&
     (!Number.isInteger(probe.port) ||
@@ -82,6 +120,11 @@ export function productionTestRun(input, probe, dailyReport = false) {
     testingEnvironment.OROT_PRODUCTION_CANCEL_TOKEN = probe.token;
   }
   if (dailyReport) testingEnvironment.OROT_DAILY_REPORT_PRODUCTION_UI = 'YES';
+  if (overviewUpgrade) {
+    testingEnvironment.OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT = overviewUpgrade.receipt;
+    if (overviewUpgrade.expectedMean)
+      testingEnvironment.OROT_TEST_OVERVIEW_WORKOUT_MEAN_BPM = overviewUpgrade.expectedMean;
+  }
   return {
     __xctestrun_metadata__: { FormatVersion: 1 },
     OrotUITests: {
@@ -99,11 +142,13 @@ export function productionTestRun(input, probe, dailyReport = false) {
       TestHostBundleIdentifier: input.runnerId,
       TestingEnvironmentVariables: testingEnvironment,
       OnlyTestIdentifiers: [
-        (dailyReport
-          ? productionDailyReportTest
-          : probe
-            ? productionCancellationTest
-            : productionConversationTest
+        (
+          overviewUpgrade?.test ??
+          (dailyReport
+            ? productionDailyReportTest
+            : probe
+              ? productionCancellationTest
+              : productionConversationTest)
         ).slice('OrotUITests/'.length),
       ],
     },
