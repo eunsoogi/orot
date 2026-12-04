@@ -103,7 +103,9 @@ export function createStartupOverviewHandoff() {
               !loan.current()
             )
               return false;
-            if (loan.continuity) publish(loan.snapshot, loan.continuity);
+            if (loan.traceAttempt !== undefined)
+              publish(loan.snapshot, loan.continuity, loan.traceAttempt);
+            else if (loan.continuity) publish(loan.snapshot, loan.continuity);
             else publish(loan.snapshot);
             return true;
           } finally {
