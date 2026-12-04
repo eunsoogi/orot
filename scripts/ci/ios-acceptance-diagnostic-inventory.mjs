@@ -62,6 +62,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testSavedAudioReopensAfterBackgroundAndRelaunch',
   'OrotUITests/ChartFoundationUITests/testDenseChartPagesKeepOutlierReachable',
+  // Read-only synthetic history exposes rendered timestamps and their iOS accessibility properties.
+  'OrotUITests/ConversationHistoryTimestampUITests/testSavedHistoryShowsOnlyTimeOrDateWithMatchingAccessibilityText',
 ];
 
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
