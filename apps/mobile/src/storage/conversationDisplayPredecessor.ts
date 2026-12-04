@@ -77,6 +77,9 @@ export function createConversationDisplayPredecessorReader(
   database: SqlDatabase,
   ensure: () => Promise<void>,
   isCurrentDatabase: (owner: SqlDatabase) => boolean = () => false,
+  /** followWrites: false lets a display caller keep a lookup across unrelated
+   * committed writes. The edge is one statement over committed rows. */
+  { followWrites = true }: { followWrites?: boolean } = {},
 ) {
   return async function readConversationDisplayPredecessor(
     active: ConversationDisplayLease,
@@ -94,16 +97,16 @@ export function createConversationDisplayPredecessorReader(
     )
       return null;
     let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
+    const unchanged = () => !followWrites || epoch?.current() === true;
     try {
       await ensure();
-      epoch = acquireIndependentReadEpoch(database);
-      if (!current() || !epoch) return null;
+      epoch = followWrites ? acquireIndependentReadEpoch(database) : undefined;
+      if (!current() || (followWrites && !epoch)) return null;
       if (!linkedSchemaAlreadyObserved) {
         const exists = await database.execute(
           "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_display_predecessor'",
         );
-        if (!current() || !epoch.current() || exists.rows.length !== 1)
-          return null;
+        if (!current() || !unchanged() || exists.rows.length !== 1) return null;
       }
       const { rows } = await database.execute(
         `SELECT older.id, older.version, edge.generation
@@ -128,7 +131,7 @@ export function createConversationDisplayPredecessorReader(
       );
       const row = rows[0];
       return current() &&
-        epoch.current() &&
+        unchanged() &&
         rows.length === 1 &&
         typeof row?.id === 'string' &&
         row.id.length > 0 &&

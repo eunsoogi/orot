@@ -13,6 +13,8 @@ type Input = SelectedPossibilityAdmission & {
   readonly observeExactOriginal?: Parameters<
     typeof readLatestOwnedPossibility
   >[5];
+  /** The session and artifact actually displayed, own or predecessor. */
+  readonly observeShown?: (sessionId: string, artifactId: string) => void;
 };
 
 /** A local write may retire a scoped report without changing its original.
@@ -23,6 +25,7 @@ export async function readOverviewPossibilitySelection({
   signal,
   stamp,
   observeExactOriginal,
+  observeShown,
   ...admission
 }: Input) {
   if (
@@ -37,7 +40,10 @@ export async function readOverviewPossibilitySelection({
     signal,
     admission,
     stamp,
-    observeExactOriginal,
+    (raw, exact) => {
+      observeExactOriginal?.(raw, exact);
+      observeShown?.(activeLease.id, exact.artifactId);
+    },
     'overview',
   );
   return detail || stamp || !admission.isCurrentDatabase(database)
@@ -47,6 +53,7 @@ export async function readOverviewPossibilitySelection({
         activeLease,
         signal,
         admission,
+        observeShown,
       );
 }
 

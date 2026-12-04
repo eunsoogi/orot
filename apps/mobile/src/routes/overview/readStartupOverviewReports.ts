@@ -16,6 +16,7 @@ import {
   readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
+import { startupShownReportPresence } from './startupShownReportPresence';
 
 type State<T> =
   | { readonly status: 'ready'; readonly result: T }
@@ -64,6 +65,10 @@ export async function readStartupOverviewReports(
     abort();
   };
   let selectionRetired = false;
+  const shown = startupShownReportPresence(
+    database,
+    () => !selectionRetired && !signal.aborted,
+  );
   const checked = await observeColdOverview(
     'savedReports',
     'admission',
@@ -71,6 +76,7 @@ export async function readStartupOverviewReports(
       readStartupOverviewSavedSession({
         ...input,
         signal,
+        sourceDeletionAffects: shown.affects,
         onRetired: () => {
           dispose();
           input.onRetired?.();
@@ -79,14 +85,18 @@ export async function readStartupOverviewReports(
     value => (value.status === 'admitted' ? 'completed' : 'unavailable'),
   );
   if (checked.status === 'none') {
-    // A verified absent session has no saved reports to show.
-    dispose();
+    // A verified absent session has no saved reports to show. Keep following
+    // visibility events until retired, so an undo shows the report again.
+    const retireNone = () => {
+      checked.retire();
+      dispose();
+    };
     return {
       summary: empty,
       possibility: empty,
       current: () => !input.signal.aborted,
       confirm: async () => !input.signal.aborted,
-      retire: () => {},
+      retire: retireNone,
     };
   }
   if (checked.status !== 'admitted') {
@@ -125,6 +135,7 @@ export async function readStartupOverviewReports(
     }
     if (value?.status !== 'saved') return unavailable;
     summaryOriginal = value;
+    shown.show(value.target.turnId);
     // Omit archived source actions from the preview. The private projection
     // below can only be used by the canonically admitted widget.
     const { reference, analysis } = value.result;
@@ -143,6 +154,11 @@ export async function readStartupOverviewReports(
       overviewContinuity: { owns: current },
       observeExactOriginal: (_raw, stamp) => {
         possibilityStamp = stamp;
+      },
+      observeShown: (sessionId, artifactId) => {
+        shown.show(artifactId);
+        // A predecessor conversation's report follows that session's hiding.
+        if (sessionId !== checked.lease.id) checked.watchSession(sessionId);
       },
     });
     if (value === null) {
@@ -183,6 +199,7 @@ export async function readStartupOverviewReports(
           ).catch(() => unavailable)
         : unavailable,
     ]);
+    shown.settle();
     if (!(await confirm())) {
       retire();
       return failedReports();

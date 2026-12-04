@@ -21,17 +21,20 @@ import {
 } from './overviewPossibilityFixture';
 
 export type StartupSeedMode =
-  'possibility' | 'summary' | 'no session' | 'no conversation';
+  'possibility' | 'summary' | 'no session' | 'no conversation' | 'predecessor';
 
 /** Seed one synthetic saved report through the stock generation path, then
  * point the archive's active model at the conversation that a cold launch
  * reads. 'no session' keeps only another model's conversation; 'no
  * conversation' never saves one, so the pointer table does not exist.
+ * 'predecessor' saves a Possibility, then rolls over to another model whose
+ * new empty conversation displays it through the predecessor edge.
  * Callers must mock react-native-keychain and conversationExecutionNative. */
 export async function seedStartupSavedReport(
   mode: StartupSeedMode,
   signal: AbortSignal,
 ) {
+  const possibility = mode === 'possibility' || mode === 'predecessor';
   const summaryFixture =
     mode === 'summary' ? await overviewHealthSummaryFixture() : undefined;
   const f = summaryFixture ?? (await healthContextFixture());
@@ -53,7 +56,7 @@ export async function seedStartupSavedReport(
     createRecordRepository(database),
     () => true,
   );
-  if (mode === 'possibility') {
+  if (possibility) {
     const { send } = stockSender(f);
     await store.attachExisting('selected', 0, now);
     const seed = await render(<Screen store={store} send={send} />);
@@ -95,11 +98,27 @@ export async function seedStartupSavedReport(
     await storage.continuousSession(
       mode === 'no session' ? { providerId: 'other', modelId: 'other' } : model,
       'synthetic-startup',
-      new Date(now).toISOString(),
+      now,
       signal,
     );
+  if (mode === 'predecessor') {
+    const next = { providerId: 'sample', modelId: 'next-model' };
+    await storage.continuousSession(
+      next,
+      'synthetic-successor',
+      '2026-10-06T00:00:00.000Z',
+      signal,
+    );
+    jest.mocked(getGenericPassword).mockResolvedValue({
+      service: 'com.orot.mobile.provider-selection.v1',
+      username: 'provider-selection',
+      password: JSON.stringify(next),
+      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    });
+  }
   return {
     database,
+    storage,
     close: () => {
       store.dispose();
       f.close();

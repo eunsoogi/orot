@@ -138,8 +138,13 @@ test.each([
         ['missing pointer', 'hidden session', 'different model'].includes(mode)
       ) {
         // A successful read that finds no visible session for the selected
-        // model verifies that there is no saved report to display.
-        expect(receipt).toEqual({ status: 'none' });
+        // model verifies that there is no saved report to display. It keeps
+        // following visibility events until retired (an undo can restore).
+        expect(receipt).toEqual({
+          status: 'none',
+          retire: expect.any(Function),
+        });
+        if (receipt.status === 'none') receipt.retire();
         return;
       }
       if (receipt.status !== 'admitted')

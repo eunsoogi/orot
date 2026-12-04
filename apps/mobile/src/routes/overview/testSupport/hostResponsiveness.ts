@@ -38,6 +38,8 @@ export async function measureWritesResponsiveness(
   const round = (value: number) => Math.round(value * 10) / 10;
   return {
     totalMs: round(totalMs),
+    // Zero samples means the timer never ran, not zero lag.
+    lagSamples: lateness.length,
     lagMaxMs: round(Math.max(0, ...lateness)),
     lagSumMs: round(sum(lateness)),
     settleMaxMs: round(Math.max(0, ...settle)),

@@ -105,6 +105,7 @@ test.each(['unrelated writes', 'covered route store change'] as const)(
           ...sample,
           reads: reads.mock.calls.length,
         });
+        expect(sample.lagSamples).toBeGreaterThan(0);
       } else {
         // Another tab covers At a Glance while the conversation store changes.
         await act(async () => {
@@ -188,6 +189,7 @@ test('a displayed saved Summary stays readable through unrelated writes', async 
       ...sample,
       opens: openStorage.mock.calls.length,
     });
+    expect(sample.lagSamples).toBeGreaterThan(0);
     expect(screen.getByTestId('health-summary-card')).toBeVisible();
     expect(screen.queryByText(summaryError)).toBeNull();
     expect(openStorage).not.toHaveBeenCalled();

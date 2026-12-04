@@ -7,6 +7,7 @@ import { subscribeConversationVisibility } from './conversationVisibilityEvents'
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
+  type LocalSourceDeletionOrigin,
 } from './localDataClearEvents';
 
 type DisplayLease = Readonly<{
@@ -60,10 +61,13 @@ type DisplayRead =
        * startup result without reading; unrelated writes do not count. */
       unchanged: () => boolean;
       confirm: () => Promise<boolean>;
+      /** Also follow visibility changes of a displayed predecessor session. */
+      watchSession: (sessionId: string) => void;
       retire: () => void;
     }>
   // The selected model has no saved conversation, so it has no saved report.
-  | Readonly<{ status: 'none' }>
+  // It still follows visibility changes, so an undo can show a report again.
+  | Readonly<{ status: 'none'; retire: () => void }>
   | Readonly<{ status: 'unavailable' }>;
 
 /** Existing configured display only. The caller supplies the already
@@ -81,6 +85,7 @@ export async function readStartupOverviewSavedSession({
   signal,
   onRetired,
   onChanged,
+  sourceDeletionAffects,
 }: {
   database: SqlDatabase;
   isCurrentDatabase: (candidate: SqlDatabase) => boolean;
@@ -89,6 +94,13 @@ export async function readStartupOverviewSavedSession({
   /** A committed deletion, clear or visibility change of this session.
    * The displayed startup result may be stale and should be read again. */
   onChanged?: () => void;
+  /** Whether a committed source deletion removed a displayed report. When it
+   * resolves false (for example an unrelated HealthKit record) nothing is
+   * read again. Without it every source deletion counts as a change. */
+  sourceDeletionAffects?: (
+    origin: LocalSourceDeletionOrigin,
+    ids: ReadonlySet<string> | undefined,
+  ) => Promise<boolean>;
 }): Promise<DisplayRead> {
   const unavailable = { status: 'unavailable' } as const;
   if (signal.aborted || !isCurrentDatabase(database)) return unavailable;
@@ -140,16 +152,38 @@ export async function readStartupOverviewSavedSession({
     // asks the startup preview to read again, so a removed report is not
     // left on screen.
     let changed = false;
+    let pending = 0;
     let leaseId: string | undefined;
+    const watched = new Set<string>();
+    const seen = new Set<string>();
     const mark = () => {
+      if (retired) return;
       changed = true;
       onChanged?.();
     };
-    register(subscribeLocalSourceDeletion(mark));
+    register(
+      subscribeLocalSourceDeletion((origin, ids) => {
+        if (!sourceDeletionAffects) return mark();
+        pending += 1;
+        sourceDeletionAffects(origin, ids)
+          .catch(() => true)
+          .then(affected => {
+            pending -= 1;
+            if (affected) mark();
+          });
+      }),
+    );
     register(subscribeLocalDataClear(mark));
     register(
       subscribeConversationVisibility(session => {
-        if (session === undefined || !leaseId || session === leaseId) mark();
+        if (session !== undefined) seen.add(session);
+        if (
+          session === undefined ||
+          !leaseId ||
+          session === leaseId ||
+          watched.has(session)
+        )
+          mark();
       }),
     );
     const model = await providerSelectionStore.load();
@@ -157,15 +191,20 @@ export async function readStartupOverviewSavedSession({
     // One statement reads the pointer, generation and session together.
     const lease = await exactSession(database, model);
     if (!current() || lease === undefined) return unavailable;
-    if (lease === null) return { status: 'none' };
-    leaseId = lease.id;
     liveResult = true;
+    if (lease === null) return { status: 'none', retire };
+    leaseId = lease.id;
     return {
       status: 'admitted',
       lease,
       current,
-      unchanged: () => current() && !changed,
+      unchanged: () => current() && !changed && pending === 0,
       confirm: async () => current(),
+      watchSession: sessionId => {
+        watched.add(sessionId);
+        // A change that committed before the displayed session was known.
+        if (seen.has(sessionId)) mark();
+      },
       retire,
     };
   } catch {
