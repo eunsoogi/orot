@@ -73,6 +73,7 @@ export function ReminderOriginControl({
       },
       targets: new Map(),
       overviewPreparationTargets: new Map(),
+      visitDayExpectedStarts: new Map(),
       dailyReportTargets: new Map(),
       dailyReportSelection: { selectReminder: null },
       dailyConversationTargets: new Map(),
