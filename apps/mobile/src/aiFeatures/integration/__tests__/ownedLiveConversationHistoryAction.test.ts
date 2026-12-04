@@ -55,6 +55,7 @@ test.each([
 test.each([
   'confirmed',
   'caption',
+  'matching-transcript-delta',
   'unissued',
   'model-substitution',
   'different-turn',
@@ -100,14 +101,17 @@ test.each([
       return mode !== 'denied';
     });
     const kind =
-      mode === 'caption'
-        ? ('partial-caption' as 'confirmed-user-request')
-        : 'confirmed-user-request';
+      (
+        {
+          caption: 'partial-caption',
+          'matching-transcript-delta': 'session.input_transcript.delta',
+        } as Partial<Record<typeof mode, string>>
+      )[mode] ?? 'confirmed-user-request';
     if (mode === 'replaced-before-issuance') {
       active = { ...owner, responseId: 'replacement' };
     }
     const submission = Object.freeze({
-      kind,
+      kind: kind as 'confirmed-user-request',
       owner: Object.freeze(owner),
       request: question,
     });
@@ -118,6 +122,8 @@ test.each([
         activeRequest: () => active,
       });
     const receipt = issue();
+    // Even with the same text and owner IDs, a caption cannot attest app confirmation.
+    if (mode === 'matching-transcript-delta') expect(receipt).toBeUndefined();
     const beforeApproval = [
       'cancelled-before-approval',
       'socket-replaced-before-approval',
@@ -201,6 +207,10 @@ test.each([
       expect(f.saveConversationHistory).not.toHaveBeenCalled();
     }
     const result = await runOwnedLiveGraphTool(options);
+    if (mode === 'matching-transcript-delta') {
+      expect(select).not.toHaveBeenCalled();
+      expect(beforeLocalAction).not.toHaveBeenCalled();
+    }
     if (mode.endsWith('-after-approval'))
       expect(beforeLocalAction).toHaveBeenCalledTimes(1);
     if (beforeApproval || mode === 'replaced-before-issuance')
