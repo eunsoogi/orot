@@ -5,7 +5,8 @@ import { AppText } from '../../layout/AppText';
 
 interface OverviewQuickActionsProps {
   readonly visitFirst: boolean;
-  readonly onReview: () => void;
+  readonly onOpenTimeline: () => void;
+  readonly onOpenSavedMaterials: () => void;
   readonly onVisit: () => void;
   readonly onAsk: () => void;
 }
@@ -13,14 +14,21 @@ interface OverviewQuickActionsProps {
 /** Keep visual and accessibility order aligned using the same wrapping row. */
 export function OverviewQuickActions({
   visitFirst,
-  onReview,
+  onOpenTimeline,
+  onOpenSavedMaterials,
   onVisit,
   onAsk,
 }: OverviewQuickActionsProps) {
-  const review = {
-    key: 'review',
-    label: t('overview.quickActions.review'),
-    onPress: onReview,
+  // Share the destination headings so the spoken and visible names match after navigation.
+  const timeline = {
+    key: 'timeline',
+    label: t('healthTimeline.title'),
+    onPress: onOpenTimeline,
+  };
+  const savedMaterials = {
+    key: 'savedMaterials',
+    label: t('records.recent.savedMaterialsTitle'),
+    onPress: onOpenSavedMaterials,
   };
   const visit = {
     key: 'visit',
@@ -34,7 +42,9 @@ export function OverviewQuickActions({
     label: t('overview.quickActions.ask'),
     onPress: onAsk,
   };
-  const actions = visitFirst ? [visit, review, ask] : [review, visit, ask];
+  const actions = visitFirst
+    ? [visit, timeline, savedMaterials, ask]
+    : [timeline, savedMaterials, visit, ask];
 
   return (
     <View style={styles.group} testID="overview-quick-actions">

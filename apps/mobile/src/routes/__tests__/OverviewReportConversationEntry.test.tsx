@@ -123,12 +123,13 @@ test.each([
     );
 
     const group = within(screen.getByTestId('overview-quick-actions'));
-    const review = '최근 건강 기록 보기';
+    const timeline = '날짜별 건강 기록';
+    const savedMaterials = '최근 저장한 자료';
     const ask = '건강 질문하기';
     const order =
       visitRoute === 'visit-day-questions'
-        ? [visitLabel, review, ask]
-        : [review, visitLabel, ask];
+        ? [visitLabel, timeline, savedMaterials, ask]
+        : [timeline, savedMaterials, visitLabel, ask];
     expect(group.getAllByRole('button')).toEqual(
       order.map(name => group.getByRole('button', { name })),
     );
@@ -140,10 +141,11 @@ test.each([
       expect(screen.queryByTestId('overview-open-schedule')).toBeNull();
     }
 
-    for (const name of [review, visitLabel, ask]) {
+    for (const name of [timeline, savedMaterials, visitLabel, ask]) {
       await fireEvent.press(group.getByRole('button', { name }));
     }
     expect(push.mock.calls).toEqual([
+      ['health-timeline'],
       ['recent-records'],
       [visitRoute],
       ['rag-conversation'],
@@ -152,10 +154,10 @@ test.each([
       visitRoute === 'visit-day-questions' ? 'synthetic-visit' : undefined,
     );
     isCurrent.mockReturnValue(false);
-    for (const name of [review, visitLabel, ask]) {
+    for (const name of [timeline, savedMaterials, visitLabel, ask]) {
       await fireEvent.press(group.getByRole('button', { name }));
     }
-    expect(push).toHaveBeenCalledTimes(3);
+    expect(push).toHaveBeenCalledTimes(4);
     expect(mockStore.getSnapshot()).toBe(before);
   },
 );
@@ -220,9 +222,12 @@ test('a tab-return reread retains the visit card while withholding quick visit p
 
   const expectDefaultOrder = () => {
     expect(group().getAllByRole('button')).toEqual(
-      ['최근 건강 기록 보기', '진료 일정 보기', '건강 질문하기'].map(name =>
-        group().getByRole('button', { name }),
-      ),
+      [
+        '날짜별 건강 기록',
+        '최근 저장한 자료',
+        '진료 일정 보기',
+        '건강 질문하기',
+      ].map(name => group().getByRole('button', { name })),
     );
   };
   const pressSchedule = () =>

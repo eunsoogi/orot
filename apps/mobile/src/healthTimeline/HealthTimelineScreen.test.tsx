@@ -57,6 +57,9 @@ test('the mounted list opens its exact source and removes detail on protection l
     <HealthTimelineScreen active calendarBridge={bridge()} read={read} />,
   );
   try {
+    expect(
+      screen.getByRole('header', { name: '날짜별 건강 기록' }),
+    ).toBeVisible();
     await fireEvent.press(await screen.findByTestId('health-timeline-source'));
     expect(
       await screen.findByText(t('legacySymptom.severity', { value: 0 })),

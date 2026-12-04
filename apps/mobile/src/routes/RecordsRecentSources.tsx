@@ -137,7 +137,11 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     >
       <View style={styles.headingRow}>
         <Text accessibilityRole="header" style={styles.heading}>
-          {t('overview.recentRecord')}
+          {t(
+            showAll
+              ? 'records.recent.savedMaterialsTitle'
+              : 'overview.recentRecord',
+          )}
         </Text>
         {!showAll && records.length > 0 && onViewAll ? (
           <AppButton
@@ -219,7 +223,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minWidth: 0,
   },
-  heading: { color: appColors.text, fontSize: 21, fontWeight: '700' },
+  heading: {
+    flexShrink: 1,
+    color: appColors.text,
+    fontSize: 21,
+    fontWeight: '700',
+  },
   groups: { gap: hubSpacing.item },
   group: { gap: 4, minWidth: 0 },
   groupHeadingRow: {

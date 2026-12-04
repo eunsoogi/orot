@@ -92,6 +92,9 @@ test('opens all recent records in a separate route and Back restores the compact
   expect(screen.queryByTestId(sixthId)).toBeNull();
   await fireEvent.press(await screen.findByTestId('records-recent-view-all'));
   expect(controller.getSnapshot().currentRoute.name).toBe('recent-records');
+  expect(
+    screen.getByRole('header', { name: '최근 저장한 자료' }),
+  ).toBeVisible();
   const homeOnly = /^records-(hub-header|capture-actions|recent-view-all)$/;
   expect(screen.queryAllByTestId(homeOnly)).toHaveLength(0);
   await fireEvent.press(screen.getByTestId('navigation-back'));

@@ -45,7 +45,8 @@ export function AppOverviewRoute({
       quickActions={
         <OverviewQuickActions
           visitFirst={visitFirst}
-          onReview={() => pushFromOverview('recent-records')}
+          onOpenTimeline={() => pushFromOverview('health-timeline')}
+          onOpenSavedMaterials={() => pushFromOverview('recent-records')}
           onVisit={
             visitFirst
               ? () => canOpenFromOverview() && openOverviewPreparation()

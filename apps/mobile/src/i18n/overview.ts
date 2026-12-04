@@ -33,7 +33,6 @@ export const overviewKo = {
     '건강 기록에 접근할 수 없어요. 기기 잠금을 해제한 뒤 다시 확인해 주세요.',
   'overview.firstUse.retry': '건강 기록 다시 확인',
   'overview.title': '한눈에',
-  'overview.quickActions.review': '최근 건강 기록 보기',
   'overview.quickActions.prepare': '진료 준비하기',
   'overview.quickActions.schedule': '진료 일정 보기',
   'overview.quickActions.ask': '건강 질문하기',
