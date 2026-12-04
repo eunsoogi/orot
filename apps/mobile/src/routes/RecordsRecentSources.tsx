@@ -159,7 +159,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     >
       <View style={styles.headingRow}>
         <Text accessibilityRole="header" style={styles.heading}>
-          {t('overview.recentRecord')}
+          {t('records.recent.savedMaterialsTitle')}
         </Text>
       </View>
       {!inert ? status : null}

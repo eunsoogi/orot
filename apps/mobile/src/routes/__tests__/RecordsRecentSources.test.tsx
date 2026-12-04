@@ -144,6 +144,9 @@ test('groups recordings and imported documents and preserves their destinations'
       />,
     );
 
+    expect(
+      screen.getByRole('header', { name: '최근 저장한 자료' }),
+    ).toBeVisible();
     expect(screen.getByText('11월 2일 (오늘)')).toBeTruthy();
     expect(screen.getByText('Clinic summary.pdf')).toBeTruthy();
     expect(screen.getByText('추가 상담 1')).toBeTruthy();

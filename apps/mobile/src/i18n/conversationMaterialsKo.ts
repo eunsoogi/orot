@@ -1,4 +1,5 @@
 export const conversationMaterialsKo = {
+  'records.recent.savedMaterialsTitle': '최근 저장한 자료',
   'records.recent.savedMaterialLoadError':
     '대화에서 저장한 자료를 불러오지 못했어요.',
   'records.conversationMaterials': '대화 자료',
