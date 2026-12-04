@@ -16,8 +16,12 @@ interface SQLiteHandle {
 /** Two real WAL connections. Direct SQL deliberately shares the primary handle
  * with the transaction so the gateway, rather than the fixture, must park it. */
 export function openFinalSaveSqlite(owned: boolean) {
-  const { DatabaseSync } =
-    require('node:sqlite') as typeof import('node:sqlite');
+  const { mkdtempSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const { DatabaseSync } = require('node:sqlite') as {
+    DatabaseSync: new (path: string) => SQLiteHandle;
+  };
   const directory = mkdtempSync(join(tmpdir(), 'orot-final-save-'));
   const path = join(directory, 'records.sqlite');
   const primary = new DatabaseSync(path);
