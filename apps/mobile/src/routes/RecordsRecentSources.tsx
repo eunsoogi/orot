@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   RecordsSnapshotSurface,
   hasRecordsNativeSnapshotSurface,
@@ -47,6 +47,7 @@ export interface RecordsRecentSourcesProps {
 export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const { documents, documentsOpening } = props;
   const [shieldBound, setShieldBound] = useState(false);
+  const observedFirstRow = useRef(false);
   const suspension = useRecentRecordsSuspension(
     props.active ?? true,
     props.ownership,
@@ -54,6 +55,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   );
   const {
     records,
+    traceFirstRow,
     groups,
     retrySources,
     retryProtectedPaint,
@@ -72,6 +74,13 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     bound: shieldBound,
   });
   useLayoutEffect(() => {
+    const rowsUncovered =
+      !suspension.hidden &&
+      !holdingMountedList &&
+      (props.active ?? true) &&
+      records.length > 0;
+    if (rowsUncovered && !observedFirstRow.current) traceFirstRow();
+    observedFirstRow.current = rowsUncovered;
     suspension.update(
       (isFresh && !isLoading) || warmPaint,
       loadErrors.length > 0,

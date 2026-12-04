@@ -1,3 +1,4 @@
+import { traceRecentFirstRow } from '../providers/recentReadAttempt';
 import { useLayoutEffect } from 'react';
 import { loadRecentMaterial } from '../generatedReports/recentMaterialReader';
 import { subscribeRecentSourceSaved } from '../storage/recentSourceEvents';
@@ -175,6 +176,10 @@ export function useRecordsRecentFeed(
   });
   return {
     records: snapshot?.records ?? certified,
+    traceFirstRow: () => {
+      if (snapshot || !ownershipReady || !certified.length) return;
+      for (const stream of streams) traceRecentFirstRow(stream.rows);
+    },
     holdingMountedList: holding,
     retainedReadIsCurrent: mounted.retainedReadIsCurrent,
     shieldRecords: presentationEligible && shield?.available === true,

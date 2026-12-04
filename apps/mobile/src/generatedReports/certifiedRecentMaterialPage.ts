@@ -1,3 +1,4 @@
+import { traceRecentReadAttempt } from '../providers/recentReadAttempt';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
 import type { CatalogCursor, RecentMaterialRow } from './catalog';
@@ -179,6 +180,7 @@ export async function readProtectedRecentMaterialPage(
     key: row.key,
   });
   try {
+    traceRecentReadAttempt(options.signal, 'agent_catalog', 'started');
     const ordinary = await probe.ordinary(before, width + 1).catch(error => {
       reportRecentSourceFailure(
         'recent_records_agent_catalog',
@@ -187,6 +189,11 @@ export async function readProtectedRecentMaterialPage(
       );
       throw error;
     });
+    traceRecentReadAttempt(
+      options.signal,
+      'agent_catalog',
+      options.signal?.aborted ? 'cancelled' : 'completed',
+    );
     const advance = async (): Promise<Step> => {
       const slice = await probe.read(before, cursor);
       let result: Result<RecentMaterialRow>;

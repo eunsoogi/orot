@@ -18,6 +18,17 @@ final class OrotProviderDiagnostics: NSObject {
         ])
     }
 
+    /// Records correlation is opt-in and accepts only fixed stages and bounded process counters.
+    @objc func reportRecentAttempt(_ stage: String, outcome: String, attempt: Int, monotonicMs: Int) {
+        guard ProcessDiagnosticWitness.current != nil,
+              ["admission", "source_read", "reproof", "agent_catalog", "first_row"].contains(stage),
+              ["started", "completed", "cancelled", "unavailable", "stale_evidence", "failed"].contains(outcome),
+              (1 ... Int(Int32.max)).contains(attempt),
+              (0 ... Int(Int32.max)).contains(monotonicMs) else { return }
+        NSLog("OROT_RECORDS_ATTEMPT stage=%@ outcome=%@ attempt=%d monotonic_ms=%d",
+              stage, outcome, Int32(attempt), Int32(monotonicMs))
+    }
+
     @objc func report(_ feature: String, stage: String, outcome: String) {
         guard !ColdOverviewTrace.handle(feature, lane: stage, payload: outcome), !NavigationDockedKeyboardDiagnostics.reportJS(feature, stage, outcome), ProcessDiagnosticWitness.current?.acceptAndContinueJS(feature: feature, stage: stage, outcome: outcome) == true, !WorkoutPeriodDiagnostics.handleJS(feature, stage: stage, outcome: outcome) else { return }
         if ["live_health", "report_calendar_daily", "report_calendar_conversation"].contains(feature) {
