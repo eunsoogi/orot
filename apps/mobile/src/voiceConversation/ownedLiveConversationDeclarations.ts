@@ -1,5 +1,6 @@
 import {
-  nativeToolParameterSchema,
+  conversationNativeToolDefinition,
+  createLiveToolManifest,
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
@@ -18,19 +19,16 @@ export function matchesOwnedLiveConversationDeclarations(
   prepared: readonly Definition[],
   registered: Registration,
 ) {
-  if (
-    !prepared.length ||
-    prepared.length !== registered.length ||
-    new Set(prepared.map(tool => tool.id)).size !== prepared.length
-  )
-    return false;
+  const manifest = createLiveToolManifest(
+    prepared.map(conversationNativeToolDefinition),
+  );
+  // V3 attests only wire declarations. An alias alone cannot prove its
+  // canonical ID, because another catalog can assign the same alias.
   return (
-    stable(
-      prepared.map(tool => ({
-        name: tool.id,
-        description: tool.description,
-        parameters: nativeToolParameterSchema(tool.inputSchema),
-      })),
-    ) === stable(registered)
+    !!manifest &&
+    registered.every(
+      (declaration, index) => declaration.name === prepared[index]?.id,
+    ) &&
+    stable(manifest.declarations) === stable(registered)
   );
 }

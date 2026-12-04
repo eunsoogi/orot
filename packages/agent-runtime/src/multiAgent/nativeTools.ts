@@ -9,7 +9,7 @@ import type {
 import { AIMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
 import { toLangChainMessages, toNativeMessages } from '../langchain/messages';
 import { isSourceAllowed } from './evidence';
-import { guidedSchema } from './guidedSchema';
+import { conversationNativeToolDefinition } from './guidedSchema';
 import { canonicalJson, utf8ByteLength } from './protocol';
 import { canceled, completeState, reportTaskStreamEvent, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -75,11 +75,7 @@ export function withNativeTools<TResult>(
             state.evidenceReferences.length === 0)
             ? { toolChoice: 'required' as const }
             : {}),
-          tools: offeredTools.map((tool) => ({
-            name: tool.id,
-            description: tool.description,
-            inputSchema: guidedSchema(tool.inputSchema),
-          })),
+          tools: offeredTools.map(conversationNativeToolDefinition),
         }
       : {}),
   };

@@ -1,10 +1,17 @@
-import { nativeToolParameterSchema } from '@orot/agent-runtime';
+import {
+  conversationNativeToolDefinition,
+  createLiveToolManifest,
+} from '@orot/agent-runtime';
 import { healthContextToolDefinition } from '../conversationTools/healthContextToolDefinition';
 import { parseHealthContextToolInput } from '../conversationTools/healthContextTool';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { createStockLiveToolCatalog } from './stockLiveToolCatalog';
 
 const definition = healthContextToolDefinition('rag');
+const [declaration] =
+  createLiveToolManifest([conversationNativeToolDefinition(definition)])
+    ?.declarations ?? [];
+if (!declaration) throw new Error('Missing canonical health declaration.');
 
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -45,11 +52,7 @@ export const liveStockHealthCatalog = createStockLiveToolCatalog(
   'canonical-health-context-v3',
   [
     {
-      declaration: {
-        name: definition.id,
-        description: definition.description,
-        parameters: nativeToolParameterSchema(definition.inputSchema),
-      },
+      declaration,
       arguments: {
         maxCodeUnits: 1024,
         acceptsExact: serialized =>
