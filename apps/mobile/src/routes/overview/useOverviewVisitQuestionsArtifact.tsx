@@ -1,19 +1,14 @@
-import type { OverviewNativeSceneIdentity } from '../../navigation/overviewNativeSceneAdmission';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Appointment } from '@orot/domain';
-import { exactOverviewAppointment } from './overviewVisitAdmission';
+import {
+  exactOverviewAppointment,
+  sameAdmittedOverviewVisit,
+} from './overviewVisitAdmission';
 import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
-import type { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import {
-  ownsGeneratedVisitReproof,
-  reproveOverviewVisit,
-  sameAdmittedOverviewVisit,
-} from './reproveOverviewVisit';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
-import { useOverviewVisitUnlock } from './useOverviewVisitUnlock';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
 import { useOverviewGeneratedVisitRead } from './useOverviewGeneratedVisitRead';
 import { useOverviewGeneratedVisitSelection } from './useOverviewGeneratedVisitSelection';
@@ -43,11 +38,6 @@ export function useOverviewVisitQuestionsArtifact(
   appointment = owner.current ?? null;
   const epoch = useRef<AbortController | undefined>(undefined);
   const settledRead = useRef(false);
-  const nativeAnchor = useRef<OverviewNativeSceneIdentity | undefined>(
-    undefined,
-  );
-  const nativeWitness =
-    useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const [revision, reload] = useReducer((value: number) => value + 1, 0);
   const [admittedAppointment, setAdmittedAppointment] = useState<Appointment>();
   const [read, setRead] = useState<
@@ -59,8 +49,6 @@ export function useOverviewVisitQuestionsArtifact(
     epoch.current?.abort();
     epoch.current = undefined;
     settledRead.current = false;
-    nativeAnchor.current = undefined;
-    nativeWitness.current = undefined;
   }, []);
   const invalidate = useCallback(() => {
     retire();
@@ -75,34 +63,10 @@ export function useOverviewVisitQuestionsArtifact(
     invalidate,
     retire,
     () => settledRead.current,
-    () => {
-      const held = epoch.current;
-      return reproveOverviewVisit(
-        held,
-        nativeWitness.current,
-        () =>
-          active &&
-          ownership?.isCurrent() !== false &&
-          settledRead.current &&
-          epoch.current === held &&
-          ownsGeneratedVisitReproof(
-            store,
-            owner.current ?? null,
-            admittedAppointment,
-            admittedSession.current,
-            admittedReceipt,
-            !!held,
-          ),
-        nativeAnchor.current,
-        invalidate,
-        true,
-      );
-    },
     actionsCurrent,
   );
   const { canAccess, canPresent, accessVersion, actionVersion } = access;
   useEffect(() => subscribeAppointmentChanges(invalidate), [invalidate]);
-  useOverviewVisitUnlock(active, canAccess, invalidate, settledRead);
   const { snapshot, session, message, receipt, latest } =
     useOverviewGeneratedVisitSelection(store, appointment, canAccess);
   const current = (
@@ -132,8 +96,6 @@ export function useOverviewVisitQuestionsArtifact(
     epoch,
     settledRead,
     admittedSession,
-    nativeWitness,
-    nativeAnchor,
     live,
     latest,
     setAdmittedAppointment,
@@ -179,9 +141,7 @@ export function useOverviewVisitQuestionsArtifact(
     settled && session && message && appointment ? (
       <OverviewVisitQuestionsEditor
         message={message}
-        onCovered={() => {
-          if (epoch.current === controller) invalidate();
-        }}
+
         sessionId={session.id}
         store={store}
         operations={operations}

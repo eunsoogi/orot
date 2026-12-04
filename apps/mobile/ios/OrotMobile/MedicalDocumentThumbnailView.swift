@@ -8,20 +8,16 @@ final class MedicalDocumentThumbnailView: UIView {
         let id: String
         let hash: String
         let owner: UInt64
-        let protection: String
         init?(_ value: NSDictionary?) {
-            guard let value, value.count == 4,
+            guard let value, value.count == 3,
                   let id = value["sourceId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
                   let hash = value["expectedContentHash"] as? String, hash.utf8.count == 71,
                   let revision = value["ownerRevision"] as? String,
-                  let owner = UInt64(revision), owner > 0, String(owner) == revision,
-                  let protection = value["protectionGeneration"] as? String,
-                  UUID(uuidString: protection)?.uuidString.lowercased() == protection
+                  let owner = UInt64(revision), owner > 0, String(owner) == revision
             else { return nil }
             self.id = id
             self.hash = hash
             self.owner = owner
-            self.protection = protection
         }
     }
 
@@ -117,16 +113,13 @@ final class MedicalDocumentThumbnailView: UIView {
                 self?.retire()
             }
         }
+        // App or scene deactivation keeps the displayed image; activation only
+        // lets a not-yet-displayed tile start its first read.
         subscriptions += MedicalDocumentThumbnailReadPort.observePresentationPhase(in: window?.windowScene) { [weak self] active in
             guard let self else { return }
             parked = !active
             if active {
                 evaluate()
-            } else {
-                view.isHidden = true
-                if displayed == nil {
-                    retire()
-                }
             }
         }
         subscriptions.append(center.addObserver(
@@ -169,7 +162,6 @@ final class MedicalDocumentThumbnailView: UIView {
               window.isKeyWindow, !window.isHidden, window.alpha > 0,
               window.windowScene?.activationState == .foregroundActive,
               UIApplication.shared.applicationState == .active,
-              UIApplication.shared.isProtectedDataAvailable,
               !bounds.isEmpty, alpha > 0, !isHidden
         else { return false }
         var area = window.bounds.intersection(convert(bounds, to: window))
@@ -189,26 +181,17 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func owns(_ exact: Source) -> Bool {
-        let app = UIApplication.shared
-        return selected == exact && exact.owner > retiredThrough && visible() &&
-            (app.delegate as? AppDelegate)?.currentEncounterProtectionGeneration(in: app) == exact.protection
+        selected == exact && exact.owner > retiredThrough && visible()
     }
 
     private func evaluate() {
-        // App switching keeps pixels private until the same active, protected window returns.
-        guard !parked, UIApplication.shared.applicationState == .active,
+        // A displayed image stays until a real file change, a new row or a
+        // permanent presentation loss retires it. Returning never re-checks it.
+        guard displayed == nil,
+              !parked, UIApplication.shared.applicationState == .active,
               window?.windowScene?.activationState == .foregroundActive
         else { return }
         guard let exact = selected, owns(exact) else { retire(); return }
-        if let displayed {
-            if displayed.current() {
-                view.isHidden = false
-            } else {
-                retireOwner()
-                retire()
-            }
-            return
-        }
         guard allowRead, !attempted, MedicalDocumentThumbnailReadPort.canAccept else { return }
         attempted = true
         let lease = MedicalDocumentThumbnailReadPort.Fence()
@@ -221,14 +204,28 @@ final class MedicalDocumentThumbnailView: UIView {
                 retire()
                 return
             }
-            let thumbnail = await MedicalDocumentThumbnailReadPort.read(.init(
+            let outcome = await MedicalDocumentThumbnailReadPort.read(.init(
                 sourceID: exact.id, expectedHash: exact.hash,
                 current: { [weak self] in self?.owns(exact) == true },
                 workerCurrent: { lease.current() },
             ))
             guard demand === lease else { return }
             work = nil
-            guard allowRead, lease.current(), owns(exact), let thumbnail, thumbnail.file.current() else { return }
+            let thumbnail: MedicalDocumentPhotoThumbnail.Result
+            switch outcome {
+            case let .read(value):
+                thumbnail = value
+            case .interrupted:
+                // Deactivation cancelled the first read. If activation already
+                // arrived, retry now; otherwise the next activation retries it.
+                demand = nil
+                attempted = false
+                evaluate()
+                return
+            case .failed:
+                return
+            }
+            guard allowRead, lease.current(), owns(exact), thumbnail.file.current() else { return }
             displayed = thumbnail.file
             thumbnail.file.observeRetirement { [weak self] in
                 DispatchQueue.main.async { [weak self] in

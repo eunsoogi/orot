@@ -39,7 +39,6 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
   const hidden = { includeHiddenElements: true };
 
   try {
-    expect(openDatabase).not.toHaveBeenCalled();
     expect(screen.queryByText(answer.observations, hidden)).toBeNull();
     await act(async () => scene.status('ready'));
     const create = screen.getByTestId('overview-create-possibility');
@@ -53,6 +52,7 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     // are observed. Counting only the opener could miss a reread via a held DB.
     const opened = openDatabase.mock.calls.length;
     const transactions = tx.mock.calls.length;
+    const protectionChecks = protection.probe.mock.calls.length;
     expect(opened).toBeGreaterThan(0);
     expect(transactions).toBeGreaterThan(0);
     await act(async () => {
@@ -76,14 +76,12 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     expect(tx).toHaveBeenCalledTimes(transactions);
     expect(generate).toHaveBeenCalledTimes(1);
+    expect(protection.probe).toHaveBeenCalledTimes(protectionChecks);
     await act(async () => {
       scene.status('pending');
       app.move('background');
       protection.phase();
     });
-    protection.probe.mockRejectedValueOnce(
-      new Error('temporary bridge failure'),
-    );
     await act(async () => {
       app.move('active');
       scene.status('ready');
@@ -91,7 +89,7 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     expect(screen.getByText(answer.observations)).toBe(displayed);
     expect(displayed).toBeVisible();
     await act(async () => protection.protect(false));
-    expect(screen.queryByText(answer.observations, hidden)).toBeNull();
+    expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     expect(tx).toHaveBeenCalledTimes(transactions);
   } finally {

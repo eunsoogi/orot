@@ -149,8 +149,9 @@ test('a queued retirement cannot clear a new presentation of the same review thr
     expect(controller.state.selected).not.toContain('candidate-0');
 
     successor.abort();
-    expect(controller.state.status).toBe('unavailable');
-    expect(controller.state.candidates).toEqual([]);
+    expect(controller.state.status).toBe('pending');
+    expect(controller.state.approvalRetired).toBe(true);
+    expect(controller.state.pending).toBe(newSnapshot);
     expect(decide).not.toHaveBeenCalled();
   } finally {
     controller.dispose();

@@ -2,7 +2,6 @@ import {
   armColdOverviewSteps,
   markColdOverview,
 } from '../../appEntry/coldOverviewTrace';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
@@ -42,7 +41,6 @@ export function useOverviewDisplayState(
     traceAttempt?: number | undefined;
   }>({ metrics: {} });
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
-  const [chartCovered, setChartCovered] = useState(false);
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
   const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
@@ -73,10 +71,6 @@ export function useOverviewDisplayState(
       ? ('partial-empty' as const)
       : (mergedSteps?.status ??
         (unconfirmedSteps ? ('partial-empty' as const) : undefined));
-  const chartContinuity = useRef<{
-    revision: number;
-    prove: OverviewReadContinuity;
-  }>(undefined);
   const publishChart = useCallback(
     (
       snapshot: SelectedOverviewSnapshot,
@@ -84,7 +78,6 @@ export function useOverviewDisplayState(
       prove?: OverviewReadContinuity,
       attempt?: number,
     ) => {
-      chartContinuity.current = prove ? { revision, prove } : undefined;
       const plan = snapshot.chart.deferredSteps;
       const read = plan && prove ? { plan, confirm: prove } : undefined;
       if (selectionGeneration.current === revision) {
@@ -114,7 +107,6 @@ export function useOverviewDisplayState(
         markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
-      setChartCovered(false);
       setState('ready');
     },
     [],
@@ -137,7 +129,6 @@ export function useOverviewDisplayState(
   const clearSnapshot = useCallback(
     (abort = true, keepWorkoutReceipt = false) => {
       hasSnapshot.current = false;
-      chartContinuity.current = undefined;
       if (abort) activeRead.current?.abort();
       // An inconclusive re-admission may withdraw all paint without retiring the same receipt.
       if (!keepWorkoutReceipt) {
@@ -149,7 +140,6 @@ export function useOverviewDisplayState(
       setStepRequest(undefined);
       setUnconfirmedSteps(false);
       setQuantityTruncated(false);
-      setChartCovered(false);
       setState('loading');
     },
     [activeRead],
@@ -170,50 +160,6 @@ export function useOverviewDisplayState(
     },
     [clearSnapshot],
   );
-  const reportUnavailable = useCallback(() => setState('failed'), []);
-  const readOrdinary = useCallback(
-    async (signal: AbortSignal, current: () => boolean) => {
-      const currentRead = () => !signal.aborted && current();
-      if (!currentRead()) return false;
-      const revision = selectionGeneration.current;
-      const proof = chartContinuity.current;
-      if (
-        proof?.revision === revision &&
-        (await conversationExecutionNative()
-          ?.protectedDataAvailable()
-          .catch(() => false)) === true &&
-        currentRead() &&
-        (await (
-          proof.prove.afterForeground?.(currentRead, signal) ?? proof.prove()
-        ).catch(() => false)) &&
-        currentRead() &&
-        chartContinuity.current === proof &&
-        selectionGeneration.current === revision
-      )
-        return true;
-      if (!currentRead()) return false;
-      let accepted = false;
-      // This path only admits the independent SQLCipher chart receipt.
-      const outcome =
-        await require('../../storage/secureDatabase').readIsolatedOverview?.(
-          new Date(),
-          signal,
-          (snapshot, continuity, attempt) => {
-            if (!currentRead() || revision !== selectionGeneration.current)
-              return;
-            setHeart(
-              snapshot.selection.includes('heartRate')
-                ? retiredWorkout
-                : undefined,
-            );
-            publishChart(snapshot, revision, continuity, attempt);
-            accepted = true;
-          },
-        );
-      return outcome === 'published' && accepted && currentRead();
-    },
-    [publishChart],
-  );
   const save = useCallback(async (next: readonly OverviewMetricChoice[]) => {
     const storage = require('../../storage/secureDatabase');
     await saveOverviewMetricSelection(await storage.openLocalStorage(), next);
@@ -228,8 +174,6 @@ export function useOverviewDisplayState(
     save,
     metrics: displayedMetrics,
     traceAttempt,
-    chartCovered,
-    setChartCovered,
     stepsStatus,
     quantityTruncated,
     heart,
@@ -242,9 +186,7 @@ export function useOverviewDisplayState(
     publishChart,
     clearSnapshot,
     discardOrdinaryChart,
-    reportUnavailable,
     retireWorkout,
     publishWorkout,
-    readOrdinary,
   };
 }

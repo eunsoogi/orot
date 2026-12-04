@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -11,7 +10,7 @@ import { readSelectedRecentRecording } from './recentSourceReader';
 
 export type RecentRecordingMetadata =
   | { status: 'ready'; durationMs: number | null }
-  | { status: 'unavailable' | 'protected' | 'missing' };
+  | { status: 'unavailable' | 'missing' };
 
 const METADATA_REFRESH_WAIT_MS = 10_000;
 
@@ -43,7 +42,7 @@ export function RecentRecordingMetadataRefresh({
     const lease = { cancelled: false } as NonNullable<typeof current.current>;
     current.current = lease;
     const stopRead = () => lease.stopRead?.();
-    const invalidate = (status: 'protected' | 'missing') => {
+    const invalidate = (status: 'missing') => {
       stopRead();
       if (current.current === lease && owner.isCurrent())
         latest.current.publish({ status });
@@ -58,16 +57,11 @@ export function RecentRecordingMetadataRefresh({
       if (!ids || ids.has(id)) invalidate('missing');
     }, 'local');
     const clear = subscribeLocalDataClear(() => invalidate('missing'));
-    const protection = conversationExecutionNative()?.subscribe(event => {
-      if (event.kind === 'protectedData' && !event.available)
-        invalidate('protected');
-    });
     return () => {
       lease.cancelled = true;
       stopRead();
       if (current.current === lease) current.current = null;
       changed();
-      protection?.();
       app.remove();
       deletion();
       clear();
@@ -103,17 +97,11 @@ export function RecentRecordingMetadataRefresh({
     });
     const still = () => owns() && lease.stopRead === stop && !ended;
     const read = async (): Promise<RecentRecordingMetadata> => {
-      const native = conversationExecutionNative();
-      if (!native?.bridgeAvailable) return { status: 'unavailable' };
-      const before = await native.protectedDataAvailable();
-      if (!still() || before == null) return { status: 'unavailable' };
-      if (!before) return { status: 'protected' };
+      // An explicit refresh reads the store directly; a real storage
+      // failure rejects and shows as unavailable. No app witness is asked.
       acceptGesture();
       const source = await readSelectedRecentRecording(id);
       if (!still()) return { status: 'unavailable' };
-      const after = await native.protectedDataAvailable();
-      if (!still() || after == null) return { status: 'unavailable' };
-      if (!after) return { status: 'protected' };
       return source?.id === id && source.sourceKind === 'audio_recording'
         ? { status: 'ready', durationMs: source.recordingDurationMs ?? null }
         : { status: 'missing' };

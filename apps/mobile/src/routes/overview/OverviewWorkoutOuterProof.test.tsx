@@ -2,7 +2,6 @@ import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { OverviewMetrics } from './OverviewMetrics';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
@@ -27,45 +26,29 @@ test.each([
   'initial-refusal-denied',
   'initial-refusal-writer-and-denied',
 ] as const)(
-  'a late outer epoch change defers or re-proves only the same authorized cohort [%s]',
+  'a late outer epoch change re-reads only the same cohort; a lock is no gate [%s]',
   async scenario => {
     const lane = await setup();
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
-    const bridge = conversationExecutionNative()!;
     const initialRefusal = scenario.startsWith('initial-refusal');
-    let intercepted = false;
-    let postNativeProofs = 0;
     let enter!: () => void;
-    let release!: (allowed: boolean) => void;
+    let release!: () => void;
     const entered = new Promise<void>(resolve => {
       enter = resolve;
     });
-    const held = new Promise<boolean>(resolve => {
+    const held = new Promise<void>(resolve => {
       release = resolve;
     });
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      ...bridge,
-      protectedDataAvailable: async () => {
-        // After the native result, the first protection check is shared.
-        // Hold the producer's subsequent check, before its final SQL proof.
-        if (
-          intercepted ||
-          lane.queryWorkoutPeriodHeartRate.mock.calls.length < 1 ||
-          ++postNativeProofs !== 2
-        )
-          return bridge.protectedDataAvailable();
-        intercepted = true;
-        enter();
-        return held;
-      },
+    // Hold the first native workout read; no app protection proof exists to hold.
+    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => {
+      enter();
+      await held;
+      return initialRefusal
+        ? { ...resultFor(q), status: 'unavailable' }
+        : resultFor(q);
     });
-    if (initialRefusal)
-      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => ({
-        ...resultFor(q),
-        status: 'unavailable',
-      }));
     jest
       .mocked(readIsolatedOverview)
       .mockImplementation(async (_date, _signal, publish) => {
@@ -93,13 +76,20 @@ test.each([
       }
       if (scenario === 'deleted')
         await lane.repository.delete('health_observation', lane.first.id);
-      await act(async () => release(!scenario.includes('denied')));
+      await act(async () => {
+        if (scenario.includes('denied')) lane.revoke();
+        release();
+      });
       if (scenario === 'writer') {
         expect(await screen.findByText('120 BPM')).toBeVisible();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
         expect(
           lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
         ).toEqual(lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts);
+      } else if (scenario === 'protection-denied') {
+        // A lock notification during the read is no display gate.
+        expect(await screen.findByText('120 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       } else {
         expect(
           await screen.findByTestId('overview-workout-heart-rate-result'),
@@ -130,7 +120,7 @@ test.each([
         expect(readIsolatedOverview).toHaveBeenCalledTimes(1);
       }
     } finally {
-      release(false);
+      release();
       await view.unmount();
       restoreCancelled = cancelFrame.mock.calls.some(
         ([id]) => id === restoreFrame,

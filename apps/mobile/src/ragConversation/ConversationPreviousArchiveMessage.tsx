@@ -1,5 +1,4 @@
 import { View } from 'react-native';
-import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { AppText } from '../layout/AppText';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import { ConversationInitialResponse } from './ConversationInitialResponse';
@@ -13,11 +12,9 @@ export function ConversationPreviousArchiveMessage({
   readonly message: DisplayMessage;
 }) {
   return (
-    <AppointmentPreparationSnapshotSurface
-      onLocalized={() => message.onPreviousDisplayCovered?.()}
-    >
+    <View>
       <PreviousArchiveContent message={message} />
-    </AppointmentPreparationSnapshotSurface>
+    </View>
   );
 }
 

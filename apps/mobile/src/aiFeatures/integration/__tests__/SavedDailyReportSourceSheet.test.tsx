@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AppState, Platform, Text } from 'react-native';
-import type { ReactNode } from 'react';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 import {
   baseResult,
@@ -12,17 +11,6 @@ import {
 } from '../testSupport/savedDailyReportSourceSheetFixture';
 
 jest.mock('../../../ragConversation/conversationExecutionNative');
-jest.mock(
-  '../../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: ({
-      children,
-    }: {
-      children: ReactNode;
-    }) => children,
-  }),
-);
 const phase = AppState.currentState;
 const platform = Platform.OS;
 afterEach(() => {
@@ -49,17 +37,14 @@ test.each(['initial', 'return', 'new database'])(
     if (scenario !== 'initial') {
       await f.move('background');
       owner = scenario !== 'new database';
-      if (owner) f.waitForProof();
       await f.move('active');
       if (!owner) {
         expect(screen.queryByTestId(sheetID)).toBeNull();
         expect(f.opened).not.toHaveBeenCalled();
         return;
       }
+      // An unchanged return keeps the same enabled member; no re-check.
       expect(screen.getByText('기록 출처 1 열기')).toBe(member);
-      expect(member).toBeDisabled();
-      await f.move('background');
-      await f.move('active');
       expect(member).toBeEnabled();
     }
     expect(Date.now() - pressAt).toBe(1_250);
@@ -77,7 +62,7 @@ test.each(['initial', 'return', 'new database'])(
     expect(f.start).not.toHaveBeenCalled();
   },
 );
-test.each(['close', 'lock', 'deletion', 'replacement', 'route'] as const)(
+test.each(['close', 'deletion', 'replacement', 'route'] as const)(
   '%s retires the exact held presentation before any links can surface',
   async reason => {
     const f = await mount();
@@ -86,7 +71,6 @@ test.each(['close', 'lock', 'deletion', 'replacement', 'route'] as const)(
       await fireEvent.press(
         screen.getByTestId('conversation-personal-source-close'),
       );
-    else if (reason === 'lock') await f.lock();
     else if (reason === 'deletion') await act(() => notifyLocalSourceDeleted());
     else if (reason === 'replacement') await f.replace();
     else await f.leave();
@@ -106,7 +90,15 @@ test('an eligible sheet shows unavailability instead of a source when resolution
   expect(screen.queryByText('기록 출처 1 열기')).toBeNull();
   expect(f.opened).not.toHaveBeenCalled();
 });
-test('a selected member cannot hand off after lock before native dismissal', async () => {
+test('a lock keeps the held sheet and its loading read', async () => {
+  const f = await mount();
+  await f.tap();
+  await f.lock();
+  expect(f.signal()?.aborted).toBe(false);
+  await f.settle();
+  expect(screen.getByText('기록 출처 1 열기')).toBeVisible();
+});
+test('a selected member still hands off after a lock before native dismissal', async () => {
   const f = await mount();
   await f.tap();
   await f.settle();
@@ -114,8 +106,8 @@ test('a selected member cannot hand off after lock before native dismissal', asy
   await fireEvent.press(screen.getByText('기록 출처 1 열기'));
   await f.lock();
   await act(() => dismiss());
-  expect(f.resolve).toHaveBeenCalledTimes(2);
-  expect(f.opened).not.toHaveBeenCalled();
+  expect(f.resolve).toHaveBeenCalledTimes(3);
+  expect(f.opened).toHaveBeenCalledTimes(1);
 });
 test('an opt-in read status is a descendant of the active source sheet', async () => {
   jest.useFakeTimers();

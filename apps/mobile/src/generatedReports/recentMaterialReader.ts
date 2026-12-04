@@ -1,20 +1,22 @@
-import { listRecentMaterial, type RecentMaterialRow } from './catalog';
+import type { RecentMaterialRow } from './catalog';
+import { readProtectedRecentMaterialPage } from './certifiedRecentMaterialPage';
+import type { LoadRecentPage } from '../routes/recentSavedMaterialPageTypes';
 
-export type RecentMaterialLoader = (
-  before?: Pick<RecentMaterialRow, 'createdAt' | 'key'>,
-  options?: { readonly signal: AbortSignal },
-) => Promise<readonly RecentMaterialRow[]>;
+export type RecentMaterialLoader = LoadRecentPage<RecentMaterialRow>;
 
-/** Opening protected storage is deferred until an eligible Records read, not app module import. */
+/** Resolve the current database for a repository read, irrespective of the
+ * last list presentation. Keep the exact cursor and revision tied to that DB. */
 export const loadRecentMaterial: RecentMaterialLoader = async (
   before,
   options,
 ) => {
-  const signal = options?.signal;
-  if (signal?.aborted) return [];
-  const { openLocalAgentMemoryDatabase } =
+  if (!options) throw new Error('Missing recent material read owner.');
+  const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
     await import('../storage/secureDatabase');
-  if (signal?.aborted) return [];
   const database = await openLocalAgentMemoryDatabase();
-  return listRecentMaterial(database, before, signal);
+  return readProtectedRecentMaterialPage(
+    { database, isCurrent: () => isCurrentLocalAgentMemoryDatabase(database) },
+    before,
+    options,
+  );
 };

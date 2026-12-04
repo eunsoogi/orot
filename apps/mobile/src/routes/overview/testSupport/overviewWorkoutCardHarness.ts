@@ -40,7 +40,6 @@ export function resultFor(period: {
   };
 }
 const original = NativeModules.HealthKitModule;
-
 function fixture(id: string, hoursAgo: number) {
   const start = new Date(Date.now() - hoursAgo * 3600000).toISOString();
   const end = new Date(Date.parse(start) + 60000).toISOString();
@@ -55,7 +54,6 @@ function fixture(id: string, hoursAgo: number) {
   if (mapped.status !== 'mapped') throw new Error('Broken synthetic workout.');
   return toCommonObservationRecord(mapped.observation, end);
 }
-
 export async function setup(
   adapter: {
     database: SqlDatabase;
@@ -201,6 +199,25 @@ export async function setup(
       };
       return { entered, release };
     },
+    /** Hold the next native period query. `release(true)` answers with the
+     * stock result; `release(false)` is a real native read failure. */
+    holdNativeQuery() {
+      let enter!: () => void;
+      let release!: (value: boolean) => void;
+      const entered = new Promise<void>(resolve => {
+        enter = resolve;
+      });
+      const held = new Promise<boolean>(resolve => {
+        release = resolve;
+      });
+      const stock = queryWorkoutPeriodHeartRate.getMockImplementation()!;
+      queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
+        enter();
+        if (!(await held)) throw new Error('Synthetic native read failure.');
+        return stock(request);
+      });
+      return { entered, release };
+    },
     queryWorkoutHeartRate,
     queryWorkoutPeriodHeartRate,
     cancelWorkoutPeriodHeartRate,
@@ -225,7 +242,6 @@ export async function setup(
     },
   };
 }
-
 afterEach(() => {
   NativeModules.HealthKitModule = original;
   jest.clearAllMocks();

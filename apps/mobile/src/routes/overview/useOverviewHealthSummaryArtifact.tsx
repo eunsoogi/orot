@@ -5,9 +5,6 @@ import {
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
-import { createOverviewReportSceneReceipt } from '../../generatedReports/overviewReportSceneReceipt';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -28,7 +25,6 @@ import {
 } from './overviewHealthSummaryRead';
 import { readWithOverviewSummaryContinuity } from './readOverviewSummaryWithContinuity';
 import { useStartupReportHandoff } from './StartupOverviewReportViews';
-import { useRetainedNativeUnlock } from '../../navigation/confirmRetainedNativeForeground';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
@@ -59,16 +55,10 @@ export function useOverviewHealthSummaryArtifactState({
   const failed = useRef<string | undefined>(undefined);
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
-  const protect =
-    useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
-  const retained =
-    useRef<ReturnType<typeof holdOverviewSavedReportContinuity>>(undefined);
   const settled = useRef(false);
   const abort = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
-    protect.current = undefined;
-    retained.current = undefined;
     settled.current = false;
   }, []);
   const invalidate = useCallback(() => {
@@ -76,21 +66,20 @@ export function useOverviewHealthSummaryArtifactState({
     setState({ status: 'loading' });
     wake();
   }, [abort]);
-  const { canAccess, canPresent, accessVersion, actionVersion } =
+  const { canAccess, canPresent, ownsData, actionVersion } =
     useOverviewSavedReportAccess(
       active,
       ownership,
       invalidate,
       abort,
-      retained,
+      () => settled.current,
       actionsCurrent,
     );
-  useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
   const { snapshot, session, lease, latest, key } =
-    useOverviewHealthSummarySelection(store, canAccess);
+    useOverviewHealthSummarySelection(store, ownsData);
   useEffect(() => {
-    if (!canAccess()) return;
+    if (!ownsData()) return;
     const asked = latest.current;
     if (asked.key !== key) return;
     const controller = new AbortController();
@@ -101,54 +90,41 @@ export function useOverviewHealthSummaryArtifactState({
       (ownership?.isCurrent() ?? true) &&
       currentOverviewHealthSummaryKey(store) === asked.key &&
       ownsOverviewHealthSummarySelection(store, snapshot.activeId, asked.lease);
-    const current = () => owns() && canAccess();
+    const current = () => owns();
     const deny = () => {
       if (epoch.current !== controller || controller.signal.aborted) return;
       abort();
       setState({ status: 'error' });
     };
     setState({ status: 'loading' });
-    const native = watchSavedReportNativeProtection(
-      controller.signal,
-      deny,
-      undefined,
-      () => retained.current !== undefined && owns(),
-    );
-    const scene = createOverviewReportSceneReceipt(controller.signal, owns);
     const read = async () => {
       try {
-        if (!native || !(await native.confirm()) || !current()) return;
-        if (!(await scene.open()) || !current()) return deny();
-        protect.current = native;
         if (!asked.lease && !asked.candidate) {
+          settled.current = true;
           setState({
             status: failed.current === asked.key ? 'error' : 'empty',
           });
           return;
         }
         if (!asked.lease) return deny();
-        const { value, continuity } = await readWithOverviewSummaryContinuity(
+        const { value } = await readWithOverviewSummaryContinuity(
           openStorage,
           asked.lease,
           asked.candidate,
           current,
           {
             signal: controller.signal,
-            scene,
             owns,
-            retire: reason => {
+            retire: () => {
               if (epoch.current !== controller || controller.signal.aborted)
                 return;
-              if (reason === 'writer') invalidate();
-              else deny();
+              invalidate();
             },
           },
           startup(),
         );
-        if (!(await native.confirm()) || !current()) return;
-        if (!(await scene.confirmRead()) || !current()) return deny();
-        retained.current = continuity;
-        settled.current = continuity?.isRetained() === true;
+        if (!current()) return;
+        settled.current = value === null || value?.status === 'saved';
         if (value?.status === 'saved') {
           setState({ status: 'saved', value, key: asked.key });
         } else
@@ -169,8 +145,7 @@ export function useOverviewHealthSummaryArtifactState({
     };
   }, [
     abort,
-    accessVersion,
-    canAccess,
+    ownsData,
     invalidate,
     key,
     latest,
@@ -207,7 +182,6 @@ export function useOverviewHealthSummaryArtifactState({
       session,
       activeId: snapshot.activeId,
       key,
-      protect,
       failed,
       invalidate,
       send: services.sendRagMessage,
@@ -235,7 +209,7 @@ export function useOverviewHealthSummaryArtifactState({
       />,
     );
   return startupSummaryFallbackPresentation(
-    !canAccess() && !canPresent() ? { status: 'loading' } : state,
+    !ownsData() && !canPresent() ? { status: 'loading' } : state,
     Boolean(session?.restoring),
     current,
     Boolean(lease),

@@ -39,10 +39,14 @@ extension EventKitCalendarModule {
         resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
         DispatchQueue.main.async {
-            let current = UIApplication.shared.isProtectedDataAvailable
-                && EventKitCalendarSnapshot.currentAccess() == "fullAccess"
-                && ScheduleTimelineReadAuthority.shared.receiptsCurrent(owner: sourceOwner, receipts: receipts)
-            resolve(current)
+            // Calendar access and the prepared receipts decide; app protection does not.
+            // "denied" tells the tapped schedule to withdraw its rows; false only
+            // refuses a sheet whose prepared receipts are stale.
+            guard EventKitCalendarSnapshot.currentAccess() == "fullAccess" else {
+                resolve("denied")
+                return
+            }
+            resolve(ScheduleTimelineReadAuthority.shared.receiptsCurrent(owner: sourceOwner, receipts: receipts))
         }
     }
 }

@@ -58,7 +58,7 @@ test('the actual Home action starts one typed request and displays the editable 
     await act(async () => {
       f.protect(false);
     });
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
     await act(async () => {
       f.protect(true);
     });
@@ -158,7 +158,7 @@ test('a completed live Visit is immediately visible again on the same unchanged 
   }
 });
 
-test('unchanged foreground return rechecks protection, not appointment data; lock while suspended retires the Visit', async () => {
+test('unchanged foreground return checks neither protection nor appointment data; lock while suspended preserves the Visit', async () => {
   const listeners = new Set<(phase: AppStateStatus) => void>();
   const original = jest
     .mocked(AppState.addEventListener)
@@ -183,27 +183,19 @@ test('unchanged foreground return rechecks protection, not appointment data; loc
     await screen.findByTestId('inline-visit-select-0');
     const before = f.loadAppointment.mock.calls.length;
     await move('background');
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
-    let affirm!: (available: boolean) => void;
-    f.confirmProtection.mockImplementationOnce(
-      () =>
-        new Promise<boolean>(resolve => {
-          affirm = resolve;
-        }),
-    );
+    expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
+    const checks = f.confirmProtection.mock.calls.length;
     await move('active');
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
-    expect(f.loadAppointment).toHaveBeenCalledTimes(before);
-    await act(async () => affirm(true));
+    expect(f.confirmProtection).toHaveBeenCalledTimes(checks);
     expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
     expect(f.loadAppointment).toHaveBeenCalledTimes(before);
     await move('background');
     await act(async () => f.protect(false));
     await move('active');
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
     await act(async () => f.protect(true));
     expect(await screen.findByTestId('inline-visit-select-0')).toBeVisible();
-    expect(f.loadAppointment.mock.calls.length).toBeGreaterThan(before);
+    expect(f.loadAppointment).toHaveBeenCalledTimes(before);
     expect(f.prepare).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();

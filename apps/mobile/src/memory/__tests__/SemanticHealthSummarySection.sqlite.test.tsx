@@ -204,8 +204,9 @@ test.each(healthSummarySectionCases)(
         }
       } else {
         expect(run).not.toHaveBeenCalled();
+        // A lock notification during the pressed send does not cancel it.
         expect(outcome).toMatchObject(
-          mode === 'selected'
+          mode === 'selected' || mode === 'protection-lost'
             ? { status: 'answer', committedAnswerMemory: true }
             : { status: 'failure' },
         );
@@ -215,7 +216,7 @@ test.each(healthSummarySectionCases)(
         expect(outcome).toMatchObject({ kind: 'protected_memory_not_saved' });
       expect(alert).not.toHaveBeenCalled();
       const rows = await storage.listSavedGeneratedReportReferences();
-      if (mode !== 'selected') {
+      if (mode !== 'selected' && mode !== 'protection-lost') {
         expect(rows).toEqual([]);
         if (!modelTools.length) expect(authorize).not.toHaveBeenCalled();
         return;

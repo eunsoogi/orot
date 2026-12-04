@@ -131,14 +131,13 @@ test('Home discovers a protected saved Summary outside the attached history wind
     ).not.toBe(true);
     protect(false);
     view = await render(<Mounted {...props} store={reopened} />);
-    expect(await screen.findByText('결과를 준비하지 못했어요.')).toBeVisible();
-    expect(screen.queryByTestId(body)).toBeNull();
+    expect(await screen.findByTestId(body)).toBeVisible();
     await act(async () => protect(true));
     expect(await screen.findByTestId(body)).toBeVisible();
     expect(screen.getByText(exactSavedText)).toBeVisible();
     expect(f.synthesize).toHaveBeenCalledTimes(1);
     await act(async () => protect(false));
-    expect(screen.queryByTestId(body)).toBeNull();
+    expect(screen.getByTestId(body)).toBeVisible();
     await act(async () => protect(true));
     expect(await screen.findByTestId(body)).toBeVisible();
 

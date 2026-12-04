@@ -229,8 +229,8 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       expect(await f.registry.revalidateEvidence(items, signal)).toBe(false);
       expect(await get()).toEqual([]);
       expect(
-        screen.queryByTestId('overview-artifact-daily-report-body'),
-      ).toBeNull();
+        screen.getByTestId('overview-artifact-daily-report-body'),
+      ).toBeVisible();
       generation = '00000000-0000-4000-8000-000000000002';
       expect(await f.registry.revalidateEvidence(items, signal)).toBe(false);
       await act(async () => {

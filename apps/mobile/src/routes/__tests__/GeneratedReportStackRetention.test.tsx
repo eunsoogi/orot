@@ -102,6 +102,8 @@ test.each([false, true])(
       row(37),
       expect.any(AbortSignal),
       expect.any(Function),
+      undefined,
+      true,
     );
     expect(JSON.stringify(controller.getSnapshot())).not.toContain(text);
     const control = duo

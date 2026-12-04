@@ -10,8 +10,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
-import { conversationExecutionNative } from './conversationExecutionNative';
-import { watchEncounterNativeAdmission } from '../encounterReview/nativeAdmission';
+import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 import {
   ConversationA2UILocalDraftOwner,
   useOwnedConversationA2UIStamp,
@@ -88,11 +87,7 @@ export function ConversationA2UIModal({
       !controller.signal.aborted &&
       (!admission || admission.owns(controller)) &&
       owner.surface(root) === stamp;
-    const lease = watchEncounterNativeAdmission(
-      conversationExecutionNative(),
-      controller.signal,
-      current,
-    );
+    const lease = watchEncounterOperation(controller.signal, current);
     if (!lease) {
       close(controller);
       return;

@@ -64,7 +64,7 @@ test('timeout is a bounded UI wait, discards late data, and permits a real retry
   await view.unmount();
 });
 
-test.each(['background', 'deletion', 'unmount'] as const)(
+test.each(['deletion', 'unmount'] as const)(
   '%s cancels display ownership without exposing a late read',
   async boundary => {
     let release!: (value: typeof rows) => void;
@@ -78,12 +78,7 @@ test.each(['background', 'deletion', 'unmount'] as const)(
     if (boundary === 'unmount') await view.unmount();
     else
       await act(async () => {
-        if (boundary === 'background')
-          jest
-            .mocked(AppState.addEventListener)
-            .mock.calls.at(-1)![1]('background');
-        else
-          notifyLocalSourceDeleted('healthkit', new Set(['synthetic-source']));
+        notifyLocalSourceDeleted('healthkit', new Set(['synthetic-source']));
       });
     expect(report.mock.calls.at(-1)).toEqual([
       'storage',

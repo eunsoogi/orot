@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Appointment } from '@orot/domain';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 import { startOverviewVisitQuestions } from './startOverviewVisitQuestions';
 
@@ -55,14 +54,11 @@ export function useOverviewVisitAction({
       !current(appointment)
     )
       return;
-    const native = watchSavedReportNativeProtection(signal, () => {
-      if (current(appointment)) invalidate();
-    });
-    if (!native) return;
+    // An explicit start reads the real store; no app-side protection witness.
     starting.current = true;
     setPending(true);
     try {
-      if (!(await native.confirm()) || !current(appointment)) return;
+      if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
         if (current(appointment)) invalidate();
         return;
@@ -83,7 +79,6 @@ export function useOverviewVisitAction({
     } catch {
       if (current(appointment)) failed();
     } finally {
-      native.dispose();
       starting.current = false;
       setPending(false);
     }

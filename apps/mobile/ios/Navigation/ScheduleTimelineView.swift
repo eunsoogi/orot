@@ -32,7 +32,6 @@ public final class ScheduleTimelineView: UIView {
     var publishedSourceOwner: String?
     var sceneParked = false
     private var dataObserver: ScheduleTimelineStoreObserver?
-    var protectionPending = false
     var touched = false
     var entryWeek: Int?
     var placedEntryWeek: Int?
@@ -54,10 +53,8 @@ public final class ScheduleTimelineView: UIView {
         list.addGestureRecognizer(observesInitialTouch)
         dataObserver = ScheduleTimelineStoreObserver { [weak self] in self?.nativeSourceChanged() }
         geometry.viewportGeometryChanged = { [weak self] in self?.resizeVisibleCells() }
-        NotificationCenter.default.addObserver(self, selector: #selector(protectionLost),
-                                               name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(protectionRestored),
-                                               name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+        // A protected-data lock is not a deletion: no lock observer retires the
+        // session or clears painted days. Scene inactivity only parks.
         NotificationCenter.default.addObserver(self, selector: #selector(sceneSuspended(_:)),
                                                name: UIScene.willDeactivateNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(sceneActive(_:)),
@@ -104,7 +101,7 @@ public final class ScheduleTimelineView: UIView {
               (0 ..< ScheduleTimelineCalendar.weekCount).contains(Int(initialWeek)),
               let header = checkedInset(headerInset), let bottom = checkedInset(bottomInset),
               let trailing = checkedInset(trailingGutter),
-              !sceneParked, !protectionPending, UIApplication.shared.isProtectedDataAvailable,
+              !sceneParked,
               !hasAttached || window?.windowScene?.activationState == .foregroundActive
         else { return }
         if self.sessionRevision != sessionRevision {
@@ -133,20 +130,23 @@ public final class ScheduleTimelineView: UIView {
     }
 
     var isCurrentWindow: Bool {
-        activeForRoute && !sceneParked && !protectionPending && window?.isKeyWindow == true
+        activeForRoute && !sceneParked && window?.isKeyWindow == true
             && window?.windowScene?.activationState == .foregroundActive
-            && UIApplication.shared.isProtectedDataAvailable
     }
 
     func installPendingIfCurrent() {
         guard isCurrentWindow else { return }
         list.isScrollEnabled = pinch?.isPinching != true
+        // A retained owner was issued under full access. Activation and return
+        // ask no permission sample. Revocation is applied by reads that already
+        // happen: a store-change reread, a day change, or an explicit open or
+        // refresh that finds denied access clears the rows. iOS usually ends the
+        // app process when a privacy permission is revoked in Settings; that is
+        // not guaranteed and this behavior does not depend on it.
         if let sourceOwner {
-            if !timelineReadPermitted
-                || !ScheduleTimelineReadAuthority.shared.resume(sourceOwner)
-            {
+            if !ScheduleTimelineReadAuthority.shared.resume(sourceOwner) {
                 retireDataSource()
-            } else if let presentation, !admits(presentation) {
+            } else if let presentation, !ownsReceipts(presentation) {
                 retirePreparedDays()
             }
         }
@@ -209,8 +209,7 @@ public final class ScheduleTimelineView: UIView {
     }
 
     func resumeIfCurrent() {
-        guard window?.isKeyWindow == true, window?.windowScene?.activationState == .foregroundActive,
-              UIApplication.shared.isProtectedDataAvailable, !protectionPending else { return }
+        guard window?.isKeyWindow == true, window?.windowScene?.activationState == .foregroundActive else { return }
         sceneParked = false
         installPendingIfCurrent()
     }

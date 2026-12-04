@@ -38,12 +38,6 @@ test('catalog re-entry cannot revive an old tap or a genuinely deleted source', 
   AppState.currentState = 'active';
   const fixture = openOpSqliteFileQueue();
   try {
-    let pendingProbe: Promise<boolean> | undefined;
-    protection(() => {
-      const probe = pendingProbe;
-      pendingProbe = undefined;
-      return probe ?? true;
-    });
     await runMigrations(fixture.database);
     const { service, repository } = await seedImportedMedicalDocuments(
       fixture.database,
@@ -65,15 +59,10 @@ test('catalog re-entry cannot revive an old tap or a genuinely deleted source', 
     );
     const photo = await screen.findByTestId('medical-document-source-0');
     const initialReads = list.mock.calls.length;
-    let releaseTap = () => {};
-    pendingProbe = new Promise<boolean>(done => {
-      releaseTap = () => done(true);
-    });
-    await fireEvent.press(photo);
     await act(() => gate.hold());
+    await fireEvent.press(photo);
     await act(() => gate.release());
-    await screen.findByTestId('medical-document-source-0');
-    await act(releaseTap);
+    expect(await screen.findByTestId('medical-document-source-0')).toBe(photo);
     expect(get).not.toHaveBeenCalled();
     expect(list).toHaveBeenCalledTimes(initialReads);
 
@@ -116,7 +105,7 @@ test('catalog re-entry cannot revive an old tap or a genuinely deleted source', 
 
 const catalog = () => screen.getByTestId('medical-document-source-library');
 
-test('a denied protected tap retires the list without pushing an existing detail', async () => {
+test('catalog metadata survives lock, and the selected detail handles its real read failure', async () => {
   const prior = AppState.currentState;
   AppState.currentState = 'active';
   let allowed = true;
@@ -149,16 +138,23 @@ test('a denied protected tap retires the list without pushing an existing detail
     const button = await within(catalog()).findByRole('button', {
       name: /^Synthetic same name/,
     });
+    const reads = service.listDocuments.mock.calls.length;
     allowed = false;
-    await fireEvent.press(button);
-    await screen.findByTestId('medical-document-catalog-retry');
     expect(
-      within(catalog()).queryByRole('button', { name: /^Synthetic same name/ }),
-    ).toBeNull();
+      within(catalog()).getByRole('button', { name: /^Synthetic same name/ }),
+    ).toBe(button);
+    await fireEvent.press(button);
+    await waitFor(() => expect(getDocument).toHaveBeenCalledWith(fileId));
     expect(controller.getSnapshot().currentRoute.name).toBe(
-      'medical-documents',
+      'medical-document-detail',
     );
-    expect(getDocument).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(
+      await within(catalog()).findByRole('button', {
+        name: /^Synthetic same name/,
+      }),
+    ).toBe(button);
+    expect(service.listDocuments).toHaveBeenCalledTimes(reads);
     await view.unmount();
   } finally {
     AppState.currentState = prior;

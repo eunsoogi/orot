@@ -192,10 +192,7 @@ test.each([
       const summary = within(
         screen.getByTestId('overview-artifact-health-summary'),
       );
-      if (
-        reason === 'native-denied' ||
-        reason === 'exact-projection-rejected'
-      ) {
+      if (reason === 'exact-projection-rejected') {
         expect(
           await summary.findByText('결과를 준비하지 못했어요.'),
         ).toBeVisible();
@@ -213,7 +210,7 @@ test.each([
         ).toBeNull();
       }
       if (reason === 'native-denied') {
-        // Retry requires a fresh positive native event, never a silent second generation.
+        // The body is already available while the bridge still reports locked.
         const probe = conversationExecutionNative()?.protectedDataAvailable;
         expect(await probe?.()).toBe(false);
         await act(async () => protect(true));
@@ -222,12 +219,10 @@ test.each([
       expect(f.synthesize).toHaveBeenCalledTimes(1);
       if (reason === 'in-period-stock-write') {
         await act(async () => protect(false));
-        expect(screen.queryByTestId('health-summary-card')).toBeNull();
+        expect(screen.getByTestId('health-summary-card')).toBeVisible();
         await act(async () => protect(true));
         expect(await screen.findByTestId('health-summary-card')).toBeVisible();
         const actionId = 'overview-artifact-health-summary-create';
-        // Lock retires the prior card and its callbacks. Query the newly
-        // mounted action only after it has exact current send admission.
         await waitFor(() => expect(screen.getByTestId(actionId)).toBeEnabled());
         const regenerate = screen.getByTestId(actionId);
         expect(f.synthesize).toHaveBeenCalledTimes(1);

@@ -2,6 +2,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
+import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 import {
   resultFor,
@@ -23,7 +24,7 @@ test.each([
   'background',
   'background locked',
 ] as const)(
-  'same Records route retains only a still-proved workout snapshot: %s',
+  'same Records route retains its snapshot until the workout commit signal: %s',
   async mode => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
@@ -91,16 +92,16 @@ test.each([
       }
       if (mode === 'locked' || mode === 'background locked') {
         await act(() => lane.revoke());
-        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+        expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       }
       await phase('active');
-      expect(Boolean(screen.queryByLabelText(/120 BPM/))).toBe(
-        mode === 'same' || mode === 'background',
-      );
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        mode === 'source revised' ? 2 : 1,
-      );
-      if (mode === 'source revised')
+      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      if (mode === 'source revised') {
+        await act(() => notifyWorkoutImportCommitted());
+        await waitFor(() =>
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
+        );
         expect(
           lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
         ).toEqual(
@@ -108,9 +109,13 @@ test.each([
             expect.objectContaining({ sourceBundle: 'fixture.changed.record' }),
           ]),
         );
+        const query = lane.queryWorkoutPeriodHeartRate.mock.calls[1]![0];
+        await act(() => release(resultFor(query)));
+        expect(await screen.findByLabelText(/120 BPM/)).toBeVisible();
+      }
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await act(() => lane.revoke());
-      expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       await view.unmount();
     } finally {
       const req = lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0];

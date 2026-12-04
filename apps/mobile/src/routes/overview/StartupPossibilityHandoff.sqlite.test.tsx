@@ -5,7 +5,6 @@ import { createRecordRepository } from '@orot/storage';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import { createOverviewReportSceneReceipt } from '../../generatedReports/overviewReportSceneReceipt';
 import * as ownedPossibility from '../../generatedReports/readLatestOwnedPossibility';
 import { readStartupOverviewReports } from './readStartupOverviewReports';
 import {
@@ -100,31 +99,17 @@ test.each([
       expect(stagedReads).toBe(1);
       expect(reports.possibility.status).toBe('ready');
       const handoff = reports.handoff!;
-      const opening = createOverviewReportSceneReceipt(
-        controller.signal,
-        () => true,
-      );
-      expect(await opening.open()).toBe(true);
       const lease = store.savedReportLease(store.getSnapshot().activeId)!;
-      await expect(
-        handoff.admits(f.database, lease, opening, owner.isCurrent),
-      ).resolves.toBe(false);
-      await expect(
-        handoff.admits(
-          database,
-          { ...lease, id: 'other' },
-          opening,
-          owner.isCurrent,
-        ),
-      ).resolves.toBe(false);
-      await expect(
-        handoff.admits(
-          database,
-          { ...lease, version: lease.version + 1 },
-          opening,
-          owner.isCurrent,
-        ),
-      ).resolves.toBe(false);
+      expect(handoff.matchesOwner(f.database, lease)).toBe(false);
+      expect(handoff.matchesOwner(database, { ...lease, id: 'other' })).toBe(
+        false,
+      );
+      expect(
+        handoff.matchesOwner(database, {
+          ...lease,
+          version: lease.version + 1,
+        }),
+      ).toBe(false);
       const draw = (live: boolean, differentSession = false) => (
         <StartupOverviewReportInputs.Provider
           value={{
@@ -162,10 +147,6 @@ test.each([
         await view.rerender(draw(true));
         const liveBody = await screen.findByText(answer.observations);
         expect(liveBody).toBeVisible();
-        if (mode !== 'same scene') {
-          expect(reads.mock.calls.length).toBeGreaterThan(stagedReads);
-          return;
-        }
         expect(reads).toHaveBeenCalledTimes(stagedReads);
         await fireEvent.press(screen.getByTestId(citation));
         expect(onOpenCitation).toHaveBeenCalledTimes(1);

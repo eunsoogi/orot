@@ -30,7 +30,7 @@ describe('CalendarAutoSyncController', () => {
     controller.stop();
   });
 
-  it('refreshes on foreground return and relevant EventKit changes', async () => {
+  it('keeps the settled view on an unchanged foreground return and refreshes on EventKit changes', async () => {
     let onAppStateChange: ((state: AppStateStatus) => void) | undefined;
     const addAppStateListener = jest
       .spyOn(AppState, 'addEventListener')
@@ -42,7 +42,6 @@ describe('CalendarAutoSyncController', () => {
       listUpcomingEvents: jest
         .fn()
         .mockResolvedValueOnce(fullAccess(event('startup')))
-        .mockResolvedValueOnce(fullAccess(event('foreground')))
         .mockResolvedValueOnce(fullAccess(event('event-change'))),
     });
     const controller = new CalendarAutoSyncController(calendar.value);
@@ -53,15 +52,16 @@ describe('CalendarAutoSyncController', () => {
       expect(onAppStateChange).toEqual(expect.any(Function));
 
       onAppStateChange?.('background');
-      const foreground = waitForEvents(controller, 'foreground');
       onAppStateChange?.('active');
-      await foreground;
-      expect(controller.getSnapshot().events).toEqual([event('foreground')]);
+      await Promise.resolve();
+      // An unchanged same-day return reads nothing.
+      expect(controller.getSnapshot().events).toEqual([event('startup')]);
+      expect(calendar.value.listUpcomingEvents).toHaveBeenCalledTimes(1);
 
       const updated = waitForEvents(controller, 'event-change');
       calendar.emitEventStoreChange();
       await updated;
-      expect(calendar.value.listUpcomingEvents).toHaveBeenCalledTimes(3);
+      expect(calendar.value.listUpcomingEvents).toHaveBeenCalledTimes(2);
     } finally {
       controller.stop();
       addAppStateListener.mockRestore();

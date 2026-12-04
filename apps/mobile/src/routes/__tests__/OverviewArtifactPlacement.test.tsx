@@ -89,7 +89,7 @@ function ordered(...ids: string[]) {
     const surface = child.parent;
     if (!surface) throw Error('Recent Changes has no protection surface');
     expect(surface.children).toHaveLength(1);
-    expect(surface.props.pointerEvents).toBe('auto');
+    expect(surface.props.pointerEvents).not.toBe('none');
     return surface;
   });
   const parent = children[0]!.parent;

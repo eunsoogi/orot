@@ -31,7 +31,7 @@ interface MedicalDocumentSourceLibraryProps {
   readonly footer?: ReactNode;
   readonly documents: readonly MedicalDocumentSourceRecord[];
   readonly loading: boolean;
-  readonly openingSource: boolean;
+  readonly openingSource?: boolean;
   readonly interactionDisabled?: boolean;
   readonly thumbnailScope?: MedicalDocumentThumbnailScope;
   readonly message: string | null;

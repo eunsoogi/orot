@@ -26,15 +26,9 @@ function report(stage: Stage, outcome: Outcome) {
 export function createEncounterStartDiagnostics() {
   return {
     stage: (_: Parameters<ReviewDiagnosticAttempt['stage']>[0]) => {},
-    unavailable(
-      stage:
-        | Parameters<ReviewDiagnosticAttempt['unavailable']>[0]
-        | 'native_admission',
-    ) {
+    unavailable(stage: Parameters<ReviewDiagnosticAttempt['unavailable']>[0]) {
       if (stage === 'provider_selection')
         report('encounter_review_selection', 'unavailable');
-      if (stage === 'native_admission')
-        report('encounter_review_native_admission', 'unavailable');
     },
     capture(failure: Failure) {
       if (

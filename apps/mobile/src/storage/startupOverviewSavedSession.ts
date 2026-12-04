@@ -3,10 +3,6 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import type { ProviderSelection } from '../providers/selection/types';
 import {
-  awaitInitialProtectedForeground,
-  createNativeProtectedDataWitness,
-} from './nativeProtectedData';
-import {
   acquireIndependentReadEpoch,
   awaitIndependentReadSettlementResult,
 } from './protectedReadEpoch';
@@ -103,39 +99,15 @@ export async function readStartupOverviewSavedSession({
   };
   signal.addEventListener('abort', retire, { once: true });
   try {
-    const protection = createNativeProtectedDataWitness();
-    if (!protection) return unavailable;
     register(providerSelectionStore.subscribeChanges(retire));
-    // An unresolved scene is startup readiness, even if storage is already
-    // published. A scene or protection loss while queued retires this read.
-    const stopInitialProtection = protection.subscribeToLoss(retire, false);
-    try {
-      if (
-        !(await observeColdOverview(
-          'savedReports',
-          'foreground',
-          () => awaitInitialProtectedForeground(admission.signal),
-          value => (value ? 'completed' : 'discarded'),
-        ))
-      )
-        return unavailable;
-    } finally {
-      stopInitialProtection();
-    }
-    register(protection.subscribeToLoss(retire));
     const eligible = () =>
-      !retired &&
-      !signal.aborted &&
-      selection() &&
-      protection.isForeground() &&
-      isCurrentDatabase(database);
+      !retired && !signal.aborted && selection() && isCurrentDatabase(database);
     if (!eligible()) return unavailable;
     epoch = acquireIndependentReadEpoch(database);
     if (!epoch) {
       // Wait for admitted startup writes on this owner before taking a proof.
       // Never reborrow after a captured display epoch has been retired.
       if (
-        !(await protection.confirmAvailable()) ||
         !eligible() ||
         (await observeColdOverview(
           'savedReports',
@@ -155,20 +127,9 @@ export async function readStartupOverviewSavedSession({
       if (!epoch) return unavailable;
     }
     const current = () => eligible() && epoch?.current() === true;
-    const confirmNative = async () =>
-      current() && (await protection.confirmAvailable()) && current();
     const stopMutation = epoch.beforeDispatch(retire);
     if (!stopMutation) return unavailable;
     register(stopMutation);
-    if (
-      !(await observeColdOverview(
-        'savedReports',
-        'protection',
-        confirmNative,
-        value => (value ? 'completed' : 'unavailable'),
-      ))
-    )
-      return unavailable;
     const model = await providerSelectionStore.load();
     if (!model || !current()) return unavailable;
     const originalRevision = await externalRevision(database);
@@ -179,7 +140,7 @@ export async function readStartupOverviewSavedSession({
     const verify = async () =>
       current() &&
       (await externalRevision(database)) === originalRevision &&
-      (await confirmNative());
+      current();
     if (!lease || !(await verify())) return unavailable;
     liveResult = true;
     return {

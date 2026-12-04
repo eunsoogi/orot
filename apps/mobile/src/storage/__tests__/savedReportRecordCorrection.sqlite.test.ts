@@ -207,7 +207,8 @@ async function verifySavedReports(
       document: { records: [{ record: { value: corrected.value } }] },
     });
     allowed = false;
-    expect(await read()).toEqual({ status: 'unavailable' });
+    // A pressed citation reads the real store; a native lock is not a gate.
+    expect(await read()).toMatchObject({ status: 'available' });
     expect(await storage.readSavedPossibilityDetail(selection)).toBeNull();
     allowed = true;
     owner = false;

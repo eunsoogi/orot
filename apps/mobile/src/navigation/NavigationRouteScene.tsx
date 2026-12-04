@@ -81,6 +81,8 @@ export function NavigationRouteScene<Name extends string>({
         },
         isRouteActive: () =>
           controller.getSnapshot().currentRoute.key === route.key,
+        isRetained: () =>
+          controller.getSnapshot().routes.some(item => item.key === route.key),
         subscribe: controller.subscribe,
       },
       onBack: controller.requestBack,

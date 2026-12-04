@@ -176,10 +176,9 @@ test.each([
             ?.find(button => button.style === 'destructive')
             ?.onPress?.();
         });
-        expect(await repository.list()).toEqual([original]);
-        expect(
-          SqlCipherRagEmbeddingStorage.forCallerTransaction,
-        ).not.toHaveBeenCalled();
+        // An app switch or lock notification keeps the user's pending
+        // confirmation; the explicit destructive press deletes the same row.
+        expect(await repository.list()).toEqual([]);
         return;
       }
       const corrected =

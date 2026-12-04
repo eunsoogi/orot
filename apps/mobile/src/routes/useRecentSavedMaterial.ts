@@ -7,7 +7,6 @@ import {
 } from 'react';
 import { useGeneratedReportAccess } from '../generatedReports/useGeneratedReportAccess';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { useRecentPageProtection } from './recentDataProtection';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import type { RecordsTabAuthority } from './useAppRootTab';
 import {
@@ -37,12 +36,13 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
   enabled = true,
   tabAuthority?: RecordsTabAuthority,
   subscribeChanges = subscribeConversationVisibility,
-  requireBridge = false,
+  _requireBridge = false,
   subscribeOwnedChanges?: (
     current: () => boolean,
     invalidate: () => void,
   ) => () => void,
   warm?: RecentWarmPaintPort,
+  metadataOnly = false,
 ) {
   const route = useRef({ active, ownership });
   route.current = { active, ownership };
@@ -116,20 +116,20 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     () => coverRecentStream(settledOwner, reset, invalidate),
     [invalidate, reset, settledOwner],
   );
-  const setRefused = useCallback(() => setState('refused'), []);
-  const { refuse, admit } = useRecentPageProtection(
-    enabled,
-    invalidate,
-    setRefused,
-  );
+  // A real changed or unverifiable source revision offers Retry. No lock
+  // notification or app-side protection witness takes part.
+  const refuse = useCallback(() => {
+    invalidate();
+    setState('refused');
+  }, [invalidate]);
   const { accessVersion, canAccess } = useGeneratedReportAccess(
     active && enabled,
     ownership,
     invalidate,
     abort,
     keepPages,
-    warmPublish ? reset : undefined,
-    settledOwner ? cover : undefined,
+    metadataOnly ? abort : warmPublish ? reset : undefined,
+    metadataOnly ? abort : settledOwner ? cover : undefined,
   );
   const previousScopedLoader = useRef(subscribeOwnedChanges ? load : undefined);
   useLayoutEffect(() => {
@@ -152,7 +152,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     () => (enabled ? subscribeChanges(invalidate) : undefined),
     [enabled, invalidate, subscribeChanges],
   );
-  useRecentTabCover(tabAuthority, cover);
+  useRecentTabCover(tabAuthority, metadataOnly ? abort : cover);
   const request = useCallback(
     (before?: Row, epoch?: RecentPageRefresh) =>
       requestRecentSavedMaterialPage(
@@ -161,7 +161,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
           settledOwner,
           captureCurrent,
           canAccess,
-          requireBridge,
+          metadataOnly,
           awaitWriterSettlement,
           load,
           refuse,
@@ -170,10 +170,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
           generation,
           witnesses,
           published,
-          setRows(value) {
-            admit();
-            setRows(value);
-          },
+          setRows,
           setMore,
           setState,
         },
@@ -181,13 +178,12 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
         epoch,
       ),
     [
-      admit,
       canAccess,
       captureCurrent,
       forgetWitnesses,
       load,
+      metadataOnly,
       refuse,
-      requireBridge,
       settledOwner,
       awaitWriterSettlement,
       warmPublish,
@@ -214,7 +210,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       select,
       current,
       () => witnesses.current.get(row),
-      refuse,
+      metadataOnly ? () => {} : refuse,
     );
   }
   const pageGeneration = generation.current;

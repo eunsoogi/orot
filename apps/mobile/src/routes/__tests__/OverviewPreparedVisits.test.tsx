@@ -1,13 +1,19 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { OverviewPreparedVisits } from '../OverviewPreparedVisits';
+import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { ManualVisitTargetPanels } from '../../ragConversation/ManualVisitTargetPanels';
 
+jest.mock('../../ragConversation/conversationExecutionNative');
+
 let mockFocused = true;
+const mockRead = jest.fn();
 let mockMessages: readonly unknown[] = [];
 const initialAppState = AppState.currentState;
 beforeEach(() => {
   mockMessages = [];
+  mockRead.mockClear();
   AppState.currentState = 'active';
 });
 afterEach(() => {
@@ -27,6 +33,9 @@ jest.mock('../../ragConversation/ManualVisitRecords', () => ({
     onlyDeletedSources?: boolean;
   }) => {
     const { Text } = require('react-native');
+    require('react').useEffect(() => {
+      mockRead(appointmentId);
+    }, [appointmentId]);
     return (
       <Text
         accessibilityHint={embedded ? 'embedded' : 'standalone'}
@@ -55,7 +64,7 @@ jest.mock('../../ragConversation/useConversationPresentationSnapshot', () => ({
   }),
 }));
 
-test('shows existing prepared actions only on focused foreground Overview', async () => {
+test('keeps the prepared card mounted through inactive, background and tab changes', async () => {
   let change: (state: string) => void = () => {};
   const listener = jest
     .spyOn(AppState, 'addEventListener')
@@ -63,23 +72,49 @@ test('shows existing prepared actions only on focused foreground Overview', asyn
       if (event === 'change') change = callback as typeof change;
       return { remove: jest.fn() };
     });
-  await render(<OverviewPreparedVisits appointmentId="synthetic-visit" />);
+  let reportProtection:
+    ((event: ConversationExecutionEvent) => void) | undefined;
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    begin: async () => true,
+    end: () => {},
+    isActive: async () => true,
+    protectedDataAvailable: async () => true,
+    subscribe(callback) {
+      reportProtection = callback;
+      return () => {};
+    },
+  });
+  const view = await render(
+    <OverviewPreparedVisits appointmentId="synthetic-visit" />,
+  );
   expect(screen.getByText('prepared:synthetic-visit')).toBeTruthy();
   expect(
     screen.getByText('prepared:synthetic-visit').props.accessibilityHint,
   ).toBe('embedded');
   expect(screen.queryByText('recap:synthetic-visit')).toBeNull();
+  const card = screen.getByText('prepared:synthetic-visit');
+  await act(async () => change('inactive'));
+  expect(screen.getByText('prepared:synthetic-visit')).toBe(card);
   await act(async () => change('background'));
-  expect(screen.queryByText('prepared:synthetic-visit')).toBeNull();
+  expect(screen.getByText('prepared:synthetic-visit')).toBe(card);
   await act(async () => change('active'));
   expect(screen.getByText('prepared:synthetic-visit')).toBeTruthy();
   mockFocused = false;
   await screen.rerender(
     <OverviewPreparedVisits appointmentId="synthetic-visit" />,
   );
-  expect(screen.queryByText('prepared:synthetic-visit')).toBeNull();
+  expect(screen.getByText('prepared:synthetic-visit')).toBe(card);
+  expect(mockRead).toHaveBeenCalledTimes(1);
   mockFocused = true;
+  await act(async () =>
+    reportProtection?.({ kind: 'protectedData', available: false }),
+  );
+  expect(screen.getByText('prepared:synthetic-visit')).toBe(card);
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  await view.unmount();
   listener.mockRestore();
+  jest.mocked(conversationExecutionNative).mockReset();
 });
 
 test('conversation retains recap results without duplicating the moved preparation editor', async () => {

@@ -69,13 +69,15 @@ test.each([
         new Date(),
       );
       await Promise.all(pending);
+      // A lock notification is not a read gate; it reads like 'same'.
+      const recovers = scenario === 'same' || scenario === 'revoked';
       expect(read.result).toMatchObject(
-        scenario === 'same'
+        recovers
           ? { status: 'available', mean: 120 }
           : { status: 'unavailable' },
       );
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        scenario === 'same' ? 2 : 1,
+        recovers ? 2 : 1,
       );
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       if (scenario === 'writer-keeps-retiring') expect(reproofs).toBe(4);
@@ -119,7 +121,7 @@ test('a workout epoch lost before cohort collection recovers independently', asy
   const execute = lane.statements.getMockImplementation()!;
   let writer: Promise<unknown> | undefined;
   lane.statements.mockImplementation((sql, ...args) => {
-    if (!writer && sql === 'PRAGMA data_version') {
+    if (!writer && sql.includes('FROM healthkit_sync_checkpoints')) {
       writer = database.execute(
         'UPDATE health_observations SET ingested_at = ingested_at',
       );

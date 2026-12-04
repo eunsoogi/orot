@@ -169,28 +169,21 @@ test.each(['current', 'locked', 'revised'])(
       begin: async () => true,
       end: () => {},
       isActive: async () => true,
-      protectedDataAvailable: jest
-        .fn(async () => {
-          await correction;
-          return protectedAvailable;
-        })
-        .mockResolvedValueOnce(false),
+      protectedDataAvailable: jest.fn(async () => {
+        await correction;
+        return protectedAvailable;
+      }),
       subscribe: () => () => {},
     });
-    expect(await start()).toEqual({ status: 'unavailable' });
-    expect(generate).not.toHaveBeenCalled();
+    // A lock notification is not a start or result gate; a real revision is.
     expect(await start()).toEqual({
-      status: state === 'current' ? 'invalid-candidates' : 'unavailable',
+      status: state === 'revised' ? 'unavailable' : 'invalid-candidates',
     });
     expect(generate).toHaveBeenCalled();
     expect(Boolean(correction)).toBe(state === 'revised');
     expect(stages()).toEqual([
       ['storage', 'encounter_review_selection', 'unavailable'],
-      ['storage', 'encounter_review_native_admission', 'unavailable'],
       ['storage', 'encounter_review_extraction', 'invalid_output'],
-      ...(state === 'locked'
-        ? [['storage', 'encounter_review_native_admission', 'unavailable']]
-        : []),
     ]);
     expect(await fixture.rows()).toEqual([]);
     expect(consent.authorize).not.toHaveBeenCalled();

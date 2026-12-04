@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { AppButton } from '../layout/AppButton';
@@ -92,27 +91,9 @@ export function MedicalDocumentDetailRoute({
       try {
         // Refresh the one route-owned saved source, never the picker or import workflow.
         const readExact = async () => {
-          const prove = async () => {
-            try {
-              const native = conversationExecutionNative();
-              return native?.bridgeAvailable
-                ? await native.protectedDataAvailable()
-                : null;
-            } catch {
-              return null;
-            }
-          };
-          const check = async () => {
-            const available = await prove();
-            if (available === false && canPublish())
-              throw new Error('Saved data protection unavailable');
-            return available === true && canPublish();
-          };
-          if (manual && !(await check())) return canceled;
           if (!canPublish()) return canceled;
           acceptGesture?.();
           const result = sourceId ? await service.getDocument(sourceId) : null;
-          if (manual && !(await check())) return canceled;
           return result;
         };
         const result = await Promise.race([readExact(), retired]);
@@ -156,21 +137,9 @@ export function MedicalDocumentDetailRoute({
       retireRead();
       setLoading(false);
     });
-    const native = conversationExecutionNative();
-    const stopProtection = native?.bridgeAvailable
-      ? native.subscribe(event => {
-          if (event.kind !== 'protectedData' || event.available) return;
-          // A real lock invalidates settled text and any in-flight result, independent of visibility.
-          retireRead();
-          setDocument(null);
-          setLoading(false);
-          setMessage(t('medicalDocument.source.loadError'));
-        })
-      : undefined;
     return () => {
       retireRead();
       appState.remove();
-      stopProtection?.();
       stopSource();
       stopAll();
     };

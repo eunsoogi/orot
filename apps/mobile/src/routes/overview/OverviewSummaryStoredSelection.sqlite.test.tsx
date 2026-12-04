@@ -134,6 +134,11 @@ test.each([
           [older.healthSummary.summaryId],
         );
       ({ unmount } = await render(<Mounted {...props} store={restored} />));
+      if (mode === 'protected data denied') {
+        expect(await screen.findByTestId('health-summary-card')).toBeVisible();
+        expect(f.synthesize).toHaveBeenCalledTimes(1);
+        return;
+      }
       if (!hasNewer) {
         const empty = '건강 기록의 주요 내용을 요약할 수 있어요.';
         const error = '결과를 준비하지 못했어요.';

@@ -46,12 +46,10 @@ jest.mock('react-native-keychain', () => ({
   STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(),
 }));
-
 const selection = {
   state: 'resolved',
   expects: new Set(['healthSummary', 'possibility'] as const),
 } as const;
-
 function ReportViews() {
   useStartupOverviewSelectionReceipt(selection);
   useStartupOverviewGroupReceipt('nextVisit', 'verified-empty');
@@ -66,8 +64,7 @@ function ReportViews() {
     </>
   );
 }
-
-test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
+test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
   'owned saved reports close one committed startup frame: %s',
   async mode => {
     const finishTrace = captureColdOverviewHostTrace(
@@ -157,7 +154,6 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
         new Date(now).toISOString(),
         controller.signal,
       );
-      allow = mode !== 'protected unavailable';
       const startup = createStartupOverviewSettlement();
       const frames = jest.fn();
       const lease = startup.claim();
@@ -168,7 +164,7 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
       const owner = {
         database,
         isCurrentDatabase: (candidate: typeof database) =>
-          candidate === database,
+          candidate === database && mode !== 'owner unavailable',
       };
       function Mounted({ floor }: { floor: boolean }) {
         const hold = useStartupOverviewSplash(startup, floor);
@@ -196,7 +192,7 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
           expect.objectContaining({
             groups: expect.objectContaining({
               healthSummary:
-                mode === 'protected unavailable'
+                mode === 'owner unavailable'
                   ? 'unavailable'
                   : mode === 'summary'
                     ? 'ready'
@@ -222,7 +218,7 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
             ),
           ).toBeNull();
         }
-        if (mode === 'protected unavailable')
+        if (mode === 'owner unavailable')
           expect(screen.getAllByRole('alert')).toHaveLength(2);
         await act(async () => {
           allow = false;
@@ -231,7 +227,9 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
             available: false,
           });
         });
-        expect(screen.queryByText(answer.observations)).toBeNull();
+        if (mode === 'possibility')
+          expect(screen.getByText(answer.observations)).toBeVisible();
+        else expect(screen.queryByText(answer.observations)).toBeNull();
       } finally {
         await view.unmount();
         scope.retire();

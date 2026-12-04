@@ -76,6 +76,7 @@ export class EncounterReviewController {
       ) as EncounterPending;
       const presentation = watchEncounterPendingPresentation(
         result,
+        this.sourceId,
         () => {
           if (!this.busy && this.state.pending === pending)
             this.set({ status: 'unavailable', candidates: [], selected: [] });
@@ -88,7 +89,6 @@ export class EncounterReviewController {
       this.retirePending = presentation.stop;
       const next: ReviewState = {
         status: 'pending',
-        hasIndependentDisplay: Boolean(result.display),
         pending,
         candidates: pending.candidates.map(candidate => ({ ...candidate })),
         selected:
@@ -201,12 +201,6 @@ export class EncounterReviewController {
     return this.run('saving', signal =>
       this.service.decide(this.sourceId, approval, signal),
     );
-  }
-  retireVisibleReview(expected: EncounterPending) {
-    if (this.state.status === 'pending' && this.state.pending === expected) {
-      this.retirePending?.();
-      this.set({ status: 'unavailable', candidates: [], selected: [] });
-    }
   }
   cancel() {
     this.operation?.abort();

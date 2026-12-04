@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { notifyOverviewHeartRateImportCommitted } from '../src/healthkit/workoutImportEvents';
+import { act, render, screen } from '@testing-library/react-native';
 import App from '../App';
 import { DeviceEventEmitter, NativeModules } from 'react-native';
 import { healthObservation } from '../../../packages/storage/__tests__/localQueryTestSupport';
@@ -53,7 +54,7 @@ const skeleton = 'overview-recent-changes-skeleton';
 const viewport = 'overview-overview-sections';
 
 test.each(['ordinary', 'retired-scene', 'committed-writer'] as const)(
-  'a pending native resume never repaints a stale App Recent Changes viewport: %s',
+  'Recent Changes keeps its mounted data on resume and handles committed writes: %s',
   async mode => {
     jest.useFakeTimers();
     jest.setSystemTime(first);
@@ -64,31 +65,15 @@ test.each(['ordinary', 'retired-scene', 'committed-writer'] as const)(
     let scene: 'ready' | 'pending' = 'ready';
     let active = 1;
     const overviewSceneReadiness = jest.fn(async () => scene);
-    const release = Promise.withResolvers<void>();
-    let held = false;
-    const overviewChartForegroundStamp = jest.fn(async () => {
-      const captured = scene === 'ready' ? { lock, window, active } : null;
-      if (mode !== 'ordinary' && captured?.active === 2 && !held) {
-        // Native took the old positive stamp, but the queued callback is late.
-        held = true;
-        await release.promise;
-      }
-      return captured;
-    });
+    const overviewChartForegroundStamp = jest.fn(async () =>
+      scene === 'ready' ? { lock, window, active } : null,
+    );
     Object.assign(NativeModules.ConversationExecutionModule, {
       overviewSceneReadiness,
       overviewChartForegroundStamp,
     });
     const workouts = jest.mocked(readOverviewHeartWorkout);
     workouts.mockClear();
-    workouts.mockImplementationOnce(
-      ({ signal }) =>
-        new Promise(resolve => {
-          const retire = () => resolve({ result: { status: 'unavailable' } });
-          if (signal.aborted) retire();
-          else signal.addEventListener('abort', retire, { once: true });
-        }),
-    );
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
       await saveOverviewWidgetSelection(f.repository, ['heartRate']);
@@ -121,91 +106,51 @@ test.each(['ordinary', 'retired-scene', 'committed-writer'] as const)(
       expect(admittedReads).toBe(1);
       expect(initialWorkouts).toBe(1);
       const stampReads = overviewChartForegroundStamp.mock.calls.length;
-      expect(stampReads).toBeGreaterThan(0);
-
+      const sceneReads = overviewSceneReadiness.mock.calls.length;
+      const beforeReturn = f.queries.length;
       await act(async () => {
         scene = 'pending';
+        appState.move('inactive');
         appState.move('background');
-      });
-      expect(screen.getByTestId(viewport)).toBe(root);
-      await act(async () => appState.move('active'));
-      // This is red on installed code before depending on the new readiness API.
-      expect(overviewChartForegroundStamp).toHaveBeenCalledTimes(stampReads);
-      await waitFor(() => expect(overviewSceneReadiness).toHaveBeenCalled());
-      const hidden = { includeHiddenElements: true };
-      expect(screen.getByTestId(viewport)).toBe(root);
-      expect(screen.queryByTestId(change)).toBeNull();
-      expect(screen.queryByTestId(skeleton, hidden)).toBeNull();
-      expect(reads()).toBe(admittedReads);
-      expect(overviewChartForegroundStamp).toHaveBeenCalledTimes(stampReads);
-
-      // An emitted wake alone cannot authorize either a new stamp or old paint.
-      await act(async () => {
+        appState.move('active');
         DeviceEventEmitter.emit('ConversationExecutionChanged', {
-          kind: 'overview-scene',
+          kind:
+            mode === 'retired-scene'
+              ? 'overview-scene-retired'
+              : 'overview-scene',
         });
       });
-      expect(screen.queryByTestId(change)).toBeNull();
-      expect(screen.queryByTestId(skeleton, hidden)).toBeNull();
-      expect(reads()).toBe(admittedReads);
+      expect(screen.getByTestId(change)).toBe(metric);
+      expect(screen.getByTestId(viewport)).toBe(root);
+      expect(
+        screen.queryByTestId(skeleton, { includeHiddenElements: true }),
+      ).toBeNull();
+      expect(f.queries.slice(beforeReturn)).toEqual([]);
+      expect(overviewSceneReadiness).toHaveBeenCalledTimes(sceneReads);
       expect(overviewChartForegroundStamp).toHaveBeenCalledTimes(stampReads);
+      expect(workouts).toHaveBeenCalledTimes(initialWorkouts);
 
-      await act(async () => {
-        scene = 'ready';
-        active = 2;
-        DeviceEventEmitter.emit('ConversationExecutionChanged', {
-          kind: 'overview-scene',
+      if (mode === 'committed-writer') {
+        await act(async () => {
+          scene = 'ready';
+          active = 2;
+          await f.repository.put('health_observation', {
+            ...healthObservation(
+              'previous-week',
+              'heart_rate',
+              '2026-11-20T09:00:00.000Z',
+            ),
+            ingestedAt: '2026-11-29T09:45:00.000Z',
+            value: { kind: 'quantity', amount: 66, unit: 'count/min' },
+          });
+          notifyOverviewHeartRateImportCommitted();
         });
-      });
-      if (mode !== 'ordinary') {
-        await waitFor(() => expect(held).toBe(true));
-        expect(screen.queryByTestId(change)).toBeNull();
-        expect(reads()).toBe(admittedReads);
-        if (mode === 'retired-scene') {
-          await act(async () => {
-            DeviceEventEmitter.emit('ConversationExecutionChanged', {
-              kind: 'overview-scene-retired',
-            });
-          });
-          expect(screen.queryByTestId(change, hidden)).toBeNull();
-        } else {
-          await act(async () => {
-            await f.repository.put('health_observation', {
-              ...healthObservation(
-                'previous-week',
-                'heart_rate',
-                '2026-11-20T09:00:00.000Z',
-              ),
-              ingestedAt: '2026-11-29T09:45:00.000Z',
-              value: { kind: 'quantity', amount: 66, unit: 'count/min' },
-            });
-          });
-        }
-        await act(async () => release.resolve());
-        if (mode === 'retired-scene') {
-          expect(screen.queryByTestId(change, hidden)).toBeNull();
-          expect(workouts).toHaveBeenCalledTimes(initialWorkouts);
-          expect(reads()).toBe(admittedReads);
-        } else {
-          const next = await screen.findByTestId(change);
-          expect(next.props.accessibilityLabel).toContain('66 BPM');
-          expect(next.props.accessibilityLabel).not.toBe(label);
-          expect(reads()).toBe(admittedReads + 1);
-        }
-        expect(screen.getByTestId(viewport)).toBe(root);
-        return;
+        const next = await screen.findByTestId(change);
+        expect(next.props.accessibilityLabel).toContain('66 BPM');
+        expect(next.props.accessibilityLabel).not.toBe(label);
+        expect(reads()).toBe(admittedReads + 1);
       }
-      expect(await screen.findByTestId(change)).toBeVisible();
-      expect(screen.getByTestId(change).props.accessibilityLabel).toBe(label);
-      expect(screen.getByTestId(viewport)).toBe(root);
-      expect(screen.queryByTestId(skeleton, hidden)).toBeNull();
-      expect(reads()).toBe(admittedReads);
-      expect(overviewChartForegroundStamp.mock.calls.length).toBeGreaterThan(
-        stampReads,
-      );
-      expect(workouts).toHaveBeenCalledTimes(initialWorkouts + 1);
     } finally {
-      release.resolve();
       await view?.unmount();
       appState.restore();
       f.close();

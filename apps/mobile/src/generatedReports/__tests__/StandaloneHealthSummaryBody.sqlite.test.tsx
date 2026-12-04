@@ -97,39 +97,26 @@ test.each([
   }
 });
 
-test('while native protection is held, locking retires the selected historical read permanently', async () => {
+test('a lock during the selected historical read does not retire it', async () => {
   const f = await fixture();
   const native = nativeProtection();
   try {
     await f.revise(84);
-    let release!: (allowed: boolean) => void;
-    let entered!: () => void;
-    const pending = new Promise<void>(resolve => {
-      entered = resolve;
-    });
-    native.verify.mockImplementationOnce(
-      () =>
-        new Promise<boolean>(resolve => {
-          release = resolve;
-          entered();
-        }),
-    );
     const controller = new AbortController();
     const lost = jest.fn(() => controller.abort());
     const reading = f.read(controller.signal, lost);
-    await pending;
     await act(() => native.lock());
-    expect(lost).toHaveBeenCalledTimes(1);
-    release(true);
-    expect(await reading).toBeNull();
-    expect(native.verify).toHaveBeenCalledTimes(1);
+    expect(lost).not.toHaveBeenCalled();
+    expect(await reading).not.toBeNull();
+    // No app-side protection witness is asked.
+    expect(native.verify).not.toHaveBeenCalled();
     expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
   } finally {
     f.close();
   }
 });
 
-test('the mounted Records destination erases a historical result when its native view lease is revoked', async () => {
+test('the mounted Records destination retains a historical result during a native lock', async () => {
   const f = await fixture();
   const native = nativeProtection();
   const previous = AppState.currentState;
@@ -145,8 +132,8 @@ test('the mounted Records destination erases a historical result when its native
     try {
       expect(await ui.findByText(original)).toBeVisible();
       await act(() => native.lock());
-      expect(ui.queryByText(original)).toBeNull();
-      expect(ui.getByText(copy.unavailable)).toBeVisible();
+      expect(ui.getByText(original)).toBeVisible();
+      expect(ui.queryByText(copy.unavailable)).toBeNull();
       expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
     } finally {
       await ui.unmount();

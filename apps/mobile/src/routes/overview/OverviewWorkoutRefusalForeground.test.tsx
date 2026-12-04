@@ -148,7 +148,7 @@ test.each(['settled', 'busy'] as const)(
         status: 'unavailable',
         reason: 'busy',
       }));
-    const expectedReads = initial === 'busy' ? 2 : 1;
+    const expectedReads = 1;
     const view = await render(panel(true));
     try {
       if (initial === 'busy')
@@ -165,28 +165,22 @@ test.each(['settled', 'busy'] as const)(
         app.move('active');
         lane.transition('active');
       });
-      expect(await screen.findByText('120 BPM')).toBeVisible();
+      const expectedWorkout =
+        initial === 'busy' ? '건강 기록을 불러오지 못했어요.' : '120 BPM';
+      expect(
+        screen.getByTestId('overview-workout-heart-rate-result'),
+      ).toHaveTextContent(expectedWorkout);
       expect(screen.getByText('74 BPM')).toBeVisible();
       expect(ordinary).toHaveBeenCalledTimes(1);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         expectedReads,
       );
 
-      if (initial === 'busy') {
-        expect(
-          lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
-        ).toEqual(lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts);
-        await act(async () => {
-          app.move('background');
-          lane.transition('background');
-          app.move('active');
-          lane.transition('active');
-        });
-        expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
-      }
       await view.rerender(panel(false));
       await view.rerender(panel(true));
-      expect(screen.getByText('120 BPM')).toBeVisible();
+      expect(
+        screen.getByTestId('overview-workout-heart-rate-result'),
+      ).toHaveTextContent(expectedWorkout);
       expect(screen.getByText('74 BPM')).toBeVisible();
       expect(ordinary).toHaveBeenCalledTimes(1);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(

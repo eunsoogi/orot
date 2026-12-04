@@ -92,7 +92,6 @@ function gate() {
   });
   return { promise, release };
 }
-
 test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
   'selected Memory waits for a real uncommitted write: %s',
   async outcome => {
@@ -108,13 +107,31 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
     let writer: Promise<void> | undefined;
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
-      checkProtection.mockResolvedValueOnce(true).mockImplementationOnce(() => {
-        confirmationEntered.release();
-        return confirm.promise.then(() => true);
-      });
+      // Hold delivery of the selected detail's first snapshot transaction
+      // after SQLite releases it, so a real write can overlap that delivery.
+      const transact = file.db.transaction.bind(file.db);
+      let held = false;
+      file.db.transaction = async operation => {
+        let snapshot = false;
+        await transact(tx =>
+          operation(
+            Object.assign(Object.create(tx), {
+              execute(query: string, parameters?: unknown[]) {
+                if (query.includes('memory_parent_quarantine q'))
+                  snapshot = true;
+                return tx.execute(query, parameters as never);
+              },
+            }),
+          ),
+        );
+        if (snapshot && !held) {
+          held = true;
+          confirmationEntered.release();
+          await confirm.promise;
+        }
+      };
       view = await render(<SavedMemoryDetail memoryId={file.id} />);
       await confirmationEntered.promise;
-
       // Hold an actual write after its SQL statement runs but before SQLite commits.
       // Metadata changes exercise the same row without changing its retained bytes.
       writer = file.guarded.transaction(async tx => {
@@ -135,7 +152,6 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
       });
       expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
       expect(screen.queryByText(unavailable)).toBeNull();
-
       if (outcome === 'replaced owner') {
         // The old handle cannot borrow a newly opened owner's protected proof.
         jest
@@ -146,7 +162,6 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
         commit.release();
         await writer;
       });
-
       if (outcome === 'same retained bytes') {
         const body = await screen.findByTestId('saved-memory-verbatim');
         expect(body).toHaveProp('children', file.retained.text);
@@ -156,6 +171,7 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
         expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
       }
       expect(replacementReads).not.toHaveBeenCalled();
+      expect(checkProtection).not.toHaveBeenCalled();
       expect(
         (
           await file.db.execute(
@@ -176,8 +192,7 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
     }
   },
 );
-
-test('native synthetic seed reaches stock Memory detail and reopens the same body after foregrounding', async () => {
+test('native synthetic seed reaches stock Memory detail and keeps the same body after foregrounding', async () => {
   const { mkdtempSync, rmSync } = require('node:fs');
   const { tmpdir } = require('node:os');
   const { join } = require('node:path');
@@ -210,23 +225,18 @@ test('native synthetic seed reaches stock Memory detail and reopens the same bod
       expect(
         (await screen.findByTestId('saved-memory-verbatim')).props.children,
       ).toBe(original.text);
-      const lifecycle = jest.mocked(AppState.addEventListener).mock
-        .lastCall?.[1];
-      if (!lifecycle) throw new Error('No stock detail lifecycle listener.');
-      await act(async () => {
-        lifecycle('background');
-      });
-      expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
+      const shown = screen.getByTestId('saved-memory-verbatim');
       const checksBeforeReturn = checkProtection.mock.calls.length;
-      await act(async () => {
-        lifecycle('active');
-      });
-      expect(
-        (await screen.findByTestId('saved-memory-verbatim')).props.children,
-      ).toBe(original.text);
-      expect(checkProtection.mock.calls.length).toBeGreaterThan(
-        checksBeforeReturn,
-      );
+      for (const phase of ['background', 'active'] as const)
+        await act(async () => {
+          AppState.currentState = phase;
+          for (const [, listener] of jest.mocked(AppState.addEventListener).mock
+            .calls)
+            listener(phase);
+        });
+      // The same body stays through the app switch with no new check.
+      expect(screen.getByTestId('saved-memory-verbatim')).toBe(shown);
+      expect(checkProtection.mock.calls.length).toBe(checksBeforeReturn);
       expect(createAgentMemory).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();

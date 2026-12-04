@@ -148,9 +148,10 @@ test('cold Records URL wins explicit entry once and retires an unfinished Overvi
     const preparedController = prepare.mock.calls[0]![3];
     await waitFor(() => expect(screen.getByText('records')).toBeVisible());
     expect(screen.queryByTestId('startup-surface')).toBeNull();
-    expect(screen.getByTestId('startup-retained-scene')).toHaveProp(
+    // The retained scene is never touch-blocked.
+    expect(screen.getByTestId('startup-retained-scene')).not.toHaveProp(
       'pointerEvents',
-      'auto',
+      'none',
     );
     expect(mounted).toHaveBeenCalledTimes(1);
     expect(switched.mock.calls).toEqual([['records']]);

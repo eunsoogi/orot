@@ -29,21 +29,16 @@ export function useOverviewMetrics() {
   const display = useOverviewDisplayState(activeRead, focused);
   const {
     setHeart,
-    heartReceipt,
     setState,
-    setChartCovered,
     selectionGeneration,
     hasSnapshot,
     publishChart,
     clearSnapshot,
     discardOrdinaryChart,
-    reportUnavailable,
     retireWorkout,
     publishWorkout,
-    readOrdinary,
   } = display;
   const [attempt, setAttempt] = useState(0);
-  const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const readRefs = useOverviewReadRefs(activeRead);
   const { loadGeneration, deferredRead } = readRefs;
   const startupProtection = useRef(createStartupOverviewProtection());
@@ -65,30 +60,24 @@ export function useOverviewMetrics() {
   );
   useOverviewProtectedParentActivity({
     focused,
-    protectedDataLocked,
     loadGeneration,
     activeRead,
     interruptedWorkout,
-    heartReceipt,
+    hasSnapshot,
     deferredRead,
     retry,
-    clearSnapshot,
-    readOrdinary,
-    retireWorkout,
-    publishWorkout,
-    reportUnavailable,
-    setProtectedDataLocked,
     startupProtection: startupProtection.current,
   });
-  useOverviewHeartImports(readOwner, protectedDataLocked, retry, readRefs);
+  useOverviewHeartImports(readOwner, retry, readRefs);
   useEffect(() => {
-    if (!readOwner || !visible.current || protectedDataLocked) return;
+    if (!readOwner || !visible.current) return;
     if (deferOverviewRead(deferredRead)) return;
     const resumeAttempt = deferredRead.current ?? 0;
     deferredRead.current = undefined;
     let active = true;
     tabRead.current = 'pending';
     let withheld = false;
+    let terminalFailure = false;
     const controller = (activeRead.current = new AbortController());
     const selectionStart = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
@@ -122,7 +111,6 @@ export function useOverviewMetrics() {
         },
         selectionCurrent,
         invalidate: invalidateSnapshot,
-        coverChart: setChartCovered,
         decline: retireWorkout,
       });
     interruptedWorkout.current = interruption;
@@ -178,12 +166,17 @@ export function useOverviewMetrics() {
         await finish();
       } catch {
         if (current()) {
+          terminalFailure = true;
           controller.abort();
           setState(hasSnapshot.current ? 'stale' : 'failed');
         }
       } finally {
         if (active && !retries.pending()) {
-          if (tabRead.current !== mayPublish || !current() || withheld)
+          if (terminalFailure) {
+            // An exhausted read is also a result. Only a real invalidator
+            // should reopen it after the user changes tabs.
+            tabRead.current = () => true;
+          } else if (tabRead.current !== mayPublish || !current() || withheld)
             tabRead.current = null;
           if (withheld || (!tabRead.current && !visible.current)) retry();
         }
@@ -197,6 +190,7 @@ export function useOverviewMetrics() {
       () => discardOrdinaryChart(workoutChart.discard()),
       () => {
         clearSnapshot(false);
+        terminalFailure = true;
         controller.abort();
         setState('failed');
       },
@@ -214,7 +208,6 @@ export function useOverviewMetrics() {
   }, [
     claimStartup,
     readOwner,
-    protectedDataLocked,
     attempt,
     readRefs,
     deferredRead,
@@ -226,7 +219,6 @@ export function useOverviewMetrics() {
     clearSnapshot,
     setHeart,
     setState,
-    setChartCovered,
     selectionGeneration,
     hasSnapshot,
     publishWorkout,
@@ -239,7 +231,6 @@ export function useOverviewMetrics() {
     ...(display.widgets ? { widgets: display.widgets } : {}),
     metrics: display.metrics,
     ...(display.traceAttempt ? { traceAttempt: display.traceAttempt } : {}),
-    ...(display.chartCovered ? { chartCovered: true } : {}),
     ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
     quantityTruncated: display.quantityTruncated,
     state: display.state,

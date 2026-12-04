@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -82,7 +76,6 @@ test.each([
   'native lost',
   'delete',
   'already deleted',
-  'delete while native read is held',
   'unknown native',
 ] as const)(
   'uses the current protected archive reader without an additional SELECT: %s',
@@ -188,32 +181,8 @@ test.each([
       }
       const reads = jest.spyOn(connection, 'execute');
       const transactions = jest.spyOn(connection, 'transaction');
-      let allowNative: (ok: boolean) => void = () => {};
-      if (mode === 'delete while native read is held') {
-        native.mockImplementationOnce(
-          () =>
-            new Promise(resolve => {
-              allowNative = resolve;
-            }),
-        );
-      }
       const ui = await render(<Fixture />);
       try {
-        if (mode === 'delete while native read is held') {
-          await waitFor(() => expect(native).toHaveBeenCalledTimes(1));
-          expect(screen.queryByRole('tab')).toBeNull();
-          await act(async () => {
-            await remove();
-            allowNative(true);
-          });
-          expect(screen.queryByRole('tab')).toBeNull();
-          expect(screen.queryByText('강조')).toBeNull();
-          return;
-        }
-        if (mode === 'unknown native') {
-          expect(screen.queryByText('강조')).toBeNull();
-          return;
-        }
         expect(await screen.findByText('강조')).toHaveStyle({
           fontWeight: '700',
         });
@@ -233,11 +202,16 @@ test.each([
                 listener({ kind: 'protectedData', available }),
               );
         });
-        expect(screen.queryByText('관점')).toBeNull();
-        expect(screen.queryByRole('tab')).toBeNull();
-        expect(events.size).toBe(0);
+        if (mode === 'delete') {
+          expect(screen.queryByText('관점')).toBeNull();
+          expect(screen.queryByRole('tab')).toBeNull();
+        } else {
+          // A lock notification or missing native bridge keeps the display.
+          expect(screen.getByText('관점')).toBeVisible();
+          expect(screen.getAllByRole('tab')).toHaveLength(2);
+        }
+        expect(native).not.toHaveBeenCalled();
       } finally {
-        allowNative(false);
         await ui.unmount();
         expect(reads).not.toHaveBeenCalled();
         expect(transactions).not.toHaveBeenCalled();

@@ -1,4 +1,3 @@
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
   subscribeLocalDataClear,
@@ -50,13 +49,8 @@ export function bindArchivedHealthSummarySection(
   };
   const invalidated = dispose;
   signal.addEventListener('abort', dispose, { once: true });
-  const native = watchSavedReportNativeProtection(scope.signal, invalidated);
-  if (!native) {
-    dispose();
-    return;
-  }
+  // Only visibility, clear or deletion retires the section; lock does not.
   cleanups.push(
-    native.dispose,
     subscribeConversationVisibility(invalidated),
     subscribeLocalDataClear(invalidated),
     subscribeLocalSourceDeletion(invalidated),
@@ -66,9 +60,9 @@ export function bindArchivedHealthSummarySection(
     section: {
       revision: report.summaryRevision,
       signal: scope.signal,
-      current: () => current() && native.current(),
+      current: () => !scope.signal.aborted && current(),
       async confirmProtected() {
-        return current() && (await native.confirm()) && current();
+        return !scope.signal.aborted && current();
       },
     } satisfies ArchivedHealthSummarySection,
   };

@@ -1,3 +1,7 @@
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
 import type { EncounterCandidate, EncounterPending } from '@orot/agent-runtime';
 import type { ReviewResult } from './controller';
 
@@ -6,7 +10,6 @@ export interface ReviewState {
   pending?: EncounterPending;
   completedBatches?: number;
   approvalRetired?: boolean;
-  hasIndependentDisplay?: boolean;
   candidates: EncounterCandidate[];
   selected: string[];
 }
@@ -30,20 +33,27 @@ type PresentationSource = {
 
 export function watchEncounterPendingPresentation(
   result: PresentationSource,
+  sourceId: string,
   retire: () => void,
   retireApproval: () => void,
 ) {
   const approval = result.retireSignal;
-  const presentation = result.display?.signal ?? approval;
+  const presentation = result.display?.signal;
   presentation?.addEventListener('abort', retire, { once: true });
-  if (result.display)
-    approval?.addEventListener('abort', retireApproval, { once: true });
+  approval?.addEventListener('abort', retireApproval, { once: true });
+  const clear = subscribeLocalDataClear(retire);
+  const deleted = subscribeLocalSourceDeletion((_origin, ids) => {
+    if (!ids || ids.has(sourceId)) retire();
+  }, 'local');
   return {
     canPresent: () =>
       !presentation?.aborted &&
+      (!approval?.aborted || Boolean(result.display)) &&
       (result.display?.current() ?? result.canPresent?.()) !== false,
     canAct: () => !approval?.aborted && result.canPresent?.() !== false,
     stop() {
+      clear();
+      deleted();
       presentation?.removeEventListener('abort', retire);
       approval?.removeEventListener('abort', retireApproval);
       result.display?.retire();

@@ -125,7 +125,6 @@ export function MedicalDocumentLibraryGrid({
                     sourceId={document.id}
                     expectedContentHash={document.contentHash}
                     ownerRevision={admitted.revision}
-                    protectionGeneration={admitted.scope.protectionGeneration}
                   />
                 ) : null;
               const symbol = (

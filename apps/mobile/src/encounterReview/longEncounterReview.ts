@@ -1,4 +1,3 @@
-import { bindLocalEncounterProtection } from './localEncounterProtection';
 import { matchesLocalEncounterSelection } from './localEncounterSelection';
 import * as remoteReview from './remoteLongEncounterAdmission';
 import {
@@ -15,12 +14,11 @@ import type { resolveSelectedAiProvider } from '../aiFeatures/integration/provid
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../storage/secureDatabase';
 import { openObservedEncounterPageDatabase } from './observedPageDatabase';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { persistEncounterApproval } from '../agent/encounter/persistence';
 import { readLongTranscriptReview } from '../agent/encounter/longTranscriptReviewRead';
 import type { ReviewResult } from './controller';
 import { prepareLocalEncounterExtraction } from './localEncounterPageExtraction';
-import { watchEncounterNativeAdmission } from './nativeAdmission';
+import { watchEncounterOperation } from './encounterOperation';
 import { prepareLongEncounterPending } from './prepareLongEncounterPending';
 import { beginAppleTranscriptRevision } from './appleTranscriptNative';
 import {
@@ -79,11 +77,9 @@ export function createLongEncounterReview(
         (selected && !matchesLocalEncounterSelection(selected, choice))
       )
         return { status: 'unavailable' };
-      const bridge = conversationExecutionNative();
-      const native = local ? bindLocalEncounterProtection(bridge) : bridge;
       const prior = owners.get(sourceId);
       prior?.lease.dispose();
-      const lease = watchEncounterNativeAdmission(native, lifetime, current);
+      const lease = watchEncounterOperation(lifetime, current);
       if (!lease) return { status: 'unavailable' };
       const operation: Owner = { lease, reviewIsCurrent: remote?.isCurrent };
       owners.set(sourceId, operation);
@@ -118,7 +114,6 @@ export function createLongEncounterReview(
           database,
           sourceId,
           signal: lease.signal,
-          native,
           ownerCurrent: () => !signal.aborted && !lifetime.aborted && current(),
         };
         const appleExecutionId = 'encounter-local-long-' + executionId;

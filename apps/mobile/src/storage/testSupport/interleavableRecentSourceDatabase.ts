@@ -14,6 +14,7 @@ interface SyncDatabase {
 /** Synthetic SQLite, matching the native driver's separate direct execute and queued transaction paths. */
 export function openInterleavableRecentSourceDatabase(
   beforeDirectExecute?: (sql: string) => Promise<void> | undefined,
+  observeStatement?: (sql: string) => void,
 ) {
   const { DatabaseSync } = require('node:sqlite') as {
     DatabaseSync: new (path: string) => SyncDatabase;
@@ -22,6 +23,7 @@ export function openInterleavableRecentSourceDatabase(
   let tail = Promise.resolve();
 
   const execute: SqlDatabase['execute'] = async (query, parameters = []) => {
+    observeStatement?.(query);
     const statement = handle.prepare(query);
     if (/^\s*(SELECT|PRAGMA|EXPLAIN)\b/i.test(query))
       return { rows: statement.all(...parameters) };
@@ -39,9 +41,11 @@ export function openInterleavableRecentSourceDatabase(
       const job = tail
         .then(() => new Promise<void>(resolve => setImmediate(resolve)))
         .then(async () => {
+          observeStatement?.('BEGIN TRANSACTION');
           handle.exec('BEGIN TRANSACTION');
           let finalized = false;
           const settle = (command: 'COMMIT' | 'ROLLBACK') => {
+            observeStatement?.(command);
             handle.exec(command);
             finalized = true;
             return { rows: [] };

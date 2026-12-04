@@ -14,7 +14,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test.each(['same-owner', 'revoked', 'replaced'] as const)(
-  're-proves a pre-cohort superseded epoch only on the same active owner: %s',
+  'rereads a pre-cohort superseded epoch only on the same owner: %s',
   async outcome => {
     const lane = await setup();
     const original = NativeModules.OrotProviderDiagnostics;
@@ -69,19 +69,21 @@ test.each(['same-owner', 'revoked', 'replaced'] as const)(
         release();
         await writer;
       });
+      // A lock notification is not an owner change: the same owner rereads.
+      const sameOwner = outcome !== 'replaced';
       await waitFor(() =>
         expect(
           screen.getByTestId('overview-workout-heart-rate-result'),
         ).toHaveTextContent(
-          outcome === 'same-owner'
+          sameOwner
             ? '120 BPM'
             : t('healthRecords.workoutHeartRate.periodUnavailable'),
         ),
       );
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        outcome === 'same-owner' ? 1 : 0,
+        sameOwner ? 1 : 0,
       );
-      if (outcome === 'same-owner')
+      if (sameOwner)
         expect(report).not.toHaveBeenCalledWith(
           'workout_period',
           'overview_settlement',

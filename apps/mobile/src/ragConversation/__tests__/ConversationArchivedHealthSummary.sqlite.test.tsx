@@ -184,13 +184,15 @@ test('the archived summary uses the saved canonical card from one owned presenta
       status: 'available',
       document: { sourceKind: 'health_context_period' },
     });
+    // A pressed source reads the real store; no app protection witness.
     protectedData = false;
     const readsBeforeLock = reloadPeriod.mock.calls.length;
-    expect(await service.read(owner, reference, signal)).toEqual({
-      status: 'unavailable',
+    expect(await service.read(owner, reference, signal)).toMatchObject({
+      status: 'available',
     });
-    expect(reloadPeriod).toHaveBeenCalledTimes(readsBeforeLock);
+    expect(reloadPeriod).toHaveBeenCalledTimes(readsBeforeLock + 1);
     protectedData = true;
+    // A real OS read failure stays a failure.
     reloadPeriod.mockRejectedValueOnce(
       new Error('Protected source unavailable'),
     );

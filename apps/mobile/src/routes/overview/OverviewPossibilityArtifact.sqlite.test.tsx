@@ -122,16 +122,11 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
         protect.protect(false);
         protect.protect(true);
       });
-      expect(screen.queryByText(answer.observations)).toBeNull();
+      expect(screen.getByText(answer.observations)).toBeVisible();
       expect(
-        screen.queryByTestId('generated-report-source-citation-0'),
-      ).toBeNull();
+        screen.getByTestId('generated-report-source-citation-0'),
+      ).toBeVisible();
       expect(generate).toHaveBeenCalledTimes(1);
-      expect(
-        screen.getByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
-      ).toBeTruthy();
-      expect(screen.queryByRole('button', { name: '다시 확인' })).toBeNull();
-      // Reenter with a new mounted read owner; unlocking the old one does not revive it.
       await unmount?.();
       ({ unmount } = await render(<Screen store={cold} send={send} />));
       expect(await screen.findByText(answer.observations)).toBeVisible();
@@ -218,8 +213,10 @@ test('unattached, wrong and interrupted opening owners do not query or create', 
     expect(protection.probe).not.toHaveBeenCalled();
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(
-      screen.getByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
-    ).toBeTruthy();
+      await screen.findByText(
+        '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+      ),
+    ).toBeVisible();
     await act(async () => {
       await store.attachExisting('other', 0, now);
     });

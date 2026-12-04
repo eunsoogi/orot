@@ -21,9 +21,11 @@ export async function readSavedHealthSummaryDetail(
   signal: AbortSignal,
   data: () => Promise<AiFeatureLocalData>,
   confirmHistorical?: () => Promise<boolean>,
+  retentionGuardsPrepared = false,
 ) {
   if (row.key !== `summary:${row.id}` || signal.aborted) return null;
-  await createSymptomSummaryStorage(database).prepareRetentionGuards();
+  if (!retentionGuardsPrepared)
+    await createSymptomSummaryStorage(database).prepareRetentionGuards();
   const original = await readStandaloneSavedHealthSummary(
     database,
     row,
@@ -47,13 +49,16 @@ export async function readSavedHealthSummaryDetail(
     // An unavailable review read must not turn a committed report into a
     // diagnosis, resume anchor, source-action target, or new analysis attempt.
   }
-  if (original.sourceRevision && !(await confirmHistorical?.())) return null;
+  // Only a retained display passes its writer-owner check; a plain read asks
+  // no app-side protection witness.
+  const confirm = confirmHistorical ?? (async () => !signal.aborted);
+  if (original.sourceRevision && !(await confirm())) return null;
   const current = await readStandaloneSavedHealthSummary(database, row, signal);
   if (signal.aborted || !current || original.serialized !== current.serialized)
     return null;
   if (current.sourceRevision) {
-    if (!(await confirmHistorical?.()) || signal.aborted) return null;
-    // Protection confirmation is async. Recheck exact body authority afterwards.
+    if (!(await confirm()) || signal.aborted) return null;
+    // Confirmation is async. Recheck exact body authority afterwards.
     const latest = await readStandaloneSavedHealthSummary(
       database,
       row,

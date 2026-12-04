@@ -1,7 +1,6 @@
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { RagConversationObserver } from '../../ragConversation/service';
-import { watchEncounterNativeAdmission } from '../../encounterReview/nativeAdmission';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { watchEncounterOperation } from '../../encounterReview/encounterOperation';
 import type { ArchivedConversationAnswerTarget } from '../../ragConversation/archivedConversationAnswerTarget';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 
@@ -93,8 +92,8 @@ export function answerMemorySelection(input: {
   return { archived, target, providerOwner, eligible };
 }
 
-/** An archived selection additionally owns a fresh, revocable foreground
- * protected-data lease. No unlock or background return revives an old tap. */
+/** An archived selection is owned by its request and current target only.
+ * Lock notifications and app phase take no part in the explicit save. */
 export function conversationAnswerMemoryAdmission(
   owner: Parameters<typeof observeAnswerMemoryProviderOwner>[0] | undefined,
   target: ArchivedConversationAnswerTarget | undefined,
@@ -103,9 +102,8 @@ export function conversationAnswerMemoryAdmission(
   const provider = owner
     ? observeAnswerMemoryProviderOwner(owner, request)
     : undefined;
-  const execution = target ? conversationExecutionNative() : null;
   const native = target
-    ? watchEncounterNativeAdmission(execution, request, target.current)
+    ? watchEncounterOperation(request, target.current)
     : undefined;
   return {
     signal: native?.signal ?? request,
@@ -113,12 +111,7 @@ export function conversationAnswerMemoryAdmission(
       !request.aborted &&
       (!provider || provider.isCurrent()) &&
       (!target ||
-        Boolean(
-          native &&
-          !native.signal.aborted &&
-          execution?.currentPhase?.() === 'active' &&
-          target.current(),
-        )),
+        Boolean(native && !native.signal.aborted && target.current())),
     async recheck() {
       return (
         (!provider || (await provider.recheck())) &&

@@ -65,8 +65,8 @@ async function bookmarked() {
   return { ...f, db, storage, pin, revise, read };
 }
 
-test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
-  'the mounted Memory detail gates statement maintenance on %s Health Summary admission',
+test.each(['current', 'historical', 'locked', 'warm locked'] as const)(
+  'the mounted Memory detail reads a %s Health Summary once and keeps it on lock',
   async scenario => {
     const f = await bookmarked();
     const previous = AppState.currentState;
@@ -75,7 +75,7 @@ test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
     type Event = Parameters<Parameters<Native['subscribe']>[0]>[0];
     const listeners = new Set<(event: Event) => void>();
     const hasCurrentReference =
-      scenario === 'current' || scenario === 'warm protected';
+      scenario === 'current' || scenario === 'warm locked';
     const verify = jest
       .fn()
       .mockResolvedValue(scenario === 'current' || scenario === 'historical');
@@ -146,12 +146,7 @@ test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
         const historicalNotice = screen.queryByText(
           generatedReportCopy.historicalHealthSummary,
         );
-        if (scenario === 'protected') {
-          expect(
-            await screen.findByText('원본 보고서를 확인할 수 없어요.'),
-          ).toBeVisible();
-          expect(screen.queryByText(original)).toBeNull();
-        } else {
+        {
           const body = await screen.findByText(original);
           expect(body.props.numberOfLines).toBeUndefined();
           const ordered = [
@@ -170,22 +165,21 @@ test.each(['current', 'historical', 'protected', 'warm protected'] as const)(
           for (const node of ordered) expect(node).toBeVisible();
           expect(screen.queryByRole('button')).toBeNull();
         }
-        if (scenario === 'historical') expect(historicalNotice).toBeVisible();
+        if (!hasCurrentReference) expect(historicalNotice).toBeVisible();
         else expect(historicalNotice).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
-        expect(resume).toHaveBeenCalledTimes(scenario === 'current' ? 1 : 0);
-        expect(verify).toHaveBeenCalledTimes(scenario === 'historical' ? 2 : 1);
+        // Maintenance follows the current reference, not an app witness.
+        expect(resume).toHaveBeenCalledTimes(hasCurrentReference ? 1 : 0);
+        expect(verify).not.toHaveBeenCalled();
+        const shown = screen.getByText(original);
         await act(() =>
           listeners.forEach(listener =>
             listener({ kind: 'protectedData', available: false }),
           ),
         );
-        expect(screen.queryByText(original)).toBeNull();
-        expect(
-          screen.queryByTestId('saved-generated-report-detail'),
-        ).toBeNull();
-        if (scenario === 'current')
-          expect(resume.mock.calls[0]?.[0]()).toBe(false);
+        // A lock notification keeps the displayed body.
+        expect(screen.getByText(original)).toBe(shown);
+        expect(verify).not.toHaveBeenCalled();
       } finally {
         releaseStrictRead();
         await view.unmount();

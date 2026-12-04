@@ -1,7 +1,6 @@
 import { formatDateTime, t } from '../i18n';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import {
@@ -129,14 +128,11 @@ export function GeneratedReportFrame({
   selected,
   destination,
   children,
-  onProtectionLost,
 }: {
   readonly selected: boolean;
   readonly destination: boolean;
   readonly children: ReactNode;
-  readonly onProtectionLost?: () => void;
 }) {
-  const [coverage, setCoverage] = useState<number>();
   const library = destination && !selected;
   const Frame = library ? MaterialLibraryScreen : View;
   const contents = (
@@ -153,19 +149,7 @@ export function GeneratedReportFrame({
       {children}
     </Frame>
   );
-  return onProtectionLost ? (
-    <AppointmentPreparationSnapshotSurface
-      onLocalized={generation => {
-        onProtectionLost();
-        setCoverage(generation);
-      }}
-      presentationGeneration={coverage}
-    >
-      {contents}
-    </AppointmentPreparationSnapshotSurface>
-  ) : (
-    contents
-  );
+  return contents;
 }
 
 export function GeneratedReportDescription({

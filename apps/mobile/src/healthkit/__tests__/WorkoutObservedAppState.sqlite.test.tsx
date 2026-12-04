@@ -36,13 +36,17 @@ const actual = jest.requireActual<
 >('../../ragConversation/conversationExecutionNative');
 
 test.each(['Overview', 'Records'] as const)(
-  '%s keeps mounted workout output on two ordinary AppState cycles but retires at the actual protected-data bridge event',
+  '%s keeps mounted workout output on ordinary AppState cycles and retains output through the lock event',
   async surface => {
     const prior = AppState.currentState;
     const native = NativeModules.ConversationExecutionModule;
     const diagnostics = NativeModules.OrotProviderDiagnostics;
     AppState.currentState = 'active';
-    const lane = await setup(openOpSqliteFileQueue());
+    const queue = openOpSqliteFileQueue();
+    const lane = await setup(queue);
+    const statements: string[] = [];
+    queue.observeControl(sql => statements.push(sql));
+    queue.observeSubmit(sql => statements.push(sql));
     const report = jest.fn();
     const protectedNow = jest.fn(async () => true);
     NativeModules.OrotProviderDiagnostics = { enabled: true, report };
@@ -102,6 +106,7 @@ test.each(['Overview', 'Records'] as const)(
           .map(call => call[2]);
       expect(calls()).toBe(1);
       if (surface === 'Records') expect(cause()).toEqual(['initial']);
+      const beforeReturn = statements.length;
       for (let i = 0; i < 2; i++) {
         await phase('inactive');
         await phase('background');
@@ -117,11 +122,15 @@ test.each(['Overview', 'Records'] as const)(
             call[2] === 'started',
         ),
       ).toHaveLength(1);
-      if (surface === 'Records') expect(cause()).toEqual(['initial']);
+      if (surface === 'Records') {
+        expect(cause()).toEqual(['initial']);
+        expect(statements.slice(beforeReturn)).toEqual([]);
+      }
       await act(() => notifyWorkoutImportCommitted());
       await waitFor(() => expect(calls()).toBe(2));
       if (surface === 'Records')
         expect(cause()).toEqual(['initial', 'sourceCommit']);
+      const beforeLock = statements.length;
       await phase('inactive');
       await phase('background');
       protectedNow.mockResolvedValue(false);
@@ -131,7 +140,7 @@ test.each(['Overview', 'Records'] as const)(
           available: false,
         }),
       );
-      expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       protectedNow.mockResolvedValue(true);
       await phase('active');
       await act(() =>
@@ -143,13 +152,11 @@ test.each(['Overview', 'Records'] as const)(
       await waitFor(() =>
         expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy(),
       );
-      expect(calls()).toBe(3);
+      expect(calls()).toBe(2);
       if (surface === 'Records')
-        expect(cause()).toEqual([
-          'initial',
-          'sourceCommit',
-          'appForegroundUnowned',
-        ]);
+        expect(statements.slice(beforeLock)).toEqual([]);
+      if (surface === 'Records')
+        expect(cause()).toEqual(['initial', 'sourceCommit']);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {

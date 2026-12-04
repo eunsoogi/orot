@@ -152,19 +152,9 @@ export function OverviewMetrics({
     data.state === 'ready' ||
     data.state === 'refreshing' ||
     data.state === 'stale';
-  // While physical foreground proof is unresolved, retain geometry but
-  // do not expose the previous chart data or its accessibility actions.
+  // Displayed chart data stays visible and usable; nothing covers it.
   const cover = (content: ReactElement, width?: number | '100%') => (
-    <View
-      importantForAccessibility={
-        data.chartCovered ? 'no-hide-descendants' : 'auto'
-      }
-      accessibilityElementsHidden={data.chartCovered}
-      pointerEvents={data.chartCovered ? 'none' : 'auto'}
-      style={[{ width }, data.chartCovered && styles.coveredChart]}
-    >
-      {content}
-    </View>
+    <View style={{ width }}>{content}</View>
   );
   return (
     <View style={styles.sections} testID="overview-health-sections">

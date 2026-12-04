@@ -9,7 +9,6 @@ import {
 import { Modal, Pressable, View, ScrollView } from 'react-native';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
 import { ConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
-import { conversationExecutionNative } from './conversationExecutionNative';
 import { archivedPairedDetailsFor } from './archivedPairedDetailsBinding';
 import { openArchivedPairedDetail } from './openArchivedPairedDetail';
 import type { ConversationA2UINode } from './conversationA2UI';
@@ -86,7 +85,6 @@ export function ArchivedPairedDetailsSurface({
       if (retire.current === flight) close();
     };
     const result = await openArchivedPairedDetail({
-      native: conversationExecutionNative(),
       signal: ownership.controller.signal,
       current: ownership.current,
       ...bound,

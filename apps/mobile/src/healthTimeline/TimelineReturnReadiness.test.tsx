@@ -92,7 +92,6 @@ test('an unchanged database with a new write revision rebuilds before accepting 
   const view = await renderHook(
     ({ ready }: { ready: boolean }) =>
       useTimelineResults(
-        'allowed',
         ready,
         read,
         range,
@@ -125,12 +124,10 @@ test('reversed dates retain the timeline and can be corrected from the same scre
   await render(
     <TimelineResults
       active
-      access="allowed"
       ready
       calendarStatus="restricted"
       detailNotice={false}
       onDetailState={jest.fn()}
-      onProtectionCover={jest.fn()}
       dates={dates}
       kind={null}
       onDatesChange={onDatesChange}

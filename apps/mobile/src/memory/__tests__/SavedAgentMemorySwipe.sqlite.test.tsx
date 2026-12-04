@@ -220,7 +220,8 @@ test.each([
       expect(JSON.parse(retained.rows[0]?.record_json as string).id).toBe(
         ambiguous,
       );
-    } else if (decision === 'confirm' || rotor) {
+    } else if (decision === 'confirm' || decision === 'locked' || rotor) {
+      // A lock notification before the press keeps the explicit deletion.
       expect(
         new Set((await engine.recall('after')).map(row => row.id)),
       ).toEqual(new Set([neighbor, ambiguous]));

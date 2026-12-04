@@ -31,7 +31,7 @@ test.each([
   'lock then unlock',
   'owner replaced',
 ] as const)(
-  'selected real re-reviewed SQLite memory stays protected across initial contention: %s',
+  'selected real re-reviewed SQLite memory across initial contention: %s',
   async scenario => {
     const f = await historicalMemoryFixture(true);
     // Production lists eligible memory and its withheld metadata before the
@@ -73,21 +73,22 @@ test.each([
       expect(presented).not.toHaveBeenCalled();
       expect(open).toHaveBeenCalledTimes(1);
       if (scenario === 'silent lock') checkProtection.mockResolvedValue(false);
-      if (scenario === 'lock then unlock') {
+      if (scenario === 'lock then unlock')
         for (const notify of nativeListeners) {
           notify({ kind: 'protectedData', available: false });
           notify({ kind: 'protectedData', available: true });
         }
-        await expect(read).resolves.toBeNull();
-      }
       if (scenario === 'owner replaced') open.mockResolvedValue(f.guarded);
       release();
       await writer;
+      // A lock notification or a negative app witness is not a data change;
+      // only a replaced owner withholds the selected detail.
       await expect(read).resolves.toEqual(
-        scenario === 'settled'
+        scenario !== 'owner replaced'
           ? { id: f.id, createdAt: f.retained.createdAt, text: f.retained.text }
           : null,
       );
+      expect(checkProtection).not.toHaveBeenCalled();
       expect(createAgentMemory).not.toHaveBeenCalled();
       expect(
         (await f.db.execute('SELECT value FROM synthetic_historical_pending'))
@@ -105,17 +106,16 @@ test.each([
   },
 );
 
-const overlapCases = ['during confirmation', 'before confirmation'].flatMap(
-  phase =>
-    (
-      [
-        'selection committed',
-        'source revoked',
-        'locked',
-        'selection lost',
-        'owner replaced',
-      ] as const
-    ).map(scenario => ({ phase, scenario })),
+const overlapCases = ['before confirmation'].flatMap(phase =>
+  (
+    [
+      'selection committed',
+      'source revoked',
+      'locked',
+      'selection lost',
+      'owner replaced',
+    ] as const
+  ).map(scenario => ({ phase, scenario })),
 );
 
 test.each(overlapCases)(
@@ -157,16 +157,7 @@ test.each(overlapCases)(
           signal,
         );
       expect((await select('original')).id).toBe('original');
-      if (phase === 'before confirmation') {
-        holdSnapshot = true;
-      } else {
-        checkProtection
-          .mockResolvedValueOnce(true)
-          .mockImplementationOnce(() => {
-            entered();
-            return held;
-          });
-      }
+      if (phase === 'before confirmation') holdSnapshot = true;
       let selected = true;
       const read = readHistoricalSavedMemory(f.id, () => selected);
       try {
@@ -188,7 +179,7 @@ test.each(overlapCases)(
             .mockResolvedValue(guardedNativeDatabase(f.db));
         release();
         await expect(read).resolves.toEqual(
-          scenario === 'selection committed'
+          scenario === 'selection committed' || scenario === 'locked'
             ? {
                 id: f.id,
                 createdAt: f.retained.createdAt,

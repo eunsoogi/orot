@@ -2,11 +2,6 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import {
-  confirmRetainedNativeForeground,
-  useRetainedNativeUnlock,
-} from '../../navigation/confirmRetainedNativeForeground';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -18,7 +13,6 @@ import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
 type Service = Pick<
   AiFeatureServices,
@@ -47,18 +41,13 @@ export function useOverviewDailyReportArtifact(
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
-  const allowed = useRef(false);
   const settled = useRef(false);
   const ownerCurrent = useRef<(() => boolean) | undefined>(undefined);
-  const witness =
-    useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const abort = useCallback(() => {
-    allowed.current = false;
     settled.current = false;
     ownerCurrent.current = undefined;
-    witness.current = undefined;
     displaying.current?.abort();
     displaying.current = undefined;
   }, []);
@@ -67,15 +56,6 @@ export function useOverviewDailyReportArtifact(
     setRead({ status: 'loading' });
     refresh();
   }, [abort]);
-  const confirmForeground = useCallback(() => {
-    const native = conversationExecutionNative();
-    const admitted = witness.current;
-    return confirmRetainedNativeForeground(
-      native,
-      displaying.current?.signal,
-      async () => (await admitted?.confirm('retained')) === true,
-    );
-  }, []);
   const {
     accessVersion,
     canAccess,
@@ -86,13 +66,10 @@ export function useOverviewDailyReportArtifact(
     ownership,
     invalidate,
     abort,
-    () => settled.current && ownerCurrent.current?.() === true,
-    confirmForeground,
+    () => settled.current && ownerCurrent.current?.() !== false,
     actionsCurrent,
   );
-  const canAct = () =>
-    allowed.current && canUseRoute() && ownerCurrent.current?.() !== false;
-  useRetainedNativeUnlock(active, canAccess, invalidate, settled);
+  const canAct = () => canUseRoute() && ownerCurrent.current?.() !== false;
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const todayKey = todayIdentity()?.key;
@@ -124,23 +101,10 @@ export function useOverviewDailyReportArtifact(
       !signal.aborted &&
       canAccess() &&
       todayIdentity()?.key === identity.key;
-    const revoked = () => {
-      if (displaying.current !== controller || signal.aborted) return;
-      abort();
-      setRead({ status: 'error' });
-    };
     setRead({ status: 'loading' });
-    const native = watchSavedReportNativeProtection(
-      signal,
-      revoked,
-      undefined,
-      () => settled.current && ownerCurrent.current?.() === true,
-    );
-    witness.current = native;
     const load = async () => {
       try {
-        if (!native || !(await native.confirm()) || !current()) return;
-        allowed.current = true;
+        if (!current()) return;
         const next = await readOverviewDailyReport({
           identity,
           feature: dailyReport,
@@ -148,13 +112,13 @@ export function useOverviewDailyReportArtifact(
           signal,
           current,
         });
-        if (!next || !(await native.confirm()) || !current()) return;
+        if (!next || !current()) return;
         const owner = next.presentationOwner;
         const failed =
           (next.status === 'empty' && failedDate.current === identity.key) ||
           owner?.() === false;
         ownerCurrent.current = owner;
-        settled.current = !failed && owner?.() === true;
+        settled.current = !failed && next.status !== 'error';
         setRead(failed ? { status: 'error' } : next);
       } catch {
         if (current()) setRead({ status: 'error' });
@@ -178,11 +142,10 @@ export function useOverviewDailyReportArtifact(
 
   const canCreate =
     canAct() &&
-    allowed.current &&
     Boolean(todayKey) &&
     Boolean(session && canSelectConversationChoice(store, session));
   const start = () => {
-    if (!canCreate || creating.current || !canAct() || !allowed.current) return;
+    if (!canCreate || creating.current || !canAct()) return;
     const operation = startConversationReportTurn(
       store,
       canAct,
@@ -219,9 +182,7 @@ export function useOverviewDailyReportArtifact(
   const viewing = canAccess();
   if (!viewing && !(active && canPresent())) return undefined;
   const allowedBody =
-    allowed.current &&
-    read.status === 'saved' &&
-    read.value.context.identity.key === todayKey;
+    read.status === 'saved' && read.value.context.identity.key === todayKey;
   return (
     <OverviewRetainedDailyWidget
       read={

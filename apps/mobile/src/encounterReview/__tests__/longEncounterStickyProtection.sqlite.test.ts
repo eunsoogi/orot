@@ -72,8 +72,8 @@ test('missed native revocation also prevents saving a previously presented exact
     expect(f.controller.state.status).toBe('pending');
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     await f.controller.decide('approve');
-    expect(f.controller.state.status).toBe('unavailable');
-    expect(f.controller.state.pending).toBeUndefined();
+    expect(f.controller.state.status).toBe('pending');
+    expect(f.controller.state.approvalRetired).toBe(true);
     expect(await fixture.rows()).toEqual([]);
     expect(f.calls()).toBe(2);
   } finally {
@@ -94,11 +94,10 @@ test('a gesture after missed native revocation cannot repaint the published Appl
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     f.controller.edit(candidate!.id, 'text', 'Synthetic late edit', shown);
 
-    expect(f.controller.state).toEqual({
-      status: 'unavailable',
-      selected: [],
-      candidates: [],
-    });
+    expect(f.controller.state.status).toBe('pending');
+    expect(f.controller.state.pending).toBe(shown);
+    expect(f.controller.state.candidates[0]?.text).toBe(candidate!.text);
+    expect(f.controller.state.approvalRetired).toBe(true);
     expect(f.calls()).toBe(2);
     expect(await fixture.rows()).toEqual([]);
   } finally {

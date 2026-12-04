@@ -27,9 +27,7 @@ import { createConversationSessionRetention } from '../../ragConversation/conver
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
-
 jest.mock('../openSavedGeneratedReportReferences');
-
 test.each(['contextual', 'exact-local'] as const)(
   'saves the completed Health Summary, never user-authored memory: %s',
   async mode => {
@@ -66,6 +64,20 @@ test.each(['contextual', 'exact-local'] as const)(
         readSavedHealthSummaryReference: readback,
       });
       const generate = jest.fn(async (request: LanguageModelRequest) => {
+        // With no app protection gate the section classifier runs first and
+        // routes this request to the whole-summary bookmark.
+        if (request.tools?.[0]?.name === 'classify-memory-request')
+          return providerSuccess({
+            text: '',
+            finishReason: 'tool_calls' as const,
+            toolCalls: [
+              {
+                id: 'classify',
+                name: 'classify-memory-request',
+                arguments: { intent: 'whole-summary' },
+              },
+            ],
+          });
         const offered = request.tools?.find(
           tool => tool.name === 'remember-health-summary',
         );
@@ -199,7 +211,11 @@ test.each(['contextual', 'exact-local'] as const)(
         } else {
           await waitFor(() => expect(observedOutcome).toHaveBeenCalledTimes(1));
           expect(observedTarget).toHaveBeenCalledWith(reply.id);
-          expect(generate).toHaveBeenCalledTimes(1);
+          expect(
+            generate.mock.calls.filter(
+              ([call]) => call.tools?.[0]?.name !== 'classify-memory-request',
+            ),
+          ).toHaveLength(1);
           expect(readback).toHaveBeenCalledWith(reply.id, expect.any(Function));
           expect(observedOutcome).toHaveBeenCalledWith(
             expect.objectContaining({

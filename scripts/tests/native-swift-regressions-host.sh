@@ -57,3 +57,8 @@ xcrun swiftc "$orot_host_root/ContinuedWork.swift" \
   "$repository_root/scripts/tests/ConversationContinuedReadmissionHostRegression.swift" \
   -o "$orot_host_root/continued-readmission"
 "$orot_host_root/continued-readmission"
+
+# Shipping Schedule resume and first-thumbnail read paths with platform doubles:
+# an unchanged return asks no Calendar permission, and an interrupted first
+# read retries in either completion order.
+(cd "$repository_root" && node scripts/tests/native-return-hosts.mjs "$orot_host_root/native-return")

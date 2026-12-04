@@ -26,17 +26,14 @@ import {
   dailyArtifactFixture,
   identity,
 } from './overviewDailyArtifactTestFixture';
-
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../calendar/calendarBridge', () => ({
   ...jest.requireActual('../../calendar/calendarBridge'),
   createCalendarBridge: jest.fn(),
 }));
-
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
-
 function native() {
   const watchers = new Set<(event: ConversationExecutionEvent) => void>();
   let available = true;
@@ -58,7 +55,6 @@ function native() {
       watch({ kind: 'protectedData', available: next });
   };
 }
-
 const originalPhase = AppState.currentState;
 beforeEach(() => {
   AppState.currentState = 'active';
@@ -117,7 +113,7 @@ test('protected Home reads an existing report, creates only through the shared o
   }
 });
 
-test('native protection loss masks the exact saved body until a new positive read', async () => {
+test('OS file access changes leave the exact saved body visible', async () => {
   const protect = native();
   const f = await dailyArtifactFixture();
   const view = await render(
@@ -132,16 +128,20 @@ test('native protection loss masks the exact saved body until a new positive rea
     await fireEvent.press(
       screen.getByTestId('overview-artifact-daily-report-create'),
     );
-    await screen.findByTestId('overview-artifact-daily-report-body');
+    const body = await screen.findByTestId(
+      'overview-artifact-daily-report-body',
+    );
+    const lookup = jest.spyOn(f.services.dailyReport!, 'lookup');
+    const reads = lookup.mock.calls.length;
     await act(async () => protect(false));
-    expect(
-      screen.queryByTestId('overview-artifact-daily-report-body'),
-    ).toBeNull();
-    expect(
-      screen.getByTestId('overview-artifact-daily-report-create'),
-    ).toBeDisabled();
+    expect(screen.getByTestId('overview-artifact-daily-report-body')).toBe(
+      body,
+    );
     await act(async () => protect(true));
-    await screen.findByTestId('overview-artifact-daily-report-body');
+    expect(screen.getByTestId('overview-artifact-daily-report-body')).toBe(
+      body,
+    );
+    expect(lookup).toHaveBeenCalledTimes(reads);
     expect(f.services.sendRagMessage).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();

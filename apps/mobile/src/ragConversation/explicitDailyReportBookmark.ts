@@ -1,4 +1,3 @@
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import { handleExplicitVisitQuestionsBookmark } from './explicitVisitQuestionsBookmark';
 import {
   latestReportArtifact,
@@ -154,11 +153,6 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
       capture.close();
       return;
     }
-    const abort = new AbortController();
-    const native =
-      target.kind === 'conversation-possibility'
-        ? watchSavedReportNativeProtection(abort.signal, () => {})
-        : undefined;
     try {
       const bookmarks = await openSavedGeneratedReportReferences();
       const parameters = { artifactId: target.artifactId, lease, current };
@@ -166,14 +160,10 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
         target.kind === 'daily-report'
           ? await bookmarks.bookmarkDailyReport(parameters)
           : target.kind === 'conversation-possibility'
-            ? Boolean(
-                native &&
-                (await bookmarks.bookmarkConversationPossibility({
-                  ...parameters,
-                  current: () => current() && native.current(),
-                  confirmProtected: native.confirm,
-                })),
-              )
+            ? await bookmarks.bookmarkConversationPossibility({
+                ...parameters,
+                confirmProtected: async () => current(),
+              })
             : await bookmarks.bookmarkHealthSummary(parameters);
       if (!current()) return;
       if (saved) store.setDraft(id, '');
@@ -181,7 +171,6 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
     } catch {
       if (current()) notice('generatedReportUnavailable');
     } finally {
-      abort.abort();
       capture.close();
     }
   };

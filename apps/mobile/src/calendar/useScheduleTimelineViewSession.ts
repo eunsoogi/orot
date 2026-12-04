@@ -5,7 +5,6 @@ import type {
   ScheduleTimelineHostProps,
 } from './scheduleTimelineProjection';
 import { scheduleTimelineGeometryReady } from './scheduleTimelineGeometry';
-import type { ScheduleTimelineProtection } from './useScheduleTimelineProtectedScope';
 
 let nextSessionRevision = 0;
 export type ScheduleTimelineViewSession = {
@@ -22,7 +21,6 @@ export function useScheduleTimelineViewSession(
     ScheduleTimelineHostProps,
     'headerInset' | 'bottomInset' | 'trailingGutter'
   >,
-  protection?: ScheduleTimelineProtection | null,
 ) {
   const activeGeometry =
     active &&
@@ -38,9 +36,9 @@ export function useScheduleTimelineViewSession(
   useLayoutEffect(() => {
     if (!activeGeometry || route === null) return;
     let current: ScheduleTimelineViewSession | null = null;
-    let locked = false;
+    // A lock notification keeps the mounted viewport; only route ownership ends it.
     const update = () => {
-      const permitted = !locked && (route?.current() ?? true);
+      const permitted = route?.current() ?? true;
       if (!permitted) {
         current = null;
         setEntry(null);
@@ -51,8 +49,7 @@ export function useScheduleTimelineViewSession(
       ) {
         const session: ScheduleTimelineViewSession = {
           revision: ++nextSessionRevision,
-          mounted: () =>
-            current === session && !locked && (route?.current() ?? true),
+          mounted: () => current === session && (route?.current() ?? true),
           current: () =>
             session.mounted() && AppState.currentState === 'active',
         };
@@ -60,11 +57,6 @@ export function useScheduleTimelineViewSession(
         setEntry({ route, session });
       }
     };
-    const safety = protection?.subscribe(event => {
-      if (event.kind !== 'protectedData') return;
-      locked = !event.available;
-      update();
-    });
     const phase = AppState.addEventListener('change', update);
     const signal = route?.subscribe(update);
     update();
@@ -72,9 +64,8 @@ export function useScheduleTimelineViewSession(
       current = null;
       phase.remove();
       signal?.();
-      safety?.();
     };
-  }, [activeGeometry, route, protection]);
+  }, [activeGeometry, route]);
   return activeGeometry && entry?.route === route && entry?.session.mounted()
     ? entry.session
     : null;

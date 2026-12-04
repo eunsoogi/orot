@@ -17,7 +17,7 @@ interface NativeCalendarModule {
   areScheduleTimelineSourceReceiptsCurrent?: (
     sourceOwner: string,
     receipts: string[],
-  ) => Promise<boolean>;
+  ) => Promise<boolean | 'denied'>;
   listScheduleEventsInRange?: (
     fromInclusive: string,
     toExclusive: string,

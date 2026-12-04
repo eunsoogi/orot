@@ -14,7 +14,8 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 
 test.each([
   ['wrong-quote', 'invalid-candidates'],
-  ['locked', 'unavailable'],
+  // A lock notification mid-review is not a failure; the bad quote decides.
+  ['locked', 'invalid-candidates'],
 ] as const)(
   'rejects every candidate when the final page has a bad quote (%s)',
   async (mode, status) => {

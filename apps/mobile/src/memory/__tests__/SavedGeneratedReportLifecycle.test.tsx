@@ -41,7 +41,9 @@ function heldReader() {
 }
 
 function signal(state: 'background' | 'active') {
-  jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1](state);
+  AppState.currentState = state;
+  for (const [, listener] of jest.mocked(AppState.addEventListener).mock.calls)
+    listener(state);
 }
 
 beforeEach(() => {
@@ -50,7 +52,6 @@ beforeEach(() => {
 });
 
 test.each([
-  ['background', () => signal('background')],
   ['source deletion', () => notifyLocalSourceDeleted('local')],
   ['local clear', () => notifyLocalDataCleared()],
 ] as const)(
@@ -72,7 +73,7 @@ test.each([
   },
 );
 
-test('rapid foreground return with the same selected report cannot revive the original read', async () => {
+test('a background and foreground return keeps the same held read and reads once', async () => {
   const requests = heldReader();
   const load = jest.fn(async () => [row]);
   await render(<SavedMemoryDetail memoryId={row.id} load={load} />);
@@ -80,15 +81,19 @@ test('rapid foreground return with the same selected report cannot revive the or
   await act(async () => {
     signal('background');
     signal('active');
-    first.resolve(oldResult);
-    expect(first.isCurrent()).toBe(false);
   });
-  expect(load).toHaveBeenCalledTimes(2);
-  expect(requests).toHaveLength(2);
-  expect(first.isCurrent()).toBe(false);
-  expect(requests[1]!.isCurrent()).toBe(true);
-  await act(async () => requests[1]!.resolve(null));
+  // An ordinary app switch is neither a data change nor a reason to reread.
+  expect(first.isCurrent()).toBe(true);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(requests).toHaveLength(1);
+  await act(async () => first.resolve(null));
   expect(screen.getByRole('alert')).toBeTruthy();
+  await act(async () => {
+    signal('background');
+    signal('active');
+  });
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(requests).toHaveLength(1);
 });
 
 test('opens an authorized summary as a full reader and removes it on source deletion', async () => {

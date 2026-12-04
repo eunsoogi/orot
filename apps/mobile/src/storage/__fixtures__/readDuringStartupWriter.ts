@@ -1,4 +1,3 @@
-import { DeviceEventEmitter } from 'react-native';
 import * as settlement from '../independentReadSettlement';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 
@@ -14,7 +13,7 @@ export function startupReadGate() {
 export async function readDuringStartupWriter(
   input: Parameters<typeof readStartupOverviewSavedSession>[0],
   evidence: string[],
-  revoke: boolean,
+  cancel?: () => void,
 ) {
   const entered = startupReadGate();
   const exit = startupReadGate();
@@ -45,11 +44,8 @@ export async function readDuringStartupWriter(
       }),
     ]);
     expect(evidence).toEqual([]);
-    if (revoke) {
-      DeviceEventEmitter.emit('ConversationExecutionChanged', {
-        kind: 'protectedData',
-        available: false,
-      });
+    if (cancel) {
+      cancel();
       await expect(reading).resolves.toEqual({ status: 'unavailable' });
       expect(evidence).toEqual([]);
     }

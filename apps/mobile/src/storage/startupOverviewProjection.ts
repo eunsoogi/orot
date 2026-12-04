@@ -1,6 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { SelectedOverviewSnapshot } from '../routes/overview/selectedOverviewSnapshot';
-import { createNativeProtectedDataWitness } from './nativeProtectedData';
 import type { OverviewReadContinuity } from './overviewReadContinuity';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 
@@ -31,7 +30,9 @@ export type StartupOverviewLoan = {
 };
 
 /** The appearance entry has already opened local storage. Borrow only the
- * exact configured owner; a startup writer may decline this optional read. */
+ * exact configured owner; a startup writer may decline this optional read.
+ * No app protection sample or lock notification takes part: only the same
+ * owner, epoch and committed data version keep the prepared result. */
 export async function prepareStartupOverviewProjection(
   storage: SecureStorage,
   owner: SqlDatabase,
@@ -39,39 +40,28 @@ export async function prepareStartupOverviewProjection(
   controller: AbortController,
 ): Promise<StartupOverviewLoan | undefined> {
   const { signal } = controller;
-  const protection = createNativeProtectedDataWitness();
-  if (!protection?.isForeground() || signal.aborted) return;
   if (signal.aborted || !storage.isCurrentLocalAgentMemoryDatabase(owner))
     return;
   const epoch = acquireIndependentReadEpoch(owner);
   if (!epoch) return;
   const retire = () => controller.abort();
   const stopWrites = epoch.beforeDispatch(retire);
-  let stopProtection: (() => void) | undefined;
   const release = () => {
     stopWrites?.();
-    stopProtection?.();
     epoch.dispose();
   };
   signal.addEventListener('abort', release, { once: true });
   let transferred = false;
   const current = () =>
     !signal.aborted &&
-    protection.isForeground() &&
     storage.isCurrentLocalAgentMemoryDatabase(owner) &&
     epoch.current();
-  const confirmProtection = async () =>
-    current() && (await protection.confirmAvailable()) && current();
   try {
-    stopProtection = protection.subscribeToLoss(retire);
-    if (signal.aborted) stopProtection();
-    if (!stopWrites || !(await confirmProtection())) return;
+    if (!stopWrites) return;
     const originalVersion = await version(owner);
     if (originalVersion === undefined || !current()) return;
     const confirm = async () =>
-      current() &&
-      (await version(owner)) === originalVersion &&
-      (await confirmProtection());
+      current() && (await version(owner)) === originalVersion && current();
 
     let snapshot: SelectedOverviewSnapshot | undefined;
     let continuity: OverviewReadContinuity | undefined;

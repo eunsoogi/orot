@@ -15,7 +15,6 @@ import {
   readStandaloneSavedHealthSummary,
   readStandaloneSavedHealthSummaryRow,
 } from '../storage/standaloneSavedHealthSummary';
-import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 import type { StandaloneSummarySourceTarget } from './types';
 
 function citedPeriodSources(saved: SavedSymptomSummary) {
@@ -68,11 +67,10 @@ export function createStandaloneSummarySources(
     if (signal.aborted || !isCurrentDatabase?.(database)) return;
     const epoch = acquireIndependentReadEpoch(database);
     if (!epoch) return;
-    const protection = watchSavedReportNativeProtection(signal, () => {});
     const current = () =>
       epoch.current() && !signal.aborted && isCurrentDatabase(database);
     try {
-      if (!protection || !(await protection.confirm()) || !current()) return;
+      if (!current()) return;
       const selected = await readStandaloneSavedHealthSummary(
         database,
         { id: target.turnId, createdAt: target.createdAt },
@@ -84,7 +82,6 @@ export function createStandaloneSummarySources(
         fingerprintText(selected.serialized) !==
           target.standaloneSummaryRevision ||
         !source ||
-        !(await protection.confirm()) ||
         !current()
       )
         return;
@@ -97,13 +94,8 @@ export function createStandaloneSummarySources(
         read: async (
           readSignal: AbortSignal,
         ): Promise<EvidenceSourceReadResult> => {
-          const next = watchSavedReportNativeProtection(readSignal, () => {});
           try {
-            if (
-              !next ||
-              !(await next.confirm()) ||
-              !isCurrentDatabase(database)
-            )
+            if (readSignal.aborted || !isCurrentDatabase(database))
               return unavailable;
             const revision = acquireIndependentReadEpoch(database);
             if (!revision) return unavailable;
@@ -131,8 +123,7 @@ export function createStandaloneSummarySources(
               });
               const { report } = snapshot;
               if (!report) return unavailable;
-              return (await next.confirm()) &&
-                !signal.aborted &&
+              return !signal.aborted &&
                 !readSignal.aborted &&
                 revision.current() &&
                 isCurrentDatabase(database)
@@ -150,13 +141,10 @@ export function createStandaloneSummarySources(
             }
           } catch {
             return unavailable;
-          } finally {
-            next?.dispose();
           }
         },
       };
     } finally {
-      protection?.dispose();
       epoch.dispose();
     }
   };

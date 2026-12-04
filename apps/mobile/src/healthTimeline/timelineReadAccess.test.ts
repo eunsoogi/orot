@@ -11,7 +11,6 @@ import {
   readTimelineRecord,
   timelinePageSize,
 } from './healthTimelineRecords';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { attachProtectedReadEpoch } from '../storage/protectedReadLease';
 import {
   isCurrentLocalAgentMemoryDatabase,
@@ -19,11 +18,9 @@ import {
 } from '../storage/secureDatabase';
 import {
   readProtectedTimeline,
-  TimelineReadRestricted,
   TimelineReadRetired,
 } from './timelineReadAccess';
 
-jest.mock('../storage/nativeProtectedData');
 jest.mock('../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -33,20 +30,9 @@ const owner: SqlDatabase = {
   execute: jest.fn(),
   transaction: jest.fn(),
 };
-let loseAccess: () => void;
-const unsubscribe = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
-    isForeground: () => true,
-    readAvailability: async () => true,
-    confirmAvailable: async () => true,
-    subscribeToLoss(listener) {
-      loseAccess = listener;
-      return unsubscribe;
-    },
-  });
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
   jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(true);
   attachProtectedReadEpoch(owner, {
@@ -60,17 +46,25 @@ beforeEach(() => {
   });
 });
 
-test('protection lost while opening storage prevents any read from dispatching', async () => {
-  jest.mocked(openLocalAgentMemoryDatabase).mockImplementationOnce(async () => {
-    loseAccess();
-    return owner;
-  });
+test('a real storage open failure stays a read failure and dispatches nothing', async () => {
+  jest
+    .mocked(openLocalAgentMemoryDatabase)
+    .mockRejectedValueOnce(new Error('Synthetic protected file unavailable'));
   const read = jest.fn();
-  await expect(readProtectedTimeline(read)).rejects.toBeInstanceOf(
-    TimelineReadRestricted,
+  await expect(readProtectedTimeline(read)).rejects.toThrow(
+    'Synthetic protected file unavailable',
   );
   expect(read).not.toHaveBeenCalled();
-  expect(unsubscribe).toHaveBeenCalledTimes(1);
+});
+
+test('the read asks no app-side protection witness', async () => {
+  await expect(
+    readProtectedTimeline(async sql => {
+      await sql.execute('SELECT 1');
+      return 'synthetic';
+    }),
+  ).resolves.toBe('synthetic');
+  expect(openLocalAgentMemoryDatabase).toHaveBeenCalledTimes(1);
 });
 
 test('a retired owner cannot publish results even after the read finishes', async () => {
@@ -82,7 +76,6 @@ test('a retired owner cannot publish results even after the read finishes', asyn
       return ['synthetic'];
     }),
   ).rejects.toThrow('The local read was superseded.');
-  expect(unsubscribe).toHaveBeenCalledTimes(1);
 });
 
 test('pagination and detail cannot acquire a replacement store with the same ID', async () => {

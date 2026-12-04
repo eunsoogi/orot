@@ -16,10 +16,6 @@ test.each(['save', 'retire', 'return'] as const)(
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const move = installReportAppState();
-    const recheck = jest
-      .fn()
-      .mockResolvedValueOnce(false)
-      .mockResolvedValue(true);
     let active = true;
     const listeners = new Set<() => void>();
     const owner = {
@@ -41,7 +37,6 @@ test.each(['save', 'retire', 'return'] as const)(
     model.mockResolvedValue({
       title: '운동 상담',
       signal: generation.signal,
-      recheck,
       save,
       discard: () => generation.abort(),
     });
@@ -95,10 +90,11 @@ test.each(['save', 'retire', 'return'] as const)(
       expect(save).not.toHaveBeenCalled();
       if (scenario === 'return') {
         const title = screen.getByTestId('recording-title-proposal');
+        // An app return keeps the same proposal usable with no re-check.
         await move('inactive');
         await move('active');
         expect(screen.getByTestId('recording-title-proposal')).toBe(title);
-        expect(screen.getByTestId('recording-title-save')).toBeDisabled();
+        expect(screen.getByTestId('recording-title-save')).toBeEnabled();
         expect(save).not.toHaveBeenCalled();
         await move('background');
         await move('active');

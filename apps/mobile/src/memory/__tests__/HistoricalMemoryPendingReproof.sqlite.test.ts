@@ -37,7 +37,7 @@ test.each([
   'lock and unlock',
   'owner replaced',
 ] as const)(
-  'reproves retained text only after a write overlapping confirmation settles: %s',
+  'reproves retained text only after a write overlapping the first snapshot settles: %s',
   async scenario => {
     const fixture = await historicalMemoryFixture(true);
     const confirming = barrier();
@@ -63,16 +63,17 @@ test.each([
           }
           return fixture.db.execute(query, parameters);
         },
-        transaction(operation) {
+        async transaction(operation) {
           snapshotReads += 1;
-          return fixture.db.transaction(operation);
+          await fixture.db.transaction(operation);
+          if (snapshotReads === 1) {
+            // Hold delivery of the first snapshot while a write overlaps it.
+            confirming.release();
+            await confirm.promise;
+          }
         },
       });
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
-      checkProtection.mockResolvedValueOnce(true).mockImplementationOnce(() => {
-        confirming.release();
-        return confirm.promise.then(() => true);
-      });
       const presented = jest.fn();
       read = readHistoricalSavedMemory(fixture.id).then(value => {
         presented(value);
@@ -88,13 +89,12 @@ test.each([
       confirm.release();
       await new Promise<void>(resolve => setImmediate(resolve));
       expect(presented).not.toHaveBeenCalled();
-      if (scenario === 'lock and unlock') {
+      // A lock notification is not a data change and does not cancel.
+      if (scenario === 'lock and unlock')
         for (const notify of nativeListeners) {
           notify({ kind: 'protectedData', available: false });
           notify({ kind: 'protectedData', available: true });
         }
-        await expect(read).resolves.toBeNull();
-      }
       if (scenario === 'owner replaced') {
         // A new handle can read the same retained bytes but cannot continue
         // proof on behalf of the database owner that began the request.
@@ -105,7 +105,7 @@ test.each([
       commit.release();
       await writer;
       await expect(read).resolves.toEqual(
-        scenario === 'unchanged'
+        scenario === 'unchanged' || scenario === 'lock and unlock'
           ? {
               id: fixture.id,
               createdAt: fixture.retained.createdAt,
@@ -114,6 +114,7 @@ test.each([
           : null,
       );
       expect(createAgentMemory).not.toHaveBeenCalled();
+      expect(checkProtection).not.toHaveBeenCalled();
       if (scenario === 'owner replaced') expect(snapshotReads).toBe(1);
       if (scenario === 'unchanged') {
         // Settlement grants local display only. It must not turn the saved

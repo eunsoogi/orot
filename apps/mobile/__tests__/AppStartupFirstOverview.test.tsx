@@ -107,7 +107,7 @@ jest.mock(
 );
 
 test.each(['settled', 'recovered', 'appearance-retry'] as const)(
-  'configured App retains the stock scene through initial inbox %s',
+  'configured App shows the stock scene without a startup cover through initial inbox %s',
   async mode => {
     const finishTrace = captureColdOverviewHostTrace('app-' + mode);
     jest.clearAllMocks();
@@ -177,9 +177,10 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
           appearanceUnavailable = false;
           await fireEvent.press(within(recovery).getByRole('button'));
         }
-        expect(screen.getByTestId('startup-surface')).toBeVisible();
+        // No startup cover: the first route shows while the inbox settles.
+        expect(screen.queryByTestId('startup-surface')).toBeNull();
         await waitFor(() => expect(appointments.list).toHaveBeenCalled());
-        expect(screen.queryByTestId('overview-screen')).toBeNull();
+        expect(await screen.findByTestId('overview-screen')).toBeVisible();
         expect(providerRead).not.toHaveBeenCalled();
         expect(syncLocalPreviouslyRequestedHealthKit).not.toHaveBeenCalled();
         await act(async () => release());
@@ -187,7 +188,12 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
           const recovery = await screen.findByTestId(
             'startup-recovery-surface',
           );
-          expect(screen.queryByTestId('overview-screen')).toBeNull();
+          // A genuine inbox failure offers Retry over the mounted scene.
+          expect(
+            screen.getByTestId('overview-screen', {
+              includeHiddenElements: true,
+            }),
+          ).toBeTruthy();
           expect(providerRead).not.toHaveBeenCalled();
           expect(syncLocalPreviouslyRequestedHealthKit).not.toHaveBeenCalled();
           unavailable = false;
@@ -195,9 +201,9 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
         }
         expect(await screen.findByTestId('overview-screen')).toBeVisible();
         expect(screen.queryByTestId('startup-surface')).toBeNull();
-        expect(screen.getByTestId('startup-retained-scene')).toHaveProp(
+        expect(screen.getByTestId('startup-retained-scene')).not.toHaveProp(
           'pointerEvents',
-          'auto',
+          'none',
         );
         expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(1);
         expect(rootURLBridge.acknowledge).not.toHaveBeenCalled();
@@ -215,9 +221,9 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
         );
         await fireEvent.press(screen.getByTestId('assistant-appearance-save'));
         expect(await screen.findByText('Synthetic assistant')).toBeVisible();
-        expect(screen.getByTestId('startup-retained-scene')).toHaveProp(
+        expect(screen.getByTestId('startup-retained-scene')).not.toHaveProp(
           'pointerEvents',
-          'auto',
+          'none',
         );
         expect(appearanceStore.load).toHaveBeenCalledTimes(initialOwnerReads);
         expect(createConversationSessions).toHaveBeenCalledTimes(stores);

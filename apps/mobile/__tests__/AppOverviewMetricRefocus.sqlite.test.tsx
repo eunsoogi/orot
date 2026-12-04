@@ -162,7 +162,7 @@ test.each([
     }
     if (mode === 'locked') {
       await act(async () => f.setProtection(false));
-      expect(producer.signal.aborted).toBe(true);
+      expect(producer.signal.aborted).toBe(false);
     }
     if (mode === 'midnight') {
       const next = new Date(start);
@@ -206,11 +206,6 @@ test.each([
         expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled(),
       );
       expect(f.queries.filter(chartQuery).length).toBe(2);
-      return;
-    }
-    if (mode === 'locked') {
-      expect(screen.queryByLabelText(/72/u)).toBeNull();
-      expect(workouts).toHaveBeenCalledTimes(1);
       return;
     }
     await waitFor(() =>

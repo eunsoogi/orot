@@ -13,17 +13,6 @@ jest.mock('../readers', () => ({ openGeneratedReportReader: jest.fn() }));
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: ({
-      children,
-    }: {
-      children: import('react').ReactNode;
-    }) => children,
-  }),
-);
 
 const phase = AppState.currentState;
 afterEach(() => {
@@ -32,7 +21,7 @@ afterEach(() => {
 });
 
 test.each(['lock', 'database replacement'])(
-  'keeps the archived citation destination on ordinary return and retires on %s',
+  'keeps the archived citation on return and handles %s',
   async retirement => {
     AppState.currentState = 'active';
     const move = installReportAppState();
@@ -98,14 +87,17 @@ test.each(['lock', 'database replacement'])(
     expect(read).toHaveBeenCalledTimes(1);
     if (retirement === 'lock') {
       await act(() => witness.set(false, true));
+      expect(screen.getByText('70.5 kg')).toBe(original);
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
     } else {
       await move('background');
       databaseCurrent = false;
       await move('active');
+      expect(screen.queryByText('70.5 kg')).toBeNull();
+      expect(
+        screen.getByTestId('generated-report-source-unavailable'),
+      ).toBeVisible();
     }
-    expect(screen.queryByText('70.5 kg')).toBeNull();
-    expect(
-      screen.getByTestId('generated-report-source-unavailable'),
-    ).toBeVisible();
   },
 );

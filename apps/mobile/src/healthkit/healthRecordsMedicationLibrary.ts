@@ -1,6 +1,5 @@
 import type { DoseEvent } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import type {
   RecordRepository,
@@ -73,17 +72,13 @@ export async function listLocalHealthRecordMedicationData(
   return listHealthRecordMedicationData(await openLocalStorage(), request);
 }
 
-/** Only the monthly view uses this owner fence; medication Details is unchanged. */
+/** Only the monthly view uses this owner fence; medication Details is unchanged.
+ * No app protection sample is asked: a real open/read failure stays a failure
+ * and a committed write during the read retires the snapshot. */
 export async function readProtectedMedicationMonth(
   request: HealthMedicationPageRequest,
   openOwner: () => Promise<SqlDatabase>,
-  protection = conversationExecutionNative(),
 ): Promise<HealthRecordsMedicationData> {
-  if (
-    !protection?.bridgeAvailable ||
-    (await protection.protectedDataAvailable()) !== true
-  )
-    throw new Error('Protected medication records are unavailable.');
   const owner = await openOwner();
   const epoch = acquireIndependentReadEpoch(owner);
   if (!epoch) throw new Error('Protected medication records are unavailable.');
@@ -92,10 +87,7 @@ export async function readProtectedMedicationMonth(
       createRecordRepository(owner),
       request,
     );
-    if (
-      (await protection.protectedDataAvailable()) !== true ||
-      !epoch.current()
-    )
+    if (!epoch.current())
       throw new Error('Protected medication records have changed.');
     return result;
   } finally {

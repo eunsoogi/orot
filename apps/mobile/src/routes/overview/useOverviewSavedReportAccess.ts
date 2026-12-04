@@ -1,16 +1,13 @@
-import type { RefObject } from 'react';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
 
-/** Resume both saved Overview report readers through the same positive
- * foreground policy; a missing receipt always follows the ordinary read path. */
+/** Keep a settled Overview read mounted while ordinary navigation retires actions. */
 export function useOverviewSavedReportAccess(
   active: boolean,
   ownership: NavigationRouteOwnership | undefined,
   invalidate: () => void,
   retire: () => void,
-  retained: RefObject<ReturnType<typeof holdOverviewSavedReportContinuity>>,
+  settled: () => boolean,
   actionsCurrent?: () => boolean,
 ) {
   return useRetainedRouteDataAccess(
@@ -18,8 +15,8 @@ export function useOverviewSavedReportAccess(
     ownership,
     invalidate,
     retire,
-    () => retained.current?.isRetained() === true,
-    () => retained.current?.confirmForeground() ?? Promise.resolve(false),
+    settled,
     actionsCurrent,
+    true,
   );
 }

@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
 import App from '../App';
+import { withAppointmentChangeEvents } from '../src/appointments/appointmentChangeEvents';
 import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
@@ -18,7 +19,6 @@ import {
   expectSavedVisitReadFailure,
   savedOverviewQuestions,
 } from '../test-helpers/overviewFixtures';
-
 jest.mock('../src/ragConversation/conversationExecutionNative');
 let protectedData = true;
 const watchers = new Set<(event: ConversationExecutionEvent) => void>();
@@ -45,7 +45,6 @@ beforeEach(() => {
     },
   });
 });
-
 const mockPrepareVisit = jest.fn();
 const mockLoadQuestions = jest.fn(async (id: string) =>
   savedOverviewQuestions(id, ['예약별 합성 질문: ' + id]),
@@ -63,7 +62,6 @@ jest.mock('../src/aiFeatures/integration/featureServices', () => {
     }),
   };
 });
-
 test('a visit canceled after Home loads never falls back to another future Calendar visit', async () => {
   const shown = appointment('취소할 표시 예약', 60_000);
   const other = appointment('다른 미래 Calendar 예약', 3_600_000, true);
@@ -77,12 +75,16 @@ test('a visit canceled after Home loads never falls back to another future Calen
   );
   expect(await screen.findByTestId(createVisit)).toBeDisabled();
   expect(screen.getByText(shown.clinicLabel!)).toBeVisible();
-  await store.repository.cancel(shown.id);
+  await act(async () =>
+    withAppointmentChangeEvents(store.repository).cancel(shown.id),
+  );
   await act(async () => exposeProtectedData(true));
   await expectSavedVisitReadFailure();
   expect(screen.queryByTestId('appointment-preparation')).toBeNull();
   expect(screen.queryByText(other.clinicLabel!)).toBeNull();
-  expect(mockLoadQuestions).not.toHaveBeenCalled();
+  expect(mockLoadQuestions.mock.calls.every(([id]) => id === shown.id)).toBe(
+    true,
+  );
   expect(mockPrepareVisit).not.toHaveBeenCalled();
 });
 jest.mock('../src/backup/backupSupport', () => ({

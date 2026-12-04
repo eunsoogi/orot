@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { useAppRuntimeActive } from './AppRuntimeActivation';
 import { useRecapRecovery } from '../transcription/useRecapRecovery';
@@ -21,17 +20,9 @@ export function useAppAuxiliaryRuntime(
   const backupPreparation = useBackupPreparation(active);
   useEffect(() => {
     if (!active) return;
-    let previousState = AppState.currentState;
-    // Only previously approved import categories participate.
+    // Scan saved import preferences once at startup. Committed changes and
+    // manual sync have their own entry points.
     syncLocalPreviouslyRequestedHealthKit();
-    const subscription = AppState.addEventListener('change', nextState => {
-      const returnedToForeground =
-        (previousState === 'background' || previousState === 'inactive') &&
-        nextState === 'active';
-      previousState = nextState;
-      if (returnedToForeground) syncLocalPreviouslyRequestedHealthKit();
-    });
-    return () => subscription.remove();
   }, [active]);
   useEffect(
     () => (active ? observeForegroundWorkoutChanges() : undefined),

@@ -26,10 +26,10 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 const click = () =>
   fireEvent.press(screen.getByRole('link', { name: 'First original' }));
-const unavailable = '현재 열 수 없는 자료예요.';
+const body = 'Synthetic paragraph 1.';
 
 test.each([true, false])(
-  'a native lock (event=%s) cancels a held verified citation without a JS phase change',
+  'a native lock (event=%s) does not cancel the user-pressed citation or hide the body',
   async emit => {
     const native = reportNativeWitness();
     jest.mocked(conversationExecutionNative).mockReturnValue(native.adapter);
@@ -39,25 +39,24 @@ test.each([true, false])(
     const held = new Promise<void>(finish => {
       release = finish;
     });
-    let proved = false;
+    let resolved = false;
     resolve.mockImplementationOnce(async (...args) => {
       const selected = await realResolve(...args);
-      proved = selected?.kind === 'external';
+      resolved = selected?.kind === 'external';
       await held;
       return selected;
     });
     try {
       await click();
-      await waitFor(() => expect(proved).toBe(true));
+      await waitFor(() => expect(resolved).toBe(true));
       const signal = resolve.mock.calls[0]?.[2];
-      expect(AppState.currentState).toBe('active');
       await act(() => {
         native.set(false, emit);
-        if (emit) expect(signal?.aborted).toBe(true);
       });
+      expect(signal?.aborted).toBe(false);
       await act(release);
-      expect(await screen.findByText(unavailable)).toBeVisible();
-      expect(browser).not.toHaveBeenCalled();
+      expect(screen.getByText(body)).toBeVisible();
+      await waitFor(() => expect(browser).toHaveBeenCalledTimes(1));
     } finally {
       release();
       f.close();
@@ -65,7 +64,7 @@ test.each([true, false])(
   },
 );
 
-test('the browser return remains unavailable when protected data is still locked despite JS foreground', async () => {
+test('a browser return retains the body while native data is locked', async () => {
   const move = installReportAppState();
   const native = reportNativeWitness();
   jest.mocked(conversationExecutionNative).mockReturnValue(native.adapter);
@@ -76,9 +75,9 @@ test('the browser return remains unavailable when protected data is still locked
     await move('background');
     native.set(false);
     await move('active');
-    expect(await screen.findByText(unavailable)).toBeVisible();
+    expect(screen.getByText(body)).toBeVisible();
     expect(read).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Synthetic paragraph 1.')).toBeNull();
+    expect(screen.getByText(body)).toBeVisible();
   } finally {
     f.close();
   }
@@ -98,69 +97,27 @@ test('a successful link with no prompt departure does not grant an unrelated lat
     instant.mockReturnValue(1_000_000);
     await move('background');
     await move('active');
-    expect(await screen.findByText(unavailable)).toBeVisible();
+    expect(screen.getByText(body)).toBeVisible();
     expect(read).toHaveBeenCalledTimes(1);
   } finally {
     f.close();
   }
 });
 
-test.each([true, false])(
-  'a native lock (event=%s) also rejects a held browser-return read after active',
-  async emit => {
-    const move = installReportAppState();
-    const native = reportNativeWitness();
-    jest.mocked(conversationExecutionNative).mockReturnValue(native.adapter);
-    const { f, browser, read } = await openReport();
-    const original = read.getMockImplementation()!;
-    let release!: () => void;
-    const held = new Promise<void>(finish => {
-      release = finish;
-    });
-    let captured = false;
-    read.mockImplementationOnce(async (...args) => {
-      const value = await original(...args);
-      captured = Boolean(value);
-      await held;
-      return value;
-    });
-    try {
-      await click();
-      await waitFor(() => expect(browser).toHaveBeenCalledTimes(1));
-      await move('background');
-      await move('active');
-      await waitFor(() => expect(captured).toBe(true));
-      const signal = read.mock.calls[1]?.[1];
-      expect(signal?.aborted).toBe(false);
-      await act(() => {
-        native.set(false, emit);
-        if (emit) expect(signal?.aborted).toBe(true);
-      });
-      await act(release);
-      expect(await screen.findByText(unavailable)).toBeVisible();
-      expect(screen.queryByText('Synthetic paragraph 1.')).toBeNull();
-      expect(browser).toHaveBeenCalledTimes(1);
-    } finally {
-      release();
-      f.close();
-    }
-  },
-);
-
-test('no native bridge cannot authorize a browser handoff', async () => {
+test('a pressed citation opens from the saved record without a native protection bridge', async () => {
   jest.mocked(conversationExecutionNative).mockReturnValue(null);
   const { f, resolve, browser } = await openReport();
   try {
     await click();
-    expect(await screen.findByText(unavailable)).toBeVisible();
-    expect(resolve).not.toHaveBeenCalled();
-    expect(browser).not.toHaveBeenCalled();
+    expect(screen.getByText(body)).toBeVisible();
+    await waitFor(() => expect(browser).toHaveBeenCalledTimes(1));
+    expect(resolve).toHaveBeenCalledTimes(1);
   } finally {
     f.close();
   }
 });
 
-test('a verified returned body is revoked on native lock while JS still reports active', async () => {
+test('a verified returned body remains visible on native lock while JS reports active', async () => {
   const move = installReportAppState();
   const native = reportNativeWitness();
   jest.mocked(conversationExecutionNative).mockReturnValue(native.adapter);
@@ -171,12 +128,12 @@ test('a verified returned body is revoked on native lock while JS still reports 
     await move('background');
     await move('active');
     expect(await screen.findByText('Synthetic paragraph 1.')).toBeVisible();
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(1);
     expect(AppState.currentState).toBe('active');
     await act(() => native.set(false, true));
-    expect(await screen.findByText(unavailable)).toBeVisible();
-    expect(screen.queryByText('Synthetic paragraph 1.')).toBeNull();
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(body)).toBeVisible();
+    expect(screen.getByText(body)).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(1);
   } finally {
     f.close();
   }
@@ -201,19 +158,13 @@ test.each([
       await click();
       await waitFor(() => expect(browser).toHaveBeenCalledTimes(1));
       await move('inactive');
-      expect(screen.queryByText('Synthetic paragraph 1.')).toBeNull();
+      expect(screen.getByText(body)).toBeVisible();
       if (departure === 'late') clock.mockReturnValue(1_000_000);
       if (departure !== 'none') await move('background');
       expect(read).toHaveBeenCalledTimes(1);
       await move('active');
-      if (departure === 'prompt') {
-        expect(await screen.findByText('Synthetic paragraph 1.')).toBeVisible();
-        expect(read).toHaveBeenCalledTimes(2);
-        expect(read.mock.calls[1]?.[0]).toEqual(read.mock.calls[0]?.[0]);
-      } else {
-        expect(await screen.findByText(unavailable)).toBeVisible();
-        expect(read).toHaveBeenCalledTimes(1);
-      }
+      expect(screen.getByText(body)).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(1);
       expect(nav.getSnapshot().currentRoute.key).toBe(route);
       expect(browser).toHaveBeenCalledTimes(1);
     } finally {

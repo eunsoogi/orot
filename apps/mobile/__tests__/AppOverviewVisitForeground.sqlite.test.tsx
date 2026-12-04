@@ -26,12 +26,6 @@ import {
 } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
 
 jest.mock('../src/ragConversation/conversationExecutionNative');
-jest.mock(
-  '../src/appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () =>
-    require('../src/routes/overview/testSupport/overviewSnapshotSurfaceFixture')
-      .overviewSnapshotSurfaceFixture,
-);
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
@@ -41,7 +35,7 @@ jest.mock(
 );
 
 test.each(['saved', 'generated'] as const)(
-  'stock App preserves the mounted %s Visit through foreground proof and removes it on protection loss',
+  'stock App preserves the mounted %s Visit through foreground return and file-access notifications',
   async mode => {
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -150,6 +144,7 @@ test.each(['saved', 'generated'] as const)(
       expect(savedReads).toBeGreaterThan(0);
       if (mode === 'generated') expect(generatedReads).toBeGreaterThan(0);
       const prepared = generated.prepare.mock.calls.length;
+      const sceneReads = overviewSceneReadiness.mock.calls.length;
 
       await act(async () => {
         scene = 'pending';
@@ -167,7 +162,7 @@ test.each(['saved', 'generated'] as const)(
       expect(screen.getByTestId('overview-overview-sections', hidden)).toBe(
         dashboard,
       );
-      expect(overviewSceneReadiness).toHaveBeenCalled();
+      expect(overviewSceneReadiness).toHaveBeenCalledTimes(sceneReads);
       await act(async () => {
         scene = 'ready';
         activeEpoch++;
@@ -210,7 +205,9 @@ test.each(['saved', 'generated'] as const)(
           available: false,
         });
       });
-      expect(privateBody()).toBeNull();
+      expect(privateBody()).toBe(displayed);
+      expect(readSaved).toHaveBeenCalledTimes(savedReads);
+      expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
     } finally {
       await act(async () => release?.(false));
       await view?.unmount();

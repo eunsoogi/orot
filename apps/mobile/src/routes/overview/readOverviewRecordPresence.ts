@@ -40,7 +40,7 @@ export async function readOverviewRecordPresence(signal: AbortSignal) {
   const present = await hasOverviewSavedRecords(database);
   return {
     present,
-    // The caller still awaits native protection before publishing this snapshot.
+    // A completed read still belongs only to the database it opened.
     isCurrent: () => storage.isCurrentLocalAgentMemoryDatabase(database),
   };
 }

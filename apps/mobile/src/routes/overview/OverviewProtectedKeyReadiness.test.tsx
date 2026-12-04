@@ -51,7 +51,6 @@ test.each([
   'null-key',
   'invalid-key',
   'rejected-key',
-  'native-denied',
   'keychain-locked',
   'wake-before-active',
   'replaced-owner',
@@ -72,12 +71,9 @@ test.each([
       'no-event',
       'one-wake',
     ].includes(fault);
-    const markRefusal = keyLocked || fault === 'native-denied';
+    const markRefusal = keyLocked;
     const validKey = 'a'.repeat(64);
-    if (fault === 'native-denied') {
-      key.mockResolvedValue(validKey);
-      stock.protectedDataAvailable.mockResolvedValue(false);
-    } else if (keyLocked) {
+    if (keyLocked) {
       key.mockRejectedValue(
         Object.assign(new Error('Synthetic locked keychain'), {
           code: '-25308',
@@ -101,9 +97,8 @@ test.each([
       await exact(new Date(), new AbortController().signal, publish, denial),
     ).toBe('discarded');
     expect(denial).toHaveBeenCalledTimes(markRefusal ? 1 : 0);
-    expect(stock.protectedDataAvailable).toHaveBeenCalledTimes(
-      fault === 'native-denied' ? 1 : 0,
-    );
+    // Only a real Keychain read failure is handled; no app witness is asked.
+    expect(stock.protectedDataAvailable).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
 
@@ -120,7 +115,7 @@ test.each([
       begin: jest.fn(async () => false),
       end: jest.fn(),
       isActive: jest.fn(async () => false),
-      protectedDataAvailable: async () => null, // The separate workout reader has no witness here.
+      protectedDataAvailable: async () => null,
       subscribe: listener => {
         wake = listener;
         return jest.fn();
@@ -133,7 +128,7 @@ test.each([
       expect(observed).toHaveBeenCalledTimes(3);
       expect(key).toHaveBeenCalledTimes(3);
       expect(open).not.toHaveBeenCalled();
-      expect(settings.openLocalAgentMemoryDatabase).not.toHaveBeenCalled();
+      // The chart never falls back to the writer projection.
       expect(loadOverviewMetrics).not.toHaveBeenCalled();
 
       if (fault === 'one-wake') {
@@ -163,11 +158,7 @@ test.each([
         AppState.currentState = 'active';
         await act(async () => wake?.({ kind: 'foreground' }));
       }
-      if (
-        fault === 'native-denied' ||
-        fault === 'keychain-locked' ||
-        fault === 'wake-before-active'
-      ) {
+      if (fault === 'keychain-locked' || fault === 'wake-before-active') {
         await waitFor(() => expect(hook.result.current.state).toBe('ready'));
         if (fault === 'wake-before-active')
           await act(async () => {
@@ -197,7 +188,6 @@ test.each([
           expect(observed).toHaveBeenCalledTimes(exhausted + 1);
         }
       }
-      expect(settings.openLocalAgentMemoryDatabase).not.toHaveBeenCalled();
       expect(loadOverviewMetrics).not.toHaveBeenCalled();
       expect(stock.rawWriter.execute).not.toHaveBeenCalled();
       expect(stock.rawWriter.transaction).not.toHaveBeenCalled();

@@ -8,14 +8,8 @@ import {
 } from './testSupport/overviewVisitContinuityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () =>
-    require('./testSupport/overviewSnapshotSurfaceFixture')
-      .overviewSnapshotSurfaceFixture,
-);
 
-test('generated Visit shares the retained owner and rechecks protection without reading on return', async () => {
+test('generated Visit keeps the same card without protection probes or reads on return', async () => {
   const callbacks = new Set<(phase: AppStateStatus) => void>();
   const previousAppEvents = jest
     .mocked(AppState.addEventListener)
@@ -43,11 +37,14 @@ test('generated Visit shares the retained owner and rechecks protection without 
       includeHiddenElements: true,
     });
   try {
-    await fireEvent.press(await screen.findByTestId(create));
+    const createButton = await screen.findByTestId(create);
+    expect(f.confirmProtection).not.toHaveBeenCalled();
+    await fireEvent.press(createButton);
+    const explicitChecks = f.confirmProtection.mock.calls.length;
     const question = await screen.findByTestId('inline-visit-select-0');
     const appointmentReads = f.loadAppointment.mock.calls.length;
-    expect(shield().props.parkOnSameWindowDetach).toBe(true);
-    expect(shield().props.retireOnWindowRebind).toBe(true);
+    expect(shield().props.parkOnSameWindowDetach).toBeUndefined();
+    expect(shield().props.retireOnWindowRebind).toBeUndefined();
 
     await move('inactive');
     await move('background');
@@ -73,22 +70,16 @@ test('generated Visit shares the retained owner and rechecks protection without 
     expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
     expect(screen.queryByText(loading, all)).toBeNull();
     expect(f.prepare).toHaveBeenCalledTimes(1);
+    expect(f.confirmProtection).toHaveBeenCalledTimes(explicitChecks);
 
-    // Same owner and phase order, but actual native protection denies it.
     await move('background');
-    await move('active', false);
     await act(async () => f.protect(false));
-    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
-    await act(async () => f.phase('active'));
-    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
-    expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
+    await move('active', false);
+    expect(screen.getByTestId('inline-visit-select-0', all)).toBe(returned);
     await act(async () => f.protect(true));
-    const readmitted = await screen.findByTestId('inline-visit-select-0');
-    expect(readmitted).not.toBe(returned);
-    expect(f.loadAppointment.mock.calls.length).toBeGreaterThan(
-      appointmentReads,
-    );
-    expect(f.prepare).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('inline-visit-select-0', all)).toBe(returned);
+    expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
+    expect(f.confirmProtection).toHaveBeenCalledTimes(explicitChecks);
   } finally {
     await view.unmount();
     if (previousAppEvents) subscription.mockImplementation(previousAppEvents);

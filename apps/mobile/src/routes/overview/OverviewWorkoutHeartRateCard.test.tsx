@@ -47,8 +47,10 @@ test('displays the direct period average only on the opted-in visible card and n
     expect(lane.queryWorkoutHeartRate).not.toHaveBeenCalled();
     expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     expect(lane.querySamples).not.toHaveBeenCalled();
+    // A lock notification keeps the displayed card without a re-query.
     await act(() => lane.revoke());
-    expect(result()).not.toHaveTextContent('120');
+    expect(result()).toHaveTextContent('120 BPM');
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await view.unmount();
   } finally {
     lane.close();
@@ -56,7 +58,7 @@ test('displays the direct period average only on the opted-in visible card and n
 });
 
 test.each(['deleted', 'locked', 'blurred', 'changed'])(
-  'does not show a native period read held during %s',
+  'a native period read held during %s: only a lock keeps it',
   async reason => {
     const lane = await setup();
     try {
@@ -91,6 +93,15 @@ test.each(['deleted', 'locked', 'blurred', 'changed'])(
           ).toISOString(),
         });
       }
+      if (reason === 'locked') {
+        // A lock notification neither cancels nor hides the in-flight read.
+        expect(lane.cancelWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+        await act(() => release(resultFor(request)));
+        await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        await view.unmount();
+        return;
+      }
       if (reason !== 'changed')
         expect(lane.cancelWorkoutPeriodHeartRate).toHaveBeenCalledWith(
           request.callId,
@@ -107,31 +118,17 @@ test.each(['deleted', 'locked', 'blurred', 'changed'])(
   },
 );
 
-test('a repository replacement during final native confirmation does not release the result', async () => {
+test('a repository replacement during the native read does not release the result', async () => {
   const lane = await setup();
   try {
-    let release!: (value: ReturnType<typeof resultFor>) => void;
-    lane.queryWorkoutPeriodHeartRate.mockReturnValueOnce(
-      new Promise(resolve => {
-        release = resolve;
-      }),
-    );
+    const held = lane.holdNativeQuery();
     const view = await render(
       <OverviewWorkoutHeartRateCard active width={undefined} />,
     );
-    await waitFor(() =>
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
-    );
-    const request = lane.queryWorkoutPeriodHeartRate.mock.calls[0]![0];
-    const gate = lane.holdSecondProbe();
-    // The new hook uses exactly one final post-native confirmation. Arrange
-    // an already-admitted first probe so that confirmation itself is held.
+    await held.entered;
     await act(async () => {
-      await lane.consumeProbe();
-      release(resultFor(request));
-      await gate.entered;
       lane.replaceOwner();
-      gate.release(true);
+      held.release(true);
     });
     expect(result()).not.toHaveTextContent('120');
     await view.unmount();
@@ -140,21 +137,23 @@ test('a repository replacement during final native confirmation does not release
   }
 });
 
-test('reimport during the last pre-native confirmation sends no cohort', async () => {
+test('reimport during the native read sends no stale cohort result', async () => {
   const lane = await setup();
   try {
-    const gate = lane.holdSecondProbe();
+    const held = lane.holdNativeQuery();
     const view = await render(
       <OverviewWorkoutHeartRateCard active width={undefined} />,
     );
-    await gate.entered;
+    await held.entered;
+    const replacement = lane.holdNativeQuery();
     await lane.repository.put('health_observation', {
       ...lane.first,
       endedAt: new Date(Date.parse(lane.first.endedAt!) + 30_000).toISOString(),
     });
-    await act(() => gate.release(true));
-    expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+    await act(() => held.release(true));
+    // The superseded result is not shown; the new cohort reads again.
     expect(result()).not.toHaveTextContent('120');
+    replacement.release(true);
     await view.unmount();
   } finally {
     lane.close();

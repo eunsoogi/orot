@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { watchEncounterNativeAdmission } from '../encounterReview/nativeAdmission';
+import {
+  watchEncounterOperation,
+  type EncounterOperation,
+} from '../encounterReview/encounterOperation';
 import { t } from '../i18n';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import {
   removeSavedMemory,
   savedMemoryRemovalTarget,
@@ -12,7 +14,7 @@ import type { SavedMemory } from './unifiedSavedMemories';
 import type { useSavedMemories } from './useSavedMemories';
 
 type Read = NonNullable<ReturnType<typeof useSavedMemories>['readyRead']>;
-type Protection = NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
+type Protection = EncounterOperation;
 type Target = {
   read: Read;
   started?: true;
@@ -55,8 +57,7 @@ export function useSavedMemorySwipeActions({
     if (!read.rows.includes(row)) return;
     const target: Target = { read };
     pending.current = target;
-    const protection = watchEncounterNativeAdmission(
-      conversationExecutionNative(),
+    const protection = watchEncounterOperation(
       new AbortController().signal,
       () => current(target),
     );
@@ -107,8 +108,7 @@ export function useSavedMemorySwipeActions({
     if (requirePhysical && removal.capability !== 'admitted') return;
     const target = claim(row);
     if (!target) return;
-    // A rotor event may be delivered after a native lock notification. Reprove
-    // protection before displaying the alert, then again before its write.
+    // A rotor action reconfirms the same current list row before its alert.
     if (
       requirePhysical &&
       (!(await target.protection?.confirm()) || !current(target))

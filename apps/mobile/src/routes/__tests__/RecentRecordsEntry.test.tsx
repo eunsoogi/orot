@@ -163,7 +163,7 @@ test('an indexed source failure leaves the verified report visible without banne
   }
 });
 
-test('a fresh native denial after startup contention prevents the deferred media read', async () => {
+test('settles the deferred media read based on SQLite after startup contention', async () => {
   const startup = holdRecentTestPage<void>();
   let allowed = true;
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -194,10 +194,10 @@ test('a fresh native denial after startup contention prevents the deferred media
       await operation;
     });
     expect(
-      await screen.findByTestId('records-recent-sources-error'),
-    ).toBeTruthy();
-    expect(screen.queryByText('Synthetic carried-forward file')).toBeNull();
-    expect(screen.queryByTestId('records-recent-source-visit:30')).toBeNull();
+      await screen.findByText('Synthetic carried-forward file'),
+    ).toBeVisible();
+    expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
+    expect(loadRecentSourceMaterial).toHaveBeenCalledTimes(1);
   } finally {
     startup.resolve();
     await operation?.catch(() => undefined);

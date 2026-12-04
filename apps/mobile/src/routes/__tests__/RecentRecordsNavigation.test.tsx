@@ -157,6 +157,8 @@ test('lists five categories together and opens each selected protected destinati
     report,
     expect.any(AbortSignal),
     expect.any(Function),
+    undefined,
+    true,
   );
 
   await fireEvent.press(screen.getByTestId('navigation-back'));

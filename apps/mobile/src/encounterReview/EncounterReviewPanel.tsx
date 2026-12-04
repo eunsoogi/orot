@@ -1,4 +1,3 @@
-import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -65,7 +64,7 @@ export function EncounterReviewPanel({
     // controller there so a held selection cannot dispatch from a retired route.
     const update = () => {
       if (retired) return;
-      if (owner && !owner.isCurrent()) {
+      if (owner && !(owner.isRetained?.() ?? owner.isCurrent())) {
         if (!admitted) return;
         admitted = false;
         controller.dispose();
@@ -73,9 +72,9 @@ export function EncounterReviewPanel({
         setState({ status: 'unavailable', candidates: [], selected: [] });
         return;
       }
-      if (admitted) return;
+      if (admitted || owner?.isCurrent() === false) return;
       // A declined leave may return this exact mounted route. Restore under a
-      // fresh protected lifetime; never replay a retired callback or generation.
+      // fresh route lifetime; never replay a retired callback or generation.
       admitted = true;
       controller.activate();
       controller.restore();
@@ -144,16 +143,7 @@ export function EncounterReviewPanel({
           })}
         </AppText>
       ) : null}
-      {pending && candidates && state.hasIndependentDisplay ? (
-        <AppointmentPreparationSnapshotSurface
-          key={pending.threadId}
-          onLocalized={() => controller.retireVisibleReview(pending)}
-        >
-          {candidates}
-        </AppointmentPreparationSnapshotSurface>
-      ) : (
-        candidates
-      )}
+      {candidates}
       <EncounterReviewActions
         status={state.status}
         titleAction={

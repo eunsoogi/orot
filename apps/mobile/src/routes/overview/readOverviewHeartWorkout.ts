@@ -12,10 +12,6 @@ import {
   hasPendingWorkoutMetadata,
 } from '../../storage/protectedReadEpoch';
 import { awaitOverviewWorkoutStartupPhase } from './awaitOverviewWorkoutStartupPhase';
-import {
-  bindAcceptedOverviewWorkoutDisplay,
-  revalidateAcceptedOverviewWorkout,
-} from './acceptedOverviewWorkoutDisplay';
 import type { OverviewWorkoutReadOwner } from './overviewWorkoutForeground';
 import {
   bindOverviewWorkoutReadScope,
@@ -32,14 +28,13 @@ export const unavailableOverviewWorkout = { status: 'unavailable' } as const;
 type Read = {
   result: WorkoutPeriodResult;
   recoveryOwnerCurrent?: () => boolean;
+  snapshotCurrent?: () => boolean;
   recoverWorkoutOnForeground?: () => Promise<Read | undefined>;
-  revalidate?: ReturnType<typeof revalidateAcceptedOverviewWorkout>;
 };
 type PreviousWorkoutOwner = Readonly<{
   database: SqlDatabase;
   period: WorkoutPeriod;
   cohort: readonly PeriodWorkout[];
-  dataVersion?: number;
   choice: string | null;
 }>;
 const trace = workoutReadDiagnostics('overview');
@@ -58,8 +53,12 @@ export async function readOverviewHeartWorkout(
   const native = conversationExecutionNative();
   const current = () =>
     !signal.aborted && parentCurrent() && native?.currentPhase?.() === 'active';
-  const confirm = async () =>
-    current() && (await native?.protectedDataAvailable()) === true && current();
+  // Ownership and phase only; the app asks no separate protection witness.
+  // Keep the asynchronous boundary so a committing writer settles first.
+  const confirm = async () => {
+    await null;
+    return current();
+  };
   try {
     if (
       !native?.bridgeAvailable ||
@@ -87,11 +86,8 @@ export async function readOverviewHeartWorkout(
     const owned = () => liveOwner() && current();
     const settle = () =>
       awaitIndependentReadSettlement(database, undefined, signal);
-    const dataVersion = async () =>
-      (await database.execute('PRAGMA data_version')).rows[0]?.data_version;
     let priorCohort = previous?.cohort;
     let priorChoice = previous?.choice;
-    let originalVersion: number | undefined;
     let preparedForRecovery: boolean | undefined;
     let recoveredNative = false;
     while (owned()) {
@@ -105,26 +101,10 @@ export async function readOverviewHeartWorkout(
       try {
         const eligible = bindOverviewWorkoutReadScope(target, owned, settle);
         if (!eligible()) return unavailable;
-        const version = await dataVersion();
-        if (typeof version !== 'number' || !Number.isSafeInteger(version))
-          return unavailable;
-        originalVersion ??= previous?.dataVersion ?? version;
-        if (originalVersion !== version) return unavailable;
         const repository = createRecordRepository(database);
         const cohort = overviewWorkoutCohortFence(priorCohort);
         let observed: readonly PeriodWorkout[] | undefined;
         let observedChoice: string | null | undefined;
-        const accepted = bindAcceptedOverviewWorkoutDisplay({
-          target,
-          database,
-          repository,
-          period,
-          ownsScope: owned,
-          awaitWriter: settle,
-          confirm,
-          admitted: eligible,
-          cohort: cohort.dispatched,
-        });
         const { result, nativeUnavailable, transientBridgeFailure } =
           await readOverviewWorkoutChoicePeriod(undefined, period, {
             repository,
@@ -135,7 +115,6 @@ export async function readOverviewHeartWorkout(
             readSavedSelection: true,
             observeSelection: async witness => {
               observedChoice = witness;
-              await accepted.observeSelection(witness);
             },
             observeReadCohort: value => {
               observed = value;
@@ -144,11 +123,11 @@ export async function readOverviewHeartWorkout(
               (priorChoice === undefined || observedChoice === priorChoice) &&
               cohort.admit(value),
           });
+        // The active database epoch and exact dispatched cohort fence this read.
         const resultCurrent = async () =>
           (!hasPendingWorkoutMetadata(database) || (await settle())) &&
           eligible() &&
           (await confirm()) &&
-          (await dataVersion()) === version &&
           eligible();
         // An epoch lost after the shared proof uses the same one reacquisition.
         const validated = result && (await resultCurrent());
@@ -198,7 +177,6 @@ export async function readOverviewHeartWorkout(
             database,
             period,
             choice: observedChoice,
-            dataVersion: version,
             cohort: dispatched.map(workout => ({ ...workout })),
           };
           let recoveryClaimed = false;
@@ -227,11 +205,8 @@ export async function readOverviewHeartWorkout(
         return {
           result,
           recoveryOwnerCurrent,
-          revalidate: revalidateAcceptedOverviewWorkout(
-            target,
-            liveOwner,
-            confirm,
-          ),
+          snapshotCurrent: () =>
+            liveOwner() && target.epoch?.current() === true,
         };
       } finally {
         if (!retained) target.epoch?.dispose();

@@ -2,8 +2,7 @@ type ReadWaiter = {
   foreground?: (isActive: boolean) => void;
 };
 
-/** Inactive is allowed to park an existing local read, but cannot authorize data
- * until foreground and native data protection are both positively confirmed. */
+/** Inactive parks an existing local read until the app is active again. */
 export function confirmOverviewWorkoutProtection<T extends ReadWaiter>(
   current: (owner: T) => boolean,
   phase: () => string,

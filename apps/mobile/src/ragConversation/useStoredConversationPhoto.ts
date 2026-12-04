@@ -5,8 +5,6 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
-import { conversationExecutionNative } from './conversationExecutionNative';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import { readStoredConversationPhoto } from './conversationStoredPhotos';
 import { storedPhotoReplyForMessage } from './conversationBubblePaint';
@@ -32,8 +30,6 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
   useEffect(() => {
     setPhoto(undefined);
     if (!owner || !reply) return;
-    const protection = createNativeProtectedDataWitness();
-    if (!protection) return;
     let invalidated = false;
     let flight: object | undefined;
     let recoveryPending = false;
@@ -48,8 +44,9 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
       invalidated = true;
       retire();
     };
-    const owns = () =>
-      !invalidated && owner.current() && protection.isForeground();
+    // The stored photo is read once; lock notifications and app phase keep it.
+    // A real read failure stays a failure, and only a real change retires it.
+    const owns = () => !invalidated && owner.current();
     const admit = () => {
       if (!owns() || (unconfirmed && readAttempted)) return;
       if (flight) {
@@ -61,23 +58,16 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
       const current = () => flight === attempt && owns();
       let published = false;
       (async () => {
-        if (!current() || !(await protection.confirmAvailable()) || !current())
-          return;
-        // A second positive notification may wake a blocked protection probe,
-        // but it must not replay an unconfirmed row's completed physical read.
+        if (!current()) return;
+        // A foreground wake must not replay an unconfirmed row's completed
+        // physical read.
         readAttempted = true;
         const images = await readStoredConversationPhoto(
           owner.lease,
           reply,
           current,
         );
-        if (
-          !images ||
-          !current() ||
-          !(await protection.confirmAvailable()) ||
-          !current()
-        )
-          return;
+        if (!images || !current()) return;
         published = true;
         setPhoto({
           owner,
@@ -98,24 +88,10 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
         });
     };
     const stop = [
-      protection.subscribeToLoss(retire),
       subscribeConversationVisibility(invalidate),
       subscribeLocalDataClear(invalidate),
       subscribeLocalSourceDeletion(invalidate),
     ];
-    let stopRecovery: (() => void) | undefined;
-    try {
-      // These notifications wake a fresh read; only its protected reproof can show pixels.
-      stopRecovery = conversationExecutionNative()?.subscribe(event => {
-        if (
-          event.kind === 'foreground' ||
-          (event.kind === 'protectedData' && event.available)
-        )
-          queueMicrotask(admit);
-      });
-    } catch {
-      // Loss remains sticky if the recovery listener cannot be installed.
-    }
     const foreground = unconfirmed
       ? AppState.addEventListener('change', phase => {
           if (phase === 'active') queueMicrotask(admit);
@@ -125,7 +101,6 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
     return () => {
       invalidated = true;
       flight = undefined;
-      stopRecovery?.();
       foreground?.remove();
       stop.forEach(remove => remove());
     };

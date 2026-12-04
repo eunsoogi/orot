@@ -83,7 +83,7 @@ it('shows normal retry on a failed recovery rather than an empty result', async 
   expect(screen.getByText('아직 저장된 기억이 없어요.')).toBeTruthy();
 });
 
-it('does not issue a queued recovery while hidden or backgrounded', async () => {
+it('does not issue a queued recovery while hidden, nor reread on return', async () => {
   const load = jest.fn().mockResolvedValue([memory]);
   let state!: ReturnType<typeof useSavedMemories>;
   function Probe({ enabled }: { enabled: boolean }) {
@@ -98,12 +98,12 @@ it('does not issue a queued recovery while hidden or backgrounded', async () => 
   expect(load).toHaveBeenCalledTimes(1);
   expect(state.rows).toEqual([]);
   await view.rerender(<Probe enabled />);
-  const change = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
-  await act(async () => change('background'));
+  // Showing the screen again is not a data change and reads nothing.
+  expect(load).toHaveBeenCalledTimes(1);
   await act(async () => {
     notifyLocalDataCleared();
     state.refresh();
   });
   expect(load).toHaveBeenCalledTimes(2);
-  expect(state.rows).toEqual([]);
+  expect(state.rows).toEqual([memory]);
 });

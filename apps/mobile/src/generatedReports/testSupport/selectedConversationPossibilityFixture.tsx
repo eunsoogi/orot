@@ -72,63 +72,45 @@ export async function expectSelectedRecordsPossibility(
     await historical.unmount();
   }
 
-  let permitFirst!: (allowed: boolean) => void;
-  const first = new Promise<boolean>(resolve => {
-    permitFirst = resolve;
-  });
-  probe.mockReturnValueOnce(first);
+  const opens = jest.mocked(openLocalAgentMemoryDatabase);
   const view = await render(
     <GeneratedReportDetailDestination row={row} active />,
   );
   try {
-    await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText(visibleBody)).toBeNull();
-    await act(async () => {
-      permitFirst(true);
-      await first;
-    });
+    // The first body comes from the real store read; no app-side probe gates it.
     expect(await screen.findByText(visibleBody)).toBeTruthy();
+    expect(probe).not.toHaveBeenCalled();
     expect(
       screen.queryByTestId('generated-report-bookmark-original'),
     ).toBeNull();
+    const settled = opens.mock.calls.length;
     await act(() => {
       for (const available of [false, true])
         for (const listener of [...listeners])
           listener({ kind: 'protectedData', available });
     });
-    expect(screen.queryByText(visibleBody)).toBeNull();
+    // A lock notification alone keeps the displayed body and reads nothing.
+    expect(screen.getByText(visibleBody)).toBeTruthy();
+    expect(opens.mock.calls.length).toBe(settled);
+    expect(probe).not.toHaveBeenCalled();
   } finally {
-    permitFirst(false);
     await view.unmount();
   }
 
-  probe.mockClear();
-  let allowLate!: (allowed: boolean) => void;
-  const late = new Promise<boolean>(resolve => {
-    allowLate = resolve;
-  });
-  probe
-    .mockResolvedValueOnce(true)
-    .mockResolvedValueOnce(true)
-    .mockReturnValueOnce(late);
-  const heldView = await render(
+  // A real deletion of the exact original is reflected by the next read.
+  expect(
+    await createRecordRepository(database).delete(
+      'health_observation',
+      syntheticSourceId,
+    ),
+  ).toBe(true);
+  const afterDelete = await render(
     <GeneratedReportDetailDestination row={row} active />,
   );
   try {
-    await waitFor(() => expect(probe).toHaveBeenCalledTimes(3));
-    await act(async () => {
-      expect(
-        await createRecordRepository(database).delete(
-          'health_observation',
-          syntheticSourceId,
-        ),
-      ).toBe(true);
-      allowLate(true);
-      await late;
-    });
-    expect(screen.queryByText(visibleBody)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(visibleBody)).toBeNull());
+    expect(probe).not.toHaveBeenCalled();
   } finally {
-    allowLate(false);
-    await heldView.unmount();
+    await afterDelete.unmount();
   }
 }

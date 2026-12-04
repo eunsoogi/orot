@@ -18,10 +18,7 @@ import {
   type TimelineQuery,
 } from './healthTimelineRecords';
 import { timelineRecordTime } from './timelineAppointmentTime';
-import type {
-  readProtectedTimeline,
-  useTimelineReadAccess,
-} from './timelineReadAccess';
+import type { readProtectedTimeline } from './timelineReadAccess';
 import { useTimelineDates } from './useTimelineDates';
 import { useTimelineResults } from './useTimelineResults';
 
@@ -31,12 +28,10 @@ const label = (kind: TimelineFilter | null) =>
 
 export function TimelineResults({
   active,
-  access,
   ready,
   calendarStatus,
   detailNotice,
   onDetailState,
-  onProtectionCover,
   dates,
   kind,
   onDatesChange,
@@ -45,12 +40,10 @@ export function TimelineResults({
   read,
 }: {
   readonly active: boolean;
-  readonly access: ReturnType<typeof useTimelineReadAccess>['access'];
   readonly ready: boolean;
   readonly calendarStatus: 'checking' | 'allowed' | 'restricted';
   readonly detailNotice: boolean;
   readonly onDetailState: (state: 'opened' | 'closed' | 'retired') => void;
-  readonly onProtectionCover: () => void;
   readonly dates: { start: string; end: string };
   readonly kind: TimelineFilter | null;
   readonly onDatesChange: (dates: { start: string; end: string }) => void;
@@ -69,7 +62,6 @@ export function TimelineResults({
     retry,
     captureOwner,
   } = useTimelineResults(
-    access,
     ready,
     read,
     range,
@@ -79,26 +71,23 @@ export function TimelineResults({
   );
   const picker = useTimelineDates(dates, ready, onDatesChange, captureOwner);
 
-  const restricted = access === 'restricted' || page.status === 'restricted';
   const sections = useMemo(
     () => timelineSections(page.records),
     [page.records],
   );
   const footer = !range
     ? t('healthTimeline.invalidRange')
-    : restricted
-      ? t('healthTimeline.restricted')
-      : access === 'checking' || page.status === 'loading'
-        ? t('healthTimeline.loading')
-        : page.status === 'failed'
-          ? t('healthTimeline.failed')
-          : page.records.length === 0
-            ? includesVisits && calendarStatus === 'restricted'
-              ? t('healthTimeline.availableEmpty')
-              : includesVisits && calendarStatus === 'checking'
-                ? null
-                : t('healthTimeline.empty')
-            : null;
+    : page.status === 'loading'
+      ? t('healthTimeline.loading')
+      : page.status === 'failed'
+        ? t('healthTimeline.failed')
+        : page.records.length === 0
+          ? includesVisits && calendarStatus === 'restricted'
+            ? t('healthTimeline.availableEmpty')
+            : includesVisits && calendarStatus === 'checking'
+              ? null
+              : t('healthTimeline.empty')
+          : null;
 
   return (
     <>
@@ -106,7 +95,7 @@ export function TimelineResults({
         testID="health-timeline-list"
         style={styles.list}
         contentContainerStyle={styles.content}
-        sections={restricted ? [] : sections}
+        sections={sections}
         stickySectionHeadersEnabled={false}
         keyExtractor={timelineIdentity}
         renderSectionHeader={({ section }) => (
@@ -198,7 +187,7 @@ export function TimelineResults({
                 onPress={retry}
               />
             ) : null}
-            {!restricted && page.next ? (
+            {page.next ? (
               <AppButton
                 title={
                   page.status === 'failed'
@@ -222,7 +211,6 @@ export function TimelineResults({
         active={active}
         detail={detail}
         closeDetail={closeDetail}
-        onProtectionCover={onProtectionCover}
       />
     </>
   );

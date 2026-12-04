@@ -45,7 +45,6 @@ const display = Dimensions.get('screen');
 const priorBridge = NativeModules.ConversationExecutionModule;
 const phase = AppState.currentState;
 const firstGeneration = '11223344-0000-4000-8000-000000000001';
-const secondGeneration = '11223344-0000-4000-8000-000000000002';
 const fartherPhoto = '33553355-0000-4000-8000-000000000001';
 const photoTitle = 'Synthetic selected original.jpeg';
 
@@ -67,12 +66,12 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('only exact visible saved photo owners issue native views and Back reproofs the retained scroller', async () => {
+test('only exact visible saved photo owners issue native views and Back retains the scroller without reproof', async () => {
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
   Dimensions.set({ window: dimensions, screen: dimensions });
-  let generation = firstGeneration;
+  const generation = firstGeneration;
   let unlocked: boolean | null = true;
   const emit = protection(() => unlocked);
   const witness = jest.fn(async () => (unlocked ? generation : null));
@@ -144,7 +143,6 @@ test('only exact visible saved photo owners issue native views and Back reproofs
     ).toMatchObject({
       sourceId: photoId,
       expectedContentHash: old.contentHash,
-      protectionGeneration: firstGeneration,
       ownerRevision: expect.any(Number),
     });
     const firstRevision = jest.mocked(MedicalDocumentThumbnailHost).mock
@@ -164,7 +162,7 @@ test('only exact visible saved photo owners issue native views and Back reproofs
     expect(host(photoId)).toBe(firstHost);
     expect(
       jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({ ownerRevision: firstRevision, allowRead: false });
+    ).toMatchObject({ ownerRevision: firstRevision, allowRead: true });
     await act(() => app.move('inactive'));
     unlocked = true;
     await act(() => app.move('active'));
@@ -191,27 +189,26 @@ test('only exact visible saved photo owners issue native views and Back reproofs
       ),
     );
     expect(screen.queryAllByTestId(/synthetic-preview-/u)).toHaveLength(0);
-    generation = secondGeneration;
     gate.hold();
-    const beforeReproof = witness.mock.calls.length;
     await fireEvent.press(screen.getByTestId('native-photo-grid-detail-back'));
     await screen.findByText(photoTitle);
     const parked = within(grid()).getByRole('button', {
       name: /Synthetic lower original/,
     });
     expect(parked).toBeDisabled();
-    expect(witness).toHaveBeenCalledTimes(beforeReproof);
-    expect(screen.queryAllByTestId(/synthetic-preview-/u)).toHaveLength(0);
+    expect(host(fartherPhoto)).toBeVisible();
     await act(() => gate.release());
     await waitFor(() => expect(host(fartherPhoto)).toBeVisible());
     expect(host(photoId)).toBeNull();
     const renewed = jest.mocked(MedicalDocumentThumbnailHost).mock
       .lastCall?.[0];
-    expect(renewed?.ownerRevision).toBeGreaterThan(firstRevision ?? 0);
-    expect(renewed?.protectionGeneration).toBe(secondGeneration);
+    expect(renewed?.ownerRevision).toBe(firstRevision);
+    expect(renewed).not.toHaveProperty('protectionGeneration');
     unlocked = false;
     await act(() => emit({ kind: 'protectedData', available: false }));
-    expect(screen.queryAllByTestId(/synthetic-preview-/u)).toHaveLength(0);
+    expect(host(fartherPhoto)).toBeVisible();
+    // No app-side protection generation is ever asked for thumbnails.
+    expect(witness).not.toHaveBeenCalled();
     await view.unmount();
   } finally {
     await db.close();

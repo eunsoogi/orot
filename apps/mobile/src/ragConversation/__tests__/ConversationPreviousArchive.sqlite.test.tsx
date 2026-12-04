@@ -53,7 +53,7 @@ test.each([
   'source deletion with Apple Intelligence selected',
   'source deletion with ChatGPT Plan selected',
 ] as const)(
-  'only displays the prior owner through a cold model rollover, then retires it on %s',
+  'only displays the prior owner through a cold model rollover; lock keeps it, real changes retire it: %s',
   async action => {
     const dir = mkdtempSync(join(tmpdir(), 'orot-prior-mounted-'));
     const path = join(dir, 'synthetic.sqlite');
@@ -226,17 +226,19 @@ test.each([
           notifyLocalDataCleared();
         }
       });
-      await waitFor(() => {
-        expect(screen.queryByText(first)).toBeNull();
-        expect(screen.queryByText(final)).toBeNull();
-      });
+      if (action === 'revoke and recover') {
+        // A lock and unlock keep the displayed predecessor; nothing retires it.
+        expect(screen.getByText(first)).toBeVisible();
+        expect(screen.getByText(final)).toBeVisible();
+        await act(() => protect(true));
+        expect(screen.getByText(first)).toBeVisible();
+      } else
+        await waitFor(() => {
+          expect(screen.queryByText(first)).toBeNull();
+          expect(screen.queryByText(final)).toBeNull();
+        });
       if (deletesSource)
         expect(screen.getAllByText('Synthetic new reply')).toHaveLength(1);
-      if (action === 'revoke and recover') {
-        await act(() => protect(true));
-        expect(await screen.findByText(first)).toBeVisible();
-        expect(screen.getByText(final)).toBeVisible();
-      }
     } finally {
       await view?.unmount();
       expect(listeners.size).toBe(0);

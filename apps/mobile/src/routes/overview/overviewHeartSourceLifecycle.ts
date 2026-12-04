@@ -58,7 +58,6 @@ export function subscribeOverviewWorkoutSources(
 /** Attach the common Overview read generation to actual committed heart inputs. */
 export function subscribeOverviewHeartImports(input: {
   focused: boolean;
-  protectedDataLocked: boolean;
   heartSources?: OverviewHeartSourceLifecycle;
   isForeground: () => boolean;
   retry: () => void;
@@ -83,7 +82,7 @@ export function subscribeOverviewHeartImports(input: {
   workoutFocus.current = true;
   const refresh = () => {
     input.heartSources?.notify('sourceCommit');
-    if (!input.isForeground() || input.protectedDataLocked) {
+    if (!input.isForeground()) {
       deferredRead.current ??= 0;
       return;
     }
@@ -108,7 +107,6 @@ export function subscribeOverviewHeartImports(input: {
 /** Keep read fences attached to the same committed dashboard lifecycle. */
 export function useOverviewHeartImports(
   focused: boolean,
-  protectedDataLocked: boolean,
   retry: () => void,
   {
     workoutFocus,
@@ -123,7 +121,6 @@ export function useOverviewHeartImports(
     () =>
       subscribeOverviewHeartImports({
         focused,
-        protectedDataLocked,
         retry,
         isForeground: () => AppState.currentState === 'active',
         refs: {
@@ -137,7 +134,6 @@ export function useOverviewHeartImports(
       }),
     [
       focused,
-      protectedDataLocked,
       retry,
       workoutFocus,
       workoutRefreshPending,

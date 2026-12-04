@@ -1,4 +1,4 @@
-import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import {
   useCallback,
@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import type { CalendarBridge } from '../calendar/types';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import {
@@ -17,7 +16,7 @@ import {
 } from './healthTimelineRecords';
 import {
   readProtectedTimeline,
-  useTimelineReadAccess,
+  useTimelineSourceRevision,
 } from './timelineReadAccess';
 import {
   useCalendarCheckedTimelineReader,
@@ -42,18 +41,8 @@ export function HealthTimelineScreen({
     return { start: timelineDay(start), end: timelineDay(end) };
   });
   const [kind, setKind] = useState<TimelineFilter | null>(null);
-  const { access, revision, ready, onProtectionCover } =
-    useTimelineReadAccess(active);
-  const coverage = useRef(0);
-  const [paintGeneration, setPaintGeneration] = useState<number>();
-  const onLocalized = (generation: number) => {
-    if (generation <= coverage.current) return;
-    coverage.current = generation;
-    // A native lock cover can arrive before JS observes protected-data loss.
-    // Commit a new empty results owner before acknowledging the cover.
-    onProtectionCover();
-    setPaintGeneration(generation);
-  };
+  // Only an explicit data change replaces the page; returns and locks keep it.
+  const revision = useTimelineSourceRevision();
   const calendar = useTimelineCalendarAccess(active, calendarBridge);
   const checkedRead = useCalendarCheckedTimelineReader(calendar.grant, read);
   const resultKey = JSON.stringify([revision, calendar.grant?.id, dates, kind]);
@@ -67,7 +56,7 @@ export function HealthTimelineScreen({
     [],
   );
   useLayoutEffect(() => {
-    // A protection, owner, or Calendar change replaces the child and drops its sensitive data.
+    // An explicit data or Calendar change replaces the child and drops its sensitive data.
     if (detailOpen.current) onDetailState('retired');
   }, [onDetailState, resultKey]);
   useEffect(() => {
@@ -87,23 +76,19 @@ export function HealthTimelineScreen({
     inputRevision: 0,
   });
   return (
-    <AppointmentPreparationSnapshotSurface
-      onLocalized={onLocalized}
+    <View
       pointerEvents={active ? 'auto' : 'none'}
       accessibilityElementsHidden={!active}
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
-      presentationGeneration={paintGeneration}
       style={styles.surface}
     >
       <TimelineResults
         key={resultKey}
         active={active}
-        access={access}
-        ready={active && ready && calendar.ready}
+        ready={active && calendar.ready}
         calendarStatus={calendar.status}
         detailNotice={detailNotice}
         onDetailState={onDetailState}
-        onProtectionCover={onProtectionCover}
         dates={dates}
         kind={kind}
         onDatesChange={setDates}
@@ -111,7 +96,7 @@ export function HealthTimelineScreen({
         range={range}
         read={checkedRead}
       />
-    </AppointmentPreparationSnapshotSurface>
+    </View>
   );
 }
 

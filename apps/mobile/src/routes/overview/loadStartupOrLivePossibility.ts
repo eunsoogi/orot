@@ -5,7 +5,7 @@ import type { StartupReportHandoff } from './startupReportHandoff';
 type Input = Parameters<typeof loadOverviewPossibilityFollowingWriters>[0];
 
 /** Adopt only the same original that the live query would select. Replace the
- * preview-only liveness guard with the canonical scene and SQL owner. */
+ * preview liveness guard with the active session and database owner. */
 export async function loadStartupOrLivePossibility({
   startup,
   ...input
@@ -20,7 +20,6 @@ export async function loadStartupOrLivePossibility({
     let transferred = false;
     const proof = holdOverviewSavedReportContinuity({
       database,
-      scene: overviewContinuity.scene,
       signal: input.signal,
       owns: () => overviewContinuity.owns(database),
       retire: reason => {
@@ -34,12 +33,7 @@ export async function loadStartupOrLivePossibility({
     try {
       if (
         proof &&
-        (await startup.admits(
-          database,
-          activeLease,
-          overviewContinuity.scene,
-          current,
-        )) &&
+        startup.matchesOwner(database, activeLease) &&
         (original === null ||
           original.possibilityOriginalCurrent?.() === true) &&
         (await proof.admit()) &&
@@ -47,7 +41,6 @@ export async function loadStartupOrLivePossibility({
         startup.current()
       ) {
         transferred = true;
-        overviewContinuity.retained(proof);
         input.publish(
           original && {
             ...original,

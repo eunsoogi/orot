@@ -97,12 +97,10 @@ test.each(cases)(
         ),
       );
       await waitFor(() => expect(value()).toBeTruthy());
-      const proof = lane.holdFirstProtectionProbe();
       await act(async () => {
         phase('inactive');
         phase('background');
         phase('active');
-        await proof.entered;
         expect(
           await runPreviouslyRequestedHealthKit(
             {
@@ -121,7 +119,6 @@ test.each(cases)(
             'automatic',
           ),
         ).toMatchObject({ status: 'complete' });
-        proof.release(true);
       });
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(value()).toBeTruthy();

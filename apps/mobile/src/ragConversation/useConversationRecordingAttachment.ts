@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Keyboard } from 'react-native';
+import { Keyboard } from 'react-native';
 import type { RecentMediaRow } from '../routes/recentSourceReader';
 import {
   currentRecordingProtection,
@@ -11,7 +11,6 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
-import { conversationExecutionNative } from './conversationExecutionNative';
 import { createConversationRecordingDraft } from './conversationRecordingDraft';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import { entryIntentSender } from './entryIntentSender';
@@ -60,7 +59,6 @@ export function useConversationRecordingAttachment(input: Scope) {
       latest.current.input.ordinary &&
       modelRevision !== undefined &&
       (latest.current.input.isEntryCurrent?.() ?? true) &&
-      AppState.currentState === 'active' &&
       state.activeId === id &&
       session &&
       !conversationComposerDisabled(session, store.continuous) &&
@@ -103,12 +101,7 @@ export function useConversationRecordingAttachment(input: Scope) {
       close();
       draft.revoke(ids);
     });
-    const app = AppState.addEventListener('change', state => {
-      if (state !== 'active') clear();
-    });
-    const native = conversationExecutionNative()?.subscribe(event => {
-      if (event.kind === 'protectedData' && !event.available) clear();
-    });
+    // App phase and lock notifications keep the selected draft attachment.
     return () => {
       mounted.current = false;
       clear();
@@ -117,8 +110,6 @@ export function useConversationRecordingAttachment(input: Scope) {
       root?.();
       data();
       deletion();
-      app.remove();
-      native?.();
     };
   }, [store, id, current, clear, close, draft, subscribeRoot]);
 

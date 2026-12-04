@@ -21,6 +21,9 @@ export async function loadRecentSourceMaterial(
     await import('../storage/secureDatabase');
   const owner = await openLocalAgentMemoryDatabase();
   const settledOwner = options?.settledOwner;
+  const owns =
+    settledOwner &&
+    (() => settledOwner() && isCurrentLocalAgentMemoryDatabase(owner));
   const onSettled = options?.registerSettled;
   return (
     await readCommittedRecentSourcePage(
@@ -28,13 +31,8 @@ export async function loadRecentSourceMaterial(
       before && { id: before.key, createdAt: before.createdAt },
       options?.signal,
       options?.canRetry,
-      (settledOwner &&
-        onSettled && {
-          owner: () =>
-            settledOwner() && isCurrentLocalAgentMemoryDatabase(owner),
-          onSettled,
-        }) ||
-        undefined,
+      owns && onSettled ? { owner: owns, onSettled } : undefined,
+      owns,
     )
   ).map(row => ({ ...row, key: row.id }));
 }

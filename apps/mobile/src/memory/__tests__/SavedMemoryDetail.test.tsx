@@ -55,7 +55,7 @@ test('renders only the selected ID and full provenance', async () => {
   expect(screen.getByText('연결된 출처 1개')).toBeTruthy();
   expect(screen.queryByText('Other private text')).toBeNull();
 });
-test.each(['background', 'all data', 'source'])(
+test.each(['all data', 'source'])(
   'erases detail at %s boundary and rejects a late read',
   async boundary => {
     let resolve!: (rows: (typeof memory)[]) => void;
@@ -70,11 +70,7 @@ test.each(['background', 'all data', 'source'])(
       />,
     );
     await act(async () => {
-      if (boundary === 'background')
-        jest
-          .mocked(AppState.addEventListener)
-          .mock.calls.at(-1)![1]('background');
-      else if (boundary === 'all data') notifyLocalDataCleared();
+      if (boundary === 'all data') notifyLocalDataCleared();
       else notifyLocalSourceDeleted('local');
     });
     await act(async () => resolve([memory]));

@@ -108,6 +108,7 @@ export function holdMedicalCatalogOwnership() {
       if (!owner) {
         owner = {
           isCurrent: () => !held && stock.isCurrent(),
+          isRetained: stock.isRetained,
           subscribe(listener) {
             callbacks.add(listener);
             const unsubscribe = stock.subscribe(listener);

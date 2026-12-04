@@ -16,17 +16,6 @@ jest.mock('../openSavedGeneratedReportReferences', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: ({
-      children,
-    }: {
-      children: import('react').ReactNode;
-    }) => children,
-  }),
-);
 const before = AppState.currentState;
 afterEach(() => {
   AppState.currentState = before;
@@ -84,6 +73,8 @@ test.each(['answer', 'report'])(
     expect(screen.getByText(body)).toBe(original);
     expect(read).toHaveBeenCalledTimes(1);
     await act(() => witness.set(false, true));
-    expect(screen.queryByText(body)).toBeNull();
+    // A lock notification keeps the same displayed body and reads nothing.
+    expect(screen.getByText(body)).toBe(original);
+    expect(read).toHaveBeenCalledTimes(1);
   },
 );

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { ConversationReadOnlyRoute } from '../../aiFeatures/integration/ConversationReadOnlyRoute';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -26,7 +26,7 @@ jest.mock('../conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test('mounted saved History re-admits a captionless photo after unlock and suppresses a stale read', async () => {
+test('mounted saved History keeps a captionless photo across lock and foreground without rereading', async () => {
   const saved = 'photo-reply:' + 'a'.repeat(32);
   const legacy = 'photo-reply:' + 'b'.repeat(32);
   const f = await directPhotoComposerFixture({
@@ -125,37 +125,28 @@ test('mounted saved History re-admits a captionless photo after unlock and suppr
       saved,
       expect.any(Function),
     );
-    const lock = () => {
+    const calls = read.mock.calls.length;
+    await act(async () => {
       available = false;
       losses.forEach(listener => listener());
-    };
-    await act(lock);
-    expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
-    expect(screen.getByText('Attachment without stored media')).toBeVisible();
-    const calls = read.mock.calls.length;
-    await act(async () => send({ kind: 'foreground' }));
-    expect(read).toHaveBeenCalledTimes(calls);
-
-    holdNext = true;
+      send({ kind: 'protectedData', available: false });
+    });
+    expect(screen.getByTestId('conversation-sent-photo-image')).toBeVisible();
     await act(async () => {
       available = true;
       send({ kind: 'protectedData', available: true });
-    });
-    await waitFor(() => expect(release).toBeDefined());
-    await act(lock);
-    expect(staleCurrent?.()).toBe(false);
-    await act(async () => {
-      available = true;
       send({ kind: 'foreground' });
     });
-    await screen.findByTestId('conversation-sent-photo-image');
-    await act(async () => release?.(['/9j/4P/Z']));
     expect(screen.getByTestId('conversation-sent-photo-image')).toHaveProp(
       'source',
-      {
-        uri: 'data:image/jpeg;base64,' + syntheticDirectJPEG,
-      },
+      { uri: 'data:image/jpeg;base64,' + syntheticDirectJPEG },
     );
+    expect(screen.getByText('Attachment without stored media')).toBeVisible();
+    // No app-side protection witness is created and nothing is reread.
+    expect(read).toHaveBeenCalledTimes(calls);
+    expect(createWitness).not.toHaveBeenCalled();
+    expect(holdNext).toBe(false);
+    expect(staleCurrent).toBeUndefined();
   } finally {
     release?.([]);
     jest.mocked(conversationExecutionNative).mockReset();

@@ -10,11 +10,9 @@ export type WorkoutForegroundOwner = {
   foreground?: (active: boolean) => void;
   settled?: boolean;
   interrupted?: boolean;
-  reconfirming?: boolean;
   recovering?: boolean;
   usable?: () => boolean;
   ownsDisplay?: () => boolean;
-  revalidateDisplay?: () => Promise<'unchanged' | 'changed' | 'unavailable'>;
   waitForOwner?: () => Promise<boolean> | undefined;
   recover?: () => Promise<void>;
 };
@@ -75,29 +73,15 @@ export function createOverviewWorkoutForeground<
 >(input: {
   phase: () => string;
   owner: () => T | undefined;
-  current: (target: T) => boolean;
-  confirm: (target: T) => Promise<boolean>;
   retire: (showUnavailable?: boolean) => void;
   start: (cause: WorkoutReadCause) => void;
   pause: () => void;
-  restored: () => void;
   pending: () => void;
 }) {
-  const {
-    phase,
-    owner,
-    current,
-    confirm,
-    retire,
-    start,
-    pause,
-    restored,
-    pending,
-  } = input;
+  const { phase, owner, retire, start, pause, pending } = input;
   let inactiveSince: number | undefined;
   function foreground(cause: WorkoutReadCause = 'appForegroundUnowned') {
     if (phase() !== 'active') return;
-    const wasInactive = inactiveSince !== undefined;
     const pausedFor =
       inactiveSince === undefined ? 0 : Date.now() - inactiveSince;
     inactiveSince = undefined;
@@ -126,44 +110,12 @@ export function createOverviewWorkoutForeground<
     const ready = target.foreground;
     target.foreground = undefined;
     ready?.(true);
-    if (target.settled && wasInactive && !target.reconfirming) {
-      target.reconfirming = true;
-      confirm(target)
-        .then(async valid => {
-          if (valid && temporarilyBlocked) {
-            const resumed = await temporarilyBlocked;
-            if (resumed && !(await confirm(target))) valid = false;
-          }
-          if (phase() !== 'active') return;
-          if (valid && current(target)) {
-            if (target.revalidateDisplay) {
-              const verdict = await target.revalidateDisplay();
-              if (!current(target) || phase() !== 'active') return;
-              if (verdict === 'unchanged') return;
-              retire(verdict !== 'changed');
-              if (verdict === 'changed') start('sourceOwnerInvalid');
-              return;
-            }
-            if (!target.usable?.()) {
-              pending();
-              await target.recover?.();
-            }
-          }
-          if (current(target) && (!valid || !target.usable?.())) retire();
-        })
-        .catch(() => {
-          if (phase() === 'active' && current(target)) retire();
-        })
-        .finally(() => {
-          target.reconfirming = false;
-        });
-    }
   }
   return (event: Event) => {
-    if (event.kind === 'protectedData' && !event.available) retire();
-    else if (event.kind === 'protectedData') {
-      restored();
-      foreground('protectedRestored');
+    // A lock notification keeps the displayed card. An unlock may only start
+    // a read that has no owner yet (a real earlier failure), never a reread.
+    if (event.kind === 'protectedData') {
+      if (event.available && !owner()) foreground('protectedRestored');
     } else if (event.kind === 'foreground') foreground();
     else if (event.kind === 'phase') {
       if (phase() === 'inactive') {
@@ -186,15 +138,12 @@ export function createOverviewWorkoutForeground<
   };
 }
 
+/** Wait out inactivity for the current owner; no protection sample is asked. */
 export function confirmProtection<T extends WorkoutForegroundOwner>(
   current: (owner: T) => boolean,
   phase: () => string,
-  probe: ReturnType<
-    typeof import('../../healthkit/workoutProtectionProbe').createWorkoutProtectionProbe
-  >,
-  protection: Protection,
 ) {
-  return confirmOverviewWorkoutProtection(current, phase, target =>
-    probe.confirm(() => current(target), protection.protectedDataAvailable),
+  return confirmOverviewWorkoutProtection(current, phase, async target =>
+    current(target),
   );
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import type { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
@@ -18,7 +18,6 @@ export function useOverviewHealthSummaryGeneration({
   session,
   activeId,
   key,
-  protect,
   failed,
   invalidate,
   send,
@@ -29,7 +28,6 @@ export function useOverviewHealthSummaryGeneration({
   session?: ConversationSession;
   activeId: number;
   key: string;
-  protect: { current: ReturnType<typeof watchSavedReportNativeProtection> };
   failed: { current: string | undefined };
   invalidate: () => void;
   send: AiFeatureServices['sendRagMessage'];
@@ -40,16 +38,21 @@ export function useOverviewHealthSummaryGeneration({
   const disabled =
     busy ||
     !canAct() ||
-    !protect.current ||
     !session ||
     !canSelectConversationChoice(store, session);
   const create = async () => {
-    const native = protect.current;
-    if (disabled || start.current || !native || !canAct()) return;
-    // Own the synchronous tap before the protected native probe yields.
+    if (disabled || start.current || !canAct()) return;
+    // Keep one in-flight action for this exact mounted session.
+    let selectedAction = false;
     const operation = (async () => {
-      if (!(await native.confirm()) || !canAct()) return;
+      // This check belongs to the explicit generation action, never to the
+      // mounted report body or to returning to it.
+      const native = conversationExecutionNative();
+      if ((await native?.protectedDataAvailable()) !== true || !canAct())
+        return;
+
       if (!selectConversationChoice(store, 'health-summary', canAct)) return;
+      selectedAction = true;
       const selected = store
         .getSnapshot()
         .sessions.find(row => row.id === activeId);
@@ -77,7 +80,7 @@ export function useOverviewHealthSummaryGeneration({
       if (start.current === operation) {
         start.current = undefined;
         setBusy(false);
-        if (canAct()) invalidate();
+        if (selectedAction && canAct()) invalidate();
       }
     }
   };

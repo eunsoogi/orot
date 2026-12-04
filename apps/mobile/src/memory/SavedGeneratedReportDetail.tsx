@@ -8,10 +8,6 @@ import { conversationDailyReportText } from '../aiFeatures/integration/conversat
 import { openGeneratedReportReader } from '../generatedReports/readers';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
-import {
-  savedHistoricalReadAdmission,
-  watchSavedReportNativeProtection,
-} from '../generatedReports/savedReportNativeProtection';
 import { openSavedGeneratedReportReferences } from './openSavedGeneratedReportReferences';
 
 /** Resolve the original only on explicit local open; never treat it as authored memory. */
@@ -37,16 +33,11 @@ export function SavedGeneratedReportDetail({
     settled.current = false;
     let mounted = true;
     const controller = new AbortController();
-    const admission = savedHistoricalReadAdmission(
-      controller.signal,
-      () => {
-        if (mounted && (settled.current || isReadCurrent())) setResult(null);
-        controller.abort();
-      },
-      () => settled.current && canDisplay(),
-    );
     const isCurrent = () =>
       mounted && !controller.signal.aborted && isReadCurrent();
+    // The saved original is read once from the store; the app adds no
+    // separate protection admission, loss watcher or display gate.
+    const admission = { confirm: async () => isCurrent() };
     if (!isCurrent()) return;
     const load = async () => {
       if (reportKind === 'disease_possibilities') {
@@ -109,23 +100,8 @@ export function SavedGeneratedReportDetail({
           isCurrent,
         );
         if (strict) {
-          if (onCurrentHealthSummary && isCurrent()) {
-            // A warm DB can resolve the body while native data is locked.
-            // Confirm the maintenance lease independently of presentation.
-            const protection = watchSavedReportNativeProtection(
-              controller.signal,
-              () => {},
-            );
-            if (protection)
-              protection
-                .confirm()
-                .then(confirmed => {
-                  const canMaintain = () => isCurrent() && protection.current();
-                  if (confirmed && canMaintain())
-                    onCurrentHealthSummary(canMaintain);
-                })
-                .catch(() => {}); // A failed protection check admits no maintenance.
-          }
+          if (onCurrentHealthSummary && isCurrent())
+            onCurrentHealthSummary(isCurrent);
           return strict;
         }
         return storage.readBookmarkedHistoricalHealthSummary(
@@ -149,7 +125,6 @@ export function SavedGeneratedReportDetail({
     return () => {
       mounted = false;
       controller.abort();
-      admission.dispose();
     };
   }, [
     artifactId,

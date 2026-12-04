@@ -119,41 +119,27 @@ it('opens only from an exact live tap, closes on retirement, and restores inline
   await fireEvent.press(screen.getByTestId('conversation-a2ui-close-modal'));
   expect(screen.queryByText('검증된 내용')).toBeNull();
 
-  let complete!: (available: boolean) => void;
-  let entered!: () => void;
-  const checking = new Promise<void>(resolve => {
-    entered = resolve;
-  });
-  protectedDataAvailable.mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        complete = resolve;
-        entered();
-      }),
-  );
-  // RNTL awaits the onPress promise. Release the native test gate before
-  // awaiting that dispatch, but only after the actual check is in flight.
-  await act(async () => {
-    const press = fireEvent.press(
-      screen.getByTestId('conversation-a2ui-open-modal'),
-    );
-    await checking;
-    current = false;
-    listeners.forEach(listener => listener());
-    current = true;
-    listeners.forEach(listener => listener());
-    complete(true);
-    await press;
-  });
-  expect(screen.queryByTestId('conversation-a2ui-close-modal')).toBeNull();
+  // Owner retirement while the sheet is open closes it.
   await fireEvent.press(screen.getByTestId('conversation-a2ui-open-modal'));
   expect(await screen.findByText('검증된 내용')).toBeTruthy();
+  await act(() => {
+    current = false;
+    listeners.forEach(listener => listener());
+  });
+  expect(screen.queryByTestId('conversation-a2ui-close-modal')).toBeNull();
+  current = true;
+  await act(() => listeners.forEach(listener => listener()));
+  await fireEvent.press(screen.getByTestId('conversation-a2ui-open-modal'));
+  expect(await screen.findByText('검증된 내용')).toBeTruthy();
+  // A lock notification keeps the open sheet; no protection probe is asked.
   await act(() => {
     [...nativeListeners].forEach(listener =>
       listener({ kind: 'protectedData', available: false }),
     );
   });
-  expect(screen.queryByTestId('conversation-a2ui-close-modal')).toBeNull();
+  expect(screen.getByTestId('conversation-a2ui-close-modal')).toBeTruthy();
+  expect(protectedDataAvailable).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('conversation-a2ui-close-modal'));
 
   const archive = storeConversationA2UILayout(root, answer);
   const restored = restoreConversationA2UILayout(archive, answer)!;

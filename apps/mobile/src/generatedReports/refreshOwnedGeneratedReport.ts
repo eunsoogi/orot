@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { GeneratedReportDetailPresentationState } from './GeneratedReportDetailPresentation';
 import type { GeneratedReportCitationSelection } from './types';
 
@@ -44,46 +43,24 @@ interface RefreshOwner {
   readonly read: (verify: () => Promise<boolean>) => Promise<void>;
 }
 
-/** A warm local database handle does not prove protected data is currently readable. */
+/** An explicit pull reads the real store once. A lock notification neither
+ * hides the displayed report nor cancels the pull; only route/owner loss does. */
 async function refreshOwnedGeneratedReport({
   signal,
   isCurrent,
-  invalidate,
   read,
 }: RefreshOwner) {
-  const native = conversationExecutionNative();
-  if (!native?.bridgeAvailable || signal.aborted || !isCurrent()) return;
+  if (signal.aborted || !isCurrent()) return;
   let retired = false;
-  const retire = () => {
-    if (retired) return;
-    retired = true;
-    if (isCurrent()) invalidate();
-  };
-  const remove = native.subscribe(event => {
-    if (event.kind === 'protectedData' && event.available !== true) retire();
-  });
-  const verify = async () => {
-    if (retired || signal.aborted || !isCurrent()) return false;
-    let available: boolean | null = null;
-    try {
-      available = await native.protectedDataAvailable();
-    } catch {
-      // An unknown native witness is not access, even if JS still appears active.
-    }
-    if (retired || signal.aborted || !isCurrent()) return false;
-    if (available !== true) retire();
-    return available === true && !retired && isCurrent();
-  };
+  const verify = async () => !retired && !signal.aborted && isCurrent();
   const stopped = new Promise<false>(resolve => {
     if (signal.aborted) resolve(false);
     else signal.addEventListener('abort', () => resolve(false), { once: true });
   });
   try {
-    if ((await Promise.race([verify(), stopped])) && isCurrent())
-      await Promise.race([read(verify), stopped]);
+    await Promise.race([read(verify), stopped]);
   } finally {
     retired = true;
-    remove();
   }
 }
 

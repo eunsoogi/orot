@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
 import { t } from '../../i18n';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
 
@@ -13,28 +13,51 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['unchanged', 'changed', 'locked'] as const)(
-  'replaces two cancelled predispatch epochs but never dispatches a changed or locked workout cohort: %s',
+const mutation = 'UPDATE health_observations SET ingested_at = ingested_at';
+
+/** Run `enter(n)` synchronously when the n-th pre-native reproof starts. */
+function onReproof(enter: (sequence: number) => void) {
+  const previous = NativeModules.OrotProviderDiagnostics;
+  let sequence = 0;
+  NativeModules.OrotProviderDiagnostics = {
+    enabled: true,
+    report: (_feature: string, stage: string, outcome: string) => {
+      if (stage === 'shared_reproof' && outcome === 'started')
+        enter(++sequence);
+    },
+  };
+  return () => {
+    NativeModules.OrotProviderDiagnostics = previous;
+  };
+}
+
+test.each(['unchanged', 'changed', 'retimed', 'locked'] as const)(
+  'replaces two cancelled predispatch epochs but never dispatches a changed workout cohort: %s',
   async outcome => {
     const lane = await setup();
     const appState = AppState.currentState;
     AppState.currentState = 'active';
-    const original = conversationExecutionNative();
-    if (!original) throw new Error('Missing native fixture.');
-    let probes = 0;
-    const gates = new Map<number, (value: boolean) => void>();
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      ...original,
-      protectedDataAvailable() {
-        const probe = ++probes;
-        // Initial confirmation, shared reproof, recovery confirmation; then
-        // initial confirmation and shared reproof for the second owner.
-        if (probe === 2 || probe === 5)
-          return new Promise<boolean>(resolve => {
-            gates.set(probe, resolve);
-          });
-        return original.protectedDataAvailable();
-      },
+    const owner = await jest.mocked(openLocalAgentMemoryDatabase)();
+    const writes: Promise<unknown>[] = [];
+    const restore = onReproof(sequence => {
+      if (sequence === 1) writes.push(owner.execute(mutation));
+      if (sequence !== 2) return;
+      // A lock notification is not a source change.
+      if (outcome === 'locked') lane.revoke();
+      const end = lane.second.endedAt;
+      writes.push(
+        outcome === 'changed'
+          ? owner.execute('DELETE FROM health_observations WHERE id = ?', [
+              lane.second.id,
+            ])
+          : outcome === 'retimed' && end
+            ? // Same workout ID, edited end time.
+              lane.repository.put('health_observation', {
+                ...lane.second,
+                endedAt: new Date(Date.parse(end) + 1000).toISOString(),
+              })
+            : owner.execute(mutation),
+      );
     });
     try {
       const ui = await render(
@@ -47,46 +70,28 @@ test.each(['unchanged', 'changed', 'locked'] as const)(
       try {
         const result = () =>
           screen.getByTestId('overview-workout-heart-rate-result');
-        await waitFor(() => expect(gates.has(2)).toBe(true));
         await act(async () => {
-          await lane.repository.put('health_observation', lane.first);
-          gates.get(2)?.(true);
+          await Promise.all(writes);
         });
-        await waitFor(() => expect(gates.has(5)).toBe(true));
-        expect(result()).toHaveTextContent(t('healthRecords.loading'));
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        await act(async () => {
-          const changed = outcome === 'changed';
-          const end = lane.second.endedAt;
-          if (!end) throw new Error('Expected a timed workout fixture.');
-          await lane.repository.put(
-            'health_observation',
-            changed
-              ? {
-                  ...lane.second,
-                  endedAt: new Date(Date.parse(end) + 1000).toISOString(),
-                }
-              : lane.second,
-          );
-          if (outcome === 'locked') lane.revoke();
-          gates.get(5)?.(true);
-        });
+        // Both predispatch epochs were superseded by a real write.
+        await waitFor(() => expect(writes).toHaveLength(2));
         await waitFor(() =>
           expect(result()).toHaveTextContent(
-            outcome === 'unchanged'
-              ? '120 BPM'
-              : t('healthRecords.workoutHeartRate.periodUnavailable'),
+            outcome === 'changed' || outcome === 'retimed'
+              ? t('healthRecords.workoutHeartRate.periodUnavailable')
+              : '120 BPM',
           ),
         );
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-          outcome === 'unchanged' ? 1 : 0,
+          outcome === 'changed' || outcome === 'retimed' ? 0 : 1,
         );
         expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       } finally {
-        for (const finish of gates.values()) finish(false);
+        await Promise.all(writes);
         await ui.unmount();
       }
     } finally {
+      restore();
       AppState.currentState = appState;
       lane.close();
     }
@@ -94,26 +99,17 @@ test.each(['unchanged', 'changed', 'locked'] as const)(
 );
 
 test.each(['settles', 'locks'] as const)(
-  'retains its initial owner when another guarded writer enters during foreground proof: %s',
+  'retains its initial owner when another guarded writer enters during pre-native reproof: %s',
   async outcome => {
     const lane = await setup();
     const appState = AppState.currentState;
     AppState.currentState = 'active';
-    const original = conversationExecutionNative();
-    if (!original) throw new Error('Missing native fixture.');
-    const gates = new Map<number, (value: boolean) => void>();
-    let probes = 0;
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      ...original,
-      protectedDataAvailable() {
-        const sequence = ++probes;
-        if (sequence === 2 || sequence === 3) {
-          return new Promise<boolean>(resolve => {
-            gates.set(sequence, resolve);
-          });
-        }
-        return original.protectedDataAvailable();
-      },
+    // Another guarded writer enters at each pre-native reproof.
+    let entering: ReturnType<typeof lane.holdStartupWriter> | undefined;
+    const restore = onReproof(sequence => {
+      if (sequence > 2) return;
+      entering = lane.holdStartupWriter();
+      if (sequence === 2 && outcome === 'locks') lane.revoke();
     });
     let writer = await lane.holdStartupWriter();
     try {
@@ -127,49 +123,28 @@ test.each(['settles', 'locks'] as const)(
       try {
         const result = () =>
           screen.getByTestId('overview-workout-heart-rate-result');
-        await act(async () => {
-          await writer.release();
-        });
-        await waitFor(() => expect(gates.has(2)).toBe(true));
-        await act(async () => {
-          writer = await lane.holdStartupWriter();
-          lane.transition('inactive');
-          lane.transition('active');
-          gates.get(2)?.(true);
-        });
-        expect(result()).toHaveTextContent(t('healthRecords.loading'));
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        await act(async () => {
-          await writer.release();
-        });
-        await waitFor(() => expect(gates.has(3)).toBe(true));
-        await act(async () => {
-          writer = await lane.holdStartupWriter();
-          gates.get(3)?.(true);
-          if (outcome === 'locks') lane.revoke();
-        });
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        if (outcome === 'settles')
+        for (let round = 0; round < 2; round++) {
+          await act(async () => {
+            await writer.release();
+          });
+          await waitFor(() => expect(entering).toBeDefined());
+          writer = await entering!;
+          entering = undefined;
+          expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
           expect(result()).toHaveTextContent(t('healthRecords.loading'));
+        }
         await act(async () => {
           await writer.release();
         });
-        await waitFor(() =>
-          expect(result()).toHaveTextContent(
-            outcome === 'settles'
-              ? '120 BPM'
-              : t('healthRecords.workoutHeartRate.periodUnavailable'),
-          ),
-        );
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-          outcome === 'settles' ? 1 : 0,
-        );
+        // A lock notification keeps the same owner: both settle the read.
+        await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       } finally {
-        for (const release of gates.values()) release(false);
         await ui.unmount();
       }
     } finally {
+      restore();
       await writer.release();
       AppState.currentState = appState;
       lane.close();

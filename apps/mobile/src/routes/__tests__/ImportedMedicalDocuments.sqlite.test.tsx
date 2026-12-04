@@ -157,11 +157,11 @@ test('My Materials lists real saved file and photo imports and opens each same-n
       unlocked = false;
       emitProtection({ kind: 'protectedData', available: false });
     });
-    expect(within(catalog()).queryAllByText(name)).toHaveLength(0);
+    expect(within(catalog()).queryAllByText(name)).toHaveLength(2);
     const readsBeforeDeniedReturn = inventory.mock.calls.length;
     await phase('active');
     expect(inventory).toHaveBeenCalledTimes(readsBeforeDeniedReturn);
-    expect(within(catalog()).queryAllByText(name)).toHaveLength(0);
+    expect(within(catalog()).queryAllByText(name)).toHaveLength(2);
     expect(openDetail).toHaveBeenCalledTimes(2);
     await fireEvent.press(screen.getByTestId('navigation-back'));
     await waitFor(() =>
@@ -177,9 +177,7 @@ test('My Materials lists real saved file and photo imports and opens each same-n
 test('shows unavailable, loading/retry, and a real empty inventory without triggering import', async () => {
   const prior = AppState.currentState;
   AppState.currentState = 'active';
-  let allowed = false;
   try {
-    protection(() => allowed);
     const props = recentRouteProps();
     const service = {
       ...props.documentImportService!,
@@ -191,6 +189,9 @@ test('shows unavailable, loading/retry, and a real empty inventory without trigg
       ...props,
       documentImportService: service,
     });
+    service.listDocuments.mockImplementation(async () => {
+      throw new Error('Synthetic repository read failure');
+    });
     await fireEvent.press(
       screen.getByTestId('records-open-imported-medical-documents'),
     );
@@ -198,9 +199,8 @@ test('shows unavailable, loading/retry, and a real empty inventory without trigg
     expect(
       within(catalog()).queryByTestId('medical-document-source-empty-list'),
     ).toBeNull();
-    allowed = true;
     let finish!: (rows: []) => void;
-    service.listDocuments.mockImplementationOnce(
+    service.listDocuments.mockImplementation(
       () =>
         new Promise(resolve => {
           finish = resolve;

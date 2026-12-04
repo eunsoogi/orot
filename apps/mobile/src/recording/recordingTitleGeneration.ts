@@ -17,8 +17,7 @@ import { currentEncounterTranscriptPageSql } from '../agent/encounter/currentTra
 import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
-import { watchEncounterNativeAdmission } from '../encounterReview/nativeAdmission';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 const batch = 16;
 const maxTranscriptBytes = 6_000;
 
@@ -70,12 +69,10 @@ async function snapshot(
 export function createRecordingTitleGeneration({
   resolve = resolveSelectedAiProvider,
   readSelection = () => providerSelectionStore.load(),
-  native = conversationExecutionNative,
   storage = () => import('../storage/secureDatabase'),
 }: {
   resolve?: typeof resolveSelectedAiProvider;
   readSelection?: typeof providerSelectionStore.load;
-  native?: typeof conversationExecutionNative;
   storage?: () => Promise<
     Pick<
       typeof import('../storage/secureDatabase'),
@@ -91,14 +88,8 @@ export function createRecordingTitleGeneration({
   ) => {
     let offered = false;
     let used = false;
-    const nativeProtection = native();
-    const protection = watchEncounterNativeAdmission(
-      nativeProtection,
-      signal,
-      ownerCurrent,
-      () => keepSettled && offered && !used && ownerCurrent(),
-    );
-    if (!nativeProtection || !protection) return;
+    const protection = watchEncounterOperation(signal, ownerCurrent);
+    if (!protection) return;
     let unsubscribe: (() => void) | undefined;
     const dispose = () => {
       unsubscribe?.();
@@ -203,16 +194,6 @@ export function createRecordingTitleGeneration({
       return {
         title,
         signal: protection.signal,
-        async recheck(latest = () => true) {
-          if (!latest() || used) return false;
-          if (!current()) {
-            dispose();
-            return false;
-          }
-          const ready = await protection.recheck(latest);
-          if (latest() && !current()) dispose();
-          return latest() && ready && current();
-        },
         discard() {
           used = true;
           dispose();

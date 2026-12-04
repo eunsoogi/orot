@@ -13,7 +13,6 @@ type Input = SelectedPossibilityAdmission & {
   readonly observeExactOriginal?: Parameters<
     typeof readLatestOwnedPossibility
   >[5];
-  readonly confirmProtected: () => Promise<boolean>;
 };
 
 /** A local write may retire a scoped report without changing its original.
@@ -23,7 +22,6 @@ export async function readOverviewPossibilitySelection({
   activeLease,
   signal,
   stamp,
-  confirmProtected,
   observeExactOriginal,
   ...admission
 }: Input) {
@@ -49,7 +47,6 @@ export async function readOverviewPossibilitySelection({
         activeLease,
         signal,
         admission,
-        confirmProtected,
       );
 }
 
@@ -92,9 +89,7 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
         },
       });
       if (!current()) return;
-      const protectedReady = await input.confirmProtected();
-      if (!current()) return;
-      if (!protectedReady || detail?.possibilityOriginalCurrent?.() === false) {
+      if (detail?.possibilityOriginalCurrent?.() === false) {
         input.retire();
         return;
       }

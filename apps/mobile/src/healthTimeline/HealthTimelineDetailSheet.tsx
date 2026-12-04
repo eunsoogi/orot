@@ -1,5 +1,4 @@
-import { Modal, ScrollView, StyleSheet } from 'react-native';
-import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
@@ -8,17 +7,15 @@ import { appColors } from '../layout/appColors';
 import { HealthTimelineRecordDetail } from './HealthTimelineRecordDetail';
 import type { TimelineRecord } from './healthTimelineRecords';
 
-/** Keep VoiceOver inside the source detail until it closes or its read authority retires. */
+/** Keep VoiceOver inside the source detail until it closes or its source changes. */
 export function HealthTimelineDetailSheet({
   active,
   detail,
   closeDetail,
-  onProtectionCover,
 }: {
   readonly active: boolean;
   readonly detail: TimelineRecord | 'loading' | 'missing' | 'failed' | null;
   readonly closeDetail: () => void;
-  readonly onProtectionCover: () => void;
 }) {
   return (
     <Modal
@@ -27,11 +24,7 @@ export function HealthTimelineDetailSheet({
       presentationStyle="pageSheet"
       animationType="slide"
     >
-      <AppointmentPreparationSnapshotSurface
-        accessibilityViewIsModal
-        style={styles.modal}
-        onLocalized={onProtectionCover}
-      >
+      <View accessibilityViewIsModal style={styles.modal}>
         <ScrollView contentContainerStyle={styles.content}>
           <PageHeading testID="health-timeline-detail-title">
             {t('healthTimeline.detail')}
@@ -54,7 +47,7 @@ export function HealthTimelineDetailSheet({
             onPress={closeDetail}
           />
         </ScrollView>
-      </AppointmentPreparationSnapshotSurface>
+      </View>
     </Modal>
   );
 }

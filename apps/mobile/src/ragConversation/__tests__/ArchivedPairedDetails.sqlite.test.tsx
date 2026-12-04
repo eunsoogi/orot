@@ -17,7 +17,6 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationSessions } from '../conversationSessions';
 import { ragConversationTask } from '../task';
-
 jest.mock('../conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
@@ -235,7 +234,8 @@ test.each([
                   listener({ kind: 'protectedData', available }),
                 );
             });
-            expect(screen.queryByText(detail2)).toBeNull();
+            // A lock notification keeps the open detail.
+            expect(screen.getByText(detail2)).toBeTruthy();
           }
         }
       } finally {

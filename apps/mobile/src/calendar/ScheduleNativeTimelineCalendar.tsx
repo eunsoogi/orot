@@ -27,7 +27,6 @@ import {
 } from './SchedulePinnedMaterial';
 import { ScheduleTimelineDataBoundary } from './ScheduleTimelineDataBoundary';
 import type { ScheduleTimelineHostProps } from './ScheduleTimelineBridge';
-import type { ScheduleTimelineProtection } from './useScheduleTimelineProtectedScope';
 import {
   SCHEDULE_WEEK_COUNT,
   scheduleTodayKey,
@@ -42,7 +41,6 @@ import { calendarEventDayRange } from './calendarMonth';
 export type ScheduleTimelineCandidate = {
   readonly Host: ComponentType<ScheduleTimelineHostProps>;
   readonly routeScope: ScheduleTimelineSourceLease;
-  readonly protection?: ScheduleTimelineProtection;
 };
 type Props = {
   readonly candidate: ScheduleTimelineCandidate;
@@ -122,7 +120,6 @@ export function ScheduleNativeTimelineCalendar(props: Props) {
       >
         <ScheduleTimelineDataBoundary
           Host={props.candidate.Host}
-          protection={props.candidate.protection}
           routeScope={props.candidate.routeScope}
           active
           sync={props.sync}

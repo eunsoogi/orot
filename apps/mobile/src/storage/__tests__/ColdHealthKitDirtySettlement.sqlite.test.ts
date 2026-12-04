@@ -206,7 +206,7 @@ test.each([
           await expect(chart(new Date(when), signal, publish)).resolves.toBe(
             'published',
           );
-          expect(confirm).toHaveBeenCalled();
+          expect(confirm).not.toHaveBeenCalled();
           expect(open).toHaveBeenCalledTimes(1);
           expect(publish).toHaveBeenCalledTimes(1);
           const records = await readCommittedRecentSourcePage(

@@ -1,5 +1,3 @@
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { isProtectedDataReadable } from './requestRecentSavedMaterialPage';
 import type { RecentPageWitness } from './recentSavedMaterialPageTypes';
 
 export type RecentRowSelection<Row> = (
@@ -8,7 +6,8 @@ export type RecentRowSelection<Row> = (
   current: () => boolean,
 ) => void | Promise<void>;
 
-/** A delayed open must reprove the exact current protected row. */
+/** A delayed open re-checks only the row's own source revision; no app-side
+ * protection witness is asked before an explicit open. */
 export async function openRecentSavedRow<Row>(
   row: Row,
   select: RecentRowSelection<Row>,
@@ -16,18 +15,8 @@ export async function openRecentSavedRow<Row>(
   getWitness: () => RecentPageWitness | undefined,
   refuse: () => void,
 ) {
-  const protection = conversationExecutionNative();
   const revalidate = async () => {
     if (!current()) return false;
-    const admitted = Boolean(
-      protection?.bridgeAvailable &&
-      (await isProtectedDataReadable(protection)),
-    );
-    if (!current()) return false;
-    if (!admitted) {
-      refuse();
-      return false;
-    }
     const witness = getWitness();
     if (!witness) return true;
     let owned = false;

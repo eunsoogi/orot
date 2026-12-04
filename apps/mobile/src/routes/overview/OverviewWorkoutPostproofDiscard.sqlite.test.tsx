@@ -34,7 +34,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test.each(['same', 'lock', 'choice'] as const)(
-  'same-generation chart discard re-proves only the exact available workout [%s]',
+  'same-generation chart discard retains only a current workout [%s]',
   async mode => {
     const fixture = openOpSqliteFileQueue();
     await fixture.database.execute('PRAGMA journal_mode=WAL');
@@ -90,7 +90,7 @@ test.each(['same', 'lock', 'choice'] as const)(
           },
         );
         outcomes.push(result);
-        if (!first) chartReplaced.release();
+        if (!first || mode === 'lock') chartReplaced.release();
         return result;
       } finally {
         epoch.dispose();
@@ -104,27 +104,24 @@ test.each(['same', 'lock', 'choice'] as const)(
       await act(async () => nativeRelease.release());
       expect(await screen.findByText('120 BPM')).toBeVisible();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
-      await act(async () => chartRelease.release());
-      await act(async () => chartReplaced.reached);
-      expect(outcomes).toEqual(['discarded', 'published']);
-      expect(screen.getByText('66 BPM')).toBeVisible();
-      expect(reproof).toBeDefined();
-      await reproof!.entered;
-      expect(screen.queryByText('120 BPM')).toBeNull();
       if (mode === 'lock') await act(async () => lane.revoke());
       if (mode === 'choice')
-        await saveOverviewMetricSelection(lane.repository, ['steps', 'sleep']);
-      await act(async () => reproof?.release(true));
+        await act(async () => {
+          await saveOverviewMetricSelection(lane.repository, [
+            'steps',
+            'sleep',
+          ]);
+        });
+      await act(async () => chartRelease.release());
+      if (mode !== 'lock') await act(async () => chartReplaced.reached);
       if (mode === 'same') {
+        expect(outcomes).toEqual(['discarded', 'published']);
+        expect(screen.getByText('66 BPM')).toBeVisible();
         expect(await screen.findByText('120 BPM')).toBeVisible();
+        expect(reproof?.probes()).toBe(0);
       } else {
-        if (mode === 'lock') expect(screen.queryByText('66 BPM')).toBeNull();
-        else {
-          expect(
-            await screen.findByTestId('overview-workout-heart-rate-result'),
-          ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
-        }
         expect(screen.queryByText('120 BPM')).toBeNull();
+        if (mode === 'lock') expect(screen.queryByText('66 BPM')).toBeNull();
       }
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
     } finally {

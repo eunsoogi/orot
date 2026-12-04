@@ -16,9 +16,7 @@ import {
   subscribeOverviewWorkoutSources,
   type OverviewHeartSourceLifecycle,
 } from './overviewHeartSourceLifecycle';
-import { bindAcceptedOverviewWorkoutDisplay } from './acceptedOverviewWorkoutDisplay';
 import * as workoutTrace from '../../healthkit/workoutReadDiagnostics';
-import { createWorkoutProtectionProbe } from '../../healthkit/workoutProtectionProbe';
 import {
   readOverviewWorkoutChoicePeriod,
   overviewWorkoutStorage,
@@ -67,8 +65,7 @@ export function useOverviewWorkoutPeriodHeartRate(
       else if (retired) trace.report('settlement', 'cancelled');
     });
     const { current, retire, dropTask } = slot;
-    const probe = createWorkoutProtectionProbe();
-    const confirm = confirmProtection(current, phase, probe, native);
+    const confirm = confirmProtection(current, phase);
     async function start(
       cause: workoutTrace.WorkoutReadCause,
       retryInterrupted = true,
@@ -128,19 +125,8 @@ export function useOverviewWorkoutPeriodHeartRate(
           awaitWriter,
         );
         const repository = createRecordRepository(database);
-        const accepted =
-          heartSources &&
-          bindAcceptedOverviewWorkoutDisplay({
-            target,
-            database,
-            repository,
-            period,
-            ownsScope,
-            awaitWriter,
-            confirm: () => confirm(target),
-            admitted,
-            cohort: cohortFence.dispatched,
-          });
+        if (heartSources)
+          target.ownsDisplay = () => target.settled === true && ownsScope();
         let observedCohort: Parameters<typeof cohortFence.admit>[0] | undefined;
         target.recover = () =>
           recoverOverviewWorkoutSnapshot(target, {
@@ -162,7 +148,6 @@ export function useOverviewWorkoutPeriodHeartRate(
         const { result, stale, nativeUnavailable } =
           await readOverviewWorkoutChoicePeriod(startup, period, {
             repository,
-            observeSelection: accepted?.observeSelection,
             signal,
             current: admitted,
             confirm: () => confirm(target),
@@ -206,12 +191,9 @@ export function useOverviewWorkoutPeriodHeartRate(
       createOverviewWorkoutForeground({
         phase,
         owner: () => slot.owner,
-        confirm,
-        current,
         retire,
         start,
         pause: admission.pause,
-        restored: probe.restored,
         pending: () => setState(loading),
       }),
     );

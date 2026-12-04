@@ -37,22 +37,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         OrotSetAppleTranscriptProtected(false)
         encounterProtectionDenied = true
         encounterProtectionGeneration = UUID()
-        guard let window, let scene = window.windowScene,
-              let delegate = scene.delegate as? SceneDelegate
-        else { return }
-        delegate.recordsSnapshotShield.protectionWillLock(in: window, scene: scene)
-        delegate.appointmentSnapshotShields.apply { $0.protectionWillLock(in: window, scene: scene) }
     }
 
     func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
         encounterProtectionDenied = false
         OrotSetCanonicalStartupProtected(application.isProtectedDataAvailable && application.applicationState != .background)
         OrotSetAppleTranscriptProtected(application.isProtectedDataAvailable && application.applicationState == .active)
-        guard let window, let scene = window.windowScene,
-              let delegate = scene.delegate as? SceneDelegate
-        else { return }
-        delegate.recordsSnapshotShield.protectionDidUnlock(in: window, scene: scene)
-        delegate.appointmentSnapshotShields.apply { $0.protectionDidUnlock(in: window, scene: scene) }
     }
 
     var reactNativeDelegate: ReactNativeDelegate?
@@ -107,8 +97,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    let recordsSnapshotShield = RecordsSnapshotShield(coverOnReturn: true)
-    let appointmentSnapshotShields = AppointmentSnapshotShields()
     private var foregroundDiagnosticEpoch: UUID?
 
     #if OROT_TESTS
@@ -120,32 +108,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     #endif
 
-    func sceneWillResignActive(_ scene: UIScene) {
+    func sceneWillResignActive(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
-        concealRecords(in: scene)
     }
 
-    func sceneDidEnterBackground(_ scene: UIScene) {
+    func sceneDidEnterBackground(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
         foregroundDiagnosticEpoch = nil
-        concealRecords(in: scene)
     }
 
-    func sceneDidDisconnect(_ scene: UIScene) {
+    func sceneDidDisconnect(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
-        if let windowScene = scene as? UIWindowScene {
-            recordsSnapshotShield.disconnect(windowScene)
-            appointmentSnapshotShields.apply { $0.disconnect(windowScene) }
-        }
-    }
-
-    private func concealRecords(in scene: UIScene) {
-        guard let window, let windowScene = scene as? UIWindowScene else { return }
-        recordsSnapshotShield.sceneSuspended(in: window, scene: windowScene)
-        appointmentSnapshotShields.apply { $0.sceneSuspended(in: window, scene: windowScene) }
     }
 
     /// Foreground reconciliation observes revoked permissions without prompting.
@@ -172,12 +148,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 }
                 observeForeground(.later, epoch: epoch, window: window, scene: scene)
             }
-            recordsSnapshotShield.diagnoseCover(.foreground)
-            appointmentSnapshotShields.apply { $0.diagnoseCover(.foreground) }
-        }
-        if let window, let windowScene = scene as? UIWindowScene {
-            recordsSnapshotShield.sceneResumed(in: window, scene: windowScene)
-            appointmentSnapshotShields.apply { $0.sceneResumed(in: window, scene: windowScene) }
         }
         Task { _ = await DailyReminderNotifications.shared.reconcile() }
     }

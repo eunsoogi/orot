@@ -26,7 +26,7 @@ function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
 
-test('Daily return does not reread the settled strict report but true lock withdraws it', async () => {
+test('Daily return and lock notifications keep the settled report without rereads', async () => {
   const fixture = await dailyArtifactFixture();
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
@@ -119,6 +119,7 @@ test('Daily return does not reread the settled strict report but true lock withd
     expect(source).toBeEnabled();
     const initial = lookup.mock.calls.length;
     const initialSources = sources.mock.calls.length;
+    const initialChecks = probe.mock.calls.length;
     expect(initial).toBeGreaterThan(0);
     for (const order of ['native-first', 'react-first'] as const) {
       await act(async () => {
@@ -143,16 +144,13 @@ test('Daily return does not reread the settled strict report but true lock withd
           shell,
         );
         expect(shell).toBeVisible();
-        expect(screen.getByTestId(create, hidden)).toBeDisabled();
-        expect(source).toBeDisabled();
+        expect(screen.getByTestId(create, hidden)).toBeEnabled();
+        expect(source).toBeEnabled();
         if (statistic) expect(statistic).toBeEnabled();
-        await fireEvent.press(source);
-        expect(openSource).not.toHaveBeenCalled();
         expect(screen.getByTestId(body, hidden)).toBe(displayed);
         expect(displayed).toBeVisible();
         expect(screen.queryByText(loading, hidden)).toBeNull();
         expect(lookup).toHaveBeenCalledTimes(initial);
-        probe.mockRejectedValueOnce(new Error('temporary bridge failure'));
         await act(async () => {
           phase = 'active';
           notify({ kind: 'foreground' });
@@ -160,8 +158,8 @@ test('Daily return does not reread the settled strict report but true lock withd
       }
       expect(await screen.findByTestId(body)).toBe(displayed);
       expect(screen.getByTestId(sourceID)).toBe(source);
-      if (order === 'native-first') expect(source).toBeEnabled();
-      else expect(source).toBeDisabled();
+      expect(source).toBeEnabled();
+      expect(probe).toHaveBeenCalledTimes(initialChecks);
       expect(displayed).toBeVisible();
       expect(lookup).toHaveBeenCalledTimes(initial);
       expect(sources).toHaveBeenCalledTimes(initialSources);
@@ -170,13 +168,15 @@ test('Daily return does not reread the settled strict report but true lock withd
       available = false;
       notify({ kind: 'protectedData', available });
     });
-    expect(screen.queryByTestId(body, hidden)).toBeNull();
+    expect(screen.getByTestId(body, hidden)).toBe(displayed);
     await act(async () => {
       available = true;
       notify({ kind: 'protectedData', available });
     });
-    expect(await screen.findByTestId(body)).toBeVisible();
-    expect(lookup.mock.calls.length).toBeGreaterThan(initial);
+    expect(screen.getByTestId(body, hidden)).toBe(displayed);
+    expect(lookup).toHaveBeenCalledTimes(initial);
+    expect(sources).toHaveBeenCalledTimes(initialSources);
+    expect(probe).toHaveBeenCalledTimes(initialChecks);
     const lastRead = lookup.mock.calls.length;
     // Active can drop while a still-current holder is parked behind a nested route.
     await view.rerender(dashboard(false));

@@ -14,6 +14,13 @@ beforeEach(() => {
 
 afterEach(() => jest.useRealTimers());
 
+/** Move the app phase; any registered lifecycle listener still hears it. */
+function phase(state: 'active' | 'background') {
+  AppState.currentState = state;
+  for (const [, listener] of jest.mocked(AppState.addEventListener).mock.calls)
+    listener(state);
+}
+
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const memory = {
@@ -52,28 +59,30 @@ it('retries failure and renders a genuine empty state', async () => {
   expect(screen.getByText('아직 저장된 기억이 없어요.')).toBeTruthy();
 });
 
-it('discards results from a request closed before completion', async () => {
+it('a first read held across backgrounding still publishes once', async () => {
   let resolve!: (value: (typeof memory)[]) => void;
-  const load = () =>
-    new Promise<(typeof memory)[]>(done => {
-      resolve = done;
-    });
-  await render(<SavedMemoryBrowser load={load} />);
-  await act(async () =>
-    jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1]('background'),
+  const load = jest.fn(
+    () =>
+      new Promise<(typeof memory)[]>(done => {
+        resolve = done;
+      }),
   );
+  await render(<SavedMemoryBrowser load={load} />);
+  await act(async () => phase('background'));
   await act(async () => resolve([memory]));
-  expect(screen.queryByText(memory.text)).toBeNull();
+  await act(async () => phase('active'));
+  expect(screen.getByText(memory.text)).toBeTruthy();
+  expect(load).toHaveBeenCalledTimes(1);
 });
 
-it('clears private content on app backgrounding', async () => {
-  const listener = jest.mocked(AppState.addEventListener);
-  await render(<SavedMemoryBrowser load={async () => [memory]} />);
-  await act(async () =>
-    listener.mock.calls[listener.mock.calls.length - 1][1]('background'),
-  );
-  expect(screen.queryByText(memory.text)).toBeNull();
-  expect(screen.queryByText(memory.text)).toBeNull();
+it('keeps displayed rows through app backgrounding without rereading', async () => {
+  const load = jest.fn(async () => [memory]);
+  await render(<SavedMemoryBrowser load={load} />);
+  await act(async () => phase('background'));
+  expect(screen.getByText(memory.text)).toBeTruthy();
+  await act(async () => phase('active'));
+  expect(screen.getByText(memory.text)).toBeTruthy();
+  expect(load).toHaveBeenCalledTimes(1);
 });
 
 it('bounds rows and retains the expanded page after foreground reload', async () => {
@@ -86,9 +95,8 @@ it('bounds rows and retains the expanded page after foreground reload', async ()
   expect(screen.queryByText('합성 20')).toBeNull();
   await fireEvent.press(screen.getByText('더 보기'));
   expect(screen.getByText('합성 20')).toBeTruthy();
-  const change = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
-  await act(async () => change('background'));
-  await act(async () => change('active'));
+  await act(async () => phase('background'));
+  await act(async () => phase('active'));
   expect(screen.getByText('합성 20')).toBeTruthy();
 });
 
@@ -124,16 +132,15 @@ it.each(deletionEvents)(
       .mockResolvedValue([]);
     await render(<SavedMemoryBrowser load={load} />);
     await act(async () => notify());
-    await act(async () =>
-      jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1]('active'),
-    );
     await act(async () => resolve([memory]));
+    expect(screen.queryByText(memory.text)).toBeNull();
+    await fireEvent.press(screen.getByText('다시 불러오기'));
     expect(screen.queryByText(memory.text)).toBeNull();
     expect(screen.getByText('아직 저장된 기억이 없어요.')).toBeTruthy();
   },
 );
 
-it('reloads automatically after returning active and rejects the interrupted read', async () => {
+it('an app return neither interrupts nor repeats the first read', async () => {
   let resolve!: (value: (typeof memory)[]) => void;
   const load = jest
     .fn()
@@ -145,29 +152,23 @@ it('reloads automatically after returning active and rejects the interrupted rea
     )
     .mockResolvedValue([]);
   await render(<SavedMemoryBrowser load={load} />);
-  const listener = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
-  await act(async () => listener('background'));
-  await act(async () => listener('active'));
+  await act(async () => phase('background'));
+  await act(async () => phase('active'));
   await act(async () => resolve([memory]));
-  expect(load).toHaveBeenCalledTimes(2);
-  expect(screen.queryByText(memory.text)).toBeNull();
-  expect(screen.getByText('아직 저장된 기억이 없어요.')).toBeTruthy();
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(memory.text)).toBeTruthy();
 });
 
 it.each(['background', 'inactive', null] as const)(
-  'waits for active state before reading when initially %s',
+  'reads the store once on entry when initially %s',
   async initialState => {
     AppState.currentState = initialState;
     const load = jest.fn().mockResolvedValue([memory]);
     await render(<SavedMemoryBrowser load={load} />);
-    expect(load).not.toHaveBeenCalled();
-    expect(screen.queryByText(memory.text)).toBeNull();
-    const listener = jest
-      .mocked(AppState.addEventListener)
-      .mock.calls.at(-1)![1];
-    await act(async () => listener('active'));
     expect(load).toHaveBeenCalledTimes(1);
     expect(screen.getByText(memory.text)).toBeTruthy();
+    await act(async () => phase('active'));
+    expect(load).toHaveBeenCalledTimes(1);
   },
 );
 
@@ -195,7 +196,7 @@ it('bounds an interrupted read and ignores its late result after retry', async (
   jest.useRealTimers();
 });
 
-it('does not read from a queued retry action while backgrounded', async () => {
+it('a return does not repeat a failed read; an explicit retry reads once', async () => {
   const load = jest
     .fn()
     .mockRejectedValueOnce(new Error('locked'))
@@ -206,13 +207,11 @@ it('does not read from a queued retry action while backgrounded', async () => {
     return null;
   }
   await render(<Probe />);
-  const retry = state.refresh;
-  const listener = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
-  await act(async () => listener('background'));
-  await act(async () => retry());
+  await act(async () => phase('background'));
+  await act(async () => phase('active'));
   expect(load).toHaveBeenCalledTimes(1);
   expect(state.rows).toEqual([]);
-  await act(async () => listener('active'));
+  await act(async () => state.refresh());
   expect(load).toHaveBeenCalledTimes(2);
   expect(state.rows).toEqual([memory]);
 });

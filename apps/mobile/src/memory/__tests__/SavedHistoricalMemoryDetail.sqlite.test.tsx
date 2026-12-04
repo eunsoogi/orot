@@ -1,7 +1,6 @@
 import { openOwnedHistoricalMemoryFixture as historicalMemoryFixture } from '../testSupport/ownedHistoricalMemoryFixture';
 import { historicalMemoryBoundaryCases } from '../testSupport/historicalMemoryBoundaryCases';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
@@ -10,11 +9,9 @@ import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { resumeStatementMemoryAfterRead } from '../resumeStatementMemoryAfterRead';
 import {
   checkProtection,
-  nativeListeners,
   resetHistoricalProtectionMock,
   invalidateHistoricalMemoryFixture,
 } from '../testSupport/historicalMemoryFixture';
-import { createNavigationController } from '../../navigation/navigationController';
 // Load actual Metro lazy modules in Jest, outside the app graph.
 function mockCompileHistoricalMemoryModule(path: string) {
   const { readFileSync } = require('node:fs');
@@ -105,7 +102,8 @@ async function verifyHistoricalReview(laterReview: boolean) {
       expect(
         screen.getByTestId('saved-memory-verbatim').props.selectable,
       ).toBeFalsy();
-      expect(checkProtection).toHaveBeenCalledTimes(2);
+      // The selected detail asks no app-side protection witness.
+      expect(checkProtection).not.toHaveBeenCalled();
       expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
       expect(createAgentMemory).not.toHaveBeenCalled();
       expect(await listSavedMemories(file.storage)).toEqual([]);
@@ -148,10 +146,6 @@ test.each(historicalMemoryBoundaryCases)(
         jest
           .mocked(openLocalAgentMemoryDatabase)
           .mockRejectedValue(new Error('locked'));
-      } else if (boundary === 'warm connection locked') {
-        checkProtection.mockResolvedValue(false);
-      } else if (boundary === 'locked after read') {
-        checkProtection.mockResolvedValueOnce(true).mockResolvedValue(false);
       } else {
         await invalidateHistoricalMemoryFixture(file, boundary);
       }
@@ -182,66 +176,3 @@ test.each(historicalMemoryBoundaryCases)(
     }
   },
 );
-
-test('native protected-data loss hides an already-open historical snapshot with AppState still active', async () => {
-  const file = await historicalMemoryFixture();
-  try {
-    const view = await render(<SavedMemoryDetail memoryId={file.id} />);
-    try {
-      expect(await screen.findByTestId('saved-memory-verbatim')).toBeTruthy();
-      await act(async () => {
-        nativeListeners.forEach(listener =>
-          listener({ kind: 'protectedData', available: false }),
-        );
-      });
-      expect(AppState.currentState).toBe('active');
-      expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
-    } finally {
-      await view.unmount();
-    }
-  } finally {
-    file.close();
-  }
-});
-
-test('controller Back revokes a selected historical body before focus changes', async () => {
-  const file = await historicalMemoryFixture();
-  const controller = createNavigationController<'root' | 'detail'>('root');
-  const route = controller.push('detail')!;
-  controller.registerLeaveGuard(route.key, async () => true);
-  const ownership = {
-    isCurrent() {
-      const snapshot = controller.getSnapshot();
-      return (
-        !snapshot.isTransitioning && snapshot.currentRoute.key === route.key
-      );
-    },
-    subscribe: controller.subscribe,
-  };
-  let release!: (available: boolean) => void;
-  checkProtection.mockResolvedValueOnce(true).mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        release = resolve;
-      }),
-  );
-  try {
-    const view = await render(
-      <SavedMemoryDetail memoryId={file.id} ownership={ownership} />,
-    );
-    try {
-      await waitFor(() => expect(checkProtection).toHaveBeenCalledTimes(2));
-      await act(async () => {
-        expect(await controller.requestBack()).toBe(true);
-        release(true);
-      });
-      expect(controller.getSnapshot().currentRoute.name).toBe('root');
-      expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
-      expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
-    } finally {
-      await view.unmount();
-    }
-  } finally {
-    file.close();
-  }
-});

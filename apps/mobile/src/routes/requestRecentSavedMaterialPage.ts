@@ -1,23 +1,17 @@
 import {
   bindRecentDiagnosticPage,
   startRecentReadAttempt,
-  traceRecentReadAttempt,
 } from '../providers/recentReadAttempt';
 import { createRecentPublicationStage } from './recentPublicationStage';
 import {
-  reportRecentReadStage,
-  verifyRecentReadAdmission,
   observeRecentReadStage,
   enterRecentReadGate,
 } from './recentSavedMaterialReadDiagnostics';
 import {
   isWitnessedPage,
-  type LoadRecentPage,
   type RecentPageRow,
-  type RecentPageState,
   type RecentPageWitness,
-  type SettledRecentReceipt,
-  type Ref,
+  type RecentPageRequestPorts,
 } from './recentSavedMaterialPageTypes';
 export type {
   LoadRecentPage,
@@ -26,32 +20,12 @@ export type {
   RecentPageState,
   RecentPageWitness,
 } from './recentSavedMaterialPageTypes';
-import type { Dispatch, SetStateAction } from 'react';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-export { isProtectedDataReadable } from './recentDataProtection';
 import { BoundReadRevisionChanged } from '../storage/boundReadResultWitness';
 import { recentPageSize } from './RecordsRecentTimeline';
 import { linkRecentRefresh, type RecentPageRefresh } from './recentPageRefresh';
 import { recoverRecentRead } from './recentReadRecovery';
 export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
-  ports: {
-    readonly publishSettled?: (receipt?: SettledRecentReceipt) => void;
-    readonly settledOwner?: () => boolean;
-    readonly captureCurrent: () => () => boolean;
-    readonly canAccess: () => boolean;
-    readonly requireBridge: boolean;
-    readonly awaitWriterSettlement?: boolean;
-    readonly load: LoadRecentPage<Row>;
-    readonly refuse: () => void;
-    readonly forgetWitnesses: () => void;
-    readonly pending: Ref<AbortController | null>;
-    readonly generation: Ref<number>;
-    readonly witnesses: Ref<Map<Row, RecentPageWitness>>;
-    readonly published: Ref<readonly Row[]>;
-    readonly setRows: Dispatch<SetStateAction<readonly Row[]>>;
-    readonly setMore: Dispatch<SetStateAction<boolean>>;
-    readonly setState: Dispatch<SetStateAction<RecentPageState>>;
-  },
+  ports: RecentPageRequestPorts<Row>,
   before?: Row,
   epoch?: RecentPageRefresh,
 ) {
@@ -60,7 +34,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     settledOwner,
     captureCurrent,
     canAccess,
-    requireBridge,
+    metadataOnly,
     awaitWriterSettlement,
     load,
     refuse,
@@ -83,7 +57,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   pending.current = operation;
   startRecentReadAttempt(operation.signal);
   const current = () => ownsRead() && !operation.signal.aborted;
-  const protection = conversationExecutionNative();
   let retained = false;
   let publishedWitness = false;
   let witness: RecentPageWitness | undefined;
@@ -102,20 +75,11 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       setState(previous => (previous === 'loading' ? 'ready' : previous));
   };
   const unlink = epoch && linkRecentRefresh(epoch, operation, release);
-  const verify = () =>
-    verifyRecentReadAdmission(protection, current, refuse, operation.signal);
+  // Ownership only: the read asks no app-side protection witness. A real
+  // storage failure surfaces from the source read itself.
+  const verify = () => Promise.resolve(current());
   try {
     setState('loading');
-    if (!protection?.bridgeAvailable) {
-      reportRecentReadStage('recent_records_admission', 'failed');
-      traceRecentReadAttempt(operation.signal, 'admission', 'unavailable');
-      if (requireBridge || epoch) refuse();
-      else {
-        setMore(false);
-        setState('ready');
-      }
-      return false;
-    }
     if (!(await verify()) || !current()) return false;
     const read = () =>
       observeRecentReadStage(
@@ -127,6 +91,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
             canRetry: verify,
             isCurrent: current,
             ...settlement.options,
+            ...(metadataOnly && !before && !epoch && { settledOwner: current }),
           }),
         operation.signal,
       );
@@ -200,7 +165,9 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       current,
       signal: operation.signal,
       firstPage: !before,
-      canAwaitWriter: !epoch && !!publishSettled && !!awaitWriterSettlement,
+      canAwaitWriter:
+        !epoch &&
+        (metadataOnly || (!!publishSettled && !!awaitWriterSettlement)),
     });
     if (!result || !current()) return false;
     if (!pageIsCurrent()) {
@@ -236,9 +203,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     } else publish();
     return true;
   } catch (error) {
-    // Only a failure under current native admission can leave another
-    // independently verified stream visible. Lock or bridge denial fails closed.
-    if ((await verify()) && current()) {
+    if (current()) {
       if (witness && error instanceof BoundReadRevisionChanged) refuse();
       else setState('failed');
       epoch?.fail();

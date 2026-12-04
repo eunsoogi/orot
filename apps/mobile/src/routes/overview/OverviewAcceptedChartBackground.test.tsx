@@ -6,7 +6,7 @@ import {
   readIsolatedOverview,
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
-import { overviewReadContinuity } from '../../storage/overviewReadContinuity';
+import { independentReadMutation } from '../../storage/protectedReadEpoch';
 import OverviewRoute from '../OverviewRoute';
 import {
   createStartupOverviewHandoff,
@@ -15,7 +15,7 @@ import {
 import { saveOverviewMetricSelection } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
-import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+import { setup } from './testSupport/overviewWorkoutCardHarness';
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: jest.fn(() => true),
@@ -57,7 +57,6 @@ test.each([
   'native-lock-aba',
   'protected-lock',
   'different-zone',
-  'zone-changes-during-final-proof',
   'writer-change',
   'selection-change',
   'writer-replaced',
@@ -66,62 +65,49 @@ test.each([
   'independently restarts interrupted workout only with exact ordinary chart continuity: %s',
   async outcome => {
     const lane = await setup();
-    if (outcome === 'zone-changes-during-final-proof')
-      lane.queryWorkoutPeriodHeartRate
-        .mockImplementationOnce(async request => resultFor(request))
-        .mockImplementation(async request => ({
-          ...resultFor(request),
-          mean: 132,
-        }));
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
     const confirm = jest.mocked(readIsolatedOverview);
-    const workoutAdmission = lane.holdSecondProbe();
+    // Hold the first native workout read so backgrounding interrupts it.
+    let enterWorkout!: () => void;
+    let releaseWorkout!: () => void;
+    const workoutEntered = new Promise<void>(resolve => {
+      enterWorkout = resolve;
+    });
+    const workoutHeld = new Promise<void>(resolve => {
+      releaseWorkout = resolve;
+    });
+    const nativeResult =
+      lane.queryWorkoutPeriodHeartRate.getMockImplementation()!;
+    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
+      enterWorkout();
+      await workoutHeld;
+      return nativeResult(request);
+    });
     const resolved = new Intl.DateTimeFormat().resolvedOptions();
     let timeZone = resolved.timeZone;
     const timezone = jest
       .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
       .mockImplementation(() => ({ ...resolved, timeZone }));
     const originalBridge = NativeModules.ConversationExecutionModule;
+    // A changed or missing native lock generation no longer takes part.
     let generation = '01010101-0101-0101-0101-010101010101';
-    let reads = 0;
-    let enterFinal!: () => void;
-    let releaseFinal!: () => void;
-    const finalStarted = new Promise<void>(resolve => {
-      enterFinal = resolve;
-    });
-    const finalHeld = new Promise<void>(resolve => {
-      releaseFinal = resolve;
-    });
-    let releaseReplacement!: () => void;
-    const replacementHeld = new Promise<void>(resolve => {
-      releaseReplacement = resolve;
-    });
     NativeModules.ConversationExecutionModule =
       outcome === 'missing-native-proof'
         ? {}
-        : {
-            async encounterProtectedDataGeneration() {
-              if (
-                ++reads === 3 &&
-                outcome === 'zone-changes-during-final-proof'
-              ) {
-                enterFinal();
-                await finalHeld;
-              }
-              return generation;
-            },
-          };
+        : { encounterProtectedDataGeneration: async () => generation };
     const owner = await openLocalAgentMemoryDatabase();
-    const acquire = overviewReadContinuity(owner, () =>
-      isCurrentLocalAgentMemoryDatabase(owner),
-    );
+    // Writer-only continuity: the same owner with no write since the read.
+    const acquire = () => {
+      const stamp = independentReadMutation(owner);
+      return async () =>
+        jest.mocked(isCurrentLocalAgentMemoryDatabase)(owner) &&
+        independentReadMutation(owner) === stamp;
+    };
     confirm.mockImplementation(async (_when, _signal, publish) => {
       const first = confirm.mock.calls.length === 1;
-      if (!first && outcome === 'zone-changes-during-final-proof')
-        await replacementHeld;
-      const proof = await acquire?.();
+      const proof = acquire();
       publish(
         {
           selection:
@@ -171,7 +157,7 @@ test.each([
       </StartupOverviewContext.Provider>,
     );
     try {
-      await workoutAdmission.entered;
+      await workoutEntered;
       expect(await screen.findByText('74 BPM')).toBeVisible();
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
       expect(confirm).toHaveBeenCalledTimes(1);
@@ -184,7 +170,8 @@ test.each([
       if (outcome === 'different-zone') timeZone = 'Antarctica/Troll';
       if (outcome === 'protected-lock') {
         await act(() => lane.revoke());
-        expect(screen.queryByText('74 BPM')).toBeNull();
+        expect(screen.getByText('74 BPM')).toBeVisible();
+        await act(() => lane.restoreProtection());
       }
       if (outcome === 'writer-replaced') lane.replaceOwner();
       if (outcome === 'selection-change')
@@ -197,31 +184,23 @@ test.each([
         app.move('active');
         lane.transition('active');
       });
-      await act(async () => workoutAdmission.release(true));
-      if (outcome === 'protected-lock') {
-        expect(confirm).toHaveBeenCalledTimes(1);
-        expect(screen.queryByText('74 BPM')).toBeNull();
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        return;
-      }
-      const retained =
-        outcome === 'unchanged' || outcome === 'adopted-unchanged';
+      await act(async () => releaseWorkout());
+      // A lock notification or a changed/missing native generation keeps the
+      // displayed chart; only a real write, owner, zone or selection change rereads.
+      const retained = [
+        'unchanged',
+        'adopted-unchanged',
+        'native-lock-aba',
+        'protected-lock',
+        'missing-native-proof',
+      ].includes(outcome);
       if (retained) {
         await waitFor(() => expect(screen.getByText('120 BPM')).toBeVisible());
         expect(screen.getByText('74 BPM')).toBeVisible();
-      } else if (outcome === 'zone-changes-during-final-proof') {
-        await finalStarted;
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        timeZone = 'Antarctica/Troll';
-        await act(async () => releaseFinal());
-        expect(screen.queryByText('120 BPM')).toBeNull();
-        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
-        expect(screen.queryByText('74 BPM')).toBeNull();
-        await act(async () => releaseReplacement());
-        expect(await screen.findByText('78 BPM')).toBeVisible();
       } else if (outcome === 'selection-change') {
         await waitFor(() => expect(screen.queryByText('74 BPM')).toBeNull());
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+        // Only the interrupted first read; the removed card is not reread.
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       } else {
         expect(await screen.findByText('78 BPM')).toBeVisible();
         expect(screen.queryByText('74 BPM')).toBeNull();
@@ -229,8 +208,7 @@ test.each([
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
       expect(confirm).toHaveBeenCalledTimes(retained ? 1 : 2);
     } finally {
-      releaseFinal();
-      releaseReplacement();
+      releaseWorkout();
       await view.unmount();
       timezone.mockRestore();
       NativeModules.ConversationExecutionModule = originalBridge;

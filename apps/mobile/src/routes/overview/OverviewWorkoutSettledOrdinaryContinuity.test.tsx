@@ -4,7 +4,6 @@ import { bindOverviewReadContinuity } from '../../storage/overviewReadContinuity
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import OverviewRoute from '../OverviewRoute';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
@@ -55,7 +54,7 @@ test.each([
   'proof-late',
   'protection-denied',
 ] as const)(
-  'reestablishes a visible workout after transient foreground loss (%s)',
+  'preserves the workout, chart and recent changes without reproof (%s)',
   async mode => {
     const lane = await setup();
     const originalPhase = AppState.currentState;
@@ -147,37 +146,13 @@ test.each([
       const proof = lane.holdFirstProtectionProbe();
       await move('background');
       await move('active');
-      await proof.entered;
-      // A fresh positive native probe follows a transient negative on the
-      // return; no protected-data-loss event or replacement is observed.
-      if (mode === 'protection-denied') {
-        const native = conversationExecutionNative()!;
-        jest.spyOn(native, 'protectedDataAvailable').mockResolvedValue(false);
-      }
-      await act(async () => proof.release(false));
-      if (mode === 'protection-denied') {
-        expect(
-          await screen.findByTestId('overview-metric-load-error'),
-        ).toBeVisible();
-        expect(screen.queryByText('74 BPM')).toBeNull();
-        expect(screen.queryByText('122 BPM')).toBeNull();
-        expect(continuity).not.toHaveBeenCalled();
-        expect(chartReads).toBe(4);
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        return;
-      }
-      expect(await screen.findByText('122 BPM')).toBeVisible();
+      expect(proof.probes()).toBe(0);
+      expect(screen.getByText('122 BPM')).toBeVisible();
       expect(screen.getByText('74 BPM')).toBeVisible();
-      expect(chartReads).toBe(
-        mode === 'proof-current' || mode === 'proof-late'
-          ? 1
-          : mode === 'denied'
-            ? 3
-            : 2,
-      );
-      expect(continuity).toHaveBeenCalledTimes(
-        mode === 'proof-current' || mode === 'proof-mismatch' ? 1 : 0,
-      );
+      expect(chartReads).toBe(1);
+      expect(continuity).not.toHaveBeenCalled();
+      expect(recent()).toBeVisible();
+      expect(recent().props.accessibilityLabel).toBe(before);
       if (mode === 'proof-late') {
         expect(recent()).toBeVisible();
         expect(recent().props.accessibilityLabel).toBe(before);

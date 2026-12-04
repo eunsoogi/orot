@@ -6,7 +6,6 @@ import {
 } from './overviewReadContinuity';
 import type { DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
-import { createNativeProtectedDataWitness } from './nativeProtectedData';
 import {
   acquireIndependentReadEpoch,
   awaitIndependentReadSettlementResult,
@@ -39,30 +38,23 @@ export async function readSecureOverviewProjection<T>(input: {
   onInitialProtectionDenied?: ObserveOverviewProtectionRefusal | undefined;
   reborrow?: OpenOverviewReborrow | undefined;
 }): Promise<OverviewReadOutcome> {
-  const protection = createNativeProtectedDataWitness();
   const unavailable = () =>
     input.protectedChart
       ? protectedOverviewUnavailable()
       : ('unavailable' as const);
-  if (!protection) return unavailable();
   let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
   const admission = new AbortController();
   const abort = () => admission.abort();
   input.signal.addEventListener('abort', abort, { once: true });
   if (input.signal.aborted) abort();
-  let unsubscribe: (() => void) | undefined;
-  const sameOwner = () =>
-    !admission.signal.aborted &&
-    protection.isForeground() &&
-    input.ownerIsCurrent();
+  // The chart reads the real store once. App-side protection approval, loss
+  // subscriptions and publish-time re-proofs are not part of this path.
+  const sameOwner = () => !admission.signal.aborted && input.ownerIsCurrent();
   let epochRetired = false;
-  let proofRefused = false;
   let recovering = false;
   let scope: OverviewReborrowScope | undefined;
   const eligible = () =>
-    Boolean(scope && !scope.signal.aborted && scope.current()) &&
-    sameOwner() &&
-    !proofRefused;
+    Boolean(scope && !scope.signal.aborted && scope.current()) && sameOwner();
   const current = () => {
     if (!sameOwner() || (recovering && !eligible())) return false;
     if (epoch && !epoch.current()) {
@@ -71,11 +63,7 @@ export async function readSecureOverviewProjection<T>(input: {
     }
     return true;
   };
-  const confirm = async () => {
-    const confirmed = await protection.confirmAvailable();
-    if (!confirmed) proofRefused = true;
-    return confirmed;
-  };
+  const confirm = async () => true;
   const readOnce = async (): Promise<OverviewReadOutcome> => {
     if (!current() || !epoch) return 'discarded';
     const physicalReader = epoch.beginPhysicalReader();
@@ -102,20 +90,7 @@ export async function readSecureOverviewProjection<T>(input: {
       : snapshot();
   };
   try {
-    unsubscribe = protection.subscribeToLoss(abort);
     if (!current()) return 'discarded';
-    const availability = await (input.protectedChart
-      ? observeColdOverview(
-          'ordinary',
-          'protection',
-          protection.readAvailability,
-          value => (value === true ? 'completed' : 'unavailable'),
-        )
-      : protection.readAvailability());
-    if (!current()) return 'discarded';
-    if (availability === false)
-      input.onInitialProtectionDenied?.(input.ownerIsCurrent);
-    if (availability !== true) return 'discarded';
     epoch = acquireIndependentReadEpoch(input.owner);
     if (!epoch) {
       if (!input.protectedChart) return unavailable();
@@ -141,7 +116,7 @@ export async function readSecureOverviewProjection<T>(input: {
       if (!epoch || !(await confirm()) || !current()) return 'discarded';
     }
     let outcome = await readOnce();
-    if (outcome === 'discarded' && epochRetired && sameOwner() && !proofRefused)
+    if (outcome === 'discarded' && epochRetired && sameOwner())
       scope = input.reborrow?.();
     if (scope && eligible()) {
       // The first read has already settled its physical close. A retired
@@ -186,6 +161,5 @@ export async function readSecureOverviewProjection<T>(input: {
     input.signal.removeEventListener('abort', abort);
     epoch?.dispose();
     scope?.release?.();
-    unsubscribe?.();
   }
 }

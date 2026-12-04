@@ -1,7 +1,8 @@
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { OverviewWorkoutHeartRateCard } from '../../routes/overview/OverviewWorkoutHeartRateCard';
+import { OverviewMetrics } from '../../routes/overview/OverviewMetrics';
+import { saveOverviewMetricSelection } from '../../routes/overview/metricSelection';
 import { setup } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
 import { HealthRecordsWorkoutMonthHeartRate } from '../HealthRecordsWorkoutMonthHeartRate';
 import {
@@ -18,6 +19,11 @@ const cases = (['Records', 'Overview'] as const).flatMap(surface =>
   commonObservationFeatures.map(feature => [surface, feature] as const),
 );
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
+
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
@@ -27,7 +33,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test.each(cases)(
-  '%s retains the workout value on empty anchored foreground sync for %s',
+  '%s retains the workout value during an explicit empty anchored sync after return for %s',
   async (surface, feature) => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
@@ -49,10 +55,7 @@ test.each(cases)(
       for (const callback of [...listeners]) callback(state);
     };
     const to = Date.now() + 100;
-    const value = () =>
-      surface === 'Overview'
-        ? screen.queryByText('120 BPM')
-        : screen.queryByLabelText(/120 BPM/);
+    const value = () => screen.queryByLabelText(/120 BPM/);
     try {
       const database = await openLocalAgentMemoryDatabase();
       const repository = bindProtectedLocalRepositories(
@@ -70,9 +73,10 @@ test.each(cases)(
         value: 'complete',
         updatedAt: new Date(to).toISOString(),
       });
+      await saveOverviewMetricSelection(lane.repository, ['heartRate']);
       const view = await render(
         surface === 'Overview' ? (
-          <OverviewWorkoutHeartRateCard active width={302} />
+          <OverviewMetrics />
         ) : (
           <HealthRecordsWorkoutMonthHeartRate
             window={{
@@ -83,12 +87,10 @@ test.each(cases)(
         ),
       );
       await waitFor(() => expect(value()).toBeTruthy());
-      const proof = lane.holdFirstProtectionProbe();
       await act(async () => {
         phase('inactive');
         phase('background');
         phase('active');
-        await proof.entered;
         expect(
           await runPreviouslyRequestedHealthKit(
             {
@@ -96,10 +98,9 @@ test.each(cases)(
               healthKit: healthKit([page({ cursor: 'new-anchor' })]),
               now: () => new Date(to + 1).toISOString(),
             },
-            'automatic',
+            'manual',
           ),
         ).toMatchObject({ status: 'complete' });
-        proof.release(true);
       });
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(value()).toBeTruthy();

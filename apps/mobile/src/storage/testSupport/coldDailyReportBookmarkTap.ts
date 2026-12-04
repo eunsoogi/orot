@@ -24,14 +24,7 @@ export async function exerciseColdDailyReportBookmarkTap(
   >,
 ) {
   const nativeListeners = new Set<(event: Event) => void>();
-  const protection = jest.fn().mockResolvedValue(true);
-  protection.mockResolvedValueOnce(true).mockImplementationOnce(async () => {
-    // The second native check occurs after the existing exact SQL pin insert.
-    for (const available of [false, true])
-      for (const listener of [...nativeListeners])
-        listener({ kind: 'protectedData', available });
-    return true; // A positive probe must not revive a retired lease.
-  });
+  const protection = jest.fn().mockResolvedValue(false);
   const native = jest
     .spyOn(nativeExecution, 'conversationExecutionNative')
     .mockReturnValue({
@@ -46,23 +39,13 @@ export async function exerciseColdDailyReportBookmarkTap(
       },
     } as unknown as Native);
   try {
-    const button = () =>
-      screen.getByTestId('conversation-bookmark-daily-report');
+    // A lock notification around the explicit tap does not cancel it, and
+    // no app-side protection witness is asked.
+    for (const listener of [...nativeListeners])
+      listener({ kind: 'protectedData', available: false });
     await fireEvent.press(
       await screen.findByTestId('conversation-bookmark-daily-report'),
     );
-    await waitFor(() => expect(protection).toHaveBeenCalledTimes(2));
-    await expect(bookmark.mock.results[0]?.value).rejects.toThrow(
-      'Report bookmark owner moved.',
-    );
-    expect(await conversations.listSavedGeneratedReportReferences()).toEqual(
-      [],
-    );
-    expect(screen.queryByText('보고서 링크를 기억에 보관했어요.')).toBeNull();
-    await waitFor(() => expect(button()).not.toBeDisabled());
-
-    bookmark.mockClear();
-    await fireEvent.press(button());
     await waitFor(() => expect(bookmark).toHaveBeenCalledTimes(1));
     expect(bookmark).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -78,6 +61,7 @@ export async function exerciseColdDailyReportBookmarkTap(
       'function',
     );
     await expect(bookmark.mock.results[0]?.value).resolves.toBe(true);
+    expect(protection).not.toHaveBeenCalled();
   } finally {
     native.mockRestore();
   }

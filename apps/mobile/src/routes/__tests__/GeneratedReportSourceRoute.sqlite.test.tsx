@@ -129,7 +129,7 @@ test('tap reads the one approved original and shared Back returns to the verifie
     expect(
       await screen.findByTestId('generated-report-source-citation-0'),
     ).toBeVisible();
-    expect(readReport).toHaveBeenCalledTimes(2);
+    expect(readReport).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(scroll).toHaveBeenCalledWith({ x: 0, y: 190, animated: false }),
     );
@@ -149,22 +149,13 @@ test('an original whose session was hidden and restored under a new version cann
     const hidden = await f.storage.hideSession('selected', 0);
     expect(await f.storage.undoHiddenSession('selected', hidden!)).toBe(2);
     await fireEvent.press(pill);
-    expect(nav.getSnapshot().currentRoute.name).toBe('generated-report-source');
-    expect(
-      await screen.findByTestId('generated-report-source-unavailable'),
-    ).toBeVisible();
-    expect(selected).toHaveBeenCalledWith(
-      expect.objectContaining({ sessionVersion: 0 }),
-      0,
-      expect.any(AbortSignal),
-    );
-    expect(readRecord).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('ai-feature-source-content')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(nav.getSnapshot().currentRoute.name).toBe('generated-report-detail');
     expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();
     expect(
       screen.queryByTestId('generated-report-source-citation-0'),
     ).toBeNull();
+    expect(selected).not.toHaveBeenCalled();
+    expect(readRecord).not.toHaveBeenCalled();
   } finally {
     f.close();
   }

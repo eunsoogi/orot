@@ -28,8 +28,7 @@ import type { EncounterReviewService, ReviewResult } from './controller';
 import type { ReviewDiagnostics, ReviewDiagnosticAttempt } from './diagnostics';
 import { createEncounterStartDiagnostics } from './startDiagnostics';
 import { createEncounterStartAdmission } from './startAdmission';
-import { runWithEncounterNativeAdmission } from './runNativeAdmission';
-import { createProtectedEncounterRestore } from './protectedEncounterRestore';
+import { runEncounterOperation } from './encounterOperation';
 import {
   openEncounterReviewSessions,
   requireCurrentEncounterRecording,
@@ -128,15 +127,13 @@ export function createEncounterReviewService(
   nativePlan?: Parameters<typeof createLongEncounterReview>[1],
 ): EncounterReviewService {
   const stock = resolveSelected === resolveSelectedAiProvider;
-  const restore = createProtectedEncounterRestore(stock, (sourceId, signal) =>
-    resume(sourceId, signal, undefined, observations?.current()),
-  );
   const long = stock
     ? createLongEncounterReview(resolveSelected, nativePlan)
     : undefined;
   return {
     diagnostics: observations,
-    restore,
+    restore: (sourceId, signal) =>
+      resume(sourceId, signal, undefined, observations?.current()),
     async decide(sourceId, approval, signal) {
       return (
         (await long?.decide(sourceId, approval, signal)) ??
@@ -187,8 +184,7 @@ export function createEncounterReviewService(
       if (signal.aborted) return { status: 'cancelled' };
       const admission = createEncounterStartAdmission(selected, consent, stock);
       if (!admission.selectionCurrent()) return { status: 'unavailable' };
-      return runWithEncounterNativeAdmission(
-        !selected.remoteProcessing && stock,
+      return runEncounterOperation(
         signal,
         admission.selectionCurrent,
         async (executionSignal, confirm) => {
@@ -238,7 +234,6 @@ export function createEncounterReviewService(
             return { status: 'unavailable' };
           return admission.denied() ? { status: 'consent-denied' } : result;
         },
-        () => production.unavailable('native_admission'),
       );
     },
   };

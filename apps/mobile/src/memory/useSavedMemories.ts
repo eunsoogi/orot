@@ -1,25 +1,18 @@
 import { resumeStatementMemoryAfterRead } from './resumeStatementMemoryAfterRead';
 import { reportSavedMemoryRead } from './savedMemoryReadDiagnostics';
-import {
-  observeSavedMemoryReadOwnership,
-  type ReadySavedMemoryRead,
-} from './savedMemoryReadOwnership';
+import type { ReadySavedMemoryRead } from './savedMemoryReadOwnership';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SavedMemoryLoaderContext } from './SavedMemoryLoaderContext';
 import { AppState } from 'react-native';
-import {
-  savedMemoryDatabaseOwner,
-  observeSavedMemoryReturn,
-  type SavedMemoryReturnOwner,
-} from './savedMemoryReturn';
+import { savedMemoryDatabaseOwner } from './savedMemoryReturn';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
+import { useSavedMemoryCommitFollow } from './useSavedMemoryCommitFollow';
 import {
   isGeneratedReportMemory,
-  isHistoryMemory,
   loadUnifiedLocalMemories,
   type SavedMemory,
 } from './unifiedSavedMemories';
@@ -45,11 +38,10 @@ export function useSavedMemories(
     readonly detailId: typeof historicalDetailId;
   } | null>(null);
   const generation = useRef(0);
-  const active = useRef(AppState.currentState === 'active');
-  const settled = useRef<SavedMemoryReturnOwner | undefined>(undefined);
-  const confirmPending = useRef(false);
-  const [blocked, setBlocked] = useState(false);
-  const canRetainManualDetail = useRef<() => boolean>(() => false);
+  const enabledNow = useRef(enabled);
+  enabledNow.current = enabled;
+  const started = useRef(false);
+  const quietToken = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearReadTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -60,49 +52,72 @@ export function useSavedMemories(
       reportSavedMemoryRead('saved_memory_wait', 'cancelled');
     clearReadTimer();
     generation.current += 1;
-    settled.current = undefined;
-    confirmPending.current = false;
-    setBlocked(false);
+    started.current = false;
     setRead(null);
     setState('idle');
   }, [clearReadTimer]);
-  const canRead = useCallback(
+  const ownsData = useCallback(
     () =>
-      enabled &&
-      active.current &&
-      !confirmPending.current &&
-      (ownership?.isCurrent() ?? true),
-    [enabled, ownership],
+      (ownership?.isRetained?.() ??
+        ownership?.isRouteActive?.() ??
+        ownership?.isCurrent()) !== false,
+    [ownership],
+  );
+  const canAct = useCallback(
+    () =>
+      enabledNow.current &&
+      ownership?.isCurrent() !== false &&
+      AppState.currentState === 'active',
+    [ownership],
   );
   const read = useCallback(
-    async (resumeMaintenance: boolean) => {
-      if (!canRead()) return;
-      if (timer.current !== null)
-        reportSavedMemoryRead('saved_memory_wait', 'cancelled');
-      clearReadTimer();
-      reportSavedMemoryRead('saved_memory_wait', 'started');
-      const request = ++generation.current;
-      setReadOnlyRequest(
-        resumeMaintenance
-          ? null
-          : { load, ownership, detailId: historicalDetailId },
-      );
-      setState('loading');
-      settled.current = undefined;
-      setRead(null);
-      timer.current = setTimeout(() => {
-        if (generation.current !== request) return;
-        generation.current += 1;
-        timer.current = null;
-        reportSavedMemoryRead('saved_memory_wait', 'timeout');
-        setState('failed');
-      }, READ_WAIT_MS);
+    async (resumeMaintenance: boolean, quiet = false) => {
+      if (!enabledNow.current || !ownsData()) return;
+      // A committed memory change re-reads quietly: the displayed rows stay
+      // until the new rows replace them, with no loading or empty state.
+      const base = generation.current;
+      const token = ++quietToken.current;
+      let request = base;
+      if (!quiet) {
+        started.current = true;
+        if (timer.current !== null)
+          reportSavedMemoryRead('saved_memory_wait', 'cancelled');
+        clearReadTimer();
+        reportSavedMemoryRead('saved_memory_wait', 'started');
+        request = ++generation.current;
+        setReadOnlyRequest(
+          resumeMaintenance
+            ? null
+            : { load, ownership, detailId: historicalDetailId },
+        );
+        setState('loading');
+        setRead(null);
+        timer.current = setTimeout(() => {
+          if (generation.current !== request) return;
+          generation.current += 1;
+          timer.current = null;
+          reportSavedMemoryRead('saved_memory_wait', 'timeout');
+          setState('failed');
+        }, READ_WAIT_MS);
+      }
       try {
         const rows = await load();
+        if (quiet) {
+          if (
+            generation.current !== base ||
+            quietToken.current !== token ||
+            !ownsData()
+          )
+            return;
+          request = ++generation.current;
+          // Supersedes an in-flight foreground read and its wait timer.
+          clearReadTimer();
+        }
         const database = savedMemoryDatabaseOwner(rows);
-        const isLive = () => generation.current === request && active.current;
-        const isCurrent = () => isLive() && canRead() && (database?.() ?? true);
-        if (!isCurrent()) {
+        const isLive = () => generation.current === request && ownsData();
+        const canDisplay = () => isLive() && database?.() !== false;
+        const isCurrent = () => canDisplay() && canAct();
+        if (!canDisplay()) {
           if (isLive() && database?.() === false) setState('invalidated');
           return;
         }
@@ -116,10 +131,10 @@ export function useSavedMemories(
         if (missingCurrentSource) {
           const { readHistoricalSavedMemory } =
             await import('../storage/readHistoricalSavedMemory');
-          if (!isCurrent()) return;
+          if (!canDisplay()) return;
           const snapshot = await readHistoricalSavedMemory(
             selectedDetail.id,
-            isCurrent,
+            canDisplay,
           );
           if (snapshot) {
             result = rows.map(row =>
@@ -129,38 +144,20 @@ export function useSavedMemories(
             );
           }
         }
-        if (!isCurrent()) return;
-        reportSavedMemoryRead('saved_memory_wait', 'completed');
+        if (!canDisplay()) return;
+        if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'completed');
         const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
         const isHealthSummary =
           selectedDetail &&
           isGeneratedReportMemory(selectedDetail) &&
           selectedDetail.reportKind === 'health_summary';
-        const isRetained =
-          selectedDetail && isHistoryMemory(selectedDetail)
-            ? () =>
-                isLive() &&
-                (database?.() ?? true) &&
-                ownership?.isRouteActive?.() === true
-            : () => false;
-        const canDisplay = () =>
-          database?.() === true &&
-          generation.current === request &&
-          (ownership?.isCurrent() !== false ||
-            ownership?.isRouteActive?.() === true);
-        if (database) settled.current = { canDisplay };
-        canRetainManualDetail.current = isRetained;
-
         setRead({
           rows: result,
           request,
           ownership,
           load,
           isCurrent,
-          canDisplay: () =>
-            isCurrent() ||
-            isRetained() ||
-            (confirmPending.current && canDisplay()),
+          canDisplay,
           historicalDetailId,
           resumeCurrentHealthSummary:
             resume && isHealthSummary
@@ -171,60 +168,64 @@ export function useSavedMemories(
         if (
           resume &&
           (historicalDetailId === undefined ||
-            (selectedDetail && !missingCurrentSource && !isHealthSummary))
+            (selectedDetail && !missingCurrentSource && !isHealthSummary)) &&
+          isCurrent()
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {
-        if (generation.current === request && canRead()) {
-          reportSavedMemoryRead('saved_memory_wait', 'failed');
+        const live = !quiet || quietToken.current === token;
+        if (live && generation.current === request && ownsData()) {
+          if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'failed');
           setState('failed');
         }
       } finally {
         if (generation.current === request) clearReadTimer();
       }
     },
-    [load, clearReadTimer, canRead, historicalDetailId, ownership],
+    [load, clearReadTimer, canAct, ownsData, historicalDetailId, ownership],
   );
   const refresh = useCallback(() => read(true), [read]);
   const refreshReadOnly = useCallback(() => read(false), [read]);
+  const refreshQuietly = useCallback(() => read(false, true), [read]);
   const invalidate = useCallback(() => {
     close();
-    if (active.current && enabled) setState('invalidated');
-  }, [close, enabled]);
+    setState('invalidated');
+  }, [close]);
   useEffect(() => {
     const unsubscribeClear = subscribeLocalDataClear(invalidate);
     const unsubscribeSource = subscribeLocalSourceDeletion(invalidate);
-    const unsubscribeOwner = observeSavedMemoryReadOwnership(
-      ownership,
-      canRetainManualDetail,
-      close,
-      refresh,
-    );
-    const stopReturn = observeSavedMemoryReturn({
-      enabled,
-      active,
-      settled,
-      confirmPending,
-      setBlocked,
-      close,
-      invalidate,
-      refresh,
+    const unsubscribeOwner = ownership?.subscribe(() => {
+      if (!ownsData()) close();
     });
     return () => {
       if (timer.current !== null)
         reportSavedMemoryRead('saved_memory_wait', 'cancelled');
       clearReadTimer();
       generation.current += 1;
-      settled.current = undefined;
-      confirmPending.current = false;
-      stopReturn();
+      started.current = false;
       unsubscribeOwner?.();
       unsubscribeClear();
       unsubscribeSource();
     };
-  }, [refresh, close, clearReadTimer, enabled, ownership, invalidate]);
+  }, [
+    refresh,
+    refreshQuietly,
+    close,
+    clearReadTimer,
+    ownership,
+    ownsData,
+    invalidate,
+  ]);
+  useEffect(() => {
+    if (enabled && !started.current && state !== 'invalidated') refresh();
+  }, [enabled, refresh, state]);
+  useSavedMemoryCommitFollow({
+    enabled,
+    started,
+    ownsData,
+    refreshQuietly,
+  });
   const readyRead =
-    enabled &&
     loadedSnapshot?.load === load &&
     loadedSnapshot.ownership === ownership &&
     loadedSnapshot.historicalDetailId === historicalDetailId &&
@@ -242,9 +243,8 @@ export function useSavedMemories(
       readOnlyRequest?.load === load &&
       readOnlyRequest.ownership === ownership &&
       readOnlyRequest.detailId === historicalDetailId &&
-      canRead(),
-    blocked,
+      canAct(),
+    blocked: !enabled,
     readyRead,
-    onProtectionLost: invalidate,
   };
 }

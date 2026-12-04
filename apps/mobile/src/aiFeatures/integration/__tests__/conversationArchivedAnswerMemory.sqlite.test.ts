@@ -200,7 +200,7 @@ test.each(['save', 'source reproof', 'lock during consent'] as const)(
               [...listeners].forEach(listener =>
                 listener({ kind: 'protectedData', available }),
               );
-            expect(signal.aborted).toBe(true);
+            expect(signal.aborted).toBe(false);
           }
           return true;
         },
@@ -215,7 +215,7 @@ test.each(['save', 'source reproof', 'lock during consent'] as const)(
           /Exact private|latest-visible-ordinary|new-owned-request/u,
         );
         const authorized = await tool.authorize(arm, abort.signal, operation);
-        expect(authorized).toBe(mode !== 'lock during consent');
+        expect(authorized).toBe(true);
         expect(confirmHistorySave.mock.calls[0]?.[0]).toBe(answer);
         if (authorized) {
           const execution = { input: arm, signal: abort.signal, ...operation };
@@ -237,7 +237,7 @@ test.each(['save', 'source reproof', 'lock during consent'] as const)(
         const ids = (await storage.listSavedConversationAnswers()).map(
           row => row.artifactId,
         );
-        expect(ids).toEqual(mode === 'save' ? [sourceId] : []);
+        expect(ids).toEqual(mode === 'source reproof' ? [] : [sourceId]);
       } finally {
         action.disposeAnswerMemory();
         expect(listeners.size).toBe(0);

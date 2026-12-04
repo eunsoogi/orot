@@ -2,7 +2,13 @@ import { providerSelectionStore } from '../../providers/selection/keychainSelect
 import { providerSuccess } from '@orot/model-runtime';
 import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
@@ -66,7 +72,6 @@ jest.mock('../../agent/execution/useInferenceConsent', () => ({
     disclosureSheet: null,
   }),
 }));
-
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -77,7 +82,6 @@ jest.mock('../../aiFeatures/integration/provider', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-
 test('retiring the recording route stops a held selected model lookup before extraction', async () => {
   const { calls, service } = await harness(9, 'local');
   const resolver = jest.mocked(resolveSelectedAiProvider);
@@ -123,7 +127,6 @@ test('retiring the recording route stops a held selected model lookup before ext
     await view.unmount();
   }
 });
-
 test('a current recording route gets reviewable proposals from the selected fake model and saves only on tap', async () => {
   const { calls, service } = await harness(9, 'local');
   const view = await render(
@@ -144,8 +147,7 @@ test('a current recording route gets reviewable proposals from the selected fake
     await view.unmount();
   }
 });
-
-test('foreground does not replay a held page and the same recording can restart by explicit tap', async () => {
+test('app phase events neither cancel nor replay a held page, and the recording can restart by explicit tap', async () => {
   const { calls, service, listeners } = await harness(9, 'local');
   const resolver = jest.mocked(resolveSelectedAiProvider);
   const resolve = resolver.getMockImplementation()!;
@@ -188,7 +190,6 @@ test('foreground does not replay a held page and the same recording can restart 
     expect(
       await screen.findByTestId('encounter-batch-progress'),
     ).toHaveTextContent('전사 묶음 1개를 처리했어요.');
-
     expect(screen.getByTestId('encounter-status')).toHaveTextContent(
       reviewCopy.running,
     );
@@ -197,8 +198,13 @@ test('foreground does not replay a held page and the same recording can restart 
       release();
       listeners.forEach(listener => listener({ kind: 'phase' }));
     });
-    await screen.findByText(reviewCopy.unavailable);
-    expect(screen.queryByTestId('encounter-batch-progress')).toBeNull();
+    // App phase events do not cancel the running review or replay a page.
+    await waitFor(() =>
+      expect(screen.getByTestId('encounter-status')).not.toHaveTextContent(
+        reviewCopy.running,
+      ),
+    );
+    expect(screen.queryByText(reviewCopy.unavailable)).toBeNull();
     expect(count).toBe(2);
     expect(calls()).toBe(0);
     expect(screen.queryByTestId('encounter-save')).toBeNull();
@@ -212,7 +218,6 @@ test('foreground does not replay a held page and the same recording can restart 
     await view.unmount();
   }
 });
-
 test('a long saved recording distinguishes missing selection from unsupported transport and can start once selected', async () => {
   const { calls, service } = await harness(9, 'local');
   jest
@@ -231,12 +236,10 @@ test('a long saved recording distinguishes missing selection from unsupported tr
     expect(screen.queryByTestId('encounter-save')).toBeNull();
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
-
     await start();
     await screen.findByText(reviewCopy['transcript-too-long']);
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
-
     await start();
     expect(await screen.findByTestId('encounter-save')).toBeTruthy();
     expect(calls()).toBe(2);

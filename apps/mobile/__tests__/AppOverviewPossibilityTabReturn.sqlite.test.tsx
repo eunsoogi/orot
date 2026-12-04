@@ -43,7 +43,7 @@ jest.mock('../src/storage/secureDatabase', () => ({
 
 registerOverviewNativeSceneFixture();
 
-test('stock Overview keeps its generated possibility report on sibling tab return while protection holds', async () => {
+test('stock Overview keeps its generated possibility report on sibling tab return including after a lock event', async () => {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
   const fixture = await healthContextFixture();
@@ -115,7 +115,8 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
     protection.probe.mockResolvedValue(false);
     await act(async () => protection.protect(false));
     await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-    expect(within(overview).queryByText(answer.observations)).toBeNull();
+    expect(within(overview).getByText(answer.observations)).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(reads);
   } finally {
     await view?.unmount();
     supplied.mockRestore();

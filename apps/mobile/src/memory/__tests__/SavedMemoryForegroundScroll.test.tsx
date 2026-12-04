@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, ScrollView } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
@@ -17,7 +11,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   }),
 }));
 
-test('returns to the exact expanded Memory list offset in its original shared scroll host', async () => {
+test('keeps the expanded Memory list mounted in its original scroll host across app return', async () => {
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   const listeners = new Set<Parameters<typeof AppState.addEventListener>[1]>();
@@ -71,18 +65,14 @@ test('returns to the exact expanded Memory list offset in its original shared sc
     });
     await phase('inactive');
     await phase('background');
-    expect(screen.queryByText('Synthetic memory 20')).toBeNull();
+    // The expanded list and its scroll host stay mounted; nothing rereads.
+    expect(screen.getByText('Synthetic memory 20')).toBeTruthy();
     await phase('active');
-    expect(screen.queryByText('Synthetic memory 20')).toBeNull();
-    expect(scrollTo).not.toHaveBeenCalled();
-    await act(async () => finish(rows));
     expect(screen.getByText('Synthetic memory 20')).toBeTruthy();
     expect(screen.getByTestId('navigation-route-scroll')).toBe(host);
-    await waitFor(() =>
-      expect(scrollTo).toHaveBeenCalledWith({ x: 0, y: 425, animated: false }),
-    );
-    expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(finish).toBeUndefined();
   } finally {
     await view.unmount();
     app.mockRestore();

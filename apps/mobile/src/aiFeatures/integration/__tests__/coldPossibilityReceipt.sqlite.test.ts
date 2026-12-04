@@ -155,7 +155,7 @@ test.each([
           signal: owner.signal,
           isCurrentDatabase: value => value === database,
           retireSelection: jest.fn(),
-          confirmProtected: async () => true,
+          overviewContinuity: { owns: value => value === database },
         });
         expect(detail?.possibilityOriginalCurrent?.()).toBe(true);
         expect(detail?.conversationPossibility?.sections[0]?.content).toBe(

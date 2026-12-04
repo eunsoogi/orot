@@ -83,7 +83,7 @@ test.each(['same', 'lock', 'new-gesture'] as const)(
         if (scenario === 'new-gesture')
           await fireEvent(viewport, 'scrollBeginDrag');
       });
-      if (scenario === 'same')
+      if (scenario !== 'new-gesture')
         await waitFor(() =>
           expect(scrollTo).toHaveBeenCalledWith({
             x: 0,
@@ -96,7 +96,9 @@ test.each(['same', 'lock', 'new-gesture'] as const)(
           requestAnimationFrame(() => resolve()),
         );
       });
-      expect(scrollTo).toHaveBeenCalledTimes(scenario === 'same' ? 1 : 0);
+      expect(scrollTo).toHaveBeenCalledTimes(
+        scenario === 'new-gesture' ? 0 : 1,
+      );
       expect(ordinary).toHaveBeenCalledTimes(1);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     } finally {

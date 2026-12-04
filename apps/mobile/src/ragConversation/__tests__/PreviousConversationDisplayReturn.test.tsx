@@ -12,12 +12,6 @@ import {
 } from '../usePreviousConversationDisplay';
 
 jest.mock('../conversationExecutionNative');
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-  }),
-);
 
 const originalPhase = AppState.currentState;
 afterEach(() => {
@@ -112,7 +106,19 @@ function useProductPreviousDisplay(owner: PreviousDisplayOwner) {
   return usePreviousConversationDisplay(42, { ...owner, route }, true);
 }
 
-test.each(['lock', 'deletion', 'database', 'version'] as const)(
+test('keeps the displayed rows on a lock notification without rereading', async () => {
+  const f = prepare();
+  const view = await renderHook(() => useProductPreviousDisplay(f.owner));
+  await waitFor(() => expect(view.result.current).toHaveLength(2));
+  const displayed = view.result.current;
+  await act(() => f.emit({ kind: 'protectedData', available: false }));
+  await f.phase('background');
+  await f.phase('active');
+  expect(view.result.current).toBe(displayed);
+  expect(f.read).toHaveBeenCalledTimes(1);
+});
+
+test.each(['deletion', 'database', 'version'] as const)(
   'keeps only same-owner settled rows through normal return, then retires on %s',
   async kind => {
     const f = prepare();
@@ -124,9 +130,7 @@ test.each(['lock', 'deletion', 'database', 'version'] as const)(
     expect(view.result.current).toBe(displayed);
     expect(f.read).toHaveBeenCalledTimes(1);
 
-    if (kind === 'lock')
-      await act(() => f.emit({ kind: 'protectedData', available: false }));
-    else if (kind === 'deletion') await act(() => f.remove());
+    if (kind === 'deletion') await act(() => f.remove());
     else {
       await f.phase('background');
       if (kind === 'database') f.replaceDatabase();
@@ -138,7 +142,7 @@ test.each(['lock', 'deletion', 'database', 'version'] as const)(
   },
 );
 
-test('normal return cannot publish the late unfinished read of a parked screen', async () => {
+test('a first read still pending across a return publishes once without rereading', async () => {
   const f = prepare();
   let finish!: (result: typeof f.result) => void;
   f.read
@@ -154,6 +158,6 @@ test('normal return cannot publish the late unfinished read of a parked screen',
   await f.phase('background');
   await f.phase('active');
   await act(() => finish(f.result));
-  expect(f.read).toHaveBeenCalledTimes(2);
-  expect(view.result.current).toHaveLength(0);
+  expect(f.read).toHaveBeenCalledTimes(1);
+  expect(view.result.current).toHaveLength(2);
 });

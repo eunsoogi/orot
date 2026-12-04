@@ -11,13 +11,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each([
-  'published',
-  'bad-timestamps',
-  'final-proof-denied',
-  'cancelled',
-  'opted-out',
-] as const)(
+test.each(['published', 'bad-timestamps', 'cancelled', 'opted-out'] as const)(
   'exposes only fixed opt-in markers for the mounted %s path',
   async scenario => {
     const previous = NativeModules.OrotProviderDiagnostics;
@@ -49,15 +43,7 @@ test.each([
               firstSampleAtMs: Date.parse(request.fromInclusive) - 1,
             }
           : result;
-      if (scenario === 'final-proof-denied') {
-        const proof = lane.holdSecondProbe();
-        await lane.consumeProbe();
-        await act(async () => {
-          release(payload);
-          await proof.entered;
-          proof.release(false);
-        });
-      } else if (scenario === 'cancelled') {
+      if (scenario === 'cancelled') {
         await act(() => lane.transition('background'));
         await act(() => release(payload));
       } else {
@@ -103,16 +89,6 @@ test.each([
               ['shared_decode', 'timestamps_invalid'],
               ...finalStarted,
               ['shared_finalproof', 'completed'],
-              ['overview_settlement', 'unavailable'],
-            ]),
-          );
-          break;
-        case 'final-proof-denied':
-          expect(selected).toEqual(
-            markers([
-              ...available,
-              ...finalStarted,
-              ['shared_finalproof', 'failed'],
               ['overview_settlement', 'unavailable'],
             ]),
           );

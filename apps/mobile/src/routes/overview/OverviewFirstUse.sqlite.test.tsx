@@ -68,7 +68,7 @@ test('confirmed empty Overview offers optional model settings, draft-only exampl
   }
 });
 
-test('loading, failed and revoked reads never publish empty; a retry and committed insert recheck actual SQLite', async () => {
+test('loading and failed reads never publish empty; actual inserts update the card', async () => {
   const f = await setupOverviewFirstUse();
   let fail!: (reason: Error) => void;
   jest.mocked(openLocalAgentMemoryDatabase).mockImplementationOnce(
@@ -102,7 +102,7 @@ test('loading, failed and revoked reads never publish empty; a retry and committ
     expect(screen.queryByTestId('overview-first-use')).toBeNull();
     expect(screen.queryByText(t('overview.firstUse.loading'))).toBeNull();
     await act(() => f.revoke());
-    expect(screen.getByText(t('overview.firstUse.locked'))).toBeVisible();
+    expect(screen.queryByText(t('overview.firstUse.locked'))).toBeNull();
     expect(screen.queryByText(title)).toBeNull();
   } finally {
     await ui.unmount();
@@ -110,7 +110,7 @@ test('loading, failed and revoked reads never publish empty; a retry and committ
   }
 });
 
-test('a read that finishes after access is revoked cannot show the empty guidance', async () => {
+test('an OS notification does not discard a successful inventory read', async () => {
   const f = await setupOverviewFirstUse();
   let release!: () => void;
   jest.mocked(openLocalAgentMemoryDatabase).mockImplementationOnce(
@@ -124,8 +124,7 @@ test('a read that finishes after access is revoked cannot show the empty guidanc
     await waitFor(() => expect(release).toBeDefined());
     await act(() => f.revoke());
     await act(() => release());
-    expect(screen.getByText(t('overview.firstUse.locked'))).toBeVisible();
-    expect(screen.queryByText(title)).toBeNull();
+    expect(await screen.findByText(title)).toBeVisible();
     expect(f.send).not.toHaveBeenCalled();
   } finally {
     await ui.unmount();
@@ -133,7 +132,7 @@ test('a read that finishes after access is revoked cannot show the empty guidanc
   }
 });
 
-test('rechecks the captured database after the final native protection wait', async () => {
+test('does not show inventory from a database replaced during the read', async () => {
   const f = await setupOverviewFirstUse();
   const replacement = createHealthEvidenceTestDatabase();
   await runMigrations(replacement.database);
@@ -144,10 +143,10 @@ test('rechecks the captured database after the final native protection wait', as
     effectiveDate: { status: 'unknown' },
   });
   let release!: () => void;
-  f.nativeAccess.mockResolvedValueOnce(true).mockImplementationOnce(
+  jest.mocked(openLocalAgentMemoryDatabase).mockImplementationOnce(
     () =>
       new Promise(resolve => {
-        release = () => resolve(true);
+        release = () => resolve(f.sqlite.database);
       }),
   );
   const ui = await render(f.dashboard());
@@ -196,7 +195,7 @@ test('conversation preferences alone leave the saved health record inventory emp
   }
 });
 
-test('rereads foreground phase when the retained dashboard missed the active event', async () => {
+test('retains a settled inventory when returning to the dashboard', async () => {
   const f = await setupOverviewFirstUse();
   const ui = await render(f.dashboard());
   const setPhase = (phase: 'active' | 'background') => {
@@ -205,6 +204,7 @@ test('rereads foreground phase when the retained dashboard missed the active eve
   };
   try {
     await screen.findByText(title);
+    const reads = jest.mocked(openLocalAgentMemoryDatabase).mock.calls.length;
     await act(() => setPhase('background'));
     f.setVisible(false);
     await ui.rerender(f.dashboard());
@@ -212,6 +212,7 @@ test('rereads foreground phase when the retained dashboard missed the active eve
     f.setVisible(true);
     await ui.rerender(f.dashboard());
     expect(await screen.findByText(title)).toBeVisible();
+    expect(openLocalAgentMemoryDatabase).toHaveBeenCalledTimes(reads);
   } finally {
     await ui.unmount();
     f.dispose();

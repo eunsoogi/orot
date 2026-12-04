@@ -1,30 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import {
   GeneratedReportDetailPresentation,
   type GeneratedReportDetailPresentationState,
 } from './GeneratedReportDetailPresentation';
 import { openGeneratedReportReader } from './readers';
-import type {
-  GeneratedReportDetailDestinationProps,
-  GeneratedReportRow,
-} from './types';
-import { useSavedReportBodyReturn } from './useSavedReportBodyReturn';
+import type { GeneratedReportDetailDestinationProps } from './types';
+import { useRetainedRouteDataAccess } from '../navigation/useRetainedRouteDataAccess';
 import {
   isSameRefreshedReport,
   useGeneratedReportPull,
   type RefreshSelection,
 } from './refreshOwnedGeneratedReport';
 import {
-  hasCurrentSavedReportSourceTrip,
-  prepareSavedReportReturnRead,
-  useSavedReportTrips,
-  suspendSavedReportBrowserTrip,
-  type SavedReportSourceTrip,
-} from './useSavedReportBrowserReturn';
-import {
   openSavedReportCitation,
   useSavedReportPublicCitation,
+  type SavedReportSourceTrip,
 } from './useSavedReportPublicCitation';
 export function GeneratedReportDetailDestination({
   row,
@@ -34,8 +32,7 @@ export function GeneratedReportDetailDestination({
 }: GeneratedReportDetailDestinationProps) {
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
-  const renewable = useRef(false);
-  const resumeRow = useRef<GeneratedReportRow | null>(null);
+  const dataOwner = useRef<(() => boolean) | undefined>(undefined);
   const generation = useRef(0);
   const sourceTrip = useRef<SavedReportSourceTrip | undefined>(undefined);
   const scroll = useNavigationRouteScrollPosition();
@@ -43,92 +40,85 @@ export function GeneratedReportDetailDestination({
   const [state, setState] = useState<GeneratedReportDetailPresentationState>({
     status: 'loading',
   });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const readRef = useRef<() => void>(() => {});
   const abort = useCallback(() => {
     request.current?.abort();
     request.current = null;
   }, []);
   const invalidate = useCallback(() => {
-    renewable.current = false;
-    const browser = sourceTrip.current?.surface === 'browser';
-    if (browser) sourceTrip.current = undefined;
-    if (resumeRow.current || browser) {
-      resumeRow.current = null;
-      started.current = true;
-    }
+    sourceTrip.current = undefined;
+    dataOwner.current = undefined;
     abort();
     setState({ status: 'unavailable' });
   }, [abort]);
-  const suspend = useCallback(() => {
-    const trip = sourceTrip.current;
-    if (trip?.surface === 'browser') {
-      suspendSavedReportBrowserTrip(trip, abort, invalidate, setState);
-      return;
-    }
-    if (!renewable.current) {
-      invalidate();
-      return;
-    }
-    resumeRow.current = row;
-    started.current = false;
-    abort();
-    setState({ status: 'loading' });
-  }, [abort, invalidate, row]);
-  const continuity = useSavedReportBodyReturn(
+  useLayoutEffect(
+    () =>
+      ownership?.subscribe(() => {
+        // Leaving or covering the route cancels only a first read that has
+        // not produced a body yet; displayed reports stay as they are.
+        if (ownership.isCurrent() !== false) {
+          if (started.current || !activeRef.current) return;
+          started.current = true;
+          readRef.current();
+          return;
+        }
+        if (!request.current || dataOwner.current) return;
+        if (stateRef.current.status === 'ready') return;
+        abort();
+        started.current = false;
+      }),
+    [abort, ownership],
+  );
+  const { canAccess, ownsData } = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
     abort,
-    suspend,
-    sourceTrip,
+    () => dataOwner.current?.() !== false,
+    undefined,
+    true,
   );
-  const { accessVersion, admit, blocked, canAccess, mayPark } = continuity;
-  const browserReturn = useSavedReportTrips(
-    sourceTrip,
-    started,
-    active,
-    state,
-    canAccess,
-    scroll,
-    invalidate,
-    continuity.keepStack,
-    blocked,
-  );
+  useLayoutEffect(() => {
+    const trip = sourceTrip.current;
+    if (!trip) return;
+    if (!active) trip.phase = 'covered';
+    else if (trip.phase === 'covered') {
+      sourceTrip.current = undefined;
+      scroll?.restore();
+    }
+  }, [active, scroll]);
+  useEffect(() => {
+    if (row.origin === 'conversation')
+      return subscribeConversationVisibility(invalidate);
+  }, [invalidate, row.origin]);
   const read = useCallback(
     async (refresh?: RefreshSelection) => {
-      if (!canAccess()) return;
+      if (refresh ? !canAccess() : !ownsData()) return;
       const controller = new AbortController();
       refresh?.claim(controller);
       abort();
-      resumeRow.current = null;
-      renewable.current = true;
+      dataOwner.current = undefined;
       request.current = controller;
       const current = () =>
         request.current === controller &&
         !controller.signal.aborted &&
-        canAccess();
+        ownsData();
       if (!refresh?.keepVisible) setState({ status: 'loading' });
-      const trip = sourceTrip.current;
-      const browser = prepareSavedReportReturnRead(
-        trip,
-        controller.signal,
-        current,
-        invalidate,
-      );
-      const verify = browser?.confirm ?? refresh?.verify;
-      let ready = false;
+      const verify = refresh?.verify;
       try {
-        if (browser && (refresh || !(await browser.confirm()) || !current()))
-          return;
         const reader = await openGeneratedReportReader();
         if (!current() || (verify && (!(await verify()) || !current()))) return;
-        const detail = await (reader.catalogOwnerCurrent
-          ? reader.read(
-              row,
-              controller.signal,
-              invalidate,
-              () => request.current === controller && mayPark(),
-            )
-          : reader.read(row, controller.signal, invalidate));
+        const detail = await reader.read(
+          row,
+          controller.signal,
+          invalidate,
+          undefined,
+          true,
+        );
         if (!current() || (verify && (!(await verify()) || !current()))) return;
         const prior = refresh?.prior;
         const refreshedTarget = detail?.conversationSources?.target;
@@ -136,23 +126,8 @@ export function GeneratedReportDetailDestination({
           invalidate();
           return;
         }
-        if (trip?.phase === 'returning') {
-          if (
-            sourceTrip.current !== trip ||
-            !isSameRefreshedReport(trip.target, refreshedTarget)
-          ) {
-            sourceTrip.current = undefined;
-            renewable.current = false;
-            setState({ status: 'unavailable' });
-            return;
-          }
-          trip.phase = 'restore';
-        }
-        if (detail && !admit(controller, reader.catalogOwnerCurrent))
-          return invalidate();
-        if (!current()) return;
-        ready = Boolean(detail);
-        renewable.current = ready;
+        if (reader.catalogOwnerCurrent?.() === false) return invalidate();
+        dataOwner.current = reader.catalogOwnerCurrent;
         setState(
           detail
             ? { status: 'ready', detail, generation: ++generation.current }
@@ -160,31 +135,20 @@ export function GeneratedReportDetailDestination({
         );
       } catch {
         if (current()) {
-          renewable.current = false;
           setState({ status: 'failed' });
         }
-      } finally {
-        if (!ready) browser?.dispose();
       }
     },
-    [abort, admit, canAccess, invalidate, mayPark, row],
+    [abort, canAccess, invalidate, ownsData, row],
   );
+  readRef.current = () => {
+    read().catch(() => undefined);
+  };
   useEffect(() => {
-    if (started.current || !canAccess()) return;
-    if (resumeRow.current && resumeRow.current !== row) {
-      invalidate();
-      return;
-    }
-    let live = true;
-    Promise.resolve().then(() => {
-      if (!live || started.current || !canAccess()) return;
-      started.current = true;
-      read();
-    });
-    return () => {
-      live = false;
-    };
-  }, [accessVersion, active, browserReturn, canAccess, invalidate, read, row]);
+    if (started.current || !active || !ownsData()) return;
+    started.current = true;
+    read();
+  }, [active, ownsData, read]);
   const refreshing = useGeneratedReportPull({
     active,
     state,
@@ -192,10 +156,10 @@ export function GeneratedReportDetailDestination({
     canAccess,
     invalidate,
     read,
-    hasSourceTrip: () => hasCurrentSavedReportSourceTrip(sourceTrip),
+    hasSourceTrip: () => Boolean(sourceTrip.current),
   });
   const visible = active && ownership?.isCurrent() !== false;
-  if (!visible && !continuity.keepStack()) return null;
+  if (!visible && !sourceTrip.current) return null;
   const owner = request.current;
   const isCurrent = () =>
     Boolean(
@@ -203,15 +167,16 @@ export function GeneratedReportDetailDestination({
       !refreshing.current &&
       request.current === owner &&
       !owner.signal.aborted &&
-      canAccess(),
+      canAccess() &&
+      dataOwner.current?.() !== false,
     );
   return (
     <GeneratedReportDetailPresentation
       row={row}
-      state={continuity.canDisplay() ? state : { status: 'unavailable' }}
-      controlsDisabled={blocked}
+      state={
+        dataOwner.current?.() === false ? { status: 'unavailable' } : state
+      }
       visible={visible}
-      onProtectionLost={continuity.retire}
       onRetry={() => {
         if (
           state.status === 'failed' &&
@@ -235,7 +200,6 @@ export function GeneratedReportDetailDestination({
             citation,
             owner,
             isCurrent,
-            invalidate,
             sourceTrip,
             scroll,
             openReportSource,

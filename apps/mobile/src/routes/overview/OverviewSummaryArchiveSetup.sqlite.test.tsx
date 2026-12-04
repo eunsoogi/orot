@@ -1,3 +1,4 @@
+import * as possibilityReader from '../../generatedReports/readLatestOwnedPossibility';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
@@ -35,19 +36,15 @@ import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
-
 const currentScreen = () => true;
-
 function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
 }
-
 test.each(['warm-reopen', 'cold-primary'] as const)(
   'shared protected setup does not retire a Possibility (%s)',
   async mode => {
@@ -58,7 +55,7 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
     let reopened:
       ReturnType<typeof createHealthEvidenceTestDatabase> | undefined;
     const { newStore, database, Screen } = await openFixture(f);
-    const protection = installProtection();
+    installProtection();
     jest.mocked(conversationExecutionNative).mockReturnValue({
       ...conversationExecutionNative()!,
       begin: async () => true,
@@ -82,8 +79,9 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
       onLinkError: jest.fn(),
     };
     let done: (() => Promise<void>)[] = [];
-    let releasePossibility!: (value: boolean) => void;
-    const possibilityHold = new Promise<boolean>(resolve => {
+    let restoreRead: (() => void) | undefined;
+    let releasePossibility!: () => void;
+    const possibilityHold = new Promise<void>(resolve => {
       releasePossibility = resolve;
     });
     try {
@@ -92,7 +90,6 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
       jest
         .mocked(isCurrentLocalAgentMemoryDatabase)
         .mockImplementation(owner => owner === facade);
-
       await summary.synchronizeModel();
       done.push((await render(<Summary {...props} store={summary} />)).unmount);
       await waitFor(() =>
@@ -100,7 +97,6 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
           screen.getByTestId('overview-artifact-health-summary-create'),
         ).toBeEnabled(),
       );
-
       await fireEvent.press(
         await screen.findByTestId('overview-artifact-health-summary-create'),
       );
@@ -114,7 +110,6 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
         summaryLease.version,
         now,
       );
-
       await possibility.attachExisting('selected', 0, now);
       done.push(
         (await render(<Screen store={possibility} send={send} />)).unmount,
@@ -122,7 +117,6 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
       await waitFor(() =>
         expect(screen.getByTestId('overview-create-possibility')).toBeEnabled(),
       );
-
       await fireEvent.press(
         await screen.findByTestId('overview-create-possibility'),
       );
@@ -173,14 +167,20 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
         expect(generate).toHaveBeenCalledTimes(1);
         return;
       }
-
       let possibilityEntered!: () => void;
       const waitingForPossibility = new Promise<void>(resolve => {
         possibilityEntered = resolve;
       });
-      protection.probe.mockImplementationOnce(() => {
+      const actual = possibilityReader.readLatestOwnedPossibility;
+      const heldRead = jest.spyOn(
+        possibilityReader,
+        'readLatestOwnedPossibility',
+      );
+      restoreRead = () => heldRead.mockRestore();
+      heldRead.mockImplementationOnce(async (...args) => {
         possibilityEntered();
-        return possibilityHold;
+        await possibilityHold;
+        return actual(...args);
       });
       const mounted = await render(
         <>
@@ -190,7 +190,6 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
       );
       done.push(mounted.unmount);
       await act(async () => waitingForPossibility);
-
       let schemaStatements = 0;
       const transaction = jest
         .spyOn(facade, 'transaction')
@@ -198,7 +197,6 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
           nativeTransaction(async tx =>
             operation({
               ...tx,
-
               execute: (sql, args) => {
                 if (
                   sql.startsWith(
@@ -218,7 +216,7 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
         </>,
       );
       expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-      await act(async () => releasePossibility(true));
+      await act(async () => releasePossibility());
       expect(f.synthesize).toHaveBeenCalledTimes(1);
       expect(generate).toHaveBeenCalledTimes(1);
       expect(
@@ -228,7 +226,8 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
       expect(schemaStatements).toBe(0);
       transaction.mockRestore();
     } finally {
-      releasePossibility(true);
+      releasePossibility();
+      restoreRead?.();
       for (const unmount of done.reverse()) await unmount();
       summary.dispose();
       coldSummary.dispose();
@@ -241,7 +240,6 @@ test.each(['warm-reopen', 'cold-primary'] as const)(
     }
   },
 );
-
 // Exercise the stock admission reader with the same native scene contract.
 let restoreOverviewScene: (() => void) | undefined;
 beforeEach(() => {

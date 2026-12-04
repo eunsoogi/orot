@@ -57,7 +57,8 @@ test.each([
       if (scenario === 'replaced DB') ownsA = false;
       finish(next);
     });
-    if (scenario === 'same visit')
+    // A lock notification is not a gate: the pending refresh still lands.
+    if (scenario === 'same visit' || scenario === 'locked')
       expect(hook.result.current.savedQuestions).toBe(next);
     else if (scenario === 'other visit')
       expect(hook.result.current.savedQuestions).toMatchObject({

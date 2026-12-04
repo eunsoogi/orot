@@ -174,12 +174,12 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       expect(await screen.findByTestId(body)).toBeVisible();
       expect(database).toHaveBeenCalledTimes(reads);
 
-      // Real native protection loss also withdraws rows while this root is parked.
+      // Lock does not withdraw the retained body from the parked root.
       await view.rerender(renderDashboard(false));
       await act(async () => changeProtection(false));
-      expect(screen.queryByTestId(body)).toBeNull();
+      expect(screen.getByTestId(body)).toBeVisible();
       await view.rerender(renderDashboard(true));
-      expect(screen.queryByTestId(body)).toBeNull();
+      expect(screen.getByTestId(body)).toBeVisible();
       await act(async () => changeProtection(true));
       await screen.findByTestId(body);
 

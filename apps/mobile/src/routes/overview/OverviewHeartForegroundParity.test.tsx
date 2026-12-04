@@ -9,12 +9,12 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../../storage/secureDatabase';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 import {
-  expectUnifiedHeartLoading,
   assertHeartPanel,
   bindFixturePhase,
   captureOverviewAppState,
@@ -34,7 +34,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
-  'mounted heart rows preserve a Steps-only foreground and retire on actual %s',
+  'mounted heart rows keep their value on return and handle explicit events: %s',
   async mode => {
     const lane = await setup(openOpSqliteFileQueue());
     const database = await openLocalAgentMemoryDatabase();
@@ -116,9 +116,7 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
     bridge.querySampleChanges.mockClear();
     const app = captureOverviewAppState();
     const view = await render(<OverviewMetrics />);
-    const held = lane.holdFirstProtectionProbe;
     const phase = bindFixturePhase(lane.transition);
-    let release: ((value: boolean) => void) | undefined;
     let releaseBridge!: () => void;
     const extraBridge = new Promise<void>(resolve => {
       releaseBridge = resolve;
@@ -136,25 +134,19 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
             lane.transition(next);
           },
         ]) {
-          const count = () =>
-            lane.statements.mock.calls.filter(
-              ([sql]) => sql === 'PRAGMA data_version',
-            ).length;
-          const before = count();
+          const before = lane.statements.mock.calls.length;
           await act(async () => {
             move('inactive');
             move('background');
             move('active');
           });
-          await waitFor(() => expect(count()).toBe(before + 1));
+          expect(lane.statements.mock.calls.slice(before)).toEqual([]);
           expect(assertHeartPanel()).toHaveTextContent('120 BPM');
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         }
         return;
       }
       report.mockClear();
-      const protection = held();
-      release = protection.release;
       lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async input => {
         await extraBridge;
         return { ...resultFor(input), mean: 146 };
@@ -164,7 +156,6 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
         phase('background');
         phase('active');
       });
-      await protection.entered;
       // This is the production foreground operation; its native results are
       // synthetic, but the record, anchored cursor and status commits are not.
       await act(async () => {
@@ -177,9 +168,7 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
           toInclusive: now,
         });
         expect(stepsRead.records).toHaveLength(1);
-        protection.release(true);
       });
-      await waitFor(() => expect(protection.probes()).toBeGreaterThan(1));
       expect(bridge.querySampleChanges).toHaveBeenCalledTimes(1);
       expect(assertHeartPanel()).toHaveTextContent('120 BPM');
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
@@ -216,6 +205,7 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
           lane.revoke();
         } else {
           lane.replaceOwner();
+          notifyLocalDataCleared();
           phase('inactive');
           phase('background');
           phase('active');
@@ -231,13 +221,14 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
         expect(
           lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
         ).toEqual(originalCohort);
+      } else if (mode === 'lock') {
+        expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       } else {
-        await waitFor(expectUnifiedHeartLoading);
-        expect(screen.queryByText('120 BPM')).toBeNull();
+        await waitFor(() => expect(screen.queryByText('120 BPM')).toBeNull());
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       }
     } finally {
-      release?.(false);
       releaseBridge();
       await view.unmount();
       app.restore();

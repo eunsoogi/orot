@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useConversationSessions } from '../ragConversation/ConversationSessionsContext';
 import { useConversationPresentationSnapshot } from '../ragConversation/useConversationPresentationSnapshot';
 import { ManualVisitTargetPanels } from '../ragConversation/ManualVisitTargetPanels';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 
-/** Reuse source-validated follow-up actions; hidden routes never keep a private editor mounted. */
+/** Keep the same prepared card across ordinary phase changes, while its session remains current. */
 export function OverviewPreparedVisits({
   appointmentId,
   discover,
@@ -16,6 +16,7 @@ export function OverviewPreparedVisits({
 }) {
   const focused = useIsFocused();
   const [active, setActive] = useState(AppState.currentState === 'active');
+  const [shown, setShown] = useState(false);
   const store = useConversationSessions();
   const snapshot = useConversationPresentationSnapshot(store);
   useEffect(() => {
@@ -25,21 +26,27 @@ export function OverviewPreparedVisits({
     return () => subscription.remove();
   }, []);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
-  if (!focused || !active || !session) return null;
+  const interactive = focused && active;
+  useEffect(() => {
+    if (interactive && session) setShown(true);
+  }, [interactive, session]);
+  if (!session || (!interactive && !shown)) return null;
   return (
-    <ManualVisitTargetPanels
-      content="questions"
-      embedded
-      selectedAppointmentOnly
-      appointmentId={appointmentId}
-      store={store}
-      sessionId={session.id}
-      session={session}
-      messages={session.messages}
-      durableSessionId={store.toolSourceSessionId(session.id)}
-      discover={discover}
-      compact={false}
-      disclaimer=""
-    />
+    <View pointerEvents={interactive ? 'auto' : 'none'}>
+      <ManualVisitTargetPanels
+        content="questions"
+        embedded
+        selectedAppointmentOnly
+        appointmentId={appointmentId}
+        store={store}
+        sessionId={session.id}
+        session={session}
+        messages={session.messages}
+        durableSessionId={store.toolSourceSessionId(session.id)}
+        discover={discover}
+        compact={false}
+        disclaimer=""
+      />
+    </View>
   );
 }
