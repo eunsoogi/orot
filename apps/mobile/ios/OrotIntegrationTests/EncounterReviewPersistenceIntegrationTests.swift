@@ -5,6 +5,8 @@ import XCTest
 /// The canonical driver invokes these phases in three host processes against one owned encrypted fixture.
 final class EncounterReviewPersistenceIntegrationTests: OrotFailFastTestCase {
     func testPendingReviewWaitsForApproval() async throws {
+        let stopObserving = beginCanonicalStartupObservation()
+        defer { stopObserving() }
         let result = try await phase("seed")
         XCTAssertEqual(result["status"] as? String, "pending")
         XCTAssertEqual(result["recordCount"] as? Int, 0)
