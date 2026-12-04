@@ -194,7 +194,7 @@ test('committed workouts refresh focused Overview and coalesce while its read is
     subscription.mockRestore();
   }
 });
-test('native lock clears cached health data, rejects late reads, and unlock restores', async () => {
+test('native lock and unlock retain cached health data and do not start a new read', async () => {
   const native = captureOverviewNativeExecution();
   const app = jest
     .spyOn(AppState, 'addEventListener')
@@ -219,9 +219,9 @@ test('native lock clears cached health data, rejects late reads, and unlock rest
     await act(async () =>
       native.emit({ kind: 'protectedData', available: false }),
     );
-    expect(hook.result.current.metrics).toEqual({});
+    expect(hook.result.current.metrics.steps).toEqual(metric);
     await act(async () => settle(snapshot));
-    expect(hook.result.current.metrics).toEqual({});
+    expect(hook.result.current.metrics.steps).toEqual(metric);
     expect(loadOverviewMetrics).toHaveBeenCalledTimes(2);
     await act(async () =>
       native.emit({ kind: 'protectedData', available: true }),
@@ -229,7 +229,7 @@ test('native lock clears cached health data, rejects late reads, and unlock rest
     await waitFor(() =>
       expect(hook.result.current.metrics.steps).toEqual(metric),
     );
-    expect(loadOverviewMetrics).toHaveBeenCalledTimes(3);
+    expect(loadOverviewMetrics).toHaveBeenCalledTimes(2);
   } finally {
     await hook.unmount();
     app.mockRestore();

@@ -103,10 +103,12 @@ test.each([
       }
       if (outcome === 'revoked') {
         await act(async () => notifyWorkoutImportCommitted());
-        expect(readIsolatedOverview).toHaveBeenCalledTimes(1);
-        expect(finishRefresh).toBeUndefined();
-        expectUnifiedHeartLoading();
-        await act(async () => probe.release(false));
+        expect(readIsolatedOverview).toHaveBeenCalledTimes(2);
+        await act(async () => {
+          probe.release(false);
+          finishRefresh?.();
+        });
+        expect(screen.queryByText('120 BPM')).toBeNull();
       } else {
         await waitFor(() => expect(finishRefresh).toBeDefined());
         expect(readIsolatedOverview).toHaveBeenCalledTimes(2);

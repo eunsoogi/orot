@@ -17,18 +17,13 @@ export function useOverviewProtectedParentActivity(
     deferredRead,
     interruptedWorkout,
     retry,
-    clearSnapshot,
-    setProtectedDataLocked,
     startupProtection,
   } = input;
   const position = useNavigationRouteScrollPosition();
   const presentationFocused = useRef(focused);
   presentationFocused.current = focused;
-  const locked = useRef(input.protectedDataLocked);
-  locked.current = input.protectedDataLocked;
   useEffect(() => {
     const native = conversationExecutionNative();
-    let sawLock = locked.current;
     let resumed = false;
     let mounted = true;
     let phaseRevision = 0;
@@ -39,13 +34,12 @@ export function useOverviewProtectedParentActivity(
     const takeStartupWake = () =>
       focused &&
       presentationFocused.current &&
-      !sawLock &&
       foreground() &&
       startupProtection.takeWake(loadGeneration.current);
     const phaseChanged = (phase: string) => {
       if (!presentationFocused.current)
         return retireCoveredOverviewRead(phase, activeRead.current, retry);
-      if (!focused || sawLock) return;
+      if (!focused) return;
       if (phase === 'inactive' || phase === 'background') {
         resumed = false;
         phaseRevision++;
@@ -76,7 +70,6 @@ export function useOverviewProtectedParentActivity(
             () =>
               mounted &&
               presentationFocused.current &&
-              !sawLock &&
               foreground() &&
               phaseRevision === revision &&
               loadGeneration.current === saved.generation,
@@ -84,34 +77,18 @@ export function useOverviewProtectedParentActivity(
         }
       }
     };
-    const discardProtectedState = () => {
-      offset = undefined;
-      phaseRevision++;
-      startupProtection.clear();
-      loadGeneration.current++;
-      clearSnapshot();
-    };
     const app = AppState.addEventListener('change', phaseChanged);
     const unsubscribe = native?.bridgeAvailable
       ? native.subscribe(event => {
           if (event.kind === 'phase' || event.kind === 'foreground') {
             phaseChanged(native.currentPhase?.() ?? 'unknown');
-          } else if (event.kind === 'overview-scene-retired') {
-            resumed = false;
-            deferredRead.current ??= 0;
-            discardProtectedState();
-          } else if (event.kind === 'protectedData') {
-            if (!event.available) {
-              sawLock = true;
-              discardProtectedState();
-            } else if (sawLock) {
-              sawLock = false;
-              retry();
-            } else {
-              startupProtection.noteAvailable(loadGeneration.current);
-              if (takeStartupWake()) retry();
-            }
-            setProtectedDataLocked(!event.available);
+          } else if (
+            event.kind === 'protectedData' &&
+            event.available &&
+            !hasSnapshot.current
+          ) {
+            startupProtection.noteAvailable(loadGeneration.current);
+            if (takeStartupWake()) retry();
           }
         })
       : undefined;
@@ -128,8 +105,6 @@ export function useOverviewProtectedParentActivity(
     deferredRead,
     interruptedWorkout,
     retry,
-    clearSnapshot,
-    setProtectedDataLocked,
     startupProtection,
     position,
   ]);

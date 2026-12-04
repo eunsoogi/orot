@@ -36,7 +36,7 @@ const actual = jest.requireActual<
 >('../../ragConversation/conversationExecutionNative');
 
 test.each(['Overview', 'Records'] as const)(
-  '%s keeps mounted workout output on ordinary AppState cycles and handles lock according to its current display path',
+  '%s keeps mounted workout output on ordinary AppState cycles and retains output through the lock event',
   async surface => {
     const prior = AppState.currentState;
     const native = NativeModules.ConversationExecutionModule;
@@ -140,11 +140,7 @@ test.each(['Overview', 'Records'] as const)(
           available: false,
         }),
       );
-      if (surface === 'Records') {
-        expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
-      } else {
-        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
-      }
+      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       protectedNow.mockResolvedValue(true);
       await phase('active');
       await act(() =>
@@ -156,7 +152,7 @@ test.each(['Overview', 'Records'] as const)(
       await waitFor(() =>
         expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy(),
       );
-      expect(calls()).toBe(surface === 'Records' ? 2 : 3);
+      expect(calls()).toBe(2);
       if (surface === 'Records')
         expect(statements.slice(beforeLock)).toEqual([]);
       if (surface === 'Records')

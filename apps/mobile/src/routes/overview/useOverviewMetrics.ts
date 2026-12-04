@@ -41,7 +41,6 @@ export function useOverviewMetrics() {
     publishWorkout,
   } = display;
   const [attempt, setAttempt] = useState(0);
-  const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const readRefs = useOverviewReadRefs(activeRead);
   const { loadGeneration, deferredRead } = readRefs;
   const startupProtection = useRef(createStartupOverviewProtection());
@@ -63,20 +62,17 @@ export function useOverviewMetrics() {
   );
   useOverviewProtectedParentActivity({
     focused,
-    protectedDataLocked,
     loadGeneration,
     activeRead,
     interruptedWorkout,
     hasSnapshot,
     deferredRead,
     retry,
-    clearSnapshot,
-    setProtectedDataLocked,
     startupProtection: startupProtection.current,
   });
-  useOverviewHeartImports(readOwner, protectedDataLocked, retry, readRefs);
+  useOverviewHeartImports(readOwner, retry, readRefs);
   useEffect(() => {
-    if (!readOwner || !visible.current || protectedDataLocked) return;
+    if (!readOwner || !visible.current) return;
     if (deferOverviewRead(deferredRead)) return;
     const resumeAttempt = deferredRead.current ?? 0;
     deferredRead.current = undefined;
@@ -215,7 +211,6 @@ export function useOverviewMetrics() {
   }, [
     claimStartup,
     readOwner,
-    protectedDataLocked,
     attempt,
     readRefs,
     deferredRead,
