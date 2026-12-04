@@ -64,6 +64,11 @@ test.each([
   'denied',
   'replaced-during-approval',
   'cancelled-during-approval',
+  'cancelled-before-approval',
+  'socket-replaced-before-approval',
+  'cancelled-after-approval',
+  'socket-replaced-after-approval',
+  'replayed-input-on-new-response',
 ] as const)(
   'the existing history action requires the exact app-confirmed Live request: %s',
   async mode => {
@@ -87,6 +92,7 @@ test.each([
     };
     let active: typeof owner | undefined = owner;
     const action = f.action!;
+    const execute = jest.fn(action.execute);
     f.confirmHistorySave.mockImplementation(async () => {
       if (mode === 'replaced-during-approval')
         active = { ...owner, responseId: 'replacement' };
@@ -100,13 +106,32 @@ test.each([
     if (mode === 'replaced-before-issuance') {
       active = { ...owner, responseId: 'replacement' };
     }
-    const receipt = bindOwnedLiveFinalizedRequest({
+    const submission = Object.freeze({
       kind,
-      owner,
+      owner: Object.freeze(owner),
       request: question,
-      signal: controller.signal,
-      activeRequest: () => active,
     });
+    const issue = () =>
+      bindOwnedLiveFinalizedRequest({
+        ...submission,
+        signal: controller.signal,
+        activeRequest: () => active,
+      });
+    const receipt = issue();
+    const beforeApproval = [
+      'cancelled-before-approval',
+      'socket-replaced-before-approval',
+      'replayed-input-on-new-response',
+    ].includes(mode);
+    if (beforeApproval) {
+      expect(receipt?.current()).toBe(true);
+      if (mode === 'cancelled-before-approval') controller.abort();
+      if (mode === 'socket-replaced-before-approval')
+        active = { ...owner, socketEpoch: 'replacement' };
+      if (mode === 'replayed-input-on-new-response')
+        active = { ...owner, responseId: 'replacement', inputId: 'new-input' };
+      expect(issue()).toBeUndefined();
+    }
     if (mode === 'replaced-before-issuance') expect(receipt).toBeUndefined();
     const utterance =
       mode === 'unissued'
@@ -115,7 +140,7 @@ test.each([
     const activeOwner =
       mode === 'different-turn'
         ? { ...owner, responseId: 'replacement' }
-        : owner;
+        : (active ?? owner);
     const call = {
       ...activeOwner,
       challengeId: 'challenge',
@@ -129,6 +154,11 @@ test.each([
       }),
     };
     const select = jest.fn(async () => ({ owner: activeOwner, calls: [call] }));
+    const beforeLocalAction = jest.fn(async () => {
+      if (mode === 'cancelled-after-approval') controller.abort();
+      if (mode === 'socket-replaced-after-approval')
+        active = { ...owner, socketEpoch: 'replacement' };
+    });
     const options = {
       workflow: {
         ...executionOptions({
@@ -142,7 +172,8 @@ test.each([
         task: ragConversationTask,
         request: question,
         initialEvidence: { items: [], coverage: [], conflicts: [] },
-        actions: [action],
+        actions: [{ ...action, execute }],
+        beforeLocalAction,
       },
       owner: activeOwner,
       signal: controller.signal,
@@ -170,7 +201,9 @@ test.each([
       expect(f.saveConversationHistory).not.toHaveBeenCalled();
     }
     const result = await runOwnedLiveGraphTool(options);
-    if (mode === 'replaced-before-issuance')
+    if (mode.endsWith('-after-approval'))
+      expect(beforeLocalAction).toHaveBeenCalledTimes(1);
+    if (beforeApproval || mode === 'replaced-before-issuance')
       expect(select).not.toHaveBeenCalled();
     const saved = mode === 'confirmed' || mismatchedField !== undefined;
     const eligible =
@@ -180,6 +213,8 @@ test.each([
         'denied',
         'replaced-during-approval',
         'cancelled-during-approval',
+        'cancelled-after-approval',
+        'socket-replaced-after-approval',
       ].includes(mode);
     expect(f.confirmHistorySave).toHaveBeenCalledTimes(eligible ? 1 : 0);
     if (eligible)
@@ -187,6 +222,7 @@ test.each([
         question,
         expect.anything(),
       );
+    expect(execute).toHaveBeenCalledTimes(saved ? 1 : 0);
     expect(f.saveConversationHistory).toHaveBeenCalledTimes(saved ? 1 : 0);
     if (saved) expect(result).toEqual({ status: 'local_action', call });
     else expect(result).toBeUndefined();
