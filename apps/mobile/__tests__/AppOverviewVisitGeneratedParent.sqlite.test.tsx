@@ -130,3 +130,36 @@ test.each([
     }
   },
 );
+
+test('a saved Visit unavailable while its conversation is hidden reads nothing when another one is hidden', async () => {
+  const parent = savedOnPreviousConversation();
+  const f = await mountVisitDeletionScope('saved', {
+    afterSave: parent.afterSave,
+  });
+  const settle = () =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+  try {
+    await waitFor(() => expect(f.body()).not.toBeNull());
+    let undo!: () => Promise<unknown>;
+    await act(async () => {
+      undo = await parent.hide('parent-session');
+    });
+    await settle();
+    expect(f.body()).toBeNull();
+    const hidden = f.reads();
+    await act(async () => {
+      await parent.hide('second-session');
+    });
+    await settle();
+    expect(f.reads()).toEqual(hidden);
+    await act(async () => {
+      await undo();
+    });
+    await settle();
+    expect(f.body()).not.toBeNull();
+  } finally {
+    await f.close();
+  }
+});

@@ -9,12 +9,15 @@ import { touchesSessions } from '../../aiFeatures/integration/savedVisitQuestion
  * any), and how many change events overlapped it. */
 export type HeldChanges = {
   removed: Set<string>;
+  /** Removals may have been lost: any row may be gone. */
+  lost: boolean;
   sessions: (string | undefined)[];
   events: number;
 };
 
 export const noHeldChanges = (): HeldChanges => ({
   removed: new Set(),
+  lost: false,
   sessions: [],
   events: 0,
 });
@@ -46,6 +49,7 @@ export function readAgainAfter(
   if (saved.status !== 'ready')
     return held.events > 0 || saved.failureReason === 'changed_saved_questions';
   return (
+    held.lost ||
     removesSavedQuestion(saved, held.removed) ||
     held.sessions.some(session => restsOnSession(saved, session))
   );

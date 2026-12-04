@@ -41,7 +41,9 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
     subscribeLocalSourceDeletion((_origin, ids) => {
       if (!ids) outdate();
     }),
-    subscribeVisitQuestionRemovals(ids => ids.forEach(id => removed.add(id))),
+    subscribeVisitQuestionRemovals(ids =>
+      ids ? ids.forEach(id => removed.add(id)) : outdate(),
+    ),
     subscribeCommittedTranscriptCorrection(() => {
       corrections++;
     }),

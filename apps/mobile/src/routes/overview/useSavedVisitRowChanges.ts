@@ -1,6 +1,7 @@
 import { useEffect, type MutableRefObject } from 'react';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import { subscribeVisitQuestionRemovals } from '../../storage/visitQuestionRemovalLog';
+import { touchesSessions } from '../../aiFeatures/integration/savedVisitQuestionCommitFence';
 import {
   removesSavedQuestion,
   restsOnSession,
@@ -23,27 +24,35 @@ export function useSavedVisitRowChanges(
   withdraw: () => void,
 ) {
   useEffect(() => {
+    // Conversations the last shown questions rested on: once hiding one made
+    // the card unavailable, only that conversation's restore can change it.
+    let resting: readonly string[] | undefined;
     const stops = [
+      // `ids` is undefined when removals may have been lost.
       subscribeVisitQuestionRemovals(ids => {
         const current = shown.current;
         if (!settled.current) {
-          ids.forEach(id => held.current.removed.add(id));
+          if (ids) ids.forEach(id => held.current.removed.add(id));
+          else held.current.lost = true;
           held.current.events++;
         } else if (
           current?.status === 'populated' &&
-          removesSavedQuestion(current.saved, ids)
+          (!ids || removesSavedQuestion(current.saved, ids))
         )
           withdraw();
       }),
       subscribeConversationVisibility(session => {
         const current = shown.current;
+        if (current?.status === 'populated')
+          resting = current.saved.generatedSessions ?? [];
         if (!settled.current) {
           held.current.sessions.push(session);
           held.current.events++;
         } else if (
-          current?.status === 'unavailable' ||
-          (current?.status === 'populated' &&
-            restsOnSession(current.saved, session))
+          current?.status === 'unavailable'
+            ? !resting || touchesSessions(resting, session)
+            : current?.status === 'populated' &&
+              restsOnSession(current.saved, session)
         )
           changed();
       }),

@@ -8,7 +8,12 @@ type Tracked = { readonly database: Database; seen: number };
 
 const log = 'visit_question_removals';
 const tracked = new Set<Tracked>();
-const listeners = new Set<(ids: ReadonlySet<string>) => void>();
+/** Undefined means removals may have been lost: any row may be gone. */
+type Listener = (ids?: ReadonlySet<string>) => void;
+const listeners = new Set<Listener>();
+// A safety bound far above any one commit; delivered or not, older entries
+// past it are dropped, and readers then learn that they missed some.
+const retained = 100_000;
 let draining: Promise<void> = Promise.resolve();
 let stopEvents: (() => void) | undefined;
 
@@ -18,7 +23,7 @@ let stopEvents: (() => void) | undefined;
  * scoped trigger writes the log inside the deleting transaction; nothing is
  * read until a commit announces itself. Returns the stop function. */
 export async function trackVisitQuestionRemovals(database: Database) {
-  const entry: Tracked = { database, seen: await install(database) };
+  const entry: Tracked = { database, seen: (await install(database)).last };
   tracked.add(entry);
   stopEvents ??= subscribeCommitEvents();
   return () => {
@@ -29,20 +34,26 @@ export async function trackVisitQuestionRemovals(database: Database) {
 /** Changing `temp_store` drops every TEMP object of the connection; the
  * health context reader sets it to MEMORY (the privacy boundary), so the
  * log is installed under that same setting, where setting it again is a
- * no-op. Returns the last logged sequence. */
+ * no-op. Returns the last logged sequence, and whether the log was missing. */
 async function install(database: Database) {
   await database.execute('PRAGMA temp_store = MEMORY');
+  const existing = await database.execute(
+    "SELECT 1 FROM sqlite_temp_master WHERE type = 'table' AND name = ?",
+    [log],
+  );
   await database.execute(
     `CREATE TEMP TABLE IF NOT EXISTS ${log} (seq INTEGER PRIMARY KEY, id TEXT NOT NULL)`,
   );
-  // Keep the last 512 entries; readers only need what follows their mark.
   await database.execute(
-    `CREATE TEMP TRIGGER IF NOT EXISTS ${log}_record AFTER DELETE ON main.visit_questions BEGIN INSERT INTO ${log} (id) VALUES (OLD.id); DELETE FROM ${log} WHERE seq <= (SELECT max(seq) FROM ${log}) - 512; END`,
+    `CREATE TEMP TRIGGER IF NOT EXISTS ${log}_record AFTER DELETE ON main.visit_questions BEGIN INSERT INTO ${log} (id) VALUES (OLD.id); DELETE FROM ${log} WHERE seq <= (SELECT max(seq) FROM ${log}) - ${retained}; END`,
   );
   const last = await database.execute(
     `SELECT coalesce(max(seq), 0) AS seq FROM ${log}`,
   );
-  return Number(last.rows[0]?.seq ?? 0);
+  return {
+    last: Number(last.rows[0]?.seq ?? 0),
+    created: existing.rows.length === 0,
+  };
 }
 
 /** Commits that can delete saved questions announce themselves with these
@@ -68,7 +79,27 @@ export function drainVisitQuestionRemovals() {
 
 async function readRemovals() {
   const ids = new Set<string>();
+  let lost = false;
   for (const entry of [...tracked]) {
+    const read = await readEntry(entry, ids);
+    if (read === 'lost') lost = true;
+  }
+  if (!lost && !ids.size) return;
+  for (const listener of [...listeners]) {
+    try {
+      listener(lost ? undefined : ids);
+    } catch {
+      // One listener cannot block another.
+    }
+  }
+}
+
+/** Collect one connection's removals after its delivered mark. The mark only
+ * moves past entries that were read, so a failed read is retried by the next
+ * announced commit. A log that was dropped (and reinstalled) or that dropped
+ * undelivered entries reports `lost`. */
+async function readEntry(entry: Tracked, ids: Set<string>) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const rows = (
         await entry.database.execute(
@@ -76,28 +107,30 @@ async function readRemovals() {
           [entry.seen],
         )
       ).rows;
+      const gap = rows.length > 0 && Number(rows[0]!.seq) > entry.seen + 1;
       for (const row of rows) {
         ids.add(String(row.id));
-        entry.seen = Math.max(entry.seen, Number(row.seq));
+        entry.seen = Number(row.seq);
       }
+      return gap ? 'lost' : 'read';
     } catch {
-      // A dropped log is installed again; a closed or replaced connection
-      // has no further removals.
+      // Install again only if the log is gone; an existing log keeps its
+      // entries and the mark, and the read is tried once more.
+      let installed: Awaited<ReturnType<typeof install>>;
       try {
-        entry.seen = await install(entry.database);
+        installed = await install(entry.database);
       } catch {
+        // A closed or replaced connection has no further removals.
         tracked.delete(entry);
+        return 'read';
+      }
+      if (installed.created) {
+        entry.seen = installed.last;
+        return 'lost';
       }
     }
   }
-  if (!ids.size) return;
-  for (const listener of [...listeners]) {
-    try {
-      listener(ids);
-    } catch {
-      // One listener cannot block another.
-    }
-  }
+  return 'read';
 }
 
 /** Resolves once every announced commit's removals were published. */
@@ -105,10 +138,9 @@ export function visitQuestionRemovalsSettled(): Promise<void> {
   return draining;
 }
 
-/** Receives the IDs of saved Visit questions removed by a committed write. */
-export function subscribeVisitQuestionRemovals(
-  listener: (ids: ReadonlySet<string>) => void,
-) {
+/** Receives the IDs of saved Visit questions removed by a committed write,
+ * or undefined when removals may have been lost (any row may be gone). */
+export function subscribeVisitQuestionRemovals(listener: Listener) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
