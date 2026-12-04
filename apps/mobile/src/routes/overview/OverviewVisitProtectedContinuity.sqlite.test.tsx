@@ -23,7 +23,7 @@ for (const retire of [
   'route replaced',
   'visit changed',
 ] as const) {
-  test(`settled Visit data survives ordinary return without rechecking protection; ${retire} retires the exact display`, async () => {
+  test(`settled Visit data survives ordinary return without rechecking protection; after ${retire} only a real visit change removes it`, async () => {
     const previous = AppState.currentState;
     AppState.currentState = 'active';
     const appListeners = new Set<(phase: AppStateStatus) => void>();
@@ -129,15 +129,17 @@ for (const retire of [
           />,
         );
       }
-      expect(
-        screen.queryByTestId(surfaceId, { includeHiddenElements: true }),
-      ).toBeNull();
-      expect(
-        screen.queryByTestId(marker, { includeHiddenElements: true }),
-      ).toBeNull();
-      expect(
-        screen.queryByTestId(marker, { includeHiddenElements: true }),
-      ).toBeNull();
+      if (retire === 'visit changed') {
+        // The generated turn belongs to the old visit; it is not shown for another.
+        expect(
+          screen.queryByTestId(marker, { includeHiddenElements: true }),
+        ).toBeNull();
+      } else {
+        // Navigation churn and a deletion that leaves every cited source in
+        // place keep the in-memory turn without an appointment read.
+        expect(screen.getByTestId(marker)).toBeVisible();
+        expect(f.loadAppointment).toHaveBeenCalledTimes(reads);
+      }
     } finally {
       completeRead?.();
       await view.unmount();

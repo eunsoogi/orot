@@ -11,15 +11,15 @@ import type { Appointment } from '@orot/domain';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 import type { RestoredSavedVisitQuestions } from '../../aiFeatures/integration/savedVisitQuestionTypes';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
-import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
+import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
+import { isEligibleNextVisit } from '../nextAppointment';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
 import { t } from '../../i18n';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
-import { isEligibleNextVisit } from '../nextAppointment';
 export type Published = {
   readonly appointment: Appointment;
   readonly controller: AbortController;
@@ -45,6 +45,17 @@ export type SavedVisitPreviewState = Readonly<{
 export function useOverviewSavedVisitPreview(input: PreviewInput) {
   return useOverviewSavedVisitPreviewState(input).content;
 }
+
+/** Read the saved Visit Questions for the selected appointment once and keep
+ * showing them. The appointment comes from the Overview owner's settled list,
+ * so displaying it is not followed by another appointment or source
+ * re-check. App lifecycle (background, app switcher, lock) and tab or child
+ * returns perform no read. A committed reviewed-question edit, appointment
+ * mutation or source deletion re-reads in place: the current card stays until
+ * the new result is ready, then the result replaces it (including a real
+ * removal). Only after a committed appointment mutation does the re-read
+ * confirm that the displayed visit still exists unchanged. A local data clear
+ * or route retirement drops the content. */
 export function useOverviewSavedVisitPreviewState({
   appointment,
   active,
@@ -59,6 +70,7 @@ export function useOverviewSavedVisitPreviewState({
   const [published, setPublished] = useState<Published>();
   const epoch = useRef<AbortController | undefined>(undefined);
   const settled = useRef(false);
+  const appointmentChanged = useRef(false);
   const retire = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
@@ -69,118 +81,132 @@ export function useOverviewSavedVisitPreviewState({
     setPublished(undefined);
     refresh();
   }, [retire]);
-  const { canAccess, canPresent, accessVersion } = useRetainedRouteDataAccess(
+  const { ownsData, accessVersion, canAccess } = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
     retire,
     () => settled.current,
     actionsCurrent,
+    false,
+    refresh,
   );
-  useEffect(() => {
-    const unsubscribe = subscribeAppointmentChanges(invalidate);
-    return () => {
-      unsubscribe();
-    };
-  }, [invalidate]);
+  useEffect(
+    () =>
+      subscribeAppointmentChanges(() => {
+        appointmentChanged.current = true;
+        refresh();
+      }),
+    [],
+  );
   const appointmentId = appointment?.id;
   useEffect(
     () =>
       appointmentId
-        ? subscribeReviewedQuestionCommit(appointmentId, invalidate)
+        ? subscribeReviewedQuestionCommit(appointmentId, refresh)
         : undefined,
-    [appointmentId, invalidate],
+    [appointmentId],
   );
   useEffect(() => {
-    if (!canAccess() || !appointment || !runtime || !loadSaved) return;
+    if (!canAccess() || !appointment || !loadSaved) return;
     const controller = new AbortController();
+    epoch.current?.abort();
     epoch.current = controller;
     const current = () =>
       epoch.current === controller &&
       !controller.signal.aborted &&
-      canAccess() &&
-      displayed.current &&
+      !!displayed.current &&
       samePreparedVisit(displayed.current, appointment);
-    const exact = async () => {
-      const selected = (await runtime.list()).find(
-        row => row.id === appointment.id,
-      );
-      return (
-        selected &&
-        isEligibleNextVisit(selected, Date.now()) &&
-        samePreparedVisit(selected, appointment)
-      );
+    const publish = (next: Published) => {
+      settled.current = true;
+      setPublished(next);
     };
-    const unavailable = async (
-      message = t('appointments.preparation.changed'),
-    ) => {
-      if (current())
-        setPublished({
-          appointment,
-          controller,
-          status: 'unavailable',
-          message,
-        });
-    };
+    const verify = appointmentChanged.current;
+    appointmentChanged.current = false;
+    const exact = async () =>
+      !verify ||
+      (!!runtime &&
+        (await runtime.list()).some(
+          row =>
+            row.id === appointment.id &&
+            isEligibleNextVisit(row, Date.now()) &&
+            samePreparedVisit(row, appointment),
+        ));
     const read = async () => {
       try {
-        if (!(await exact())) return unavailable();
+        if (!(await exact())) {
+          if (current())
+            publish({
+              appointment,
+              controller,
+              status: 'unavailable',
+              message: t('appointments.preparation.changed'),
+            });
+          return;
+        }
         if (!current()) return;
         const saved = await observeColdOverview('visitQuestions', 'read', () =>
           loadSaved(appointment.id),
         );
         if (!current()) return;
-        if (saved.appointmentId !== appointment.id || !(await exact()))
-          return unavailable();
-        if (saved.status !== 'ready') return unavailable(saved.message);
-        if (current()) {
-          settled.current = true;
-          setPublished(
-            saved.questions.length
-              ? { appointment, controller, status: 'populated', saved }
-              : { appointment, controller, status: 'empty' },
-          );
-        }
+        if (saved.appointmentId !== appointment.id)
+          return publish({
+            appointment,
+            controller,
+            status: 'unavailable',
+            message: t('appointments.preparation.changed'),
+          });
+        if (saved.status !== 'ready')
+          return publish({
+            appointment,
+            controller,
+            status: 'unavailable',
+            message: saved.message,
+          });
+        publish(
+          saved.questions.length
+            ? { appointment, controller, status: 'populated', saved }
+            : { appointment, controller, status: 'empty' },
+        );
       } catch {
-        await unavailable(t('overview.artifact.error'));
+        if (current())
+          publish({
+            appointment,
+            controller,
+            status: 'unavailable',
+            message: t('overview.artifact.error'),
+          });
       }
     };
     read();
     return () => {
-      if (epoch.current === controller) retire();
-      else controller.abort();
+      if (controller.signal.aborted) return;
+      controller.abort();
+      // An interrupted verification must run again with the next read.
+      if (verify) appointmentChanged.current = true;
     };
+    // `accessVersion` restarts a first read that a route change interrupted.
   }, [
     accessVersion,
     appointment,
     canAccess,
     displayed,
     loadSaved,
-    retire,
     revision,
     runtime,
   ]);
-  const canCertify = canAccess();
-  const retained = active && canPresent();
-  if (!appointment || (!canCertify && !retained)) return { status: 'pending' };
-  if (!runtime || !loadSaved) return { status: 'unavailable' };
-  if (
-    !published ||
-    epoch.current !== published.controller ||
-    !samePreparedVisit(appointment, published.appointment)
-  )
+  if (!appointment || !ownsData()) return { status: 'pending' };
+  if (!loadSaved) return { status: 'unavailable' };
+  if (!published || !samePreparedVisit(appointment, published.appointment))
     return { status: 'pending' };
-  // Never mint a canonical startup receipt from a covered snapshot.
-  const status = canCertify ? published.status : 'pending';
   if (
     published.status === 'empty' ||
-    (published.status === 'unavailable' &&
-      (published.controller.signal.aborted || !published.message))
+    (published.status === 'unavailable' && !published.message)
   )
-    return { status };
+    return { status: published.status };
   const content = renderSavedVisitPreview({
     appointment,
     published,
   });
-  return { status, content };
+  return { status: published.status, content };
 }

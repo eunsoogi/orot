@@ -208,9 +208,9 @@ test('a future Calendar visit opens its saved questions without generation', asy
     ).toBeVisible();
     expect(screen.queryByTestId('conversation-visit-prepare')).toBeNull();
     expect(screen.queryByTestId('next-visit-generate')).toBeNull();
-    await waitFor(() =>
-      expect(query).toHaveBeenCalledWith(expect.any(String), shown.id),
-    );
+    // Displaying saved questions is one saved read with no appointment re-check.
+    expect(query).not.toHaveBeenCalled();
+    expect(mockLoadQuestions).toHaveBeenCalledTimes(1);
     expect(mockLoadQuestions).toHaveBeenCalledWith(shown.id);
     expect(mockPrepareVisit).not.toHaveBeenCalled();
   } finally {
@@ -236,7 +236,9 @@ test('a held saved result cannot paint after its displayed appointment is cancel
     />,
   );
   await waitFor(() => expect(mockLoadQuestions).toHaveBeenCalledWith(shown.id));
-  await store.repository.cancel(shown.id);
+  await act(async () =>
+    withAppointmentChangeEvents(store.repository).cancel(shown.id),
+  );
   await act(async () =>
     release(
       savedOverviewQuestions(shown.id, ['취소 후 보이지 않을 합성 질문']),

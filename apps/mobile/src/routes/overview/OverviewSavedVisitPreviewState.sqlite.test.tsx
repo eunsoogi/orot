@@ -122,7 +122,11 @@ test.each(cases)(
       await act(async () => release());
       await waitFor(() =>
         expect(screen.getByTestId('preview-read-status')).toHaveTextContent(
-          mode === 'saved' || mode === 'locked-after-display'
+          // The owner's appointment is the settled list row; a replaced
+          // revision is read directly rather than re-checked against the list.
+          mode === 'saved' ||
+            mode === 'locked-after-display' ||
+            mode === 'replaced'
             ? 'populated'
             : mode === 'empty'
               ? 'empty'
@@ -145,6 +149,14 @@ test.each(cases)(
         );
         expect(screen.queryByText(f.question.questionText)).toBeNull();
         expect(screen.queryByText('populated')).toBeNull();
+        // A real selection change reads that appointment's own saved state.
+        await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+        expect(load.mock.calls[1]).toEqual(['synthetic-selection-change']);
+        return;
+      } else if (mode === 'replaced') {
+        expect(screen.getByText(f.question.questionText)).toBeVisible();
+        expect(load.mock.calls).toEqual([[appointment.id], [appointment.id]]);
+        return;
       } else {
         expect(screen.queryByText(f.question.questionText)).toBeNull();
       }

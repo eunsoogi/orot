@@ -32,6 +32,7 @@ export function useOverviewVisitAction({
   loadAppointment,
   invalidate,
   failed,
+  settle,
 }: Pick<Owner, 'appointment' | 'prepare' | 'store'> & {
   session: { readonly id: number } | undefined;
   allowed: boolean;
@@ -40,6 +41,7 @@ export function useOverviewVisitAction({
   loadAppointment: (appointment: Appointment) => Promise<boolean>;
   invalidate: () => void;
   failed: () => void;
+  settle?: () => Promise<boolean>;
 }) {
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
@@ -76,6 +78,7 @@ export function useOverviewVisitAction({
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       )
         failed();
+      else if (settle && !(await settle()) && current(appointment)) failed();
     } catch {
       if (current(appointment)) failed();
     } finally {

@@ -66,6 +66,29 @@ function displayedHealthSources(value: {
   );
 }
 
+/** Visit Questions depend only on the records their questions cite. A
+ * HealthKit deletion that names other records leaves the turn, its review
+ * state and its card in place. A text-range citation points into its own
+ * stored source text, so only that source's ID can withdraw it. An unnamed
+ * deletion or an opaque derived citation still withdraws the turn. */
+function visitQuestionsUseDeletion(
+  visit: NonNullable<DisplayMessage['visitQuestions']>,
+  deletedIds?: ReadonlySet<string>,
+) {
+  return visit.review.items.some(item =>
+    item.question.citations.some(reference => {
+      const locator = reference.locator as { kind?: unknown } | undefined;
+      return matchesDeletion(
+        reference.sourceKind === 'personal_record' &&
+          locator?.kind === 'text_range'
+          ? [reference.sourceId]
+          : healthSourceDependencies([reference]),
+        deletedIds,
+      );
+    }),
+  );
+}
+
 export function answerUsesDeletedHealthEvidence(
   answer: Extract<RagConversationOutcome, { status: 'answer' }>,
   deletedIds?: ReadonlySet<string>,
@@ -93,8 +116,9 @@ export function filterHealthDerivedMessages(
     const affected =
       message.incomplete ||
       message.healthSummary ||
-      message.visitQuestions ||
-      matchesDeletion(displayedHealthSources(message), deletedIds);
+      (message.visitQuestions
+        ? visitQuestionsUseDeletion(message.visitQuestions, deletedIds)
+        : matchesDeletion(displayedHealthSources(message), deletedIds));
     if (!affected)
       return [
         tools?.length === message.toolEvents?.length

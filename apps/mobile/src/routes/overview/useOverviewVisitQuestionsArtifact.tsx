@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Appointment } from '@orot/domain';
+import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import {
   exactOverviewAppointment,
-  sameAdmittedOverviewVisit,
+  isIneligibleOverviewVisit,
+  latestOverviewVisitMessage,
 } from './overviewVisitAdmission';
 import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
+import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
-import { useOverviewGeneratedVisitRead } from './useOverviewGeneratedVisitRead';
 import { useOverviewGeneratedVisitSelection } from './useOverviewGeneratedVisitSelection';
 import {
   useOverviewVisitAction,
@@ -19,6 +20,14 @@ import {
 import * as visitWidget from './OverviewArtifactWidget';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
+
+/** Present the generated Visit Questions turn straight from the in-memory
+ * conversation store. Displaying it performs no read: there is no appointment
+ * reload, citation revalidation or app-lifecycle admission before or after an
+ * ordinary return. The store remains the authority for the turn itself
+ * (deletion, hiding and session changes update its snapshot), and appointment
+ * edits arrive as a new owner appointment. Only explicit actions (regenerate,
+ * save) still confirm the exact appointment at the moment they write. */
 export function useOverviewVisitQuestionsArtifact(
   {
     active,
@@ -33,91 +42,98 @@ export function useOverviewVisitQuestionsArtifact(
     operations = defaultVisitQuestionRouteOperations,
   }: OverviewVisitQuestionsOwner,
   savedPreview?: ReactElement,
+  savedPending = false,
 ) {
   const owner = useStableVisitAppointment(appointment);
   appointment = owner.current ?? null;
-  const epoch = useRef<AbortController | undefined>(undefined);
-  const settledRead = useRef(false);
-  const [revision, reload] = useReducer((value: number) => value + 1, 0);
-  const [admittedAppointment, setAdmittedAppointment] = useState<Appointment>();
-  const [read, setRead] = useState<
-    'loading' | 'empty' | 'error' | 'ineligible'
-  >('loading');
-  const [admittedReceipt, setAdmittedReceipt] = useState<string>();
-  const admittedSession = useRef<number | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  // One action scope per mounted owner; retiring the route aborts in-flight
+  // actions but never hides content that is already shown.
+  const actions = useRef(new AbortController());
   const retire = useCallback(() => {
-    epoch.current?.abort();
-    epoch.current = undefined;
-    settledRead.current = false;
+    actions.current.abort();
+    actions.current = new AbortController();
   }, []);
   const invalidate = useCallback(() => {
     retire();
-    setAdmittedAppointment(undefined);
-    setAdmittedReceipt(undefined);
-    setRead('loading');
-    reload();
+    setFailed(false);
   }, [retire]);
+  // Turns whose cited sources a committed deletion actually removed.
+  const [withdrawn, setWithdrawn] = useState<string>();
+  const live = useRef<{ message?: DisplayMessage }>({});
+  // Check the cited sources of one generated turn. This runs only for a
+  // committed source deletion or at the end of an explicit generation, never
+  // because the card is shown again. The card stays while it runs.
+  const checkCitations = useCallback(async (shown?: DisplayMessage) => {
+    const visit = shown?.visitQuestions;
+    const turn = shown?.retainedTurnId;
+    if (!visit || !turn) return true;
+    const signal = actions.current.signal;
+    const references = new Set(
+      visit.review.items.flatMap(item => item.question.citations),
+    );
+    let valid = true;
+    try {
+      for (const reference of references) {
+        if (signal.aborted) return true;
+        if (!(await visit.validateSource(reference, signal))) {
+          valid = false;
+          break;
+        }
+      }
+    } catch {
+      valid = false;
+    }
+    if (!valid && !signal.aborted) setWithdrawn(turn);
+    return valid;
+  }, []);
+  const checkDeletedSources = useCallback(() => {
+    checkCitations(live.current.message).catch(() => {});
+  }, [checkCitations]);
   const access = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
     retire,
-    () => settledRead.current,
+    () => true,
     actionsCurrent,
+    false,
+    checkDeletedSources,
   );
-  const { canAccess, canPresent, accessVersion, actionVersion } = access;
-  useEffect(() => subscribeAppointmentChanges(invalidate), [invalidate]);
-  const { snapshot, session, message, receipt, latest } =
-    useOverviewGeneratedVisitSelection(store, appointment, canAccess);
-  const current = (
-    controller: AbortController | undefined,
-    expected: Appointment,
-  ) =>
-    Boolean(
-      controller &&
-      epoch.current === controller &&
-      !controller.signal.aborted &&
-      canAccess() &&
-      sameAdmittedOverviewVisit(owner.current, expected),
-    );
+  const { actionVersion } = access;
+  const appointmentId = appointment?.id;
+  useEffect(() => setFailed(false), [appointmentId]);
+  // Display follows whether the route still exists, not which owner object
+  // admitted it: replacing or re-rendering the owner is not a data change.
+  const routeOwner = useRef(ownership);
+  routeOwner.current = ownership;
+  const routeExists = useCallback(
+    () =>
+      (routeOwner.current?.isRetained?.() ??
+        routeOwner.current?.isCurrent()) !== false,
+    [],
+  );
+  const { session, message, receipt, latest } =
+    useOverviewGeneratedVisitSelection(store, appointment, routeExists);
+  live.current = { message };
+  const eligible = !!appointment && !isIneligibleOverviewVisit(appointment);
+  const matches = (expected: Appointment) =>
+    !!owner.current && samePreparedVisit(owner.current, expected);
   const loadAppointment = (expected: Appointment) =>
     exactOverviewAppointment(operations.loadAppointment, expected);
-  const live = useRef({ current, loadAppointment });
-  live.current = { current, loadAppointment };
-  useOverviewGeneratedVisitRead({
-    accessVersion,
-    appointment,
-    canAccess,
-    operations,
-    receipt,
-    retire,
-    revision,
-    activeId: snapshot.activeId,
-    epoch,
-    settledRead,
-    admittedSession,
-    live,
-    latest,
-    setAdmittedAppointment,
-    setAdmittedReceipt,
-    setRead,
-  });
-  const available =
-    !!appointment &&
-    sameAdmittedOverviewVisit(admittedAppointment, appointment) &&
-    current(epoch.current, appointment);
   const canCreate = Boolean(
-    available &&
+    eligible &&
     access.canAct() &&
     prepare &&
     session &&
     canSelectConversationChoice(store, session),
   );
-  const [controller, action] = [epoch.current, actionVersion.current] as const;
+  const [controller, action] = [actions.current, actionVersion.current];
   const canAct = (expected: Appointment) =>
     actionVersion.current === action &&
+    !controller.signal.aborted &&
     access.canAct() &&
-    current(controller, expected);
+    matches(expected);
   const { pending, start } = useOverviewVisitAction({
     appointment,
     prepare,
@@ -125,23 +141,37 @@ export function useOverviewVisitQuestionsArtifact(
     store,
     allowed: canCreate,
     current: canAct,
-    signal: controller?.signal,
+    signal: controller.signal,
     loadAppointment,
     invalidate,
-    failed: () => setRead('error'),
+    failed: () => setFailed(true),
+    // A generation is complete only after its new turn's citations hold.
+    // Read the store directly: the completed turn may not have rendered yet.
+    settle: () => {
+      const snapshot = store.getSnapshot();
+      const selected = snapshot.sessions.find(
+        item => item.id === snapshot.activeId,
+      );
+      return checkCitations(
+        latestOverviewVisitMessage(selected?.messages, owner.current),
+      );
+    },
   });
-  const retained =
-    active &&
-    canPresent() &&
-    appointment === admittedAppointment &&
-    admittedSession.current === snapshot.activeId;
-  const settled =
-    (available || retained) && receipt && admittedReceipt === receipt;
+  const removed = !!receipt && withdrawn === receipt;
+  // While an explicit generation settles, keep showing what was there before.
+  const startReceipt = useRef<string | undefined>(undefined);
+  if (!pending) startReceipt.current = receipt;
+  const settling = pending && receipt !== startReceipt.current;
   const editor =
-    settled && session && message && appointment ? (
+    eligible &&
+    !removed &&
+    !settling &&
+    routeExists() &&
+    session &&
+    message &&
+    appointment ? (
       <OverviewVisitQuestionsEditor
         message={message}
-
         sessionId={session.id}
         store={store}
         operations={operations}
@@ -158,7 +188,15 @@ export function useOverviewVisitQuestionsArtifact(
         regenerating={pending}
       />
     ) : undefined;
-  if (!editor && !savedPreview && !canAccess()) return undefined;
+  const read = !appointment
+    ? 'empty'
+    : !eligible
+      ? 'ineligible'
+      : failed || removed
+        ? 'error'
+        : savedPending
+          ? 'loading'
+          : 'empty';
   return (
     <visitWidget.OverviewArtifactWidget
       intent="visit-questions"
