@@ -120,7 +120,7 @@ test('Home Create and cold Home reselection use the same canonical saved Summary
     await act(async () => {
       protect(false);
     });
-    expect(screen.queryByTestId(body)).toBeNull();
+    expect(screen.getByTestId(body)).toBeVisible();
     await act(async () => {
       protect(true);
     });
@@ -175,7 +175,7 @@ test('native protection denial stops a Home Create tap before any selected gener
     await act(async () => {
       protect(false);
     });
-    expect(screen.getByTestId(create)).toBeDisabled();
+    expect(screen.getByTestId(create)).toBeEnabled();
     await fireEvent.press(screen.getByTestId(create));
     expect(f.synthesize).not.toHaveBeenCalled();
   } finally {

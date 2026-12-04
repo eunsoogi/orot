@@ -2,7 +2,6 @@ import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import type { ProviderSelection } from '../providers/selection/types';
-import { createNativeProtectedDataWitness } from './nativeProtectedData';
 import {
   acquireIndependentReadEpoch,
   awaitIndependentReadSettlementResult,
@@ -100,12 +99,7 @@ export async function readStartupOverviewSavedSession({
   };
   signal.addEventListener('abort', retire, { once: true });
   try {
-    const protection = createNativeProtectedDataWitness();
-    if (!protection) return unavailable;
     register(providerSelectionStore.subscribeChanges(retire));
-    // The OS decides the file's availability. Scene activation can arrive
-    // after the database and selected session are ready to read.
-    register(protection.subscribeToLoss(retire, false));
     const eligible = () =>
       !retired && !signal.aborted && selection() && isCurrentDatabase(database);
     if (!eligible()) return unavailable;
@@ -114,7 +108,6 @@ export async function readStartupOverviewSavedSession({
       // Wait for admitted startup writes on this owner before taking a proof.
       // Never reborrow after a captured display epoch has been retired.
       if (
-        !(await protection.confirmAvailable()) ||
         !eligible() ||
         (await observeColdOverview(
           'savedReports',
@@ -134,20 +127,9 @@ export async function readStartupOverviewSavedSession({
       if (!epoch) return unavailable;
     }
     const current = () => eligible() && epoch?.current() === true;
-    const confirmNative = async () =>
-      current() && (await protection.confirmAvailable()) && current();
     const stopMutation = epoch.beforeDispatch(retire);
     if (!stopMutation) return unavailable;
     register(stopMutation);
-    if (
-      !(await observeColdOverview(
-        'savedReports',
-        'protection',
-        confirmNative,
-        value => (value ? 'completed' : 'unavailable'),
-      ))
-    )
-      return unavailable;
     const model = await providerSelectionStore.load();
     if (!model || !current()) return unavailable;
     const originalRevision = await externalRevision(database);
@@ -158,7 +140,7 @@ export async function readStartupOverviewSavedSession({
     const verify = async () =>
       current() &&
       (await externalRevision(database)) === originalRevision &&
-      (await confirmNative());
+      current();
     if (!lease || !(await verify())) return unavailable;
     liveResult = true;
     return {

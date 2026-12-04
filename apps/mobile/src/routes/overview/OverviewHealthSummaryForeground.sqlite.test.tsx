@@ -106,7 +106,6 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
       app.move('background');
     });
   try {
-    expect(openStorage).not.toHaveBeenCalled();
     expect(screen.queryByTestId(body, hidden)).toBeNull();
     await act(async () => scene.status('ready'));
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
@@ -115,21 +114,7 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(displayed).toBeVisible();
     const reads = openStorage.mock.calls.length;
     const readSaved = jest.spyOn(storage, 'readSessionPresentationMany');
-    let releaseTap: ((allowed: boolean) => void) | undefined;
-    protectedDataAvailable.mockImplementationOnce(
-      () =>
-        new Promise<boolean>(resolve => {
-          releaseTap = resolve;
-        }),
-    );
-    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    // Keep the pending tap's Promise out of the act boundary so the test
-    // can drive a full away-and-return before native resolves the request.
-    await act(async () => {
-      expect(mockSummaryCreate.press).toBeDefined();
-      mockSummaryCreate.press?.();
-    });
-    expect(releaseTap).toBeDefined();
+    const probes = protectedDataAvailable.mock.calls.length;
     await pause();
     await act(async () => {
       phase = 'active';
@@ -140,7 +125,6 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(
       screen.getByTestId('overview-artifact-health-summary'),
     ).toBeVisible();
-    expect(screen.getByTestId(create, hidden)).toBeDisabled();
     expect(openStorage).toHaveBeenCalledTimes(reads);
     await act(async () => {
       scene.status('ready');
@@ -148,7 +132,6 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(screen.getByTestId(body)).toBe(displayed);
     expect(displayed).toBeVisible();
     expect(openStorage).toHaveBeenCalledTimes(reads);
-    await act(async () => releaseTap?.(true));
     expect(f.synthesize).toHaveBeenCalledTimes(1);
     expect(openStorage).toHaveBeenCalledTimes(reads);
     await act(async () => notify({ kind: 'protectedData', available: true }));
@@ -173,19 +156,22 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
       scene.lock();
       notify({ kind: 'protectedData', available });
     });
-    expect(screen.queryByTestId(body, hidden)).toBeNull();
+    expect(screen.getByTestId(body, hidden)).toBe(displayed);
     await act(async () => {
       phase = 'active';
       notify({ kind: 'foreground' });
       app.move('active');
     });
-    expect(screen.queryByTestId(body, hidden)).toBeNull();
+    expect(screen.getByTestId(body, hidden)).toBe(displayed);
     await act(async () => {
       available = true;
       scene.status('ready');
       notify({ kind: 'protectedData', available });
     });
-    expect(await screen.findByTestId(body)).toBeVisible();
+    expect(screen.getByTestId(body)).toBe(displayed);
+    expect(openStorage).toHaveBeenCalledTimes(reads);
+    expect(readSaved).not.toHaveBeenCalled();
+    expect(protectedDataAvailable).toHaveBeenCalledTimes(probes);
     const afterUnlock = openStorage.mock.calls.length;
     const lease = store.savedReportLease(store.getSnapshot().activeId);
     if (!lease) throw new Error('Expected the visible Summary owner.');

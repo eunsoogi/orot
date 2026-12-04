@@ -39,7 +39,7 @@ export async function readWithOverviewSummaryContinuity(
     if (
       reusable &&
       storage.databaseOwner &&
-      reusable.matchesSummaryOwner(storage.databaseOwner, lease)
+      reusable.matchesOwner(storage.databaseOwner, lease)
     ) {
       pending = await storage.holdContinuity?.(continuityInput, true);
       if (pending && (await pending.admit()) && current() && reusable.current())

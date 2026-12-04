@@ -1,4 +1,3 @@
-import { readOverviewNativeSceneIdentity } from '../../navigation/overviewNativeSceneAdmission';
 import {
   createStartupReportHandoff,
   type StartupPossibility,
@@ -90,9 +89,6 @@ export async function readStartupOverviewReports(
     checked.retire();
     dispose();
   };
-  // Capture a scene only when available. Startup can already read the
-  // selected database while UIKit is still activating the window.
-  const scene = await readOverviewNativeSceneIdentity();
   let summaryOriginal: ReadSummary | null | undefined;
   let possibilityOriginal: StartupPossibility | undefined;
   let possibilityStamp: StartupPossibilityStamp | undefined;
@@ -129,9 +125,9 @@ export async function readStartupOverviewReports(
       activeLease: checked.lease,
       signal,
       stamp: undefined,
-      confirmProtected: checked.confirm,
       isCurrentDatabase: current,
       retireSelection: retire,
+      overviewContinuity: { owns: current },
       observeExactOriginal: (_raw, stamp) => {
         possibilityStamp = stamp;
       },
@@ -179,30 +175,12 @@ export async function readStartupOverviewReports(
       retire();
       return failedReports();
     }
-    const last = scene && (await readOverviewNativeSceneIdentity());
-    if (
-      scene &&
-      last &&
-      (last.window !== scene.window ||
-        last.lock !== scene.lock ||
-        last.active !== scene.active)
-    ) {
-      retire();
-      return failedReports();
-    }
     const handoff = current()
-      ? createStartupReportHandoff(
-          database,
-          checked.lease,
-          scene,
-          current,
-          confirm,
-          {
-            summary: summaryOriginal,
-            possibility: possibilityOriginal,
-            possibilityStamp,
-          },
-        )
+      ? createStartupReportHandoff(database, checked.lease, current, {
+          summary: summaryOriginal,
+          possibility: possibilityOriginal,
+          possibilityStamp,
+        })
       : undefined;
     return { summary, possibility, current, confirm, retire, handoff };
   } catch {

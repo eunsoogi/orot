@@ -1,6 +1,7 @@
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import * as reader from '../../generatedReports/readLatestOwnedPossibility';
 import { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
@@ -16,14 +17,15 @@ test.each([
   'unrelated write',
   'source removal',
   'lock during write',
-  'cold denied probe',
+  'cold storage failure',
 ] as const)(
   'a saved Overview possibility never re-generates after %s',
   async mode => {
     const fixture = await healthContextFixture();
     const previous = AppState.currentState;
     AppState.currentState = 'active';
-    const { newStore, database, Screen } = await openFixture(fixture);
+    const { newStore, database, Screen, openDatabase } =
+      await openFixture(fixture);
     const protection = installProtection();
     const { send, generate } = stockSender(fixture);
     const cold = newStore();
@@ -42,12 +44,14 @@ test.each([
       await fireEvent.press(screen.getByTestId('overview-create-possibility'));
       expect(await screen.findByText(answer.observations)).toBeVisible();
 
-      if (mode === 'cold denied probe') {
+      if (mode === 'cold storage failure') {
         const lease = cold.savedReportLease(cold.getSnapshot().activeId)!;
         await unmount?.();
         const reopen = newStore();
         await reopen.attachExisting(lease.id, lease.version, now);
-        protection.probe.mockResolvedValue(false);
+        openDatabase.mockRejectedValue(
+          new Error('Synthetic database read failure'),
+        );
         try {
           ({ unmount } = await render(<Screen store={reopen} send={send} />));
           expect(
@@ -56,10 +60,9 @@ test.each([
             ),
           ).toBeVisible();
           expect(screen.queryByText(answer.observations)).toBeNull();
-          protection.probe.mockResolvedValue(true);
           await act(async () => protection.protect(true));
           expect(generate).toHaveBeenCalledTimes(1);
-          expect(await screen.findByText(answer.observations)).toBeVisible();
+          expect(screen.queryByText(answer.observations)).toBeNull();
         } finally {
           await unmount?.();
           unmount = undefined;
@@ -92,7 +95,7 @@ test.each([
         release();
         await writer;
       });
-      if (mode === 'unrelated write') {
+      if (mode !== 'source removal') {
         expect(await screen.findByText(answer.observations)).toBeVisible();
         await act(async () => protection.protect(false));
         await act(async () => protection.protect(true));
@@ -102,11 +105,11 @@ test.each([
             '저장한 질병 가능성 보고서를 불러오지 못했어요.',
           ),
         ).toBeVisible();
+        expect(screen.queryByText(answer.observations)).toBeNull();
+        expect(
+          screen.queryByTestId('generated-report-source-citation-0'),
+        ).toBeNull();
       }
-      expect(screen.queryByText(answer.observations)).toBeNull();
-      expect(
-        screen.queryByTestId('generated-report-source-citation-0'),
-      ).toBeNull();
       expect(generate).toHaveBeenCalledTimes(1);
     } finally {
       release();
@@ -119,7 +122,7 @@ test.each([
   },
 );
 
-test.each(['once', 'consecutive', 'lock', 'unconfirmed', 'deleted'] as const)(
+test.each(['once', 'lock', 'unconfirmed', 'deleted'] as const)(
   'cold Possibility reproof after a same-owner write: %s',
   async mode => {
     const f = await healthContextFixture();
@@ -139,14 +142,7 @@ test.each(['once', 'consecutive', 'lock', 'unconfirmed', 'deleted'] as const)(
     const held = new Promise<boolean>(resolve => {
       release = resolve;
     });
-    let enterRetry!: () => void;
-    let releaseRetry!: (value: boolean) => void;
-    const enteredRetry = new Promise<void>(resolve => {
-      enterRetry = resolve;
-    });
-    const heldRetry = new Promise<boolean>(resolve => {
-      releaseRetry = resolve;
-    });
+    let transactions: jest.SpyInstance | undefined;
     let read: ReturnType<typeof acquireIndependentReadEpoch>;
     let physicalClose: ReturnType<
       NonNullable<typeof read>['beginPhysicalReader']
@@ -161,19 +157,16 @@ test.each(['once', 'consecutive', 'lock', 'unconfirmed', 'deleted'] as const)(
       await unmount();
       unmount = undefined;
       await cold.attachExisting('selected', 0, now);
-      // Leave the first opening check affirmative; hold only the next exact
-      // reproof after the cold selected read enrolled its pre-dispatch observer.
-      protection.probe
-        .mockResolvedValueOnce(true)
-        .mockImplementationOnce(() => {
+      const readOriginal = reader.readLatestOwnedPossibility;
+      transactions = jest.spyOn(reader, 'readLatestOwnedPossibility');
+      transactions.mockImplementationOnce(
+        async (...args: Parameters<typeof readOriginal>) => {
+          const result = await readOriginal(...args);
           enter();
-          return held;
-        });
-      if (mode === 'consecutive')
-        protection.probe.mockImplementationOnce(() => {
-          enterRetry();
-          return heldRetry;
-        });
+          await held;
+          return result;
+        },
+      );
       ({ unmount } = await render(<Screen store={cold} send={send} />));
       await act(async () => entered);
       expect(screen.queryByText(answer.observations)).toBeNull();
@@ -210,15 +203,7 @@ test.each(['once', 'consecutive', 'lock', 'unconfirmed', 'deleted'] as const)(
           release(true);
         });
       }
-      if (mode === 'consecutive') {
-        await act(async () => enteredRetry);
-        expect(screen.queryByText(answer.observations)).toBeNull();
-        await act(async () => {
-          await writer();
-          releaseRetry(true);
-        });
-      }
-      if (mode === 'once' || mode === 'consecutive')
+      if (mode === 'once' || mode === 'lock')
         expect(await screen.findByText(answer.observations)).toBeVisible();
       else {
         expect(
@@ -236,7 +221,7 @@ test.each(['once', 'consecutive', 'lock', 'unconfirmed', 'deleted'] as const)(
       expect(generate).toHaveBeenCalledTimes(1);
     } finally {
       release(true);
-      releaseRetry(true);
+      transactions?.mockRestore();
       physicalClose?.(true);
       read?.dispose();
       await unmount?.();

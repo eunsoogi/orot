@@ -16,6 +16,7 @@ export function useRetainedRouteDataAccess(
   retire: () => void,
   settled: () => boolean,
   isSelected: () => boolean = () => active,
+  keepPending = false,
 ) {
   const live = useRef({
     active,
@@ -32,13 +33,16 @@ export function useRetainedRouteDataAccess(
   }, []);
   const admittedOwner = useRef(ownership);
   const scopedSync = useRef<(() => void) | undefined>(undefined);
+  const ownsData = useCallback(
+    () =>
+      live.current.ownership === admittedOwner.current &&
+      live.current.ownership?.isCurrent() !== false,
+    [],
+  );
   const canAccess = useCallback(
     () =>
-      live.current.active &&
-      live.current.ownership === admittedOwner.current &&
-      (live.current.ownership?.isCurrent() ?? true) &&
-      AppState.currentState === 'active',
-    [],
+      live.current.active && ownsData() && AppState.currentState === 'active',
+    [ownsData],
   );
   useLayoutEffect(() => {
     let visible = false;
@@ -51,9 +55,10 @@ export function useRetainedRouteDataAccess(
       actionVisible = nextAction;
       if (next === visible) return;
       visible = next;
-      if (!next) {
-        if (!live.current.settled()) invalidate();
-      } else if (!live.current.settled()) refresh();
+      if (!keepPending && !live.current.settled()) {
+        if (next) refresh();
+        else invalidate();
+      }
       paint();
     };
     scopedSync.current = sync;
@@ -81,14 +86,16 @@ export function useRetainedRouteDataAccess(
       deleted();
       state.remove();
     };
-  }, [canAccess, invalidate, ownership, retire, retireActions]);
+  }, [canAccess, invalidate, keepPending, ownership, retire, retireActions]);
   useLayoutEffect(() => scopedSync.current?.());
-  // Keep the settled body through phase changes while its route still owns it.
-  // The native privacy cover and explicit owner/protection retirement still apply.
-  const canPresent = () =>
-    live.current.ownership === admittedOwner.current &&
-    live.current.ownership?.isCurrent() === true &&
-    live.current.settled();
+  const canPresent = () => ownsData() && live.current.settled();
   const canAct = () => canAccess() && live.current.isSelected();
-  return { accessVersion, actionVersion, canAccess, canPresent, canAct };
+  return {
+    accessVersion,
+    actionVersion,
+    canAccess,
+    canPresent,
+    canAct,
+    ownsData,
+  };
 }

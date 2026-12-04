@@ -1,7 +1,4 @@
-import {
-  readDuringStartupWriter,
-  startupReadGate,
-} from '../__fixtures__/readDuringStartupWriter';
+import { readDuringStartupWriter } from '../__fixtures__/readDuringStartupWriter';
 import { seedInterruptedStartupConversation } from '../__fixtures__/seedInterruptedStartupConversation';
 import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import {
@@ -44,10 +41,10 @@ test.each([
   'other handle',
   'writer',
   'pending startup writer',
-  'protection lost while writer pending',
+  'cancelled while writer pending',
   'selection ABA',
-  'denied',
-  'silent lock',
+  'read rejected',
+  'read fails during confirmation',
   'owner replaced',
   'cancelled',
 ] as const)(
@@ -58,14 +55,13 @@ test.each([
     const db = guardedNativeDatabase(raw);
     const evidence: string[] = [];
     let current = true;
-    let unlocked = mode !== 'denied';
     const controller = new AbortController();
     const priorPhase = AppState.currentState;
     const priorNative = NativeModules.ConversationExecutionModule;
     AppState.currentState =
       mode === 'readable before foreground activation' ? 'inactive' : 'active';
     NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => unlocked,
+      protectedDataAvailable: async () => false,
       addListener: () => {},
       removeListeners: () => {},
     };
@@ -106,6 +102,8 @@ test.each([
         await seedInterruptedStartupConversation(archive, expected!);
       f.delayWorker(async sql => {
         evidence.push(sql);
+        if (mode === 'read rejected')
+          throw new Error('Fixture SQLite read failed.');
       });
       const transaction = jest.spyOn(raw, 'transaction');
       const input: Parameters<typeof readStartupOverviewSavedSession>[0] = {
@@ -113,10 +111,14 @@ test.each([
         isCurrentDatabase: candidate => current && candidate === db,
         signal,
       };
-      const revoke = mode === 'protection lost while writer pending';
+      const revoke = mode === 'cancelled while writer pending';
       const receipt =
         revoke || mode === 'pending startup writer'
-          ? await readDuringStartupWriter(input, evidence, revoke)
+          ? await readDuringStartupWriter(
+              input,
+              evidence,
+              revoke ? () => controller.abort() : undefined,
+            )
           : await readStartupOverviewSavedSession(input);
       if (revoke) return;
       if (mode === 'stable') {
@@ -134,11 +136,12 @@ test.each([
           'missing pointer',
           'hidden session',
           'different model',
-          'denied',
+          'read rejected',
         ].includes(mode)
       ) {
         expect(receipt).toEqual({ status: 'unavailable' });
-        if (mode === 'denied') expect(evidence).toEqual([]);
+        if (mode === 'read rejected')
+          expect(evidence).toEqual(['PRAGMA data_version']);
         return;
       }
       if (receipt.status !== 'admitted')
@@ -207,19 +210,12 @@ test.each([
       }
       if (mode === 'owner replaced') current = false;
       if (mode === 'cancelled') controller.abort();
-      if (mode === 'silent lock') {
-        const entered = startupReadGate();
-        const continueRead = startupReadGate();
+      if (mode === 'read fails during confirmation') {
         f.delayWorker(async sql => {
-          if (sql !== 'PRAGMA data_version') return;
-          entered.release();
-          await continueRead.reached;
+          if (sql === 'PRAGMA data_version')
+            throw new Error('Fixture SQLite read failed.');
         });
-        const confirming = receipt.confirm();
-        await entered.reached;
-        unlocked = false;
-        continueRead.release();
-        expect(await confirming).toBe(false);
+        expect(await receipt.confirm()).toBe(false);
       }
       const confirms =
         mode === 'readable before foreground activation' ||
@@ -237,7 +233,7 @@ test.each([
           kind: 'protectedData',
           available: true,
         });
-        expect(await receipt.confirm()).toBe(false);
+        expect(await receipt.confirm()).toBe(true);
       }
       receipt.retire();
     } finally {

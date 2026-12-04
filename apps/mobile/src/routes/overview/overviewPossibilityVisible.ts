@@ -1,7 +1,7 @@
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import type { Display } from './useOverviewPossibilityArtifact';
 
-/** Allow an already-admitted original to park inside its native protection surface. */
+/** Keep the same saved original visible while its data owner remains current. */
 export function overviewPossibilityVisible({
   admitted,
   retained,
@@ -47,7 +47,6 @@ export function overviewPossibilityVisible({
   }
   if (!sameKey) return { state: 'loading' };
   return display.state === 'ready' &&
-    !retained &&
     display.detail.possibilityOriginalCurrent?.() !== true
     ? { state: 'error' }
     : display;

@@ -189,7 +189,8 @@ test.each(modes)(
       function Home() {
         return useOverviewOwnedHealthWidgets(owner).possibility;
       }
-      ({ unmount } = await render(<Home />));
+      const view = await render(<Home />);
+      unmount = view.unmount;
       if (
         mode === 'strict' ||
         mode === 'overview receipt' ||
@@ -205,9 +206,11 @@ test.each(modes)(
         expect(screen.queryByText(unexpected)).toBeNull();
         expect(screen.queryByText(empty)).toBeNull();
         await act(() => {
-          currentDatabase = {} as typeof cold.database;
           protection.protect(false);
         });
+        expect(screen.getByText(expected)).toBeVisible();
+        currentDatabase = {} as typeof cold.database;
+        await view.rerender(<Home />);
         expect(screen.queryByText(expected)).toBeNull();
       } else {
         if (mode === 'revoked source' || mode === 'revoked legacy source') {

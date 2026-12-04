@@ -13,7 +13,7 @@ import {
 jest.mock('../../ragConversation/conversationExecutionNative');
 const nativeScene = registerOverviewNativeSceneFixture();
 
-test.each(['ordinary return', 'protection lost'] as const)(
+test.each(['ordinary return', 'with lock events'] as const)(
   'a held writer does not break admission for a cold, exact saved possibility: %s',
   async mode => {
     const f = await healthContextFixture();
@@ -63,10 +63,10 @@ test.each(['ordinary return', 'protection lost'] as const)(
         phase('background');
         protection.phase();
       });
-      expect(screen.queryByText(answer.observations)).toBeNull();
+      expect(screen.getByText(answer.observations)).toBeVisible();
       expect(
-        screen.queryByTestId('generated-report-source-citation-0'),
-      ).toBeNull();
+        screen.getByTestId('generated-report-source-citation-0'),
+      ).toBeVisible();
       expect(screen.queryByRole('button', { name: '다시 확인' })).toBeNull();
 
       const held = new Promise<void>(resolve => {
@@ -92,12 +92,10 @@ test.each(['ordinary return', 'protection lost'] as const)(
         phase('active');
         nativeScene().status('ready');
       });
-      expect(openDatabase).toHaveBeenCalledTimes(1);
+      expect(openDatabase).not.toHaveBeenCalled();
       expect(screen.queryByText(answer.observations)).toBeNull();
       expect(screen.queryByRole('button', { name: '다시 확인' })).toBeNull();
-      if (mode === 'protection lost') {
-        // The pending foreground wait is not protection authority. Even lock
-        // followed by unlock cannot revive this exact cancelled reader.
+      if (mode === 'with lock events') {
         await act(async () => {
           protection.protect(false);
           protection.protect(true);
@@ -107,18 +105,10 @@ test.each(['ordinary return', 'protection lost'] as const)(
         releaseWrite?.();
         await writer;
       });
-      if (mode === 'ordinary return')
-        expect(await screen.findByText(answer.observations)).toBeTruthy();
-      else {
-        expect(screen.queryByText(answer.observations)).toBeNull();
-        expect(
-          screen.queryByTestId('generated-report-source-citation-0'),
-        ).toBeNull();
-        expect(
-          screen.getByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
-        ).toBeVisible();
-        expect(screen.queryByRole('button', { name: '다시 확인' })).toBeNull();
-      }
+      expect(await screen.findByText(answer.observations)).toBeVisible();
+      expect(
+        screen.getByTestId('generated-report-source-citation-0'),
+      ).toBeVisible();
       expect(generate).toHaveBeenCalledTimes(1);
     } finally {
       releaseWrite?.();

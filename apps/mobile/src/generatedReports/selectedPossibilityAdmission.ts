@@ -8,13 +8,7 @@ export type SelectedPossibilityAdmission = Readonly<{
   retireSelection: (reason: 'protection' | 'writer') => void;
   readonly parkSettledBody?: () => boolean;
   readonly overviewContinuity?: {
-    readonly scene: Parameters<
-      typeof holdOverviewSavedReportContinuity
-    >[0]['scene'];
     readonly owns: (database: SqlDatabase) => boolean;
-    readonly retained: (
-      proof: NonNullable<ReturnType<typeof holdOverviewSavedReportContinuity>>,
-    ) => void;
   };
 }>;
 
@@ -30,7 +24,6 @@ export function holdSelectedPossibilityAdmission(
     const proof = holdOverviewSavedReportContinuity({
       database,
       signal,
-      scene: continuity.scene,
       owns: () => continuity.owns(database),
       retire: admission.retireSelection,
     });
@@ -41,11 +34,7 @@ export function holdSelectedPossibilityAdmission(
         proof.current() && admission.isCurrentDatabase(database),
       confirm: proof.confirm,
       dispose: proof.dispose,
-      retain: async () => {
-        if (!(await proof.admit())) return false;
-        continuity.retained(proof);
-        return true;
-      },
+      retain: proof.admit,
     };
   }
   const epoch = acquireIndependentReadEpoch(database);

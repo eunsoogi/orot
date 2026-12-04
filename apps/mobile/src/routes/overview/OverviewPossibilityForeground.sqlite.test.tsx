@@ -39,7 +39,6 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
   const hidden = { includeHiddenElements: true };
 
   try {
-    expect(openDatabase).not.toHaveBeenCalled();
     expect(screen.queryByText(answer.observations, hidden)).toBeNull();
     await act(async () => scene.status('ready'));
     const create = screen.getByTestId('overview-create-possibility');
@@ -90,7 +89,7 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     expect(screen.getByText(answer.observations)).toBe(displayed);
     expect(displayed).toBeVisible();
     await act(async () => protection.protect(false));
-    expect(screen.queryByText(answer.observations, hidden)).toBeNull();
+    expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     expect(tx).toHaveBeenCalledTimes(transactions);
   } finally {

@@ -12,16 +12,13 @@ export async function readOverviewPredecessorPossibility(
   active: Readonly<{ id: string; version: number }>,
   signal: AbortSignal,
   admission: SelectedPossibilityAdmission,
-  confirmProtected: () => Promise<boolean>,
 ) {
   const epoch = acquireIndependentReadEpoch(database);
   if (!epoch) return null;
   const current = () =>
     !signal.aborted && admission.isCurrentDatabase(database) && epoch.current();
-  const confirm = async () =>
-    current() && (await confirmProtected()) === true && current();
   try {
-    if (!(await confirm())) return null;
+    if (!current()) return null;
     const { rows } = await database.execute(
       'SELECT generation FROM conversation_artifact_generation WHERE singleton = 1',
     );
@@ -46,7 +43,7 @@ export async function readOverviewPredecessorPossibility(
        LIMIT 1`,
       [active.id],
     );
-    if (saved.rows.length || !(await confirm())) return null;
+    if (saved.rows.length || !current()) return null;
     const detail = await readLatestOwnedPossibility(
       database,
       previous,
@@ -57,7 +54,7 @@ export async function readOverviewPredecessorPossibility(
       'overview',
     );
     if (!detail) return null;
-    const verified = (await confirm()) && (await edge(owner, signal));
+    const verified = current() && (await edge(owner, signal));
     if (
       !verified ||
       verified.id !== previous.id ||

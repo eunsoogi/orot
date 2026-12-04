@@ -1,6 +1,4 @@
-import { createOverviewReportSceneReceipt } from '../../generatedReports/overviewReportSceneReceipt';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
-import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
 import {
   overviewPossibilityStamp,
   ownsOverviewPossibilitySelection,
@@ -8,7 +6,6 @@ import {
 import { overviewPossibilityVisible } from './overviewPossibilityVisible';
 import { useOverviewPossibilityGeneration } from './useOverviewPossibilityGeneration';
 import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
-import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
 import { loadStartupOrLivePossibility } from './loadStartupOrLivePossibility';
 import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import {
@@ -18,8 +15,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { AppState } from 'react-native';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import type { Display, Inputs } from './overviewPossibilityArtifactTypes';
 export type { Display } from './overviewPossibilityArtifactTypes';
 export function useOverviewPossibilityArtifact({
@@ -54,38 +49,31 @@ export function useOverviewPossibilityArtifact({
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
   const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
   const operation = useRef<AbortController | undefined>(undefined);
-  const continuity =
-    useRef<ReturnType<typeof holdOverviewSavedReportContinuity>>(undefined);
   const openingReady = useRef(false);
   const [revision, refresh] = useState(0);
   const retireOperation = useCallback(() => {
     operation.current?.abort();
     openingReady.current = false;
     operation.current = undefined;
-    continuity.current = undefined;
   }, []);
   const invalidate = useCallback(() => {
     retireOperation();
     setDisplay({ state: 'loading' });
     refresh(value => value + 1);
   }, [retireOperation]);
-  const { canAccess, canPresent, accessVersion, actionVersion } =
+  const { canAccess, canPresent, ownsData, actionVersion } =
     useOverviewSavedReportAccess(
       active,
       ownership,
       invalidate,
       retireOperation,
-      continuity,
+      () => settledLease.current === displayKey,
       actionsCurrent,
     );
   const admitted = canAccess() && !unavailable && isCurrent();
-  const { denied, unlockVersion } = useColdPossibilityUnlock(
-    admitted,
-    isCurrent,
-  );
   useEffect(() => {
     if (
-      !canAccess() ||
+      !ownsData() ||
       unavailable ||
       !isCurrent() ||
       sessionId === undefined ||
@@ -99,7 +87,6 @@ export function useOverviewPossibilityArtifact({
     settledLease.current = undefined;
     const owner = new AbortController();
     operation.current = owner;
-    let pending: typeof continuity.current;
     const owns = () =>
       operation.current === owner &&
       !owner.signal.aborted &&
@@ -113,40 +100,23 @@ export function useOverviewPossibilityArtifact({
         artifactId,
         createdAt,
       });
-    const current = () => owns() && canAccess();
+    const current = () => owns();
     const retire = () => {
       if (owner.signal.aborted) return;
       retireOperation();
       settledLease.current = displayKey;
       setDisplay({
-        state: AppState.currentState === 'active' ? 'error' : 'loading',
+        state: 'error',
       });
     };
     const release = store.subscribe(() => {
       if (!owns()) retire();
     });
     setDisplay({ state: 'loading' });
-    let initialCheck = true;
-    const opening = watchSavedReportNativeProtection(
-      owner.signal,
-      retire,
-      undefined,
-      () => continuity.current !== undefined && owns(),
-      () => {
-        if (initialCheck && current()) denied.current = true;
-      },
-    );
-    const scene = createOverviewReportSceneReceipt(owner.signal, owns);
     const read = async () => {
-      if (!opening?.current() || !current()) return;
-      if (!(await scene.open()) || !current()) return retire();
       const database = await openDatabase(owner.signal);
-      // Opening binds no report data. A retired opener must not reach the probe
-      // or start SQL; both positive witnesses still gate the first report read.
-      if (!current() || !(await opening.confirm()) || !current()) return;
-      if (!(await scene.confirmRead()) || !current()) return retire();
+      if (!current() || !isCurrentDatabase(database)) return;
       openingReady.current = true;
-      initialCheck = false;
       await loadStartupOrLivePossibility({
         startup: startup(),
         database,
@@ -155,23 +125,14 @@ export function useOverviewPossibilityArtifact({
         current,
         isCurrentDatabase,
         overviewContinuity: {
-          scene,
           owns: candidate => owns() && isCurrentDatabase(candidate),
-          retained: proof => {
-            pending = proof;
-          },
         },
-        confirmProtected: async () =>
-          (await opening.confirm()) && (await scene.confirmRead()),
         stamp: artifactId && createdAt ? { artifactId, createdAt } : undefined,
         waiting: () => {
-          pending = undefined;
-          continuity.current = undefined;
           setDisplay({ state: 'loading' });
         },
         retire,
         publish: detail => {
-          continuity.current = pending;
           settledLease.current = displayKey;
           setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
         },
@@ -181,19 +142,15 @@ export function useOverviewPossibilityArtifact({
       if (current()) retire();
     });
     return () => {
-      denied.current = false;
       release();
       if (operation.current === owner) retireOperation();
       else owner.abort();
     };
   }, [
-    accessVersion,
-    canAccess,
+    ownsData,
     unavailable,
     revision,
     retireOperation,
-    denied,
-    unlockVersion,
     isCurrent,
     isCurrentDatabase,
     artifactId,
