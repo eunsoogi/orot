@@ -93,7 +93,7 @@ const key = 'unchanged-anchor';
 
 /** Observe the stock App callback and source readers; only native inputs are fake. */
 test.each([false, true])(
-  'App foreground status-only writer (enabled = %s)',
+  'App retains Records after startup sync and foreground return (enabled = %s)',
   async requested => {
     const db = openOpSqliteFileQueue();
     mockDatabase = guardedNativeDatabase(
@@ -139,7 +139,10 @@ test.each([false, true])(
     let media = 0;
     let stamps = 0;
     let materials = 0;
+    const statements: string[] = [];
+    db.observeControl(query => statements.push(query));
     db.observeSubmit(query => {
+      statements.push(query);
       if (
         query.includes(
           'SELECT id, recent_created_at_ms AS clock FROM agent_memory_records',
@@ -217,18 +220,10 @@ test.each([false, true])(
             for (const listener of [...lifecycle])
               listener({ kind: 'foreground' });
         });
+      const returnStart = statements.length;
       await phase('background');
       await phase('active');
-      if (requested) {
-        await waitFor(async () => {
-          expect(
-            (await mockRepository.getSyncCheckpoint(statusKey))?.updatedAt,
-          ).not.toBe(initialStatus);
-          expect(samples).toHaveBeenCalledTimes(2);
-        });
-      } else {
-        expect(samples).not.toHaveBeenCalled();
-      }
+      expect(samples).toHaveBeenCalledTimes(requested ? 1 : 0);
       await screen.findByText(mediaTitle);
       await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
       await fireEvent.press(screen.getByTestId('navigation-tab-records'));
@@ -244,6 +239,10 @@ test.each([false, true])(
             notify({ kind: 'protectedData', available: true });
         });
       }
+      expect(statements.slice(returnStart)).toEqual([]);
+      expect(
+        (await mockRepository.getSyncCheckpoint(statusKey))?.updatedAt,
+      ).toBe(initialStatus);
       expect(screen.getByTestId(memoryRow)).toBe(originalMemory);
       expect(screen.getByText(mediaTitle)).toBe(shown);
       expect(screen.queryByTestId('records-recent-sources-loading')).toBeNull();

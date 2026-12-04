@@ -119,7 +119,7 @@ test('a workout epoch lost before cohort collection recovers independently', asy
   const execute = lane.statements.getMockImplementation()!;
   let writer: Promise<unknown> | undefined;
   lane.statements.mockImplementation((sql, ...args) => {
-    if (!writer && sql === 'PRAGMA data_version') {
+    if (!writer && sql.includes('FROM healthkit_sync_checkpoints')) {
       writer = database.execute(
         'UPDATE health_observations SET ingested_at = ingested_at',
       );

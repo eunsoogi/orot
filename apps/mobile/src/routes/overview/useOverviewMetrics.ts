@@ -83,6 +83,7 @@ export function useOverviewMetrics() {
     let active = true;
     tabRead.current = 'pending';
     let withheld = false;
+    let terminalFailure = false;
     const controller = (activeRead.current = new AbortController());
     const selectionStart = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
@@ -172,12 +173,17 @@ export function useOverviewMetrics() {
         await finish();
       } catch {
         if (current()) {
+          terminalFailure = true;
           controller.abort();
           setState(hasSnapshot.current ? 'stale' : 'failed');
         }
       } finally {
         if (active && !retries.pending()) {
-          if (tabRead.current !== mayPublish || !current() || withheld)
+          if (terminalFailure) {
+            // An exhausted read is also a result. Only a real invalidator
+            // should reopen it after the user changes tabs.
+            tabRead.current = () => true;
+          } else if (tabRead.current !== mayPublish || !current() || withheld)
             tabRead.current = null;
           if (withheld || (!tabRead.current && !visible.current)) retry();
         }
@@ -191,6 +197,7 @@ export function useOverviewMetrics() {
       () => discardOrdinaryChart(workoutChart.discard()),
       () => {
         clearSnapshot(false);
+        terminalFailure = true;
         controller.abort();
         setState('failed');
       },

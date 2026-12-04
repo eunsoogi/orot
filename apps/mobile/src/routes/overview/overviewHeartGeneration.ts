@@ -9,12 +9,10 @@ export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
   retire: () => void;
   recoveryOwnerCurrent?: () => boolean;
+  snapshotCurrent?: () => boolean;
   recoverWorkoutOnForeground?: () => Promise<
     OverviewHeartWorkoutSnapshot | undefined
   >;
-  revalidate?: Awaited<
-    ReturnType<typeof readOverviewHeartWorkout>
-  >['revalidate'];
 }>;
 
 /** Join the ordinary and workout reads once under their parent's generation.
@@ -59,7 +57,7 @@ export function createOverviewHeartGeneration(
     workout: result.result,
     retire,
     recoveryOwnerCurrent: result.recoveryOwnerCurrent,
-    revalidate: result.revalidate,
+    snapshotCurrent: result.snapshotCurrent,
     recoverWorkoutOnForeground: result.recoverWorkoutOnForeground
       ? async () => {
           const next = await result.recoverWorkoutOnForeground?.();

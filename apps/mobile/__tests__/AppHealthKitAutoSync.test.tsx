@@ -61,7 +61,7 @@ test('owns the workout observer with the stock App lifetime', async () => {
   expect(mockStopWorkoutObserver).toHaveBeenCalledTimes(1);
 });
 
-test('refreshes only when a backgrounded app returns to the foreground', async () => {
+test('does not restart saved HealthKit sync when the app returns', async () => {
   const listeners = new Set<(state: AppStateStatus) => void>();
   jest
     .spyOn(AppState, 'addEventListener')
@@ -86,11 +86,9 @@ test('refreshes only when a backgrounded app returns to the foreground', async (
     listeners.forEach(listener => listener('background'));
     listeners.forEach(listener => listener('active'));
   });
-  await waitFor(() =>
-    expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(2),
-  );
+  expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(1);
   await act(async () => {
     listeners.forEach(listener => listener('active'));
   });
-  expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(2);
+  expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledTimes(1);
 });

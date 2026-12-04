@@ -13,7 +13,6 @@ export type WorkoutForegroundOwner = {
   recovering?: boolean;
   usable?: () => boolean;
   ownsDisplay?: () => boolean;
-  revalidateDisplay?: () => Promise<'unchanged' | 'changed' | 'unavailable'>;
   waitForOwner?: () => Promise<boolean> | undefined;
   recover?: () => Promise<void>;
 };
