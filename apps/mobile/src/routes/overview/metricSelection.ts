@@ -151,7 +151,7 @@ export async function saveOverviewMetricSelection(
       updatedAt: now(),
     }),
   );
-  notifyOverviewWidgetSelectionChanged();
+  notifyOverviewWidgetSelectionChanged('metrics');
 }
 export function canSaveOverviewWidgetSelection(
   selection: readonly OverviewWidgetChoice[],

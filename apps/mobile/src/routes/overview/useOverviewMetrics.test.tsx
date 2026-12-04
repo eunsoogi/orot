@@ -78,17 +78,6 @@ test('does not let an older refresh overwrite a later saved selection', async ()
   await waitFor(() => expect(hook.result.current.state).toBe('ready'));
   await act(async () => hook.result.current.retry());
   await waitFor(() => expect(loadOverviewMetrics).toHaveBeenCalledTimes(2));
-  // The commit notifies the mounted reader. Its new query sees the written
-  // selection, while the earlier compatibility read is still outstanding.
-  jest
-    .mocked(readIsolatedOverview)
-    .mockImplementationOnce(async (_now, _signal, publish) => {
-      publish({
-        selection: ['steps', 'sleep'],
-        chart: { metrics: {}, quantityTruncated: false },
-      });
-      return 'published';
-    });
   await act(async () => hook.result.current.save(['steps', 'sleep']));
   await act(async () => finish({ metrics: {}, quantityTruncated: false }));
   expect(hook.result.current.selection).toEqual(['steps', 'sleep']);
