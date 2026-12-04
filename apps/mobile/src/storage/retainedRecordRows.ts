@@ -45,9 +45,35 @@ export function checkedRetainedRow(row: SqlResult['rows'][number]) {
   };
 }
 
+type CurrentRow = Omit<ReturnType<typeof checkedRetainedRow>, 'id'>;
+type TypedRows = {
+  rows: Map<string, CurrentRow>;
+  bytes: number;
+};
+const typedProofs = new WeakMap<SqlExecutor, TypedRows>();
+
+/** A final owned proof shares row bytes only. Each reference still uses the
+ * original checks on its own order, revisions, and policy. */
+export async function withFinalTypedRows(
+  tx: SqlExecutor,
+  validate: () => Promise<void>,
+) {
+  typedProofs.set(tx, { rows: new Map(), bytes: 0 });
+  try {
+    await validate();
+  } finally {
+    typedProofs.delete(tx);
+  }
+}
+
+export function isReusableTypedKind(kind: Reference['kind']) {
+  return kind === 'health_observation' || kind === 'source_record';
+}
+
 /** Fetch every selected record and its stale marker inside the caller's transaction.
  * One bound JSON ID set per kind avoids per-sample bridge round trips and SQLite's
- * variable limit. No cross-call cache or record/byte ceiling weakens revalidation. */
+ * variable limit. Reuse is confined to an owned final proof. Rows outside its
+ * memory budget are read normally. */
 export async function readRetainedRecordRows(
   tx: SqlExecutor,
   records: readonly Reference[],
@@ -59,16 +85,20 @@ export async function readRetainedRecordRows(
     ids.push(record.id);
     groups.set(record.kind, ids);
   }
-  const rows = new Map<
-    string,
-    {
-      serialized: string;
-      stale: boolean;
-      superseded?: true;
-    }
-  >();
+  const rows = new Map<string, CurrentRow>();
   for (const [kind, ids] of groups) {
     if (kind === 'manual_history') continue;
+    const proof = isReusableTypedKind(kind) ? typedProofs.get(tx) : undefined;
+    const missing = proof
+      ? ids.filter(id => {
+          const key = retainedRecordKey({ kind, id });
+          const current = proof.rows.get(key);
+          if (!current) return true;
+          rows.set(key, current);
+          return false;
+        })
+      : ids;
+    if (!missing.length) continue;
     const memory = kind === 'reviewed_memory';
     const table = memory ? 'agent_memory_records' : STORAGE_TABLES[kind].table;
     const column = memory ? 'record_json' : 'payload_json';
@@ -83,13 +113,20 @@ export async function readRetainedRecordRows(
         EXISTS (SELECT 1 FROM transcript_artifact_staleness s
           WHERE s.artifact_kind = ? AND s.artifact_id = r.id) AS stale${latest}
        FROM ${table} r WHERE r.id IN (SELECT value FROM json_each(?))`,
-      [kind, JSON.stringify(ids)],
+      [kind, JSON.stringify(missing)],
     );
     for (const row of result.rows) {
       if (latest && row.superseded === undefined)
         throw new RetainedSourceInvalidError('A cited transcript is invalid.');
       const { id, ...current } = checkedRetainedRow(row);
-      rows.set(retainedRecordKey({ kind, id }), current);
+      const key = retainedRecordKey({ kind, id });
+      rows.set(key, current);
+      // Missing rows are never cached. Bound retained UTF-16 bytes and entry count.
+      const bytes = 2 * (key.length + current.serialized.length);
+      if (proof && proof.rows.size < 256 && proof.bytes + bytes <= 256 * 1024) {
+        proof.rows.set(key, current);
+        proof.bytes += bytes;
+      }
     }
   }
   return { records: ordered, rows };
