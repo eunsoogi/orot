@@ -54,7 +54,7 @@ test('shows the next saved appointment without duplicating the records feed', as
   expect(screen.getByTestId('overview-overview-sections')).toBeTruthy();
   expect(screen.getByTestId('overview-next-visit-panel')).toBeTruthy();
   expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
-  expect(screen.getAllByTestId('overview-prepare-visit')).toHaveLength(1);
+  expect(screen.queryByTestId('overview-prepare-visit')).toBeNull();
   // This identity keeps the visible clinic line distinct from duplicate native text wrappers.
   expect(
     screen.getByTestId('overview-next-appointment-clinic'),
