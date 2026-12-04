@@ -1,7 +1,12 @@
+import {
+  bindRecentDiagnosticPage,
+  startRecentReadAttempt,
+  traceRecentReadAttempt,
+} from '../providers/recentReadAttempt';
 import { createRecentPublicationStage } from './recentPublicationStage';
 import {
   reportRecentReadStage,
-  reportRecentReadCompletion,
+  verifyRecentReadAdmission,
   observeRecentReadStage,
   enterRecentReadGate,
 } from './recentSavedMaterialReadDiagnostics';
@@ -23,14 +28,11 @@ export type {
 } from './recentSavedMaterialPageTypes';
 import type { Dispatch, SetStateAction } from 'react';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { isProtectedDataReadable } from './recentDataProtection';
 export { isProtectedDataReadable } from './recentDataProtection';
 import { BoundReadRevisionChanged } from '../storage/boundReadResultWitness';
 import { recentPageSize } from './RecordsRecentTimeline';
 import { linkRecentRefresh, type RecentPageRefresh } from './recentPageRefresh';
-
 import { recoverRecentRead } from './recentReadRecovery';
-
 export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   ports: {
     readonly publishSettled?: (receipt?: SettledRecentReceipt) => void;
@@ -79,6 +81,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   if (!enterRecentReadGate(inTab, canAccess, load, pending)) return false;
   const operation = new AbortController();
   pending.current = operation;
+  startRecentReadAttempt(operation.signal);
   const current = () => ownsRead() && !operation.signal.aborted;
   const protection = conversationExecutionNative();
   let retained = false;
@@ -99,19 +102,13 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       setState(previous => (previous === 'loading' ? 'ready' : previous));
   };
   const unlink = epoch && linkRecentRefresh(epoch, operation, release);
-  const verify = async () => {
-    if (!current() || !protection?.bridgeAvailable) return false;
-    reportRecentReadStage('recent_records_admission', 'started');
-    const admitted = await isProtectedDataReadable(protection);
-    reportRecentReadCompletion('recent_records_admission', current, admitted);
-    if (!current()) return false;
-    if (!admitted) refuse();
-    return admitted;
-  };
+  const verify = () =>
+    verifyRecentReadAdmission(protection, current, refuse, operation.signal);
   try {
     setState('loading');
     if (!protection?.bridgeAvailable) {
       reportRecentReadStage('recent_records_admission', 'failed');
+      traceRecentReadAttempt(operation.signal, 'admission', 'unavailable');
       if (requireBridge || epoch) refuse();
       else {
         setMore(false);
@@ -121,13 +118,17 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     }
     if (!(await verify()) || !current()) return false;
     const read = () =>
-      observeRecentReadStage('recent_records_source_read', current, () =>
-        load(before && { createdAt: before.createdAt, key: before.key }, {
-          signal: operation.signal,
-          canRetry: verify,
-          isCurrent: current,
-          ...settlement.options,
-        }),
+      observeRecentReadStage(
+        'recent_records_source_read',
+        current,
+        () =>
+          load(before && { createdAt: before.createdAt, key: before.key }, {
+            signal: operation.signal,
+            canRetry: verify,
+            isCurrent: current,
+            ...settlement.options,
+          }),
+        operation.signal,
       );
     const checkWitness = async (restart?: true) => {
       if (!(await verify())) return false;
@@ -150,8 +151,11 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       return true;
     };
     const checkPage = (restart?: true) =>
-      observeRecentReadStage('recent_records_reproof', current, () =>
-        checkWitness(restart),
+      observeRecentReadStage(
+        'recent_records_reproof',
+        current,
+        () => checkWitness(restart),
+        operation.signal,
       );
     const pageIsCurrent = () => current() && (witness?.isCurrent() ?? true);
     const candidate = async () => {
@@ -214,6 +218,8 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       }
       settlement.publish();
       published.current = before ? [...published.current, ...rows] : rows;
+      if (!before)
+        bindRecentDiagnosticPage(operation.signal, published.current);
       setRows(published.current);
       setMore(hasMore);
       setState('ready');
