@@ -7,8 +7,8 @@ import { localData } from '../featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
 import { createConversationSessionStorage } from '../conversationSessionStorage';
 
-export async function quarantinedHistoryFixture() {
-  const f = await healthContextFixture();
+export async function quarantinedHistoryFixture(summaryText?: string) {
+  const f = await healthContextFixture(undefined, undefined, summaryText);
   const summary = { ...f.saved, inputLineage: 'complete' as const };
   await f.storage.append(summary);
   const revision = fingerprint(summary);

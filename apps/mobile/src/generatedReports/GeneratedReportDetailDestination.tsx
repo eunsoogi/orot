@@ -74,10 +74,20 @@ export function GeneratedReportDetailDestination({
       }),
     [abort, ownership],
   );
+  // The route data hook forwards a committed source deletion's (origin, ids)
+  // to this callback; a data clear or route loss calls it with no arguments.
+  // A deletion rereads the report, so only a deletion that removed it hides
+  // it; a clear or route loss retires the selection as before.
+  const rereadAfterDeletion = useRef<() => void>(() => {});
+  const dataEvent = useCallback(
+    (...event: unknown[]) =>
+      event.length ? rereadAfterDeletion.current() : invalidate(),
+    [invalidate],
+  );
   const { canAccess, ownsData } = useRetainedRouteDataAccess(
     active,
     ownership,
-    invalidate,
+    dataEvent,
     abort,
     () => dataOwner.current?.() !== false,
     undefined,
@@ -99,6 +109,11 @@ export function GeneratedReportDetailDestination({
   const read = useCallback(
     async (refresh?: RefreshSelection) => {
       if (refresh ? !canAccess() : !ownsData()) return;
+      // An in-place reread stays bound to the database the shown body came
+      // from: if that owner was replaced, the selection is retired instead
+      // of silently showing another database's report with the same ID.
+      const shownOwner = refresh?.keepVisible ? dataOwner.current : undefined;
+      if (shownOwner?.() === false) return invalidate();
       const controller = new AbortController();
       refresh?.claim(controller);
       abort();
@@ -127,7 +142,11 @@ export function GeneratedReportDetailDestination({
           invalidate();
           return;
         }
-        if (reader.catalogOwnerCurrent?.() === false) return invalidate();
+        if (
+          reader.catalogOwnerCurrent?.() === false ||
+          shownOwner?.() === false
+        )
+          return invalidate();
         dataOwner.current = reader.catalogOwnerCurrent;
         setState(
           detail
@@ -145,7 +164,7 @@ export function GeneratedReportDetailDestination({
   readRef.current = () => {
     read().catch(() => undefined);
   };
-  useCommittedReportReread({
+  rereadAfterDeletion.current = useCommittedReportReread({
     row,
     active,
     activeRef,
@@ -155,6 +174,7 @@ export function GeneratedReportDetailDestination({
     canAccess,
     read,
     readRef,
+    abort,
   });
   useEffect(() => {
     if (started.current || !active || !ownsData()) return;

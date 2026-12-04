@@ -22,6 +22,7 @@ export const signal = new AbortController().signal;
 export async function healthContextFixture(
   sourceId?: string,
   databasePath = ':memory:',
+  summaryText = '심박수 128 count/min 기록이 있어요.',
 ) {
   const connection = createHealthEvidenceTestDatabase(databasePath);
   await runMigrations(connection.database);
@@ -60,7 +61,7 @@ export async function healthContextFixture(
       hypotheses: [
         {
           title: '심박 기록',
-          summary: '심박수 128 count/min 기록이 있어요.',
+          summary: summaryText,
           supportingEvidence: [item],
           contraryEvidence: [],
           missingData: [],

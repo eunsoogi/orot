@@ -11,7 +11,8 @@ import type { GeneratedReportRow } from './types';
  * report, rereads it in place: a removed report becomes unavailable, a kept
  * one stays visible, and a genuine read failure still shows as a failure.
  * A change committed while the detail is covered or backgrounded is kept and
- * reread once on return, so a deleted report never stays visible. */
+ * reread once on return, so a deleted report never stays visible. Returns the
+ * reread for other committed events, such as a source deletion. */
 export function useCommittedReportReread({
   row,
   active,
@@ -22,6 +23,7 @@ export function useCommittedReportReread({
   canAccess,
   read,
   readRef,
+  abort,
 }: {
   row: GeneratedReportRow;
   active: boolean;
@@ -32,18 +34,28 @@ export function useCommittedReportReread({
   canAccess: () => boolean;
   read: (refresh?: RefreshSelection) => Promise<void>;
   readRef: RefObject<() => void>;
+  abort: () => void;
 }) {
   const pending = useRef(false);
+  // A first read cancelled by a committed change; it must be read again.
+  const restart = useRef(false);
   const reread = useRef<() => void>(() => {});
   reread.current = () => {
     if (!started.current) return;
-    if (!activeRef.current || !canAccess()) {
+    // Lifecycle stays out of data access (#3108), so the foreground check is
+    // explicit: nothing is read while the app is in the background.
+    if (
+      !activeRef.current ||
+      !canAccess() ||
+      AppState.currentState !== 'active'
+    ) {
       pending.current = true;
       return;
     }
     pending.current = false;
     if (stateRef.current.status !== 'ready') {
-      if (request.current) readRef.current();
+      if (request.current || restart.current) readRef.current();
+      restart.current = false;
       return;
     }
     read({
@@ -58,7 +70,13 @@ export function useCommittedReportReread({
     return subscribeRecentMaterialChanges(() => reread.current());
   }, [row.origin]);
   useEffect(() => {
-    if (pending.current && active && canAccess()) reread.current();
+    if (
+      pending.current &&
+      active &&
+      canAccess() &&
+      AppState.currentState === 'active'
+    )
+      reread.current();
   });
   useEffect(() => {
     const subscription = AppState.addEventListener('change', next => {
@@ -66,4 +84,13 @@ export function useCommittedReportReread({
     });
     return () => subscription.remove();
   }, []);
+  // A read in flight may predate a committed source deletion: cancel it so
+  // its result is never shown, then read again now or on return.
+  return () => {
+    if (started.current && stateRef.current.status !== 'ready') {
+      if (request.current) restart.current = true;
+      abort();
+    }
+    reread.current();
+  };
 }
