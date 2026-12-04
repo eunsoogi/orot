@@ -1,3 +1,4 @@
+import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { NativeModules } from 'react-native';
 import {
   createRecordRepository,
@@ -60,6 +61,7 @@ export async function setup(
     database: SqlDatabase;
     close(): void | Promise<void>;
   } = openSqliteTestDatabase(':memory:'),
+  useCanonicalFacade = false,
 ) {
   const { database, close } = adapter;
   await runMigrations(database);
@@ -71,11 +73,14 @@ export async function setup(
   await repository.put('health_observation', second);
   await repository.put('health_observation', { ...first, id: 'forged' });
   const statements = jest.spyOn(database, 'execute');
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(guarded);
+  const owner = useCanonicalFacade
+    ? agentMemoryDatabaseFacade(guarded)
+    : guarded;
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
   let currentOwner = true;
   jest
     .mocked(isCurrentLocalAgentMemoryDatabase)
-    .mockImplementation(owner => owner === guarded && currentOwner);
+    .mockImplementation(candidate => candidate === owner && currentOwner);
   let protectedData = true;
   let phase: 'active' | 'inactive' | 'background' = 'active';
   let protectedProbe: (() => Promise<boolean>) | undefined;

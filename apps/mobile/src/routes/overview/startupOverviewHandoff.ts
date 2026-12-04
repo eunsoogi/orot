@@ -141,7 +141,8 @@ type FirstRead = ReturnType<
   ReturnType<typeof createStartupOverviewHandoff>['take']
 >;
 
-/** Refused or stale warm work never changes the ordinary reader's denial path. */
+/** Read encrypted local data on entry without invoking permission or sync flows.
+ * Refused or stale warm work never changes the ordinary reader's denial path. */
 export async function readStartupOrCanonicalOverview(
   warm: FirstRead,
   read: StockReader | undefined,

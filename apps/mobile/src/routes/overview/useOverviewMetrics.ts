@@ -21,7 +21,6 @@ import { createStartupOverviewProtection } from './startupOverviewProtection';
 import { deferOverviewRead } from './overviewForegroundReadPolicy';
 import { readStartupOrCanonicalOverview } from './startupOverviewHandoff';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
-/** Reads encrypted local data on entry; selecting metrics never invokes permission or synchronization flows. */
 export function useOverviewMetrics() {
   const { focused, visible, tabRead, readOwner, claimStartup } = useTabRead();
   const activeRead = useRef<AbortController | undefined>(undefined);
