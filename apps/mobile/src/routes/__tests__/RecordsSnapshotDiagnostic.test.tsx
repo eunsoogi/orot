@@ -143,7 +143,11 @@ test('native return cover waits for delayed JS and a certified frame', async () 
     });
   AppState.currentState = 'active';
   const onBound = jest.fn();
-  const frame = (revision?: string, confirmedReturnGeneration?: number) => (
+  const frame = (
+    revision?: string,
+    confirmedReturnGeneration?: number,
+    terminal = false,
+  ) => (
     <RecordsSnapshotSurface
       testID="return-surface"
       active
@@ -151,7 +155,7 @@ test('native return cover waits for delayed JS and a certified frame', async () 
       revision={revision}
       onBound={onBound}
       neutral={<Text>Neutral retry</Text>}
-      terminal={false}
+      terminal={terminal}
     >
       <Text>Old synthetic card</Text>
     </RecordsSnapshotSurface>
@@ -201,6 +205,12 @@ test('native return cover waits for delayed JS and a certified frame', async () 
       appStateChanged?.('active');
     });
     await mounted.rerender(frame());
+    concealed();
+    await mounted.rerender(frame('neutral:2:2:0', undefined, true));
+    expect(surface()).toHaveProp('presentationGeneration', 3);
+    expect(surface()).toHaveProp('pointerEvents', 'auto');
+    expect(screen.getByText('Neutral retry')).toBeVisible();
+    await mounted.rerender(frame('3:3:0'));
     concealed();
     await mounted.rerender(frame('published:2', 3));
     expect(surface()).toHaveProp('presentationGeneration', 3);

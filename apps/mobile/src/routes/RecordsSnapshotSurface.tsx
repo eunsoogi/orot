@@ -166,20 +166,32 @@ export function RecordsSnapshotSurface({
     locallyProtected && returnKnown && (neutralPaint || (fresh && currentProof))
       ? covered.generation
       : undefined;
+  // Native can release the cover to show a safe retry without authorizing rows.
+  const rowsAcknowledged = acknowledgment !== undefined && !neutralPaint;
   const ordinaryPending =
     covered?.ordinaryReturn &&
-    acknowledgment === undefined &&
+    !neutralPaint &&
+    !rowsAcknowledged &&
     acknowledgedReturn.current !== covered.generation;
   useLayoutEffect(() => {
     if (!active || revision === undefined || AppState.currentState !== 'active')
       return;
-    if (acknowledgment !== undefined) {
+    if (
+      acknowledgment !== undefined &&
+      (!covered?.ordinaryReturn || rowsAcknowledged)
+    ) {
       if (covered?.ordinaryReturn) acknowledgedReturn.current = acknowledgment;
       beforeSuspension.current = undefined;
     }
     if (!beforeSuspension.current || acknowledgment !== undefined)
       lastPaint.current = revision;
-  }, [acknowledgment, active, covered?.ordinaryReturn, revision]);
+  }, [
+    acknowledgment,
+    active,
+    covered?.ordinaryReturn,
+    revision,
+    rowsAcknowledged,
+  ]);
   const diagnosticPaint = useMemo(() => {
     if (
       !onRowsCommitted ||
