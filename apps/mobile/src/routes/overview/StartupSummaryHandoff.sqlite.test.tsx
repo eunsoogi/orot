@@ -57,7 +57,16 @@ test('startup Summary is read once and keeps its live source target through ordi
   const scene = installOverviewNativeSceneFixture();
   const protection = installProtection(true);
   const f = await overviewHealthSummaryFixture();
-  const { database, storage } = await openFixture(f);
+  const sql = jest.fn(f.database.execute.bind(f.database));
+  const transactions = jest.fn(f.database.transaction.bind(f.database));
+  const { database, storage } = await openFixture({
+    ...f,
+    database: {
+      ...f.database,
+      execute: sql,
+      transaction: transactions as typeof f.database.transaction,
+    },
+  });
   const store = createConversationSessions(
     f.services.conversationSessionOptions!(),
   );
@@ -149,10 +158,14 @@ test('startup Summary is read once and keeps its live source target through ordi
       expect(screen.queryByTestId(citation)).toBeNull();
       await view.rerender(draw(false, true));
       expect(screen.queryByTestId(body)).toBeNull();
+      sql.mockClear();
+      transactions.mockClear();
       await view.rerender(draw(true));
       const liveBody = await screen.findByTestId(body);
       expect(liveBody).toBeVisible();
       expect(reads).toHaveBeenCalledTimes(1);
+      expect(sql.mock.calls.map(([statement]) => statement)).toEqual([]);
+      expect(transactions).not.toHaveBeenCalled();
       const target = reports.handoff?.summary?.target;
       expect(target?.turnId).toBeTruthy();
       await fireEvent.press(screen.getByTestId(citation));
@@ -170,8 +183,16 @@ test('startup Summary is read once and keeps its live source target through ordi
         expect(liveBody).toBeVisible();
       }
       expect(reads).toHaveBeenCalledTimes(1);
-      await act(async () => protection.protect(false));
+      const summaryId = target?.summary?.id;
+      if (!summaryId) throw new Error('Missing the handed-off summary ID.');
+      await act(async () => {
+        await database.execute(
+          'DELETE FROM symptom_summary_runs WHERE id = ?',
+          [summaryId],
+        );
+      });
       expect(screen.queryByTestId(body)).toBeNull();
+      expect(screen.queryByTestId(citation)).toBeNull();
     } finally {
       await view.unmount();
       reads.mockRestore();

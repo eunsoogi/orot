@@ -1,10 +1,13 @@
+import type { SqlDatabase } from '@orot/storage';
 import type { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { StartupReportHandoff } from './startupReportHandoff';
 import { readOverviewHealthSummary } from './overviewHealthSummaryRead';
 
 export async function readWithOverviewSummaryContinuity(
-  open: Parameters<typeof readOverviewHealthSummary>[0],
+  open: (
+    reusableOwner?: SqlDatabase,
+  ) => ReturnType<Parameters<typeof readOverviewHealthSummary>[0]>,
   lease: Parameters<typeof readOverviewHealthSummary>[1],
   candidate: Parameters<typeof readOverviewHealthSummary>[2],
   current: () => boolean,
@@ -17,9 +20,6 @@ export async function readWithOverviewSummaryContinuity(
   if (!current()) return {};
   let pending: ReturnType<typeof holdOverviewSavedReportContinuity>;
   try {
-    const storage = await open();
-    if (!current()) return {};
-    pending = await storage.holdContinuity?.(continuityInput);
     const original = startup?.summary;
     const matches = candidate
       ? original?.target.turnId === candidate.id &&
@@ -28,22 +28,25 @@ export async function readWithOverviewSummaryContinuity(
         (!candidate.revision ||
           candidate.revision === original.target.summary?.revision)
       : original !== undefined;
+    const reusable =
+      matches && startup?.matchesLease(lease) && startup.current()
+        ? startup
+        : undefined;
+    const storage = await open(reusable?.database);
+    if (!current()) return {};
+    // A startup result already read this exact owner and tracks committed
+    // invalidations. Bind the live reader without SQL schema/version probes.
     if (
-      startup &&
-      matches &&
+      reusable &&
       storage.databaseOwner &&
-      pending &&
-      (await startup.admits(
-        storage.databaseOwner,
-        lease,
-        continuityInput.scene,
-        current,
-      )) &&
-      (await pending.admit()) &&
-      current() &&
-      startup.current()
-    )
-      return { value: original, continuity: pending };
+      reusable.matchesSummaryOwner(storage.databaseOwner, lease)
+    ) {
+      pending = await storage.holdContinuity?.(continuityInput, true);
+      if (pending && (await pending.admit()) && current() && reusable.current())
+        return { value: original, continuity: pending };
+      pending?.dispose();
+    }
+    pending = await storage.holdContinuity?.(continuityInput);
     const value = await readOverviewHealthSummary(
       async () => storage,
       lease,

@@ -38,8 +38,12 @@ export function createStartupReportHandoff(
     lease.id === other.id && lease.version === other.version;
   return {
     ...projection,
+    database,
     matchesLease,
     current,
+    matchesSummaryOwner(owner: SqlDatabase, expected: StartupReportLease) {
+      return owner === database && matchesLease(expected) && current();
+    },
     async admits(
       owner: SqlDatabase,
       expected: StartupReportLease,

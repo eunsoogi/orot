@@ -40,6 +40,7 @@ type Storage = Pick<
       Parameters<typeof holdOverviewSavedReportContinuity>[0],
       'database'
     >,
+    reuseRead?: boolean,
   ) => Promise<ReturnType<typeof holdOverviewSavedReportContinuity>>;
   readonly newestSummaryId?: (lease: Lease) => Promise<string | null>;
 };
@@ -69,12 +70,12 @@ export function createOverviewHealthSummaryStorage(
 ): Storage {
   return {
     databaseOwner: database,
-    async holdContinuity(input) {
+    async holdContinuity(input, reuseRead) {
       const owns = () => current(database) && input.owns();
       if (input.signal.aborted || !owns()) return;
       // Archive setup can replay DDL after a schema change. Do that under the
       // same owner before arming the read's synchronous writer retirement.
-      await ensureConversationArtifactSchema(database);
+      if (!reuseRead) await ensureConversationArtifactSchema(database);
       if (input.signal.aborted || !owns()) return;
       return holdOverviewSavedReportContinuity({ ...input, database, owns });
     },
@@ -98,12 +99,17 @@ export function createOverviewHealthSummaryStorage(
   };
 }
 
-export async function openOverviewHealthSummaryStorage(): Promise<Storage> {
+export async function openOverviewHealthSummaryStorage(
+  reusableOwner?: SqlDatabase,
+): Promise<Storage> {
   const db =
     require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
   const { createConversationArtifactStorage } =
     require('../../storage/conversationArtifactStorage') as typeof import('../../storage/conversationArtifactStorage');
-  const database = await openLocalConversationArchiveDatabase();
+  const database =
+    reusableOwner && db.isCurrentLocalAgentMemoryDatabase(reusableOwner)
+      ? reusableOwner
+      : await openLocalConversationArchiveDatabase();
   const storage = createConversationArtifactStorage(
     database,
     db.isCurrentLocalAgentMemoryDatabase,
