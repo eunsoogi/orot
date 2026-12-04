@@ -137,7 +137,11 @@ export function useOverviewProtectedParentActivity(
           const validReceipt = () => receipt.recoveryOwnerCurrent?.() === true;
           const finish = (verdict: WorkoutProofVerdict) => {
             if (!phaseCurrent()) return;
-            if (verdict === 'protection-unconfirmed' && validReceipt()) return;
+            if (verdict === 'protection-unconfirmed' && validReceipt()) {
+              // The next round trip must capture its own scroll position.
+              offset = undefined;
+              return;
+            }
             if (verdict === 'unchanged')
               return restoreOffset(() => phaseCurrent() && validReceipt());
             if (verdict !== 'unavailable' || !validReceipt()) {

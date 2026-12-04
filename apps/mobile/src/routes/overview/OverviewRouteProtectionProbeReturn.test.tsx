@@ -1,5 +1,12 @@
-import { act, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { AppState, ScrollView } from 'react-native';
+import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import OverviewRoute from '../OverviewRoute';
@@ -62,14 +69,17 @@ test.each(['app-first', 'native-first'] as const)(
       });
       return 'published';
     });
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
     const view = await render(
-      <OverviewRoute
-        appointment={null}
-        appointmentState="ready"
-        onPrepareVisit={jest.fn()}
-        onOpenSchedule={jest.fn()}
-        onEditMetricSelection={jest.fn()}
-      />,
+      <NavigationRouteScrollView>
+        <OverviewRoute
+          appointment={null}
+          appointmentState="ready"
+          onPrepareVisit={jest.fn()}
+          onOpenSchedule={jest.fn()}
+          onEditMetricSelection={jest.fn()}
+        />
+      </NavigationRouteScrollView>,
     );
     try {
       const workout = await screen.findByText('120 BPM');
@@ -95,6 +105,12 @@ test.each(['app-first', 'native-first'] as const)(
         expect(screen.getByTestId('overview-metric-sleep')).toBe(sleep);
         expect(screen.getByTestId('overview-recent-change-sleep')).toBe(recent);
       };
+      const scroll = screen.getByTestId('navigation-route-scroll');
+      const scrollToOffset = (y: number) =>
+        fireEvent.scroll(scroll, {
+          nativeEvent: { contentOffset: { x: 0, y } },
+        });
+      await scrollToOffset(420);
       await move('inactive');
       await move('background');
       await move('active');
@@ -103,11 +119,26 @@ test.each(['app-first', 'native-first'] as const)(
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.statements.mock.calls.slice(reads)).toEqual([]);
 
+      expect(scrollTo).not.toHaveBeenCalled();
+      await fireEvent(scroll, 'scrollBeginDrag');
+      await scrollToOffset(180);
+      await move('inactive');
+      await move('background');
+      await move('active');
+      await waitFor(() =>
+        expect(scrollTo).toHaveBeenCalledWith({
+          x: 0,
+          y: 180,
+          animated: false,
+        }),
+      );
+      expect(chartRead).toHaveBeenCalledTimes(1);
       await act(async () => lane.revoke());
       expect(screen.queryByText('120 BPM')).toBeNull();
       expect(screen.queryByText('74 BPM')).toBeNull();
       expect(screen.queryByTestId('overview-recent-change-sleep')).toBeNull();
     } finally {
+      scrollTo.mockRestore();
       await view.unmount();
       app.restore();
       AppState.currentState = originalPhase;
