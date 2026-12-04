@@ -34,9 +34,13 @@ function report(
 }
 
 const settled = (outcome: RecordingDeletionTimingOutcome) =>
-  ({ success: 'completed', failure: 'failed', unchanged: 'unchanged' })[
-    outcome
-  ];
+  (
+    ({
+      success: 'completed',
+      failure: 'failed',
+      unchanged: 'unchanged',
+    }) as const
+  )[outcome];
 
 const processProbe: RecordingDeletionTimingProbe = {
   mark: stage => report(stage, 'completed'),
