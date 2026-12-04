@@ -52,6 +52,14 @@ test('parks same-handle mutation through SQLite commit and excludes a second WAL
     host.hooks.afterStatement = sql => {
       if (typedRead.test(sql)) directWrite ??= host.database.execute(amend);
     };
+    const cancellation = new AbortController();
+    host.hooks.afterCallback = () => {
+      // Cancellation delivered after the callback cannot jump ahead of COMMIT.
+      expect(
+        host.sibling.prepare('SELECT status FROM conversation_requests').get(),
+      ).toEqual({ status: 'completed' });
+      cancellation.abort();
+    };
     host.hooks.beforeCommit = () => {
       expect(directWrite).toBeDefined();
       expect(dispatched).toBe(false);
@@ -62,7 +70,7 @@ test('parks same-handle mutation through SQLite commit and excludes a second WAL
           .get(),
       ).toEqual({ count: 0 });
     };
-    await host.store.append(host.artifact);
+    await host.store.append(host.artifact, cancellation.signal);
     await directWrite;
     expect(dispatched).toBe(true);
     expect(

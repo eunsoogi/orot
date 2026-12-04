@@ -100,23 +100,30 @@ export function createConversationArtifactAppend(
           const lateProof = canProveFinalTypedEvidence(tx, decoded);
           const seal = async () => {
             diagnostic?.advance('lineage');
-            await proveFinalTypedEvidence(tx, async () => {
-              await assertAuthority();
-              const persisted = await tx.execute(
-                'SELECT result_json FROM conversation_artifacts WHERE id = ? AND session_id = ?',
-                [decoded.id, decoded.sessionId],
-              );
-              if (persisted.rows[0]?.result_json !== serialized)
-                throw new Error('Conversation output ownership changed.');
-              await commitConversationRequest(
-                tx,
-                decoded,
-                expectedSessionVersion,
-                'verify-completed',
-              );
-              await assertLineage();
-            });
-            assertConversationNotCancelled(signal);
+            await proveFinalTypedEvidence(
+              tx,
+              async () => {
+                await assertAuthority();
+                const persisted = await tx.execute(
+                  'SELECT result_json FROM conversation_artifacts WHERE id = ? AND session_id = ?',
+                  [decoded.id, decoded.sessionId],
+                );
+                if (persisted.rows[0]?.result_json !== serialized)
+                  throw new Error('Conversation output ownership changed.');
+                await commitConversationRequest(
+                  tx,
+                  decoded,
+                  expectedSessionVersion,
+                  'verify-completed',
+                );
+                await assertLineage();
+              },
+              () => {
+                assertConversationNotCancelled(signal);
+                reachedCommit = true;
+                tx.commit();
+              },
+            );
           };
           if (!lateProof) {
             diagnostic?.advance('lineage');
@@ -178,7 +185,7 @@ export function createConversationArtifactAppend(
           throw error;
         } finally {
           // Callback end is not commit. The outer await below includes driver settlement.
-          reachedCommit = callbackOutcome === 'completed';
+          reachedCommit ||= callbackOutcome === 'completed';
           diagnostic?.advance('settlement', callbackOutcome);
         }
       });

@@ -50,6 +50,7 @@ export function canProveFinalTypedEvidence(
 export async function proveFinalTypedEvidence(
   tx: SqlExecutor,
   validate: () => Promise<void>,
+  commit: () => void,
 ) {
   const epoch = ownedTransactionReadEpoch(tx);
   if (epoch === undefined)
@@ -57,4 +58,7 @@ export async function proveFinalTypedEvidence(
   await withFinalTypedRows(tx, validate);
   if (ownedTransactionReadEpoch(tx) !== epoch)
     throw new Error('Conversation evidence changed during final validation.');
+  // Join the last epoch and cancellation checks to the synchronous native
+  // COMMIT. Returning to the async driver first would reopen revocation.
+  commit();
 }

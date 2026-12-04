@@ -31,6 +31,7 @@ export function openFinalSaveSqlite(owned: boolean) {
   const hooks: {
     afterStatement?: (sql: string, count: number) => void;
     beforeCommit?: () => void;
+    afterCallback?: () => void;
     direct?: (sql: string) => void;
   } = {};
   const execute: SqlDatabase['execute'] = async (sql, parameters = []) => {
@@ -46,6 +47,7 @@ export function openFinalSaveSqlite(owned: boolean) {
     primary.exec('BEGIN DEFERRED');
     let settled = false;
     const end = (commit: boolean) => {
+      if (commit) hooks.beforeCommit?.();
       primary.exec(commit ? 'COMMIT' : 'ROLLBACK');
       settled = true;
       observe(commit ? 'committed' : 'rolled_back');
@@ -62,7 +64,7 @@ export function openFinalSaveSqlite(owned: boolean) {
     };
     try {
       await work(tx);
-      hooks.beforeCommit?.();
+      hooks.afterCallback?.();
       if (!settled) tx.commit();
     } catch (error) {
       if (!settled) tx.rollback();
