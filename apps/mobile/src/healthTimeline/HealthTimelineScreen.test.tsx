@@ -111,6 +111,8 @@ test.each(['same owner', 'replaced owner'])(
     );
     const view = await render(route(true));
     try {
+      const title = '날짜별 건강 기록';
+      expect(screen.getByRole('header', { name: title })).toBeVisible();
       await fireEvent.press(
         await screen.findByTestId('health-timeline-source'),
       );
