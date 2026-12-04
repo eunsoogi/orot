@@ -29,49 +29,34 @@ test.each([
   'removed',
   'settings',
 ] as const)(
-  'retains correct shared panel ownership over interrupted and changed selection: %s',
+  'keeps the first workout panel through app return and lock; only a selection change removes it: %s',
   async outcome => {
     const lane = await setup();
     const previousPhase = AppState.currentState;
     AppState.currentState = 'active';
     jest.mocked(useIsFocused).mockReturnValue(true);
-    const probe = lane.holdSecondProbe();
     let selectionRemoved = false;
-    let appEvent: ((phase: AppStateStatus) => void) | undefined;
+    const appEvents = new Set<(phase: AppStateStatus) => void>();
     const listener = jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation((event, change) => {
-        if (event === 'change') appEvent = change;
-        return { remove: jest.fn() };
+        if (event === 'change') appEvents.add(change);
+        return { remove: () => appEvents.delete(change) };
       });
-    let finishRefresh: (() => void) | undefined;
     jest
       .mocked(readIsolatedOverview)
       .mockImplementation(async (_now, _signal, publish) => {
-        const emit = () =>
-          publish({
-            selection: selectionRemoved ? [] : ['heartRate'],
-            chart: { metrics: {}, quantityTruncated: false },
-          });
-        if (
-          !finishRefresh &&
-          jest.mocked(readIsolatedOverview).mock.calls.length === 1
-        ) {
-          emit();
-        } else {
-          await new Promise<void>(done => {
-            finishRefresh = () => {
-              emit();
-              done();
-            };
-          });
-        }
+        publish({
+          selection: selectionRemoved ? [] : ['heartRate'],
+          chart: { metrics: {}, quantityTruncated: false },
+        });
         return 'published';
       });
     try {
       const view = await render(<OverviewMetrics />);
-      await probe.entered;
-      expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+      expect(await screen.findByText('120 BPM')).toBeVisible();
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      const charts = jest.mocked(readIsolatedOverview).mock.calls.length;
       if (outcome === 'settings') {
         jest.mocked(useIsFocused).mockReturnValue(false);
         await view.rerender(<OverviewMetrics />);
@@ -81,12 +66,17 @@ test.each([
         await view.rerender(<OverviewMetrics />);
       } else {
         await act(async () => {
-          lane.transition(
+          const away =
             outcome === 'background' || outcome === 'removed'
-              ? 'background'
-              : 'inactive',
-          );
-          if (outcome === 'revoked') lane.revoke();
+              ? ('background' as const)
+              : ('inactive' as const);
+          AppState.currentState = away;
+          lane.transition(away);
+          for (const change of [...appEvents]) change(away);
+          if (outcome === 'revoked') {
+            lane.revoke();
+            lane.restoreProtection();
+          }
           if (outcome === 'removed') {
             selectionRemoved = true;
             await saveOverviewMetricSelection(lane.repository, [
@@ -94,38 +84,23 @@ test.each([
               'steps',
             ]);
           }
-          // Native foreground can precede the RN notification and reap stale authority.
+          AppState.currentState = 'active';
           lane.transition('active');
+          for (const change of [...appEvents]) change('active');
         });
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        await act(async () => appEvent?.('active'));
       }
-      if (outcome === 'revoked') {
-        await act(async () => notifyWorkoutImportCommitted());
-        expect(readIsolatedOverview).toHaveBeenCalledTimes(2);
-        await act(async () => {
-          probe.release(false);
-          finishRefresh?.();
-        });
-        expect(screen.queryByText('120 BPM')).toBeNull();
+      if (outcome === 'removed' || outcome === 'settings') {
+        // The saved selection change is a real data change.
+        await waitFor(() =>
+          expect(screen.queryByTestId('overview-heart-panel')).toBeNull(),
+        );
       } else {
-        await waitFor(() => expect(finishRefresh).toBeDefined());
-        expect(readIsolatedOverview).toHaveBeenCalledTimes(2);
-        await act(async () => probe.release(true));
-        if (outcome === 'available' || outcome === 'background') {
-          await waitFor(() =>
-            expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
-          );
-          expect(await screen.findByText('120 BPM')).toBeVisible();
-        }
-        await act(async () => finishRefresh?.());
-        if (outcome === 'available' || outcome === 'background')
-          expect(await screen.findByText('120 BPM')).toBeVisible();
-        else expect(screen.queryByTestId('overview-heart-panel')).toBeNull();
+        // An ordinary return or lock notification keeps the same panel
+        // and starts no chart or workout read.
+        expect(screen.getByText('120 BPM')).toBeVisible();
+        expect(readIsolatedOverview).toHaveBeenCalledTimes(charts);
       }
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        outcome === 'available' || outcome === 'background' ? 1 : 0,
-      );
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {
@@ -137,7 +112,7 @@ test.each([
 );
 
 test.each(['available', 'denied'] as const)(
-  'dispatches protected workout early but publishes with the held cold projection: %s',
+  'dispatches workout early and publishes with the held cold projection regardless of a native lock: %s',
   async outcome => {
     const lane = await setup();
     jest.mocked(useIsFocused).mockReturnValue(true);
@@ -163,24 +138,12 @@ test.each(['available', 'denied'] as const)(
       const view = await render(<OverviewMetrics />);
       await waitFor(() => expect(release).toBeDefined());
       await waitFor(() =>
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-          outcome === 'available' ? 1 : 0,
-        ),
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
       );
-      if (outcome === 'available')
-        expect(await screen.findByText('120 BPM')).toBeVisible();
-      else expect(screen.queryByText('120 BPM')).toBeNull();
+      expect(await screen.findByText('120 BPM')).toBeVisible();
       await act(async () => release?.());
-      await waitFor(() =>
-        expect(result()).toHaveTextContent(
-          outcome === 'available'
-            ? '120 BPM'
-            : '건강 기록을 불러오지 못했어요.',
-        ),
-      );
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        outcome === 'available' ? 1 : 0,
-      );
+      await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
       expect(remove).toHaveBeenCalledTimes(1);

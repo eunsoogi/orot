@@ -57,6 +57,7 @@ test('production adapter opens the same existing owner and publishes only after 
         preferenceValue,
       ]),
     }),
+    expect.any(Function),
   );
   expect(f.events).toEqual(['begin', 'settled', 'close', 'publish']);
   // The first chart read asks no app-side protection witness.

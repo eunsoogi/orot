@@ -21,7 +21,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 const result = () => screen.getByTestId('overview-workout-heart-rate-result');
 
 test.each(['available', 'removed', 'locked', 'default choice'] as const)(
-  'cold exact preference owns workout independently of a held chart: %s',
+  'cold exact preference owns workout independently of a held chart and keeps it on lock: %s',
   async outcome => {
     const lane = await setup();
     const oldPhase = AppState.currentState;
@@ -30,7 +30,6 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
       .spyOn(AppState, 'addEventListener')
       .mockReturnValue({ remove: jest.fn() });
     let releaseChart: (() => void) | undefined;
-    let releaseProtection: ((value: boolean) => void) | undefined;
     const original = readIsolatedOverview.readWorkoutChoice;
     const obsoleteChartChoice = jest.fn();
     Object.assign(readIsolatedOverview, {
@@ -52,48 +51,29 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
           });
           return 'published';
         });
-      const valid = outcome === 'available' || outcome === 'default choice';
-      const probe = valid ? undefined : lane.holdSecondProbe();
-      releaseProtection = probe?.release;
       const view = await render(<OverviewMetrics />);
       try {
         await waitFor(() => expect(releaseChart).toBeDefined());
-        if (probe) {
-          await probe.entered;
-          expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-          expect(
-            screen.getByTestId('overview-metric-workoutHeartRate'),
-          ).toHaveTextContent('운동 심박수');
-          expect(
-            screen.queryByTestId('overview-workout-heart-rate-result'),
-          ).toBeNull();
-          await act(async () => {
-            if (outcome === 'locked') lane.revoke();
-            else
-              await saveOverviewMetricSelection(lane.repository, [
-                'sleep',
-                'steps',
-              ]);
-            probe.release(outcome !== 'locked');
-          });
-        }
-        const terminal = valid ? '120 BPM' : '건강 기록을 불러오지 못했어요.';
-        if (outcome === 'locked')
-          expect(screen.queryByText('120 BPM')).toBeNull();
-        else await waitFor(() => expect(result()).toHaveTextContent(terminal));
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-          valid ? 1 : 0,
-        );
+        // The saved choice reads workout once, with no app protection gate.
+        await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        await act(async () => {
+          if (outcome === 'locked') lane.revoke();
+          if (outcome === 'removed')
+            await saveOverviewMetricSelection(lane.repository, [
+              'sleep',
+              'steps',
+            ]);
+        });
+        if (outcome !== 'removed')
+          expect(result()).toHaveTextContent('120 BPM');
         await act(async () => releaseChart?.());
         if (outcome === 'removed')
           expect(
             screen.queryByTestId('overview-workout-heart-rate-result'),
           ).toBeNull();
-        else if (outcome !== 'locked')
-          expect(result()).toHaveTextContent(terminal);
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-          valid ? 1 : 0,
-        );
+        else expect(result()).toHaveTextContent('120 BPM');
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(obsoleteChartChoice).not.toHaveBeenCalled();
         expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       } finally {
@@ -101,7 +81,6 @@ test.each(['available', 'removed', 'locked', 'default choice'] as const)(
       }
     } finally {
       releaseChart?.();
-      releaseProtection?.(false);
       Object.assign(readIsolatedOverview, { readWorkoutChoice: original });
       subscription.mockRestore();
       AppState.currentState = oldPhase;

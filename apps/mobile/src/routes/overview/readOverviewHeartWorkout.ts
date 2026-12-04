@@ -53,8 +53,12 @@ export async function readOverviewHeartWorkout(
   const native = conversationExecutionNative();
   const current = () =>
     !signal.aborted && parentCurrent() && native?.currentPhase?.() === 'active';
-  const confirm = async () =>
-    current() && (await native?.protectedDataAvailable()) === true && current();
+  // Ownership and phase only; the app asks no separate protection witness.
+  // Keep the asynchronous boundary so a committing writer settles first.
+  const confirm = async () => {
+    await null;
+    return current();
+  };
   try {
     if (
       !native?.bridgeAvailable ||

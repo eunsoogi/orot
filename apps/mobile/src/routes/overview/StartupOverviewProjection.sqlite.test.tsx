@@ -211,7 +211,9 @@ test.each([
       expect(nativeReport).not.toHaveBeenCalled();
       if (outcome === 'trace disabled') {
         expect(loan?.traceAttempt).toBeUndefined();
-        expect(publish).toHaveBeenCalledWith(loan?.snapshot);
+        // The adopted snapshot carries only the writer-only continuity.
+        expect(publish.mock.calls[0]?.[0]).toBe(loan?.snapshot);
+        expect(publish.mock.calls[0]?.[2]).toBeUndefined();
       }
       expect(open).toHaveBeenCalledTimes(1);
     } finally {

@@ -41,7 +41,6 @@ export function useOverviewDisplayState(
     traceAttempt?: number | undefined;
   }>({ metrics: {} });
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
-  const [chartCovered, setChartCovered] = useState(false);
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
   const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
@@ -108,7 +107,6 @@ export function useOverviewDisplayState(
         markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
-      setChartCovered(false);
       setState('ready');
     },
     [],
@@ -142,7 +140,6 @@ export function useOverviewDisplayState(
       setStepRequest(undefined);
       setUnconfirmedSteps(false);
       setQuantityTruncated(false);
-      setChartCovered(false);
       setState('loading');
     },
     [activeRead],
@@ -177,8 +174,6 @@ export function useOverviewDisplayState(
     save,
     metrics: displayedMetrics,
     traceAttempt,
-    chartCovered,
-    setChartCovered,
     stepsStatus,
     quantityTruncated,
     heart,

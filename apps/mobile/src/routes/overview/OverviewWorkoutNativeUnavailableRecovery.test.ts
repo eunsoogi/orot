@@ -10,7 +10,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test.each(['same', 'lock', 'changed cohort'] as const)(
-  'only a genuine native failure can recover with the same exact protected foreground owner (%s)',
+  'only a genuine native failure can recover with the same exact foreground owner; a lock is no gate (%s)',
   async situation => {
     const lane = await setup();
     const abort = new AbortController();
@@ -35,7 +35,7 @@ test.each(['same', 'lock', 'changed cohort'] as const)(
         mean: 123,
       }));
       const recovered = await result.recoverWorkoutOnForeground?.();
-      if (situation === 'same') {
+      if (situation !== 'changed cohort') {
         expect(recovered?.result).toEqual(
           expect.objectContaining({ status: 'available', mean: 123 }),
         );
@@ -49,7 +49,7 @@ test.each(['same', 'lock', 'changed cohort'] as const)(
       }
       expect(await result.recoverWorkoutOnForeground?.()).toBeUndefined();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        situation === 'same' ? 2 : 1,
+        situation !== 'changed cohort' ? 2 : 1,
       );
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     } finally {
@@ -59,7 +59,7 @@ test.each(['same', 'lock', 'changed cohort'] as const)(
   },
 );
 
-test('an early unknown or denied protection probe cannot install a foreground recovery receipt', async () => {
+test('a native lock report before the first read does not block it or need a recovery receipt', async () => {
   const lane = await setup();
   try {
     lane.revoke();
@@ -68,9 +68,9 @@ test('an early unknown or denied protection probe cannot install a foreground re
       () => true,
       new Date(),
     );
-    expect(result.result.status).toBe('unavailable');
+    expect(result.result.status).toBe('available');
     expect(result.recoverWorkoutOnForeground).toBeUndefined();
-    expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
   } finally {
     lane.close();
   }

@@ -53,7 +53,6 @@ test.each([
     const priorPhase = AppState.currentState;
     const priorDiag = NativeModules.OrotProviderDiagnostics;
     AppState.currentState = 'active';
-    const heldProbe = lane.holdSecondProbe();
     const nativeGate = gate();
     const requested = gate();
     const cursorHeld = gate();
@@ -86,15 +85,11 @@ test.each([
       await nativeGate.wait;
       return resultFor(args);
     });
+    // Seed one checkpoint before the read; the app asks no protection probe.
+    if (cause === 'unrelated' || cause === 'certified') await putCursor();
     const view = await render(<OverviewMetrics />);
     try {
-      await heldProbe.entered;
-      expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-      if (cause === 'unrelated' || cause === 'certified')
-        await act(async () => {
-          await putCursor();
-        });
-      await act(async () => heldProbe.release(true));
+      // No app protection probe precedes the native workout read.
       await requested.wait;
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       if (cause === 'pending') {
@@ -157,7 +152,6 @@ test.each([
       }
     } finally {
       nativeGate.release();
-      heldProbe.release(false);
       await view.unmount();
       cursorHeld.release();
       await pending;

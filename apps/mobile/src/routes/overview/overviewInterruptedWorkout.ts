@@ -21,7 +21,6 @@ export function createOverviewInterruptedWorkout(input: {
   current: () => boolean;
   publish: (receipt: OverviewHeartWorkoutSnapshot) => void;
   invalidate: () => void;
-  coverChart?: (covered: boolean) => void;
 }) {
   const { signal, current, selectionCurrent, publish, invalidate } = input;
   const initial = createOverviewHeartGeneration(
@@ -59,7 +58,6 @@ export function createOverviewInterruptedWorkout(input: {
       interrupted = true;
       retire();
       initial.retire();
-      if (continuity.afterForeground) input.coverChart?.(true);
       return true;
     },
     resume() {
@@ -74,8 +72,7 @@ export function createOverviewInterruptedWorkout(input: {
         current() &&
         phase === revision &&
         AppState.currentState === 'active';
-      const reprove = () =>
-        prove.afterForeground?.(live, owner.signal) ?? prove();
+      const reprove = () => prove();
       (async () => {
         if (!live()) return;
         if (!sameWindow() || !selectionCurrent() || !(await reprove())) {
@@ -84,7 +81,6 @@ export function createOverviewInterruptedWorkout(input: {
         }
         if (!live()) return;
         if (!selectionCurrent() || !sameWindow()) return invalidate();
-        if (prove.afterForeground) input.coverChart?.(false);
         const replacement = createOverviewHeartGeneration(owner.signal, live);
         const receipt = await replacement.settled;
         if (!live()) return;

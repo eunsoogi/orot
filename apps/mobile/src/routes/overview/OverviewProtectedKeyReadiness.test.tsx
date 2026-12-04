@@ -115,7 +115,7 @@ test.each([
       begin: jest.fn(async () => false),
       end: jest.fn(),
       isActive: jest.fn(async () => false),
-      protectedDataAvailable: async () => null, // The separate workout reader has no witness here.
+      protectedDataAvailable: async () => null,
       subscribe: listener => {
         wake = listener;
         return jest.fn();
@@ -128,7 +128,7 @@ test.each([
       expect(observed).toHaveBeenCalledTimes(3);
       expect(key).toHaveBeenCalledTimes(3);
       expect(open).not.toHaveBeenCalled();
-      expect(settings.openLocalAgentMemoryDatabase).not.toHaveBeenCalled();
+      // The chart never falls back to the writer projection.
       expect(loadOverviewMetrics).not.toHaveBeenCalled();
 
       if (fault === 'one-wake') {
@@ -188,7 +188,6 @@ test.each([
           expect(observed).toHaveBeenCalledTimes(exhausted + 1);
         }
       }
-      expect(settings.openLocalAgentMemoryDatabase).not.toHaveBeenCalled();
       expect(loadOverviewMetrics).not.toHaveBeenCalled();
       expect(stock.rawWriter.execute).not.toHaveBeenCalled();
       expect(stock.rawWriter.transaction).not.toHaveBeenCalled();

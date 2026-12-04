@@ -30,7 +30,6 @@ export function useOverviewMetrics() {
   const {
     setHeart,
     setState,
-    setChartCovered,
     selectionGeneration,
     hasSnapshot,
     publishChart,
@@ -112,7 +111,6 @@ export function useOverviewMetrics() {
         },
         selectionCurrent,
         invalidate: invalidateSnapshot,
-        coverChart: setChartCovered,
         decline: retireWorkout,
       });
     interruptedWorkout.current = interruption;
@@ -221,7 +219,6 @@ export function useOverviewMetrics() {
     clearSnapshot,
     setHeart,
     setState,
-    setChartCovered,
     selectionGeneration,
     hasSnapshot,
     publishWorkout,
@@ -234,7 +231,6 @@ export function useOverviewMetrics() {
     ...(display.widgets ? { widgets: display.widgets } : {}),
     metrics: display.metrics,
     ...(display.traceAttempt ? { traceAttempt: display.traceAttempt } : {}),
-    ...(display.chartCovered ? { chartCovered: true } : {}),
     ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
     quantityTruncated: display.quantityTruncated,
     state: display.state,
