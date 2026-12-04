@@ -5,7 +5,9 @@ import type { SqlDatabase } from '@orot/storage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createBoundReadResultWitness } from '../../storage/boundReadResultWitness';
 import { settleRecentPublication } from '../../storage/settledRecentPublication';
-import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
+import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { useRecentSavedMaterial } from '../useRecentSavedMaterial';
@@ -33,7 +35,8 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       if (name === 'change') phases.add(callback);
       return { remove: () => phases.delete(callback) };
     });
-  const backing = openInterleavableRecentSourceDatabase();
+  const backing = openOpSqliteFileQueue();
+  const writer = openSqliteTestDatabase(backing.filename);
   const transaction = jest.fn(
     backing.database.transaction.bind(backing.database),
   );
@@ -238,13 +241,26 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       await switchTab(true);
       await waitFor(() => expect(current.warm).toBe(originalPaint));
       await act(async () => {
-        await database.execute(
+        ready = undefined;
+        phase('background');
+        await screen.rerender(<TestRoute />);
+        await writer.database.execute(
           'DELETE FROM test_records_warm_selection WHERE id = ?',
           [mediaRow.key],
         );
-        for (const listener of [...sourceEvents]) listener();
+        // The app's supported deletion path emits after the actual commit.
+        notifyLocalSourceDeleted();
       });
-      await waitFor(() => expect(mediaStream.rows).toEqual([]));
+      await act(async () => {
+        phase('active');
+        admit();
+        await screen.rerender(<TestRoute />);
+      });
+      await waitFor(() => {
+        expect(media).toHaveBeenCalledTimes(2);
+        expect(mediaStream.state).toBe('ready');
+        expect(mediaStream.rows).toEqual([]);
+      });
       expect(current.warm).toBeUndefined();
     } finally {
       await screen.unmount();
@@ -252,6 +268,7 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
   } finally {
     appState.mockRestore();
     AppState.currentState = oldPhase;
-    backing.close();
+    writer.close();
+    await backing.close();
   }
 });

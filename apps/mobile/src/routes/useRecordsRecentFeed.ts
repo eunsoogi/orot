@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { loadRecentMaterial } from '../generatedReports/recentMaterialReader';
+import { subscribeAgentMemoryVisibility } from '../storage/agentMemoryVisibilityEvents';
 import { subscribeRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
 import {
@@ -66,6 +67,27 @@ export function useRecordsRecentFeed(
     tabAuthority,
     recentMaterialReadyLease?.database,
   );
+  const clearMountedPaint = mounted.clear;
+  const clearSettledPaint = painted.rejectWarm;
+  useLayoutEffect(() => {
+    if (!retainedPaintOwner) return;
+    const invalidatePaint = () => {
+      clearMountedPaint();
+      clearSettledPaint();
+    };
+    // Committed source changes must reach held paint even while the Records
+    // read lease is retired. The listener owns no query or row action.
+    const stopMemory = subscribeAgentMemoryVisibility(
+      retainedPaintOwner.database,
+      retainedPaintOwner.isCurrent,
+      invalidatePaint,
+    );
+    const stopMedia = subscribeRecentSourceSaved(invalidatePaint);
+    return () => {
+      stopMemory();
+      stopMedia();
+    };
+  }, [clearMountedPaint, clearSettledPaint, retainedPaintOwner]);
   const scopedMaterial = useScopedRecentMaterial(
     recentMaterialReadyLease,
     retainedPaintOwner,
