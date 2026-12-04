@@ -34,8 +34,7 @@ export function GeneratedReportDetailDestination({
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
   const dataOwner = useRef<(() => boolean) | undefined>(undefined);
-  // The database owner of the first body shown. Every later read of this
-  // selection is bound to it; a replaced owner retires the selection.
+  // The first reader's database owner; every read and paint is bound to it.
   const selectedOwner = useRef<(() => boolean) | undefined>(undefined);
   // A data clear, route loss or replaced owner retires the selection for good.
   const retired = useRef(false);
@@ -94,7 +93,7 @@ export function GeneratedReportDetailDestination({
     ownership,
     dataEvent,
     abort,
-    () => dataOwner.current?.() !== false,
+    () => selectedOwner.current?.() !== false,
     undefined,
     true,
   );
@@ -114,7 +113,6 @@ export function GeneratedReportDetailDestination({
   const read = useCallback(
     async (refresh?: RefreshSelection) => {
       if (retired.current || (refresh ? !canAccess() : !ownsData())) return;
-      // Never show another database's report with the same ID.
       const ownerLost = () => selectedOwner.current?.() === false;
       if (ownerLost()) return invalidate();
       const controller = new AbortController();
@@ -131,6 +129,9 @@ export function GeneratedReportDetailDestination({
       const verify = refresh?.verify;
       try {
         const reader = await openGeneratedReportReader();
+        // Never show another database's report with the same ID.
+        selectedOwner.current ??= reader.catalogOwnerCurrent;
+        if (ownerLost()) return invalidate();
         if (!current() || (verify && (!(await verify()) || !current()))) return;
         const detail = await reader.read(
           row,
@@ -148,7 +149,6 @@ export function GeneratedReportDetailDestination({
         }
         if (reader.catalogOwnerCurrent?.() === false || ownerLost())
           return invalidate();
-        selectedOwner.current ??= reader.catalogOwnerCurrent;
         dataOwner.current = reader.catalogOwnerCurrent;
         setState(
           detail
@@ -206,13 +206,13 @@ export function GeneratedReportDetailDestination({
       request.current === owner &&
       !owner.signal.aborted &&
       canAccess() &&
-      dataOwner.current?.() !== false,
+      selectedOwner.current?.() !== false,
     );
   return (
     <GeneratedReportDetailPresentation
       row={row}
       state={
-        dataOwner.current?.() === false ? { status: 'unavailable' } : state
+        selectedOwner.current?.() === false ? { status: 'unavailable' } : state
       }
       visible={visible}
       onRetry={() => {
