@@ -53,8 +53,9 @@ export async function measureLocalReadLag(options: {
   let sampling = true;
   const sampler = (async () => {
     while (sampling) {
-      const due = performance.now() + 4;
-      await new Promise(resolve => setTimeout(resolve, 4));
+      // 1 ms timer, as in the At a Glance host benchmark (#2775).
+      const due = performance.now() + 1;
+      await new Promise(resolve => setTimeout(resolve, 1));
       lags.push(Math.max(0, performance.now() - due));
     }
   })();
@@ -122,6 +123,7 @@ export async function measureLocalReadLag(options: {
         samples: lags.length,
         p95LagMs: round(percentile(lags, 0.95)),
         maxLagMs: round(Math.max(0, ...lags)),
+        sumLagMs: round(lags.reduce((a, b) => a + b, 0)),
         longTasksOver50Ms: lags.filter(lag => lag > 50).length,
       },
       database: {
@@ -160,6 +162,7 @@ type BenchResult = {
     samples: number;
     p95LagMs: number;
     maxLagMs: number;
+    sumLagMs: number;
     longTasksOver50Ms: number;
   };
   database: Record<
