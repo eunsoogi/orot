@@ -34,10 +34,13 @@ export function useStartupOverviewGroupReceipt(
   traceAttempt?: number,
 ) {
   const sink = useContext(StartupOverviewViewReceipts);
-  useLayoutEffect(
-    () => group && sink?.record(group, state, traceAttempt),
-    [sink, group, state, traceAttempt],
-  );
+  useLayoutEffect(() => {
+    if (!group || !sink) return;
+    // Keep ordinary receipts independent of the optional diagnostic argument.
+    return traceAttempt === undefined
+      ? sink.record(group, state)
+      : sink.record(group, state, traceAttempt);
+  }, [sink, group, state, traceAttempt]);
 }
 
 export function useStartupOverviewSelectionReceipt(state: Selection) {
