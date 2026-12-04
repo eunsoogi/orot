@@ -168,10 +168,10 @@ test.each([
     const serviceWithoutSummaries = {
       ...service,
       async listOwnedSummaries() {
-        const owner = displayedOwner;
-        const sources = owner === repository ? await read() : sample;
+        const snapshotOwner = displayedOwner;
+        const sources = snapshotOwner === repository ? await read() : sample;
         return {
-          owner,
+          owner: snapshotOwner,
           summaries: sources.map(source => ({
             source,
             durationMs: null,
@@ -190,7 +190,7 @@ test.each([
             savedRevision++;
             await view.rerender(<Routes />);
           } else {
-            void loadMore?.();
+            loadMore?.();
           }
         });
         await stale.entered;

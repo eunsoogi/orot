@@ -35,6 +35,7 @@ export function useRecordingLibraryReadState({
   const [attempt, setAttempt] = useState(0);
   const ownership = useMemo(
     () => ({
+      service,
       revision: 0,
       active: false,
       publishedOwner: undefined as RecordRepository | undefined,
@@ -68,13 +69,13 @@ export function useRecordingLibraryReadState({
   }, [observeDetailDeletion, ownership]);
 
   const read = useCallback(async () => {
-    if (observeDetailDeletion && service.listOwnedSummaries)
-      return service.listOwnedSummaries();
+    if (observeDetailDeletion && ownership.service.listOwnedSummaries)
+      return ownership.service.listOwnedSummaries();
     return {
       owner: undefined,
-      summaries: await loadRecordingLibrarySummaries(service),
+      summaries: await loadRecordingLibrarySummaries(ownership.service),
     };
-  }, [observeDetailDeletion, service]);
+  }, [observeDetailDeletion, ownership]);
 
   const publish = useCallback(
     (
