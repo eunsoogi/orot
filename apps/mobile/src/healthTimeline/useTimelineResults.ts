@@ -12,24 +12,21 @@ import {
   captureTimelineReadOwner,
   isCurrentTimelineReadRevision,
   isCurrentTimelineReadSession,
-  TimelineReadRestricted,
   TimelineReadRetired,
   type TimelineReadSession,
-  type TimelineAccess,
   type readProtectedTimeline,
 } from './timelineReadAccess';
 type ReadPage = Awaited<ReturnType<typeof readTimelinePage>>;
 type PageState = ReadPage & {
-  readonly status: 'loading' | 'ready' | 'failed' | 'restricted';
+  readonly status: 'loading' | 'ready' | 'failed';
 };
 const initialPage: PageState = {
   status: 'loading',
   records: [],
   next: undefined,
 };
-/** Keeps pending pages and point reads tied to this mounted filter and protection generation. */
+/** Keeps pending pages and point reads tied to this mounted filter and owner. */
 export function useTimelineResults(
-  access: TimelineAccess,
   ready: boolean,
   read: typeof readProtectedTimeline,
   range: TimelineQuery['range'] | null,
@@ -94,7 +91,7 @@ export function useTimelineResults(
     }
   }, [detail, onDetailState, ready]);
   useLayoutEffect(() => {
-    if (access !== 'allowed' || !query || !ready) return;
+    if (!query || !ready) return;
     let scope = scopeRef.current;
     if (
       !scope ||
@@ -123,16 +120,10 @@ export function useTimelineResults(
             setPage({ ...result, status: 'ready' });
           }
         },
-        error => {
+        () => {
           if (generation.active) {
             scope.settled = true;
-            setPage({
-              ...initialPage,
-              status:
-                error instanceof TimelineReadRestricted
-                  ? 'restricted'
-                  : 'failed',
-            });
+            setPage({ ...initialPage, status: 'failed' });
           }
         },
       );
@@ -140,15 +131,7 @@ export function useTimelineResults(
       generation.active = false;
       reading.current = false;
     };
-  }, [
-    access,
-    attempt,
-    discardReplacedOwner,
-    onDetailState,
-    query,
-    read,
-    ready,
-  ]);
+  }, [attempt, discardReplacedOwner, onDetailState, query, read, ready]);
   async function loadMore() {
     const generation = lifetime.current;
     if (
@@ -183,10 +166,6 @@ export function useTimelineResults(
           if (detail !== null) onDetailState('retired');
           setDetail(null);
           setPage({ ...initialPage, status: 'failed' });
-        } else if (error instanceof TimelineReadRestricted) {
-          if (detail !== null) onDetailState('retired');
-          setDetail(null);
-          setPage({ ...initialPage, status: 'restricted' });
         } else {
           setPage({ ...page, status: 'failed' });
         }
@@ -219,10 +198,6 @@ export function useTimelineResults(
         onDetailState('retired');
         setDetail(null);
         setPage({ ...initialPage, status: 'failed' });
-      } else if (error instanceof TimelineReadRestricted) {
-        onDetailState('retired');
-        setDetail(null);
-        setPage({ ...initialPage, status: 'restricted' });
       } else {
         setDetail('failed');
       }

@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Switch } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import {
   SettingsMemoryControl,
@@ -40,7 +39,6 @@ export function SettingsDailyReportMemorySection({
     if (!ownership) return;
     let active = false;
     let routeCurrent = false;
-    let protectedDataLocked = false;
     let hasSnapshot = false;
     let revision = 0;
     let reading: number | undefined;
@@ -48,7 +46,6 @@ export function SettingsDailyReportMemorySection({
       current: () =>
         scope.current === owner &&
         active &&
-        !protectedDataLocked &&
         ownership.isCurrent() &&
         AppState.currentState === 'active',
       async refresh() {
@@ -106,22 +103,13 @@ export function SettingsDailyReportMemorySection({
     };
     const unsubscribe = ownership.subscribe(sync);
     const dataClear = subscribeLocalDataClear(invalidate);
-    const protection = conversationExecutionNative();
-    const stopProtection = protection?.bridgeAvailable
-      ? protection.subscribe(event => {
-          if (event.kind !== 'protectedData') return;
-          protectedDataLocked = !event.available;
-          if (protectedDataLocked) invalidate();
-          else owner.refresh();
-        })
-      : undefined;
+    // A lock notification keeps the shown setting; only a data clear rereads.
     const appState = AppState.addEventListener('change', sync);
     sync();
     return () => {
       active = false;
       if (scope.current === owner) scope.current = null;
       appState.remove();
-      stopProtection?.();
       dataClear();
       unsubscribe();
     };

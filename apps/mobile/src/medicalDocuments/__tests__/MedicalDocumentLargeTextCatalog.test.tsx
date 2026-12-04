@@ -41,7 +41,7 @@ test('maximum text keeps same-prefix titles fully wrapped and opens each selecte
         loading={false}
         openingSource={false}
         message={null}
-        thumbnailScope={{ protectionGeneration: 'synthetic', admits }}
+        thumbnailScope={{ admits }}
         onOpenDocument={open}
       />,
     );

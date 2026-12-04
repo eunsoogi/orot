@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AppointmentPreparationSnapshotSurface,
-  hasAppointmentPreparationSnapshotSurface,
-} from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
-import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
@@ -74,29 +69,14 @@ export function ConversationObservedVoiceQuote({
       reset();
       setState(null);
     };
-    const protection = createNativeProtectedDataWitness()?.subscribeToLoss(
-      retire,
-      false,
-    );
+    // Lock and app phase keep the shown quote and any pending read; only a
+    // real local data clear or source deletion withdraws it.
     const clear = subscribeLocalDataClear(retire);
     const remove = subscribeLocalSourceDeletion(retire);
-    const subscription = AppState.addEventListener('change', phase => {
-      if (phase === 'active') return;
-      reset();
-      // Pending work never survives a phase change. Only the native covered
-      // body can retain a prior admitted quote when the same card returns.
-      setState(previous =>
-        hasAppointmentPreparationSnapshotSurface && typeof previous === 'object'
-          ? previous
-          : null,
-      );
-    });
     return () => {
       reset();
-      protection?.();
       clear();
       remove();
-      subscription.remove();
     };
   }, []);
   const toggle = () => {
@@ -112,8 +92,7 @@ export function ConversationObservedVoiceQuote({
     setState('loading');
     read(controller.signal)
       .then(quote => {
-        if (!controller.signal.aborted && AppState.currentState === 'active')
-          setState(quote ?? 'unavailable');
+        if (!controller.signal.aborted) setState(quote ?? 'unavailable');
       })
       .catch(() => {
         if (!controller.signal.aborted) setState('unavailable');
@@ -144,10 +123,7 @@ export function ConversationObservedVoiceQuote({
         </AppText>
       ) : null}
       {state && typeof state === 'object' ? (
-        <AppointmentPreparationSnapshotSurface
-          testID="conversation-observed-voice-caption-body"
-          onLocalized={() => setState(null)}
-        >
+        <View testID="conversation-observed-voice-caption-body">
           <AppText style={styles.notice}>
             {t('ragConversation.voice.observedCaptionsNotice')}
           </AppText>
@@ -159,7 +135,7 @@ export function ConversationObservedVoiceQuote({
               : {line.text}
             </AppText>
           ))}
-        </AppointmentPreparationSnapshotSurface>
+        </View>
       ) : null}
     </View>
   );

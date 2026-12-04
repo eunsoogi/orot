@@ -9,7 +9,6 @@ import {
 type ThumbnailIdentity = Readonly<{
   sourceId: string;
   expectedContentHash: string;
-  protectionGeneration: string;
 }>;
 
 type CatalogThumbnail = ThumbnailIdentity & {
@@ -45,12 +44,10 @@ export function MedicalDocumentThumbnailHost({
   allowRead = true,
   expectedContentHash,
   ownerRevision,
-  protectionGeneration,
 }: CatalogThumbnail) {
   if (
     !uuid.test(sourceId) ||
     !sha256.test(expectedContentHash) ||
-    !uuid.test(protectionGeneration) ||
     !Number.isSafeInteger(ownerRevision) ||
     ownerRevision <= 0
   )
@@ -67,7 +64,6 @@ export function MedicalDocumentThumbnailHost({
         sourceId,
         expectedContentHash,
         ownerRevision: String(ownerRevision),
-        protectionGeneration,
       }}
       style={StyleSheet.absoluteFill}
     />

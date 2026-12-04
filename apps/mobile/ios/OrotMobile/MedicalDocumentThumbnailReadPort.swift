@@ -39,8 +39,8 @@ enum MedicalDocumentThumbnailReadPort {
         in window: UIWindow,
         _ lost: @escaping @MainActor () -> Void,
     ) -> [NSObjectProtocol] {
+        // A lock notification is not a presentation loss; the image stays.
         let names = [
-            UIApplication.protectedDataWillBecomeUnavailableNotification,
             UIApplication.didReceiveMemoryWarningNotification,
             UIWindow.didResignKeyNotification, UIScene.didDisconnectNotification,
             ConversationNativeSceneOwnership.windowReplaced,

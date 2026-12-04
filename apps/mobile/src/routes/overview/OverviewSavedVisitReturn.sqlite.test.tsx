@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { installSavedVisitReturnFixture } from './testSupport/savedVisitReturnFixture';
 import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, Text, View as MockView } from 'react-native';
+import { AppState, Text } from 'react-native';
 import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,
@@ -21,15 +21,6 @@ import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localE
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: (
-      props: React.ComponentProps<typeof MockView>,
-    ) => <MockView {...props} />,
-  }),
-);
 jest.mock('../../ragConversation/conversationExecutionNative');
 
 test.each([

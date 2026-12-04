@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, View as MockView, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { AppButton } from '../../layout/AppButton';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
@@ -16,19 +16,6 @@ import {
 } from './testSupport/overviewVisitContinuityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    // Native containment and synchronous cover are independently implemented by UIKit.
-    AppointmentPreparationSnapshotSurface: ({
-      children,
-      ...props
-    }: React.ComponentProps<typeof MockView>) => (
-      <MockView {...props}>{children}</MockView>
-    ),
-  }),
-);
 
 for (const retire of [
   'route ABA',

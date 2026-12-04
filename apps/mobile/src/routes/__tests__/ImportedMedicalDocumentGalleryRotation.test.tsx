@@ -49,7 +49,6 @@ test('a populated gallery waits for the rotated viewport before admitting thumbn
         message={null}
         onOpenDocument={jest.fn()}
         thumbnailScope={{
-          protectionGeneration: 'synthetic-protection',
           admits: row => rows.includes(row),
         }}
       />,

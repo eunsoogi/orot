@@ -8,7 +8,7 @@ import { useTranscriptRead } from '../useTranscriptRead';
 jest.mock('../../ragConversation/conversationExecutionNative');
 
 test.each(['lock', 'deletion', 'replacement'] as const)(
-  '%s retires an already rendered transcript and its pending refresh',
+  '%s: only a real deletion or owner replacement retires a rendered transcript',
   async reason => {
     const native = jest.mocked(conversationExecutionNative);
     let lock = () => {};
@@ -52,7 +52,11 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
       else owner = false;
       finish({ ...view, ownerCurrent: () => true });
     });
-    expect(hook.result.current.view).toBeNull();
+    if (reason === 'lock') {
+      // A lock notification keeps the displayed transcript and its refresh.
+      expect(hook.result.current.view?.source.id).toBe(view.source.id);
+      expect(lock).toBeDefined();
+    } else expect(hook.result.current.view).toBeNull();
   },
 );
 

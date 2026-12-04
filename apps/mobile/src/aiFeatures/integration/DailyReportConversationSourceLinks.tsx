@@ -5,8 +5,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
-import { AppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import {
@@ -49,7 +48,6 @@ function VerifiedSourceGroups({
         setOtherExpanded={setOtherExpanded}
         onSelect={onSelect}
         busy={false}
-        sourceActionsDisabled={panel.blocked}
         transcript
         testIDPrefix={testIDPrefix}
       />
@@ -72,7 +70,6 @@ export function DailyReportConversationSourceLinks({
     disabled,
   } = useDailyReportConversationSourcePanel(input);
   const testStatus = useContext(DailyReportSourceSheetTestStatus);
-  const [coverage, setCoverage] = useState<number>();
   return (
     <>
       <DailyReportCitationStrip
@@ -101,14 +98,7 @@ export function DailyReportConversationSourceLinks({
           onDismiss={() => dismissed(panel.slot)}
           testID="conversation-daily-report-source-sheet"
         >
-          <AppointmentPreparationSnapshotSurface
-            style={styles.protectedContent}
-            onLocalized={generation => {
-              dismiss();
-              setCoverage(generation);
-            }}
-            presentationGeneration={coverage}
-          >
+          <View style={styles.protectedContent}>
             {testStatus}
             {panel.state === 'available' ? (
               <VerifiedSourceGroups
@@ -122,7 +112,7 @@ export function DailyReportConversationSourceLinks({
                 onLayout={panel.slot.presented}
               />
             )}
-          </AppointmentPreparationSnapshotSurface>
+          </View>
         </PersonalSourceSheet>
       ) : null}
     </>

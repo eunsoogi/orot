@@ -16,17 +16,6 @@ jest.mock('../openSavedGeneratedReportReferences', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: ({
-      children,
-    }: {
-      children: import('react').ReactNode;
-    }) => children,
-  }),
-);
 const before = AppState.currentState;
 afterEach(() => {
   AppState.currentState = before;

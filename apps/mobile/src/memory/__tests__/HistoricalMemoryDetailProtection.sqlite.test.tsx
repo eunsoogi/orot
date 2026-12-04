@@ -108,10 +108,29 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
     let writer: Promise<void> | undefined;
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
-      checkProtection.mockResolvedValueOnce(true).mockImplementationOnce(() => {
-        confirmationEntered.release();
-        return confirm.promise.then(() => true);
-      });
+      // Hold delivery of the selected detail's first snapshot transaction
+      // after SQLite releases it, so a real write can overlap that delivery.
+      const transact = file.db.transaction.bind(file.db);
+      let held = false;
+      file.db.transaction = async operation => {
+        let snapshot = false;
+        await transact(tx =>
+          operation(
+            Object.assign(Object.create(tx), {
+              execute(query: string, parameters?: unknown[]) {
+                if (query.includes('memory_parent_quarantine q'))
+                  snapshot = true;
+                return tx.execute(query, parameters as never);
+              },
+            }),
+          ),
+        );
+        if (snapshot && !held) {
+          held = true;
+          confirmationEntered.release();
+          await confirm.promise;
+        }
+      };
       view = await render(<SavedMemoryDetail memoryId={file.id} />);
       await confirmationEntered.promise;
 
@@ -156,6 +175,7 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
         expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
       }
       expect(replacementReads).not.toHaveBeenCalled();
+      expect(checkProtection).not.toHaveBeenCalled();
       expect(
         (
           await file.db.execute(

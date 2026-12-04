@@ -20,7 +20,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test.each(['active', 'lock'] as const)(
-  'first workout read waits for a positive cold phase without blocking ordinary charts [%s]',
+  'first workout read waits for a positive cold phase, not a protection sample [%s]',
   async outcome => {
     const lane = await setup();
     const phase = AppState.currentState;
@@ -78,16 +78,13 @@ test.each(['active', 'lock'] as const)(
         app.move('active');
         lane.transition('active');
       });
-      if (outcome === 'active') {
-        expect(await screen.findByText('120 BPM')).toBeVisible();
-        expect(screen.getByText('74 BPM')).toBeVisible();
-        expect(ordinary).toHaveBeenCalledTimes(1);
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      } else {
-        expect(screen.getByText('74 BPM')).toBeVisible();
-        expect(probe).not.toHaveBeenCalled();
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-      }
+      // A lock notification before the first read is not a read failure:
+      // the first read runs the same way and asks no protection sample.
+      expect(await screen.findByText('120 BPM')).toBeVisible();
+      expect(screen.getByText('74 BPM')).toBeVisible();
+      expect(ordinary).toHaveBeenCalledTimes(1);
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      expect(probe).not.toHaveBeenCalled();
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     } finally {
       await view.unmount();

@@ -17,7 +17,6 @@ jest.mock('react-native', () => {
 const props = {
   sourceId: '4d423ece-b821-4f05-8510-419fcf1baacd',
   expectedContentHash: `sha256:${'a'.repeat(64)}`,
-  protectionGeneration: '8530c523-f92c-4342-a299-7fed9dcb54ff',
   ownerRevision: 8,
 };
 
@@ -48,7 +47,7 @@ test('mounts only a configured iOS view, passing one atomic identity and no pixe
   );
   expect(tree.toJSON()).toBeNull();
   await tree.rerender(
-    <MedicalDocumentThumbnailHost {...props} protectionGeneration="" />,
+    <MedicalDocumentThumbnailHost {...props} expectedContentHash="" />,
   );
   expect(tree.toJSON()).toBeNull();
 });

@@ -131,7 +131,7 @@ test('retains a settled toggle through plain background and opens only for an ex
   }
 });
 
-test('drops the cached preference on protected-data lock and authoritative local clear', async () => {
+test('keeps the cached preference on protected-data lock and drops it on authoritative local clear', async () => {
   const before = AppState.currentState;
   AppState.currentState = 'active';
   const appState = jest
@@ -166,24 +166,24 @@ test('drops the cached preference on protected-data lock and authoritative local
       const toggle = () =>
         screen.queryByTestId('settings-daily-report-memory-toggle');
       expect(toggle()?.props.value).toBe(true);
+      // Lock and unlock keep the shown setting without rereading.
       await act(async () => emit({ kind: 'protectedData', available: false }));
-      expect(toggle()).toBeNull();
-      expect(open).toHaveBeenCalledTimes(1);
+      expect(toggle()?.props.value).toBe(true);
       readAutomaticDailyReportMemory.mockResolvedValue(false);
       await act(async () => {
         emit({ kind: 'protectedData', available: true });
-        emit({ kind: 'protectedData', available: true });
       });
+      expect(toggle()?.props.value).toBe(true);
+      expect(open).toHaveBeenCalledTimes(1);
+      // An authoritative local clear rereads.
+      await act(async () => notifyLocalDataCleared());
       expect(toggle()?.props.value).toBe(false);
       expect(open).toHaveBeenCalledTimes(2);
-      readAutomaticDailyReportMemory.mockResolvedValue(true);
-      await act(async () => notifyLocalDataCleared());
-      expect(toggle()?.props.value).toBe(true);
-      expect(open).toHaveBeenCalledTimes(3);
     } finally {
       await view.unmount();
     }
-    expect(close).toHaveBeenCalledTimes(1);
+    // No protection subscription is opened at all.
+    expect(close).not.toHaveBeenCalled();
   } finally {
     AppState.currentState = before;
     native.mockReturnValue(null);

@@ -145,7 +145,8 @@ test('true background retains the proven amount without a new query', async () =
       lane.revoke();
       lane.transition('active');
     });
-    expect(result()).not.toHaveTextContent('120 BPM');
+    // Lock while away is not a deletion: the card stays without a re-query.
+    expect(result()).toHaveTextContent('120 BPM');
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await view.unmount();
   } finally {
@@ -227,13 +228,9 @@ test.each([false, true])(
       expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
       if (revoke) await act(() => lane.revoke());
       await act(() => writer.release());
-      if (revoke) {
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        expect(result()).not.toHaveTextContent('120');
-      } else {
-        await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      }
+      // A lock notification during the wait does not deny the first read.
+      await waitFor(() => expect(result()).toHaveTextContent('120 BPM'));
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {

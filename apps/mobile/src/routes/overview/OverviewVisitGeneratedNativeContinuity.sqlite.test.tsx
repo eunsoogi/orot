@@ -8,12 +8,6 @@ import {
 } from './testSupport/overviewVisitContinuityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () =>
-    require('./testSupport/overviewSnapshotSurfaceFixture')
-      .overviewSnapshotSurfaceFixture,
-);
 
 test('generated Visit keeps the same card without protection probes or reads on return', async () => {
   const callbacks = new Set<(phase: AppStateStatus) => void>();

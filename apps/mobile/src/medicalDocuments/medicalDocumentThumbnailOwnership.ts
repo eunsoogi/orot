@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 
@@ -7,12 +7,11 @@ const savedHash = /^sha256:[0-9a-f]{64}$/u;
 let lastRevision = 0;
 
 export type MedicalDocumentThumbnailScope = Readonly<{
-  protectionGeneration: string;
   admits(row: MedicalDocumentSourceRecord): boolean;
 }>;
 
-/** This is only presentation identity. Native independently verifies protection,
- * the visible UIKit owner and the stored source bytes before painting. */
+/** This is only presentation identity. Native verifies the visible UIKit owner
+ * and the stored source bytes before its first paint. */
 export function nextMedicalDocumentThumbnailRevision() {
   lastRevision = Math.max(lastRevision + 1, Date.now());
   return lastRevision;
@@ -29,45 +28,21 @@ export function medicalDocumentThumbnailCandidate(
   );
 }
 
-/** Capture the exact app-native sticky protection epoch, without staging file IO. */
-export async function readMedicalDocumentThumbnailProtection(): Promise<
-  string | undefined
-> {
-  const bridge = NativeModules.ConversationExecutionModule as
-    { encounterProtectedDataGeneration?: () => Promise<unknown> } | undefined;
-  if (
-    Platform.OS !== 'ios' ||
-    typeof bridge?.encounterProtectedDataGeneration !== 'function'
-  )
-    return undefined;
-  try {
-    const result = await bridge.encounterProtectedDataGeneration();
-    if (
-      NativeModules.ConversationExecutionModule === bridge &&
-      typeof result === 'string' &&
-      nativeId.test(result)
-    )
-      return result;
-  } catch {
-    // Keep only file metadata if the native receipt cannot be established.
-  }
-}
-
 /** Mint a view-only snapshot from one admitted catalog, never from just a
- * mounted cell or filename. No metadata from a replaced row may qualify. */
+ * mounted cell or filename. No metadata from a replaced row may qualify.
+ * No app-side protection generation takes part; the native view reads the
+ * stored file once and keeps the image until a real file change. */
 export async function prepareMedicalDocumentThumbnailScope(
   rows: readonly MedicalDocumentSourceRecord[],
   current: () => boolean,
   stillMounted = current,
 ): Promise<MedicalDocumentThumbnailScope | undefined> {
   if (!current() || !rows.some(medicalDocumentThumbnailCandidate)) return;
-  const protectionGeneration = await readMedicalDocumentThumbnailProtection();
-  if (protectionGeneration && current())
-    return Object.freeze({
-      protectionGeneration,
-      admits: row =>
-        stillMounted() &&
-        rows.includes(row) &&
-        medicalDocumentThumbnailCandidate(row),
-    });
+  if (Platform.OS !== 'ios') return;
+  return Object.freeze({
+    admits: (row: MedicalDocumentSourceRecord) =>
+      stillMounted() &&
+      rows.includes(row) &&
+      medicalDocumentThumbnailCandidate(row),
+  });
 }

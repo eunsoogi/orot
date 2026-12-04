@@ -16,7 +16,7 @@ const row: RecentMaterialRow = {
   createdAt: '2026-11-22T10:00:00.000Z',
 };
 
-test('rejects a held protected row selection and old callback after deletion before React commits', async () => {
+test('rejects a held row selection and old callback after deletion before React commits', async () => {
   AppState.currentState = 'active';
   const available = jest.fn(async () => true);
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -34,31 +34,27 @@ test('rejects a held protected row selection and old callback after deletion bef
   );
   expect(result.current.rows).toEqual([row]);
 
-  let finish!: (value: boolean) => void;
-  available.mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        finish = resolve;
-      }),
-  );
   const select = jest.fn();
   const oldOpen = result.current.open;
+  // The open is held at its first await when the deletion commits.
   const opening = oldOpen(row, select);
   await act(async () => {
     notifyLocalSourceDeleted();
-    finish(true);
     await opening;
     await oldOpen(row, select);
   });
   expect(select).not.toHaveBeenCalled();
   expect(result.current.rows).toEqual([]);
+  // An explicit open asks no app-side protection witness.
+  expect(available).not.toHaveBeenCalled();
 });
 
-test('does not query a warmed database without a positive protected-data witness', async () => {
+test('the first page reads the store without an app-side protection witness', async () => {
   AppState.currentState = 'active';
+  const available = jest.fn(async () => false);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
-    protectedDataAvailable: async () => false,
+    protectedDataAvailable: available,
     subscribe: jest.fn(() => jest.fn()),
     currentPhase: () => 'active',
     begin: jest.fn(),
@@ -69,12 +65,26 @@ test('does not query a warmed database without a positive protected-data witness
   const { result } = await renderHook(() =>
     useRecentSavedMaterial(true, undefined, list),
   );
-  expect(list).not.toHaveBeenCalled();
-  expect(result.current.rows).toEqual([]);
-  expect(result.current.state).toBe('refused');
+  expect(list).toHaveBeenCalledTimes(1);
+  expect(result.current.rows).toEqual([row]);
+  expect(result.current.state).toBe('ready');
+  expect(available).not.toHaveBeenCalled();
 });
 
-test('a native denial while paging clears earlier rows even without a lock event', async () => {
+test('a real first-read failure stays a failure with Retry', async () => {
+  AppState.currentState = 'active';
+  jest.mocked(conversationExecutionNative).mockReturnValue(null);
+  const list = jest.fn(async () => {
+    throw new Error('Synthetic protected file unavailable');
+  });
+  const { result } = await renderHook(() =>
+    useRecentSavedMaterial(true, undefined, list),
+  );
+  expect(result.current.rows).toEqual([]);
+  expect(result.current.state).toBe('failed');
+});
+
+test('a native denial while paging keeps the displayed rows and asks no witness', async () => {
   AppState.currentState = 'active';
   const available = jest.fn(async () => true);
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -91,13 +101,15 @@ test('a native denial while paging clears earlier rows even without a lock event
     useRecentSavedMaterial(true, undefined, list, true),
   );
   expect(result.current.rows).toEqual([row]);
-  available.mockRejectedValueOnce(new Error('synthetic native failure'));
+  available.mockRejectedValue(new Error('synthetic native failure'));
+  const page = result.current.rows;
   await act(async () => {
-    expect(await result.current.loadMore()).toBe(false);
+    await result.current.loadMore();
   });
-  expect(list).toHaveBeenCalledTimes(1);
-  expect(result.current.rows).toEqual([]);
-  expect(result.current.state).toBe('refused');
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(result.current.rows[0]).toBe(page[0]);
+  expect(result.current.state).toBe('ready');
+  expect(available).not.toHaveBeenCalled();
 });
 
 test('an unmounted Records root cannot use a callback even if its shared stack key stays current', async () => {
@@ -128,7 +140,7 @@ test('an unmounted Records root cannot use a callback even if its shared stack k
   const select = jest.fn();
   await open(row, select);
   expect(select).not.toHaveBeenCalled();
-  expect(available).toHaveBeenCalledTimes(2);
+  expect(available).not.toHaveBeenCalled();
 });
 
 test.each(['overview', 'records'] as const)(
@@ -165,13 +177,6 @@ test.each(['overview', 'records'] as const)(
       result.current.rootTab.selectActiveTab('records');
     });
     expect(result.current.feed.rows).toEqual([row]);
-    let release!: (value: boolean) => void;
-    available.mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          release = resolve;
-        }),
-    );
     const select = jest.fn();
     const lastRender = result.current.feed;
     const held = lastRender.open(row, select);
@@ -181,7 +186,6 @@ test.each(['overview', 'records'] as const)(
       // No React render or native transition has run yet; the stack owner is unchanged.
       expect(owner.isCurrent()).toBe(true);
       expect(lastRender.isRouteCurrent()).toBe(false);
-      release(true);
       await held;
       await lastRender.open(row, select);
     });

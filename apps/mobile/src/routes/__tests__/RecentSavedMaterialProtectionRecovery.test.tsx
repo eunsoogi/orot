@@ -16,7 +16,7 @@ const row: RecentMaterialRow = {
   createdAt: '2026-11-22T10:00:00.000Z',
 };
 
-test('a repeated availability signal keeps a settled page and only unlocks a refused reader', async () => {
+test('lock and unlock notifications keep the settled page with no reread or witness', async () => {
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   let emit: ((event: ConversationExecutionEvent) => void) | undefined;
@@ -47,30 +47,18 @@ test('a repeated availability signal keeps a settled page and only unlocks a ref
   try {
     const page = view.result.current.rows;
     expect(page).toEqual([row]);
-    const probes = available.mock.calls.length;
-    await protection(true);
+    await protection(false);
     expect(view.result.current.rows).toBe(page);
     expect(view.result.current.state).toBe('ready');
-    expect(available).toHaveBeenCalledTimes(probes);
+    await protection(true);
+    expect(view.result.current.rows).toBe(page);
     expect(list).toHaveBeenCalledTimes(1);
-    await protection(false);
-    expect(view.result.current.rows).toEqual([]);
-    expect(view.result.current.state).toBe('refused');
-    // A committed deletion can re-admit the rest of the page before the
-    // native availability notification arrives.
-    available.mockResolvedValue(true);
+    expect(available).not.toHaveBeenCalled();
+    // A committed deletion is a real data change and rereads.
     await act(async () => notifyLocalSourceDeleted());
     expect(view.result.current.state).toBe('ready');
     expect(view.result.current.rows).toEqual([row]);
     expect(list).toHaveBeenCalledTimes(2);
-    const recovered = view.result.current.rows;
-    await protection(true);
-    expect(list).toHaveBeenCalledTimes(2);
-    expect(view.result.current.rows).toBe(recovered);
-    await protection(false);
-    await protection(true);
-    expect(view.result.current.rows).toEqual([row]);
-    expect(list).toHaveBeenCalledTimes(3);
   } finally {
     await view.unmount();
     AppState.currentState = previous;

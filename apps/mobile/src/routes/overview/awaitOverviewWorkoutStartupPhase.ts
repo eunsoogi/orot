@@ -30,9 +30,7 @@ export function awaitOverviewWorkoutStartupPhase(
     signal.addEventListener('abort', abort, { once: true });
     try {
       unsubscribe = native.subscribe(event => {
-        if (event.kind === 'protectedData' && !event.available) abort();
-        else if (event.kind === 'phase' || event.kind === 'foreground')
-          inspect();
+        if (event.kind === 'phase' || event.kind === 'foreground') inspect();
       });
       if (settled) unsubscribe();
       else inspect();

@@ -139,22 +139,20 @@ function mount(resolve: ResolveConversationModelDisplay) {
 }
 
 test.each([null, 'inactive'] as const)(
-  'an initial %s AppState cannot publish a saved or verified label before a fresh active read',
+  'an initial %s AppState keeps the first mounted read and activation does not reread',
   async initial => {
     const f = fixture(initial);
     try {
       const view = await mount(f.resolve);
       expect(f.load).toHaveBeenCalledTimes(1);
-      expect(f.protectedDataAvailable).not.toHaveBeenCalled();
       await act(() => f.first.resolve(option));
-      expect(shownName()).toBeNull();
-      await act(() => f.emitPhase('active'));
-      expect(f.protectedDataAvailable).toHaveBeenCalledTimes(1);
-      expect(f.load).toHaveBeenCalledTimes(2);
       expect(shownName()).toBeTruthy();
-      expect(isBusy()).toBe(true);
-      await act(() => f.second.resolve(option));
       expect(isBusy()).toBe(false);
+      await act(() => f.emitPhase('active'));
+      expect(f.load).toHaveBeenCalledTimes(1);
+      expect(f.available).toHaveBeenCalledTimes(1);
+      expect(shownName()).toBeTruthy();
+      expect(f.protectedDataAvailable).not.toHaveBeenCalled();
       await view.unmount();
     } finally {
       f.restore();
@@ -162,16 +160,16 @@ test.each([null, 'inactive'] as const)(
   },
 );
 
-test('unmount tears down real adapter subscriptions and fences held or late callbacks', async () => {
+test('unmount tears down the selection subscription and fences held or late callbacks', async () => {
   const protection = held<boolean>();
   const f = fixture('active', protection.promise);
   try {
     const view = await mount(f.resolve);
-    expect(f.protectedDataAvailable).toHaveBeenCalledTimes(1);
     expect(f.available).toHaveBeenCalledTimes(1);
     await view.unmount();
-    expect(f.removeAppState).toHaveBeenCalledTimes(1);
-    expect(f.removeNative).toHaveBeenCalledTimes(1);
+    // The row subscribes to no app lifecycle or protection events.
+    expect(f.removeAppState).not.toHaveBeenCalled();
+    expect(f.removeNative).not.toHaveBeenCalled();
     expect(f.removeSelection).toHaveBeenCalledTimes(1);
     await act(async () => {
       f.emitPhase('background');
@@ -184,7 +182,7 @@ test('unmount tears down real adapter subscriptions and fences held or late call
     });
     expect(f.load).toHaveBeenCalledTimes(1);
     expect(f.available).toHaveBeenCalledTimes(1);
-    expect(f.protectedDataAvailable).toHaveBeenCalledTimes(1);
+    expect(f.protectedDataAvailable).not.toHaveBeenCalled();
     expect(shownName()).toBeNull();
   } finally {
     f.restore();

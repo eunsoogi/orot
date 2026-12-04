@@ -26,7 +26,7 @@ test.each([
   'held-revoked',
   'native-unavailable',
 ] as const)(
-  'superseded post-native epoch waits for fresh native only on the same owner: %s',
+  'superseded post-native epoch rereads fresh native only on the same owner: %s',
   async mode => {
     const lane = await setup();
     const originalSink = NativeModules.OrotProviderDiagnostics;
@@ -136,14 +136,19 @@ test.each([
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         await act(async () => lane.transition('active'));
       }
+      // A lock notification is not an owner change: revoked modes reread
+      // like their unlocked counterparts.
+      const rereads = [
+        'same',
+        'second-write',
+        'held',
+        'inactive',
+        'revoked',
+        'held-revoked',
+      ].includes(mode);
       await waitFor(() =>
         expect(value()).toHaveTextContent(
-          mode === 'same' ||
-            mode === 'second-write' ||
-            mode === 'held' ||
-            mode === 'inactive'
-            ? '120 BPM'
-            : /확인할 수 없어요/,
+          rereads ? '120 BPM' : /확인할 수 없어요/,
         ),
       );
       expect(value()).not.toHaveTextContent('145 BPM');
@@ -151,11 +156,7 @@ test.each([
         call => call[0],
       );
       expect(queries).toHaveLength(
-        mode === 'second-write'
-          ? 3
-          : mode === 'same' || mode === 'held' || mode === 'inactive'
-            ? 2
-            : 1,
+        mode === 'second-write' ? 3 : rereads ? 2 : 1,
       );
       if (queries[1])
         expect(queries[1]).toEqual({

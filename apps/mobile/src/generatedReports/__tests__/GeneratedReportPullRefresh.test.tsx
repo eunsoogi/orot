@@ -131,7 +131,8 @@ test('refreshes the exact saved detail selected in Recent Records while retainin
   await f.pull();
   await f.pull();
   expect(f.control().props.refreshing).toBe(true);
-  expect(f.handlers.size).toBe(existingListeners + 1);
+  // The pull opens no protection subscription.
+  expect(f.handlers.size).toBe(existingListeners);
   expect(f.read).toHaveBeenCalledTimes(2);
   expect(f.read.mock.calls[1]?.[0]).toEqual(row);
   expect(f.read.mock.calls[0]?.[1].aborted).toBe(true);
@@ -181,40 +182,61 @@ test('a transient saved report read failure stays manually retryable without ope
   expect(f.read.mock.calls.map(([selected]) => selected)).toEqual([row, row]);
 });
 
-test.each([
-  'local deletion',
-  'native lock',
-  'native witness denied without an event',
-  'different protected lease',
-] as const)('%s never publishes a held or later retry result', async reason => {
-  const f = setup();
-  const late = holdRecentTestPage<GeneratedReportDetail>();
-  f.read
-    .mockResolvedValueOnce(result('Synthetic visible before revocation'))
-    .mockReturnValueOnce(late.promise);
-  await f.open();
-  await screen.findByText('Synthetic visible before revocation');
-  await f.pull();
-  expect(f.read).toHaveBeenCalledTimes(2);
-  await act(async () => {
-    if (reason === 'local deletion') notifyLocalSourceDeleted();
-    if (reason === 'native lock') {
-      for (const handler of f.handlers)
-        handler({ kind: 'protectedData', available: false });
-    }
-    if (reason === 'native witness denied without an event') {
-      f.native.protectedDataAvailable.mockResolvedValue(false);
-      late.resolve(result('Do not publish'));
-    }
-    if (reason === 'different protected lease')
-      late.resolve(result('Do not publish', 3));
-  });
-  expect(await screen.findByText(status)).toBeVisible();
-  expect(f.read.mock.calls[1]?.[1].aborted).toBe(true);
-  expect(f.control().props.refreshing).toBe(false);
-  expect(screen.queryByText('Synthetic visible before revocation')).toBeNull();
-  await f.pull();
-  expect(f.read).toHaveBeenCalledTimes(2);
-  await act(async () => late.resolve(result('Do not publish')));
-  expect(screen.queryByText('Do not publish')).toBeNull();
-});
+test.each(['native lock', 'native witness denied without an event'] as const)(
+  'a pull survives a %s and publishes its result',
+  async reason => {
+    const f = setup();
+    const late = holdRecentTestPage<GeneratedReportDetail>();
+    f.read
+      .mockResolvedValueOnce(result('Synthetic visible before lock'))
+      .mockReturnValueOnce(late.promise);
+    await f.open();
+    await waitFor(() =>
+      expect(screen.getByText('Synthetic visible before lock')).toBeVisible(),
+    );
+    await f.pull();
+    await act(async () => {
+      if (reason === 'native lock')
+        for (const handler of f.handlers)
+          handler({ kind: 'protectedData', available: false });
+      else f.native.protectedDataAvailable.mockResolvedValue(false);
+    });
+    expect(screen.getByText('Synthetic visible before lock')).toBeVisible();
+    await act(async () => late.resolve(result('Synthetic pulled report')));
+    await waitFor(() =>
+      expect(screen.getByText('Synthetic pulled report')).toBeVisible(),
+    );
+    expect(f.read).toHaveBeenCalledTimes(2);
+    expect(f.native.protectedDataAvailable).not.toHaveBeenCalled();
+  },
+);
+
+test.each(['local deletion', 'different protected lease'] as const)(
+  '%s never publishes a held or later retry result',
+  async reason => {
+    const f = setup();
+    const late = holdRecentTestPage<GeneratedReportDetail>();
+    f.read
+      .mockResolvedValueOnce(result('Synthetic visible before revocation'))
+      .mockReturnValueOnce(late.promise);
+    await f.open();
+    await screen.findByText('Synthetic visible before revocation');
+    await f.pull();
+    expect(f.read).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      if (reason === 'local deletion') notifyLocalSourceDeleted();
+      if (reason === 'different protected lease')
+        late.resolve(result('Do not publish', 3));
+    });
+    expect(await screen.findByText(status)).toBeVisible();
+    expect(f.read.mock.calls[1]?.[1].aborted).toBe(true);
+    expect(f.control().props.refreshing).toBe(false);
+    expect(
+      screen.queryByText('Synthetic visible before revocation'),
+    ).toBeNull();
+    await f.pull();
+    expect(f.read).toHaveBeenCalledTimes(2);
+    await act(async () => late.resolve(result('Do not publish')));
+    expect(screen.queryByText('Do not publish')).toBeNull();
+  },
+);

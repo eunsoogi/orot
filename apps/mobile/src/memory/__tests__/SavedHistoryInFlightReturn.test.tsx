@@ -23,17 +23,6 @@ jest.mock('../../manualHistory/localRepository', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: ({
-      children,
-    }: {
-      children: import('react').ReactNode;
-    }) => children,
-  }),
-);
 
 const original: ManualHistoryScreenRecord = {
   id: 'original',

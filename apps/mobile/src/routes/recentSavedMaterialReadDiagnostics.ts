@@ -1,5 +1,3 @@
-import type { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { isProtectedDataReadable } from './recentDataProtection';
 import { traceRecentReadAttempt } from '../providers/recentReadAttempt';
 import { providerDiagnostic } from '../providers/diagnostics';
 
@@ -87,30 +85,4 @@ export async function observeRecentReadStage<T>(
     if (outcome) traceRecentReadAttempt(signal, phase, outcome);
     throw error;
   }
-}
-
-export async function verifyRecentReadAdmission(
-  protection: ReturnType<typeof conversationExecutionNative>,
-  current: () => boolean,
-  refuse: () => void,
-  signal: AbortSignal,
-) {
-  if (!current() || !protection?.bridgeAvailable) return false;
-  reportRecentReadStage('recent_records_admission', 'started');
-  traceRecentReadAttempt(signal, 'admission', 'started');
-  const admitted = await isProtectedDataReadable(protection);
-  const outcome = reportRecentReadCompletion(
-    'recent_records_admission',
-    current,
-    admitted,
-  );
-  if (outcome)
-    traceRecentReadAttempt(
-      signal,
-      'admission',
-      outcome === 'failed' ? 'unavailable' : outcome,
-    );
-  if (!current()) return false;
-  if (!admitted) refuse();
-  return admitted;
 }

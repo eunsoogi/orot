@@ -10,7 +10,6 @@ export {
   latestConversationPossibilityArtifact,
   latestReportArtifact,
 } from './latestConversationBookmarkTarget';
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSessions } from './conversationSessions';
 import {
@@ -111,14 +110,16 @@ export function semanticReportBookmarkSender(
       );
     };
     if (!stillVisible()) return;
-    const native = watchSavedReportNativeProtection(signal, owner.close);
-    if (!native) return;
-    stopProtection = native.dispose;
+    // The explicit send reads the real store; lock does not cancel it.
     return {
       ...possibility,
       lease,
-      current: () => stillVisible() && native.current(),
-      confirmProtected: native.confirm,
+      current: () => !signal.aborted && stillVisible(),
+      // Keep the asynchronous boundary so a committing writer settles first.
+      confirmProtected: async () => {
+        await null;
+        return !signal.aborted;
+      },
     } satisfies BoundPossibilityBookmark;
   };
   const withTarget: ConversationScreenProps['onSend'] = (

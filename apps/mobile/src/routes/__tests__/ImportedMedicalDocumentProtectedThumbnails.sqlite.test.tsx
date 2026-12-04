@@ -45,7 +45,6 @@ const display = Dimensions.get('screen');
 const priorBridge = NativeModules.ConversationExecutionModule;
 const phase = AppState.currentState;
 const firstGeneration = '11223344-0000-4000-8000-000000000001';
-const secondGeneration = '11223344-0000-4000-8000-000000000002';
 const fartherPhoto = '33553355-0000-4000-8000-000000000001';
 const photoTitle = 'Synthetic selected original.jpeg';
 
@@ -72,7 +71,7 @@ test('only exact visible saved photo owners issue native views and Back retains 
   const app = captureOverviewAppState();
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
   Dimensions.set({ window: dimensions, screen: dimensions });
-  let generation = firstGeneration;
+  const generation = firstGeneration;
   let unlocked: boolean | null = true;
   const emit = protection(() => unlocked);
   const witness = jest.fn(async () => (unlocked ? generation : null));
@@ -144,7 +143,6 @@ test('only exact visible saved photo owners issue native views and Back retains 
     ).toMatchObject({
       sourceId: photoId,
       expectedContentHash: old.contentHash,
-      protectionGeneration: firstGeneration,
       ownerRevision: expect.any(Number),
     });
     const firstRevision = jest.mocked(MedicalDocumentThumbnailHost).mock
@@ -191,16 +189,13 @@ test('only exact visible saved photo owners issue native views and Back retains 
       ),
     );
     expect(screen.queryAllByTestId(/synthetic-preview-/u)).toHaveLength(0);
-    generation = secondGeneration;
     gate.hold();
-    const beforeReproof = witness.mock.calls.length;
     await fireEvent.press(screen.getByTestId('native-photo-grid-detail-back'));
     await screen.findByText(photoTitle);
     const parked = within(grid()).getByRole('button', {
       name: /Synthetic lower original/,
     });
     expect(parked).toBeDisabled();
-    expect(witness).toHaveBeenCalledTimes(beforeReproof);
     expect(host(fartherPhoto)).toBeVisible();
     await act(() => gate.release());
     await waitFor(() => expect(host(fartherPhoto)).toBeVisible());
@@ -208,12 +203,12 @@ test('only exact visible saved photo owners issue native views and Back retains 
     const renewed = jest.mocked(MedicalDocumentThumbnailHost).mock
       .lastCall?.[0];
     expect(renewed?.ownerRevision).toBe(firstRevision);
-    expect(renewed?.protectionGeneration).toBe(firstGeneration);
-    expect(witness).toHaveBeenCalledTimes(beforeReproof);
+    expect(renewed).not.toHaveProperty('protectionGeneration');
     unlocked = false;
     await act(() => emit({ kind: 'protectedData', available: false }));
     expect(host(fartherPhoto)).toBeVisible();
-    expect(witness).toHaveBeenCalledTimes(beforeReproof);
+    // No app-side protection generation is ever asked for thumbnails.
+    expect(witness).not.toHaveBeenCalled();
     await view.unmount();
   } finally {
     await db.close();

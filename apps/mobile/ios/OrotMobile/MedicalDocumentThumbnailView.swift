@@ -8,20 +8,16 @@ final class MedicalDocumentThumbnailView: UIView {
         let id: String
         let hash: String
         let owner: UInt64
-        let protection: String
         init?(_ value: NSDictionary?) {
-            guard let value, value.count == 4,
+            guard let value, value.count == 3,
                   let id = value["sourceId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
                   let hash = value["expectedContentHash"] as? String, hash.utf8.count == 71,
                   let revision = value["ownerRevision"] as? String,
-                  let owner = UInt64(revision), owner > 0, String(owner) == revision,
-                  let protection = value["protectionGeneration"] as? String,
-                  UUID(uuidString: protection)?.uuidString.lowercased() == protection
+                  let owner = UInt64(revision), owner > 0, String(owner) == revision
             else { return nil }
             self.id = id
             self.hash = hash
             self.owner = owner
-            self.protection = protection
         }
     }
 
@@ -117,16 +113,13 @@ final class MedicalDocumentThumbnailView: UIView {
                 self?.retire()
             }
         }
+        // App or scene deactivation keeps the displayed image; activation only
+        // lets a not-yet-displayed tile start its first read.
         subscriptions += MedicalDocumentThumbnailReadPort.observePresentationPhase(in: window?.windowScene) { [weak self] active in
             guard let self else { return }
             parked = !active
             if active {
                 evaluate()
-            } else {
-                view.isHidden = true
-                if displayed == nil {
-                    retire()
-                }
             }
         }
         subscriptions.append(center.addObserver(
@@ -189,26 +182,17 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func owns(_ exact: Source) -> Bool {
-        let app = UIApplication.shared
-        return selected == exact && exact.owner > retiredThrough && visible() &&
-            (app.delegate as? AppDelegate)?.currentEncounterProtectionGeneration(in: app) == exact.protection
+        return selected == exact && exact.owner > retiredThrough && visible()
     }
 
     private func evaluate() {
-        // App switching keeps pixels private until the same active, protected window returns.
+        // A displayed image stays until a real file change, a new row or a
+        // permanent presentation loss retires it. Returning never re-checks it.
+        if displayed != nil { return }
         guard !parked, UIApplication.shared.applicationState == .active,
               window?.windowScene?.activationState == .foregroundActive
         else { return }
         guard let exact = selected, owns(exact) else { retire(); return }
-        if let displayed {
-            if displayed.current() {
-                view.isHidden = false
-            } else {
-                retireOwner()
-                retire()
-            }
-            return
-        }
         guard allowRead, !attempted, MedicalDocumentThumbnailReadPort.canAccept else { return }
         attempted = true
         let lease = MedicalDocumentThumbnailReadPort.Fence()

@@ -1,6 +1,6 @@
 import { openOwnedHistoricalMemoryFixture as historicalMemoryFixture } from '../testSupport/ownedHistoricalMemoryFixture';
 import { historicalMemoryBoundaryCases } from '../testSupport/historicalMemoryBoundaryCases';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -105,7 +105,8 @@ async function verifyHistoricalReview(laterReview: boolean) {
       expect(
         screen.getByTestId('saved-memory-verbatim').props.selectable,
       ).toBeFalsy();
-      expect(checkProtection).toHaveBeenCalledTimes(2);
+      // The selected detail asks no app-side protection witness.
+      expect(checkProtection).not.toHaveBeenCalled();
       expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
       expect(createAgentMemory).not.toHaveBeenCalled();
       expect(await listSavedMemories(file.storage)).toEqual([]);
@@ -148,10 +149,6 @@ test.each(historicalMemoryBoundaryCases)(
         jest
           .mocked(openLocalAgentMemoryDatabase)
           .mockRejectedValue(new Error('locked'));
-      } else if (boundary === 'warm connection locked') {
-        checkProtection.mockResolvedValue(false);
-      } else if (boundary === 'locked after read') {
-        checkProtection.mockResolvedValueOnce(true).mockResolvedValue(false);
       } else {
         await invalidateHistoricalMemoryFixture(file, boundary);
       }
@@ -174,6 +171,29 @@ test.each(historicalMemoryBoundaryCases)(
         expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
         expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
         expect(createAgentMemory).not.toHaveBeenCalled();
+      } finally {
+        await view.unmount();
+      }
+    } finally {
+      file.close();
+    }
+  },
+);
+
+test.each(['warm connection witness denied', 'witness denied after read'])(
+  'an app-side protection witness does not withhold the selected body: %s',
+  async scenario => {
+    const file = await historicalMemoryFixture();
+    if (scenario === 'warm connection witness denied')
+      checkProtection.mockResolvedValue(false);
+    else checkProtection.mockResolvedValueOnce(true).mockResolvedValue(false);
+    try {
+      const view = await render(<SavedMemoryDetail memoryId={file.id} />);
+      try {
+        expect(
+          (await screen.findByTestId('saved-memory-verbatim')).props.children,
+        ).toBe(file.retained.text);
+        expect(checkProtection).not.toHaveBeenCalled();
       } finally {
         await view.unmount();
       }
@@ -218,27 +238,48 @@ test('controller Back revokes a selected historical body before focus changes', 
     },
     subscribe: controller.subscribe,
   };
-  let release!: (available: boolean) => void;
-  checkProtection.mockResolvedValueOnce(true).mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        release = resolve;
-      }),
-  );
+  // Hold delivery of the selected detail's snapshot after SQLite releases it.
+  let entered!: () => void;
+  const reached = new Promise<void>(resolve => {
+    entered = resolve;
+  });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const transact = file.db.transaction.bind(file.db);
+  file.db.transaction = async operation => {
+    let snapshot = false;
+    await transact(tx =>
+      operation(
+        Object.assign(Object.create(tx), {
+          execute(query: string, parameters?: unknown[]) {
+            if (query.includes('memory_parent_quarantine q')) snapshot = true;
+            return tx.execute(query, parameters as never);
+          },
+        }),
+      ),
+    );
+    if (snapshot) {
+      entered();
+      await held;
+    }
+  };
   try {
     const view = await render(
       <SavedMemoryDetail memoryId={file.id} ownership={ownership} />,
     );
     try {
-      await waitFor(() => expect(checkProtection).toHaveBeenCalledTimes(2));
+      await reached;
       await act(async () => {
         expect(await controller.requestBack()).toBe(true);
-        release(true);
+        release();
       });
       expect(controller.getSnapshot().currentRoute.name).toBe('root');
       expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
       expect(resumeStatementMemoryAfterRead).not.toHaveBeenCalled();
     } finally {
+      release();
       await view.unmount();
     }
   } finally {

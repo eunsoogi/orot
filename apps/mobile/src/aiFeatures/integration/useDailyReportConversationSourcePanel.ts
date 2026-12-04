@@ -10,13 +10,10 @@ import {
 import type { DailyReportIdentity } from '@orot/domain';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { waitForSourcePresentation } from '../../ragConversation/publicSourcePresentation';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
-import { hasAppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
-import { observeDailyReportSourceSheetReturn } from './dailyReportSourceSheetReturn';
 import { DailyReportSourceSheetScope } from './DailyReportSourceSheetScope';
 import type { AiFeatureServices } from './featureServices';
 import type { DailyReportCitationPresentation } from './dailyReportCitationPresentation';
@@ -25,9 +22,7 @@ type Slot = {
   readonly cleanup: Array<() => void>;
   readonly presented: () => void;
   readonly key: number;
-  witness?: ReturnType<typeof watchSavedReportNativeProtection>;
   ownerCurrent?: () => boolean;
-  blocked?: boolean;
   selected?: number;
   handingOff?: true;
 };
@@ -35,7 +30,6 @@ type Panel = {
   readonly slot: Slot;
   readonly state: 'loading' | 'available' | 'unavailable' | 'closing';
   readonly groups?: DailyReportCitationPresentation;
-  readonly blocked?: boolean;
 };
 export function useDailyReportConversationSourcePanel({
   identity,
@@ -70,16 +64,16 @@ export function useDailyReportConversationSourcePanel({
     AppState.currentState === 'active' && ownsRoute() && route?.() === true;
   const canKeep = (slot: Slot) =>
     active.current === slot &&
-    hasAppointmentPreparationSnapshotSurface &&
     ownsRoute() &&
     route?.routeOwnsDraft?.() !== false &&
     slot.ownerCurrent?.() === true &&
     slot.selected === undefined;
+  // An opened sheet stays across inactive, background and lock; only the
+  // route, the report owner or a real deletion retires it.
   const current = (slot: Slot) =>
     active.current === slot &&
-    !slot.blocked &&
-    routeCurrent() &&
-    slot.witness?.current() === true &&
+    ownsRoute() &&
+    route?.() === true &&
     slot.ownerCurrent?.() !== false;
   useLayoutEffect(
     () => () => retire(),
@@ -118,7 +112,7 @@ export function useDailyReportConversationSourcePanel({
     track(scope.claim(lost));
     track(
       route?.route?.subscribe(() => {
-        if (!routeCurrent() && !canKeep(slot)) lost();
+        if (!current(slot) && !canKeep(slot)) lost();
       }),
     );
     track(
@@ -126,37 +120,24 @@ export function useDailyReportConversationSourcePanel({
         if (!visible) lost();
       }),
     );
+    // A return re-checks only the report owner (no re-read, no witness).
     track(
-      observeDailyReportSourceSheetReturn({
-        canKeep: () => canKeep(slot),
-        block: blocked => {
-          slot.blocked = blocked;
-          setPanel(view => (view?.slot === slot ? { ...view, blocked } : view));
-        },
-        retire: lost,
-      }),
+      (() => {
+        const app = AppState.addEventListener('change', () => {
+          if (slot.ownerCurrent?.() === false) lost();
+        });
+        return () => app.remove();
+      })(),
     );
     track(subscribeLocalDataClear(lost));
     track(subscribeLocalSourceDeletion(lost));
-    slot.witness = watchSavedReportNativeProtection(
-      controller.signal,
-      lost,
-      undefined,
-      () => canKeep(slot),
-    );
     if (!current(slot)) {
       lost();
       return;
     }
     setPanel({ slot, state: 'loading' });
     async function load() {
-      if (
-        !(await ready) ||
-        !current(slot) ||
-        !(await slot.witness?.confirm()) ||
-        !current(slot)
-      )
-        return;
+      if (!(await ready) || !current(slot)) return;
       const result = await resolve!(
         identity,
         runId,
@@ -164,8 +145,7 @@ export function useDailyReportConversationSourcePanel({
         controller.signal,
         'presentation',
       );
-      if (!current(slot) || !(await slot.witness?.confirm()) || !current(slot))
-        return;
+      if (!current(slot)) return;
       if (result.status === 'stale' || result.status === 'deleted')
         reportChanged(slot);
       else if (result.status !== 'current' || !result.sources.length)
@@ -204,19 +184,14 @@ export function useDailyReportConversationSourcePanel({
     };
     async function openSelected(selectedIndex: number) {
       try {
-        if (!(await slot.witness?.confirm()) || !current(slot)) return;
+        if (!current(slot)) return;
         const result = await resolve!(
           identity,
           runId,
           revision,
           slot.controller.signal,
         );
-        if (
-          !current(slot) ||
-          !(await slot.witness?.confirm()) ||
-          !current(slot)
-        )
-          return;
+        if (!current(slot)) return;
         if (result.status === 'stale' || result.status === 'deleted')
           reportChanged(slot);
         else if (result.status === 'current' && result.sources[selectedIndex]) {

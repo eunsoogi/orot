@@ -1,7 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { notifyWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';

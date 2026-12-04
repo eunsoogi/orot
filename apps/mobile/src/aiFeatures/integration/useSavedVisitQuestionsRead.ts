@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -45,14 +44,12 @@ export function useSavedVisitQuestionsRead(
     const app = AppState.addEventListener('change', phase => {
       if (phase === 'active' && owner.current?.() === false) retire();
     });
-    const native = conversationExecutionNative()?.subscribe(event => {
-      if (event.kind === 'protectedData' && !event.available) retire();
-    });
+    // A lock notification keeps the displayed questions; only a real owner
+    // change, data clear or deletion retires them.
     return () => {
       clear();
       deleted();
       app.remove();
-      native?.();
     };
   }, [appointmentId]);
 

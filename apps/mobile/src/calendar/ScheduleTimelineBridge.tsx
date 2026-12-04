@@ -64,7 +64,6 @@ export function ScheduleTimelineBridge(props: Props) {
     props.active,
     props.routeScope,
     props,
-    props.protection,
   );
   const onSourceReady = useScheduleTimelineNativeSource(
     session,

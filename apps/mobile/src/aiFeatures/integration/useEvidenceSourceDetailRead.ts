@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -74,6 +75,20 @@ export function useEvidenceSourceDetailRead({
     const archived = Boolean(sourceOwner?.archiveCitation);
     const clear = archived ? subscribeLocalDataClear(lost) : undefined;
     const remove = archived ? subscribeLocalSourceDeletion(lost) : undefined;
+    // A replaced database owner is a real owner change even when no clear or
+    // deletion was announced. Compare the settled source's owner identity
+    // synchronously on return; this neither re-reads nor shows loading.
+    let settled: EvidenceSourceReadResult | undefined;
+    const owner = archived
+      ? AppState.addEventListener('change', phase => {
+          if (
+            phase === 'active' &&
+            settled?.status === 'available' &&
+            settled.retainedSourceCurrent?.() === false
+          )
+            lost();
+        })
+      : undefined;
     const readable = firstPresentationAdmitted.current
       ? undefined
       : waitForSourcePresentation(controller.signal, localHeaderFallbackMs);
@@ -99,6 +114,7 @@ export function useEvidenceSourceDetailRead({
           if (state.retainedSourceCurrent?.() === false) return lost();
           observation?.mark('source_open_detail_proof');
         }
+        settled = state;
         setResult({ reference, sourceOwner, attempt, reader, state });
       } catch {
         if (active())
@@ -116,6 +132,7 @@ export function useEvidenceSourceDetailRead({
       controller.abort();
       clear?.();
       remove?.();
+      owner?.remove();
       reveal.current = () => {};
     };
   }, [attempt, readSource, readColdSource, reader, reference, sourceOwner]);

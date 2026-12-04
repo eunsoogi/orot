@@ -32,7 +32,7 @@ test.each([
   'route',
   'replace',
 ] as const)(
-  'cold Visit bookmark requires a fresh, explicitly viewed immutable preview: %s',
+  'cold Visit bookmark saves only an explicitly viewed immutable preview: %s',
   async mode => {
     const f = await setup();
     const previous = AppState.currentState;
@@ -140,43 +140,17 @@ test.each([
           await fireEvent.press(screen.getByTestId(previewButton));
         });
         expect(await pinCount()).toBe(0);
-        if (mode === 'before-open-lock') {
-          expect(open).not.toHaveBeenCalled();
-          expect(screen.queryByTestId(saveButton)).toBeNull();
-          return;
-        }
+        // A locked or lock-notified preview still opens; no app witness is asked.
         expect(await screen.findByText(originalText)).toBeVisible();
+        expect(confirm).not.toHaveBeenCalled();
         expect(screen.getByText(reason)).toBeVisible();
-        if (mode === 'visible-lock' || mode === 'route') {
-          let releaseProtection!: (available: boolean) => void;
-          const protection = new Promise<boolean>(resolve => {
-            releaseProtection = resolve;
-          });
-          confirm.mockReturnValueOnce(protection);
-          const previousChecks = confirm.mock.calls.length;
-          await act(async () => {
-            await fireEvent.press(screen.getByTestId(saveButton));
-          });
-          expect(confirm).toHaveBeenCalledTimes(previousChecks + 1);
+        if (mode === 'route') {
+          // Leaving the route retires the preview; no save is possible.
           await act(() => {
-            if (mode === 'route') {
-              routeVisible = false;
-              visibility.forEach(cb => cb(false));
-              routeVisible = true;
-              visibility.forEach(cb => cb(true));
-            } else {
-              nativeListeners.forEach(cb =>
-                cb({ kind: 'protectedData', available: false } as Event),
-              );
-              nativeListeners.forEach(cb =>
-                cb({ kind: 'protectedData', available: true } as Event),
-              );
-            }
-          });
-          expect(screen.queryByText(originalText)).toBeNull();
-          await act(async () => {
-            releaseProtection(true);
-            await protection;
+            routeVisible = false;
+            visibility.forEach(cb => cb(false));
+            routeVisible = true;
+            visibility.forEach(cb => cb(true));
           });
           expect(screen.queryByText(originalText)).toBeNull();
           expect(screen.queryByTestId(saveButton)).toBeNull();
@@ -184,6 +158,12 @@ test.each([
           expect(await pinCount()).toBe(0);
           return;
         }
+        if (mode === 'visible-lock')
+          await act(() => {
+            nativeListeners.forEach(cb =>
+              cb({ kind: 'protectedData', available: false } as Event),
+            );
+          });
         if (mode === 'replace')
           await f.db.execute(
             'UPDATE conversation_artifacts SET result_json = ? WHERE id = ?',
@@ -201,7 +181,7 @@ test.each([
         await act(async () => {
           await fireEvent.press(screen.getByTestId(saveButton));
         });
-        if (mode === 'save') {
+        if (mode !== 'replace') {
           expect(
             await screen.findByText('보고서 링크를 기억에 보관했어요.'),
           ).toBeVisible();

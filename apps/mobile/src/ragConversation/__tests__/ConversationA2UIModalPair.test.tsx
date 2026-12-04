@@ -149,31 +149,6 @@ it('admits only one pending or open sheet and retires late contenders', async ()
   expect(screen.queryByText(evidence)).toBeNull();
   expect(screen.queryByText(method)).toBeNull();
 
-  let complete!: (available: boolean) => void;
-  let entered!: () => void;
-  const checking = new Promise<void>(resolve => {
-    entered = resolve;
-  });
-  protectedDataAvailable.mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        complete = resolve;
-        entered();
-      }),
-  );
-  await act(async () => {
-    const pending = open(0);
-    await checking;
-    await open(1);
-    expect(protectedDataAvailable).toHaveBeenCalledTimes(1);
-    current = false;
-    [...listeners].forEach(listener => listener());
-    current = true;
-    [...listeners].forEach(listener => listener());
-    complete(true);
-    await pending;
-  });
-  expect(screen.queryByTestId('conversation-a2ui-close-modal')).toBeNull();
   await open(1);
   expect(screen.getByText(method)).toBeTruthy();
   await open(0);
@@ -185,12 +160,22 @@ it('admits only one pending or open sheet and retires late contenders', async ()
   await open(0);
   expect(screen.getByText(evidence)).toBeTruthy();
   expect(screen.queryByText(method)).toBeNull();
+  // A lock notification keeps the open sheet; no protection probe is asked.
   await act(() => {
     [...nativeListeners].forEach(listener =>
       listener({ kind: 'protectedData', available: false }),
     );
   });
+  expect(screen.getByText(evidence)).toBeTruthy();
+  expect(protectedDataAvailable).not.toHaveBeenCalled();
+  // Owner retirement closes it.
+  await act(() => {
+    current = false;
+    [...listeners].forEach(listener => listener());
+  });
   expect(screen.queryByTestId('conversation-a2ui-close-modal')).toBeNull();
+  current = true;
+  await act(() => [...listeners].forEach(listener => listener()));
 
   const archive = storeConversationA2UILayout(root, answer);
   const restored = restoreConversationA2UILayout(archive, answer)!;

@@ -63,7 +63,8 @@ it('parks the exact admitted events and viewport across a normal return without 
   await act(() => earlier.onEventPress(intent)); // Actual native proof underway.
   const ranges = f.range.listScheduleEventsInRange;
   expect(ranges).toHaveBeenCalledTimes(3);
-  expect(f.protectionProbe).toHaveBeenCalledTimes(1);
+  // The first range read asks no app-side protection sample.
+  expect(f.protectionProbe).not.toHaveBeenCalled();
 
   await act(() => setPhase('inactive'));
   expect(f.native().presentation).toBe(earlier.presentation);
@@ -80,7 +81,7 @@ it('parks the exact admitted events and viewport across a normal return without 
   expect(f.native().sessionRevision).toBe(earlier.sessionRevision);
   expect(f.native().presentation).toBe(earlier.presentation);
   expect(ranges).toHaveBeenCalledTimes(3);
-  expect(f.protectionProbe).toHaveBeenCalledTimes(1);
+  expect(f.protectionProbe).not.toHaveBeenCalled();
   expect(view.queryByTestId('schedule-event-sheet')).toBeNull();
 
   await act(() => f.native().onEventPress(intent));
@@ -115,7 +116,7 @@ it('aborts a never-admitted first range before pause and waits until foreground 
 });
 
 it.each(['lock', 'calendar-change'] as const)(
-  'hard-clears a parked packet on %s without background range calls',
+  'a parked packet on %s: lock keeps it, a real calendar change clears it, without background range calls',
   async reason => {
     const setPhase = phases();
     const f = fixture();
@@ -131,24 +132,16 @@ it.each(['lock', 'calendar-change'] as const)(
     await act(() => setPhase('background'));
     expect(f.native().presentation).toBe(old.presentation);
     await act(() => (reason === 'lock' ? f.protectedData(false) : f.change()));
-    expect(f.native().presentation).toBe('');
+    expect(f.native().presentation).toBe(
+      reason === 'lock' ? old.presentation : '',
+    );
     expect(f.range.listScheduleEventsInRange).toHaveBeenCalledTimes(3);
     if (reason === 'lock') {
-      expect(f.native().active).toBe(false);
+      // Lock is not a deletion: the same session and rows return unchanged.
       await act(() => setPhase('active'));
-      expect(f.native().presentation).toBe('');
-      await act(() => f.protectedData(true));
-      expect(f.native().sessionRevision).toBeGreaterThan(old.sessionRevision);
-      await act(() => {
-        const host = f.native();
-        host.onSourceReady({
-          sessionRevision: host.sessionRevision,
-          sourceOwner: syntheticOwner('unlocked-source'),
-        });
-      });
-      await waitFor(() =>
-        expect(f.native().presentation).toContain('Synthetic appointment'),
-      );
+      expect(f.native().presentation).toBe(old.presentation);
+      expect(f.native().sessionRevision).toBe(old.sessionRevision);
+      expect(f.range.listScheduleEventsInRange).toHaveBeenCalledTimes(3);
     }
     await view.unmount();
     f.owner.stop();

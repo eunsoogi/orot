@@ -97,32 +97,19 @@ test.each([
   }
 });
 
-test('while native protection is held, locking retires the selected historical read permanently', async () => {
+test('a lock during the selected historical read does not retire it', async () => {
   const f = await fixture();
   const native = nativeProtection();
   try {
     await f.revise(84);
-    let release!: (allowed: boolean) => void;
-    let entered!: () => void;
-    const pending = new Promise<void>(resolve => {
-      entered = resolve;
-    });
-    native.verify.mockImplementationOnce(
-      () =>
-        new Promise<boolean>(resolve => {
-          release = resolve;
-          entered();
-        }),
-    );
     const controller = new AbortController();
     const lost = jest.fn(() => controller.abort());
     const reading = f.read(controller.signal, lost);
-    await pending;
     await act(() => native.lock());
-    expect(lost).toHaveBeenCalledTimes(1);
-    release(true);
-    expect(await reading).toBeNull();
-    expect(native.verify).toHaveBeenCalledTimes(1);
+    expect(lost).not.toHaveBeenCalled();
+    expect(await reading).not.toBeNull();
+    // No app-side protection witness is asked.
+    expect(native.verify).not.toHaveBeenCalled();
     expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
   } finally {
     f.close();

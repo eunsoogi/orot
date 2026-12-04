@@ -3,7 +3,7 @@ import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import { openEncounterReviewSessions } from './openSessions';
 import { proveLongEncounterPending } from './proveLongEncounterPending';
-import type { watchEncounterNativeAdmission } from './nativeAdmission';
+import type { EncounterOperation } from './encounterOperation';
 
 /** Prepare the original session before the caller's final provider-specific
  * presentation check. No result can bypass the session and revision proof. */
@@ -15,7 +15,7 @@ export async function prepareLongEncounterPending(input: {
     candidates: EncounterCandidate[];
     segments: EncounterPending['segments'];
   };
-  lease: NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
+  lease: EncounterOperation;
   signal: AbortSignal;
   current: () => boolean;
 }) {

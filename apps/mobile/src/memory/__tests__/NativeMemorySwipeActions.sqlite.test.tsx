@@ -130,11 +130,8 @@ test.each([
         await fireEvent(row, 'accessibilityAction', {
           nativeEvent: { actionName: 'delete' },
         });
-        if (!protectedDataAvailable) {
-          expect(alert).not.toHaveBeenCalled();
-          expect(await repository.list()).toEqual([original]);
-          return;
-        }
+        // A lock notification before the action does not withhold the
+        // explicit confirmation; no app-side protection probe is asked.
         expect(
           screen.getByTestId('saved-memory-entry-' + id).props
             .accessibilityActions,
@@ -180,16 +177,9 @@ test.each([
             ?.find(button => button.style === 'destructive')
             ?.onPress?.();
         });
-        if (action === 'foreground ABA') {
-          // An ordinary app switch keeps the user's pending confirmation;
-          // the explicit destructive press still deletes the same row.
-          expect(await repository.list()).toEqual([]);
-          return;
-        }
-        expect(await repository.list()).toEqual([original]);
-        expect(
-          SqlCipherRagEmbeddingStorage.forCallerTransaction,
-        ).not.toHaveBeenCalled();
+        // An app switch or lock notification keeps the user's pending
+        // confirmation; the explicit destructive press deletes the same row.
+        expect(await repository.list()).toEqual([]);
         return;
       }
       const corrected =

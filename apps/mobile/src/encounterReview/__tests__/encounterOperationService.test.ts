@@ -14,7 +14,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 
 const fixture = sqliteReviewFixture();
 
-test('production local review can restart when native protection returns', async () => {
+test('production local review starts without an app-side protection probe', async () => {
   const synthetic = syntheticEncounterModel(sourceId, true);
   const { provider } = synthetic.model;
   jest.mocked(resolveSelectedAiProvider).mockResolvedValue({
@@ -36,9 +36,7 @@ test('production local review can restart when native protection returns', async
       subscribe: () => () => {},
     },
   });
-  const protectedDataAvailable = jest
-    .fn(async () => true)
-    .mockResolvedValueOnce(false);
+  const protectedDataAvailable = jest.fn(async () => false);
   const cleanup = jest.fn();
   const bridge: ConversationExecutionAdapter = {
     bridgeAvailable: true,
@@ -54,14 +52,11 @@ test('production local review can restart when native protection returns', async
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
   const start = () =>
     service.start(sourceId, consent, new AbortController().signal);
-  expect(await start()).toEqual({ status: 'unavailable' });
-  expect(synthetic.calls()).toBe(0);
-  expect(await service.restore(sourceId, new AbortController().signal)).toEqual(
-    { status: 'idle' },
-  );
+  // A false native protection answer is not consulted; a real read decides.
   expect((await start()).status).toBe('pending');
   expect(synthetic.calls()).toBe(1);
+  expect(protectedDataAvailable).not.toHaveBeenCalled();
   expect(consent.authorize).not.toHaveBeenCalled();
-  expect(cleanup).toHaveBeenCalledTimes(2);
+  expect(cleanup).not.toHaveBeenCalled();
   expect(await fixture.rows()).toHaveLength(0);
 });

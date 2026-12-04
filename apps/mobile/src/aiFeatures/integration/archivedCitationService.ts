@@ -12,7 +12,6 @@ import { stableJson } from './evidenceUtils';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -83,7 +82,6 @@ export function createArchivedCitationService(
       createdAt: key.createdAt,
       ...(key.summary ? { summary: key.summary } : {}),
     };
-    let protection: ReturnType<typeof watchSavedReportNativeProtection>;
     try {
       const entry = await selected(target, key.ordinal, signal);
       if (
@@ -104,9 +102,7 @@ export function createArchivedCitationService(
         // This does not turn the original citation into a current model alias.
         if (target.summary && isPeriodSummarySource(entry.source)) {
           const query = entry.data.readHealthContext;
-          protection = watchSavedReportNativeProtection(signal, () => {});
-          if (!query || !(await protection?.confirm()) || signal.aborted)
-            return unavailable;
+          if (!query || signal.aborted) return unavailable;
           const scope = entry.source.scope;
           const report = await query(scope.window, [scope.topic], signal);
           return signal.aborted
@@ -135,9 +131,7 @@ export function createArchivedCitationService(
             record?.kind === 'health_observation' ||
             record?.kind === 'appointment'
           ) {
-            protection = watchSavedReportNativeProtection(signal, () => {});
-            if (!(await protection?.confirm()) || signal.aborted)
-              return unavailable;
+            if (signal.aborted) return unavailable;
             const latest = await entry.data.repository.readRecord(
               record.kind,
               record.id,
@@ -180,7 +174,6 @@ export function createArchivedCitationService(
       };
       const document = await readDocument();
       if (!document) return unavailable;
-      if (protection && !(await protection.confirm())) return unavailable;
       const current = await selected(target, key.ordinal, signal);
       return current &&
         entry.data.isCurrentDatabase?.() !== false &&
@@ -198,8 +191,6 @@ export function createArchivedCitationService(
         : unavailable;
     } catch {
       return unavailable;
-    } finally {
-      protection?.dispose();
     }
   }
   return { resolve, read };

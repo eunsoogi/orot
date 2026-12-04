@@ -17,7 +17,6 @@ import {
   type OverviewHeartSourceLifecycle,
 } from './overviewHeartSourceLifecycle';
 import * as workoutTrace from '../../healthkit/workoutReadDiagnostics';
-import { createWorkoutProtectionProbe } from '../../healthkit/workoutProtectionProbe';
 import {
   readOverviewWorkoutChoicePeriod,
   overviewWorkoutStorage,
@@ -66,8 +65,7 @@ export function useOverviewWorkoutPeriodHeartRate(
       else if (retired) trace.report('settlement', 'cancelled');
     });
     const { current, retire, dropTask } = slot;
-    const probe = createWorkoutProtectionProbe();
-    const confirm = confirmProtection(current, phase, probe, native);
+    const confirm = confirmProtection(current, phase);
     async function start(
       cause: workoutTrace.WorkoutReadCause,
       retryInterrupted = true,
@@ -196,7 +194,6 @@ export function useOverviewWorkoutPeriodHeartRate(
         retire,
         start,
         pause: admission.pause,
-        restored: probe.restored,
         pending: () => setState(loading),
       }),
     );

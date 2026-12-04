@@ -175,7 +175,7 @@ test('keeps settled results for the same local model while execution is rechecke
   expect(screen.queryByText('완료된 진료')).toBeNull();
 });
 
-test('retires visible classification and rejects a late completion after protection loss', async () => {
+test('keeps visible classification results across a protection-loss notification', async () => {
   const candidate = event('protected', '보호된 진료 결과', '2035-06-02');
   const appointments = repository();
   let emit!: (event: ConversationExecutionEvent) => void;
@@ -202,15 +202,10 @@ test('retires visible classification and rejects a late completion after protect
   await renderScreen([[candidate]], appointments);
   await fireEvent.press(importAction());
   await screen.findByText('보호된 진료 결과');
-  await act(async () => emit({ kind: 'protectedData', available: false }));
-  expect(screen.queryByText('보호된 진료 결과')).toBeNull();
-  await act(async () => emit({ kind: 'protectedData', available: true }));
-  await fireEvent.press(importAction());
-  await waitFor(() => expect(classify).toHaveBeenCalledTimes(2));
-  const saves = jest.mocked(appointments.confirmCalendarEvent).mock.calls
-    .length;
-  await act(async () => emit({ kind: 'protectedData', available: false }));
-  await act(async () => finish(result([candidate])));
-  expect(screen.queryByText('보호된 진료 결과')).toBeNull();
-  expect(appointments.confirmCalendarEvent).toHaveBeenCalledTimes(saves);
+  // A lock notification is not a deletion: the settled results stay and
+  // nothing reruns. The screen no longer subscribes to protection events.
+  await act(async () => emit?.({ kind: 'protectedData', available: false }));
+  expect(screen.getByText('보호된 진료 결과')).toBeTruthy();
+  expect(classify).toHaveBeenCalledTimes(1);
+  expect(finish).toBeUndefined();
 });

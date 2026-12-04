@@ -8,7 +8,6 @@ import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { loadRecentSourceMaterial } from '../recentSourceReader';
-import { hasRecordsNativeSnapshotSurface } from '../RecordsSnapshotSurface';
 import {
   recentRouteProps,
   recentTestExecution,
@@ -26,7 +25,6 @@ jest.mock('../recentSourceReader');
 test.each([true, false])(
   'Records without a UIKit receipt (protected access %s)',
   async allowed => {
-    expect(hasRecordsNativeSnapshotSurface).toBe(false);
     const phase = AppState.currentState;
     const diagnostics = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();

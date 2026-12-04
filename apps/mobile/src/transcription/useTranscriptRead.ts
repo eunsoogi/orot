@@ -6,7 +6,6 @@ import {
   useState,
 } from 'react';
 import { AppState } from 'react-native';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -74,9 +73,8 @@ export function useTranscriptRead(
           for (const deletedId of ids) pending.add(deletedId);
       if (!ids || (lastSource.current && ids.has(lastSource.current))) retire();
     });
-    const protection = conversationExecutionNative()?.subscribe(event => {
-      if (event.kind === 'protectedData' && !event.available) retire();
-    });
+    // A lock notification keeps the displayed transcript; only a real
+    // deletion, data clear or owner replacement retires it.
     const phase = AppState.addEventListener('change', value => {
       if (value === 'active' && readOwner.current?.() === false) retire();
     });
@@ -84,7 +82,6 @@ export function useTranscriptRead(
       invalidateOwner();
       clear();
       deletion();
-      protection?.();
       phase.remove();
     };
   }, [id, service]);

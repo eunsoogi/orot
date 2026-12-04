@@ -20,15 +20,6 @@ import {
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
 
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    ...jest.requireActual(
-      '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-    ),
-    hasAppointmentPreparationSnapshotSurface: true,
-  }),
-);
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
   openGeneratedReportReader: jest.fn(),
@@ -77,9 +68,10 @@ test.each([83, 'beats/min'])(
       const verify = jest.mocked(
         conversationExecutionNative()!.protectedDataAvailable,
       );
+      // A user-opened source asks no app-side protection witness.
       verify.mockResolvedValueOnce(false);
-      expect(await openSource()).toBeUndefined();
       const selected = await openSource();
+      expect(verify).not.toHaveBeenCalled();
       expect(selected).toBeDefined();
       const source = await selected?.read(new AbortController().signal);
       expect(source).toMatchObject({
@@ -118,10 +110,11 @@ test.each([83, 'beats/min'])(
         { target: sources.target, ordinal: sources.citations[0]!.ordinal },
         sources.citations[0],
       );
-      verify.mockResolvedValueOnce(false);
-      expect(await selected?.read(new AbortController().signal)).toEqual({
-        status: 'unavailable',
+      // A lock notification does not cancel a pressed source read.
+      expect(await selected?.read(new AbortController().signal)).toMatchObject({
+        status: 'available',
       });
+      expect(verify).not.toHaveBeenCalled();
       await ui.unmount();
       await f.quarantine();
       expect(await recent(f)).toBeUndefined();

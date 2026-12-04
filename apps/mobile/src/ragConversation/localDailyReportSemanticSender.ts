@@ -1,4 +1,3 @@
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { dispatchConversationMessage } from './conversationVisitDispatch';
 import {
@@ -86,14 +85,13 @@ export function delegateLocalDailyReportCommand(
     return legacy();
   }
   const controller = new AbortController();
-  const native = watchSavedReportNativeProtection(controller.signal, () => {});
   return (async () => {
     try {
       const model = await store
         .prepareLocalReportModel(id, controller.signal)
         .catch(() => undefined);
       if (!draft.current()) return;
-      if (model && (!(await native?.confirm()) || !draft.current())) return;
+      if (model && !draft.current()) return;
       const latest = latestReportArtifact(store, id);
       if (
         conversationEntryForSession(store, id) !== entry ||
@@ -101,7 +99,6 @@ export function delegateLocalDailyReportCommand(
       )
         return;
       if (!model?.current()) return legacy();
-      if (!native?.current()) return;
       draft.close();
       // The binder now owns a durable request. A selection move after
       // admission retires this send and never retries the write by another route.
@@ -113,7 +110,6 @@ export function delegateLocalDailyReportCommand(
             Boolean(
               signal &&
               !signal.aborted &&
-              native.current() &&
               model.current() &&
               observer?.inputOrigin === 'composer' &&
               !observer.photoInput &&
@@ -151,8 +147,7 @@ export function delegateLocalDailyReportCommand(
               reportBookmark: {
                 ...reportBookmark,
                 displayedReport: report.displayedReport,
-                confirmProtection: async () =>
-                  exact() && (await native.confirm()) && exact(),
+                confirmProtection: async () => exact(),
               },
               protectedLocalInput: true,
               suppressContextualOpening: true,
@@ -170,7 +165,6 @@ export function delegateLocalDailyReportCommand(
     } finally {
       draft.close();
       controller.abort();
-      native?.dispose();
     }
   })();
 }

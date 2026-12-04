@@ -1,15 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
-import {
-  AppointmentPreparationSnapshotSurface,
-  hasAppointmentPreparationSnapshotSurface,
-} from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import { AppState, View } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { QuestionCard } from '../nextVisitQuestions/QuestionCard';
 import { VisitQuestionTemplate } from '../nextVisitQuestions/VisitQuestionTemplate';
 import type { NextVisitQuestionsTheme } from '../nextVisitQuestions/types';
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
 import type { ArchivedVisitInlineQuestion } from '../storage/archivedVisitBookmarkAccess';
 import { archivedVisitBookmarkOriginal } from '../storage/archivedVisitBookmarkIdentity';
@@ -46,7 +41,6 @@ export function ArchivedConversationVisitQuestions({
     readonly ArchivedVisitInlineQuestion[] | null
   >();
   const settled = useRef<(() => boolean) | undefined>(undefined);
-  const [coverage, setCoverage] = useState<number>();
   const retirePresentation = useRef<() => void>(() => {});
   const visibleNow = visible?.() ?? true;
   const routeVisible =
@@ -95,8 +89,8 @@ export function ArchivedConversationVisitQuestions({
       setQuestions(undefined);
     };
     retirePresentation.current = lost;
-    const park = () =>
-      hasAppointmentPreparationSnapshotSurface && settled.current?.() === true;
+    // A settled display parks through lock and app phase on its own owner.
+    const park = () => settled.current?.() === true;
     const owner = captureReportBookmarkOwner({
       store,
       sessionId,
@@ -109,22 +103,14 @@ export function ArchivedConversationVisitQuestions({
     const retireSource = subscribeLocalSourceDeletion(lost);
     const current = () => !controller.signal.aborted && owner.current();
     if (current()) {
-      const native = watchSavedReportNativeProtection(
-        controller.signal,
-        lost,
-        undefined,
-        park,
-      );
       const read = async () => {
-        if (!native || !(await native.confirm()) || !current()) return;
+        if (!current()) return;
         const storage = await openSavedGeneratedReportReferences();
-        if (!(await native.confirm()) || !current()) return;
-        // The final asynchronous read is the source/row proof. Native loss
-        // during that read still retires this operation through the watcher.
+        if (!current()) return;
+        // The final asynchronous read is the source/row proof; lock and app
+        // phase do not retire it.
         const currentRead = () =>
-          native.current() &&
-          current() &&
-          storage.isCurrentDatabase?.() !== false;
+          current() && storage.isCurrentDatabase?.() !== false;
         const preview = await storage.readArchivedVisitBookmarkPreview({
           marker,
           lease,
@@ -133,11 +119,7 @@ export function ArchivedConversationVisitQuestions({
         // Only the projected rows survive; this display never holds write authority.
         if (preview) storage.abandonArchivedVisitBookmarkPreview(preview);
         if (currentRead()) {
-          if (
-            preview &&
-            hasAppointmentPreparationSnapshotSurface &&
-            storage.isCurrentDatabase?.()
-          )
+          if (preview && storage.isCurrentDatabase?.())
             settled.current = storage.isCurrentDatabase;
           setQuestions(preview?.questions ?? null);
         }
@@ -165,13 +147,7 @@ export function ArchivedConversationVisitQuestions({
   if (!routeVisible) return null;
   const display = settled.current && !settled.current() ? undefined : questions;
   return (
-    <AppointmentPreparationSnapshotSurface
-      onLocalized={next => {
-        retirePresentation.current();
-        setCoverage(next);
-      }}
-      presentationGeneration={coverage}
-    >
+    <View>
       {display === null ? (
         <AppText accessibilityRole="alert">
           {t('ragConversation.conversation.savedVisitQuestionsUnavailable')}
@@ -197,6 +173,6 @@ export function ArchivedConversationVisitQuestions({
           ))}
         </VisitQuestionTemplate>
       ) : null}
-    </AppointmentPreparationSnapshotSurface>
+    </View>
   );
 }

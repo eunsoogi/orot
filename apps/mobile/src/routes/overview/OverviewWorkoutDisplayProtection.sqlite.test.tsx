@@ -14,10 +14,7 @@ import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorC
 import { OverviewMetrics } from './OverviewMetrics';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-import {
-  expectUnifiedHeartLoading,
-  bindFixturePhase,
-} from './testSupport/overviewHeartForegroundFixture';
+import { bindFixturePhase } from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -116,14 +113,21 @@ test.each([
           }
           first.release();
         });
+        if (mode === 'lock-during-first-read') {
+          // A lock notification neither denies nor blanks the first read:
+          // the card settles to a value (the held reply or the selection's
+          // ordinary reread), never to the unavailable state.
+          await waitFor(() => expect(result()).toHaveTextContent(/\d+ BPM/), {
+            timeout: 4000,
+          });
+          expect(result()).not.toHaveTextContent(/확인할 수 없어요/);
+          return;
+        }
         expect(screen.queryByText('169 BPM')).toBeNull();
         if (mode === 'interrupted') {
           expect(await screen.findByText('120 BPM')).toBeVisible();
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
           expect(lane.cancelWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        } else {
-          expectUnifiedHeartLoading();
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         }
         return;
       }
@@ -133,9 +137,19 @@ test.each([
         const { DatabaseSync } = require('node:sqlite');
         const peer = new DatabaseSync(storage.filename);
         try {
-          peer.exec(
-            "INSERT INTO healthkit_sync_checkpoints VALUES ('synthetic-peer','changed','2035-01-01T00:00:00Z')",
-          );
+          // The app connection may briefly hold its write lock; a synchronous
+          // peer cannot wait in-thread, so yield and retry.
+          for (let attempt = 0; ; attempt++) {
+            try {
+              peer.exec(
+                "INSERT INTO healthkit_sync_checkpoints VALUES ('synthetic-peer','changed','2035-01-01T00:00:00Z')",
+              );
+              break;
+            } catch (error) {
+              if (attempt > 100 || !/locked/.test(String(error))) throw error;
+              await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+            }
+          }
         } finally {
           peer.close();
         }

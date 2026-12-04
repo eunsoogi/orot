@@ -4,7 +4,6 @@ import {
 } from '../storage/localDataClearEvents';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
 import { GeneratedVisitQuestionPreview } from '../memory/GeneratedVisitQuestionPreview';
 import {
@@ -119,15 +118,12 @@ export function ArchivedVisitQuestionBookmark({
       retire(flight);
       return;
     }
-    const native = watchSavedReportNativeProtection(controller.signal, lost);
-    if (!native) {
-      lost();
-      return;
-    }
-    flight.confirm = native.confirm;
+    // The explicit preview/save reads the real store; no app-side witness.
+    const confirm = async () => flight.current();
+    flight.confirm = confirm;
     setStatus({ kind: 'loading' });
     try {
-      if (!(await native.confirm()) || !flight.current()) return;
+      if (!flight.current()) return;
       const storage = await openSavedGeneratedReportReferences();
       if (!flight.current()) return;
       flight.storage = storage;
@@ -138,7 +134,7 @@ export function ArchivedVisitQuestionBookmark({
       });
       if (preview && flight.current()) flight.preview = preview;
       else if (preview) storage.abandonArchivedVisitBookmarkPreview(preview);
-      if (!(await native.confirm()) || !flight.current()) return;
+      if (!(await confirm())) return;
       if (!preview)
         throw new Error('The visit preview is no longer available.');
       setStatus({ kind: 'preview', preview, saving: false });

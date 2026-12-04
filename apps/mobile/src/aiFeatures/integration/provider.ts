@@ -2,10 +2,7 @@ import { readySelection } from './selectedAiProviderResolution';
 import { t } from '../../i18n';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { selectedChatGPTAccountId } from './savedChatGPTModelLabel';
-import {
-  publishSavedChatGPTNames,
-  type ReadReturningChatGPTTitle,
-} from './readSavedChatGPTPresentation';
+import { publishSavedChatGPTNames } from './readSavedChatGPTPresentation';
 import {
   APPLE_PCC_PROVIDER_ID,
   APPLE_PCC_MODEL_ID,
@@ -39,11 +36,7 @@ export interface ConversationModelDisplayObserver {
   readonly platformRefreshOnly?: SavedPlatformChoice;
   selection(witness: OnDeviceSelectionWitness | null): void;
   savedPlatformName(name: string, platform: SavedPlatformChoice): void;
-  savedChatGPTName?(
-    name: string,
-    credential: OnDeviceSelectionWitness,
-    onReturn?: ReadReturningChatGPTTitle,
-  ): void;
+  savedChatGPTName?(name: string, credential: OnDeviceSelectionWitness): void;
 }
 
 export type ResolveConversationModelDisplay = (
@@ -187,9 +180,6 @@ export async function resolveSelectedAiProvider(
     if (display?.savedChatGPTName && selectionWitness && credentialWitness) {
       publishSavedChatGPTNames({
         selection,
-        selectionStore,
-        listAccounts: () => chatGPTServices.listAccounts(),
-        accountId,
         selectionCurrent: selectionWitness,
         credentialCurrent: credentialWitness,
         subscribeCredential: chatGPTCredentialMutation.subscribe,

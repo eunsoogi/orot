@@ -21,8 +21,8 @@ function deferred<T>() {
 test.each([
   'missing native protection',
   'missing selection witness',
-  'stale protection after background',
-] as const)('never publishes PCC presentation with %s', async scenario => {
+  'background and return',
+] as const)('PCC presentation with %s', async scenario => {
   const selected = {
     providerId: APPLE_PCC_PROVIDER_ID,
     modelId: APPLE_PCC_MODEL_ID,
@@ -53,12 +53,7 @@ test.each([
     .fn()
     .mockReturnValueOnce(firstAvailability.promise)
     .mockReturnValue(secondAvailability.promise);
-  const firstProtection = deferred<boolean>();
-  const nextProtection = deferred<boolean>();
-  const protectedDataAvailable = jest
-    .fn()
-    .mockReturnValueOnce(firstProtection.promise)
-    .mockReturnValue(nextProtection.promise);
+  const protectedDataAvailable = jest.fn(async () => true);
   let nativeEvent = (_event: ConversationExecutionEvent) => {};
   const close = jest.fn();
   jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(selected);
@@ -109,34 +104,27 @@ test.each([
       screen.getByTestId('ai-feature-select-provider').props.accessibilityState
         .busy;
     expect(loadPccOption).toHaveBeenCalledTimes(1);
-    expect(title()).toBeNull();
-    if (scenario === 'stale protection after background') {
-      expect(protectedDataAvailable).toHaveBeenCalledTimes(1);
-      await emit({ kind: 'phase' });
-      await emit({ kind: 'foreground' });
-      expect(protectedDataAvailable).toHaveBeenCalledTimes(2);
-      // Both values from the old episode arrive while new protection is unproven.
-      await act(async () => firstProtection.resolve(true));
-      await act(async () => firstAvailability.resolve(option));
+    if (scenario === 'missing selection witness') {
+      // A missing selection witness is a real ownership failure.
       expect(title()).toBeNull();
-      expect(loadPccOption).toHaveBeenCalledTimes(1);
-      await act(async () => nextProtection.resolve(true));
-      expect(title()).toBeTruthy();
-      expect(busy()).toBe(true);
-      expect(loadPccOption).toHaveBeenCalledTimes(2);
-      await act(async () => secondAvailability.resolve(option));
-      expect(title()).toBeTruthy();
+      await emit({ kind: 'phase' });
+      await act(async () => firstAvailability.resolve(option));
+      await emit({ kind: 'foreground' });
+      expect(title()).toBeNull();
       expect(busy()).toBe(false);
     } else {
-      await emit({ kind: 'phase' });
+      // No app protection approval gates the saved name, and an app return
+      // keeps it without another availability read.
+      expect(title()).toBeTruthy();
+      if (scenario === 'background and return') await emit({ kind: 'phase' });
       await act(async () => firstAvailability.resolve(option));
-      expect(title()).toBeNull();
-      await emit({ kind: 'foreground' });
-      expect(title()).toBeNull();
+      if (scenario === 'background and return')
+        await emit({ kind: 'foreground' });
+      expect(title()).toBeTruthy();
       expect(busy()).toBe(false);
-      expect(loadPccOption).toHaveBeenCalledTimes(1);
-      expect(protectedDataAvailable).not.toHaveBeenCalled();
     }
+    expect(loadPccOption).toHaveBeenCalledTimes(1);
+    expect(protectedDataAvailable).not.toHaveBeenCalled();
     expect(generate).not.toHaveBeenCalled();
     await view.unmount();
   } finally {

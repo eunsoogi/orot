@@ -2,11 +2,10 @@ import { TranscriptEvidenceSegmentSchema } from '@orot/domain';
 import { requireLiveCheckpointSource } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
-import { watchEncounterNativeAdmission } from './nativeAdmission';
+import { watchEncounterOperation } from './encounterOperation';
 import { currentEncounterTranscriptPageSql } from '../agent/encounter/currentTranscriptPageSql';
 
 const PAGE_SIZE = 16;
-type NativeProtection = Parameters<typeof watchEncounterNativeAdmission>[0];
 
 function unavailable(): never {
   throw new Error('The selected recording is no longer admissible.');
@@ -21,14 +20,12 @@ export async function openLocalTranscriptPages(input: {
   database: SqlDatabase;
   sourceId: string;
   signal: AbortSignal;
-  native: NativeProtection;
   ownerCurrent: () => boolean;
 }) {
   const { database, sourceId } = input;
   const epoch = acquireIndependentReadEpoch(database);
   if (!epoch) unavailable();
-  const lease = watchEncounterNativeAdmission(
-    input.native,
+  const lease = watchEncounterOperation(
     input.signal,
     () => epoch.current() && input.ownerCurrent(),
   );

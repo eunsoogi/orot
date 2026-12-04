@@ -18,7 +18,6 @@ import {
 } from './protectedReadEpoch';
 import { hasHistoricalMemoryRevocation } from './historicalMemoryRevocation';
 import { ownsHistoricalVisitMemory } from './historicalVisitMemoryAuthority';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 
 type HistoricalMemory = {
   readonly id: string;
@@ -33,35 +32,18 @@ export async function readHistoricalSavedMemory(
   isSelectionCurrent: () => boolean = () => true,
 ): Promise<HistoricalMemory | null> {
   if (!id || id !== id.trim()) return null;
-  const protection = conversationExecutionNative();
-  if (!protection?.bridgeAvailable) return null;
+  // Selection ownership only: an app phase change or lock notification does
+  // not cancel the selected detail, and no app protection witness is asked.
+  // A real storage open failure rejects as a read failure.
   const lifetime = new AbortController();
-  const current = () =>
-    !lifetime.signal.aborted &&
-    protection.currentPhase?.() === 'active' &&
-    isSelectionCurrent();
-  const confirm = async () => {
-    try {
-      return (await protection.protectedDataAvailable()) === true;
-    } catch {
-      return false;
-    }
-  };
-  const unsubscribe = protection.subscribe(event => {
-    if (
-      event.kind === 'phase' ||
-      (event.kind === 'protectedData' && !event.available)
-    )
-      lifetime.abort();
-  });
+  const current = () => !lifetime.signal.aborted && isSelectionCurrent();
   try {
-    if (!current() || !(await confirm()) || !current()) return null;
-    // A cached encrypted handle alone does not prove the device can currently reveal data.
+    if (!current()) return null;
     const database = await openLocalAgentMemoryDatabase();
     if (!current()) return null;
     let deadline: number | undefined;
     const acquireAfterSettlement = async () => {
-      // The initial witness and one fresh proof share an admission budget.
+      // The initial read and one fresh attempt share an admission budget.
       // Settlement proves neither that this owner is still selected nor that
       // the old bytes may be returned.
       deadline ??= performance.now() + 2_500;
@@ -74,8 +56,6 @@ export async function readHistoricalSavedMemory(
           lifetime.signal,
         )) ||
         !current() ||
-        !(await confirm()) ||
-        !current() ||
         (await openLocalAgentMemoryDatabase()) !== database ||
         !current() ||
         performance.now() >= deadline
@@ -87,7 +67,7 @@ export async function readHistoricalSavedMemory(
       acquireIndependentReadEpoch(database) ?? (await acquireAfterSettlement());
     if (!epoch) return null;
     // A same-owner commit can retire the witness after the SQLite snapshot
-    // settles or during the UIKit check. Never return those first bytes:
+    // settles. Never return those first bytes:
     // allow one fresh exact proof, not a retry of missing or revoked content.
     let originalBytes: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -100,8 +80,6 @@ export async function readHistoricalSavedMemory(
         if (
           !original ||
           (originalBytes !== undefined && originalBytes !== original.bytes) ||
-          !current() ||
-          !(await confirm()) ||
           !current()
         )
           return null;
@@ -121,7 +99,6 @@ export async function readHistoricalSavedMemory(
     return null;
   } finally {
     lifetime.abort();
-    unsubscribe();
   }
 }
 

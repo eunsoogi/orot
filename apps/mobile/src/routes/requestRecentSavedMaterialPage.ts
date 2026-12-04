@@ -1,12 +1,9 @@
 import {
   bindRecentDiagnosticPage,
   startRecentReadAttempt,
-  traceRecentReadAttempt,
 } from '../providers/recentReadAttempt';
 import { createRecentPublicationStage } from './recentPublicationStage';
 import {
-  reportRecentReadStage,
-  verifyRecentReadAdmission,
   observeRecentReadStage,
   enterRecentReadGate,
 } from './recentSavedMaterialReadDiagnostics';
@@ -23,8 +20,6 @@ export type {
   RecentPageState,
   RecentPageWitness,
 } from './recentSavedMaterialPageTypes';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-export { isProtectedDataReadable } from './recentDataProtection';
 import { BoundReadRevisionChanged } from '../storage/boundReadResultWitness';
 import { recentPageSize } from './RecordsRecentTimeline';
 import { linkRecentRefresh, type RecentPageRefresh } from './recentPageRefresh';
@@ -39,7 +34,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     settledOwner,
     captureCurrent,
     canAccess,
-    requireBridge,
     metadataOnly,
     awaitWriterSettlement,
     load,
@@ -63,7 +57,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   pending.current = operation;
   startRecentReadAttempt(operation.signal);
   const current = () => ownsRead() && !operation.signal.aborted;
-  const protection = metadataOnly ? null : conversationExecutionNative();
   let retained = false;
   let publishedWitness = false;
   let witness: RecentPageWitness | undefined;
@@ -82,27 +75,11 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       setState(previous => (previous === 'loading' ? 'ready' : previous));
   };
   const unlink = epoch && linkRecentRefresh(epoch, operation, release);
-  const verify = () =>
-    metadataOnly
-      ? Promise.resolve(current())
-      : verifyRecentReadAdmission(
-          protection,
-          current,
-          refuse,
-          operation.signal,
-        );
+  // Ownership only: the read asks no app-side protection witness. A real
+  // storage failure surfaces from the source read itself.
+  const verify = () => Promise.resolve(current());
   try {
     setState('loading');
-    if (!metadataOnly && !protection?.bridgeAvailable) {
-      reportRecentReadStage('recent_records_admission', 'failed');
-      traceRecentReadAttempt(operation.signal, 'admission', 'unavailable');
-      if (requireBridge || epoch) refuse();
-      else {
-        setMore(false);
-        setState('ready');
-      }
-      return false;
-    }
     if (!(await verify()) || !current()) return false;
     const read = () =>
       observeRecentReadStage(
@@ -226,9 +203,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     } else publish();
     return true;
   } catch (error) {
-    // Only a failure under current native admission can leave another
-    // independently verified stream visible. Lock or bridge denial fails closed.
-    if ((await verify()) && current()) {
+    if (current()) {
       if (witness && error instanceof BoundReadRevisionChanged) refuse();
       else setState('failed');
       epoch?.fail();

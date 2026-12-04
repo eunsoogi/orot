@@ -242,5 +242,5 @@ it('returns to the existing Schedule without remounting native after definitive 
   expect(view.queryByTestId('synthetic-native-schedule')).toBeNull();
 });
 
-it('admits real native ranges after transition and rejects an old probe after re-entry', () =>
+it('admits real native ranges after transition without a protection sample', () =>
   proveOwnedScheduleTransition(fixture(), () => mockHost));

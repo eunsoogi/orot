@@ -5,7 +5,7 @@ import {
   type ReadObservedVoiceQuote,
 } from '../ConversationObservedVoiceQuote';
 
-test('a backgrounded or replaced explicit tap cannot reveal its delayed local quote', async () => {
+test('a backgrounded explicit tap keeps its read and reveals the quote on return', async () => {
   let onAppChange: ((phase: AppStateStatus) => void) | undefined;
   const app = jest
     .spyOn(AppState, 'addEventListener')
@@ -36,7 +36,8 @@ test('a backgrounded or replaced explicit tap cannot reveal its delayed local qu
       AppState.currentState = 'background';
       onAppChange?.('background');
     });
-    expect(capturedSignal?.aborted).toBe(true);
+    // App phase no longer cancels the user's own explicit read.
+    expect(capturedSignal?.aborted).toBe(false);
     await act(async () => {
       AppState.currentState = 'active';
       onAppChange?.('active');
@@ -47,7 +48,8 @@ test('a backgrounded or replaced explicit tap cannot reveal its delayed local qu
         lines: [{ order: 1, role: 'user', text: 'Synthetic delayed caption' }],
       });
     });
-    expect(screen.queryByText(/Synthetic delayed caption/)).toBeNull();
+    expect(screen.getByText(/Synthetic delayed caption/)).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(1);
   } finally {
     await screen.unmount();
     AppState.currentState = old;

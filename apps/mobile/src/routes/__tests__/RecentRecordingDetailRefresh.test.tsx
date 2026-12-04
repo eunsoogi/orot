@@ -87,35 +87,27 @@ test('Recent Records registers one native refresh that only rereads the exact sa
   expect(controller.getSnapshot().currentRoute.name).toBe('recording-review');
 });
 
-test('silently lost protection hides metadata and allows retry; selected deletion retires a held refresh', async () => {
+test('a pull reads without an app witness; a real failure keeps panels; selected deletion retires a held refresh', async () => {
   const { original } = await open();
-  let protectedData: boolean | null = true;
+  const available = jest.fn(async () => false);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     ...recentTestExecution,
-    protectedDataAvailable: async () => protectedData,
+    protectedDataAvailable: available,
   });
   const settled = screen.getByTestId('recording-review-layout');
-  protectedData = null;
-  await pull();
-  expect(read).not.toHaveBeenCalled();
-  expect(screen.getByTestId('recording-review-layout')).toBe(settled);
-  protectedData = true;
-  read.mockImplementationOnce(async () => {
-    protectedData = false;
-    return { ...original, recordingDurationMs: 95000 };
-  });
-  await pull();
-  expect(screen.queryByText('01:35')).toBeNull();
-  expect(
-    screen.getByText('기기 잠금을 해제한 뒤 아래로 당겨 다시 시도해 주세요.'),
-  ).toBeVisible();
-  protectedData = true;
-  read.mockRejectedValueOnce(new Error('synthetic unavailable after lock'));
-  await pull();
-  expect(screen.queryByTestId('recording-review-layout')).toBeNull();
   read.mockResolvedValueOnce({ ...original, recordingDurationMs: 95000 });
   await pull();
   expect(screen.getByText('01:35')).toBeVisible();
+  expect(screen.getByTestId('recording-review-layout')).toBe(settled);
+  expect(available).not.toHaveBeenCalled();
+  read.mockRejectedValueOnce(new Error('synthetic real read failure'));
+  await pull();
+  expect(screen.getByTestId('recording-review-layout')).toBe(settled);
+  expect(
+    screen.getByText(
+      '녹음 정보를 불러오지 못했어요. 아래로 당겨 다시 시도해 주세요.',
+    ),
+  ).toBeVisible();
   const held = holdRecentTestPage<RecordingMetadataResult>();
   read.mockReturnValueOnce(held.promise);
   await pull();
@@ -173,7 +165,7 @@ test('a transient read failure never remounts authorized panels or interrupts pe
   expect(play).toHaveBeenCalledWith(original.id, 0, 95000, expect.any(Symbol));
 });
 
-test('a native lock event stays revoked for the held metadata read even after native unlock', async () => {
+test('a native lock notification does not revoke displayed metadata or a held pull', async () => {
   const listeners = new Set<
     (
       event: import('../../ragConversation/conversationExecutionLease').ConversationExecutionEvent,
@@ -189,24 +181,19 @@ test('a native lock event stays revoked for the held metadata read even after na
     },
   });
   const { original } = await open();
+  const settled = screen.getByTestId('recording-review-layout');
   const held = holdRecentTestPage<RecordingMetadataResult>();
   read.mockReturnValueOnce(held.promise);
   await pull();
   await act(async () => {
     for (const listener of listeners)
       listener({ kind: 'protectedData', available: false });
-    for (const listener of listeners)
-      listener({ kind: 'protectedData', available: true });
     held.resolve({ ...original, recordingDurationMs: 95000 });
   });
-  expect(screen.queryByText('01:35')).toBeNull();
-  expect(
-    screen.getByText('기기 잠금을 해제한 뒤 아래로 당겨 다시 시도해 주세요.'),
-  ).toBeVisible();
-  expect(control().props.refreshing).toBe(false);
-  read.mockResolvedValueOnce({ ...original, recordingDurationMs: 95000 });
-  await pull();
   expect(screen.getByText('01:35')).toBeVisible();
+  expect(screen.getByTestId('recording-review-layout')).toBe(settled);
+  expect(control().props.refreshing).toBe(false);
+  expect(read).toHaveBeenCalledTimes(1);
 });
 
 test('a timed-out pull allows one new exact read and cannot publish late', async () => {

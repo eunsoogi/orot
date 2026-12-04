@@ -1,7 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { t } from '../../i18n';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 
@@ -19,38 +18,28 @@ test.each([
   'protected loss',
   'background',
 ] as const)(
-  'rechecks foreground if native briefly resigns after the result proof: %s',
+  'parks a native reply if the app briefly resigns before publication: %s',
   async outcome => {
     const lane = await setup();
     const appState = AppState.currentState;
     AppState.currentState = 'active';
-    const original = conversationExecutionNative();
-    if (!original) throw new Error('Missing native fixture.');
-    let protectedAfterResult = false;
     let paused = false;
-    const hasNativeResult = () =>
-      lane.queryWorkoutPeriodHeartRate.mock.calls.length === 1;
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      ...original,
-      async protectedDataAvailable() {
-        const available = await original.protectedDataAvailable();
-        protectedAfterResult ||= hasNativeResult() && available === true;
-        return available;
-      },
-      currentPhase() {
-        const phase = original.currentPhase?.() ?? 'unknown';
-        if (phase === 'active' && protectedAfterResult && !paused) {
-          paused = true;
-          queueMicrotask(() => lane.transition('inactive'));
-        }
-        return phase;
-      },
+    // Resign right after the native reply, before the card publishes it.
+    const stock = lane.queryWorkoutPeriodHeartRate.getMockImplementation()!;
+    lane.queryWorkoutPeriodHeartRate.mockImplementation(async request => {
+      const reply = await stock(request);
+      if (!paused) {
+        paused = true;
+        queueMicrotask(() => lane.transition('inactive'));
+      }
+      return reply;
     });
     if (outcome === 'visible empty')
-      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async period => ({
-        ...resultFor(period),
-        status: 'emptyVisible',
-      }));
+      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async period => {
+        paused = true;
+        queueMicrotask(() => lane.transition('inactive'));
+        return { ...resultFor(period), status: 'emptyVisible' };
+      });
     try {
       const ui = await render(
         <OverviewWorkoutHeartRateCard
@@ -77,7 +66,8 @@ test.each([
               : outcome === 'visible empty'
                 ? t('healthRecords.workoutHeartRate.periodEmpty')
                 : outcome === 'protected loss'
-                  ? t('healthRecords.workoutHeartRate.periodUnavailable')
+                  ? // A lock notification does not deny the parked reply.
+                    '120 BPM'
                   : t('healthRecords.loading'),
           ),
         );

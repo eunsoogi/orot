@@ -85,7 +85,6 @@ export type Stage =
   | 'saved_memory_read'
   | 'saved_memory_wait'
   | 'encounter_review_selection'
-  | 'encounter_review_native_admission'
   | 'encounter_review_extraction'
   | 'saved_memory_historical_missing'
   | 'saved_memory_historical_shape'

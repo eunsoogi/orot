@@ -1,18 +1,16 @@
 import { useContext, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
-import { watchEncounterNativeAdmission } from '../encounterReview/nativeAdmission';
+import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
-import { conversationExecutionNative } from './conversationExecutionNative';
 import { ConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
 import { archivedRichTextDisplayBinding } from './archivedRichTextDisplayBinding';
 import type { ConversationA2UINode } from './conversationA2UI';
 
-/** Confirm native foreground and the existing selected-page revision before
- * displaying any recalled rich text. No automatic SQLite read or retry. */
+/** Confirm the existing selected-page revision before displaying recalled rich
+ * text. App phase and lock notifications keep it; no automatic read or retry. */
 export function ArchivedRichTextSurface({
   root,
   testID,
@@ -29,23 +27,17 @@ export function ArchivedRichTextSurface({
   }>();
   const current = () =>
     binding?.revision.current() === true &&
-    owner?.hasArchive?.(root, binding.lease) === true &&
-    AppState.currentState === 'active';
+    owner?.hasArchive?.(root, binding.lease) === true;
   useEffect(() => {
     const isCurrent = () =>
       binding?.revision.current() === true &&
-      owner?.hasArchive?.(root, binding.lease) === true &&
-      AppState.currentState === 'active';
+      owner?.hasArchive?.(root, binding.lease) === true;
     if (!binding || !owner || !isCurrent()) return;
     const controller = new AbortController();
     const retire = () => controller.abort();
     const stopRevision = binding.revision.watch(retire);
     if (!stopRevision) return;
-    const native = watchEncounterNativeAdmission(
-      conversationExecutionNative(),
-      controller.signal,
-      isCurrent,
-    );
+    const native = watchEncounterOperation(controller.signal, isCurrent);
     const stopOwner = owner.subscribe(() => {
       if (!isCurrent()) retire();
     });

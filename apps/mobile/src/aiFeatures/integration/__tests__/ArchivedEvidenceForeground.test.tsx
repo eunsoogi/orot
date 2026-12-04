@@ -9,17 +9,11 @@ import {
 import { useEvidenceSourceDetailRead } from '../useEvidenceSourceDetailRead';
 import type { EvidenceSourceReadResult } from '../evidenceRegistry';
 
-jest.mock(
-  '../../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-  }),
-);
 jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['lock', 'delete', 'local clear'])(
+test.each(['lock', 'delete', 'local clear', 'owner-only replacement'])(
   'settled archive evidence survives ordinary resumption and %s',
   async retirement => {
     const previous = AppState.currentState;
@@ -39,6 +33,7 @@ test.each(['lock', 'delete', 'local clear'])(
     const emit: Handler = event => {
       for (const handler of [...handlers]) handler(event);
     };
+    let ownerCurrent = true;
     AppState.currentState = 'active';
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
@@ -55,7 +50,7 @@ test.each(['lock', 'delete', 'local clear'])(
     });
     const state: EvidenceSourceReadResult = {
       status: 'available',
-      retainedSourceCurrent: () => true,
+      retainedSourceCurrent: () => ownerCurrent,
       document: { sourceKind: 'personal_record', records: [] },
     };
     const readColdSource = jest.fn(async () => state);
@@ -96,7 +91,13 @@ test.each(['lock', 'delete', 'local clear'])(
         if (retirement === 'lock')
           emit({ kind: 'protectedData', available: false });
         else if (retirement === 'delete') notifyLocalSourceDeleted();
-        else notifyLocalDataCleared();
+        else if (retirement === 'local clear') notifyLocalDataCleared();
+        else {
+          // Same data, new owner: no clear or deletion is announced.
+          ownerCurrent = false;
+          phase('background');
+          phase('active');
+        }
       });
       if (retirement === 'lock') {
         // A lock notification is not a data change: keep the same source.

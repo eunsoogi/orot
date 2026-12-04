@@ -1,7 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import { holdOverviewSavedReportContinuity } from './overviewSavedReportContinuity';
-import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 
 export type SelectedPossibilityAdmission = Readonly<{
   isCurrentDatabase: (owner: SqlDatabase) => boolean;
@@ -12,7 +11,7 @@ export type SelectedPossibilityAdmission = Readonly<{
   };
 }>;
 
-/** Keep the exact opened view under native, route and SQL authority through paint. */
+/** Keep the exact opened view under route and SQL authority through paint. */
 export function holdSelectedPossibilityAdmission(
   database: SqlDatabase,
   signal: AbortSignal,
@@ -55,35 +54,23 @@ export function holdSelectedPossibilityAdmission(
     admission.retireSelection(reason);
   };
   signal.addEventListener('abort', dispose, { once: true });
-  const native = watchSavedReportNativeProtection(
-    controller.signal,
-    () => retire('protection'),
-    undefined,
-    admission.parkSettledBody,
-  );
+  // Only a real write or owner change retires the view; lock and lifecycle do not.
   unsubscribe = epoch.beforeDispatch(() => retire('writer'));
-  if (!native || !unsubscribe) {
+  if (!unsubscribe) {
     dispose();
     return;
   }
   const current = () =>
     !signal.aborted &&
     !controller.signal.aborted &&
-    native.current() &&
     admission.isCurrentDatabase(database) &&
     epoch.current();
   return {
     current,
-    renderCurrent: () =>
-      positive &&
-      (current() ||
-        (!controller.signal.aborted &&
-          !signal.aborted &&
-          admission.isCurrentDatabase(database) &&
-          epoch.current() &&
-          admission.parkSettledBody?.() === true)),
+    renderCurrent: () => positive && current(),
     async confirm() {
-      if (!current() || !(await native.confirm()) || !current()) return false;
+      await null;
+      if (!current()) return false;
       positive = true;
       return true;
     },

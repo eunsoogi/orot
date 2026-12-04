@@ -129,29 +129,37 @@ test('known saved ChatGPT identity shows while its catalog is held, including wa
   expect(f.row().props.accessibilityState.busy).toBe(false);
 });
 
-test.each(['credential rotation', 'background'] as const)(
-  'late catalog cannot revive the saved label after %s',
-  async scenario => {
-    const f = setup();
-    let finish = () => {};
-    try {
-      await render(f.mount(0));
-      await f.accountReady();
-      expect(screen.getByText('GPT-6.2 Sol')).toBeTruthy();
-      await act(() => {
-        if (scenario === 'credential rotation')
-          finish = chatGPTCredentialMutation.begin();
-        else f.event({ kind: 'phase' });
-      });
-      await f.ready();
-      expect(screen.queryByText('GPT-6.2 Sol')).toBeNull();
-      expect(screen.queryByText('Verified catalog name')).toBeNull();
-      expect(f.listModels).toHaveBeenCalledTimes(1);
-    } finally {
-      finish();
-    }
-  },
-);
+test('late catalog cannot revive the saved label after credential rotation', async () => {
+  const f = setup();
+  let finish = () => {};
+  try {
+    await render(f.mount(0));
+    await f.accountReady();
+    expect(screen.getByText('GPT-6.2 Sol')).toBeTruthy();
+    await act(() => {
+      finish = chatGPTCredentialMutation.begin();
+    });
+    await f.ready();
+    expect(screen.queryByText('GPT-6.2 Sol')).toBeNull();
+    expect(screen.queryByText('Verified catalog name')).toBeNull();
+    expect(f.listModels).toHaveBeenCalledTimes(1);
+  } finally {
+    finish();
+  }
+});
+
+test('a background keeps the saved label and lets its own catalog settle', async () => {
+  const f = setup();
+  await render(f.mount(0));
+  await f.accountReady();
+  expect(screen.getByText('GPT-6.2 Sol')).toBeTruthy();
+  await act(() => f.event({ kind: 'phase' }));
+  expect(screen.getByText('GPT-6.2 Sol')).toBeTruthy();
+  await f.ready();
+  expect(screen.getByText('Verified catalog name')).toBeTruthy();
+  expect(f.listModels).toHaveBeenCalledTimes(1);
+  expect(f.load).toHaveBeenCalledTimes(1);
+});
 
 test('an unknown saved id is not rendered before verified catalog ownership', async () => {
   const f = setup('opaque-custom-label');

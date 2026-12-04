@@ -6,19 +6,11 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
-import { readVisitProtectionGeneration } from '../localEncounterProtection';
 import { settleEncounterDisplay } from '../settledEncounterDisplay';
 import { EncounterReviewController } from '../controller';
 
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-  }),
-);
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../storage/protectedReadRevision');
-jest.mock('../localEncounterProtection');
 
 const originalPhase = AppState.currentState;
 afterEach(() => {
@@ -55,12 +47,8 @@ test.each([
       },
     } as NonNullable<ReturnType<typeof conversationExecutionNative>>);
     let selectionCurrent = true;
-    let currentGeneration = 'generation-A';
     let changedSelection = () => {};
     let changedRevision = () => {};
-    jest
-      .mocked(readVisitProtectionGeneration)
-      .mockImplementation(async () => currentGeneration);
     jest.mocked(captureIndependentReadRevision).mockReturnValue({
       current: () => true,
       watch: retire => {
@@ -149,12 +137,10 @@ test.each([
     if (scenario === 'revision') changedRevision();
     if (scenario === 'missed lock') {
       await move('background');
-      currentGeneration = 'generation-B';
       await move('active');
     }
     if (scenario === 'lock' || scenario === 'missed lock') {
       expect(controller.state.pending).toBe(original);
-      expect(readVisitProtectionGeneration).not.toHaveBeenCalled();
     } else expect(controller.state.pending).toBeUndefined();
     lifetime.abort();
   },

@@ -56,7 +56,6 @@ export type ConversationExecutionEvent =
     }
   | { readonly kind: 'foreground' }
   | { readonly kind: 'continuation-foreground' }
-  | { readonly kind: 'overview-scene-retired' }
   | { readonly kind: 'phase' }
   | { readonly kind: 'protectedData'; readonly available: boolean };
 export interface ConversationExecutionAdapter extends ConversationBackgroundReporter {

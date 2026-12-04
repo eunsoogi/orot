@@ -14,7 +14,6 @@ import {
   source,
 } from '../../transcription/testSupport/transcriptEvidenceServiceFixtures';
 import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
-import type { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { subscribeRecordingTitleCommitted } from '../recordingTitleCommit';
 import { createRecordingTitleGeneration } from '../recordingTitleGeneration';
 
@@ -48,25 +47,7 @@ test.each([
       text: 'Synthetic topic ' + i,
     }));
     await repo.transcripts.append(rows);
-    type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
-    const handlers = new Set<Parameters<Native['subscribe']>[0]>();
-    let phase: ReturnType<NonNullable<Native['currentPhase']>> = 'active';
     let ownsDatabase = true;
-    const protectedDataAvailable = jest.fn().mockResolvedValue(true);
-    const native: Native = {
-      currentPhase: () => phase,
-      bridgeAvailable: true,
-      begin: async () => false,
-      end() {},
-      isActive: async () => false,
-      protectedDataAvailable,
-      subscribe(handler) {
-        handlers.add(handler);
-        return () => {
-          handlers.delete(handler);
-        };
-      },
-    };
     let current = true;
     let selectionChange: (() => void) | undefined;
     const suggested =
@@ -85,7 +66,6 @@ test.each([
     });
     const provider = { ...apple.provider, id: APPLE_PROVIDER_ID, generate };
     const start = createRecordingTitleGeneration({
-      native: () => native,
       readSelection: async () => ({
         providerId:
           scenario === 'remote' ? 'chatgpt-plan:synthetic' : APPLE_PROVIDER_ID,
@@ -144,39 +124,16 @@ test.each([
       current = false;
       selectionChange?.();
     }
-    if (scenario === 'locked')
-      for (const handler of handlers)
-        handler({ kind: 'protectedData', available: false });
     if (scenario === 'return' || scenario === 'replacement') {
-      phase = 'inactive';
-      for (const handler of handlers) handler({ kind: 'phase' });
+      // Lock notifications and app phase never retire an offered title.
       expect(result?.signal.aborted).toBe(false);
-      expect(await result?.recheck()).toBe(false);
-      phase = 'active';
       if (scenario === 'replacement') {
+        // A real owner replacement still refuses the save.
         ownsDatabase = false;
-        expect(await result?.recheck()).toBe(false);
-        expect(result?.signal.aborted).toBe(true);
         expect(await result?.save()).toBe(false);
         expect(committed).not.toHaveBeenCalled();
         return;
       }
-      let finishStale!: (available: boolean) => void;
-      protectedDataAvailable.mockReturnValueOnce(
-        new Promise(resolve => {
-          finishStale = resolve;
-        }),
-      );
-      let latest = 1;
-      const stale = result?.recheck(() => latest === 1);
-      phase = 'background';
-      for (const handler of handlers) handler({ kind: 'phase' });
-      latest = 2;
-      phase = 'active';
-      expect(await result?.recheck(() => latest === 2)).toBe(true);
-      finishStale(false);
-      expect(await stale).toBe(false);
-      expect(result?.signal.aborted).toBe(false);
       expect(await result?.save()).toBe(true);
       expect((await repo.get('source_record', source.id))?.title).toBe(
         suggested,
@@ -184,7 +141,7 @@ test.each([
       expect(committed).toHaveBeenCalledTimes(1);
       return;
     }
-    if (scenario === 'save') {
+    if (scenario === 'save' || scenario === 'locked') {
       const service = createRecordingLibraryService({
         loadRepository: async () => repo,
         audioDeletion: {
@@ -213,10 +170,13 @@ test.each([
     expect(await result?.save()).toBe(false);
     if (scenario !== 'deleted source')
       expect((await repo.get('source_record', source.id))?.title).toBe(
-        scenario === 'save' ? '가벼운 운동 상담' : source.title,
+        scenario === 'save' || scenario === 'locked'
+          ? '가벼운 운동 상담'
+          : source.title,
       );
-    expect(committed).toHaveBeenCalledTimes(Number(scenario === 'save'));
-    expect(handlers.size).toBe(0);
+    expect(committed).toHaveBeenCalledTimes(
+      Number(scenario === 'save' || scenario === 'locked'),
+    );
   } finally {
     unsubscribe();
     connection.close();

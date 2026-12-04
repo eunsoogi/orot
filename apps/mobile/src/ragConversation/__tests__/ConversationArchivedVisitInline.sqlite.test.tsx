@@ -12,17 +12,6 @@ import { installReportAppState } from '../../routes/testSupport/generatedReportP
 import { t } from '../../i18n';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
-jest.mock(
-  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () => ({
-    hasAppointmentPreparationSnapshotSurface: true,
-    AppointmentPreparationSnapshotSurface: ({
-      children,
-    }: {
-      children: import('react').ReactNode;
-    }) => children,
-  }),
-);
 jest.mock('../conversationExecutionNative');
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -40,7 +29,7 @@ test.each([
   'new database',
   'replacement before paint',
 ] as const)(
-  'the exact original Visit appears inline only while protected: %s',
+  'the exact original Visit appears inline and survives lock: %s',
   async mode => {
     const f = await setup();
     const phase = AppState.currentState;
@@ -179,7 +168,7 @@ test.each([
         await waitFor(() => expect(databaseCurrent).toBe(false));
         expect(screen.queryByText('Synthetic selected question')).toBeNull();
         expect(open).toHaveBeenCalledTimes(1);
-      } else if (mode !== 'locked' && mode !== 'replaced') {
+      } else if (mode !== 'replaced') {
         expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
         expect(screen.queryByText(t('visitQuestions.inline.title'))).toBeNull();
         expect(screen.getByTestId('next-visit-question-0')).toBeTruthy();
@@ -208,18 +197,21 @@ test.each([
               screen.queryByText('Synthetic selected question'),
             ).toBeNull();
         }
+        // A lock notification keeps the displayed questions (no reread).
+        const reads = open.mock.calls.length;
         await act(() => {
           for (const notify of [...listeners])
             notify({ kind: 'protectedData', available: false });
         });
-        expect(screen.queryByText('Synthetic selected question')).toBeNull();
+        if (mode !== 'new database') {
+          expect(screen.getByText('Synthetic selected question')).toBeVisible();
+          expect(open).toHaveBeenCalledTimes(reads);
+        }
       } else {
         expect(screen.queryByText('Synthetic selected question')).toBeNull();
-        if (mode === 'replaced')
-          expect(screen.getByRole('alert')).toHaveTextContent(
-            t('ragConversation.conversation.savedVisitQuestionsUnavailable'),
-          );
-        else expect(open).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          t('ragConversation.conversation.savedVisitQuestionsUnavailable'),
+        );
       }
       expect(screen.queryByTestId('inline-visit-save')).toBeNull();
       expect(

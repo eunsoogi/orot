@@ -2,7 +2,6 @@ import { readSelected, openSummaryReader } from './readSelectedGeneratedReport';
 import { holdOverviewSavedReportContinuity } from './overviewSavedReportContinuity';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import { savedHistoricalReadAdmission } from './savedReportNativeProtection';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
 import type { SelectedPossibilityAdmission } from './selectedPossibilityAdmission';
 import { createArchivedCitationService } from '../aiFeatures/integration/archivedCitationService';
@@ -80,14 +79,7 @@ export function createGeneratedReportReader(
       retainedDisplay,
     ) {
       if (signal.aborted) return null;
-      const admission =
-        !retainedDisplay && onHistoricalProtectionLost
-          ? savedHistoricalReadAdmission(
-              signal,
-              onHistoricalProtectionLost,
-              parkSettledBody,
-            )
-          : undefined;
+      // A historical body reads once; no app-side protection witness is asked.
       const prepareHistorical =
         retainedDisplay &&
         row.origin === 'summary' &&
@@ -112,7 +104,7 @@ export function createGeneratedReportReader(
           row,
           signal,
           dependencies,
-          dataOwner?.confirm ?? admission?.confirm,
+          dataOwner?.confirm,
           owns && onHistoricalProtectionLost
             ? {
                 isCurrentDatabase: owns,
@@ -128,7 +120,6 @@ export function createGeneratedReportReader(
         return displayed ? result : null;
       } finally {
         if (!displayed) {
-          admission?.dispose();
           dataOwner?.dispose();
         }
       }

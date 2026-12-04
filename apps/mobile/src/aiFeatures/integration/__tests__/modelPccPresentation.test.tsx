@@ -40,7 +40,7 @@ const cases = [
 ] as const;
 
 test.each(cases)(
-  'PCC saved label cannot confer readiness: %s',
+  'PCC saved label cannot confer readiness and survives lock or return: %s',
   async scenario => {
     const selection = deferred<typeof saved>();
     const protection = deferred<boolean>();
@@ -152,21 +152,16 @@ test.each(cases)(
             : saved,
         ),
       );
-      expect(title()).toBeNull();
       expect(loadPccOption).toHaveBeenCalledTimes(1);
-      const startedHidden =
-        scenario === 'initial inactive' ||
-        scenario === 'background before selection';
-      if (!startedHidden) {
-        await act(async () => protection.resolve(true));
-        if (scenario === 'different model') expect(title()).toBeNull();
-        else {
-          expect(title()).toBeTruthy();
-          expect(busy()).toBe(true);
-          expect(jest.mocked(AppSymbol).mock.calls.at(-2)?.[0]).toMatchObject({
-            name: 'sparkles',
-          });
-        }
+      // The saved name shows without an app protection approval and while the
+      // app is away; readiness still comes only from the PCC availability.
+      if (scenario === 'different model') expect(title()).toBeNull();
+      else {
+        expect(title()).toBeTruthy();
+        expect(busy()).toBe(true);
+        expect(jest.mocked(AppSymbol).mock.calls.at(-2)?.[0]).toMatchObject({
+          name: 'sparkles',
+        });
       }
       if (scenario === 'selection changed') {
         await act(async () => {
@@ -185,41 +180,23 @@ test.each(cases)(
       await act(async () =>
         firstAvailability.resolve(option(scenario !== 'denied')),
       );
-      const displaced =
-        startedHidden ||
-        scenario === 'lock' ||
-        scenario === 'background during verification' ||
-        scenario === 'different platform on foreground';
-      if (displaced) {
-        expect(title()).toBeNull();
-        expect(loadPccOption).toHaveBeenCalledTimes(1);
-        if (scenario === 'lock')
-          await emit({ kind: 'protectedData', available: true });
-        else await emit({ kind: 'foreground' });
-        if (startedHidden) await act(async () => protection.resolve(true));
-        if (scenario === 'different platform on foreground') {
-          expect(loadPccOption).toHaveBeenCalledTimes(1);
-          expect(title()).toBeNull();
-        } else {
-          expect(loadPccOption).toHaveBeenCalledTimes(2);
-          expect(title()).toBeTruthy();
-          expect(busy()).toBe(true);
-          await act(async () => secondAvailability.resolve(option(true)));
-        }
-      }
+      if (scenario === 'lock')
+        await emit({ kind: 'protectedData', available: true });
+      else await emit({ kind: 'foreground' });
+      // A lock or app return keeps the displayed label and rereads nothing.
       expect(Boolean(title())).toBe(
-        scenario === 'ready' ||
-          (displaced && scenario !== 'different platform on foreground'),
+        !['denied', 'different model', 'selection changed'].includes(scenario),
       );
       expect(busy()).toBe(false);
       if (scenario === 'denied')
         expect(
           screen.getByText(t('provider.selection.rowUnavailable')),
         ).toBeTruthy();
-      expect(read).toHaveBeenCalledTimes(displaced ? 2 : 1);
+      expect(loadPccOption).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
       expect(unrelated).not.toHaveBeenCalled();
       await view.unmount();
-      expect(stop).toHaveBeenCalledTimes(displaced ? 3 : 2);
+      expect(stop).toHaveBeenCalledTimes(1);
     } finally {
       jest.restoreAllMocks();
     }

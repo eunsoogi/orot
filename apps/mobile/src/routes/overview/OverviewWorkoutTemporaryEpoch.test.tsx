@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { saveHealthKitAutoSyncStatus } from '../../healthkit/autoSyncCheckpoint';
@@ -99,20 +99,14 @@ test.each(['settled', 'in-flight', 'real-write', 'lock'] as const)(
         b.release();
         await Promise.all(tasks);
       });
-      if (mode === 'lock') {
-        await waitFor(() =>
-          expect(
-            screen.getByTestId('overview-workout-heart-rate-result'),
-          ).toHaveTextContent(/확인할 수 없어요/),
-        );
-        expect(screen.queryByText('125 BPM')).toBeNull();
-      } else {
-        await screen.findByText(mode === 'in-flight' ? '125 BPM' : '120 BPM');
-      }
+      // A lock notification does not discard the in-flight reply.
+      await screen.findByText(
+        mode === 'in-flight' || mode === 'lock' ? '125 BPM' : '120 BPM',
+      );
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         mode === 'real-write' ? 2 : 1,
       );
-      if (mode === 'settled' || mode === 'in-flight')
+      if (mode !== 'real-write')
         expect(report).not.toHaveBeenCalledWith(
           'workout_period',
           'overview_cause',

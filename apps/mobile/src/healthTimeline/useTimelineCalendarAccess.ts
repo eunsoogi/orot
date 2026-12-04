@@ -18,8 +18,8 @@ type CalendarAccess =
 const checking: CalendarAccess = { status: 'checking', grant: null };
 const restricted: CalendarAccess = { status: 'restricted', grant: null };
 
-/** A settled Calendar view survives an ordinary probe. EventKit admission
- * for each new read is still confined to one positively checked foreground. */
+/** A settled Calendar view survives tab moves and app returns: the probe runs
+ * in the background and only a real permission or source change replaces it. */
 export function useTimelineCalendarAccess(
   active: boolean,
   bridge: CalendarBridge,
@@ -49,8 +49,9 @@ export function useTimelineCalendarAccess(
       revision++;
       setReady(false);
     };
-    const refresh = () => {
-      retire();
+    const refresh = (keep = false) => {
+      // An unchanged return keeps the admitted grant usable while it re-probes.
+      if (!keep || !displayed.grant) retire();
       const request = revision;
       if (!focused.current || AppState.currentState !== 'active') return;
       const lookup = async () => {
@@ -103,15 +104,14 @@ export function useTimelineCalendarAccess(
       );
     };
     const phase = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
-      else retire();
+      if (state === 'active') refresh(true);
     });
     const events = bridge.addEventStoreListener(() => {
       invalidated = true;
       publish(checking);
       refresh();
     });
-    reconcile.current = refresh;
+    reconcile.current = () => refresh(true);
     return () => {
       reconcile.current = undefined;
       revision++;

@@ -116,39 +116,38 @@ function mount(resolve: ResolveConversationModelDisplay) {
 }
 afterEach(() => jest.restoreAllMocks());
 
-test('lock hides the saved label and ignores late readiness until an exact fresh foreground read', async () => {
+test('lock and app return keep the saved label and its late readiness without rereading', async () => {
   const f = fixture();
   const view = await mount(f.resolve);
   expect(shownName()).toBeTruthy();
   expect(control().props.accessibilityState.busy).toBe(true);
   await act(() => f.emit({ kind: 'protectedData', available: false }));
-  expect(shownName()).toBeNull();
+  expect(shownName()).toBeTruthy();
   await act(() => f.first.resolve(option));
-  expect(shownName()).toBeNull();
+  expect(shownName()).toBeTruthy();
+  expect(control().props.accessibilityState.busy).toBe(false);
   await act(() => f.emit({ kind: 'phase' }));
   await act(() => f.emit({ kind: 'protectedData', available: true }));
-  expect(shownName()).toBeNull();
   await act(() => f.emit({ kind: 'foreground' }));
-  expect(f.load).toHaveBeenCalledTimes(2);
-  expect(f.loadAppleOption).toHaveBeenCalledTimes(2);
   expect(shownName()).toBeTruthy();
-  expect(control().props.accessibilityState.busy).toBe(true);
-  await act(() => f.second.resolve(option));
   expect(control().props.accessibilityState.busy).toBe(false);
+  expect(f.load).toHaveBeenCalledTimes(1);
+  expect(f.loadAppleOption).toHaveBeenCalledTimes(1);
+  expect(f.protectedDataAvailable).not.toHaveBeenCalled();
   await view.unmount();
 });
 
-test('a retained foreground read cannot request another provider after the local selection changes', async () => {
+test('an app return does not reread the selection or request another provider', async () => {
   const f = fixture();
   const view = await mount(f.resolve);
   expect(shownName()).toBeTruthy();
   await act(() => f.emit({ kind: 'phase' }));
   f.load.mockResolvedValue(remote);
   await act(() => f.emit({ kind: 'foreground' }));
-  expect(f.load).toHaveBeenCalledTimes(2);
+  expect(f.load).toHaveBeenCalledTimes(1);
   expect(f.listAccounts).not.toHaveBeenCalled();
   expect(f.loadPccOption).not.toHaveBeenCalled();
-  expect(shownName()).toBeNull();
+  expect(shownName()).toBeTruthy();
   await view.unmount();
 });
 
@@ -164,20 +163,14 @@ test('save invalidation before the pending Keychain read prevents name and ready
   await view.unmount();
 });
 
-test('PCC needs protected data for its saved name and stays unavailable when approval fails', async () => {
+test('PCC shows its saved name without an app protection approval and stays unavailable when approval fails', async () => {
   const f = fixture();
-  const protection = deferred<boolean>();
   const availability = deferred<ProviderSelectionOption>();
   f.load.mockResolvedValue(pcc);
-  f.protectedDataAvailable.mockReturnValueOnce(protection.promise);
   f.loadPccOption.mockReturnValue(availability.promise);
   const view = await mount(f.resolve);
   expect(f.loadPccOption).toHaveBeenCalledTimes(1);
   expect(f.loadAppleOption).not.toHaveBeenCalled();
-  expect(f.protectedDataAvailable).toHaveBeenCalledTimes(1);
-  expect(shownName()).toBeNull();
-  expect(control().props.accessibilityState.busy).toBe(true);
-  await act(() => protection.resolve(true));
   expect(shownName()).toBeTruthy();
   expect(control().props.accessibilityState.busy).toBe(true);
   await act(() =>
@@ -192,24 +185,6 @@ test('PCC needs protected data for its saved name and stays unavailable when app
   expect(shownName()).toBeNull();
   expect(screen.getByText(t('provider.selection.rowUnavailable'))).toBeTruthy();
   expect(control().props.accessibilityState.busy).toBe(false);
-  await view.unmount();
-});
-
-test('an old protected-data snapshot cannot re-expose a locked local result', async () => {
-  const f = fixture();
-  const oldProtection = deferred<boolean>();
-  f.protectedDataAvailable.mockReturnValueOnce(oldProtection.promise);
-  const view = await mount(f.resolve);
-  expect(shownName()).toBeNull();
-  await act(() => f.emit({ kind: 'protectedData', available: false }));
-  await act(() => oldProtection.resolve(true));
-  await act(() => f.first.resolve(option));
-  expect(shownName()).toBeNull();
-  expect(f.load).toHaveBeenCalledTimes(1);
-  await act(() => f.emit({ kind: 'protectedData', available: true }));
-  expect(f.load).toHaveBeenCalledTimes(2);
-  expect(shownName()).toBeTruthy();
-  expect(control().props.accessibilityState.busy).toBe(true);
   await view.unmount();
 });
 

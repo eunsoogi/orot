@@ -6,7 +6,6 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Display-only origin marker; never a provider-history or persistence permission. */
   readonly savedHistoryDisplayOnly?: true;
   readonly previousDisplayOnly?: true;
-  readonly onPreviousDisplayCovered?: () => void;
   /** Live plain final reply eligible for the Overview overlay. Never persisted. */
   readonly overviewPlainFinal?: true;
   /** Cold affordance only. No candidates, citations or save authority cross this path. */

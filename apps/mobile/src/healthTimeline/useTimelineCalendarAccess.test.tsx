@@ -4,7 +4,7 @@ import { bridge } from '../calendar/calendarTestUtils';
 import type { UpcomingCalendarEvents } from '../calendar/types';
 import { useTimelineCalendarAccess } from './useTimelineCalendarAccess';
 
-test('returning from Settings retires the Calendar grant before pending, failed, and denied rechecks', async () => {
+test('an unchanged return keeps the Calendar grant; only a real denial from Settings retires it', async () => {
   const original = AppState.currentState;
   let listener: (value: AppStateStatus) => void = () => {};
   const events = jest
@@ -45,24 +45,26 @@ test('returning from Settings retires the Calendar grant before pending, failed,
     await waitFor(() => expect(view.result.current.status).toBe('allowed'));
     const originalGrant = view.result.current.grant!;
     const oldRead = originalGrant.capture();
+    // An unchanged return keeps the grant usable while it re-probes.
     await act(() => setPhase('background'));
     await act(() => setPhase('active'));
     expect(view.result.current.grant).toBe(originalGrant);
+    expect(view.result.current.ready).toBe(true);
     expect(originalGrant.current()).toBe(true);
-    expect(oldRead()).toBe(false);
+    expect(oldRead()).toBe(true);
     await act(() => setPhase('background'));
-    expect(originalGrant.current()).toBe(false);
     await act(() => setPhase('active'));
     expect(view.result.current.grant).toBe(originalGrant);
-    expect(view.result.current.ready).toBe(false);
+    expect(view.result.current.ready).toBe(true);
+    // An inconclusive probe keeps the settled grant.
     await act(() => fail(new Error('synthetic recheck failure')));
     expect(view.result.current.grant).toBe(originalGrant);
-    expect(originalGrant.current()).toBe(false);
+    expect(originalGrant.current()).toBe(true);
+    // A real permission revocation in Settings is still handled.
     await act(() => setPhase('active'));
-    expect(view.result.current.grant).toBe(originalGrant);
-    expect(view.result.current.ready).toBe(false);
     await act(() => denied({ access: 'denied', events: [] }));
     expect(view.result.current.status).toBe('restricted');
+    expect(originalGrant.current()).toBe(false);
   } finally {
     await view.unmount();
     AppState.currentState = original;

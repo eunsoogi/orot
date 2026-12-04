@@ -235,7 +235,8 @@ test.each([
                   listener({ kind: 'protectedData', available }),
                 );
             });
-            expect(screen.queryByText(detail2)).toBeNull();
+            // A lock notification keeps the open detail.
+            expect(screen.getByText(detail2)).toBeTruthy();
           }
         }
       } finally {

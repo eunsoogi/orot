@@ -71,10 +71,7 @@ export function RecordingReviewRoute({
     recent && presentation?.owner === selection
       ? presentation.value
       : undefined;
-  const source =
-    metadata?.status === 'missing' || metadata?.status === 'protected'
-      ? undefined
-      : selectedSource;
+  const source = metadata?.status === 'missing' ? undefined : selectedSource;
   const busy = interaction.busy || exportBusy || review.busy || deleteBusy;
   const dirty = interaction.dirty || review.dirty;
   useNavigationLeaveStateRegistration({
@@ -106,12 +103,11 @@ export function RecordingReviewRoute({
           owner={routeOwner}
           publish={value =>
             setPresentation(previous => {
-              // A failed retry is not permission to restore panels hidden by a lock or deletion.
+              // A failed retry is not permission to restore panels hidden by a deletion.
               if (
                 previous?.owner === selection &&
                 value.status === 'unavailable' &&
-                (previous?.value.status === 'protected' ||
-                  previous?.value.status === 'missing')
+                previous?.value.status === 'missing'
               )
                 return previous;
               return {
@@ -225,11 +221,9 @@ export function RecordingReviewRoute({
         ) : (
           <AppText>
             {t(
-              metadata?.status === 'protected'
-                ? 'recording.detail.protected'
-                : metadata?.status === 'missing'
-                  ? 'recording.detail.notFound'
-                  : 'recording.transcript.noRecording',
+              metadata?.status === 'missing'
+                ? 'recording.detail.notFound'
+                : 'recording.transcript.noRecording',
             )}
           </AppText>
         )}

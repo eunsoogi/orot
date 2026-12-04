@@ -13,6 +13,4 @@ export const historicalMemoryBoundaryCases = [
   'replacement missing attestation',
   'replacement different parent revision',
   'locked open',
-  'warm connection locked',
-  'locked after read',
 ] as const;

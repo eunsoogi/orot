@@ -18,7 +18,7 @@ test.each(['available', 'visible empty', 'denied'] as const)(
     const lane = await setup();
     const before = AppState.currentState;
     AppState.currentState = 'active';
-    const gate = lane.holdSecondProbe();
+    const gate = lane.holdNativeQuery();
     const result = () =>
       screen.getByTestId('overview-workout-heart-rate-result');
     try {
@@ -38,17 +38,20 @@ test.each(['available', 'visible empty', 'denied'] as const)(
           lane.transition('active');
         });
 
-        // The old owner has been revoked and the parent snapshot hasn't
-        // published its new selection generation. There is no result yet.
+        // The old owner was superseded by the write and the parent snapshot
+        // hasn't published its new selection generation. There is no result yet.
         expect(result()).toHaveTextContent(/불러오는 중/);
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         if (outcome === 'visible empty')
           lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
             async period => ({ ...resultFor(period), status: 'emptyVisible' }),
           );
+        if (outcome === 'denied')
+          lane.queryWorkoutPeriodHeartRate.mockRejectedValueOnce(
+            new Error('Synthetic native read failure.'),
+          );
         await act(async () => {
-          if (outcome === 'denied') lane.revoke();
-          gate.release(outcome !== 'denied');
+          gate.release(true);
         });
         await view.rerender(card(2));
         await waitFor(() =>
@@ -60,12 +63,11 @@ test.each(['available', 'visible empty', 'denied'] as const)(
                 : t('healthRecords.workoutHeartRate.periodUnavailable'),
           ),
         );
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-          outcome === 'denied' ? 0 : 1,
-        );
+        // The cancelled predecessor's answer is never the terminal result.
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
         expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       } finally {
-        gate.release(false);
+        gate.release(true);
         await view.unmount();
       }
     } finally {

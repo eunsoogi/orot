@@ -26,12 +26,6 @@ import {
 } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
 
 jest.mock('../src/ragConversation/conversationExecutionNative');
-jest.mock(
-  '../src/appointmentReminders/AppointmentPreparationSnapshotSurface',
-  () =>
-    require('../src/routes/overview/testSupport/overviewSnapshotSurfaceFixture')
-      .overviewSnapshotSurfaceFixture,
-);
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));

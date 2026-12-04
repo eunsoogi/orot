@@ -76,10 +76,9 @@ export function createOverviewWorkoutForeground<
   retire: (showUnavailable?: boolean) => void;
   start: (cause: WorkoutReadCause) => void;
   pause: () => void;
-  restored: () => void;
   pending: () => void;
 }) {
-  const { phase, owner, retire, start, pause, restored, pending } = input;
+  const { phase, owner, retire, start, pause, pending } = input;
   let inactiveSince: number | undefined;
   function foreground(cause: WorkoutReadCause = 'appForegroundUnowned') {
     if (phase() !== 'active') return;
@@ -113,10 +112,10 @@ export function createOverviewWorkoutForeground<
     ready?.(true);
   }
   return (event: Event) => {
-    if (event.kind === 'protectedData' && !event.available) retire();
-    else if (event.kind === 'protectedData') {
-      restored();
-      foreground('protectedRestored');
+    // A lock notification keeps the displayed card. An unlock may only start
+    // a read that has no owner yet (a real earlier failure), never a reread.
+    if (event.kind === 'protectedData') {
+      if (event.available && !owner()) foreground('protectedRestored');
     } else if (event.kind === 'foreground') foreground();
     else if (event.kind === 'phase') {
       if (phase() === 'inactive') {
@@ -139,15 +138,12 @@ export function createOverviewWorkoutForeground<
   };
 }
 
+/** Wait out inactivity for the current owner; no protection sample is asked. */
 export function confirmProtection<T extends WorkoutForegroundOwner>(
   current: (owner: T) => boolean,
   phase: () => string,
-  probe: ReturnType<
-    typeof import('../../healthkit/workoutProtectionProbe').createWorkoutProtectionProbe
-  >,
-  protection: Protection,
 ) {
-  return confirmOverviewWorkoutProtection(current, phase, target =>
-    probe.confirm(() => current(target), protection.protectedDataAvailable),
+  return confirmOverviewWorkoutProtection(current, phase, async target =>
+    current(target),
   );
 }

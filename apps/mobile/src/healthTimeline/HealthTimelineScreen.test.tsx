@@ -13,20 +13,15 @@ import { t } from '../i18n';
 import { independentReadMutation } from '../storage/protectedReadEpoch';
 import { isCurrentLocalAgentMemoryDatabase } from '../storage/secureDatabase';
 import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { HealthTimelineScreen } from './HealthTimelineScreen';
 import { readProtectedTimeline } from './timelineReadAccess';
-
-jest.mock('../storage/nativeProtectedData', () => ({
-  createNativeProtectedDataWitness: jest.fn(),
-}));
 
 jest.mock('../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 test.each(['same owner', 'replaced owner'])(
-  'timeline foreground reproof: %s',
+  'timeline app return keeps the displayed page and detail: %s',
   async scenario => {
     const original = AppState.currentState;
     AppState.currentState = 'active';
@@ -35,7 +30,6 @@ test.each(['same owner', 'replaced owner'])(
     jest
       .mocked(isCurrentLocalAgentMemoryDatabase)
       .mockImplementation(candidate => candidate === owner);
-    const listeners = new Set<() => void>();
     const phases = new Set<(phase: AppStateStatus) => void>();
     const appState = jest
       .spyOn(AppState, 'addEventListener')
@@ -47,25 +41,6 @@ test.each(['same owner', 'replaced owner'])(
       AppState.currentState = phase;
       for (const listen of phases) listen(phase);
     };
-    let finishProof: ((allowed: boolean) => void) | undefined;
-    let pending = false;
-    let allowed = true;
-    jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
-      isForeground: () => true,
-      readAvailability: () =>
-        pending
-          ? new Promise(resolve => {
-              finishProof = resolve;
-            })
-          : Promise.resolve(allowed),
-      confirmAvailable: async () => allowed,
-      subscribeToLoss(listener) {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    });
     await runMigrations(database);
     const repository = createRecordRepository(database);
     const at = new Date().toISOString();
@@ -123,8 +98,8 @@ test.each(['same owner', 'replaced owner'])(
       const list = screen.getByTestId('health-timeline-list');
       const detail = screen.getByTestId('health-timeline-detail-title');
       const settledReads = reads;
+      await act(() => move('inactive'));
       await act(() => move('background'));
-      pending = true;
       if (scenario === 'replaced owner') {
         const successor = openSqliteTestDatabase(':memory:');
         try {
@@ -141,39 +116,36 @@ test.each(['same owner', 'replaced owner'])(
         return;
       }
       await act(() => move('active'));
+      // An unchanged return keeps rows, filters and the open detail usable
+      // with no re-check or reread.
       expect(screen.getByTestId('health-timeline-list')).toBe(list);
       expect(screen.getByTestId('health-timeline-source')).toBe(row);
-      expect(row).toBeDisabled();
+      expect(row).toBeEnabled();
       expect(
         screen.getByRole('button', {
           name: t('healthTimeline.kind.symptom_entry'),
         }),
-      ).toBeDisabled();
+      ).toBeEnabled();
       expect(screen.getByTestId('health-timeline-detail-title')).toBe(detail);
+      expect(screen.queryByText(t('healthTimeline.restricted'))).toBeNull();
       expect(reads).toBe(settledReads);
-      pending = false;
-      await act(() => finishProof?.(true));
-      expect(row).toBeEnabled();
       await view.rerender(route(false));
       await view.rerender(route(true));
       expect(screen.getByTestId('health-timeline-list')).toBe(list);
-      expect(reads).toBe(settledReads);
-      await act(() => {
-        allowed = false;
-        for (const listener of listeners) listener();
-      });
-      expect(screen.queryByTestId('health-timeline-detail-title')).toBeNull();
+      // The tab-scoped sheet re-presents the same retained record.
       expect(
-        screen.getByTestId('health-timeline-detail-retired'),
+        screen.getByText(t('legacySymptom.severity', { value: 0 })),
       ).toBeVisible();
-      expect(screen.queryByTestId('health-timeline-source')).toBeNull();
-      expect(screen.getByText(t('healthTimeline.restricted'))).toBeVisible();
+      expect(reads).toBe(settledReads);
 
+      // A real source change still replaces the page and retires the detail.
       await act(() => {
-        allowed = true;
         fail = true;
         notifyLocalSourceDeleted();
       });
+      expect(
+        screen.getByTestId('health-timeline-detail-retired'),
+      ).toBeVisible();
       expect(await screen.findByText(t('healthTimeline.failed'))).toBeVisible();
       expect(screen.queryByText(t('healthTimeline.empty'))).toBeNull();
 
@@ -208,12 +180,6 @@ test('Calendar access checking does not show an empty or unavailable state prema
   const appState = jest
     .spyOn(AppState, 'addEventListener')
     .mockReturnValue({ remove: jest.fn() });
-  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
-    isForeground: () => true,
-    readAvailability: async () => true,
-    confirmAvailable: async () => true,
-    subscribeToLoss: () => jest.fn(),
-  });
   let fail!: (error: Error) => void;
   const calendar = bridge({
     listUpcomingEvents: () =>

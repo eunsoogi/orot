@@ -10,6 +10,7 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
+import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibilityEvents';
 import {
   isGeneratedReportMemory,
   loadUnifiedLocalMemories,
@@ -40,6 +41,7 @@ export function useSavedMemories(
   const enabledNow = useRef(enabled);
   enabledNow.current = enabled;
   const started = useRef(false);
+  const quietToken = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearReadTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -69,30 +71,48 @@ export function useSavedMemories(
     [ownership],
   );
   const read = useCallback(
-    async (resumeMaintenance: boolean) => {
+    async (resumeMaintenance: boolean, quiet = false) => {
       if (!enabledNow.current || !ownsData()) return;
-      started.current = true;
-      if (timer.current !== null)
-        reportSavedMemoryRead('saved_memory_wait', 'cancelled');
-      clearReadTimer();
-      reportSavedMemoryRead('saved_memory_wait', 'started');
-      const request = ++generation.current;
-      setReadOnlyRequest(
-        resumeMaintenance
-          ? null
-          : { load, ownership, detailId: historicalDetailId },
-      );
-      setState('loading');
-      setRead(null);
-      timer.current = setTimeout(() => {
-        if (generation.current !== request) return;
-        generation.current += 1;
-        timer.current = null;
-        reportSavedMemoryRead('saved_memory_wait', 'timeout');
-        setState('failed');
-      }, READ_WAIT_MS);
+      // A committed memory change re-reads quietly: the displayed rows stay
+      // until the new rows replace them, with no loading or empty state.
+      const base = generation.current;
+      const token = ++quietToken.current;
+      let request = base;
+      if (!quiet) {
+        started.current = true;
+        if (timer.current !== null)
+          reportSavedMemoryRead('saved_memory_wait', 'cancelled');
+        clearReadTimer();
+        reportSavedMemoryRead('saved_memory_wait', 'started');
+        request = ++generation.current;
+        setReadOnlyRequest(
+          resumeMaintenance
+            ? null
+            : { load, ownership, detailId: historicalDetailId },
+        );
+        setState('loading');
+        setRead(null);
+        timer.current = setTimeout(() => {
+          if (generation.current !== request) return;
+          generation.current += 1;
+          timer.current = null;
+          reportSavedMemoryRead('saved_memory_wait', 'timeout');
+          setState('failed');
+        }, READ_WAIT_MS);
+      }
       try {
         const rows = await load();
+        if (quiet) {
+          if (
+            generation.current !== base ||
+            quietToken.current !== token ||
+            !ownsData()
+          )
+            return;
+          request = ++generation.current;
+          // Supersedes an in-flight foreground read and its wait timer.
+          clearReadTimer();
+        }
         const database = savedMemoryDatabaseOwner(rows);
         const isLive = () => generation.current === request && ownsData();
         const canDisplay = () => isLive() && database?.() !== false;
@@ -125,7 +145,7 @@ export function useSavedMemories(
           }
         }
         if (!canDisplay()) return;
-        reportSavedMemoryRead('saved_memory_wait', 'completed');
+        if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'completed');
         const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
         const isHealthSummary =
           selectedDetail &&
@@ -153,7 +173,7 @@ export function useSavedMemories(
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {
-        if (generation.current === request && ownsData()) {
+        if (!quiet && generation.current === request && ownsData()) {
           reportSavedMemoryRead('saved_memory_wait', 'failed');
           setState('failed');
         }
@@ -165,12 +185,16 @@ export function useSavedMemories(
   );
   const refresh = useCallback(() => read(true), [read]);
   const refreshReadOnly = useCallback(() => read(false), [read]);
+  const refreshQuietly = useCallback(() => read(false, true), [read]);
   const invalidate = useCallback(() => {
     close();
     setState('invalidated');
   }, [close]);
   useEffect(() => {
     const unsubscribeClear = subscribeLocalDataClear(invalidate);
+    const unsubscribeMemory = subscribeRecentMaterialChanges(() => {
+      if (started.current && enabledNow.current && ownsData()) refreshQuietly();
+    });
     const unsubscribeSource = subscribeLocalSourceDeletion(invalidate);
     const unsubscribeOwner = ownership?.subscribe(() => {
       if (!ownsData()) close();
@@ -184,8 +208,17 @@ export function useSavedMemories(
       unsubscribeOwner?.();
       unsubscribeClear();
       unsubscribeSource();
+      unsubscribeMemory();
     };
-  }, [refresh, close, clearReadTimer, ownership, ownsData, invalidate]);
+  }, [
+    refresh,
+    refreshQuietly,
+    close,
+    clearReadTimer,
+    ownership,
+    ownsData,
+    invalidate,
+  ]);
   useEffect(() => {
     if (enabled && !started.current && state !== 'invalidated') refresh();
   }, [enabled, refresh, state]);

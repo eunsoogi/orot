@@ -191,7 +191,8 @@ test('reopens accepted weighted cards through current protected SQLite owner', a
               : StyleSheet.flatten(child.props.style)?.flexGrow,
           ),
       ).toEqual([3, 1]);
-      expect(native).toHaveBeenCalledTimes(1);
+      // No app-side protection probe gates the archived display.
+      expect(native).not.toHaveBeenCalled();
       expect(reads).not.toHaveBeenCalled();
       expect(transactions).not.toHaveBeenCalled();
       await act(async () => {

@@ -1,6 +1,6 @@
 import { subscribeTranscriptCorrection } from '../storage/transcriptCorrectionVisibility';
 import type { EncounterPending } from '@orot/agent-runtime';
-import type { watchEncounterNativeAdmission } from './nativeAdmission';
+import type { EncounterOperation } from './encounterOperation';
 import type { SqlDatabase } from '@orot/storage';
 import { captureIndependentReadRevision } from '../storage/protectedReadRevision';
 
@@ -53,7 +53,7 @@ export async function settleEncounterDisplay(input: {
 
 export async function prepareLongEncounterDisplay(input: {
   database: SqlDatabase;
-  lease: NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
+  lease: EncounterOperation;
   lifetime: AbortSignal;
   signal: AbortSignal;
   current: () => boolean;
@@ -100,7 +100,7 @@ export async function prepareLongEncounterDisplay(input: {
 
 export type LongEncounterOwner = {
   pending?: EncounterPending;
-  readonly lease: NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
+  readonly lease: EncounterOperation;
   readonly reviewIsCurrent?: () => boolean;
   appleCurrent?: () => boolean;
 };

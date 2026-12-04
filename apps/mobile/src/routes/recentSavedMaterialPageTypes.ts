@@ -59,7 +59,6 @@ export type RecentPageRequestPorts<Row extends RecentPageRow> = {
   readonly settledOwner?: () => boolean;
   readonly captureCurrent: () => () => boolean;
   readonly canAccess: () => boolean;
-  readonly requireBridge: boolean;
   readonly metadataOnly?: boolean;
   readonly awaitWriterSettlement?: boolean;
   readonly load: LoadRecentPage<Row>;

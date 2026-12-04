@@ -23,15 +23,7 @@ export async function proveOwnedScheduleTransition(
     new Date().toISOString(),
   );
   const date = calendarEventDayRange(fixtureEvent)!.startDay;
-  let resolveOld!: (value: boolean) => void;
-  const probe = jest
-    .fn(async () => true)
-    .mockImplementationOnce(
-      () =>
-        new Promise<boolean>(resolve => {
-          resolveOld = resolve;
-        }),
-    );
+  const probe = jest.fn(async () => true);
   jest.spyOn(executionNative, 'conversationExecutionNative').mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => 'active',
@@ -75,26 +67,18 @@ export async function proveOwnedScheduleTransition(
     f.setCurrent(true);
     f.setCurrent(true);
   });
-  expect(probe).toHaveBeenCalledTimes(1);
+  // The owned route reads real native ranges with no app protection sample.
   await act(() => announce('00000000-0000-4000-8000-000000000001'));
-  expect(ranges).not.toHaveBeenCalled();
-  await act(() => {
-    f.setCurrent(false);
-    f.setCurrent(true);
-  });
-  expect(probe).toHaveBeenCalledTimes(2);
-  await act(() => announce('00000000-0000-4000-8000-000000000002'));
   await waitFor(() =>
     expect(host().presentation).toContain('synthetic-schedule-row'),
   );
+  expect(probe).not.toHaveBeenCalled();
   expect(ranges).toHaveBeenCalledTimes(3);
   expect(
     ranges.mock.calls.every(
-      ([, , token]) => token === '00000000-0000-4000-8000-000000000002',
+      ([, , token]) => token === '00000000-0000-4000-8000-000000000001',
     ),
   ).toBe(true);
-  await act(() => resolveOld(true));
-  expect(ranges).toHaveBeenCalledTimes(3);
   const { revision } = JSON.parse(host().presentation);
   await act(() =>
     host().onEventPress?.({

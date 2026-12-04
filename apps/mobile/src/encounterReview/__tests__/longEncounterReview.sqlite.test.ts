@@ -47,8 +47,11 @@ test.each(['save', 'edit', 'lock', 'dispose'] as const)(
         f.listeners.forEach(listener =>
           listener({ kind: 'protectedData', available: false }),
         );
+        // A lock notification keeps the review and its save approval.
         expect(f.controller.state.status).toBe('pending');
-        expect(f.controller.state.approvalRetired).toBe(true);
+        expect(f.controller.state.approvalRetired).toBeFalsy();
+        await f.controller.decide('approve');
+        expect(f.controller.state.status).toBe('saved');
       } else if (mode === 'dispose') {
         f.controller.dispose();
         f.controller.activate();
@@ -66,7 +69,9 @@ test.each(['save', 'edit', 'lock', 'dispose'] as const)(
           mode === 'save' ? 'saved' : 'unavailable',
         );
       }
-      expect(await fixture.rows()).toHaveLength(mode === 'save' ? 1 : 0);
+      expect(await fixture.rows()).toHaveLength(
+        mode === 'save' || mode === 'lock' ? 1 : 0,
+      );
       expect(f.calls()).toBe(2);
     } finally {
       f.controller.dispose();
