@@ -6,11 +6,13 @@ import { useNavigationRouteActions } from '../navigation/useNavigationRouteActio
 /** Save progress and close emphasis stay inside the editor's existing draft boundary. */
 export function ManualHistoryFormActions({
   saving,
+  saveDisabled = false,
   isCorrection,
   onSave,
   onClose,
 }: {
   saving: boolean;
+  saveDisabled?: boolean;
   isCorrection: boolean;
   onSave: () => Promise<void>;
   onClose: () => void;
@@ -30,7 +32,7 @@ export function ManualHistoryFormActions({
       testID: 'manual-history-save',
       busy: saving,
       systemImageName: 'checkmark',
-      disabled: saving,
+      disabled: saving || saveDisabled,
       onPress: onSave,
     },
     {
@@ -48,7 +50,7 @@ export function ManualHistoryFormActions({
     <>
       <AppButton
         busy={saving}
-        disabled={saving}
+        disabled={saving || saveDisabled}
         onPress={onSave}
         testID="manual-history-save"
         title={save}

@@ -1,18 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch } from 'react-native';
+import { StyleSheet, Switch } from 'react-native';
 import { t } from '../i18n';
 import {
   SettingsMemoryControl,
   settingsMemorySwitchStyle,
 } from './SettingsMemoryControl';
+import { SettingsMemoryAction } from './SettingsMemoryAction';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-
-type MemorySettingsKeys =
-  | 'settings.automaticMemory'
-  | 'settings.routineMemory'
-  | 'settings.authoredNoteMemory';
 
 type DeviceModule =
   typeof import('../storage/ordinaryConversationMemoryDeviceOwner');
@@ -59,6 +55,7 @@ export function SettingsAutomaticMemorySection({
       ? 'settings-routine-memory'
       : 'settings-automatic-memory';
   const [status, setStatus] = useState<Status>('checking');
+  const [rechecking, setRechecking] = useState(false);
   const routeOwner = useRef<{
     connection?: Connection;
     attempt?: object;
@@ -68,6 +65,7 @@ export function SettingsAutomaticMemorySection({
 
   useLayoutEffect(() => {
     if (!ownership) return;
+    setStatus('checking');
     let active = false;
     const current = (): boolean =>
       routeOwner.current === scope && active && ownership.isCurrent();
@@ -78,7 +76,12 @@ export function SettingsAutomaticMemorySection({
         const attempt = {};
         scope.attempt = attempt;
         const live = () => current() && scope.attempt === attempt;
-        setStatus('checking');
+        // Logical Back admission must fence writes while the store reopens.
+        // Keep the settled preference and its Switch mounted during that check.
+        setRechecking(true);
+        setStatus(previous =>
+          previous === 'on' || previous === 'off' ? previous : 'checking',
+        );
         try {
           // Do not load the native storage bridge for an unowned route.
           const ports =
@@ -101,7 +104,10 @@ export function SettingsAutomaticMemorySection({
         } catch {
           if (live()) setStatus('unavailable');
         } finally {
-          if (live()) scope.attempt = undefined;
+          if (live()) {
+            scope.attempt = undefined;
+            setRechecking(false);
+          }
         }
       },
     };
@@ -159,6 +165,7 @@ export function SettingsAutomaticMemorySection({
 
   const displayStatus = ownership ? status : 'unavailable';
   const writing = displayStatus === 'enabling' || displayStatus === 'disabling';
+  const disabled = writing || rechecking;
   const available = displayStatus === 'on' || displayStatus === 'off';
   return (
     <SettingsMemoryControl
@@ -175,8 +182,8 @@ export function SettingsAutomaticMemorySection({
             style={settingsMemorySwitchStyle}
             accessibilityLabel={t(`${settingsKey}.title`)}
             testID={`${testId}-toggle`}
-            accessibilityState={{ disabled: writing }}
-            disabled={writing}
+            accessibilityState={{ disabled }}
+            disabled={disabled}
             value={displayStatus === 'on' || displayStatus === 'disabling'}
             onValueChange={next => {
               if (available && next !== (displayStatus === 'on')) change(next);
@@ -199,7 +206,7 @@ export function SettingsAutomaticMemorySection({
         <Text style={styles.body}>{t(`${settingsKey}.recovery`)}</Text>
       ) : null}
       {isError(displayStatus) && routeOwner.current?.connection ? (
-        <MemoryAction
+        <SettingsMemoryAction
           settingsKey={settingsKey}
           testId={testId}
           action="disable"
@@ -207,7 +214,7 @@ export function SettingsAutomaticMemorySection({
         />
       ) : null}
       {isError(displayStatus) && ownership ? (
-        <MemoryAction
+        <SettingsMemoryAction
           settingsKey={settingsKey}
           testId={testId}
           action="retry"
@@ -218,31 +225,6 @@ export function SettingsAutomaticMemorySection({
   );
 }
 
-function MemoryAction({
-  action,
-  settingsKey,
-  testId,
-  onPress,
-}: {
-  readonly action: 'disable' | 'retry';
-  readonly settingsKey: MemorySettingsKeys;
-  readonly testId: string;
-  readonly onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={styles.action}
-      testID={`${testId}-${action}`}
-    >
-      <Text style={styles.actionText}>{t(`${settingsKey}.${action}`)}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   body: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
-  action: { justifyContent: 'center', minHeight: 44 },
-  actionText: { color: appColors.primary, fontSize: 15, fontWeight: '600' },
 });

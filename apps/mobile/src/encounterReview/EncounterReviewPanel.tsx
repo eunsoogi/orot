@@ -1,3 +1,4 @@
+import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -96,6 +97,21 @@ export function EncounterReviewPanel({
   }, [busy, reviewable, title.busy, title.draft, onInteractionChange]);
   if (activeController !== controller) return null;
   const pending = state.status === 'pending' ? state.pending : undefined;
+  const candidates =
+    pending && reviewable ? (
+      <EncounterCandidatePages
+        key={pending.threadId}
+        pending={pending}
+        state={state}
+        controller={controller}
+        disabled={
+          disabled ||
+          title.busy ||
+          title.draft ||
+          state.approvalRetired === true
+        }
+      />
+    ) : null;
   return (
     <View style={styles.panel} testID="encounter-review-panel">
       <View style={styles.header}>
@@ -112,9 +128,11 @@ export function EncounterReviewPanel({
         style={styles.status}
         testID="encounter-status"
       >
-        {pending && !pending.candidates.length
-          ? copy.empty
-          : copy[state.status]}
+        {pending && state.approvalRetired
+          ? t('encounterReview.approvalExpired')
+          : pending && !pending.candidates.length
+            ? copy.empty
+            : copy[state.status]}
       </AppText>
       {state.status === 'running' && state.completedBatches !== undefined ? (
         <AppText
@@ -126,15 +144,16 @@ export function EncounterReviewPanel({
           })}
         </AppText>
       ) : null}
-      {pending && reviewable ? (
-        <EncounterCandidatePages
+      {pending && candidates && state.hasIndependentDisplay ? (
+        <AppointmentPreparationSnapshotSurface
           key={pending.threadId}
-          pending={pending}
-          state={state}
-          controller={controller}
-          disabled={disabled || title.busy || title.draft}
-        />
-      ) : null}
+          onLocalized={() => controller.retireVisibleReview(pending)}
+        >
+          {candidates}
+        </AppointmentPreparationSnapshotSurface>
+      ) : (
+        candidates
+      )}
       <EncounterReviewActions
         status={state.status}
         titleAction={
@@ -149,7 +168,7 @@ export function EncounterReviewPanel({
               }
             : undefined
         }
-        hasPending={reviewable}
+        hasPending={reviewable && !state.approvalRetired}
         disabled={disabled || title.busy || title.draft}
         saveDisabled={
           disabled ||

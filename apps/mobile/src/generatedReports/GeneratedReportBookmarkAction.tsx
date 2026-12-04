@@ -7,8 +7,10 @@ import { AppText } from '../layout/AppText';
 export function GeneratedReportBookmarkAction({
   bookmark,
   current,
+  blocked = false,
 }: {
   readonly bookmark: (current: () => boolean) => Promise<boolean>;
+  readonly blocked?: boolean;
   readonly current: () => boolean;
 }) {
   const pressing = useRef(false);
@@ -34,7 +36,7 @@ export function GeneratedReportBookmarkAction({
         title={t('savedMemory.bookmarkDiseasePossibilities')}
         variant="neutral"
         testID="generated-report-bookmark-original"
-        disabled={status === 'saving'}
+        disabled={blocked || status === 'saving'}
         onPress={() => {
           save();
         }}

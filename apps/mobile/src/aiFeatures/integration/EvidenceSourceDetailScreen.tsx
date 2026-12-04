@@ -63,7 +63,7 @@ export function EvidenceSourceDetailScreen({
       stack: next(previous.root === reference ? previous.stack : []),
     }));
   const selectedReference = sourceStack.at(-1) ?? reference;
-  const { state, onHeaderLayout, onContentLayout } =
+  const { state, onHeaderLayout, onContentLayout, onProtectionLost } =
     useEvidenceSourceDetailRead({
       reference: selectedReference,
       sourceOwner,
@@ -93,7 +93,6 @@ export function EvidenceSourceDetailScreen({
         ]
       : [],
   );
-
   useAiFeatureScreenNavigationState(
     navigationRouteKey,
     {
@@ -105,12 +104,14 @@ export function EvidenceSourceDetailScreen({
     attempt,
     onNavigationStateChange,
   );
-
   const presentation =
     state.status === 'available' ? presentEvidenceSource(state.document) : [];
   return (
     <EvidenceRouteScrollView
       routeKey={navigationRouteKey}
+      onProtectionLost={
+        sourceOwner?.archiveCitation ? onProtectionLost : undefined
+      }
       localSheet={sheet}
       style={styles.screen}
       contentContainerStyle={sheet ? styles.sheetContainer : styles.container}

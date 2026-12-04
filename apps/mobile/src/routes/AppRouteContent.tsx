@@ -189,7 +189,13 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'appointments':
       return (
         <AppointmentManagementRoute
-          {...{ actions, active, appointmentRepository, refreshAppointments }}
+          {...{
+            actions,
+            active,
+            appointmentRepository,
+            appointmentState,
+            refreshAppointments,
+          }}
         />
       );
     case 'settings-accounts':

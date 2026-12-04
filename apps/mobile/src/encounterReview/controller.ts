@@ -1,61 +1,26 @@
 import type {
   EncounterApproval,
-  EncounterCandidate,
-  EncounterGraphResult,
   EncounterPending,
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
-import type { ReviewDiagnostics } from './diagnostics';
+import {
+  watchEncounterPendingPresentation,
+  hasPendingEncounterCandidates,
+  type ReviewState,
+} from './encounterPendingPresentation';
+export {
+  hasPendingEncounterCandidates,
+  type ReviewState,
+} from './encounterPendingPresentation';
 
-export type ReviewResult =
-  | (EncounterGraphResult & {
-      readonly retireSignal?: AbortSignal;
-      readonly canPresent?: () => boolean;
-    })
-  | {
-      status:
-        | 'idle'
-        | 'no-transcript'
-        | 'selection-required'
-        | 'consent-denied'
-        | 'transcript-too-long'
-        | 'review-capacity'
-        | 'invalid-candidates';
-    };
-export interface EncounterReviewService {
-  diagnostics?: ReviewDiagnostics;
-  restore(
-    sourceId: string,
-    signal: AbortSignal,
-    lifetime?: AbortSignal,
-  ): Promise<ReviewResult>;
-  start(
-    sourceId: string,
-    consent: ExecutionConsentPort,
-    signal: AbortSignal,
-    lifetime?: AbortSignal,
-    progress?: (completed: number) => void,
-  ): Promise<ReviewResult>;
-  decide(
-    sourceId: string,
-    approval: EncounterApproval,
-    signal: AbortSignal,
-  ): Promise<ReviewResult>;
-}
-export interface ReviewState {
-  status: ReviewResult['status'] | 'loading' | 'running' | 'saving';
-  pending?: EncounterPending;
-  completedBatches?: number;
-  candidates: EncounterCandidate[];
-  selected: string[];
-}
-
-/** A completed empty checkpoint is history, not an actionable review draft. */
-export function hasPendingEncounterCandidates(state: ReviewState) {
-  return (
-    state.status === 'pending' && (state.pending?.candidates.length ?? 0) > 0
-  );
-}
+import type {
+  EncounterReviewService,
+  ReviewResult,
+} from './encounterReviewContracts';
+export type {
+  EncounterReviewService,
+  ReviewResult,
+} from './encounterReviewContracts';
 
 /** One controller owns a source for its mounted lifetime; geometry never controls its identity. */
 export class EncounterReviewController {
@@ -109,18 +74,21 @@ export class EncounterReviewController {
       const pending = JSON.parse(
         JSON.stringify(result.pending),
       ) as EncounterPending;
-      const retire = result.retireSignal;
-      if (retire) {
-        const invalidate = () => {
+      const presentation = watchEncounterPendingPresentation(
+        result,
+        () => {
           if (!this.busy && this.state.pending === pending)
             this.set({ status: 'unavailable', candidates: [], selected: [] });
-        };
-        retire.addEventListener('abort', invalidate, { once: true });
-        this.retirePending = () =>
-          retire.removeEventListener('abort', invalidate);
-      }
+        },
+        () => {
+          if (!this.busy && this.state.pending === pending)
+            this.set({ ...this.state, approvalRetired: true });
+        },
+      );
+      this.retirePending = presentation.stop;
       const next: ReviewState = {
         status: 'pending',
+        hasIndependentDisplay: Boolean(result.display),
         pending,
         candidates: pending.candidates.map(candidate => ({ ...candidate })),
         selected:
@@ -129,8 +97,8 @@ export class EncounterReviewController {
             : pending.candidates.map(candidate => candidate.id),
       };
       // Apple receipts must still be live at initial publication and later gestures.
-      this.confirmPending = result.canPresent;
-      if (retire?.aborted || this.confirmPending?.() === false) {
+      this.confirmPending = presentation.canAct;
+      if (!presentation.canPresent() || !presentation.canAct()) {
         this.retirePending?.();
         this.retirePending = undefined;
         this.set({ status: 'unavailable', candidates: [], selected: [] });
@@ -174,6 +142,7 @@ export class EncounterReviewController {
       !this.busy &&
       this.state.status === 'pending' &&
       this.state.pending === expected &&
+      !this.state.approvalRetired &&
       this.confirmPending?.() !== false
     );
   }
@@ -232,6 +201,12 @@ export class EncounterReviewController {
     return this.run('saving', signal =>
       this.service.decide(this.sourceId, approval, signal),
     );
+  }
+  retireVisibleReview(expected: EncounterPending) {
+    if (this.state.status === 'pending' && this.state.pending === expected) {
+      this.retirePending?.();
+      this.set({ status: 'unavailable', candidates: [], selected: [] });
+    }
   }
   cancel() {
     this.operation?.abort();

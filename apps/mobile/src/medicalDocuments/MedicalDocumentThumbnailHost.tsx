@@ -12,8 +12,12 @@ type ThumbnailIdentity = Readonly<{
   protectionGeneration: string;
 }>;
 
-type CatalogThumbnail = ThumbnailIdentity & { readonly ownerRevision: number };
+type CatalogThumbnail = ThumbnailIdentity & {
+  readonly ownerRevision: number;
+  readonly allowRead?: boolean;
+};
 type NativeThumbnailProps = ViewProps & {
+  readonly allowRead: boolean;
   readonly source: ThumbnailIdentity & { readonly ownerRevision: string };
 };
 const nativeName = 'MedicalDocumentThumbnailView';
@@ -38,6 +42,7 @@ function configuredNativeThumbnail() {
  * this tile. This view never returns a pixel, path or URI to the JavaScript host. */
 export function MedicalDocumentThumbnailHost({
   sourceId,
+  allowRead = true,
   expectedContentHash,
   ownerRevision,
   protectionGeneration,
@@ -54,6 +59,7 @@ export function MedicalDocumentThumbnailHost({
   if (!Native) return null;
   return (
     <Native
+      allowRead={allowRead}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"

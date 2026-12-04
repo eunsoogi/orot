@@ -6,6 +6,7 @@ import { watchSavedReportNativeProtection } from './savedReportNativeProtection'
 export type SelectedPossibilityAdmission = Readonly<{
   isCurrentDatabase: (owner: SqlDatabase) => boolean;
   retireSelection: (reason: 'protection' | 'writer') => void;
+  readonly parkSettledBody?: () => boolean;
   readonly overviewContinuity?: {
     readonly scene: Parameters<
       typeof holdOverviewSavedReportContinuity
@@ -65,8 +66,11 @@ export function holdSelectedPossibilityAdmission(
     admission.retireSelection(reason);
   };
   signal.addEventListener('abort', dispose, { once: true });
-  const native = watchSavedReportNativeProtection(controller.signal, () =>
-    retire('protection'),
+  const native = watchSavedReportNativeProtection(
+    controller.signal,
+    () => retire('protection'),
+    undefined,
+    admission.parkSettledBody,
   );
   unsubscribe = epoch.beforeDispatch(() => retire('writer'));
   if (!native || !unsubscribe) {
@@ -81,7 +85,14 @@ export function holdSelectedPossibilityAdmission(
     epoch.current();
   return {
     current,
-    renderCurrent: () => positive && current(),
+    renderCurrent: () =>
+      positive &&
+      (current() ||
+        (!controller.signal.aborted &&
+          !signal.aborted &&
+          admission.isCurrentDatabase(database) &&
+          epoch.current() &&
+          admission.parkSettledBody?.() === true)),
     async confirm() {
       if (!current() || !(await native.confirm()) || !current()) return false;
       positive = true;

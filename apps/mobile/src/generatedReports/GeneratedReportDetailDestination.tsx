@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import {
   GeneratedReportDetailPresentation,
@@ -7,42 +6,32 @@ import {
 } from './GeneratedReportDetailPresentation';
 import { openGeneratedReportReader } from './readers';
 import type {
-  GeneratedReportCitationSelection,
+  GeneratedReportDetailDestinationProps,
   GeneratedReportRow,
 } from './types';
-import { useGeneratedReportAccess } from './useGeneratedReportAccess';
-
+import { useSavedReportBodyReturn } from './useSavedReportBodyReturn';
 import {
   isSameRefreshedReport,
   useGeneratedReportPull,
   type RefreshSelection,
 } from './refreshOwnedGeneratedReport';
-
 import {
   hasCurrentSavedReportSourceTrip,
   prepareSavedReportReturnRead,
   useSavedReportTrips,
+  suspendSavedReportBrowserTrip,
   type SavedReportSourceTrip,
 } from './useSavedReportBrowserReturn';
 import {
   openSavedReportCitation,
   useSavedReportPublicCitation,
 } from './useSavedReportPublicCitation';
-
-/** Reopen one selected metadata identity locally, never passing report prose through navigation. */
 export function GeneratedReportDetailDestination({
   row,
   active,
   ownership,
   openReportSource,
-}: {
-  readonly row: GeneratedReportRow;
-  readonly active: boolean;
-  readonly ownership?: NavigationRouteOwnership;
-  readonly openReportSource?: (
-    selection: GeneratedReportCitationSelection,
-  ) => boolean;
-}) {
+}: GeneratedReportDetailDestinationProps) {
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
   const renewable = useRef(false);
@@ -72,33 +61,27 @@ export function GeneratedReportDetailDestination({
   const suspend = useCallback(() => {
     const trip = sourceTrip.current;
     if (trip?.surface === 'browser') {
-      if (trip.phase !== 'leaving' && trip.phase !== 'covered') {
-        invalidate();
-        return;
-      }
-      trip.suspended = true;
-      abort();
-      setState({ status: 'loading' });
+      suspendSavedReportBrowserTrip(trip, abort, invalidate, setState);
       return;
     }
     if (!renewable.current) {
       invalidate();
       return;
     }
-    // Clear the protected snapshot immediately; only this row may be renewed.
     resumeRow.current = row;
     started.current = false;
     abort();
     setState({ status: 'loading' });
   }, [abort, invalidate, row]);
-  const { accessVersion, canAccess } = useGeneratedReportAccess(
+  const continuity = useSavedReportBodyReturn(
     active,
     ownership,
     invalidate,
     abort,
-    false,
     suspend,
+    sourceTrip,
   );
+  const { accessVersion, admit, blocked, canAccess, mayPark } = continuity;
   const browserReturn = useSavedReportTrips(
     sourceTrip,
     started,
@@ -107,6 +90,8 @@ export function GeneratedReportDetailDestination({
     canAccess,
     scroll,
     invalidate,
+    continuity.keepStack,
+    blocked,
   );
   const read = useCallback(
     async (refresh?: RefreshSelection) => {
@@ -136,7 +121,14 @@ export function GeneratedReportDetailDestination({
           return;
         const reader = await openGeneratedReportReader();
         if (!current() || (verify && (!(await verify()) || !current()))) return;
-        const detail = await reader.read(row, controller.signal, invalidate);
+        const detail = await (reader.catalogOwnerCurrent
+          ? reader.read(
+              row,
+              controller.signal,
+              invalidate,
+              () => request.current === controller && mayPark(),
+            )
+          : reader.read(row, controller.signal, invalidate));
         if (!current() || (verify && (!(await verify()) || !current()))) return;
         const prior = refresh?.prior;
         const refreshedTarget = detail?.conversationSources?.target;
@@ -156,6 +148,9 @@ export function GeneratedReportDetailDestination({
           }
           trip.phase = 'restore';
         }
+        if (detail && !admit(controller, reader.catalogOwnerCurrent))
+          return invalidate();
+        if (!current()) return;
         ready = Boolean(detail);
         renewable.current = ready;
         setState(
@@ -172,7 +167,7 @@ export function GeneratedReportDetailDestination({
         if (!ready) browser?.dispose();
       }
     },
-    [abort, canAccess, invalidate, row],
+    [abort, admit, canAccess, invalidate, mayPark, row],
   );
   useEffect(() => {
     if (started.current || !canAccess()) return;
@@ -181,7 +176,6 @@ export function GeneratedReportDetailDestination({
       return;
     }
     let live = true;
-    // Strict replay and a synchronous Back must invalidate before any reader starts.
     Promise.resolve().then(() => {
       if (!live || started.current || !canAccess()) return;
       started.current = true;
@@ -200,7 +194,8 @@ export function GeneratedReportDetailDestination({
     read,
     hasSourceTrip: () => hasCurrentSavedReportSourceTrip(sourceTrip),
   });
-  if (!active || (ownership && !ownership.isCurrent())) return null;
+  const visible = active && ownership?.isCurrent() !== false;
+  if (!visible && !continuity.keepStack()) return null;
   const owner = request.current;
   const isCurrent = () =>
     Boolean(
@@ -213,7 +208,10 @@ export function GeneratedReportDetailDestination({
   return (
     <GeneratedReportDetailPresentation
       row={row}
-      state={state}
+      state={continuity.canDisplay() ? state : { status: 'unavailable' }}
+      controlsDisabled={blocked}
+      visible={visible}
+      onProtectionLost={continuity.retire}
       onRetry={() => {
         if (
           state.status === 'failed' &&

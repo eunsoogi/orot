@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { AppState } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServices';
@@ -38,15 +44,19 @@ export function useAppointmentPreparation({
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
+  const visible = useRef(focused);
+  visible.current = focused;
+  const reconcile = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     setState(null);
     setError(false);
-    if (!focused) return;
     let generation = 0;
     let foreground =
       AppState.currentState !== 'inactive' &&
       AppState.currentState !== 'background';
     let protectedData = true;
+    let wasVisible = visible.current;
+    let pending = false;
     const native = conversationExecutionNative();
     let published:
       | {
@@ -69,10 +79,14 @@ export function useAppointmentPreparation({
       );
     };
     async function load() {
-      if (!foreground || !protectedData) return;
+      if (!visible.current || !foreground || !protectedData || pending) return;
+      pending = true;
       const revision = ++generation;
       const current = () =>
-        revision === generation && foreground && protectedData;
+        revision === generation &&
+        visible.current &&
+        foreground &&
+        protectedData;
       const proof = bindLocalEncounterProtection(native);
       const witness = proof ?? (native?.bridgeAvailable ? native : null);
       const confirm = () =>
@@ -103,10 +117,13 @@ export function useAppointmentPreparation({
         }
       } catch {
         if (current()) setError(true);
+      } finally {
+        if (revision === generation) pending = false;
       }
     }
     function discard() {
       generation++;
+      pending = false;
       published = undefined;
       setState(null);
       setError(false);
@@ -143,6 +160,7 @@ export function useAppointmentPreparation({
       if (!active) {
         // Unfinished results cannot publish in the background.
         generation++;
+        pending = false;
       } else {
         const snapshot = published;
         if (
@@ -173,8 +191,28 @@ export function useAppointmentPreparation({
           });
       }
     });
+    reconcile.current = () => {
+      if (visible.current === wasVisible) return;
+      wasVisible = visible.current;
+      if (!wasVisible) {
+        // Back keeps this owner and its editor. Only unfinished reads retire
+        // when a child covers the route.
+        if (pending) {
+          generation++;
+          pending = false;
+        }
+      } else if (!published) {
+        load().catch(() => undefined);
+      } else if (!target([published.appointment])) {
+        // A reminder-scoped workspace expires even while a child covers it.
+        // The settled appointment is enough to check expiry without a query.
+        discard();
+        setError(true);
+      }
+    };
     load().catch(() => undefined);
     return () => {
+      reconcile.current = undefined;
       generation++;
       subscription.remove();
       protection?.();
@@ -187,10 +225,10 @@ export function useAppointmentPreparation({
     runtime,
     routeKey,
     loadSavedQuestions,
-    focused,
     attempt,
     coverageGeneration,
     retainOnResume,
   ]);
+  useLayoutEffect(() => reconcile.current?.(), [focused]);
   return { state, error, retry };
 }

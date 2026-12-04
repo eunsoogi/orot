@@ -28,16 +28,28 @@ export function createVisitQuestionFeatureServices(input: {
     async appointmentId => {
       try {
         const data = await input.loadLocalData();
-        const { openLocalStorage } =
+        const { openLocalStorage, isCurrentLocalRecordRepository } =
           await import('../../storage/secureDatabase');
-        return await loadSavedVisitQuestionState({
+        const records = await openLocalStorage();
+        const presentationOwnerCurrent = () =>
+          isCurrentLocalRecordRepository(records) &&
+          data.isCurrentDatabase?.() !== false;
+        const result = await loadSavedVisitQuestionState({
           appointmentId,
-          records: await openLocalStorage(),
+          records,
           sourceReader: data.repository,
           registry: input.registry,
           readHealthContext: data.readHealthContext,
           data,
         });
+        if (!presentationOwnerCurrent())
+          return savedVisitQuestionLoadFailure(
+            appointmentId,
+            'storage_read_failed',
+          );
+        return result.status === 'ready'
+          ? { ...result, presentationOwnerCurrent }
+          : result;
       } catch {
         return savedVisitQuestionLoadFailure(
           appointmentId,

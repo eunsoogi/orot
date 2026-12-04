@@ -1,4 +1,4 @@
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { t } from '../i18n';
 import {
   useCallback,
@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import type { CalendarBridge } from '../calendar/types';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import {
@@ -41,16 +42,21 @@ export function HealthTimelineScreen({
     return { start: timelineDay(start), end: timelineDay(end) };
   });
   const [kind, setKind] = useState<TimelineFilter | null>(null);
-  const { access, revision } = useTimelineReadAccess(active);
+  const { access, revision, ready, onProtectionCover } =
+    useTimelineReadAccess(active);
+  const coverage = useRef(0);
+  const [paintGeneration, setPaintGeneration] = useState<number>();
+  const onLocalized = (generation: number) => {
+    if (generation <= coverage.current) return;
+    coverage.current = generation;
+    // A native lock cover can arrive before JS observes protected-data loss.
+    // Commit a new empty results owner before acknowledging the cover.
+    onProtectionCover();
+    setPaintGeneration(generation);
+  };
   const calendar = useTimelineCalendarAccess(active, calendarBridge);
   const checkedRead = useCalendarCheckedTimelineReader(calendar.grant, read);
-  const resultKey = JSON.stringify([
-    active,
-    revision,
-    calendar.grant?.id,
-    dates,
-    kind,
-  ]);
+  const resultKey = JSON.stringify([revision, calendar.grant?.id, dates, kind]);
   const detailOpen = useRef(false);
   const [detailNotice, setDetailNotice] = useState(false);
   const onDetailState = useCallback(
@@ -81,18 +87,32 @@ export function HealthTimelineScreen({
     inputRevision: 0,
   });
   return (
-    <TimelineResults
-      key={resultKey}
-      access={active ? access : 'restricted'}
-      calendarStatus={calendar.status}
-      detailNotice={detailNotice}
-      onDetailState={onDetailState}
-      dates={dates}
-      kind={kind}
-      onDatesChange={setDates}
-      onFilterChange={setKind}
-      range={range}
-      read={checkedRead}
-    />
+    <AppointmentPreparationSnapshotSurface
+      onLocalized={onLocalized}
+      pointerEvents={active ? 'auto' : 'none'}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+      presentationGeneration={paintGeneration}
+      style={styles.surface}
+    >
+      <TimelineResults
+        key={resultKey}
+        active={active}
+        access={access}
+        ready={active && ready && calendar.ready}
+        calendarStatus={calendar.status}
+        detailNotice={detailNotice}
+        onDetailState={onDetailState}
+        onProtectionCover={onProtectionCover}
+        dates={dates}
+        kind={kind}
+        onDatesChange={setDates}
+        onFilterChange={setKind}
+        range={range}
+        read={checkedRead}
+      />
+    </AppointmentPreparationSnapshotSurface>
   );
 }
+
+const styles = StyleSheet.create({ surface: { flex: 1 } });

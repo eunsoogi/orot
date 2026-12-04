@@ -1,3 +1,4 @@
+import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
@@ -160,7 +161,11 @@ export async function openLocalAppointmentRepository(): Promise<AppointmentRepos
   const records = await openLocalStorage();
   if (!database) throw new Error('The encrypted database is not open.');
   const repository = createAppointmentRepository(records, database);
-  return withAppointmentChangeEvents(repository);
+  return bindAppointmentRepositoryOwner(
+    withAppointmentChangeEvents(repository),
+    records,
+    () => isCurrentLocalRecordRepository(records),
+  );
 }
 export async function hasDatabaseKey(): Promise<boolean> {
   return (await keyStore.getSecret()) !== null;

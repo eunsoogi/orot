@@ -17,6 +17,7 @@ interface ManualHistoryEntryDetailsProps {
   onClose?: () => void;
   onDelete: () => void | Promise<void>;
   deleting: boolean;
+  mutationBlocked?: boolean;
   readingLayout?: boolean;
   provenanceNote?: string;
 }
@@ -35,6 +36,7 @@ export default function ManualHistoryEntryDetails({
   onClose,
   onDelete,
   deleting,
+  mutationBlocked = false,
   readingLayout = false,
   provenanceNote,
 }: ManualHistoryEntryDetailsProps) {
@@ -135,7 +137,7 @@ export default function ManualHistoryEntryDetails({
           <Button
             variant={readingLayout ? 'text' : 'secondary'}
             size={readingLayout ? 'compact' : undefined}
-            disabled={deleting}
+            disabled={deleting || mutationBlocked}
             onPress={onCorrect}
             testID="manual-history-correct"
             title={t('manualHistory.detail.correct')}
@@ -146,7 +148,7 @@ export default function ManualHistoryEntryDetails({
             variant={readingLayout ? 'destructive' : 'secondary'}
             style={readingLayout ? styles.readingDestructive : undefined}
             size={readingLayout ? 'compact' : undefined}
-            disabled={deleting}
+            disabled={deleting || mutationBlocked}
             onPress={() => setConfirmDelete(true)}
             testID="manual-history-delete"
             title={t('manualHistory.detail.delete')}
@@ -175,7 +177,7 @@ export default function ManualHistoryEntryDetails({
                 variant={readingLayout ? 'destructive' : 'secondary'}
                 style={readingLayout ? styles.readingDestructive : undefined}
                 size={readingLayout ? 'compact' : undefined}
-                disabled={deleting}
+                disabled={deleting || mutationBlocked}
                 busy={readingLayout && deleting}
                 onPress={() => {
                   // The screen owns progress until the deletion settles.

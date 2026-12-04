@@ -15,6 +15,7 @@ export interface RestoredVisitQuestion {
 
 export interface RestoredSavedVisitQuestions {
   readonly appointmentId: string;
+  readonly presentationOwnerCurrent?: () => boolean;
   /** Display-only: never copy saved dates into editable/generated question objects. */
   readonly savedAppointmentDates?: ReadonlyMap<string, string>;
   readonly questions: readonly RestoredVisitQuestion[];

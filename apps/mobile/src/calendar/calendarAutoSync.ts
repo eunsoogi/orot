@@ -54,7 +54,6 @@ export class CalendarAutoSyncController {
   }
 
   readonly getSnapshot = (): CalendarAutoSyncState => this.snapshot;
-
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -62,7 +61,6 @@ export class CalendarAutoSyncController {
     };
   };
 
-  /** Starts launch sync and lifecycle observers once; repeated starts preserve one owner. */
   readonly start = (): Promise<void> => {
     if (this.started) return Promise.resolve();
     this.started = true;
@@ -77,6 +75,7 @@ export class CalendarAutoSyncController {
         state === 'active';
       if (state !== this.previousAppState) this.phaseRevision += 1;
       this.previousAppState = state;
+      if (state !== 'active') this.timelineAuthority.pauseRead();
       if (returnedToForeground) {
         this.revalidateForeground();
       } else if (state === 'active' && this.snapshot.access === null) {
@@ -85,7 +84,6 @@ export class CalendarAutoSyncController {
     });
     return this.refresh();
   };
-
   readonly stop = (): void => {
     if (!this.started) return;
     this.started = false;
@@ -98,13 +96,8 @@ export class CalendarAutoSyncController {
     this.appStateSubscription = undefined;
     this.refreshAgain = false;
   };
-
   readonly refresh = (): Promise<void> => this.enqueueRefresh(null);
-
-  /**
-   * A return checks permission and change identity separately from event data.
-   * A newer refresh, permission prompt, or lifecycle transition wins over this probe.
-   */
+  /** Probe permission and source identity without replacing a settled event view. */
   private async revalidateForeground(): Promise<void> {
     const readSource = this.bridge.readEventSourceState;
     const settled = this.settledSource;
@@ -123,7 +116,8 @@ export class CalendarAutoSyncController {
     try {
       source = await readSource();
     } catch {
-      if (current()) this.withholdCalendar(null);
+      if (current() && this.snapshot.access !== 'fullAccess')
+        this.withholdCalendar(null);
       return;
     }
     if (!current()) return;
@@ -136,6 +130,7 @@ export class CalendarAutoSyncController {
       shouldRefreshCalendarOnReturn(this.snapshot, settled, source, this.bridge)
     )
       await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
+    else this.timelineAuthority.resumeRead();
   }
 
   private withholdCalendar(access: CalendarAccessState | null): void {
@@ -165,6 +160,7 @@ export class CalendarAutoSyncController {
       do {
         this.refreshAgain = false;
         const queryIntent = this.refreshIntent;
+        const phase = this.phaseRevision;
         const parkedReceipt = this.preservation;
         const previousEvents = this.snapshot.events;
         this.update({ ...this.snapshot, loading: true, error: false });
@@ -173,7 +169,6 @@ export class CalendarAutoSyncController {
           const result = listScheduleUpcomingEvents
             ? await listScheduleUpcomingEvents(window.from, window.to)
             : await listUpcomingEvents!();
-          // A later trigger makes this response stale; its queued read will publish the current view.
           if (this.started && queryIntent === this.refreshIntent) {
             this.settledSource = result.sourceState;
             this.update(settledCalendarState(this.snapshot, result));
@@ -187,17 +182,26 @@ export class CalendarAutoSyncController {
                 parkedReceipt &&
                 parkedReceipt === this.timelineAuthority.getSnapshot() &&
                 sameCalendarEvents(previousEvents, result.events);
-              if (!retained) {
-                this.timelineAuthority.invalidate();
-                if (this.previousAppState === 'active')
-                  this.timelineAuthority.admit(queryIntent, result);
+              if (!retained) this.timelineAuthority.invalidate();
+              const foreground = this.previousAppState;
+              if (
+                phase === this.phaseRevision &&
+                foreground !== 'inactive' &&
+                foreground !== 'background'
+              ) {
+                if (retained) this.timelineAuthority.resumeRead();
+                else this.timelineAuthority.admit(queryIntent, result);
               }
             }
           }
         } catch {
           if (this.started && queryIntent === this.refreshIntent) {
-            this.timelineAuthority.invalidate();
-            this.update({ ...this.snapshot, loading: false, error: true });
+            if (!parkedReceipt) this.timelineAuthority.invalidate();
+            this.update({
+              ...this.snapshot,
+              loading: false,
+              error: !parkedReceipt,
+            });
           }
         }
       } while (this.refreshAgain && this.started);
@@ -207,7 +211,6 @@ export class CalendarAutoSyncController {
     currentPromise = run().finally(() => {
       if (this.inFlight !== currentPromise) return;
       this.inFlight = null;
-      // A trigger can arrive after the loop condition but before this promise settles.
       if (this.refreshAgain && this.started) {
         this.refreshAgain = false;
         this.enqueueRefresh(this.preservation);
@@ -217,7 +220,6 @@ export class CalendarAutoSyncController {
     return currentPromise;
   }
 
-  /** Requests access only in response to a Settings action, then reads after the system reply. */
   readonly requestAccess = async (): Promise<CalendarAccessState | null> => {
     this.timelineAuthority.invalidate();
     this.refreshIntent += 1;

@@ -9,6 +9,7 @@ import {
   prepareMedicalDocumentThumbnailScope,
   type MedicalDocumentThumbnailScope,
 } from '../medicalDocuments/medicalDocumentThumbnailOwnership';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -77,8 +78,15 @@ export function useImportedMedicalDocumentCatalog(input: {
       const scope = await prepareMedicalDocumentThumbnailScope(
         settled.rows,
         current,
+        () =>
+          ticket.current === settled && settled.ownsCatalog() && routeOwned(),
       );
-      if (scope && current()) setThumbnailScope(scope);
+      if (scope && current())
+        setThumbnailScope(previous =>
+          previous?.protectionGeneration === scope.protectionGeneration
+            ? previous
+            : scope,
+        );
     };
     async function load() {
       if (!visible() || controller) return;
@@ -121,39 +129,38 @@ export function useImportedMedicalDocumentCatalog(input: {
         if (owns()) reset('unavailable');
       }
     }
-    const suspend = (settled: Ticket) => {
-      // Keep the admitted layout and row identity while another route takes
-      // focus. Covered rows are inert until the same owner passes reproof.
+    const suspend = (settled: Ticket, keepThumbnail = false) => {
       settled.phaseEpoch++;
-      setThumbnailScope(undefined);
+      if (!keepThumbnail) setThumbnailScope(undefined);
       settled.readyToOpen = false;
       settled.opening = false;
       setCanOpen(false);
       setOpening(false);
     };
+    const reprove = async (settled: Ticket) => {
+      const epoch = settled.phaseEpoch;
+      const native = conversationExecutionNative();
+      if (!native?.bridgeAvailable || native.currentPhase?.() !== 'active')
+        return;
+      const available = await native.protectedDataAvailable();
+      if (
+        ticket.current !== settled ||
+        settled.phaseEpoch !== epoch ||
+        !settled.owns() ||
+        native.currentPhase?.() !== 'active'
+      )
+        return;
+      if (available === false) reset('unavailable');
+      if (available !== true) return;
+      settled.readyToOpen = true;
+      setCanOpen(true);
+      await prepareThumbnails(settled);
+    };
     const reenter = () => {
       if (!visible()) return;
       const settled = ticket.current;
-      if (!settled) {
-        load().catch(() => undefined);
-      } else if (!settled.readyToOpen) {
-        const epoch = settled.phaseEpoch;
-        settled
-          .confirm()
-          .then(positive => {
-            if (
-              positive &&
-              ticket.current === settled &&
-              settled.phaseEpoch === epoch &&
-              settled.owns()
-            ) {
-              settled.readyToOpen = true;
-              setCanOpen(true);
-              prepareThumbnails(settled).catch(() => undefined);
-            }
-          })
-          .catch(() => undefined);
-      }
+      if (!settled) load().catch(() => undefined);
+      else if (!settled.readyToOpen) reprove(settled).catch(() => undefined);
     };
     const reconcile = () => {
       const current = routeOwned();
@@ -179,7 +186,7 @@ export function useImportedMedicalDocumentCatalog(input: {
       if (phase === 'active') {
         reenter();
       } else if (phase === 'inactive' || phase === 'background') {
-        if (ticket.current) suspend(ticket.current);
+        if (ticket.current) suspend(ticket.current, true);
         else if (controller) reset('loading');
       } else {
         reset('unavailable');

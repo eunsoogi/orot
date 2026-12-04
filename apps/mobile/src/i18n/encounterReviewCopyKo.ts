@@ -20,6 +20,8 @@ export const encounterReviewCopyKo = {
   'encounterReview.saving': '검토한 내용을 저장하고 있어요.',
   'encounterReview.pending':
     '근거와 충돌을 확인하고 저장할 후보를 선택해 주세요.',
+  'encounterReview.approvalExpired':
+    '앱을 전환하는 동안 저장 승인이 만료됐어요. 기존 후보는 읽을 수 있어요. 편집하거나 저장하려면 새 검토를 시작해 주세요.',
   'encounterReview.candidatePage':
     '후보 {first}–{last} / {total} · {selected}개 선택',
   'encounterReview.previousCandidates': '이전 후보',

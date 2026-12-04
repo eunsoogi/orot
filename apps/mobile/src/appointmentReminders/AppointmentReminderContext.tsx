@@ -5,6 +5,7 @@ import type { DailyReportContextRequest } from '@orot/domain';
 import { AppointmentReminderCoordinator } from './reminderCoordinator';
 import { appointmentReminderPort } from './nativeReminderBridge';
 import { withAppointmentReminders } from './reminderRepository';
+import { inheritAppointmentRepositoryOwner } from '../storage/appointmentRepositoryOwner';
 import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
 import { defaultReminderAppointmentLoader } from './appointmentReminderDefaultLoader';
 export { defaultReminderAppointmentLoader } from './appointmentReminderDefaultLoader';
@@ -29,11 +30,16 @@ export function createAppointmentReminderRuntime(load: Loader) {
     list,
     appointmentReminderPort,
   );
-  const observedLoad = async () =>
-    withAppointmentReminders(
-      withAppointmentChangeEvents(await load()),
-      coordinator,
+  const observedLoad = async () => {
+    const repository = await load();
+    return inheritAppointmentRepositoryOwner(
+      withAppointmentReminders(
+        withAppointmentChangeEvents(repository),
+        coordinator,
+      ),
+      repository,
     );
+  };
   if (load === defaultReminderAppointmentLoader)
     canonicalObservedLoaders.add(observedLoad);
   return {

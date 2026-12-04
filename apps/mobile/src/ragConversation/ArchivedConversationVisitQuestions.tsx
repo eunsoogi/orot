@@ -1,5 +1,9 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import {
+  AppointmentPreparationSnapshotSurface,
+  hasAppointmentPreparationSnapshotSurface,
+} from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { QuestionCard } from '../nextVisitQuestions/QuestionCard';
@@ -41,10 +45,24 @@ export function ArchivedConversationVisitQuestions({
   const [questions, setQuestions] = useState<
     readonly ArchivedVisitInlineQuestion[] | null
   >();
-  const routeVisible = visible?.() ?? true;
+  const settled = useRef<(() => boolean) | undefined>(undefined);
+  const [coverage, setCoverage] = useState<number>();
+  const retirePresentation = useRef<() => void>(() => {});
+  const visibleNow = visible?.() ?? true;
+  const routeVisible =
+    visibleNow ||
+    Boolean(
+      settled.current?.() &&
+      visible?.routeOwnsDraft?.() &&
+      (AppState.currentState === 'inactive' ||
+        AppState.currentState === 'background'),
+    );
   useLayoutEffect(() => {
     const app = AppState.addEventListener('change', phase => {
-      if (phase === 'active') setGeneration(previous => previous + 1);
+      if (phase !== 'active') return;
+      if (settled.current?.()) return;
+      if (settled.current) retirePresentation.current();
+      else setGeneration(previous => previous + 1);
     });
     const root = visible?.subscribeRoot?.(shown => {
       if (shown) setGeneration(previous => previous + 1);
@@ -55,6 +73,7 @@ export function ArchivedConversationVisitQuestions({
     };
   }, [visible]);
   useLayoutEffect(() => {
+    settled.current = undefined;
     setQuestions(undefined);
     const lease = store.savedReportLease(sessionId);
     const original =
@@ -72,27 +91,40 @@ export function ArchivedConversationVisitQuestions({
     const lost = () => {
       if (controller.signal.aborted) return;
       controller.abort();
+      settled.current = undefined;
       setQuestions(undefined);
     };
+    retirePresentation.current = lost;
+    const park = () =>
+      hasAppointmentPreparationSnapshotSurface && settled.current?.() === true;
     const owner = captureReportBookmarkOwner({
       store,
       sessionId,
       current: visible,
       allowDraftChanges: true,
       onLost: lost,
+      parkDisplay: park,
     });
     const retireClear = subscribeLocalDataClear(lost);
     const retireSource = subscribeLocalSourceDeletion(lost);
     const current = () => !controller.signal.aborted && owner.current();
     if (current()) {
-      const native = watchSavedReportNativeProtection(controller.signal, lost);
+      const native = watchSavedReportNativeProtection(
+        controller.signal,
+        lost,
+        undefined,
+        park,
+      );
       const read = async () => {
         if (!native || !(await native.confirm()) || !current()) return;
         const storage = await openSavedGeneratedReportReferences();
         if (!(await native.confirm()) || !current()) return;
         // The final asynchronous read is the source/row proof. Native loss
         // during that read still retires this operation through the watcher.
-        const currentRead = () => native.current() && current();
+        const currentRead = () =>
+          native.current() &&
+          current() &&
+          storage.isCurrentDatabase?.() !== false;
         const preview = await storage.readArchivedVisitBookmarkPreview({
           marker,
           lease,
@@ -100,7 +132,15 @@ export function ArchivedConversationVisitQuestions({
         });
         // Only the projected rows survive; this display never holds write authority.
         if (preview) storage.abandonArchivedVisitBookmarkPreview(preview);
-        if (currentRead()) setQuestions(preview?.questions ?? null);
+        if (currentRead()) {
+          if (
+            preview &&
+            hasAppointmentPreparationSnapshotSurface &&
+            storage.isCurrentDatabase?.()
+          )
+            settled.current = storage.isCurrentDatabase;
+          setQuestions(preview?.questions ?? null);
+        }
       };
       read().catch(() => {
         if (current()) setQuestions(null);
@@ -122,32 +162,41 @@ export function ArchivedConversationVisitQuestions({
     turnId,
     visible,
   ]);
-  if (!routeVisible || questions === undefined) return null;
-  if (!questions)
-    return (
-      <AppText accessibilityRole="alert">
-        {t('ragConversation.conversation.savedVisitQuestionsUnavailable')}
-      </AppText>
-    );
+  if (!routeVisible) return null;
+  const display = settled.current && !settled.current() ? undefined : questions;
   return (
-    <VisitQuestionTemplate theme={theme}>
-      {questions.map(({ id, questionText, rationale, priority }, index) => (
-        <QuestionCard
-          key={id}
-          compact
-          readOnlyArchive
-          index={index}
-          count={questions.length}
-          question={{ questionText, rationale, priority, citations: [] }}
-          editable={false}
-          disabled
-          theme={theme}
-          onUpdate={() => {}}
-          onMove={() => {}}
-          onRemove={() => {}}
-          onOpenSource={() => {}}
-        />
-      ))}
-    </VisitQuestionTemplate>
+    <AppointmentPreparationSnapshotSurface
+      onLocalized={next => {
+        retirePresentation.current();
+        setCoverage(next);
+      }}
+      presentationGeneration={coverage}
+    >
+      {display === null ? (
+        <AppText accessibilityRole="alert">
+          {t('ragConversation.conversation.savedVisitQuestionsUnavailable')}
+        </AppText>
+      ) : display ? (
+        <VisitQuestionTemplate theme={theme}>
+          {display.map(({ id, questionText, rationale, priority }, index) => (
+            <QuestionCard
+              key={id}
+              compact
+              readOnlyArchive
+              index={index}
+              count={display.length}
+              question={{ questionText, rationale, priority, citations: [] }}
+              editable={false}
+              disabled
+              theme={theme}
+              onUpdate={() => {}}
+              onMove={() => {}}
+              onRemove={() => {}}
+              onOpenSource={() => {}}
+            />
+          ))}
+        </VisitQuestionTemplate>
+      ) : null}
+    </AppointmentPreparationSnapshotSurface>
   );
 }

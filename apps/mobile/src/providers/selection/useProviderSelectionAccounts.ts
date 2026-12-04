@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { OpenAIAccountSummary } from '../openai';
 import type { ChatGPTSelectionServices } from './chatGPTServices';
+import { chatGPTCredentialMutation } from '../chatGPTConsentIdentity';
 import { sortAccounts } from './flowHelpers';
 import type { ProviderSelectionOption } from './types';
 
@@ -48,49 +49,103 @@ export function useProviderSelectionAccounts({
   );
   const [accountListReady, setAccountListReady] = useState(false);
   const [accountListError, setAccountListError] = useState(false);
+  const previousPorts = useRef({ chatGPTServices, loadAppleOption });
+  const [credentialRefresh, setCredentialRefresh] = useState(0);
+
+  useEffect(
+    () =>
+      chatGPTCredentialMutation.subscribe(
+        () => {
+          setAccountListReady(false);
+          setAccountListError(false);
+          setOptions(current =>
+            current.filter(option => option.privacyBoundary === 'on-device'),
+          );
+          setAccounts([]);
+          setSelectedAccountID(null);
+        },
+        () => setCredentialRefresh(current => current + 1),
+      ),
+    [],
+  );
 
   useEffect(() => {
     let mounted = true;
-    // Remove cached account/model choices before reading the latest linked-account state.
-    setAppleOption(null);
-    setOptions([]);
-    setAccounts([]);
-    setSelectedAccountID(null);
+    const previous = previousPorts.current;
+    previousPorts.current = { chatGPTServices, loadAppleOption };
+    if (
+      previous.chatGPTServices !== chatGPTServices ||
+      previous.loadAppleOption !== loadAppleOption
+    ) {
+      setAppleOption(null);
+      setOptions([]);
+      setAccounts([]);
+      setSelectedAccountID(null);
+    }
+    const credentialCurrent = chatGPTCredentialMutation.capture();
     setAccountListError(false);
     setAccountListReady(false);
-    loadAppleOption().then(option => {
-      if (!mounted) return;
-      setAppleOption(option);
-      // Availability and the authenticated catalog arrive independently.
-      setOptions(current => [
-        option,
-        ...current.filter(item => item.privacyBoundary !== 'on-device'),
-      ]);
-    });
+    loadAppleOption()
+      .then(option => {
+        if (!mounted) return;
+        setAppleOption(option);
+        // Availability and the authenticated catalog arrive independently.
+        setOptions(current => [
+          option,
+          ...current.filter(item => item.privacyBoundary !== 'on-device'),
+        ]);
+      })
+      .catch(() => undefined);
+    const requestCurrent = () => mounted && credentialCurrent?.() === true;
+    if (!credentialCurrent)
+      return () => {
+        mounted = false;
+      };
     chatGPTServices
       .listAccounts()
       .then(nextAccounts => {
-        if (!mounted) return;
+        if (!requestCurrent()) return;
         const sorted = sortAccounts(nextAccounts);
         setAccounts(sorted);
-        setSelectedAccountID(
-          sorted.length === 1 ? (sorted[0]?.issuedClientID ?? null) : null,
+        setOptions(current =>
+          current.filter(
+            option =>
+              option.privacyBoundary === 'on-device' ||
+              sorted.some(
+                account =>
+                  account.hasDirectPlanAccess &&
+                  !account.requiresSignIn &&
+                  option.provider.id.startsWith(
+                    `chatgpt-plan:${account.issuedClientID}:`,
+                  ),
+              ),
+          ),
+        );
+        setSelectedAccountID(current =>
+          sorted.some(account => account.issuedClientID === current)
+            ? current
+            : sorted.length === 1
+              ? (sorted[0]?.issuedClientID ?? null)
+              : null,
         );
       })
       .catch(() => {
-        if (mounted) setAccountListError(true);
+        if (requestCurrent()) setAccountListError(true);
       })
       .finally(() => {
-        if (mounted) setAccountListReady(true);
+        if (requestCurrent()) setAccountListReady(true);
       });
     return () => {
       mounted = false;
     };
-  }, [chatGPTServices, loadAppleOption, refreshKey]);
+  }, [chatGPTServices, credentialRefresh, loadAppleOption, refreshKey]);
 
   const refreshAccounts = useCallback(
     async (preferredID?: string): Promise<readonly OpenAIAccountSummary[]> => {
+      const current = chatGPTCredentialMutation.capture();
+      if (!current) throw new Error('Linked account ownership is changing.');
       const nextAccounts = sortAccounts(await chatGPTServices.listAccounts());
+      if (!current()) throw new Error('Linked account ownership changed.');
       setAccounts(nextAccounts);
       setSelectedAccountID(currentID => {
         if (

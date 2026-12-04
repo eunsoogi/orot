@@ -4,7 +4,9 @@ import {
   StyleSheet,
   View,
   type ScrollViewProps,
+  type LayoutChangeEvent,
 } from 'react-native';
+import { AppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { useNavigationEdgeVerticalScroll } from '../../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../../navigation/useNavigationContentInset';
 
@@ -20,6 +22,7 @@ export function EvidenceRouteScrollView({
   routeKey,
   localSheet,
   routeGutter = 20,
+  onProtectionLost,
   children,
   style,
   contentContainerStyle,
@@ -28,8 +31,10 @@ export function EvidenceRouteScrollView({
   readonly localSheet?: boolean;
   readonly routeKey?: string;
   readonly routeGutter?: number;
+  readonly onProtectionLost?: () => void;
   readonly children: ReactNode | ((lane: EvidenceRouteLane) => ReactNode);
 }) {
+  const [coverage, setCoverage] = useState<number>();
   const [width, setWidth] = useState(0);
   const inset = useNavigationContentInset();
   const lane = {
@@ -41,25 +46,39 @@ export function EvidenceRouteScrollView({
     ownerWidth: lane.width,
     trailingPadding: lane.rightGutter,
   });
-  return (
-    <View
-      style={styles.fill}
-      testID={props.testID ? `${props.testID}-owner` : undefined}
-      onLayout={event => setWidth(event.nativeEvent.layout.width)}
+  const frame = {
+    style: styles.fill,
+    testID: props.testID ? `${props.testID}-owner` : undefined,
+    onLayout: (event: LayoutChangeEvent) =>
+      setWidth(event.nativeEvent.layout.width),
+  };
+  const scroll = (
+    <ScrollView
+      {...props}
+      {...edge.indicatorProps}
+      style={[style, edge.scrollViewStyle]}
+      contentContainerStyle={[
+        contentContainerStyle,
+        !localSheet && inset,
+        edge.contentStyle,
+      ]}
     >
-      <ScrollView
-        {...props}
-        {...edge.indicatorProps}
-        style={[style, edge.scrollViewStyle]}
-        contentContainerStyle={[
-          contentContainerStyle,
-          !localSheet && inset,
-          edge.contentStyle,
-        ]}
-      >
-        {typeof children === 'function' ? children(lane) : children}
-      </ScrollView>
-    </View>
+      {typeof children === 'function' ? children(lane) : children}
+    </ScrollView>
+  );
+  return onProtectionLost ? (
+    <AppointmentPreparationSnapshotSurface
+      {...frame}
+      onLocalized={generation => {
+        onProtectionLost();
+        setCoverage(generation);
+      }}
+      presentationGeneration={coverage}
+    >
+      {scroll}
+    </AppointmentPreparationSnapshotSurface>
+  ) : (
+    <View {...frame}>{scroll}</View>
   );
 }
 

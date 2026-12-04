@@ -85,31 +85,41 @@ export function MedicalDocumentDetailRoute({
         ownsRoute() &&
         (!manual || AppState.currentState === 'active');
       setLoading(true);
-      if (!manual) setDocument(null);
-      setMessage(null);
+      if (!manual) {
+        setDocument(null);
+        setMessage(null);
+      }
       try {
         // Refresh the one route-owned saved source, never the picker or import workflow.
         const readExact = async () => {
-          const native = manual ? conversationExecutionNative() : undefined;
-          if (
-            manual &&
-            (!native?.bridgeAvailable ||
-              !(await native.protectedDataAvailable()))
-          )
-            throw new Error('Saved data protection unavailable');
-          if (!canPublish()) return null;
+          const prove = async () => {
+            try {
+              const native = conversationExecutionNative();
+              return native?.bridgeAvailable
+                ? await native.protectedDataAvailable()
+                : null;
+            } catch {
+              return null;
+            }
+          };
+          const check = async () => {
+            const available = await prove();
+            if (available === false && canPublish())
+              throw new Error('Saved data protection unavailable');
+            return available === true && canPublish();
+          };
+          if (manual && !(await check())) return canceled;
+          if (!canPublish()) return canceled;
           acceptGesture?.();
           const result = sourceId ? await service.getDocument(sourceId) : null;
-          // This protected handle can remain warm across a phone lock.
-          if (native && !(await native.protectedDataAvailable()))
-            throw new Error('Saved data protection unavailable');
+          if (manual && !(await check())) return canceled;
           return result;
         };
         const result = await Promise.race([readExact(), retired]);
         if (result === canceled || !canPublish()) return;
         const exact = result?.id === sourceId ? result : null;
         setDocument(exact ?? null);
-        if (!exact) setMessage(t('medicalDocument.source.notFound'));
+        setMessage(exact ? null : t('medicalDocument.source.notFound'));
       } catch {
         if (canPublish()) {
           // A failed read cannot establish that an old snapshot is still readable.
@@ -197,7 +207,7 @@ export function MedicalDocumentDetailRoute({
         {t('medicalDocument.source.libraryTitle')}
       </AppText>
       <AppText accessibilityRole={message ? 'alert' : undefined}>
-        {loading ? t('medicalDocument.source.loading') : message}
+        {message ?? (loading ? t('medicalDocument.source.loading') : null)}
       </AppText>
       {!loading && !deleted ? (
         <AppButton
