@@ -21,6 +21,16 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
+        // Cold fixture setup can still own the startup surface when XCTest launches.
+        let overview = node(app, "overview-title")
+        let seedError = node(app, "ai-feature-appearance-seed-error")
+        let launchReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            overview.exists || seedError.exists
+        }, object: nil)
+        guard XCTWaiter.wait(for: [launchReady], timeout: 45) == .completed else {
+            XCTFail("Synthetic setup did not reach Overview or report an appearance seed error")
+            throw RouteError.conditionUnsatisfied
+        }
         try requireOverview(app)
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["overview-overview-sections"], name: "overview-entry-content-boundary", testCase: self, navigationID: "navigation-tab-overview")
         try submitSourceQuestion(app)
