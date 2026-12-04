@@ -165,6 +165,8 @@ test('startup Summary is read once and keeps its live source target through ordi
       expect(screen.queryByTestId(citation)).toBeNull();
       await view.rerender(draw(false, true));
       expect(screen.queryByTestId(body)).toBeNull();
+      // An unrelated commit before handoff does not force another read.
+      await database.execute('CREATE TABLE synthetic_unrelated (v INTEGER)');
       sql.mockClear();
       transactions.mockClear();
       await view.rerender(draw(true));

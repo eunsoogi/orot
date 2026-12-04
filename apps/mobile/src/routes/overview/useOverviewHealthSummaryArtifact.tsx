@@ -75,7 +75,15 @@ export function useOverviewHealthSummaryArtifactState({
       () => settled.current,
       actionsCurrent,
     );
-  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
+  const leaseId = store.savedReportLease(store.getSnapshot().activeId)?.id;
+  // Another conversation's visibility change leaves this Summary untouched.
+  useEffect(
+    () =>
+      subscribeConversationVisibility(changed => {
+        if (changed === undefined || changed === leaseId) invalidate();
+      }),
+    [invalidate, leaseId],
+  );
   const { snapshot, session, lease, latest, key } =
     useOverviewHealthSummarySelection(store, ownsData);
   useEffect(() => {

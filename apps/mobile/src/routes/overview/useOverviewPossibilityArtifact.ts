@@ -71,8 +71,18 @@ export function useOverviewPossibilityArtifact({
       () => settledLease.current === displayKey,
       actionsCurrent,
     );
-  // Hidden or deleted conversations announce themselves; re-read then.
-  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
+  // Hiding or deleting this conversation announces itself; re-read then.
+  // Without its own stamp the widget may show a predecessor conversation's
+  // report, so any conversation change re-reads. Otherwise another
+  // conversation's visibility change leaves this report untouched.
+  useEffect(
+    () =>
+      subscribeConversationVisibility(changed => {
+        if (changed === undefined || changed === leaseId || !artifactId)
+          invalidate();
+      }),
+    [artifactId, invalidate, leaseId],
+  );
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     if (

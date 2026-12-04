@@ -14,6 +14,7 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
+const unreadable = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 test.each([
   'unrelated write',
   'source removal',
@@ -104,12 +105,8 @@ test.each([
         await act(async () => protection.protect(false));
         await act(async () => protection.protect(true));
       } else {
-        // A report over a deleted source settles to absence or error.
-        expect(
-          await screen.findByText(
-            /저장된 질병 가능성 보고서가 없어요|질병 가능성 보고서를 불러오지 못했어요/,
-          ),
-        ).toBeVisible();
+        // Same outcome as before: the source-bound report is not readable.
+        expect(await screen.findByText(unreadable)).toBeVisible();
         expect(screen.queryByText(answer.observations)).toBeNull();
         expect(
           screen.queryByTestId('generated-report-source-citation-0'),
@@ -218,11 +215,7 @@ test.each(['once', 'lock', 'unconfirmed', 'deleted'] as const)(
         // so the next read (here after a deletion notice) reports it.
         expect(await screen.findByText(answer.observations)).toBeVisible();
         await act(async () => notifyLocalSourceDeleted());
-        expect(
-          await screen.findByText(
-            '저장한 질병 가능성 보고서를 불러오지 못했어요.',
-          ),
-        ).toBeVisible();
+        expect(await screen.findByText(unreadable)).toBeVisible();
         expect(screen.queryByText(answer.observations)).toBeNull();
       } else {
         expect(

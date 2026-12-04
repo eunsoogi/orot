@@ -27,19 +27,23 @@ export function StartupOverviewReportPreparation({
   children: ReactNode;
   attempt?: number;
 }) {
+  // Bumped by a committed deletion, clear or visibility change of the
+  // startup session so the preview reads that change once.
+  const [changes, setChanges] = useState(0);
   const [receipt, setReceipt] = useState<{
     owner?: StartupOverviewReportOwner | undefined;
     summary: boolean;
     possibility: boolean;
     input: StartupOverviewReportInput;
     attempt: number;
+    changes: number;
   }>();
   useEffect(() => {
     if ((!summary && !possibility) || !owner) return;
     const controller = new AbortController();
     const publish = (input: StartupOverviewReportInput) => {
       if (!controller.signal.aborted)
-        setReceipt({ owner, summary, possibility, input, attempt });
+        setReceipt({ owner, summary, possibility, input, attempt, changes });
     };
     const unavailable = () => publish({ state: 'unavailable' });
     const selected = new Set<'summary' | 'possibility'>();
@@ -50,6 +54,9 @@ export function StartupOverviewReportPreparation({
       selected,
       signal: controller.signal,
       onRetired: unavailable,
+      onChanged: () => {
+        if (!controller.signal.aborted) setChanges(value => value + 1);
+      },
     })
       .then(reports => {
         if (reports.current()) publish({ state: 'checked', reports });
@@ -57,11 +64,12 @@ export function StartupOverviewReportPreparation({
       })
       .catch(unavailable);
     return () => controller.abort();
-  }, [owner, summary, possibility, attempt]);
+  }, [owner, summary, possibility, attempt, changes]);
   const exact =
     receipt &&
     receipt.owner === owner &&
     receipt.attempt === attempt &&
+    receipt.changes === changes &&
     receipt.summary === summary &&
     receipt.possibility === possibility;
   return (

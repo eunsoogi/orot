@@ -151,6 +151,9 @@ test.each([
             lock: '00000000-0000-4000-8000-000000000999',
           });
         }
+        // An unrelated commit (here a tool-call style row) between the
+        // startup read and handoff is not a data change for this report.
+        await database.execute('CREATE TABLE synthetic_unrelated (v INTEGER)');
         await view.rerender(draw(true));
         const liveBody = await screen.findByText(answer.observations);
         expect(liveBody).toBeVisible();

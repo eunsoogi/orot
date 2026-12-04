@@ -2,10 +2,12 @@ import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import type { ProviderSelection } from '../providers/selection/types';
+import { awaitIndependentReadSettlementResult } from './protectedReadEpoch';
+import { subscribeConversationVisibility } from './conversationVisibilityEvents';
 import {
-  acquireIndependentReadEpoch,
-  awaitIndependentReadSettlementResult,
-} from './protectedReadEpoch';
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from './localDataClearEvents';
 
 type DisplayLease = Readonly<{
   id: string;
@@ -47,26 +49,15 @@ async function exactSession(tx: SqlExecutor, model: ProviderSelection) {
     return { id, version, generation };
 }
 
-async function externalRevision(database: SqlDatabase) {
-  const { rows } = await database.execute('PRAGMA data_version');
-  const value = rows[0]?.data_version;
-  if (
-    rows.length === 1 &&
-    typeof value === 'number' &&
-    Number.isSafeInteger(value)
-  )
-    return value;
-}
-
 type DisplayRead =
   | Readonly<{
       status: 'admitted';
       lease: DisplayLease;
       /** The startup owner (database and provider selection) still applies. */
       current: () => boolean;
-      /** No write has dispatched since admission. This only decides whether
-       * a live widget may adopt the startup result instead of reading again;
-       * it never makes an already read result a failure. */
+      /** No committed deletion, local data clear or conversation visibility
+       * change since admission. Only then may a live widget adopt the
+       * startup result without reading; unrelated writes do not count. */
       unchanged: () => boolean;
       confirm: () => Promise<boolean>;
       retire: () => void;
@@ -89,17 +80,20 @@ export async function readStartupOverviewSavedSession({
   isCurrentDatabase,
   signal,
   onRetired,
+  onChanged,
 }: {
   database: SqlDatabase;
   isCurrentDatabase: (candidate: SqlDatabase) => boolean;
   signal: AbortSignal;
   onRetired?: () => void;
+  /** A committed deletion, clear or visibility change of this session.
+   * The displayed startup result may be stale and should be read again. */
+  onChanged?: () => void;
 }): Promise<DisplayRead> {
   const unavailable = { status: 'unavailable' } as const;
   if (signal.aborted || !isCurrentDatabase(database)) return unavailable;
   const selection = providerSelectionStore.liveWitness();
   if (!selection) return unavailable;
-  let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
   const admission = new AbortController();
   let retired = false;
   let liveResult = false;
@@ -110,7 +104,6 @@ export async function readStartupOverviewSavedSession({
     admission.abort();
     signal.removeEventListener('abort', retire);
     for (const stop of cleanup.splice(0)) stop();
-    epoch?.dispose();
     if (liveResult) onRetired?.();
   };
   const register = (stop: () => void) => {
@@ -123,68 +116,56 @@ export async function readStartupOverviewSavedSession({
     const eligible = () =>
       !retired && !signal.aborted && selection() && isCurrentDatabase(database);
     if (!eligible()) return unavailable;
-    const acquireAfterSettlement = () => {
-      epoch ??= acquireIndependentReadEpoch(database);
-      return epoch !== undefined;
-    };
     // Wait for admitted startup writes on this owner so the read never
     // observes an open transaction. An unconfirmed write settlement is a real
     // storage failure and stays unavailable.
     if (
-      !acquireAfterSettlement() &&
-      (!eligible() ||
-        (await observeColdOverview(
-          'savedReports',
-          'writer',
-          () =>
-            awaitIndependentReadSettlementResult(
-              database,
-              undefined,
-              admission.signal,
-            ),
-          value => (value === 'settled' ? 'completed' : 'unavailable'),
-        )) !== 'settled' ||
-        !eligible())
+      (await observeColdOverview(
+        'savedReports',
+        'writer',
+        () =>
+          awaitIndependentReadSettlementResult(
+            database,
+            undefined,
+            admission.signal,
+          ),
+        value => (value === 'settled' ? 'completed' : 'unavailable'),
+      )) !== 'settled' ||
+      !eligible()
     )
       return unavailable;
-    acquireAfterSettlement();
     const current = eligible;
-    // Record (never retire on) a later write: a live widget then reads again
-    // instead of adopting this result.
+    // Product deletion, clear and conversation-hiding paths announce their
+    // commits. Such an event (never an unrelated write) withholds handoff and
+    // asks the startup preview to read again, so a removed report is not
+    // left on screen.
     let changed = false;
-    const stopWatch = epoch?.beforeDispatch(() => {
+    let leaseId: string | undefined;
+    const mark = () => {
       changed = true;
-    });
-    if (stopWatch) register(stopWatch);
-    else changed = true;
+      onChanged?.();
+    };
+    register(subscribeLocalSourceDeletion(mark));
+    register(subscribeLocalDataClear(mark));
+    register(
+      subscribeConversationVisibility(session => {
+        if (session === undefined || !leaseId || session === leaseId) mark();
+      }),
+    );
     const model = await providerSelectionStore.load();
     if (!model || !current()) return unavailable;
-    // Another connection's commit changes data_version. Like a guarded
-    // write, it only stops the live widget from adopting this result.
-    const originalRevision = await externalRevision(database);
-    if (originalRevision === undefined || !current()) return unavailable;
-    // One statement reads the pointer, generation and session atomically.
+    // One statement reads the pointer, generation and session together.
     const lease = await exactSession(database, model);
     if (!current() || lease === undefined) return unavailable;
     if (lease === null) return { status: 'none' };
+    leaseId = lease.id;
     liveResult = true;
     return {
       status: 'admitted',
       lease,
       current,
-      unchanged: () => current() && !changed && epoch?.current() === true,
-      // True while the startup owner applies. It never fails the display;
-      // an external commit or an unreadable revision only marks it changed.
-      confirm: async () => {
-        if (!current()) return false;
-        try {
-          if ((await externalRevision(database)) !== originalRevision)
-            changed = true;
-        } catch {
-          changed = true;
-        }
-        return current();
-      },
+      unchanged: () => current() && !changed,
+      confirm: async () => current(),
       retire,
     };
   } catch {

@@ -121,9 +121,10 @@ test('startup recovery retains the approved opening and final answer once in ord
     ).toMatchObject([
       { id: 'pending', interruptionReason: 'process-interrupted' },
     ]);
-    // Recovery wrote after admission: the startup result is not handed off.
+    // Recovery only interrupts the pending request; it deletes no report, so
+    // the owner stays current and the startup result may be handed off.
     expect(await receipt.confirm()).toBe(true);
-    expect(receipt.unchanged()).toBe(false);
+    expect(receipt.unchanged()).toBe(true);
     const predecessor = await archive.readConversationDisplayPredecessor(
       receipt.lease,
       signal,
