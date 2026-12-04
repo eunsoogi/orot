@@ -110,7 +110,7 @@ test('keeps the prepared card mounted through inactive, background and tab chang
   await act(async () =>
     reportProtection?.({ kind: 'protectedData', available: false }),
   );
-  expect(screen.queryByText('prepared:synthetic-visit')).toBeNull();
+  expect(screen.getByText('prepared:synthetic-visit')).toBe(card);
   expect(mockRead).toHaveBeenCalledTimes(1);
   await view.unmount();
   listener.mockRestore();

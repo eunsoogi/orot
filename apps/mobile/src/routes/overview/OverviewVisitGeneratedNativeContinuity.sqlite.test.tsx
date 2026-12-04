@@ -44,7 +44,7 @@ test('generated Visit keeps the same card without protection probes or reads on 
     });
   try {
     const createButton = await screen.findByTestId(create);
-    expect(f.confirmProtection).toHaveBeenCalledTimes(1);
+    expect(f.confirmProtection).not.toHaveBeenCalled();
     await fireEvent.press(createButton);
     const explicitChecks = f.confirmProtection.mock.calls.length;
     const question = await screen.findByTestId('inline-visit-select-0');
@@ -78,21 +78,14 @@ test('generated Visit keeps the same card without protection probes or reads on 
     expect(f.prepare).toHaveBeenCalledTimes(1);
     expect(f.confirmProtection).toHaveBeenCalledTimes(explicitChecks);
 
-    // Same owner and phase order, but actual native protection denies it.
     await move('background');
-    await move('active', false);
     await act(async () => f.protect(false));
-    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
-    await act(async () => f.phase('active'));
-    expect(screen.queryByTestId('inline-visit-select-0', all)).toBeNull();
-    expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
+    await move('active', false);
+    expect(screen.getByTestId('inline-visit-select-0', all)).toBe(returned);
     await act(async () => f.protect(true));
-    const readmitted = await screen.findByTestId('inline-visit-select-0');
-    expect(readmitted).not.toBe(returned);
-    expect(f.loadAppointment.mock.calls.length).toBeGreaterThan(
-      appointmentReads,
-    );
-    expect(f.prepare).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('inline-visit-select-0', all)).toBe(returned);
+    expect(f.loadAppointment).toHaveBeenCalledTimes(appointmentReads);
+    expect(f.confirmProtection).toHaveBeenCalledTimes(explicitChecks);
   } finally {
     await view.unmount();
     if (previousAppEvents) subscription.mockImplementation(previousAppEvents);

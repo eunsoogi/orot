@@ -20,7 +20,6 @@ import { useStableVisitAppointment } from './useOverviewVisitAction';
 import { t } from '../../i18n';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { isEligibleNextVisit } from '../nextAppointment';
-import { useOverviewVisitFileAccess } from './useOverviewVisitFileAccess';
 export type Published = {
   readonly appointment: Appointment;
   readonly controller: AbortController;
@@ -70,9 +69,8 @@ export function useOverviewSavedVisitPreviewState({
     setPublished(undefined);
     refresh();
   }, [retire]);
-  const fileAccess = useOverviewVisitFileAccess(invalidate);
   const { canAccess, canPresent, accessVersion } = useRetainedRouteDataAccess(
-    active && fileAccess === 'available',
+    active,
     ownership,
     invalidate,
     retire,
@@ -162,7 +160,6 @@ export function useOverviewSavedVisitPreviewState({
     revision,
     runtime,
   ]);
-  if (fileAccess === 'locked') return { status: 'unavailable' };
   const canCertify = canAccess();
   const retained = active && canPresent();
   if (!appointment || (!canCertify && !retained)) return { status: 'pending' };

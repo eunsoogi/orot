@@ -114,12 +114,15 @@ test('startup Summary is read once and keeps its live source target through ordi
     // schema receipt before capturing the startup read's mutation epoch.
     await ensureConversationArtifactSchema(database);
     const reads = jest.spyOn(overviewSummary, 'readOverviewHealthSummary');
+    // Storage and the selected session may be ready before AppState is active.
+    AppState.currentState = 'inactive';
     const reports = await readStartupOverviewReports({
       database,
       isCurrentDatabase,
       signal: controller.signal,
       selected: new Set(['summary']),
     });
+    AppState.currentState = 'active';
     expect(reads).toHaveBeenCalledTimes(1);
     expect(reports.summary.status).toBe('ready');
     const draw = (live: boolean, differentSession = false) => (

@@ -9,7 +9,6 @@ import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
-import { useOverviewVisitFileAccess } from './useOverviewVisitFileAccess';
 import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
 import { useOverviewGeneratedVisitRead } from './useOverviewGeneratedVisitRead';
 import { useOverviewGeneratedVisitSelection } from './useOverviewGeneratedVisitSelection';
@@ -58,9 +57,8 @@ export function useOverviewVisitQuestionsArtifact(
     setRead('loading');
     reload();
   }, [retire]);
-  const fileAccess = useOverviewVisitFileAccess(invalidate);
   const access = useRetainedRouteDataAccess(
-    active && fileAccess === 'available',
+    active,
     ownership,
     invalidate,
     retire,

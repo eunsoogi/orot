@@ -31,7 +31,6 @@ jest.mock(
 );
 
 for (const retire of [
-  'native lock',
   'route ABA',
   'source deleted',
   'route replaced',
@@ -121,9 +120,7 @@ for (const retire of [
         await newRead;
         return null;
       });
-      if (retire === 'native lock') {
-        await act(async () => f.protect(false));
-      } else if (retire === 'route ABA') {
+      if (retire === 'route ABA') {
         await act(async () => {
           sameRoute = false;
           for (const listener of routeListeners) listener();

@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useConversationSessions } from '../ragConversation/ConversationSessionsContext';
 import { useConversationPresentationSnapshot } from '../ragConversation/useConversationPresentationSnapshot';
-import { useOverviewVisitFileAccess } from './overview/useOverviewVisitFileAccess';
 import { ManualVisitTargetPanels } from '../ragConversation/ManualVisitTargetPanels';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 
@@ -18,8 +17,6 @@ export function OverviewPreparedVisits({
   const focused = useIsFocused();
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [shown, setShown] = useState(false);
-  const clearShown = useCallback(() => setShown(false), []);
-  const fileAccess = useOverviewVisitFileAccess(clearShown);
   const store = useConversationSessions();
   const snapshot = useConversationPresentationSnapshot(store);
   useEffect(() => {
@@ -31,10 +28,9 @@ export function OverviewPreparedVisits({
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const interactive = focused && active;
   useEffect(() => {
-    if (interactive && fileAccess === 'available' && session) setShown(true);
-  }, [interactive, fileAccess, session]);
-  if (fileAccess !== 'available' || !session || (!interactive && !shown))
-    return null;
+    if (interactive && session) setShown(true);
+  }, [interactive, session]);
+  if (!session || (!interactive && !shown)) return null;
   return (
     <View pointerEvents={interactive ? 'auto' : 'none'}>
       <ManualVisitTargetPanels

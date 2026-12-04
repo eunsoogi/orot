@@ -41,7 +41,7 @@ jest.mock(
 );
 
 test.each(['saved', 'generated'] as const)(
-  'stock App preserves the mounted %s Visit through foreground proof and removes it on protection loss',
+  'stock App preserves the mounted %s Visit through foreground return and file-access notifications',
   async mode => {
     const originalPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -210,7 +210,9 @@ test.each(['saved', 'generated'] as const)(
           available: false,
         });
       });
-      expect(privateBody()).toBeNull();
+      expect(privateBody()).toBe(displayed);
+      expect(readSaved).toHaveBeenCalledTimes(savedReads);
+      expect(readGeneratedAppointment).toHaveBeenCalledTimes(generatedReads);
     } finally {
       await act(async () => release?.(false));
       await view?.unmount();

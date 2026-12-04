@@ -2,10 +2,7 @@ import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import type { ProviderSelection } from '../providers/selection/types';
-import {
-  awaitInitialProtectedForeground,
-  createNativeProtectedDataWitness,
-} from './nativeProtectedData';
+import { createNativeProtectedDataWitness } from './nativeProtectedData';
 import {
   acquireIndependentReadEpoch,
   awaitIndependentReadSettlementResult,
@@ -106,29 +103,11 @@ export async function readStartupOverviewSavedSession({
     const protection = createNativeProtectedDataWitness();
     if (!protection) return unavailable;
     register(providerSelectionStore.subscribeChanges(retire));
-    // An unresolved scene is startup readiness, even if storage is already
-    // published. A scene or protection loss while queued retires this read.
-    const stopInitialProtection = protection.subscribeToLoss(retire, false);
-    try {
-      if (
-        !(await observeColdOverview(
-          'savedReports',
-          'foreground',
-          () => awaitInitialProtectedForeground(admission.signal),
-          value => (value ? 'completed' : 'discarded'),
-        ))
-      )
-        return unavailable;
-    } finally {
-      stopInitialProtection();
-    }
-    register(protection.subscribeToLoss(retire));
+    // The OS decides the file's availability. Scene activation can arrive
+    // after the database and selected session are ready to read.
+    register(protection.subscribeToLoss(retire, false));
     const eligible = () =>
-      !retired &&
-      !signal.aborted &&
-      selection() &&
-      protection.isForeground() &&
-      isCurrentDatabase(database);
+      !retired && !signal.aborted && selection() && isCurrentDatabase(database);
     if (!eligible()) return unavailable;
     epoch = acquireIndependentReadEpoch(database);
     if (!epoch) {

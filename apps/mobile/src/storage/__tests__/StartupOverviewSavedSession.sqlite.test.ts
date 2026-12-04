@@ -34,6 +34,7 @@ const selection = {
 
 test.each([
   'stable',
+  'readable before foreground activation',
   'same-pointer canonical admission',
   'canonical model rollover',
   'live request and started tool',
@@ -61,7 +62,8 @@ test.each([
     const controller = new AbortController();
     const priorPhase = AppState.currentState;
     const priorNative = NativeModules.ConversationExecutionModule;
-    AppState.currentState = 'active';
+    AppState.currentState =
+      mode === 'readable before foreground activation' ? 'inactive' : 'active';
     NativeModules.ConversationExecutionModule = {
       protectedDataAvailable: async () => unlocked,
       addListener: () => {},
@@ -220,6 +222,7 @@ test.each([
         expect(await confirming).toBe(false);
       }
       const confirms =
+        mode === 'readable before foreground activation' ||
         mode === 'stable' ||
         mode === 'same-pointer canonical admission' ||
         mode === 'pending startup writer';

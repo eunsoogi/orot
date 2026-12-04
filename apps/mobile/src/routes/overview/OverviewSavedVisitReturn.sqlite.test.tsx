@@ -169,15 +169,7 @@ test.each([
               notify({ kind: 'protectedData', available: false });
           });
           await act(async () => scene.status('ready'));
-          // A later readiness callback cannot revive the revoked body, even hidden.
-          expect(
-            screen.queryByText(f.question.questionText, {
-              includeHiddenElements: true,
-            }),
-          ).toBeNull();
-          expect(
-            screen.getByTestId('synthetic-startup-visit-receipt'),
-          ).not.toHaveTextContent('ready');
+          expect(screen.getByText(f.question.questionText)).toBe(original);
           expect(reads).toHaveBeenCalledTimes(1);
           return;
         }
@@ -202,29 +194,22 @@ test.each([
         for (const notify of [...native])
           notify({ kind: 'protectedData', available: false });
       });
-      expect(
-        screen.queryByText(f.question.questionText, {
-          includeHiddenElements: true,
-        }),
-      ).toBeNull();
-      expect(
-        screen.getByTestId('synthetic-startup-visit-receipt'),
-      ).toHaveTextContent('unavailable');
+      expect(screen.getByText(f.question.questionText)).toBe(returned);
       lifecycle.setAuthorized(true);
       await act(async () => {
         for (const notify of [...native])
           notify({ kind: 'protectedData', available: true });
       });
-      expect(await screen.findByText(f.question.questionText)).toBeVisible();
-      expect(reads).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(f.question.questionText)).toBe(returned);
+      expect(reads).toHaveBeenCalledTimes(1);
       await act(async () => notifyReviewedQuestionCommit('another-visit'));
-      expect(reads).toHaveBeenCalledTimes(2);
+      expect(reads).toHaveBeenCalledTimes(1);
       const changed = '합성 질문을 저장한 뒤 어떻게 확인할까요?';
       await act(async () => {
         await f.save({ questions: [{ ...f.question, questionText: changed }] });
       });
       expect(await screen.findByText(changed)).toBeVisible();
-      expect(reads).toHaveBeenCalledTimes(3);
+      expect(reads).toHaveBeenCalledTimes(2);
     } finally {
       await view?.unmount();
       f.close();
