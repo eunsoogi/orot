@@ -5,6 +5,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { createRecordRepository } from '@orot/storage';
+import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import App from '../App';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { savedSource } from '../src/recording/recordingScreenSupport';
@@ -26,14 +28,22 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-afterEach(() => jest.restoreAllMocks());
+let database: ReturnType<typeof openSqliteTestDatabase>;
+beforeEach(() => {
+  database = openSqliteTestDatabase(':memory:');
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  database.close();
+});
 
 test.each([false, true])(
   'preserves saved recordings Back and refreshes only for a committed title: %s',
   async committed => {
     const store = createAppointmentStore();
+    const owner = createRecordRepository(database.database);
     const snapshot = (source: typeof savedSource) => ({
-      owner: store.repository,
+      owner,
       summaries: [
         {
           source,
