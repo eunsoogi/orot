@@ -61,35 +61,45 @@ export function useOverviewVisitQuestionsArtifact(
   // Turns whose cited sources a committed deletion actually removed.
   const [withdrawn, setWithdrawn] = useState<string>();
   const live = useRef<{ message?: DisplayMessage }>({});
-  // Check the cited sources of one generated turn. This runs only for a
-  // committed source deletion or at the end of an explicit generation, never
-  // because the card is shown again. The card stays while it runs.
-  const checkCitations = useCallback(async (shown?: DisplayMessage) => {
-    const visit = shown?.visitQuestions;
-    const turn = shown?.retainedTurnId;
-    if (!visit || !turn) return true;
-    const signal = actions.current.signal;
-    const references = new Set(
-      visit.review.items.flatMap(item => item.question.citations),
-    );
-    let valid = true;
-    try {
-      for (const reference of references) {
-        if (signal.aborted) return true;
-        if (!(await visit.validateSource(reference, signal))) {
-          valid = false;
-          break;
+  // Check the cited sources of one generated turn. This runs only at the end
+  // of an explicit generation or for a committed deletion that names no
+  // records, never because the card is shown again. The card stays while it
+  // runs, and a check that cannot finish (`keepOnError`) does not withdraw.
+  const checkCitations = useCallback(
+    async (shown?: DisplayMessage, keepOnError = false) => {
+      const visit = shown?.visitQuestions;
+      const turn = shown?.retainedTurnId;
+      if (!visit || !turn) return true;
+      const signal = actions.current.signal;
+      const references = new Set(
+        visit.review.items.flatMap(item => item.question.citations),
+      );
+      let valid = true;
+      try {
+        for (const reference of references) {
+          if (signal.aborted) return true;
+          if (!(await visit.validateSource(reference, signal))) {
+            valid = false;
+            break;
+          }
         }
+      } catch {
+        valid = keepOnError;
       }
-    } catch {
-      valid = false;
-    }
-    if (!valid && !signal.aborted) setWithdrawn(turn);
-    return valid;
-  }, []);
-  const checkDeletedSources = useCallback(() => {
-    checkCitations(live.current.message).catch(() => {});
-  }, [checkCitations]);
+      if (!valid && !signal.aborted) setWithdrawn(turn);
+      return valid;
+    },
+    [],
+  );
+  // A deletion that names its records is applied by the conversation store,
+  // which withdraws the turn only when its citations depend on them.
+  const checkDeletedSources = useCallback(
+    (_origin: unknown, deletedIds?: ReadonlySet<string>) => {
+      if (deletedIds) return;
+      checkCitations(live.current.message, true).catch(() => {});
+    },
+    [checkCitations],
+  );
   const access = useRetainedRouteDataAccess(
     active,
     ownership,

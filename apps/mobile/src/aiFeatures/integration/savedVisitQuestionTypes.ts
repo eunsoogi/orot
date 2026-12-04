@@ -24,6 +24,11 @@ export interface RestoredSavedVisitQuestions {
   readonly restorationNotice: string;
   /** True when source availability needs attention, not merely historical metadata absence. */
   readonly restorationWarning?: boolean;
+  /** Maps a displayed citation alias back to its local source reference, in
+   * memory only, so a committed deletion can be matched without a read. */
+  readonly resolveCitation?: (
+    reference: EvidenceItem,
+  ) => import('@orot/agent-runtime').EvidenceReference | undefined;
 }
 
 export type SavedVisitQuestionsLoadState =

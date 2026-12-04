@@ -1,0 +1,167 @@
+import { NativeModules } from 'react-native';
+import { render, screen } from '@testing-library/react-native';
+import App from '../App';
+import { defaultReminderAppointmentLoader } from '../src/appointmentReminders/AppointmentReminderContext';
+import { commitHealthKitChanges } from '../src/healthkit/commitHealthKitChanges';
+import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
+import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import * as AppAi from '../src/routes/AppConversationScene';
+import { visitHealthFixture } from '../src/agent/visitQuestions/testing/healthContextFixture';
+import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
+import { consent } from '../src/aiFeatures/integration/featureServiceFixtures';
+import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
+import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
+import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
+import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/localEvidenceRepository';
+import { captureOverviewAppState } from '../src/routes/overview/testSupport/overviewHeartForegroundFixture';
+import {
+  fixture,
+  upcoming,
+} from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
+import { setOverviewRefocusReader } from '../test-helpers/overviewRefocusMocks';
+import { fixture as chartFixture } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
+
+export type VisitMode = 'saved' | 'generated';
+
+/** An observation outside every cited period (synthetic). */
+export const unrelatedObservationId = 'synthetic-unrelated-2012';
+
+/** Mount the stock App on real SQLite rows with one Visit, saved or
+ * generated. `afterPrepare` runs inside generation; `periodCitation` makes
+ * every generated question cite the synthetic health period instead. */
+export async function mountVisitDeletionScope(
+  mode: VisitMode,
+  options: {
+    readonly afterPrepare?: (remove: (id: string) => Promise<void>) => unknown;
+    readonly periodCitation?: boolean;
+  } = {},
+) {
+  const chart = await chartFixture();
+  setOverviewRefocusReader(chart.read);
+  const app = captureOverviewAppState();
+  const generated = await fixture();
+  const saved = await visitHealthFixture();
+  await saved.records.put('health_observation', {
+    ...saved.observation,
+    id: unrelatedObservationId,
+    effectiveAt: '2012-01-01T00:00:00Z',
+  });
+  const remove = async (id: string) => {
+    expect(await saved.records.get('health_observation', id)).not.toBeNull();
+    const deleted = await commitHealthKitChanges(saved.records, async writer =>
+      Number(await writer.delete('health_observation', id)),
+    );
+    expect(deleted).toBe(1);
+  };
+  const oldModule = NativeModules.ConversationExecutionModule;
+  const execution = jest.requireActual<
+    typeof import('../src/ragConversation/conversationExecutionNative')
+  >('../src/ragConversation/conversationExecutionNative');
+  jest
+    .mocked(conversationExecutionNative)
+    .mockImplementation(execution.conversationExecutionNative);
+  NativeModules.ConversationExecutionModule = {
+    begin: async () => true,
+    end: jest.fn(),
+    isActive: async () => true,
+    protectedDataAvailable: generated.confirmProtection,
+    overviewSceneReadiness: jest.fn(async () => 'ready'),
+    addListener: jest.fn(),
+    removeListeners: jest.fn(),
+  };
+  const appointment = mode === 'saved' ? saved.prepared.appointment : upcoming;
+  const appointments = createAppointmentStore([appointment]);
+  jest
+    .mocked(defaultReminderAppointmentLoader)
+    .mockResolvedValue(appointments.repository);
+  const readSaved = jest.fn((appointmentId: string) =>
+    loadSavedVisitQuestionState({
+      appointmentId,
+      records: saved.records,
+      sourceReader: createLocalHealthEvidenceRepository(saved.database),
+      readHealthContext: saved.read,
+      registry: new LocalEvidenceReferenceRegistry(),
+    }),
+  );
+  const readAppointment = jest
+    .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')
+    .mockImplementation(async (_now, id) =>
+      id === appointment.id ? appointment : null,
+    );
+  type TurnInput = Parameters<
+    NonNullable<
+      ReturnType<typeof createAiFeatureServices>['prepareVisitQuestionTurn']
+    >
+  >[0];
+  const actual = AppAi.useAppAiServices;
+  const services = {
+    ...createAiFeatureServices(consent, {}),
+    loadSavedVisitQuestions: readSaved,
+    conversationSessionOptions: () => generated.sessionOptions,
+    prepareVisitQuestionTurn: async (input: TurnInput) => {
+      const outcome = await generated.prepare(
+        input.question,
+        [],
+        input.signal,
+        input.observer,
+        input.context,
+      );
+      await options.afterPrepare?.(remove);
+      if (!options.periodCitation || outcome.status !== 'answer')
+        return outcome;
+      const visit = outcome.visitQuestions!;
+      return {
+        ...outcome,
+        visitQuestions: {
+          ...visit,
+          validateSource: (reference: typeof saved.item) =>
+            saved.prepared.revalidateEvidence([reference]),
+          review: {
+            ...visit.review,
+            items: visit.review.items.map(item => ({
+              ...item,
+              question: { ...item.question, citations: [saved.item] },
+            })),
+          },
+        },
+      };
+    },
+  };
+  const supply = jest
+    .spyOn(AppAi, 'useAppAiServices')
+    .mockImplementation(dependencies => ({
+      ...actual(dependencies),
+      services,
+    }));
+  if (mode === 'saved') await saved.save();
+  const view = await render(<App loadRecordings={async () => []} />);
+  const body = () =>
+    mode === 'saved'
+      ? screen.queryByText(saved.question.questionText)
+      : screen.queryByTestId('inline-visit-select-0');
+  // Display-path reads and checks that an ordinary return must not repeat.
+  const reads = () => ({
+    saved: readSaved.mock.calls.length,
+    citationChecks: generated.sourceValid.mock.calls.length,
+    appointment: readAppointment.mock.calls.length,
+    appointmentList: appointments.list.mock.calls.length,
+  });
+  return {
+    app,
+    generated,
+    saved,
+    remove,
+    body,
+    reads,
+    async close() {
+      await view.unmount();
+      NativeModules.ConversationExecutionModule = oldModule;
+      supply.mockRestore();
+      readAppointment.mockRestore();
+      generated.close();
+      saved.close();
+      app.restore();
+      chart.close();
+    },
+  };
+}

@@ -24,7 +24,9 @@ export function useRetainedRouteDataAccess(
   settled: () => boolean,
   isSelected: () => boolean = () => active,
   keepPending = false,
-  sourceDeleted?: () => void,
+  sourceDeleted?: (
+    ...event: Parameters<Parameters<typeof subscribeLocalSourceDeletion>[0]>
+  ) => void,
 ) {
   const live = useRef({
     active,
@@ -92,9 +94,11 @@ export function useRetainedRouteDataAccess(
       sync();
     });
     const clear = subscribeLocalDataClear(invalidate);
-    const deleted = subscribeLocalSourceDeletion(() =>
-      (live.current.sourceDeleted ?? invalidate)(),
-    );
+    const deleted = subscribeLocalSourceDeletion((...event) => {
+      const handle = live.current.sourceDeleted;
+      if (handle) handle(...event);
+      else invalidate();
+    });
     // Lifecycle only retires actions and repaints, so in-memory owner checks
     // (for example a database replaced while away) apply on return. Settled
     // data is never re-read; only a display whose owner reports it unsettled

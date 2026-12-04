@@ -238,6 +238,7 @@ export async function loadSavedVisitQuestionState(input: {
     return {
       status: 'ready',
       ...(await restoreSavedVisitQuestions({ ...input, appointmentId })),
+      resolveCitation: reference => input.registry.resolve(reference),
     };
   } catch (error) {
     const failureReason =

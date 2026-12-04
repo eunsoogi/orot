@@ -2,6 +2,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationOutcome } from './outcome';
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
+import { deletedRecordSpan } from '../storage/localDataClearEvents';
 
 /** True marks a derived or opaque source that cannot be narrowed to concrete record IDs. */
 export type HealthSourceDependencies = readonly string[] | true;
@@ -66,26 +67,68 @@ function displayedHealthSources(value: {
   );
 }
 
-/** Visit Questions depend only on the records their questions cite. A
- * HealthKit deletion that names other records leaves the turn, its review
- * state and its card in place. A text-range citation points into its own
- * stored source text, so only that source's ID can withdraw it. An unnamed
- * deletion or an opaque derived citation still withdraws the turn. */
+const dayMs = 24 * 60 * 60 * 1000;
+
+/** A deleted row can change a period aggregate only when it occurred inside
+ * the cited window. One day of margin on each side covers local-day
+ * assignment and episodes that cross the boundary. Unknown times count. */
+function periodUsesDeletion(
+  window: { readonly fromInclusive?: unknown; readonly toExclusive?: unknown },
+  deletedIds: ReadonlySet<string>,
+) {
+  const from = Date.parse(String(window.fromInclusive)) - dayMs;
+  const to = Date.parse(String(window.toExclusive)) + dayMs;
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return true;
+  for (const id of deletedIds) {
+    const span = deletedRecordSpan(id);
+    if (span === undefined) return true;
+    if (span === null) continue;
+    const start = Date.parse(span.from);
+    const end = Date.parse(span.to);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return true;
+    if (start < to && end >= from) return true;
+  }
+  return false;
+}
+
+/** Whether a committed deletion can affect these citations. A text-range
+ * citation depends only on its own stored source, a health period citation on
+ * rows that occurred in its window, and other citations on the record IDs
+ * they name. An unnamed deletion or an opaque citation counts as affected. */
+export function citationsUseDeletion(
+  citations: readonly EvidenceReference[],
+  deletedIds?: ReadonlySet<string>,
+) {
+  if (!deletedIds) return citations.length > 0;
+  return citations.some(reference => {
+    const locator = reference.locator as
+      | {
+          kind?: unknown;
+          window?: { fromInclusive?: unknown; toExclusive?: unknown };
+        }
+      | undefined;
+    if (reference.sourceKind === 'external_medical') return false;
+    if (
+      reference.sourceKind === 'personal_record' &&
+      locator?.kind === 'text_range'
+    )
+      return deletedIds.has(reference.sourceId);
+    if (locator?.kind === 'health_context_period' && locator.window)
+      return periodUsesDeletion(locator.window, deletedIds);
+    return matchesDeletion(healthSourceDependencies([reference]), deletedIds);
+  });
+}
+
 function visitQuestionsUseDeletion(
   visit: NonNullable<DisplayMessage['visitQuestions']>,
   deletedIds?: ReadonlySet<string>,
 ) {
-  return visit.review.items.some(item =>
-    item.question.citations.some(reference => {
-      const locator = reference.locator as { kind?: unknown } | undefined;
-      return matchesDeletion(
-        reference.sourceKind === 'personal_record' &&
-          locator?.kind === 'text_range'
-          ? [reference.sourceId]
-          : healthSourceDependencies([reference]),
-        deletedIds,
-      );
-    }),
+  return (
+    !deletedIds ||
+    citationsUseDeletion(
+      visit.review.items.flatMap(item => item.question.citations),
+      deletedIds,
+    )
   );
 }
 
@@ -95,8 +138,9 @@ export function answerUsesDeletedHealthEvidence(
 ): boolean {
   return Boolean(
     answer.healthSummary ||
-    answer.visitQuestions ||
-    matchesDeletion(displayedHealthSources(answer), deletedIds),
+    (answer.visitQuestions
+      ? visitQuestionsUseDeletion(answer.visitQuestions, deletedIds)
+      : matchesDeletion(displayedHealthSources(answer), deletedIds)),
   );
 }
 

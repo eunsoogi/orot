@@ -15,6 +15,7 @@ import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/revi
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { isEligibleNextVisit } from '../nextAppointment';
+import { citationsUseDeletion } from '../../ragConversation/conversationHealthDeletion';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
@@ -50,10 +51,12 @@ export function useOverviewSavedVisitPreview(input: PreviewInput) {
  * showing them. The appointment comes from the Overview owner's settled list,
  * so displaying it is not followed by another appointment or source
  * re-check. App lifecycle (background, app switcher, lock) and tab or child
- * returns perform no read. A committed reviewed-question edit, appointment
- * mutation or source deletion re-reads in place: the current card stays until
- * the new result is ready, then the result replaces it (including a real
- * removal). Only after a committed appointment mutation does the re-read
+ * returns perform no read. A committed reviewed-question edit or appointment
+ * mutation re-reads in place: the current card stays until the new result is
+ * ready, then the result replaces it. A change that arrives while the card
+ * cannot read is kept as unsettled and read once when it can. A source
+ * deletion matters only when it can touch the shown questions' citations; it
+ * then drops them and reads again. Only after a committed appointment mutation does the re-read
  * confirm that the displayed visit still exists unchanged. A local data clear
  * or route retirement drops the content. */
 export function useOverviewSavedVisitPreviewState({
@@ -81,6 +84,37 @@ export function useOverviewSavedVisitPreviewState({
     setPublished(undefined);
     refresh();
   }, [retire]);
+  const shown = useRef(published);
+  shown.current = published;
+  const accessible = useRef<() => boolean>(() => false);
+  // A real change re-reads now when the card can read, otherwise it is marked
+  // unsettled so that the next time the card can read it reads once.
+  const changed = useCallback(() => {
+    if (!accessible.current()) retire();
+    refresh();
+  }, [retire]);
+  const sourceDeleted = useCallback(
+    (_origin: unknown, deletedIds?: ReadonlySet<string>) => {
+      const current = shown.current;
+      // A deletion that cannot touch the shown questions is not a change here.
+      if (
+        deletedIds &&
+        current &&
+        (current.status !== 'populated' ||
+          !citationsUseDeletion(
+            current.saved.questions.flatMap(question =>
+              question.citations.map(
+                item => current.saved.resolveCitation?.(item) ?? item,
+              ),
+            ),
+            deletedIds,
+          ))
+      )
+        return;
+      invalidate();
+    },
+    [invalidate],
+  );
   const { ownsData, accessVersion, canAccess } = useRetainedRouteDataAccess(
     active,
     ownership,
@@ -89,23 +123,24 @@ export function useOverviewSavedVisitPreviewState({
     () => settled.current,
     actionsCurrent,
     false,
-    refresh,
+    sourceDeleted,
   );
+  accessible.current = canAccess;
   useEffect(
     () =>
       subscribeAppointmentChanges(() => {
         appointmentChanged.current = true;
-        refresh();
+        changed();
       }),
-    [],
+    [changed],
   );
   const appointmentId = appointment?.id;
   useEffect(
     () =>
       appointmentId
-        ? subscribeReviewedQuestionCommit(appointmentId, refresh)
+        ? subscribeReviewedQuestionCommit(appointmentId, changed)
         : undefined,
-    [appointmentId],
+    [appointmentId, changed],
   );
   useEffect(() => {
     if (!canAccess() || !appointment || !loadSaved) return;
