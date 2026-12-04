@@ -28,8 +28,12 @@ jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(),
 }));
 
-function Preview() {
-  return useStartupOverviewReportViews().possibility ?? null;
+function Preview({ differentSession = false }: { differentSession?: boolean }) {
+  return (
+    useStartupOverviewReportViews(
+      differentSession ? { id: 'other', version: 0 } : undefined,
+    ).possibility ?? null
+  );
 }
 
 test.each([
@@ -121,14 +125,19 @@ test.each([
           owner.isCurrent,
         ),
       ).resolves.toBe(false);
-      const draw = (live: boolean) => (
+      const draw = (live: boolean, differentSession = false) => (
         <StartupOverviewReportInputs.Provider
-          value={{ state: 'checked', reports }}
+          value={{
+            state: 'checked',
+            reports: differentSession
+              ? { ...reports, handoff: undefined }
+              : reports,
+          }}
         >
           {live ? (
             <Screen store={store} send={send} ownership={owner} />
           ) : (
-            <Preview />
+            <Preview differentSession={differentSession} />
           )}
         </StartupOverviewReportInputs.Provider>
       );
@@ -136,6 +145,8 @@ test.each([
       try {
         expect(screen.getByText(answer.observations)).toBeVisible();
         expect(screen.queryByTestId(citation)).toBeNull();
+        await view.rerender(draw(false, true));
+        expect(screen.queryByText(answer.observations)).toBeNull();
         if (mode === 'new scene epoch') {
           scene.status('pending');
           scene.status('ready');

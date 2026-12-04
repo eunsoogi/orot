@@ -34,7 +34,7 @@ export function useStartupOverviewReportViews(
     !input ||
     (liveLease &&
       input.state === 'checked' &&
-      input.reports.handoff?.matchesLease(liveLease) === false)
+      input.reports.handoff?.matchesLease(liveLease) !== true)
   )
     return {};
   const trusted = input.state === 'checked' && input.reports.current();

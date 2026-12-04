@@ -38,8 +38,12 @@ function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
 }
 
-function Preview() {
-  return useStartupOverviewReportViews().summary ?? null;
+function Preview({ differentSession = false }: { differentSession?: boolean }) {
+  return (
+    useStartupOverviewReportViews(
+      differentSession ? { id: 'other', version: 0 } : undefined,
+    ).summary ?? null
+  );
 }
 
 test('startup Summary is read once and keeps its live source target through ordinary returns', async () => {
@@ -118,17 +122,28 @@ test('startup Summary is read once and keeps its live source target through ordi
     });
     expect(reads).toHaveBeenCalledTimes(1);
     expect(reports.summary.status).toBe('ready');
-    const draw = (live: boolean) => (
+    const draw = (live: boolean, differentSession = false) => (
       <StartupOverviewReportInputs.Provider
-        value={{ state: 'checked', reports }}
+        value={{
+          state: 'checked',
+          reports: differentSession
+            ? { ...reports, handoff: undefined }
+            : reports,
+        }}
       >
-        {live ? <Summary {...props} openStorage={openStorage} /> : <Preview />}
+        {live ? (
+          <Summary {...props} openStorage={openStorage} />
+        ) : (
+          <Preview differentSession={differentSession} />
+        )}
       </StartupOverviewReportInputs.Provider>
     );
     const view = await render(draw(false));
     try {
       expect(screen.getByTestId(body)).toBeVisible();
       expect(screen.queryByTestId(citation)).toBeNull();
+      await view.rerender(draw(false, true));
+      expect(screen.queryByTestId(body)).toBeNull();
       await view.rerender(draw(true));
       const liveBody = await screen.findByTestId(body);
       expect(liveBody).toBeVisible();
