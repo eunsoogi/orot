@@ -119,7 +119,7 @@ export function useRecordNav(
             const { turnId, createdAt } = target;
             sources.selectReportSource({
               routeKey: route.key,
-              selected: {
+              selected: carryCatalogRowOwner(selection, {
                 target:
                   'standaloneSummaryRevision' in target
                     ? {
@@ -135,7 +135,7 @@ export function useRecordNav(
                         sessionVersion: target.sessionVersion,
                       },
                 ordinal: selection.ordinal,
-              },
+              }),
             });
             return true;
           }

@@ -1,3 +1,4 @@
+import { bindCatalogRowOwner } from './catalogRowOwner';
 import { useRef, useState, type RefObject } from 'react';
 import { Linking } from 'react-native';
 import type { SavedArchivedCitation } from '../ragConversation/savedArchivedCitations';
@@ -78,6 +79,7 @@ export function openSavedReportCitation({
   selection,
   citation,
   owner,
+  reportOwner,
   isCurrent,
   sourceTrip,
   scroll,
@@ -89,6 +91,7 @@ export function openSavedReportCitation({
   readonly selection: GeneratedReportCitationSelection;
   readonly citation: SavedArchivedCitation;
   readonly owner: AbortController;
+  readonly reportOwner?: () => boolean;
   readonly isCurrent: () => boolean;
   readonly sourceTrip: RefObject<SavedReportSourceTrip | undefined>;
   readonly scroll:
@@ -118,5 +121,7 @@ export function openSavedReportCitation({
     target: selection.target,
   };
   scroll?.preserve();
+  // The source screen stays bound to the report's database.
+  if (reportOwner) bindCatalogRowOwner(selection, reportOwner);
   if (!openReportSource(selection)) sourceTrip.current = undefined;
 }

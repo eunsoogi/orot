@@ -7,6 +7,7 @@ import {
   type AgentProbeCursor,
 } from './attestedRecentMemoryProjection';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
+import { bindCatalogRowOwner } from './catalogRowOwner';
 
 type Position = { readonly key: string; readonly clock: string };
 type Row = { readonly key: string; readonly createdAt: string };
@@ -171,6 +172,10 @@ export async function readProtectedRecentMaterialPage(
       if (result.kind === 'complete') {
         const more = result.rows.length > width;
         const rows = result.rows.slice(0, width);
+        // A report opened from these rows stays bound to this database.
+        for (const row of rows)
+          if (row.origin !== 'memory')
+            bindCatalogRowOwner(row, lease.isCurrent);
         return {
           kind: 'complete',
           witness,

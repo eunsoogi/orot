@@ -81,8 +81,7 @@ export function GeneratedReportDetailDestination({
       }),
     [abort, ownership],
   );
-  // The route data hook passes a source deletion's (origin, ids) to this
-  // callback and calls it with no arguments for a clear or route loss.
+  // Route data passes (origin, ids) for a deletion, nothing for a clear.
   const rereadAfterDeletion = useRef<() => void>(() => {});
   const dataEvent = useCallback(
     (...event: unknown[]) =>
@@ -237,6 +236,7 @@ export function GeneratedReportDetailDestination({
             selection,
             citation,
             owner,
+            reportOwner: selectedOwner.current,
             isCurrent,
             sourceTrip,
             scroll,

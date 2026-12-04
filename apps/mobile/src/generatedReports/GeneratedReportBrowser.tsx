@@ -7,6 +7,7 @@ import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { openGeneratedReportReader } from './readers';
+import { catalogRowOwner } from './catalogRowOwner';
 import { generatedReportCopy as copy } from './text';
 import {
   GeneratedReportFrame,
@@ -150,6 +151,8 @@ export function GeneratedReportBrowser({
       if (controller.signal.aborted || !canAccess()) return;
       const result = await reader.read(row, controller.signal, invalidate);
       if (controller.signal.aborted || !canAccess()) return;
+      // The listed row's database must still own the read it opened.
+      if (catalogRowOwner(row)?.() === false) return invalidate();
       setDetail(
         result
           ? { value: result, owner: controller, generation: selectedGeneration }

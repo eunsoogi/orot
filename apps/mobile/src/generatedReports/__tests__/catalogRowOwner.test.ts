@@ -38,3 +38,19 @@ test('a row that was not listed by an owned reader has no owner', () => {
     catalogRowOwner(carryCatalogRowOwner(unbound, { ...unbound })),
   ).toBeUndefined();
 });
+
+test('a citation selection copied by the source route keeps the report owner', () => {
+  let current = true;
+  const selection = {
+    target: {
+      turnId: 'r',
+      createdAt: '2026-10-05T00:00:00Z',
+      standaloneSummaryRevision: 'v1',
+    },
+    ordinal: 0,
+  };
+  bindCatalogRowOwner(selection, () => current);
+  const copied = carryCatalogRowOwner(selection, { ...selection });
+  current = false;
+  expect(catalogRowOwner(copied)?.()).toBe(false);
+});
