@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import {
   beginColdOverviewSpan,
   finishColdOverview,
@@ -76,5 +77,24 @@ test('cold trace never emits result or error payloads or changes work dispositio
     expect(JSON.stringify(write.mock.calls)).not.toContain('/private');
   } finally {
     stop();
+  }
+});
+
+test('default startup does not allocate a receipt or call the native sink', async () => {
+  const diagnostics = NativeModules.OrotProviderDiagnostics;
+  const settings = NativeModules.SettingsManager;
+  const report = jest.fn();
+  NativeModules.OrotProviderDiagnostics = { report };
+  NativeModules.SettingsManager = { settings: {} };
+  try {
+    const work = jest.fn(async (attempt?: number) => attempt);
+    await expect(
+      observeColdOverview('ordinary', 'read', work),
+    ).resolves.toBeUndefined();
+    markColdOverview('ordinary', 'publication', 'completed');
+    expect(report).not.toHaveBeenCalled();
+  } finally {
+    NativeModules.SettingsManager = settings;
+    NativeModules.OrotProviderDiagnostics = diagnostics;
   }
 });

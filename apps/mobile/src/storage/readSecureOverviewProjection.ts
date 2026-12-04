@@ -1,7 +1,4 @@
-import {
-  markColdOverview,
-  observeColdOverview,
-} from '../appEntry/coldOverviewTrace';
+import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { ObserveOverviewProtectionRefusal } from './overviewKeychainReadiness';
 import {
   bindOverviewReadContinuity,
@@ -84,7 +81,7 @@ export async function readSecureOverviewProjection<T>(input: {
     const physicalReader = epoch.beginPhysicalReader();
     if (!physicalReader) return 'discarded';
     const publication = bindOverviewReadContinuity(input, confirm);
-    const snapshot = () =>
+    const snapshot = (traceAttempt?: number) =>
       readIndependentOverviewSnapshot(
         input.open,
         current,
@@ -95,12 +92,7 @@ export async function readSecureOverviewProjection<T>(input: {
                 input.project(tx),
               )
           : input.project,
-        input.protectedChart
-          ? value => {
-              markColdOverview('ordinary', 'publication', 'completed');
-              publication.publish(value);
-            }
-          : publication.publish,
+        value => publication.publish(value, traceAttempt),
         physicalReader,
       );
     return input.protectedChart

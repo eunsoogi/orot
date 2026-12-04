@@ -60,14 +60,23 @@ export function collectStartupOverviewReceipts(
         flush();
       };
     },
-    record(group: StartupOverviewGroup, value?: StartupOverviewCommittedGroup) {
+    record(
+      group: StartupOverviewGroup,
+      value?: StartupOverviewCommittedGroup,
+      traceAttempt?: number,
+    ) {
       const entry = { value };
       groups.set(group, entry);
-      if (value && group !== 'dailySummary')
+      if (
+        value &&
+        group !== 'dailySummary' &&
+        (group !== 'ordinary' || traceAttempt !== undefined)
+      )
         markColdOverview(
           group === 'savedVisitQuestions' ? 'visitQuestions' : group,
           'commit',
           value,
+          traceAttempt,
         );
       flush();
       return () => {

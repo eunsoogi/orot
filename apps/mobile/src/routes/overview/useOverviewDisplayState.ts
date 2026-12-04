@@ -1,3 +1,4 @@
+import { markColdOverview } from '../../appEntry/coldOverviewTrace';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -25,7 +26,6 @@ const retiredWorkout: OverviewHeartWorkoutSnapshot = {
   workout: unavailableOverviewWorkout,
   retire: () => undefined,
 };
-
 export function useOverviewDisplayState(
   activeRead: { current: AbortController | undefined },
   focused: boolean,
@@ -34,9 +34,11 @@ export function useOverviewDisplayState(
     defaultOverviewMetrics,
   );
   const [widgets, setWidgets] = useState<readonly OverviewWidgetChoice[]>();
-  const [metrics, setMetrics] = useState<
-    Partial<Record<OverviewMetric, OverviewMetricProjection>>
-  >({});
+  // Keep diagnostic provenance with the rows through React batching.
+  const [{ metrics, traceAttempt }, setChart] = useState<{
+    metrics: Partial<Record<OverviewMetric, OverviewMetricProjection>>;
+    traceAttempt?: number | undefined;
+  }>({ metrics: {} });
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
   const [chartCovered, setChartCovered] = useState(false);
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
@@ -79,6 +81,7 @@ export function useOverviewDisplayState(
       snapshot: SelectedOverviewSnapshot,
       revision: number,
       prove?: OverviewReadContinuity,
+      attempt?: number,
     ) => {
       chartContinuity.current = prove ? { revision, prove } : undefined;
       const plan = snapshot.chart.deferredSteps;
@@ -105,7 +108,9 @@ export function useOverviewDisplayState(
       const nextMetrics = { ...snapshot.chart.metrics };
       if (plan) delete nextMetrics.steps;
       setUnconfirmedSteps(Boolean(plan));
-      setMetrics(nextMetrics);
+      setChart({ metrics: nextMetrics, traceAttempt: attempt });
+      if (attempt !== undefined)
+        markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
       setChartCovered(false);
@@ -139,7 +144,7 @@ export function useOverviewDisplayState(
         heartReceipt.current = undefined;
       }
       setHeart(undefined);
-      setMetrics({});
+      setChart({ metrics: {} });
       setStepRequest(undefined);
       setUnconfirmedSteps(false);
       setQuantityTruncated(false);
@@ -193,7 +198,7 @@ export function useOverviewDisplayState(
         await require('../../storage/secureDatabase').readIsolatedOverview?.(
           new Date(),
           signal,
-          (snapshot, continuity) => {
+          (snapshot, continuity, attempt) => {
             if (!currentRead() || revision !== selectionGeneration.current)
               return;
             setHeart(
@@ -201,7 +206,7 @@ export function useOverviewDisplayState(
                 ? retiredWorkout
                 : undefined,
             );
-            publishChart(snapshot, revision, continuity);
+            publishChart(snapshot, revision, continuity, attempt);
             accepted = true;
           },
         );
@@ -222,6 +227,7 @@ export function useOverviewDisplayState(
     widgets,
     save,
     metrics: displayedMetrics,
+    traceAttempt,
     chartCovered,
     setChartCovered,
     stepsStatus,

@@ -107,21 +107,24 @@ export function beginColdOverviewSpan(lane: Lane, stage: Stage) {
   if (!write) return;
   const id = ++attempt;
   emit(write, lane, stage, 'started', id);
-  return (outcome: Exclude<Outcome, 'started'>) =>
-    emit(write, lane, stage, outcome, id);
+  return Object.assign(
+    (outcome: Exclude<Outcome, 'started'>) =>
+      emit(write, lane, stage, outcome, id),
+    { id },
+  );
 }
 
 export function observeColdOverview<T>(
   lane: Lane,
   stage: Stage,
-  work: () => Promise<T>,
+  work: (attempt?: number) => Promise<T>,
   classify?: (value: T) => Exclude<Outcome, 'started'>,
 ): Promise<T> {
   const finish = beginColdOverviewSpan(lane, stage);
   if (!finish) return work();
   let result: Promise<T>;
   try {
-    result = work();
+    result = work(finish.id);
   } catch (error) {
     finish('failed');
     throw error;
@@ -138,9 +141,14 @@ export function observeColdOverview<T>(
   );
 }
 
-export function markColdOverview(lane: Lane, stage: Stage, outcome: Outcome) {
+export function markColdOverview(
+  lane: Lane,
+  stage: Stage,
+  outcome: Outcome,
+  attempt = 0,
+) {
   const write = getSink();
-  if (write) emit(write, lane, stage, outcome, 0);
+  if (write) emit(write, lane, stage, outcome, attempt);
 }
 
 /** A stock initial scene can reveal only once; route/foreground returns are outside this trace. */

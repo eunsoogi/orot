@@ -92,6 +92,9 @@ export function OverviewMetrics({
             Object.keys(data.metrics).length > 0
           ? 'ready'
           : 'verified-empty',
+    data.state === 'ready' || data.state === 'refreshing'
+      ? data.traceAttempt
+      : undefined,
   );
   const placeholderStatus: Extract<
     ChartStatus,
@@ -171,6 +174,8 @@ export function OverviewMetrics({
           metrics={data.metrics}
           available={canShowComparisons}
           initialPending={data.state === 'loading'}
+          traceAttempt={data.traceAttempt}
+          stepsDeferred={data.stepsStatus !== undefined}
         />,
       )}
       {dailyReportTemplate}
