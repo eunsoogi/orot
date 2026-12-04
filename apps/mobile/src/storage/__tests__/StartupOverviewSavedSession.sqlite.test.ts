@@ -122,7 +122,7 @@ test.each([
           : await readStartupOverviewSavedSession(input);
       if (revoke) return;
       if (mode === 'stable') {
-        // The exact pointer and session are selected in a single statement.
+        // Revision, pointer-table presence, then pointer and session together.
         expect(evidence).toHaveLength(3);
         expect(transaction).not.toHaveBeenCalled();
       }
@@ -131,17 +131,18 @@ test.each([
           /^(SELECT|PRAGMA data_version)/.test(sql.trimStart()),
         ),
       ).toBe(true);
-      if (
-        [
-          'missing pointer',
-          'hidden session',
-          'different model',
-          'read rejected',
-        ].includes(mode)
-      ) {
+      if (mode === 'read rejected') {
+        // A failed read stays unavailable, never a verified absence.
         expect(receipt).toEqual({ status: 'unavailable' });
-        if (mode === 'read rejected')
-          expect(evidence).toEqual(['PRAGMA data_version']);
+        expect(evidence).toEqual(['PRAGMA data_version']);
+        return;
+      }
+      if (
+        ['missing pointer', 'hidden session', 'different model'].includes(mode)
+      ) {
+        // A successful read that finds no visible session for the selected
+        // model verifies that there is no saved report to display.
+        expect(receipt).toEqual({ status: 'none' });
         return;
       }
       if (receipt.status !== 'admitted')
@@ -215,15 +216,25 @@ test.each([
           if (sql === 'PRAGMA data_version')
             throw new Error('Fixture SQLite read failed.');
         });
-        expect(await receipt.confirm()).toBe(false);
+        // An unreadable revision only withholds handoff of the result.
+        expect(await receipt.confirm()).toBe(true);
       }
-      const confirms =
+      // Only a changed owner retires the startup display. A guarded or
+      // external write, or canonical recovery, is not a display failure; it
+      // only stops a live widget from adopting the startup result.
+      const ownerKept = ![
+        'selection ABA',
+        'owner replaced',
+        'cancelled',
+      ].includes(mode);
+      const unchanged =
         mode === 'readable before foreground activation' ||
         mode === 'stable' ||
         mode === 'same-pointer canonical admission' ||
         mode === 'pending startup writer';
-      expect(await receipt.confirm()).toBe(confirms);
-      expect(receipt.current()).toBe(confirms);
+      expect(await receipt.confirm()).toBe(ownerKept);
+      expect(receipt.current()).toBe(ownerKept);
+      expect(receipt.unchanged()).toBe(unchanged);
       if (mode === 'stable') {
         DeviceEventEmitter.emit('ConversationExecutionChanged', {
           kind: 'protectedData',

@@ -78,6 +78,17 @@ export async function readStartupOverviewReports(
       }),
     value => (value.status === 'admitted' ? 'completed' : 'unavailable'),
   );
+  if (checked.status === 'none') {
+    // A verified absent session has no saved reports to show.
+    dispose();
+    return {
+      summary: empty,
+      possibility: empty,
+      current: () => !input.signal.aborted,
+      confirm: async () => !input.signal.aborted,
+      retire: () => {},
+    };
+  }
   if (checked.status !== 'admitted') {
     dispose();
     return failedReports();
@@ -126,7 +137,9 @@ export async function readStartupOverviewReports(
       signal,
       stamp: undefined,
       isCurrentDatabase: current,
-      retireSelection: retire,
+      // The At a Glance display owner never retires this read on a write.
+      // Handoff freshness is tracked by the startup session instead.
+      retireSelection: () => {},
       overviewContinuity: { owns: current },
       observeExactOriginal: (_raw, stamp) => {
         possibilityStamp = stamp;
@@ -136,7 +149,6 @@ export async function readStartupOverviewReports(
       possibilityOriginal = null;
       return empty;
     }
-    if (value.possibilityOriginalCurrent?.() !== true) return unavailable;
     possibilityOriginal = value;
     const { paragraphs, conversationPossibility, possibilityOriginalCurrent } =
       value;
@@ -175,12 +187,19 @@ export async function readStartupOverviewReports(
       retire();
       return failedReports();
     }
+    // Hand off only a result with no write since admission; otherwise the
+    // live widget reads once more. The preview itself keeps its result.
     const handoff = current()
-      ? createStartupReportHandoff(database, checked.lease, current, {
-          summary: summaryOriginal,
-          possibility: possibilityOriginal,
-          possibilityStamp,
-        })
+      ? createStartupReportHandoff(
+          database,
+          checked.lease,
+          () => current() && checked.unchanged(),
+          {
+            summary: summaryOriginal,
+            possibility: possibilityOriginal,
+            possibilityStamp,
+          },
+        )
       : undefined;
     return { summary, possibility, current, confirm, retire, handoff };
   } catch {
