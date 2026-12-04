@@ -14,6 +14,18 @@ import { observeUntilAbort } from './operationObservation';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 
+type FinalizedRequestIdentity = LiveDelegation &
+  Readonly<{ socketEpoch: string; inputId: string }>;
+
+function sameDelegation(first: LiveDelegation, second: LiveDelegation) {
+  return (
+    first.callId === second.callId &&
+    first.sessionId === second.sessionId &&
+    first.delegationId === second.delegationId &&
+    first.responseId === second.responseId
+  );
+}
+
 type FinalizedRequest = Readonly<{
   kind: 'app-finalized';
   owner: LiveDelegation;
@@ -27,24 +39,38 @@ const finalizedRequests = new WeakSet<FinalizedRequest>();
  * Socket captions and model tool arguments can never issue this receipt. */
 export function bindOwnedLiveFinalizedRequest(input: {
   readonly kind: 'confirmed-user-request';
-  readonly owner: LiveDelegation;
+  readonly owner: FinalizedRequestIdentity;
   readonly request: string;
   readonly signal: AbortSignal;
-  readonly current: () => boolean;
+  readonly activeRequest: () => FinalizedRequestIdentity | undefined;
 }): FinalizedRequest | undefined {
+  const { request, signal, activeRequest } = input;
+  const owner = Object.freeze({ ...input.owner });
+  // Re-read the app-owned request after dispatch or approval has yielded.
+  const current = () => {
+    if (signal.aborted) return false;
+    const active = activeRequest();
+    return (
+      !signal.aborted &&
+      active !== undefined &&
+      sameDelegation(owner, active) &&
+      owner.socketEpoch === active.socketEpoch &&
+      owner.inputId === active.inputId
+    );
+  };
   if (
     input.kind !== 'confirmed-user-request' ||
-    !input.request.trim() ||
-    input.signal.aborted ||
-    input.current() !== true
+    !request.trim() ||
+    !owner.socketEpoch.trim() ||
+    !owner.inputId.trim() ||
+    !current()
   )
     return;
-  const { request, signal, current } = input;
   const receipt: FinalizedRequest = Object.freeze({
     kind: 'app-finalized',
-    owner: Object.freeze({ ...input.owner }),
+    owner,
     request,
-    current: () => !signal.aborted && current() === true,
+    current,
   });
   finalizedRequests.add(receipt);
   return receipt;
@@ -77,10 +103,7 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     utterance.current() === true &&
     (finalized
       ? utterance.request === workflow.request &&
-        utterance.owner.callId === input.owner.callId &&
-        utterance.owner.sessionId === input.owner.sessionId &&
-        utterance.owner.delegationId === input.owner.delegationId &&
-        utterance.owner.responseId === input.owner.responseId
+        sameDelegation(utterance.owner, input.owner)
       : utterance.kind === 'context-free' && !workflow.actions?.length);
   if (
     input.signal.aborted ||

@@ -7,19 +7,25 @@ import { executionOptions } from '../featureServiceExecution';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { conversationHistoryActionFixture as fixture } from '../testSupport/conversationHistoryActionFixture';
 
-test.each(['current', 'replaced-call', 'replaced-socket'] as const)(
-  'finalized Live input is issued only for the captured call and socket: %s',
+test.each([
+  'current',
+  'replaced-call',
+  'replaced-socket',
+  'replaced-response',
+  'replaced-input',
+] as const)(
+  'finalized Live input is issued only for the captured active request: %s',
   mode => {
     const owner = {
       callId: 'call',
       sessionId: 'live',
       delegationId: 'round',
       responseId: 'response',
+      socketEpoch: 'socket',
+      inputId: 'confirmed-input',
     };
     const request = '  이 문장을 기록해 주세요.  ';
-    const socket = Symbol('socket generation');
-    let activeCall = owner.callId;
-    let activeSocket = socket;
+    const active = { ...owner };
     const controller = new AbortController();
 
     // The app captures the owner when it confirms the input, before dispatch.
@@ -28,10 +34,13 @@ test.each(['current', 'replaced-call', 'replaced-socket'] as const)(
       owner,
       request,
       signal: controller.signal,
-      current: () => activeCall === owner.callId && activeSocket === socket,
+      activeRequest: () => active,
     };
-    if (mode === 'replaced-call') activeCall = 'replacement-call';
-    if (mode === 'replaced-socket') activeSocket = Symbol('replacement socket');
+    if (mode === 'replaced-call') active.callId = 'replacement-call';
+    if (mode === 'replaced-socket') active.socketEpoch = 'replacement-socket';
+    if (mode === 'replaced-response')
+      active.responseId = 'replacement-response';
+    if (mode === 'replaced-input') active.inputId = 'replacement-input';
 
     const receipt = bindOwnedLiveFinalizedRequest(submission);
     if (mode === 'current') {
@@ -49,6 +58,7 @@ test.each([
   'unissued',
   'model-substitution',
   'different-turn',
+  'replaced-before-issuance',
   'denied',
   'replaced-during-approval',
   'cancelled-during-approval',
@@ -70,11 +80,14 @@ test.each([
       sessionId: 'live',
       delegationId: 'round',
       responseId: 'response',
+      socketEpoch: 'socket',
+      inputId: 'confirmed-input',
     };
-    let current = true;
+    let active: typeof owner | undefined = owner;
     const action = f.action!;
     f.confirmHistorySave.mockImplementation(async () => {
-      if (mode === 'replaced-during-approval') current = false;
+      if (mode === 'replaced-during-approval')
+        active = { ...owner, responseId: 'replacement' };
       if (mode === 'cancelled-during-approval') controller.abort();
       return mode !== 'denied';
     });
@@ -82,13 +95,17 @@ test.each([
       mode === 'caption'
         ? ('partial-caption' as 'confirmed-user-request')
         : 'confirmed-user-request';
+    if (mode === 'replaced-before-issuance') {
+      active = { ...owner, responseId: 'replacement' };
+    }
     const receipt = bindOwnedLiveFinalizedRequest({
       kind,
       owner,
       request: question,
       signal: controller.signal,
-      current: () => current,
+      activeRequest: () => active,
     });
+    if (mode === 'replaced-before-issuance') expect(receipt).toBeUndefined();
     const utterance =
       mode === 'unissued'
         ? { ...receipt! }
@@ -133,6 +150,8 @@ test.each([
       select,
     };
     const result = await runOwnedLiveGraphTool(options);
+    if (mode === 'replaced-before-issuance')
+      expect(select).not.toHaveBeenCalled();
     const eligible = [
       'confirmed',
       'denied',
