@@ -5,7 +5,7 @@ import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
 import { canRemoveCatalogRow } from './otherCatalogExclusions';
 
-/** These tiles only remove the catalog projection, never the shared answer. */
+/** Swipe and accessibility actions share the same protected deletion prompt. */
 export function GeneratedReportCatalogRemoval({
   row,
   disabled = false,
@@ -99,6 +99,7 @@ export async function requestGeneratedReportCatalogRemoval(
       failed();
       return;
     }
+    let confirming = false;
     Alert.alert(
       copy.catalogRemove,
       copy.catalogRemoveConfirmation,
@@ -112,10 +113,12 @@ export async function requestGeneratedReportCatalogRemoval(
           text: copy.catalogRemove,
           style: 'destructive',
           onPress: () => {
+            if (confirming) return;
             if (!live()) {
               controller.abort();
               return;
             }
+            confirming = true;
             remove()
               .then(didRemove => {
                 if (!live()) return;
@@ -126,7 +129,12 @@ export async function requestGeneratedReportCatalogRemoval(
           },
         },
       ],
-      { cancelable: true, onDismiss: () => controller.abort() },
+      {
+        cancelable: true,
+        onDismiss: () => {
+          if (!confirming) controller.abort();
+        },
+      },
     );
     awaitingConfirmation = true;
   } catch {
