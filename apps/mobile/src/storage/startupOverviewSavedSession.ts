@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import type { ProviderSelection } from '../providers/selection/types';
@@ -109,7 +110,14 @@ export async function readStartupOverviewSavedSession({
     // published. A scene or protection loss while queued retires this read.
     const stopInitialProtection = protection.subscribeToLoss(retire, false);
     try {
-      if (!(await awaitInitialProtectedForeground(admission.signal)))
+      if (
+        !(await observeColdOverview(
+          'savedReports',
+          'foreground',
+          () => awaitInitialProtectedForeground(admission.signal),
+          value => (value ? 'completed' : 'discarded'),
+        ))
+      )
         return unavailable;
     } finally {
       stopInitialProtection();
@@ -129,10 +137,16 @@ export async function readStartupOverviewSavedSession({
       if (
         !(await protection.confirmAvailable()) ||
         !eligible() ||
-        (await awaitIndependentReadSettlementResult(
-          database,
-          undefined,
-          admission.signal,
+        (await observeColdOverview(
+          'savedReports',
+          'writer',
+          () =>
+            awaitIndependentReadSettlementResult(
+              database,
+              undefined,
+              admission.signal,
+            ),
+          value => (value === 'settled' ? 'completed' : 'unavailable'),
         )) !== 'settled' ||
         !eligible()
       )
@@ -146,7 +160,15 @@ export async function readStartupOverviewSavedSession({
     const stopMutation = epoch.beforeDispatch(retire);
     if (!stopMutation) return unavailable;
     register(stopMutation);
-    if (!(await confirmNative())) return unavailable;
+    if (
+      !(await observeColdOverview(
+        'savedReports',
+        'protection',
+        confirmNative,
+        value => (value ? 'completed' : 'unavailable'),
+      ))
+    )
+      return unavailable;
     const model = await providerSelectionStore.load();
     if (!model || !current()) return unavailable;
     const originalRevision = await externalRevision(database);

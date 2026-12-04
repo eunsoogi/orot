@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import type { SqlDatabase } from '@orot/storage';
 import { createConversationProjectionReaders } from '../../storage/conversationHistoryPresentation';
 import { readStartupOverviewSavedSession } from '../../storage/startupOverviewSavedSession';
@@ -55,14 +56,20 @@ export async function readStartupOverviewReports(
     abort();
   };
   let selectionRetired = false;
-  const checked = await readStartupOverviewSavedSession({
-    ...input,
-    signal,
-    onRetired: () => {
-      dispose();
-      input.onRetired?.();
-    },
-  });
+  const checked = await observeColdOverview(
+    'savedReports',
+    'admission',
+    () =>
+      readStartupOverviewSavedSession({
+        ...input,
+        signal,
+        onRetired: () => {
+          dispose();
+          input.onRetired?.();
+        },
+      }),
+    value => (value.status === 'admitted' ? 'completed' : 'unavailable'),
+  );
   if (checked.status !== 'admitted') {
     dispose();
     return failedReports();
@@ -126,10 +133,20 @@ export async function readStartupOverviewReports(
     // Failures remain scoped: an unavailable sibling is never positive empty.
     const [summary, possibility] = await Promise.all([
       selected.has('summary')
-        ? readSummary().catch(() => unavailable)
+        ? observeColdOverview(
+            'healthSummary',
+            'read',
+            readSummary,
+            value => value.status,
+          ).catch(() => unavailable)
         : unavailable,
       selected.has('possibility')
-        ? readPossibility().catch(() => unavailable)
+        ? observeColdOverview(
+            'possibility',
+            'read',
+            readPossibility,
+            value => value.status,
+          ).catch(() => unavailable)
         : unavailable,
     ]);
     if (!(await confirm())) {

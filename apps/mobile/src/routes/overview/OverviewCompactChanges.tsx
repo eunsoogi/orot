@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { markColdOverview } from '../../appEntry/coldOverviewTrace';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppSymbol } from '../../layout/AppSymbol';
@@ -52,11 +54,15 @@ export function OverviewCompactChanges({
   metrics,
   available,
   initialPending = false,
+  traceAttempt,
+  stepsDeferred = false,
 }: {
   readonly selected: readonly OverviewMetricChoice[];
   readonly metrics: MetricMap;
   readonly available: boolean;
   readonly initialPending?: boolean;
+  readonly traceAttempt?: number | undefined;
+  readonly stepsDeferred?: boolean;
 }) {
   const rows = available
     ? selected.flatMap(choice => {
@@ -66,6 +72,14 @@ export function OverviewCompactChanges({
           : [];
       })
     : [];
+  // A deferred Steps result has its own physical read.
+  const hasChartRows = rows.some(
+    row => !stepsDeferred || row.choice !== 'steps',
+  );
+  useLayoutEffect(() => {
+    if (hasChartRows && traceAttempt !== undefined)
+      markColdOverview('recentChanges', 'commit', 'ready', traceAttempt);
+  }, [hasChartRows, traceAttempt]);
   const placeholders =
     initialPending && rows.length === 0
       ? selected.filter(

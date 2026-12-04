@@ -17,6 +17,7 @@ export const StartupOverviewViewReceipts = createContext<
       record(
         group: StartupOverviewGroup,
         state?: StartupOverviewCommittedGroup,
+        traceAttempt?: number,
       ): () => void;
       selection(state: Selection): () => void;
       currentSelection?: () => Selection | undefined;
@@ -30,12 +31,16 @@ export const StartupOverviewViewReceipts = createContext<
 export function useStartupOverviewGroupReceipt(
   group: StartupOverviewGroup | undefined,
   state?: StartupOverviewCommittedGroup,
+  traceAttempt?: number,
 ) {
   const sink = useContext(StartupOverviewViewReceipts);
-  useLayoutEffect(
-    () => group && sink?.record(group, state),
-    [sink, group, state],
-  );
+  useLayoutEffect(() => {
+    if (!group || !sink) return;
+    // Keep ordinary receipts independent of the optional diagnostic argument.
+    return traceAttempt === undefined
+      ? sink.record(group, state)
+      : sink.record(group, state, traceAttempt);
+  }, [sink, group, state, traceAttempt]);
 }
 
 export function useStartupOverviewSelectionReceipt(state: Selection) {

@@ -13,6 +13,7 @@ export type OverviewReadContinuity = (() => Promise<boolean>) & {
 export type OverviewProjectionPublication<T> = (
   value: T,
   continuity?: OverviewReadContinuity,
+  traceAttempt?: number,
 ) => void;
 const generation = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 
@@ -62,7 +63,7 @@ export function bindOverviewReadContinuity<T>(
     owner: SqlDatabase;
     ownerIsCurrent: () => boolean;
     protectedChart: boolean;
-    publish: (value: T, continuity?: OverviewReadContinuity) => void;
+    publish: OverviewProjectionPublication<T>;
   },
   confirm: () => Promise<boolean>,
 ) {
@@ -99,7 +100,11 @@ export function bindOverviewReadContinuity<T>(
     (acquire ? async () => (await continuity?.()) === true : undefined);
   return {
     confirm,
-    publish: (value: T) =>
-      reprove ? input.publish(value, reprove) : input.publish(value),
+    publish: (value: T, traceAttempt?: number) => {
+      if (traceAttempt !== undefined)
+        input.publish(value, reprove, traceAttempt);
+      else if (reprove) input.publish(value, reprove);
+      else input.publish(value);
+    },
   };
 }

@@ -141,3 +141,5 @@ export async function project(
     selection: await loadOverviewMetricSelection(preference),
   };
 }
+
+export { captureColdOverviewHostTrace as captureColdChartTrace } from '../../../../test-support/coldOverviewHostTrace';

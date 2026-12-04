@@ -1,3 +1,4 @@
+import { beginColdOverviewSpan } from '../appEntry/coldOverviewTrace';
 import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
 import { createSecureOverviewReader } from './secureOverviewReader';
@@ -41,6 +42,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
     );
   }
   if (!opening) {
+    const timing = beginColdOverviewSpan('database', 'owner');
     const migration = startStartupMigrationObservation();
     let retireOpenedDatabase: (() => Promise<void>) | undefined;
     opening = (async () => {
@@ -105,10 +107,12 @@ export function openLocalStorage(): Promise<RecordRepository> {
       );
     })()
       .then(records => {
+        timing?.('completed');
         currentRepository = records;
         return records;
       })
       .catch(async error => {
+        timing?.('failed');
         reportSecureDatabaseOpenFailure(error);
         database = null;
         currentRepository = null;
