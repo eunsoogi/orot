@@ -178,7 +178,7 @@ export function finishColdOverview(
 
 /** Only the exact plan published by a traced initial chart may outlive reveal. */
 export function armColdOverviewSteps(plan: object) {
-  if (closed || revealed || !getSink()) return;
+  if (closed || revealed || hasDeferredPlan || !getSink()) return;
   deferredPlans.add(plan);
   hasDeferredPlan = true;
 }

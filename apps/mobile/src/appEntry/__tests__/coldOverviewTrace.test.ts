@@ -1,8 +1,11 @@
 import { NativeModules } from 'react-native';
 import {
+  armColdOverviewSteps,
   beginColdOverviewSpan,
+  beginColdOverviewSteps,
   finishColdOverview,
   markColdOverview,
+  markColdOverviewStepComparison,
   observeColdOverview,
   observeColdOverviewForTest,
 } from '../coldOverviewTrace';
@@ -96,5 +99,47 @@ test('default startup does not allocate a receipt or call the native sink', asyn
   } finally {
     NativeModules.SettingsManager = settings;
     NativeModules.OrotProviderDiagnostics = diagnostics;
+  }
+});
+
+test('only the first Steps plan can report after reveal, once and before background', () => {
+  const write = jest.fn();
+  const stop = observeColdOverviewForTest(write, () => 100);
+  try {
+    const firstPlan = {};
+    const secondPlan = {};
+    const metric = {};
+    armColdOverviewSteps(firstPlan);
+    armColdOverviewSteps(secondPlan);
+    finishColdOverview('completed');
+
+    expect(beginColdOverviewSteps(secondPlan)).toBeUndefined();
+    const first = beginColdOverviewSteps(firstPlan);
+    expect(first).toBeDefined();
+    first?.mark('read', 'started');
+    first?.mark('read', 'completed');
+    first?.published(metric);
+    markColdOverviewStepComparison(metric);
+    markColdOverviewStepComparison(metric);
+    expect(beginColdOverviewSteps(firstPlan)).toBeUndefined();
+
+    finishColdOverview('discarded');
+    first?.mark('read', 'failed');
+    first?.published({});
+    expect(
+      write.mock.calls.map(([event]) => [
+        event.stage,
+        event.outcome,
+        event.attempt,
+      ]),
+    ).toEqual([
+      ['reveal', 'completed', 0],
+      ['read', 'started', 1],
+      ['read', 'completed', 1],
+      ['publication', 'completed', 1],
+      ['commit', 'ready', 1],
+    ]);
+  } finally {
+    stop();
   }
 });
