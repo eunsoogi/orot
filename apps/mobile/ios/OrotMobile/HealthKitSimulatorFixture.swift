@@ -108,7 +108,7 @@
                 return [sample("synthetic-steps", "HKQuantityTypeIdentifierStepCount", start, end,
                                value: 1200, unit: "count")]
             default:
-                return []
+                return WorkoutPeriodSimulatorFixture.samples(for: query.feature)
             }
         }
 

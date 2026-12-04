@@ -1,3 +1,4 @@
+import { createCompatibilityWorkoutGate } from './overviewHeartGeneration';
 import {
   createScopedOverviewReadRetry,
   loadOverviewCompatibilityProjection,
@@ -112,10 +113,12 @@ export function useOverviewMetrics() {
       },
       invalidateSnapshot,
     );
+    const gate = createCompatibilityWorkoutGate(controller.signal);
     const { interruption, heartRead, workoutChart, finish } =
       createOverviewInterruptedWorkout({
         signal: controller.signal,
         now,
+        compatibilityReady: gate.ready,
         current,
         publish: snapshot => {
           if (mayPublish()) publishWorkout(snapshot);
@@ -130,16 +133,13 @@ export function useOverviewMetrics() {
       snapshot: Parameters<typeof publishChart>[0],
       continuity?: OverviewReadContinuity,
     ) => {
-      if (!mayPublish()) {
-        heartRead.acceptOrdinary(false);
-        return;
-      }
+      if (!mayPublish()) return gate.accept(false);
       startupProtection.current.clear();
       accepted = true;
       publishChart(snapshot, selectionStart, continuity);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
-      heartRead.acceptOrdinary(selected);
+      gate.accept(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) setHeart(undefined);
     };
@@ -161,8 +161,8 @@ export function useOverviewMetrics() {
           ),
           () => reborrowScope(selectionCurrent),
         );
-        const done = result === 'published' || controller.signal.aborted;
-        if (done) return await finish();
+        if (result === 'published' || controller.signal.aborted)
+          return await finish();
         if (result === 'discarded' || discardRetries > 0)
           return retries.discard(discardRetries);
         if (!mayPublish()) return;

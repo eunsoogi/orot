@@ -12,7 +12,12 @@ public extension HealthKitModule {
         WorkoutPeriodDiagnostics.report(.bridgeReceived)
         #if DEBUG && targetEnvironment(simulator)
             if hasSyntheticFixture {
-                resolve(["status": "unavailable"])
+                fixtureLock.lock()
+                let response = syntheticFixtureFeatures.isSuperset(of: ["heartRate", "workouts"])
+                    ? WorkoutPeriodSimulatorFixture.response(request, didRefuse: &didRefuseSyntheticWorkoutPeriod)
+                    : ["status": "unavailable"]
+                fixtureLock.unlock()
+                resolve(response)
                 return
             }
         #endif
@@ -116,9 +121,16 @@ private enum WorkoutPeriodBridgeOperations {
     private static var active: [String: Active] = [:]
 
     static func start(_ call: WorkoutPeriodReadCall, store: HKHealthStore) {
-        guard #available(iOS 15.4, *), active[call.id] == nil, active.count < 2 else {
+        guard #available(iOS 15.4, *), active[call.id] == nil else {
             WorkoutPeriodDiagnostics.report(.bridgeBusy)
             call.resolve(["status": "unavailable"])
+            return
+        }
+        // Capacity is a scheduling refusal. The caller still needs an
+        // independently authorized read when it returns to the foreground.
+        guard active.count < 2 else {
+            WorkoutPeriodDiagnostics.report(.bridgeBusy)
+            call.resolve(["status": "unavailable", "reason": "busy"])
             return
         }
         let started = DispatchTime.now()
