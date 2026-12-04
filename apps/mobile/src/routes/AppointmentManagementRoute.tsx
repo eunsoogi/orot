@@ -58,7 +58,7 @@ export function AppointmentManagementRoute({
       <AppointmentsScreen
         key={appointmentRepositoryOwnerKey(appointmentRepository)}
         fullNavigationLane
-        initialAppointmentId={reminderTarget?.appointmentId}
+        initialReminderTarget={reminderTarget}
         active={active}
         repository={appointmentRepository}
         onAppointmentsChanged={() => refreshAppointments()}

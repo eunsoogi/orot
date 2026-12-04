@@ -1,3 +1,4 @@
+import type { AppointmentReminderTarget } from '../appointmentReminders/reminderPlan';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { Fragment, useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ interface AppointmentsScreenProps {
   active?: boolean;
   fullNavigationLane?: boolean;
   repository: AppointmentRepository;
-  initialAppointmentId?: string;
+  initialReminderTarget?: AppointmentReminderTarget;
   onAppointmentsChanged?: () => void;
 }
 /** Keeps explicit detail selection separate while defaulting to the eligible next visit. */
@@ -32,7 +33,7 @@ export default function AppointmentsScreen({
   fullNavigationLane = false,
   repository,
   onAppointmentsChanged,
-  initialAppointmentId,
+  initialReminderTarget,
 }: AppointmentsScreenProps) {
   const inset = useNavigationContentInset();
   const edge = useNavigationEdgeVerticalScroll({
@@ -42,7 +43,7 @@ export default function AppointmentsScreen({
   const content = [styles.container, inset, edge.contentStyle];
   const [now, setNow] = useState(Date.now);
   const state = useAppointmentsScreenState({
-    initialAppointmentId,
+    initialReminderTarget,
     active,
     now,
     repository,
