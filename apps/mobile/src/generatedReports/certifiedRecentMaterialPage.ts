@@ -7,7 +7,6 @@ import {
   type AgentProbeCursor,
 } from './attestedRecentMemoryProjection';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
-import { settleRecentPublication } from '../storage/settledRecentPublication';
 
 type Position = { readonly key: string; readonly clock: string };
 type Row = { readonly key: string; readonly createdAt: string };
@@ -100,8 +99,6 @@ export async function readProtectedRecentMaterialPage(
     readonly signal: AbortSignal;
     readonly isCurrent: () => boolean;
     readonly canRetry?: () => Promise<boolean>;
-    readonly settledOwner?: () => boolean;
-    readonly paintOwner?: RecentMaterialReadyLease;
   },
 ) {
   const current = () =>
@@ -130,7 +127,6 @@ export async function readProtectedRecentMaterialPage(
         witness: typeof witness;
         rows: readonly RecentMaterialRow[];
         more: boolean;
-        settle?: () => ReturnType<typeof settleRecentPublication>;
       };
   let state: State<RecentMaterialRow> = { held: [] };
   let cursor: AgentProbeCursor | undefined;
@@ -175,29 +171,11 @@ export async function readProtectedRecentMaterialPage(
       if (result.kind === 'complete') {
         const more = result.rows.length > width;
         const rows = result.rows.slice(0, width);
-        const settledOwner = options.settledOwner;
-        const request = probe.requestWitness;
         return {
           kind: 'complete',
           witness,
           rows,
           more,
-          ...(settledOwner &&
-            request && {
-              settle: () =>
-                settleRecentPublication(
-                  lease.database,
-                  request,
-                  'material',
-                  rows,
-                  more,
-                  // The guarded request still must be current to fork the stamp.
-                  // Only its paint lifetime can be independent of that request.
-                  options.paintOwner?.database === lease.database
-                    ? options.paintOwner.isCurrent
-                    : () => lease.isCurrent() && settledOwner(),
-                ),
-            }),
         };
       }
       state = result.state;

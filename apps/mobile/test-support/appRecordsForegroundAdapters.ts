@@ -29,23 +29,14 @@ export const automaticSync = {
   },
 };
 
-/** Only resolve the async owner in this test adapter; all actual indexed SQL,
- * receipt minting, cancellation and retry stay in the production reader. */
+/** Only resolve the async owner in this test adapter; all actual indexed SQL
+ * and cancellation stay in the production reader. */
 const loadSource: typeof loadRecentSourceMaterial = async (before, options) => {
   const owner = await openLocalAgentMemoryDatabase();
-  const settled = options?.settledOwner;
-  const register = options?.registerSettled;
   const rows = await readCommittedRecentSourcePage(
     owner,
     before && { id: before.key, createdAt: before.createdAt },
     options?.signal,
-    options?.canRetry,
-    settled && register
-      ? {
-          owner: () => settled() && isCurrentLocalAgentMemoryDatabase(owner),
-          onSettled: register,
-        }
-      : undefined,
   );
   return rows.map(row => ({ ...row, key: row.id }));
 };

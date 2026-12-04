@@ -8,10 +8,7 @@ import {
 } from './catalog';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
-import {
-  BoundReadWitnessUnavailable,
-  createBoundReadResultWitness,
-} from '../storage/boundReadResultWitness';
+import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
 import { protectedSqlRead } from '../storage/guardedMutationBoundary';
 
 const agentKeyPrefix = 'memory:agent:';
@@ -147,24 +144,6 @@ export function openAttestedMemoryProbe(
 ) {
   const currentOwner = () => !signal.aborted && isRouteCurrent();
   if (!currentOwner()) throw new BoundReadWitnessUnavailable();
-  // Optional: only decides whether a retained-paint receipt can be issued.
-  // A concurrent writer (such as a Conversation tool event) may retire it;
-  // that drops the receipt but never refuses or fails the page itself.
-  let sensor = createBoundReadResultWitness(database, currentOwner, {
-    requireSettledOwner: true,
-  });
-  const dropSensor = () => {
-    sensor?.dispose();
-    sensor = undefined;
-  };
-  const sampleOptional = async (tx: SqlExecutor) => {
-    if (!sensor) return;
-    try {
-      await sensor.sample(tx);
-    } catch {
-      dropSensor();
-    }
-  };
   const requireOwner = () => {
     if (!currentOwner()) throw new BoundReadWitnessUnavailable();
   };
@@ -172,7 +151,6 @@ export function openAttestedMemoryProbe(
    * other statement can interleave with. Only SELECT-class statements run. */
   const readTransaction = (work: (tx: SqlExecutor) => Promise<void>) =>
     database.transaction(async native => {
-      await sampleOptional(native);
       await work({
         async execute(sql, binds) {
           requireOwner();
@@ -180,18 +158,13 @@ export function openAttestedMemoryProbe(
           return native.execute(sql, binds);
         },
       });
-      await sampleOptional(native);
     });
   const close = () => {
-    dropSensor();
     signal.removeEventListener('abort', close);
   };
   signal.addEventListener('abort', close, { once: true });
   return {
     close,
-    get requestWitness() {
-      return sensor;
-    },
     witness: {
       // Ownership only: the route, owner and cancellation. No database
       // revision or writer epoch decides whether a page may stay visible.

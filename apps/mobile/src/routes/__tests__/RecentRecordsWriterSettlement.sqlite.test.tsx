@@ -113,16 +113,10 @@ test.each([
     jest
       .mocked(loadRecentSourceMaterial)
       .mockImplementation(async (before, options) => {
-        const owner = options?.settledOwner;
-        const onSettled = options?.registerSettled;
         const rows = await readCommittedRecentSourcePage(
           database,
           before && { id: before.key, createdAt: before.createdAt },
           options?.signal,
-          options?.canRetry,
-          owner && onSettled
-            ? { owner: () => owner() && lease.isCurrent(), onSettled }
-            : undefined,
         );
         return rows.map(row => ({ ...row, key: row.id }));
       });

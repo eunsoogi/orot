@@ -1,25 +1,16 @@
-import { act, render, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
-import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
-import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
-import {
-  startedToolEvent,
-  syntheticTurn,
-} from '../../storage/testSupport/toolAppendAttributionFixture';
-import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
-import { openGeneratedReportReader } from '../readers';
 import { generatedReportCopy as copy } from '../text';
 import {
   historicalSummaryText as original,
   holdMockHealthSummaryProtection as nativeProtection,
-  standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
+import { mountedSavedReport as mountedReport } from '../testSupport/mountedSavedReportDetail';
 
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
@@ -32,45 +23,6 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 beforeEach(() => {
   nativeProtection();
 });
-
-/** Mounts the production detail destination over a real saved summary whose
- * guarded connection is shared with a synthetic Conversation. */
-async function mountedReport() {
-  const f = await fixture();
-  const previous = AppState.currentState;
-  AppState.currentState = 'active';
-  await f.revise(85);
-  jest.mocked(openGeneratedReportReader).mockResolvedValue(f.reader);
-  const conversation = createConversationArtifactStorage(f.protectedDatabase);
-  await conversation.createSession(
-    syntheticTurn.sessionId,
-    await conversation.currentGeneration(),
-  );
-  const ui = await render(
-    <NavigationMotionContext.Provider value>
-      <GeneratedReportDetailDestination active row={f.row} />
-    </NavigationMotionContext.Provider>,
-  );
-  expect(await ui.findByText(original)).toBeVisible();
-  return {
-    f,
-    ui,
-    async toolEvents(count: number) {
-      for (let order = 1; order <= count; order++)
-        await act(() =>
-          conversation.appendToolEvent({
-            ...syntheticTurn,
-            event: { ...startedToolEvent, callId: `call-${order}`, order },
-          }),
-        );
-    },
-    async close() {
-      await ui.unmount();
-      AppState.currentState = previous;
-      f.close();
-    },
-  };
-}
 
 test('a displayed saved report stays visible while a Conversation records tool events', async () => {
   const m = await mountedReport();

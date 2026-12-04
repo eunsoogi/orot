@@ -82,7 +82,6 @@ export async function readRecordsSavedMaterial(store: Store) {
   await requestRecentSavedMaterialPage<{ key: string; createdAt: string }>({
     captureCurrent: () => owner,
     canAccess: owner,
-    settledOwner: owner,
     metadataOnly: true,
     load: (before, options) =>
       readProtectedRecentMaterialPage(

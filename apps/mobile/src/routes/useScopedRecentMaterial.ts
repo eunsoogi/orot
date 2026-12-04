@@ -9,7 +9,7 @@ import { subscribeAgentMemoryVisibility } from '../storage/agentMemoryVisibility
 /** A foreground lease authorizes protected reads, not ownership of mounted pixels. */
 export function useScopedRecentMaterial(
   recentMaterialReadyLease?: RecentMaterialReadyLease,
-  paintOwner?: RecentMaterialReadyLease,
+  _paintOwner?: RecentMaterialReadyLease,
 ) {
   return useMemo(() => {
     if (!recentMaterialReadyLease) return undefined;
@@ -21,10 +21,7 @@ export function useScopedRecentMaterial(
           options?: Parameters<typeof readProtectedRecentMaterialPage>[2],
         ) => {
           if (!options) throw new Error('Missing protected Records request.');
-          return readProtectedRecentMaterialPage(lease, before, {
-            ...options,
-            ...(paintOwner?.database === lease.database && { paintOwner }),
-          });
+          return readProtectedRecentMaterialPage(lease, before, options);
         },
         { sourceIsCurrent: () => lease.isCurrent() },
       ),
@@ -35,7 +32,7 @@ export function useScopedRecentMaterial(
           invalidate,
         ),
     };
-  }, [paintOwner, recentMaterialReadyLease]);
+  }, [recentMaterialReadyLease]);
 }
 
 /** After scoped admission, temporary loss of the foreground lease suspends

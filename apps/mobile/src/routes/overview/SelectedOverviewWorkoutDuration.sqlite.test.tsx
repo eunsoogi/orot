@@ -133,10 +133,8 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
             close();
             // A deletion that retires the route's owner before publication.
             if (retired === 'deletion')
-              deletion = writer.execute(
-                'DELETE FROM health_observations WHERE id = ?',
-                ['trainer-2'],
-              );
+              deletion = writer.execute(`DELETE FROM health_observations
+                WHERE id = 'trainer-2'`);
           }),
         () => owner && epoch?.current() === true,
         async () => {

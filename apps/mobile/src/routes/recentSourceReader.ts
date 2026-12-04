@@ -1,8 +1,6 @@
 import type { RecentSourceRow } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../storage/committedRecentSourcePage';
 
-import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
-
 export interface RecentMediaRow extends RecentSourceRow {
   readonly key: string;
 }
@@ -13,26 +11,16 @@ export async function loadRecentSourceMaterial(
   options?: {
     signal: AbortSignal;
     canRetry: () => Promise<boolean>;
-    settledOwner?: () => boolean;
-    registerSettled?: (receipt: SettledRecentReceipt) => void;
   },
 ) {
-  const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
+  const { openLocalAgentMemoryDatabase } =
     await import('../storage/secureDatabase');
   const owner = await openLocalAgentMemoryDatabase();
-  const settledOwner = options?.settledOwner;
-  const owns =
-    settledOwner &&
-    (() => settledOwner() && isCurrentLocalAgentMemoryDatabase(owner));
-  const onSettled = options?.registerSettled;
   return (
     await readCommittedRecentSourcePage(
       owner,
       before && { id: before.key, createdAt: before.createdAt },
       options?.signal,
-      options?.canRetry,
-      owns && onSettled ? { owner: owns, onSettled } : undefined,
-      owns,
     )
   ).map(row => ({ ...row, key: row.id }));
 }

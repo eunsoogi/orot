@@ -28,6 +28,31 @@ import {
 } from './selectedPossibilityAdmission';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
 
+/** A retained detail asks only whether its exact database owner and request
+ * still hold. It takes no writer epoch, so an unrelated write (such as a
+ * Conversation tool event) cannot retire the displayed original. Committed
+ * deletions, clears and hidden sessions reach the detail through their
+ * committed-change events. */
+function retainedDisplayOwner(
+  database: SqlDatabase,
+  signal: AbortSignal,
+  admission: SelectedPossibilityAdmission | undefined,
+) {
+  const continuity = admission?.overviewContinuity;
+  if (!admission || !continuity) return undefined;
+  const owns = () =>
+    !signal.aborted &&
+    continuity.owns(database) &&
+    admission.isCurrentDatabase(database);
+  return {
+    current: owns,
+    renderCurrent: owns,
+    confirm: async () => owns(),
+    dispose: () => {},
+    retain: async () => owns(),
+  };
+}
+
 /** Bind the already selected answer to its exact durable lease. No source
  * lookup or provider work is started by projecting compact pill metadata. */
 export async function readConversationReportEvidence(
@@ -69,7 +94,8 @@ export async function readConversationReportEvidence(
     return null;
   const typed = lease.rows[0]?.typed_original != null;
   const proof = typed
-    ? holdSelectedPossibilityAdmission(database, signal, admission)
+    ? (retainedDisplayOwner(database, signal, admission) ??
+      holdSelectedPossibilityAdmission(database, signal, admission))
     : undefined;
   let keep = false;
   try {
