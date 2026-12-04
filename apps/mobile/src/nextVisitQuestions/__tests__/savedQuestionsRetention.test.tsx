@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NextVisitQuestionsScreen } from '../NextVisitQuestionsScreen';
 import type { GenerationOutcome, NextVisitEvidenceReference } from '../types';
@@ -7,6 +8,8 @@ import {
   questions,
   type Props,
 } from '../testSupport/fixtures';
+
+afterEach(() => jest.restoreAllMocks());
 
 // Cold React Native test workers can need longer than Jest's five-second default.
 jest.setTimeout(15000);
@@ -88,7 +91,13 @@ test('leaves saved questions unchanged until a reviewed replacement is saved', a
 
   await fireEvent.press(screen.getByTestId('next-visit-generate'));
   await screen.findByTestId('next-visit-review-list');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
+  await act(async () => {
+    alert.mock.calls[0]?.[2]
+      ?.find(button => button.style === 'destructive')
+      ?.onPress?.();
+  });
 
   expect(await screen.findByText(questions[0]!.questionText)).toBeTruthy();
   expect(

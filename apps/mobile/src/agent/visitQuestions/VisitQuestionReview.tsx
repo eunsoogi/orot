@@ -1,3 +1,4 @@
+import { usePreparedQuestionRemovalConfirmation } from '../../nextVisitQuestions/usePreparedQuestionRemovalConfirmation';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { t } from '../../i18n';
@@ -96,6 +97,21 @@ export function VisitQuestionReview({
     );
   };
   const ready = hasCompleteDraft(drafts) && !saving;
+  const confirmRemoval = usePreparedQuestionRemovalConfirmation(
+    saving ? null : drafts,
+  );
+  const submit = async () => {
+    if (!ready) return;
+    const selected = copyQuestions(drafts).map(question => ({
+      ...question,
+      questionText: question.questionText.trim(),
+      rationale: question.rationale.trim(),
+    }));
+    const saved = questions.flatMap(question =>
+      question.identity?.expectedRevision ? [{ id: question.identity.id }] : [],
+    );
+    if (await confirmRemoval(saved, selected)) await onConfirm(selected);
+  };
 
   return (
     <View style={styles.container}>
@@ -155,15 +171,7 @@ export function VisitQuestionReview({
           accessibilityRole="button"
           accessibilityState={{ disabled: !ready }}
           disabled={!ready}
-          onPress={() =>
-            onConfirm(
-              copyQuestions(drafts).map(question => ({
-                ...question,
-                questionText: question.questionText.trim(),
-                rationale: question.rationale.trim(),
-              })),
-            )
-          }
+          onPress={submit}
           style={[styles.confirmButton, !ready && styles.disabledButton]}
           testID="visit-question-confirm"
         >

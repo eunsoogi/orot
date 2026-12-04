@@ -115,6 +115,10 @@ export const visitQuestionsKo = {
   'visitQuestions.manual.instructions':
     '실제로 물어본 질문만 확인해 주세요. 답변은 비워 둘 수 있어요.',
   'visitQuestions.manual.questionAtConfirmation': '확인 당시 질문: {question}',
+  'visitQuestions.removeSaved.title': '제외한 질문을 영구 삭제할까요?',
+  'visitQuestions.removeSaved.body':
+    '제외한 질문과 대화에 저장된 해당 질문 사본을 삭제해요. 직접 작성하거나 수정한 공식 답변과 이력은 남아요.',
+  'visitQuestions.removeSaved.confirm': '삭제하고 저장',
   'visitQuestions.manual.source.deleted': '출처 삭제됨',
   'visitQuestions.manual.source.deletedLoadError':
     '출처가 삭제된 답변을 불러오지 못했어요.',
