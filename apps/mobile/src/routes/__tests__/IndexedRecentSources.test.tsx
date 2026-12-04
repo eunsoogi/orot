@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
@@ -8,9 +8,6 @@ import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader'
 import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { RecordingSourceRecord } from '../../recording/recordingTypes';
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { notifyRecentSourceSaved } from '../../storage/recentSourceEvents';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import {
   loadRecentSourceMaterial,
@@ -53,7 +50,7 @@ beforeEach(() => {
   jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
 });
 
-test('built-in Records exposes only the certified global prefix and opens exact originals', async () => {
+test('built-in Records exposes only the certified summary', async () => {
   const f = openInterleavableRecentSourceDatabase();
   const reports = holdRecentTestPage<RecentMaterialRow[]>();
   const olderReports = holdRecentTestPage<RecentMaterialRow[]>();
@@ -67,11 +64,7 @@ test('built-in Records exposes only the certified global prefix and opens exact 
     await runMigrations(f.database);
     const records = createRecordRepository(f.database);
     const app = recentRouteProps();
-    const source = await seedIndexedRecentSources(
-      records,
-      app.recordings[0]!,
-      timestamp,
-    );
+    await seedIndexedRecentSources(records, app.recordings[0]!, timestamp);
     const page = jest.mocked(loadRecentSourceMaterial);
     page
       .mockClear()
@@ -117,6 +110,10 @@ test('built-in Records exposes only the certified global prefix and opens exact 
       await page.mock.results[0]?.value;
     });
     expect(page).toHaveBeenCalled();
+    await act(async () => reports.resolve(reportPages.slice(0, 20)));
+    expect(
+      await screen.findByTestId('records-recent-source-visit:30'),
+    ).toBeTruthy();
     expect(screen.queryByText('Synthetic imported photo')).toBeNull();
     expect(screen.queryByTestId('records-recent-view-all')).toBeNull();
   } finally {

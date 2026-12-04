@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import {
   renderRecords,
   recentTestExecution,

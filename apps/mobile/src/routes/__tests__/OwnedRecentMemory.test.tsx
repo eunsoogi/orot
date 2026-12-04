@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { runMigrations } from '@orot/storage';
 import { useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';

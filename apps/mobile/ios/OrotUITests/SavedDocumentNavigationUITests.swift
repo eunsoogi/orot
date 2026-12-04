@@ -3,7 +3,7 @@ import XCTest
 /// Observes only native navigation using synthetic local records; import/picker coverage remains in its original journey.
 @MainActor
 final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
-    func testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords() throws {
+    func testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecordsSummary() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_PROFILE", "core",
@@ -34,7 +34,7 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
     }
 
     /// A drag outside readable content must move the real overflowing list without taking its Back action.
-    func testRecentRecordsOuterStripScrollsWithoutStealingBack() throws {
+    func testDocumentCatalogOuterStripScrollsWithoutStealingBack() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",

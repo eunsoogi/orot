@@ -1,5 +1,5 @@
 import { rewindBeforeMemoryMetadata } from '../../../../../packages/storage/__tests__/historicalMigrationSupport';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';

@@ -12,7 +12,6 @@ import type { AiFeatureFlowScreenProps } from '../AiFeatureFlowScreenTypes';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import { t } from '../../../i18n';
 import { navigationText } from '../../../i18n/navigation';
-
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
@@ -33,7 +32,6 @@ jest.mock('../AiFeatureFlowScreen', () => ({
     />
   ),
 }));
-
 const mockResolve = jest.fn<
   ReturnType<ResolveConversationToolSource>,
   Parameters<ResolveConversationToolSource>
@@ -45,7 +43,6 @@ const mockServices = {
     [EvidenceReference, AbortSignal]
   >(),
 };
-
 const reference = {
   ...mockEvents[0]!.sources[0],
   locator: { kind: 'local-evidence', token: 'synthetic' },
@@ -73,7 +70,6 @@ const available: EvidenceSourceReadResult = {
     ],
   },
 };
-
 const beforeWindow = Dimensions.get('window');
 const beforeScreen = Dimensions.get('screen');
 const beforePhase = AppState.currentState;
@@ -90,7 +86,6 @@ afterEach(() => {
   Dimensions.set({ window: beforeWindow, screen: beforeScreen });
   jest.restoreAllMocks();
 });
-
 const chip = () =>
   screen.getByRole('button', {
     name: `${t('ragConversation.tool.openSource')} · ${t('ragConversation.tool.sourceKind.personalRecord')}`,

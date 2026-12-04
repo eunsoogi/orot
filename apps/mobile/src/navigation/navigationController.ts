@@ -25,7 +25,6 @@ function createSnapshot<Name extends string>(
     isTransitioning,
   };
 }
-
 export function createNavigationController<Name extends string>(
   initialRoute: Name,
   allowsRoute?: (name: Name) => boolean,
