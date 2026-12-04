@@ -18,6 +18,7 @@ import {
 
 type CoverageEvent = {
   generation: number;
+  ordinaryReturn?: boolean;
   kind: 'bound' | 'covered' | 'localized' | 'diagnostic_presented' | 'detached';
 };
 type NativeProps = ViewProps & {
@@ -41,6 +42,8 @@ export function RecordsSnapshotSurface({
   revision,
   active,
   onBound,
+  onReturnCover,
+  confirmedReturnGeneration,
   onRowsCommitted,
   neutral,
   terminal,
@@ -51,6 +54,8 @@ export function RecordsSnapshotSurface({
   revision?: string;
   active: boolean;
   onBound(bound: boolean): void;
+  onReturnCover?: (generation: number) => void;
+  confirmedReturnGeneration?: number;
   onRowsCommitted?: () => void;
   neutral: ReactNode;
   terminal: boolean;
@@ -60,12 +65,15 @@ export function RecordsSnapshotSurface({
     undefined,
   );
   const lastPaint = useRef<string | undefined>(undefined);
+  const acknowledgedReturn = useRef<number | undefined>(undefined);
+  const latestReturnCover = useRef(0);
   const beforeSuspension = useRef<{ revision?: string } | undefined>(undefined);
   const [covered, setCovered] = useState<{
     generation: number;
     revision?: string;
     local: boolean;
     baselineKnown: boolean;
+    ordinaryReturn: boolean;
   }>();
   const committedDiagnosticPaint = useRef<
     | {
@@ -75,9 +83,11 @@ export function RecordsSnapshotSurface({
     | undefined
   >(undefined);
   useLayoutEffect(() => {
+    let wasActive = AppState.currentState === 'active';
     const phase = (next: string) => {
-      if (next !== 'active' && !beforeSuspension.current)
+      if (next !== 'active' && (wasActive || !beforeSuspension.current))
         beforeSuspension.current = { revision: lastPaint.current };
+      wasActive = next === 'active';
     };
     const subscription = AppState.addEventListener('change', phase);
     phase(AppState.currentState ?? 'unknown');
@@ -85,7 +95,7 @@ export function RecordsSnapshotSurface({
   }, []);
   const onCoverage = useCallback(
     (event: NativeSyntheticEvent<CoverageEvent>) => {
-      const { generation, kind } = event.nativeEvent;
+      const { generation, kind, ordinaryReturn } = event.nativeEvent;
       if (!Number.isSafeInteger(generation) || generation < 1) return;
       if (kind === 'diagnostic_presented') {
         const paint = committedDiagnosticPaint.current;
@@ -115,6 +125,10 @@ export function RecordsSnapshotSurface({
         return;
       }
       if (kind !== 'covered' && kind !== 'localized') return;
+      if (ordinaryReturn && generation > latestReturnCover.current) {
+        latestReturnCover.current = generation;
+        onReturnCover?.(generation);
+      }
       const baseline = beforeSuspension.current;
       const previousRevision = baseline?.revision ?? lastPaint.current;
       setCovered(previous => {
@@ -127,34 +141,68 @@ export function RecordsSnapshotSurface({
           revision: previousRevision,
           local: kind === 'localized',
           baselineKnown: Boolean(baseline),
+          ordinaryReturn: ordinaryReturn === true,
         };
       });
     },
-    [onBound],
+    [onBound, onReturnCover],
   );
   const locallyProtected =
     active && covered?.local && AppState.currentState === 'active';
-  const fresh = revision !== undefined && revision !== covered?.revision;
-  // An untracked native cover (for example a protection-only lock) must not
-  // treat a delayed latest React revision as native-current. A neutral Retry
-  // has no protected rows and can be acknowledged independently.
+  const baseline = covered?.ordinaryReturn ? beforeSuspension.current : covered;
+  const fresh = revision !== undefined && revision !== baseline?.revision;
+  // Native activation can precede the JS suspension/return notifications.
+  // An ordinary cover only acknowledges a frame from the JS return cycle.
+  const returnKnown =
+    !covered?.ordinaryReturn || beforeSuspension.current !== undefined;
   const neutralPaint =
-    locallyProtected && (terminal || (!fresh && !covered.baselineKnown));
+    locallyProtected &&
+    returnKnown &&
+    (terminal || (!covered.ordinaryReturn && !fresh && !covered.baselineKnown));
+  const currentProof =
+    !covered?.ordinaryReturn ||
+    confirmedReturnGeneration === covered.generation;
   const acknowledgment =
-    locallyProtected && (neutralPaint || fresh)
+    locallyProtected && returnKnown && (neutralPaint || (fresh && currentProof))
       ? covered.generation
       : undefined;
+  // Native can release the cover to show a safe retry without authorizing rows.
+  const rowsAcknowledged = acknowledgment !== undefined && !neutralPaint;
+  const ordinaryPending =
+    covered?.ordinaryReturn &&
+    !neutralPaint &&
+    !rowsAcknowledged &&
+    acknowledgedReturn.current !== covered.generation;
   useLayoutEffect(() => {
     if (!active || revision === undefined || AppState.currentState !== 'active')
       return;
-    if (acknowledgment !== undefined) beforeSuspension.current = undefined;
+    if (
+      acknowledgment !== undefined &&
+      (!covered?.ordinaryReturn || rowsAcknowledged)
+    ) {
+      if (covered?.ordinaryReturn) acknowledgedReturn.current = acknowledgment;
+      beforeSuspension.current = undefined;
+    }
     if (!beforeSuspension.current || acknowledgment !== undefined)
       lastPaint.current = revision;
-  }, [acknowledgment, active, revision]);
+  }, [
+    acknowledgment,
+    active,
+    covered?.ordinaryReturn,
+    revision,
+    rowsAcknowledged,
+  ]);
   const diagnosticPaint = useMemo(() => {
-    if (!onRowsCommitted || neutralPaint || !active || !Surface) return;
+    if (
+      !onRowsCommitted ||
+      ordinaryPending ||
+      neutralPaint ||
+      !active ||
+      !Surface
+    )
+      return;
     return { token: ++diagnosticPaintSequence, report: onRowsCommitted };
-  }, [active, neutralPaint, onRowsCommitted]);
+  }, [active, neutralPaint, onRowsCommitted, ordinaryPending]);
   useLayoutEffect(() => {
     // Layout events must name this committed paint. JS coverage events can lag UIKit.
     committedDiagnosticPaint.current = diagnosticPaint;
@@ -172,11 +220,16 @@ export function RecordsSnapshotSurface({
         importantForAccessibility: 'auto' as const,
         style: neutralStyle,
       })}
+      {...(ordinaryPending && {
+        pointerEvents: 'none' as const,
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants' as const,
+      })}
       presentationGeneration={acknowledgment}
       diagnosticPaintToken={diagnosticPaint?.token}
       onRecordsCoverage={onCoverage}
     >
-      {neutralPaint ? neutral : children}
+      {ordinaryPending ? null : neutralPaint ? neutral : children}
     </Surface>
   );
 }

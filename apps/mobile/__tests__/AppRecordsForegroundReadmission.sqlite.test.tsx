@@ -12,7 +12,10 @@ import { openOpSqliteFileQueue } from '../test-support/opSqliteFileQueueFixture'
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { guardedNativeDatabase } from '../src/storage/protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../src/storage/workoutStepAnchorContract';
-import { SqlCipherAgentMemoryStorage } from '../src/storage/agentMemoryStorage';
+import {
+  expectCoveredRecordsInvalidation,
+  seedCoveredRecordsMemory,
+} from '../test-support/appRecordsCoveredInvalidation';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import { recentTestExecution } from '../src/routes/testSupport/recentRecordsRouteTestSupport';
 import { healthKit as nativeHealthKit } from '../src/healthkit/nativeBridge';
@@ -76,6 +79,8 @@ jest.mock(
 
 const before = '2026-12-01T00:00:00.000Z';
 const mediaTitle = 'Synthetic foreground document';
+const memoryId = 'synthetic-foreground-memory';
+const memoryRow = 'records-recent-source-memory:agent:' + memoryId;
 const key = 'unchanged-anchor';
 
 /** Observe the stock App callback and source readers; only native inputs are fake. */
@@ -98,29 +103,16 @@ test.each([false, true])(
       mockDatabase,
       () => true,
     );
-    await mockRepository.put('source_record', {
+    const source: Parameters<typeof mockRepository.put<'source_record'>>[1] = {
       id: 'synthetic-foreground-document',
       sourceKind: 'medical_document',
       ingestedAt: before,
       title: mediaTitle,
       provenance: { origin: 'imported', sourceRecordIds: [] },
       reviewState: { status: 'unreviewed' },
-    });
-    await new SqlCipherAgentMemoryStorage(mockDatabase).append({
-      id: 'synthetic-foreground-memory',
-      text: 'Synthetic body',
-      vector: new Float32Array([1]),
-      tags: [],
-      entities: [],
-      importance: 0.5,
-      createdAt: Date.parse(before),
-      reinforcements: 0,
-      meta: {
-        memoryKey: 'synthetic-foreground-memory',
-        kind: 'preference',
-        provenance: { sourceIds: [], reviewState: 'user_confirmed' },
-      },
-    });
+    };
+    await mockRepository.put('source_record', source);
+    await seedCoveredRecordsMemory(mockDatabase, memoryId, before);
     const statusKey = healthKitAutoSyncStatusCheckpointKey;
     if (requested) {
       await mockRepository.putSyncCheckpoint({
@@ -219,12 +211,14 @@ test.each([false, true])(
       } else {
         expect(samples).not.toHaveBeenCalled();
       }
-      // Observe a completed same-owner pair sampler, not an early visible frame.
-      await waitFor(() =>
-        expect(stamps).toBeGreaterThanOrEqual(beforeProof + 6),
-      );
+      await screen.findByText(mediaTitle);
+      await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+      await fireEvent.press(screen.getByTestId('navigation-tab-records'));
       await screen.findByText(mediaTitle);
       expect(media).toBe(baseline);
+      // The active writer shares this SQL stamp with other consumers. The
+      // writer-free run isolates return, and both runs count the media query.
+      if (!requested) expect(stamps).toBe(beforeProof);
       expect(
         (
           await mockRepository.getSyncCheckpoint(
@@ -232,6 +226,20 @@ test.each([false, true])(
           )
         )?.value,
       ).toBe(requested ? key : undefined);
+      if (!requested)
+        await expectCoveredRecordsInvalidation({
+          queue: db,
+          database: mockDatabase,
+          phase,
+          source,
+          mediaTitle,
+          memoryId,
+          memoryRow,
+          expectNoReads() {
+            expect(media).toBe(baseline);
+            expect(stamps).toBe(beforeProof);
+          },
+        });
     } finally {
       await view.unmount();
       appSpy.mockRestore();

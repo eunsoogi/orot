@@ -45,6 +45,7 @@ type BoundReadWitness = {
   current(): boolean;
   requireCurrent(): void;
   sample(tx: SqlExecutor): Promise<void>;
+  externalVersion(): string | undefined;
   wrap(tx: SqlExecutor): SqlExecutor;
   forkSettled(stillOwned: () => boolean): BoundReadWitness | undefined;
   beforeRetire(retire: () => void): (() => void) | undefined;
@@ -97,6 +98,8 @@ function createWitness(
     current,
     requireCurrent,
     sample,
+    externalVersion: () =>
+      settled && current() ? settled.version.split(':')[2] : undefined,
     wrap(tx: SqlExecutor): SqlExecutor {
       return {
         async execute(sql, binds) {

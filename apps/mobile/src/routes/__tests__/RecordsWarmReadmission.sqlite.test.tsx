@@ -3,22 +3,20 @@ import { act, render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { createBoundReadResultWitness } from '../../storage/boundReadResultWitness';
-import { settleRecentPublication } from '../../storage/settledRecentPublication';
-import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
+import {
+  issueRecentPaintTestReceipt,
+  subscribeRecentTestEvent,
+} from '../testSupport/recentRecordsRetainedPaintTestSupport';
+import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { useRecentSavedMaterial } from '../useRecentSavedMaterial';
 import { useSettledRecentPaint } from '../useSettledRecentPaint';
-import {
-  holdRecentTestPage,
-  recentTestExecution,
-} from '../testSupport/recentRecordsRouteTestSupport';
-
+import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-
 type Row = Readonly<{ key: string; createdAt: string }>;
 const mediaRow = { key: 'synthetic-media', createdAt: '2026-12-01' };
 const materialRow = { key: 'synthetic-material', createdAt: '2026-12-01' };
@@ -33,30 +31,29 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       if (name === 'change') phases.add(callback);
       return { remove: () => phases.delete(callback) };
     });
-  const backing = openInterleavableRecentSourceDatabase();
+  const backing = openOpSqliteFileQueue();
+  const writer = openSqliteTestDatabase(backing.filename);
+  const transaction = jest.fn(
+    backing.database.transaction.bind(backing.database),
+  );
+  const execute = jest.fn(backing.database.execute.bind(backing.database));
   const database = guardedNativeDatabase<SqlDatabase>({
-    execute: (sql, binds) => backing.database.execute(sql, binds),
-    transaction: task => backing.database.transaction(task),
+    execute,
+    transaction: transaction as SqlDatabase['transaction'],
   });
   let visible = true;
   let epoch = 0;
   let ready: RecentMaterialReadyLease | undefined;
   const tabEvents = new Set<() => void>();
   const sourceEvents = new Set<() => void>();
-  const subscribe = (events: Set<() => void>) => (listener: () => void) => {
-    events.add(listener);
-    return () => {
-      events.delete(listener);
-    };
-  };
   const tab = {
     capture() {
       const captured = epoch;
       return () => visible && captured === epoch;
     },
-    subscribe: subscribe(tabEvents),
+    subscribe: subscribeRecentTestEvent(tabEvents),
   };
-  const changes = subscribe(sourceEvents);
+  const changes = subscribeRecentTestEvent(sourceEvents);
   const ownedChanges = (_current: () => boolean, invalidate: () => void) =>
     changes(invalidate);
   const paintOwner = { database, isCurrent: () => true };
@@ -91,7 +88,6 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
     });
   const media = page('media');
   const material = page('material');
-  const capture = holdRecentTestPage<void>();
   let current!: ReturnType<typeof useSettledRecentPaint<typeof originalPaint>>;
   let mediaStream!: ReturnType<typeof useRecentSavedMaterial<Row>>;
   function TestRoute() {
@@ -140,32 +136,8 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       ownedChanges,
       port(current.publishMaterial),
     );
-    capture.resolve();
     return null;
   }
-  const issue = async (role: 'media' | 'material', row: Row) => {
-    const witness = createBoundReadResultWitness(database, () => true, {
-      requireSettledOwner: true,
-    });
-    if (!witness) throw new Error('Synthetic Records witness is unavailable');
-    let receipt: ReturnType<typeof settleRecentPublication>;
-    try {
-      await database.transaction(async tx => {
-        await witness.sample(tx);
-        receipt = settleRecentPublication(
-          database,
-          witness,
-          role,
-          [row],
-          false,
-          paintOwner.isCurrent,
-        );
-      });
-      return receipt;
-    } finally {
-      witness.dispose();
-    }
-  };
   try {
     await database.execute(
       'CREATE TABLE test_records_warm_selection (id TEXT, role TEXT)',
@@ -177,25 +149,35 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
     admit();
     const screen = await render(<TestRoute />);
     try {
-      await capture.promise;
       await waitFor(() => {
         expect(mediaStream.rows).toEqual([mediaRow]);
         expect(material).toHaveBeenCalledTimes(1);
       });
-      const mediaReceipt = await issue('media', mediaRow);
-      const materialReceipt = await issue('material', materialRow);
+      const mediaReceipt = await issueRecentPaintTestReceipt(
+        database,
+        'media',
+        mediaRow,
+        paintOwner.isCurrent,
+      );
+      const materialReceipt = await issueRecentPaintTestReceipt(
+        database,
+        'material',
+        materialRow,
+        paintOwner.isCurrent,
+      );
       expect([mediaReceipt, materialReceipt]).not.toContain(undefined);
       await act(async () => {
         current.publishMedia(mediaReceipt);
         current.publishMaterial(materialReceipt);
         current.recordPaint(originalPaint, true, [mediaRow], [materialRow]);
       });
-      // Replacing the read lease is not a source mutation or an AppState event.
+      proof.mockClear();
+      transaction.mockClear();
+      execute.mockClear();
       await act(async () => {
         admit();
         await screen.rerender(<TestRoute />);
       });
-      expect(material).toHaveBeenCalledTimes(1);
       expect(media).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(current.warm).toBe(originalPaint));
       const switchTab = (next: boolean) =>
@@ -225,19 +207,36 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       await waitFor(() => expect(current.warm).toBe(originalPaint));
       expect(media).toHaveBeenCalledTimes(1);
       expect(material).toHaveBeenCalledTimes(1);
+      expect(proof).not.toHaveBeenCalled();
+      expect(transaction).not.toHaveBeenCalled();
+      expect(execute.mock.calls.map(([sql]) => sql)).toEqual(
+        Array(3).fill('PRAGMA data_version'),
+      );
       const oldAction = current.reproveWarm;
       await switchTab(false);
       await expect(oldAction?.()).resolves.toBe(false);
       await switchTab(true);
       await waitFor(() => expect(current.warm).toBe(originalPaint));
       await act(async () => {
-        await database.execute(
+        ready = undefined;
+        phase('background');
+        await screen.rerender(<TestRoute />);
+        await writer.database.execute(
           'DELETE FROM test_records_warm_selection WHERE id = ?',
           [mediaRow.key],
         );
-        for (const listener of [...sourceEvents]) listener();
+        // Deliberately bypass the app writer and its source-deletion signal.
       });
-      await waitFor(() => expect(mediaStream.rows).toEqual([]));
+      await act(async () => {
+        phase('active');
+        admit();
+        await screen.rerender(<TestRoute />);
+      });
+      await waitFor(() => {
+        expect(media).toHaveBeenCalledTimes(2);
+        expect(mediaStream.state).toBe('ready');
+        expect(mediaStream.rows).toEqual([]);
+      });
       expect(current.warm).toBeUndefined();
     } finally {
       await screen.unmount();
@@ -245,6 +244,7 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
   } finally {
     appState.mockRestore();
     AppState.currentState = oldPhase;
-    backing.close();
+    writer.close();
+    await backing.close();
   }
 });

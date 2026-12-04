@@ -5,6 +5,8 @@ import UIKit
 @MainActor
 final class RecordsSnapshotShield {
     private let localOnly: Bool
+    private let coverOnReturn: Bool
+    private(set) var ordinaryReturnCover = false
     private weak var owner: UIView?
     private weak var window: UIWindow?
     private weak var scene: UIWindowScene?
@@ -16,8 +18,9 @@ final class RecordsSnapshotShield {
     private var parkedGeneration: Int?
     private var coverChanged: ((Int, Bool) -> Void)?
 
-    init(localOnly: Bool = false) {
+    init(localOnly: Bool = false, coverOnReturn: Bool = false) {
         self.localOnly = localOnly
+        self.coverOnReturn = coverOnReturn
     }
 
     /// Arms an exact attached owner. Replacing the owner cannot reveal an
@@ -65,16 +68,17 @@ final class RecordsSnapshotShield {
         return .resumed
     }
 
-    func conceal(in window: UIWindow, scene: UIWindowScene) {
+    func conceal(in window: UIWindow, scene: UIWindowScene, ordinaryReturn: Bool = false) {
         guard self.window === window, self.scene === scene,
               window.windowScene === scene,
               owner?.window === window || cover?.superview === window
         else { return }
         generation += 1
+        ordinaryReturnCover = ordinaryReturn
         hideAccessibility()
         let blanket = cover ?? makeRecordsSnapshotCover()
         cover = blanket
-        guard let target = localOnly ? owner : window else { return }
+        guard let target = localOnly || ordinaryReturn ? owner : window else { return }
         blanket.frame = target.bounds
         if blanket.superview !== target {
             target.addSubview(blanket)
@@ -87,10 +91,10 @@ final class RecordsSnapshotShield {
     func sceneSuspended(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene else { return }
         suspended = true
-        // Ordinary multitasking should snapshot the same mounted screen. A real
-        // or already-pending protection cover must still follow the window.
-        if locked || !UIApplication.shared.isProtectedDataAvailable || cover != nil {
+        if locked || !UIApplication.shared.isProtectedDataAvailable || (cover != nil && !ordinaryReturnCover) {
             conceal(in: window, scene: scene)
+        } else if coverOnReturn {
+            conceal(in: window, scene: scene, ordinaryReturn: true)
         }
     }
 
@@ -115,7 +119,6 @@ final class RecordsSnapshotShield {
         localizeOrRetire()
     }
 
-    /// UIKit activity alone does not acknowledge a safe React frame.
     func coveredGeneration(for owner: UIView) -> Int? {
         guard self.owner === owner, let window, owner.window === window,
               cover?.superview === window || cover?.superview === owner
@@ -141,6 +144,7 @@ final class RecordsSnapshotShield {
         else { return false }
         cover?.removeFromSuperview()
         cover = nil
+        ordinaryReturnCover = false
         restoreAccessibility()
         diagnoseCover(.released)
         return true
@@ -153,6 +157,7 @@ final class RecordsSnapshotShield {
         let hadCover = cover != nil
         cover?.removeFromSuperview()
         cover = nil
+        ordinaryReturnCover = false
         restoreAccessibility()
         owner = nil
         window = nil
@@ -204,6 +209,7 @@ final class RecordsSnapshotShield {
 
     func keepLocalCoverInFront(of owner: UIView) {
         guard self.owner === owner, let cover, cover.superview === owner else { return }
+        hideAccessibility()
         cover.frame = owner.bounds
         owner.bringSubviewToFront(cover)
     }
@@ -230,8 +236,8 @@ final class RecordsSnapshotShield {
     }
 
     private func hideAccessibility() {
-        guard let owner, previousAccessibilityHidden == nil else { return }
-        previousAccessibilityHidden = owner.accessibilityElementsHidden
+        guard let owner else { return }
+        previousAccessibilityHidden = previousAccessibilityHidden ?? owner.accessibilityElementsHidden
         owner.accessibilityElementsHidden = true
     }
 

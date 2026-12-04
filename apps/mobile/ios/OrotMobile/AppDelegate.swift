@@ -107,7 +107,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    let recordsSnapshotShield = RecordsSnapshotShield()
+    let recordsSnapshotShield = RecordsSnapshotShield(coverOnReturn: true)
     let appointmentSnapshotShields = AppointmentSnapshotShields()
     private var foregroundDiagnosticEpoch: UUID?
 

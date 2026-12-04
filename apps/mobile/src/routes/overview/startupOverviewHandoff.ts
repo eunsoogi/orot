@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import type { StartupOverviewLoan } from '../../storage/startupOverviewProjection';
 import type { OverviewProjectionPublication } from '../../storage/overviewReadContinuity';
+import { observeOverviewReturnRead } from './overviewReturnReadDiagnostics';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 
 type Prepare = (
@@ -140,7 +141,8 @@ type FirstRead = ReturnType<
   ReturnType<typeof createStartupOverviewHandoff>['take']
 >;
 
-/** Refused or stale warm work never changes the ordinary reader's denial path. */
+/** Read encrypted local data on entry without invoking permission or sync flows.
+ * Refused or stale warm work never changes the ordinary reader's denial path. */
 export async function readStartupOrCanonicalOverview(
   warm: FirstRead,
   read: StockReader | undefined,
@@ -151,7 +153,11 @@ export async function readStartupOrCanonicalOverview(
     warm.restart();
     return 'discarded';
   }
-  return read?.(...args);
+  if (!read) return;
+  const [now, signal, publish, ...admission] = args;
+  return observeOverviewReturnRead(publish, traced =>
+    read(now, signal, traced, ...admission),
+  );
 }
 
 export const StartupOverviewContext = createContext<

@@ -7,33 +7,9 @@ import {
   subscribeLocalSourceDeletion,
 } from './localDataClearEvents';
 import {
-  notifyCommittedAgentMemoryVisibility,
-  subscribeAgentMemoryVisibility,
-} from './agentMemoryVisibilityEvents';
-import type {
-  LegacyMemorySweepStatus as LegacyStatus,
-  LegacyMemorySweepResult as LegacyPage,
-} from './legacyMemorySweep';
-interface LegacyRootPorts {
-  readonly open: () => Promise<SqlDatabase>;
-  readonly stillCurrentOwner: (owner: SqlDatabase) => boolean;
-  readonly step: (
-    owner: SqlDatabase,
-    lease: {
-      readonly signal: AbortSignal;
-      readonly current: () => boolean;
-      readonly confirm: () => Promise<boolean>;
-      readonly after?: number | null;
-    },
-  ) => Promise<LegacyPage>;
-  readonly publish: (owner: SqlDatabase, status: LegacyStatus) => void;
-  readonly watchCommitted: (
-    owner: SqlDatabase,
-    current: () => boolean,
-    wake: () => void,
-  ) => () => void;
-  readonly delayMs: number;
-}
+  productionLegacyPorts,
+  type LegacyRootPorts,
+} from './legacyMemoryMaintenancePorts';
 /** The existing app root schedules one bounded storage maintenance quantum in
  * foreground. Neither first paint nor a Records/AI read owns this lifetime. */
 function useProtectedLegacyMemoryMaintenance(
@@ -56,6 +32,7 @@ function useProtectedLegacyMemoryMaintenance(
     let lastDeferredOwner: SqlDatabase | undefined;
     let stopDeferred: (() => void) | undefined;
     let ready: RecentMaterialReadyLease | undefined;
+    let settledOwner: SqlDatabase | undefined;
     const revokeReady = () => {
       if (!ready) return;
       ready = undefined;
@@ -151,8 +128,10 @@ function useProtectedLegacyMemoryMaintenance(
             (page.after === undefined || page.after === after)
           )
             return;
-          if (page.status === 'ready') grantReady(captured);
-          else revokeReady();
+          if (page.status === 'ready') {
+            settledOwner = captured;
+            grantReady(captured);
+          } else revokeReady();
           if (page.changed || page.status === 'ready')
             ports.publish(captured, page.status);
           if (page.status === 'pending') {
@@ -186,31 +165,38 @@ function useProtectedLegacyMemoryMaintenance(
         }
       }, ports.delayMs);
     };
+    const invalidate = () => {
+      settledOwner = undefined;
+      wakeAfterRetire = false;
+      revokeReady();
+      retire(true);
+    };
+    const restart = () => {
+      invalidate();
+      schedule();
+    };
     const remove = native.subscribe(event => {
-      if (
-        event.kind === 'phase' ||
-        (event.kind === 'protectedData' && !event.available)
-      ) {
+      if (event.kind === 'protectedData') {
+        if (event.available) schedule();
+        else invalidate();
+      } else if (event.kind === 'phase') {
+        // Retire in-flight work and action leases. A completed sweep belongs
+        // to the database owner and survives ordinary scene changes.
         wakeAfterRetire = false;
         revokeReady();
         retire(true);
-      } else if (
-        event.kind === 'foreground' ||
-        (event.kind === 'protectedData' && event.available)
-      ) {
-        schedule();
+        if (native.currentPhase?.() === 'unknown') settledOwner = undefined;
+      } else if (event.kind === 'foreground') {
+        if (active() && settledOwner && ports.stillCurrentOwner(settledOwner)) {
+          grantReady(settledOwner);
+        } else {
+          settledOwner = undefined;
+          schedule();
+        }
       }
     });
-    const removeClear = subscribeLocalDataClear(() => {
-      revokeReady();
-      retire(true);
-      schedule();
-    });
-    const removeDelete = subscribeLocalSourceDeletion(() => {
-      revokeReady();
-      retire(true);
-      schedule();
-    });
+    const removeClear = subscribeLocalDataClear(restart);
+    const removeDelete = subscribeLocalSourceDeletion(restart);
     schedule();
     return () => {
       disposed = true;
@@ -224,27 +210,6 @@ function useProtectedLegacyMemoryMaintenance(
   }, [ports, enabled]);
   return readiness;
 }
-let currentProductionMemoryOwner: ((owner: SqlDatabase) => boolean) | undefined;
-const productionLegacyPorts: LegacyRootPorts = {
-  async open() {
-    const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
-      await import('./secureDatabase');
-    currentProductionMemoryOwner = isCurrentLocalAgentMemoryDatabase;
-    return openLocalAgentMemoryDatabase();
-  },
-  stillCurrentOwner(owner) {
-    return currentProductionMemoryOwner?.(owner) === true;
-  },
-  async step(owner, lease) {
-    const { runLegacyMemorySweep } = await import('./legacyMemorySweep');
-    return runLegacyMemorySweep(owner, lease);
-  },
-  publish(owner) {
-    notifyCommittedAgentMemoryVisibility(owner);
-  },
-  watchCommitted: subscribeAgentMemoryVisibility,
-  delayMs: 150,
-};
 export function useLegacyMemoryMaintenance(enabled = true) {
   return useProtectedLegacyMemoryMaintenance(productionLegacyPorts, enabled);
 }

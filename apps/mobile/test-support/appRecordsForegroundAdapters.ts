@@ -52,7 +52,7 @@ const loadSource: typeof loadRecentSourceMaterial = async (before, options) => {
 export const recentSource = { loadRecentSourceMaterial: loadSource };
 
 /** The seeded database does not need backfill. The synthetic storage owner
- * still revokes its lease across phase changes; Records does its own reproof. */
+ * still revokes its action lease across ordinary phase changes. */
 function useFixtureMaintenance() {
   const [ready, setReady] = useState<RecentMaterialReadyLease>();
   useEffect(() => {

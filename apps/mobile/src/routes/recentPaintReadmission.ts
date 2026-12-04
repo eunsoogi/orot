@@ -1,58 +1,29 @@
+import { AppState } from 'react-native';
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
-type Attempt = { current: () => boolean };
-
-/** Hold tentative paint while no fresh authority exists. A covering transition
- * invalidates concurrent reveals without treating revocation as ordinary cover. */
+/** A covered route may reveal its settled receipt once the same owner returns. */
 export function createRecentPaintReadmission() {
   let pending = false;
   let generation = 0;
-  let attempt: Attempt | undefined;
-  const revoke = () => {
-    pending = false;
-    generation++;
-    attempt = undefined;
-  };
   return {
     cover() {
-      revoke();
+      generation++;
       pending = true;
     },
-    revoke,
-    async admit(options: {
-      ready: () => boolean;
-      prove: (current: () => boolean, reveal: () => void) => Promise<boolean>;
-      reveal: () => void;
-      reject: () => void;
-    }) {
-      if (!pending || attempt?.current() || !options.ready()) return;
+    revoke() {
+      generation++;
+      pending = false;
+    },
+    take() {
+      const covered = pending;
+      pending = false;
       const ticket = generation;
-      const owned: Attempt = {
-        current: () =>
-          attempt === owned && generation === ticket && options.ready(),
-      };
-      attempt = owned;
-      let accepted = false;
-      try {
-        await options.prove(owned.current, () => {
-          if (!owned.current()) return;
-          accepted = true;
-          pending = false;
-          options.reveal();
-        });
-      } catch {
-        // Settle an exceptional proof under the same attempt fence.
-      } finally {
-        if (owned.current() && !accepted) {
-          pending = false;
-          options.reject();
-        }
-        if (attempt === owned) attempt = undefined;
-      }
+      return covered ? () => generation === ticket : undefined;
     },
   };
 }
 
-export function matchesRecentPaintRows(
+function matchesRecentPaintRows(
   receipt: SettledRecentReceipt,
   rows: readonly { key: string; createdAt: string }[],
 ) {
@@ -83,4 +54,85 @@ export function captureRecentPaintReceipt(
     return;
   }
   return { receipt, release };
+}
+
+export type RecentReceiptSlot = {
+  receipt: SettledRecentReceipt;
+  release: () => void;
+};
+export function releaseRecentPaintReceipt(slot?: RecentReceiptSlot) {
+  slot?.release();
+  slot?.receipt.dispose();
+}
+
+export type RecentReceiptSlots = Partial<
+  Record<'media' | 'material', RecentReceiptSlot>
+>;
+export type RecentPaint<T> = {
+  routeIdentity: object;
+  value: T;
+  media: RecentReceiptSlot;
+  material: RecentReceiptSlot;
+};
+
+/** A repeated cover can happen after the readers have dropped their cursors.
+ * Keep the settled pixels only while the original route and receipts own them. */
+export function suspendedRecentPaint<T>(
+  paint: RecentPaint<T> | undefined,
+  routeIdentity: object,
+  eligible: boolean,
+  ownership?: NavigationRouteOwnership,
+) {
+  return eligible &&
+    (AppState.currentState === 'inactive' ||
+      AppState.currentState === 'background') &&
+    (ownership?.isCurrent() ?? true) &&
+    paint?.routeIdentity === routeIdentity &&
+    paint.media.receipt.current() &&
+    paint.material.receipt.current()
+    ? paint.value
+    : undefined;
+}
+
+type RecentPosition = Readonly<{ key: string; createdAt: string }>;
+export type RecentPaintFrame<T> = [
+  value: T,
+  firstPage: boolean,
+  mediaRows: readonly RecentPosition[],
+  materialRows: readonly RecentPosition[],
+];
+
+/** Only a complete pair matching the displayed rows can become retained paint. */
+function matchingRecentPaintPair(
+  { media, material }: RecentReceiptSlots,
+  mediaRows: readonly RecentPosition[],
+  materialRows: readonly RecentPosition[],
+) {
+  if (
+    media?.receipt.current() &&
+    material?.receipt.current() &&
+    matchesRecentPaintRows(media.receipt, mediaRows) &&
+    matchesRecentPaintRows(material.receipt, materialRows)
+  )
+    return { media, material };
+}
+
+export function captureSettledRecentPaint<T>(
+  latest: RecentReceiptSlots,
+  previous: RecentPaint<T> | undefined,
+  value: T,
+  routeIdentity: object,
+  mediaRows: readonly RecentPosition[],
+  materialRows: readonly RecentPosition[],
+  release: (slot?: RecentReceiptSlot) => void,
+) {
+  const pair = matchingRecentPaintPair(latest, mediaRows, materialRows);
+  if (
+    !pair ||
+    (previous?.media === pair.media && previous.material === pair.material)
+  )
+    return;
+  if (previous?.media !== pair.media) release(previous?.media);
+  if (previous?.material !== pair.material) release(previous?.material);
+  return { routeIdentity, value, ...pair };
 }

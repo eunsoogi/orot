@@ -139,7 +139,20 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=voice_caption stage=" + stage + " outcome=" + outcome
     }
 
+    /// Opt-in bridge events accept only code-defined stages and a bounded local counter.
+    static func overviewReturnReadLine(stage: String, attempt: String, uptime: TimeInterval) -> String? {
+        guard ["read_started", "read_finished", "publication"].contains(stage),
+              let value = Int32(attempt), value > 0, String(value) == attempt else { return nil }
+        return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=overview_return_read stage=\(stage) attempt=\(value) monotonic_ms=\(Int64(uptime * 1000))"
+    }
+
     func acceptAndContinueJS(feature: String, stage: String, outcome: String) -> Bool {
+        if feature == "overview_return_read" {
+            if let line = Self.overviewReturnReadLine(stage: stage, attempt: outcome, uptime: ProcessInfo.processInfo.systemUptime) {
+                NSLog("%@", line)
+            }
+            return false
+        }
         if feature == "overview_heart_first_layout" {
             recordHeartFirstLayout(stage: stage, outcome: outcome)
             return false

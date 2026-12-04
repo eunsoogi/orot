@@ -2,23 +2,25 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { readmitSettledRecentPair } from '../storage/settledRecentPublication';
 import type { RecentMaterialReadyLease } from '../generatedReports/certifiedRecentMaterialPage';
 import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
 import type { RecordsTabAuthority } from './useAppRootTab';
 import {
   captureRecentPaintReceipt,
   createRecentPaintReadmission,
-  matchesRecentPaintRows,
+  captureSettledRecentPaint,
+  suspendedRecentPaint,
+  type RecentPaint,
+  type RecentPaintFrame,
+  releaseRecentPaintReceipt as release,
+  type RecentReceiptSlots,
 } from './recentPaintReadmission';
 import {
   useRetainedRecentReadmission,
   type WarmRecentPaint,
   currentRecentWarmPaint,
-  recentPairForPaint,
+  readmitLegacyRecentPaint,
 } from './useRetainedRecentReadmission';
-type ReceiptSlot = { receipt: SettledRecentReceipt; release: () => void };
-type Paint<T> = { value: T; media: ReceiptSlot; material: ReceiptSlot };
 export function useSettledRecentPaint<T>(
   eligible: boolean,
   ownership?: NavigationRouteOwnership,
@@ -26,29 +28,23 @@ export function useSettledRecentPaint<T>(
   paintOwner?: RecentMaterialReadyLease,
   freshLease?: RecentMaterialReadyLease,
   visible = true,
+  rejectPaint?: () => void,
+  nativeReturnGeneration?: number,
 ) {
-  const latest = useRef<{ media?: ReceiptSlot; material?: ReceiptSlot }>({});
-  const painted = useRef<Paint<T> | undefined>(undefined);
-  const generation = useRef(0);
-  const scope = useMemo(
+  const latest = useRef<RecentReceiptSlots>({});
+  const painted = useRef<RecentPaint<T> | undefined>(undefined);
+  const { routeIdentity, admission } = useMemo(
     () => ({
       routeIdentity: { eligible, ownership, tab, paintOwner },
       admission: createRecentPaintReadmission(),
     }),
     [eligible, ownership, tab, paintOwner],
   );
-  const { routeIdentity, admission } = scope;
   const [wake, setWake] = useState(0);
-  const signal = () => setWake(value => value + 1);
-  const lastPhase = useRef(AppState.currentState);
   const [warm, setWarm] = useState<WarmRecentPaint<T>>();
   const [blocked, setBlocked] = useState(false);
-  const release = useCallback((slot?: ReceiptSlot) => {
-    slot?.release();
-    slot?.receipt.dispose();
-  }, []);
+  const [confirmedReturnGeneration, confirmNativeReturn] = useState<number>();
   const dispose = useCallback(() => {
-    generation.current++;
     admission.revoke();
     const slots = new Set([
       latest.current.media,
@@ -59,7 +55,7 @@ export function useSettledRecentPaint<T>(
     latest.current = {};
     painted.current = undefined;
     for (const slot of slots) release(slot);
-  }, [admission, release]);
+  }, [admission]);
   const clear = useCallback(() => {
     dispose();
     setWarm(undefined);
@@ -73,7 +69,7 @@ export function useSettledRecentPaint<T>(
       if (previous && previous !== painted.current?.[role]) release(previous);
       latest.current[role] = next;
     },
-    [clear, release],
+    [clear],
   );
   const publishMedia = useCallback(
     (r?: SettledRecentReceipt) => receive('media', r),
@@ -84,14 +80,10 @@ export function useSettledRecentPaint<T>(
     [receive],
   );
   useLayoutEffect(() => {
-    if (!eligible) {
-      clear();
-      return;
-    }
-    lastPhase.current = AppState.currentState;
+    if (!eligible) return clear();
+    let lastPhase = AppState.currentState;
     setWarm(undefined);
     setBlocked(false);
-    let mounted = true;
     const sameTab = tab?.capture();
     const native = conversationExecutionNative();
     const cover = () => {
@@ -107,9 +99,9 @@ export function useSettledRecentPaint<T>(
             if (phase === 'unknown' || !phase) clear();
             else if (paintOwner && phase !== 'active') cover();
             else if (phase === 'background') clear();
-            else if (paintOwner) signal();
+            else if (paintOwner) setWake(value => value + 1);
             else if (phase === 'inactive') {
-              generation.current++;
+              admission.cover();
               setWarm(undefined);
               setBlocked(Boolean(painted.current));
             }
@@ -120,19 +112,19 @@ export function useSettledRecentPaint<T>(
       if (!ownership.isCurrent()) {
         if (paintOwner?.isCurrent()) cover();
         else clear();
-      } else if (paintOwner) signal();
+      } else if (paintOwner) setWake(value => value + 1);
     });
     const tabEvents = tab?.subscribe(() => {
       if (!paintOwner) clear();
-      else if (tab.capture()()) signal();
+      else if (tab.capture()()) setWake(value => value + 1);
       else cover();
     });
     const change = AppState.addEventListener('change', phase => {
-      const previous = lastPhase.current;
-      lastPhase.current = phase;
+      const previous = lastPhase;
+      lastPhase = phase;
       if (paintOwner) {
         if (phase === 'inactive' || phase === 'background') cover();
-        else if (phase === 'active') signal();
+        else if (phase === 'active') setWake(value => value + 1);
         else clear();
         return;
       }
@@ -144,39 +136,33 @@ export function useSettledRecentPaint<T>(
         return;
       }
       if (phase === 'inactive' && previous === 'active') {
-        generation.current++;
+        admission.cover();
         setWarm(undefined);
         setBlocked(Boolean(painted.current));
       }
       if (phase !== 'active' || previous !== 'inactive') return;
       const exact = painted.current;
-      const ticket = generation.current;
-      if (!exact || !native?.bridgeAvailable) {
-        clear();
-        return;
-      }
+      const ticket = admission.take();
+      if (!exact || !ticket || !native?.bridgeAvailable) return clear();
       const current = () =>
-        mounted &&
-        generation.current === ticket &&
+        ticket() &&
         AppState.currentState === 'active' &&
         native.currentPhase?.() === 'active' &&
         (ownership?.isCurrent() ?? true) &&
         (sameTab?.() ?? true);
-      const pair = recentPairForPaint(exact, () =>
-        native.protectedDataAvailable(),
-      );
-      const reveal = () => {
-        setWarm({ value: exact.value, route: routeIdentity });
-        setBlocked(false);
-      };
-      readmitSettledRecentPair({ ...pair, activeOwner: current }, reveal).then(
-        ok => {
-          if (!ok && mounted && generation.current === ticket) clear();
+      readmitLegacyRecentPaint(
+        exact,
+        () => native.protectedDataAvailable(),
+        current,
+        () => {
+          setWarm({ value: exact.value, route: routeIdentity });
+          setBlocked(false);
         },
-      );
+      ).then(ok => {
+        if (!ok && ticket()) clear();
+      });
     });
     return () => {
-      mounted = false;
       change.remove();
       releaseNative?.();
       route?.();
@@ -201,7 +187,10 @@ export function useSettledRecentPaint<T>(
     ownership,
     paintOwner,
     painted,
+    nativeReturnGeneration,
+    confirmNativeReturn,
     routeIdentity,
+    rejectPaint,
     tab,
     visible,
     wake,
@@ -216,35 +205,45 @@ export function useSettledRecentPaint<T>(
   );
   return {
     blocked: blocked || Boolean(currentWarm?.reprove),
+    checkingReturn: blocked && !currentWarm,
+    confirmedReturnGeneration,
     rejectWarm: clear,
     warm: currentWarm?.value,
+    suspendedPaint: suspendedRecentPaint(
+      painted.current,
+      routeIdentity,
+      eligible && visible && paintOwner?.isCurrent() === true,
+      ownership,
+    ),
     reproveWarm: currentWarm?.reprove,
+    returnRevision: currentWarm?.returnRevision,
     publishMedia,
     publishMaterial,
     recordPaint(
-      value: T,
-      firstPage: boolean,
-      mediaRows: readonly { key: string; createdAt: string }[],
-      materialRows: readonly { key: string; createdAt: string }[],
+      ...[value, firstPage, mediaRows, materialRows]: RecentPaintFrame<T>
     ) {
       if (!eligible || !visible || AppState.currentState !== 'active') return;
-      if (!firstPage) {
-        if (painted.current) clear();
-        return;
-      }
-      const { media, material } = latest.current;
+      if (!firstPage) return painted.current ? clear() : undefined;
+      const next = captureSettledRecentPaint(
+        latest.current,
+        painted.current,
+        value,
+        routeIdentity,
+        mediaRows,
+        materialRows,
+        release,
+      );
+      if (!next) return;
+      painted.current = next;
+      if (warm !== undefined) setWarm(undefined);
       if (
-        !media?.receipt.current() ||
-        !material?.receipt.current() ||
-        !matchesRecentPaintRows(media.receipt, mediaRows) ||
-        !matchesRecentPaintRows(material.receipt, materialRows)
+        nativeReturnGeneration === undefined ||
+        confirmedReturnGeneration === nativeReturnGeneration
       )
         return;
-      const old = painted.current;
-      if (old?.media !== media) release(old?.media);
-      if (old?.material !== material) release(old?.material);
-      painted.current = { value, media, material };
-      if (warm !== undefined) setWarm(undefined);
+      admission.cover();
+      setBlocked(true);
+      setWake(wakeCount => wakeCount + 1);
     },
   };
 }

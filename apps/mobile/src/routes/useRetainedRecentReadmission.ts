@@ -3,7 +3,11 @@ import { AppState } from 'react-native';
 import type { RecentMaterialReadyLease } from '../generatedReports/certifiedRecentMaterialPage';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { readmitRetainedRecentPair } from '../storage/settledRecentPublication';
+import {
+  currentRecentExternalVersion,
+  readmitRetainedRecentPair,
+  readmitSettledRecentPair,
+} from '../storage/settledRecentPublication';
 import type { createRecentPaintReadmission } from './recentPaintReadmission';
 import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
 import type { RecordsTabAuthority } from './useAppRootTab';
@@ -13,6 +17,7 @@ export type WarmRecentPaint<T> = Readonly<{
   value: T;
   route: object;
   reprove?: () => Promise<boolean>;
+  returnRevision?: number;
 }>;
 
 export function useRetainedRecentReadmission<T>({
@@ -23,7 +28,10 @@ export function useRetainedRecentReadmission<T>({
   ownership,
   paintOwner,
   painted,
+  nativeReturnGeneration,
+  confirmNativeReturn,
   routeIdentity,
+  rejectPaint,
   tab,
   visible,
   wake,
@@ -36,6 +44,8 @@ export function useRetainedRecentReadmission<T>({
   freshLease?: RecentMaterialReadyLease;
   ownership?: NavigationRouteOwnership;
   paintOwner?: RecentMaterialReadyLease;
+  nativeReturnGeneration?: number;
+  confirmNativeReturn: (value: number | undefined) => void;
   painted: Readonly<{
     current:
       | {
@@ -46,6 +56,7 @@ export function useRetainedRecentReadmission<T>({
       | undefined;
   }>;
   routeIdentity: object;
+  rejectPaint?: () => void;
   tab?: RecordsTabAuthority;
   visible: boolean;
   wake: number;
@@ -55,11 +66,25 @@ export function useRetainedRecentReadmission<T>({
   const live = useRef({ visible, freshLease });
   live.current = { visible, freshLease };
   const previousLease = useRef(freshLease);
+  const returnRevision = useRef(0);
+  useLayoutEffect(() => {
+    if (nativeReturnGeneration === undefined || !paintOwner) return;
+    admission.cover();
+    setWarm(undefined);
+    setBlocked(Boolean(painted.current));
+  }, [
+    admission,
+    nativeReturnGeneration,
+    paintOwner,
+    painted,
+    setBlocked,
+    setWarm,
+  ]);
   useLayoutEffect(() => {
     const previous = previousLease.current;
     previousLease.current = freshLease;
     // Readiness can rotate without an AppState change. Retire the old cursor
-    // but reprove the settled pair instead of starting another payload read.
+    // and hold the settled pair instead of starting another payload read.
     if (
       previous &&
       previous !== freshLease &&
@@ -88,48 +113,61 @@ export function useRetainedRecentReadmission<T>({
       (ownership?.isCurrent() ?? true) &&
       paintOwner.isCurrent() &&
       freshLease.isCurrent();
+    if (!ready()) return;
+    const ticket = admission.take();
+    if (!ticket) return;
+    const current = () => ticket() && ready() && painted.current === exact;
+    const { receipt: media } = exact.media;
+    const { receipt: material } = exact.material;
+    const stillCertified = () => media.current() && material.current();
+    const reject = () => {
+      clear();
+      rejectPaint?.();
+    };
+    if (!stillCertified()) {
+      reject();
+      return;
+    }
     const pair = recentPairForPaint(exact, () =>
       native.protectedDataAvailable(),
     );
-    const prove = (current: () => boolean, reveal: () => void) =>
-      readmitRetainedRecentPair(
-        {
-          ...pair,
-          paint: paintOwner,
-          freshLease: { database: freshLease.database, isCurrent: current },
-        },
-        reveal,
-      );
-    admission
-      .admit({
-        ready,
-        prove,
-        reveal: () => {
-          // A later press independently rechecks the same first-page source
-          // revision on its fresh lease; it never reuses an old action witness.
-          setWarm({
-            value: exact.value,
-            route: routeIdentity,
-            reprove: () =>
-              prove(
-                () => ready() && painted.current === exact,
-                () => {},
-              ),
-          });
-          setBlocked(false);
-        },
-        reject: clear,
-      })
-      .catch(() => undefined);
+    // A settled owner observes app commits, but an independent connection can
+    // change the same file without retiring either live receipt.
+    currentRecentExternalVersion(media, material, current).then(unchanged => {
+      if (!current()) return;
+      if (!stillCertified() || !unchanged) {
+        reject();
+        return;
+      }
+      confirmNativeReturn(nativeReturnGeneration);
+      setWarm({
+        value: exact.value,
+        route: routeIdentity,
+        returnRevision: ++returnRevision.current,
+        reprove: () =>
+          readmitRetainedRecentPair(
+            {
+              ...pair,
+              paint: paintOwner,
+              freshLease: { database: freshLease.database, isCurrent: current },
+            },
+            () => {},
+          ),
+      });
+      setBlocked(false);
+    });
   }, [
     admission,
     clear,
+    confirmNativeReturn,
     eligible,
     freshLease,
     ownership,
+    nativeReturnGeneration,
     paintOwner,
     painted,
     routeIdentity,
+    rejectPaint,
     setBlocked,
     setWarm,
     tab,
@@ -154,7 +192,7 @@ export function currentRecentWarmPaint<T>(
 }
 
 /** Use the exact already-painted pair for both legacy and retained admission. */
-export function recentPairForPaint(
+function recentPairForPaint(
   exact: {
     media: { receipt: SettledRecentReceipt };
     material: { receipt: SettledRecentReceipt };
@@ -169,4 +207,17 @@ export function recentPairForPaint(
     firstPageOnly: true,
     protectedReadable,
   };
+}
+
+/** Non-root callers still require a protected readmission of their exact pair. */
+export function readmitLegacyRecentPaint(
+  exact: Parameters<typeof recentPairForPaint>[0],
+  protectedReadable: Parameters<typeof recentPairForPaint>[1],
+  activeOwner: () => boolean,
+  reveal: () => void,
+) {
+  return readmitSettledRecentPair(
+    { ...recentPairForPaint(exact, protectedReadable), activeOwner },
+    reveal,
+  );
 }

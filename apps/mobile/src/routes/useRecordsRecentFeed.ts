@@ -1,5 +1,7 @@
+import { AppState } from 'react-native';
 import { useLayoutEffect } from 'react';
 import { loadRecentMaterial } from '../generatedReports/recentMaterialReader';
+import { subscribeAgentMemoryVisibility } from '../storage/agentMemoryVisibilityEvents';
 import { subscribeRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
 import {
@@ -30,7 +32,11 @@ type RecentPaint = {
 };
 export function useRecordsRecentFeed(
   props: RecordsRecentSourcesProps,
-  shield?: Readonly<{ available: boolean; bound: boolean }>,
+  shield?: Readonly<{
+    available: boolean;
+    bound: boolean;
+    nativeReturnGeneration?: number;
+  }>,
 ) {
   const {
     active = true,
@@ -52,6 +58,12 @@ export function useRecordsRecentFeed(
   const warmEligible =
     (presentationEligible && !!recentMaterialReadyLease) ||
     (!!retainedPaintOwner && pagedAudio && pagedDocuments && !!onOpenReport);
+  const mounted = useMountedRecentRoutePaint<RecentPaint>(
+    presentationEligible && shield?.bound === true,
+    ownership,
+    tabAuthority,
+    recentMaterialReadyLease?.database,
+  );
   const painted = useSettledRecentPaint<RecentPaint>(
     warmEligible,
     ownership,
@@ -59,13 +71,30 @@ export function useRecordsRecentFeed(
     retainedPaintOwner,
     recentMaterialReadyLease,
     active,
+    mounted.clear,
+    shield?.nativeReturnGeneration,
   );
-  const mounted = useMountedRecentRoutePaint<RecentPaint>(
-    presentationEligible && shield?.bound === true,
-    ownership,
-    tabAuthority,
-    recentMaterialReadyLease?.database,
-  );
+  const clearMountedPaint = mounted.clear;
+  const clearSettledPaint = painted.rejectWarm;
+  useLayoutEffect(() => {
+    if (!retainedPaintOwner) return;
+    const invalidatePaint = () => {
+      clearMountedPaint();
+      clearSettledPaint();
+    };
+    // Committed source changes must reach held paint even while the Records
+    // read lease is retired. The listener owns no query or row action.
+    const stopMemory = subscribeAgentMemoryVisibility(
+      retainedPaintOwner.database,
+      retainedPaintOwner.isCurrent,
+      invalidatePaint,
+    );
+    const stopMedia = subscribeRecentSourceSaved(invalidatePaint);
+    return () => {
+      stopMemory();
+      stopMedia();
+    };
+  }, [clearMountedPaint, clearSettledPaint, retainedPaintOwner]);
   const scopedMaterial = useScopedRecentMaterial(
     recentMaterialReadyLease,
     retainedPaintOwner,
@@ -152,6 +181,7 @@ export function useRecordsRecentFeed(
       ownershipReady && loadErrors.length > 0,
       media,
       reports,
+      shield?.bound === true ? painted.suspendedPaint : undefined,
     );
   useLayoutEffect(() => {
     if (loadErrors.length && ownershipReady && mounted.retained)
@@ -173,16 +203,24 @@ export function useRecordsRecentFeed(
         reports.rows,
       );
   });
+  // Painted pixels held under the native cover are not eligible for a new
+  // foreground presentation until the original external version is checked.
+  const checkingReturn =
+    painted.checkingReturn && AppState.currentState === 'active';
   return {
-    records: snapshot?.records ?? certified,
-    holdingMountedList: holding,
+    records: checkingReturn ? [] : (snapshot?.records ?? certified),
+    holdingMountedList: holding || checkingReturn,
     retainedReadIsCurrent: mounted.retainedReadIsCurrent,
     shieldRecords: presentationEligible && shield?.available === true,
-    presentationRevision: revision,
+    presentationRevision:
+      !checkingReturn && revision !== undefined
+        ? [revision, painted.returnRevision ?? 0].join(':')
+        : undefined,
+    confirmedReturnGeneration: painted.confirmedReturnGeneration,
     isFresh,
     warmPaint: Boolean(warm),
     warmInteractive: Boolean(warm && painted.reproveWarm),
-    groups: snapshot?.groups ?? groups,
+    groups: checkingReturn ? [] : (snapshot?.groups ?? groups),
     retrySources,
     retryProtectedPaint: () => refresh(),
     openRecord: bindRecentRecordOpen(

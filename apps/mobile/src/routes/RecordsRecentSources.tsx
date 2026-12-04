@@ -51,6 +51,8 @@ export interface RecordsRecentSourcesProps {
 export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const { documents, documentsOpening } = props;
   const [shieldBound, setShieldBound] = useState(false);
+  const [nativeReturnGeneration, setNativeReturnGeneration] =
+    useState<number>();
   const suspension = useRecentRecordsSuspension(
     props.active ?? true,
     props.ownership,
@@ -70,10 +72,12 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     retainedReadIsCurrent,
     shieldRecords,
     presentationRevision,
+    confirmedReturnGeneration,
     loadErrors,
   } = useRecordsRecentFeed(props, {
     available: hasRecordsNativeSnapshotSurface,
     bound: shieldBound,
+    nativeReturnGeneration,
   });
   useLayoutEffect(() => {
     suspension.update(
@@ -136,7 +140,9 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           : undefined
       }
       onBound={setShieldBound}
-      terminal={loadErrors.length > 0}
+      onReturnCover={setNativeReturnGeneration}
+      confirmedReturnGeneration={confirmedReturnGeneration}
+      terminal={!covered && loadErrors.length > 0}
       neutralStyle={styles.container}
       neutral={
         <RecordsRecentSourceState
@@ -163,7 +169,10 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
         </Text>
       </View>
       {!inert ? status : null}
-      {!isLoading && loadErrors.length === 0 && records.length === 0 ? (
+      {!inert &&
+      !isLoading &&
+      loadErrors.length === 0 &&
+      records.length === 0 ? (
         <RecordsRecentSourceState
           state="empty"
           showDocumentLibraryEmpty={documents.length === 0}
