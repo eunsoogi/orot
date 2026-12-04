@@ -18,9 +18,11 @@ import { useOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
 import { useOverviewDisplayState } from './useOverviewDisplayState';
 import { createStartupOverviewProtection } from './startupOverviewProtection';
-import { deferOverviewRead } from './overviewForegroundReadPolicy';
+import {
+  deferOverviewRead,
+  settleChartWithoutWorkout,
+} from './overviewForegroundReadPolicy';
 import { readStartupOrCanonicalOverview } from './startupOverviewHandoff';
-type SecureDatabase = typeof import('../../storage/secureDatabase');
 export function useOverviewMetrics() {
   const { focused, visible, tabRead, readOwner, claimStartup } = useTabRead();
   const activeRead = useRef<AbortController | undefined>(undefined);
@@ -43,7 +45,7 @@ export function useOverviewMetrics() {
   const [attempt, setAttempt] = useState(0);
   const [protectedDataLocked, setProtectedDataLocked] = useState(false);
   const readRefs = useOverviewReadRefs(activeRead);
-  const { loadGeneration, reads, deferredRead } = readRefs;
+  const { loadGeneration, deferredRead } = readRefs;
   const startupProtection = useRef(createStartupOverviewProtection());
   const interruptedWorkout = useRef<OverviewInterruptedWorkout>(undefined);
   const retry = useCallback(() => {
@@ -81,16 +83,12 @@ export function useOverviewMetrics() {
   useOverviewHeartImports(readOwner, protectedDataLocked, retry, readRefs);
   useEffect(() => {
     if (!readOwner || !visible.current || protectedDataLocked) return;
-    if (deferOverviewRead()) {
-      deferredRead.current ??= 0;
-      return;
-    }
+    if (deferOverviewRead(deferredRead)) return;
     const resumeAttempt = deferredRead.current ?? 0;
     deferredRead.current = undefined;
     let active = true;
     tabRead.current = 'pending';
     let withheld = false;
-    let accepted = false;
     const controller = (activeRead.current = new AbortController());
     const selectionStart = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
@@ -135,21 +133,24 @@ export function useOverviewMetrics() {
     ) => {
       if (!mayPublish()) return gate.accept(false);
       startupProtection.current.clear();
-      accepted = true;
+      // Chart ownership begins at publication, before the workout tail ends.
+      tabRead.current = mayPublish;
       publishChart(snapshot, selectionStart, continuity, traceAttempt);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
       gate.accept(selected);
       workoutChart.ordinaryPublished(selected);
-      if (!selected) setHeart(undefined);
+      if (!selected)
+        settleChartWithoutWorkout(activeRead, controller, setHeart);
       return true;
     };
     const load = async (discardRetries: number) => {
       if (!current()) return;
       if (!visible.current) return retry();
-      reads.current++;
+      readRefs.reads.current++;
       try {
-        const storage: SecureDatabase = require('../../storage/secureDatabase');
+        const storage =
+          require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
         const result = await readStartupOrCanonicalOverview(
           warm,
           storage.readIsolatedOverview,
@@ -182,8 +183,8 @@ export function useOverviewMetrics() {
         }
       } finally {
         if (active && !retries.pending()) {
-          tabRead.current =
-            accepted && current() && !withheld ? mayPublish : null;
+          if (tabRead.current !== mayPublish || !current() || withheld)
+            tabRead.current = null;
           if (withheld || (!tabRead.current && !visible.current)) retry();
         }
         settleOverviewRead(readRefs, controller, hasSnapshot.current, retry);
@@ -218,7 +219,6 @@ export function useOverviewMetrics() {
     readRefs,
     deferredRead,
     loadGeneration,
-    reads,
     tabRead,
     visible,
     retry,

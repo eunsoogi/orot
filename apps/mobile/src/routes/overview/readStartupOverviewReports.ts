@@ -1,3 +1,11 @@
+import { readOverviewNativeSceneIdentity } from '../../navigation/overviewNativeSceneAdmission';
+import {
+  createStartupReportHandoff,
+  type StartupPossibility,
+  type StartupPossibilityStamp,
+  type StartupReportHandoff,
+} from './startupReportHandoff';
+import type { ReadSummary } from './OverviewHealthSummaryResult';
 import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import type { SqlDatabase } from '@orot/storage';
 import { createConversationProjectionReaders } from '../../storage/conversationHistoryPresentation';
@@ -20,6 +28,7 @@ export type StartupOverviewReports = Readonly<{
   current: () => boolean;
   confirm: () => Promise<boolean>;
   retire: () => void;
+  handoff?: StartupReportHandoff;
 }>;
 
 type Options = Parameters<typeof readStartupOverviewSavedSession>[0] & {
@@ -81,6 +90,12 @@ export async function readStartupOverviewReports(
     checked.retire();
     dispose();
   };
+  // Stamp the same scene before and after the projection. Missing scene
+  // identity can still allow preview-only text, never a live handoff.
+  const scene = await readOverviewNativeSceneIdentity();
+  let summaryOriginal: ReadSummary | null | undefined;
+  let possibilityOriginal: StartupPossibility | undefined;
+  let possibilityStamp: StartupPossibilityStamp | undefined;
   const exactGuard = async () => {
     if (!current()) throw new Error('Startup report display owner retired.');
   };
@@ -97,10 +112,14 @@ export async function readStartupOverviewReports(
       undefined,
       current,
     );
-    if (value === null) return empty;
+    if (value === null) {
+      summaryOriginal = null;
+      return empty;
+    }
     if (value?.status !== 'saved') return unavailable;
-    // Explicitly omit archived source access; the visible owner will separately
-    // re-admit its interactive version after startup.
+    summaryOriginal = value;
+    // Omit archived source actions from the preview. The private projection
+    // below can only be used by the canonically admitted widget.
     const { reference, analysis } = value.result;
     return { status: 'ready', result: { reference, analysis } };
   };
@@ -113,9 +132,16 @@ export async function readStartupOverviewReports(
       confirmProtected: checked.confirm,
       isCurrentDatabase: current,
       retireSelection: retire,
+      observeExactOriginal: (_raw, stamp) => {
+        possibilityStamp = stamp;
+      },
     });
-    if (value === null) return empty;
+    if (value === null) {
+      possibilityOriginal = null;
+      return empty;
+    }
     if (value.possibilityOriginalCurrent?.() !== true) return unavailable;
+    possibilityOriginal = value;
     const { paragraphs, conversationPossibility, possibilityOriginalCurrent } =
       value;
     return {
@@ -153,7 +179,33 @@ export async function readStartupOverviewReports(
       retire();
       return failedReports();
     }
-    return { summary, possibility, current, confirm, retire };
+    const last = scene && (await readOverviewNativeSceneIdentity());
+    if (
+      scene &&
+      last &&
+      (last.window !== scene.window ||
+        last.lock !== scene.lock ||
+        last.active !== scene.active)
+    ) {
+      retire();
+      return failedReports();
+    }
+    const handoff =
+      scene && last && current()
+        ? createStartupReportHandoff(
+            database,
+            checked.lease,
+            scene,
+            current,
+            confirm,
+            {
+              summary: summaryOriginal,
+              possibility: possibilityOriginal,
+              possibilityStamp,
+            },
+          )
+        : undefined;
+    return { summary, possibility, current, confirm, retire, handoff };
   } catch {
     retire();
     return failedReports();

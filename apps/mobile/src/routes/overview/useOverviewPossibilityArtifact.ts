@@ -9,7 +9,8 @@ import { overviewPossibilityVisible } from './overviewPossibilityVisible';
 import { useOverviewPossibilityGeneration } from './useOverviewPossibilityGeneration';
 import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
 import { useColdPossibilityUnlock } from './useColdPossibilityUnlock';
-import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
+import { loadStartupOrLivePossibility } from './loadStartupOrLivePossibility';
+import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import {
   useCallback,
   useEffect,
@@ -31,6 +32,7 @@ export function useOverviewPossibilityArtifact({
   isCurrentDatabase,
   send,
 }: Inputs) {
+  const startup = useStartupReportHandoff();
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const session = snapshot.sessions.find(row => row.id === snapshot.activeId);
   const lease = session && store.savedReportLease(session.id);
@@ -145,7 +147,8 @@ export function useOverviewPossibilityArtifact({
       if (!(await scene.confirmRead()) || !current()) return retire();
       openingReady.current = true;
       initialCheck = false;
-      await loadOverviewPossibilityFollowingWriters({
+      await loadStartupOrLivePossibility({
+        startup: startup(),
         database,
         activeLease: { id: leaseId, version: leaseVersion },
         signal: owner.signal,
@@ -168,7 +171,7 @@ export function useOverviewPossibilityArtifact({
         },
         retire,
         publish: detail => {
-          continuity.current = detail ? pending : undefined;
+          continuity.current = pending;
           settledLease.current = displayKey;
           setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
         },
@@ -202,6 +205,7 @@ export function useOverviewPossibilityArtifact({
     openDatabase,
     ownership,
     sessionId,
+    startup,
     store,
   ]);
   const action = actionVersion.current;

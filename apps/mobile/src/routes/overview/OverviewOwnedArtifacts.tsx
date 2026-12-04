@@ -126,7 +126,11 @@ export function OverviewOwnedArtifacts({
   );
   const active = reportOwner.active;
   const runtimeActive = useAppRuntimeActive();
-  const startup = useStartupOverviewReportViews();
+  const startup = useStartupOverviewReportViews(
+    runtimeActive
+      ? store.savedReportLease(store.getSnapshot().activeId)
+      : undefined,
+  );
   const health = useOverviewOwnedHealthWidgets({
     ...reportOwner,
     active: active && runtimeActive,

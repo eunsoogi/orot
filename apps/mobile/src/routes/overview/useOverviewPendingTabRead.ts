@@ -145,13 +145,13 @@ export function useOverviewPresentationInvalidators(
   useEffect(() => {
     const clear = subscribeLocalDataClear(invalidate);
     const deletion = subscribeLocalSourceDeletion(invalidate);
-    const selection = subscribeOverviewWidgetSelection(retry);
+    const selection = subscribeOverviewWidgetSelection(retry, focused);
     return () => {
       clear();
       deletion();
       selection();
     };
-  }, [invalidate, retry]);
+  }, [focused, invalidate, retry]);
   useEffect(
     () => (focused ? armOverviewMetricDayBoundary(retry) : undefined),
     [focused, attempt, retry],

@@ -37,6 +37,9 @@ export function createOverviewReportSceneReceipt(
   const matchesOwner = (stamp: OverviewNativeSceneIdentity) =>
     original?.window === stamp.window && original.lock === stamp.lock;
   return {
+    matchesInitial(stamp: OverviewNativeSceneIdentity) {
+      return matchesOwner(stamp) && original?.active === stamp.active;
+    },
     // Call exactly once, before opening the protected database.
     async open() {
       if (original) return false;

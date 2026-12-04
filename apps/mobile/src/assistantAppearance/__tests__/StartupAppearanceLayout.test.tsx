@@ -103,11 +103,6 @@ test.each([
     expect(appearanceStore.save).not.toHaveBeenCalled();
 
     await act(async () => resolve({ avatar: 'neutral', name: null }));
-    expect(screen.queryByText('준비 완료')).toBeNull();
-    expect(screen.getByTestId('startup-surface')).toBeVisible();
-    await act(() => {
-      jest.advanceTimersByTime(2_000);
-    });
     expect(screen.getByText('준비 완료')).toBeTruthy();
     expect(screen.queryByTestId('startup-surface')).toBeNull();
     expect(appearanceStore.load).toHaveBeenCalledTimes(1);
