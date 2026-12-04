@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import type { VisitQuestionRecord } from '@orot/domain';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
@@ -7,6 +8,7 @@ import { AppButton as Button } from '../layout/AppButton';
 import { t } from '../i18n';
 import { styles } from './manualVisitRecordStyles';
 import { ManualVisitQuestionCard } from './ManualVisitQuestionCard';
+import { DeletedVisitSourceAnswers } from './DeletedVisitSourceAnswers';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -29,13 +31,18 @@ export function ManualVisitRecords({
   embedded = false,
   open = openManualVisitRecords,
   drafts,
+  onlyDeletedSources = false,
 }: {
   readonly appointmentId: string;
   readonly embedded?: boolean;
   readonly open?: () => Promise<ManualVisitRecordsService>;
   readonly drafts?: ManualVisitDrafts;
+  readonly onlyDeletedSources?: boolean;
 }) {
   const [items, setItems] = useState<ManualVisitQuestion[]>([]);
+  const [deletedSourceAnswers, setDeletedSourceAnswers] = useState<
+    readonly VisitQuestionRecord[]
+  >([]);
   const [service, setService] = useState<ManualVisitRecordsService | null>(
     null,
   );
@@ -56,6 +63,7 @@ export function ManualVisitRecords({
     const invalidate = () => {
       contentVersion.current += 1;
       setItems([]);
+      setDeletedSourceAnswers([]);
       clearDraft();
       setError('');
       setReload(value => value + 1);
@@ -74,23 +82,30 @@ export function ManualVisitRecords({
   useEffect(() => {
     let active = true;
     setItems([]);
+    setDeletedSourceAnswers([]);
     setService(null);
     setError('');
     open()
       .then(async value => {
-        const loaded = await value.load(appointmentId);
+        const loaded = onlyDeletedSources
+          ? []
+          : await value.load(appointmentId);
+        const detached =
+          (await value.loadDeletedSourceAnswers?.(appointmentId)) ?? [];
         if (active) {
           setService(value);
           setItems(loaded);
+          setDeletedSourceAnswers(detached);
         }
       })
       .catch(() => {
-        if (active) setError(t('visitQuestions.manual.loadError'));
+        if (active && !onlyDeletedSources)
+          setError(t('visitQuestions.manual.loadError'));
       });
     return () => {
       active = false;
     };
-  }, [appointmentId, open, reload]);
+  }, [appointmentId, onlyDeletedSources, open, reload]);
   const save = async () => {
     // The ref blocks repeated taps before React renders the busy button state.
     if (!service || !draft || saving.current) return;
@@ -131,7 +146,9 @@ export function ManualVisitRecords({
       setBusy(false);
     }
   };
-  if (!items.length && !error) return null;
+  if (onlyDeletedSources)
+    return <DeletedVisitSourceAnswers records={deletedSourceAnswers} />;
+  if (!items.length && !deletedSourceAnswers.length && !error) return null;
   const heading = (
     <Text accessibilityRole="header" style={styles.title}>
       {t('visitQuestions.manual.title')}
@@ -191,6 +208,7 @@ export function ManualVisitRecords({
           }}
         />
       ))}
+      <DeletedVisitSourceAnswers records={deletedSourceAnswers} />
       {error ? (
         <>
           <Text accessibilityRole="alert">{error}</Text>

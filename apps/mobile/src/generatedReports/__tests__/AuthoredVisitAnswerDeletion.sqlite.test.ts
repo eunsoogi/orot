@@ -3,16 +3,28 @@ import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage
 import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { prepareConversationCatalogRemoval } from '../conversationCatalogExclusions';
 import { prepareOtherCatalogRemoval } from '../otherCatalogExclusions';
-import { AuthoredVisitAnswerDeletionError } from '../preserveAuthoredVisitAnswers';
+import { createVisitQuestionRecordRepository } from '@orot/storage';
+import { createManualVisitRecords } from '../../ragConversation/manualVisitRecordService';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 
 test.each([
   ['generated_summary', 'manual_confirmation'],
   ['generated_conversation', 'user_edit'],
   ['generated_summary', 'historical answer'],
+  ['generated_conversation', 'restore failure'],
 ] as const)(
-  'preserves the original and authored official history when deleting %s with %s',
+  'deletes %s while preserving independent answers: %s',
   async (kind, scenario) => {
-    const f = await setup();
+    const dir = mkdtempSync(join(tmpdir(), 'orot-visit-answer-retention-'));
+    const path = join(dir, 'records.sqlite');
+    const f = await setup(path);
+    let open = true;
     try {
       const date = '2026-10-05T00:00:00.000Z';
       const id = 'synthetic-parent';
@@ -52,6 +64,14 @@ test.each([
         generatedArtifactSources: sources,
       });
       const original = {
+        id: 'official',
+        effectiveAt: date,
+        recordedAt: date,
+        ingestedAt: date,
+        provenance: { origin: 'user_reported', sourceRecordIds: [id] },
+        reviewState: { status: 'unreviewed' },
+        questionText: 'Synthetic deleted question body',
+        questionRevision: 'v1:1',
         appointmentId: 'visit',
         questionId: 'prepared',
         questionSources: [{ generatedArtifactSources: sources }],
@@ -59,38 +79,43 @@ test.each([
         sourceMethod:
           scenario === 'user_edit' ? 'ai_generated' : 'manual_confirmed',
         editOrigin:
-          scenario === 'historical answer' ? 'manual_confirmation' : scenario,
+          scenario === 'user_edit' ? 'user_edit' : 'manual_confirmation',
         answer: 'Synthetic authored answer',
       };
       await write('visit_question_records', 'official', original);
-      if (scenario === 'historical answer')
-        await f.db.execute(
-          "UPDATE visit_question_records SET payload_json=? WHERE id='official'",
-          [
-            JSON.stringify({
-              ...original,
-              revision: 2,
-              sourceMethod: 'ai_generated',
-              editOrigin: 'ai_analysis',
-              answer: null,
-            }),
-          ],
+      if (scenario === 'historical answer') {
+        const replace = (payload: object) =>
+          f.db.execute(
+            "UPDATE visit_question_records SET payload_json=? WHERE id='official'",
+            [JSON.stringify(payload)],
+          );
+        await replace({
+          ...original,
+          revision: 2,
+          editOrigin: 'user_edit',
+          answer: 'Synthetic revised official answer',
+        });
+        await replace({
+          ...original,
+          revision: 3,
+          sourceMethod: 'ai_generated',
+          editOrigin: 'ai_analysis',
+          answer: null,
+        });
+      }
+      const read = () =>
+        f.db.execute(
+          'SELECT id,payload_json FROM visit_question_records ORDER BY id',
         );
-      const read = async () => {
-        const tables = [
-          conversation ? 'conversation_artifacts' : 'symptom_summary_runs',
-          'visit_questions',
-          'visit_question_records',
-          'visit_question_record_history',
-          'conversation_invalid_summaries',
-          'conversation_deleted_artifacts',
-        ];
-        return Promise.all(
-          tables.map(table =>
-            f.db.execute(`SELECT * FROM ${table} ORDER BY 1`),
-          ),
-        );
+      const neighbor = {
+        ...original,
+        id: 'neighbor',
+        sourceMethod: 'manual_confirmed',
+        editOrigin: 'manual_confirmation',
+        questionId: 'elsewhere',
+        questionSources: [],
       };
+      await write('visit_question_records', 'neighbor', neighbor);
       const before = await read();
       const catalog = await listGeneratedReports(f.db, undefined, true);
       const recent = await listRecentMaterial(f.db);
@@ -103,18 +128,77 @@ test.each([
         current: () => true,
         confirmProtected: async () => true,
       });
-      await expect(remove?.()).rejects.toBeInstanceOf(
-        AuthoredVisitAnswerDeletionError,
-      );
-      expect((await read()).map(result => result.rows)).toEqual(
-        before.map(result => result.rows),
-      );
-      expect(await listGeneratedReports(f.db, undefined, true)).toEqual(
-        catalog,
-      );
-      expect(await listRecentMaterial(f.db)).toEqual(recent);
-    } finally {
+      if (scenario === 'restore failure') {
+        await f.db
+          .execute(`CREATE TRIGGER refuse_detached_answer BEFORE INSERT ON visit_question_records
+          WHEN json_extract(NEW.payload_json, '$.sourceDeleted') = 1
+          BEGIN SELECT RAISE(ABORT, 'synthetic restore failure'); END`);
+        await expect(remove?.()).rejects.toThrow('synthetic restore failure');
+        expect((await read()).rows).toEqual(before.rows);
+        expect(await listGeneratedReports(f.db, undefined, true)).toEqual(
+          catalog,
+        );
+        expect(await listRecentMaterial(f.db)).toEqual(recent);
+        return;
+      }
+
+      expect(await remove?.()).toBe(true);
+      expect(
+        (await read()).rows.find(record => record.id === 'neighbor'),
+      ).toEqual(before.rows.find(record => record.id === 'neighbor'));
+      expect(
+        (await listGeneratedReports(f.db)).map(item => item.id),
+      ).not.toContain(id);
+      expect(
+        (await listRecentMaterial(f.db)).map(item => item.id),
+      ).not.toContain(id);
+      if (conversation) expect(await f.display([id])).toEqual([null]);
+      const originalTable = conversation
+        ? 'conversation_artifacts'
+        : 'symptom_summary_runs';
+      expect(
+        (await f.db.execute(`SELECT id FROM ${originalTable} WHERE id=?`, [id]))
+          .rows,
+      ).toEqual([]);
       f.close();
+      open = false;
+      const reopened = openSqliteTestDatabase(path);
+      try {
+        const answers = await createManualVisitRecords(
+          reopened.database,
+        ).loadDeletedSourceAnswers('visit');
+        expect(answers).toHaveLength(1);
+        expect(answers[0]).toMatchObject({
+          id: 'official',
+          sourceDeleted: true,
+          answer:
+            scenario === 'historical answer'
+              ? 'Synthetic revised official answer'
+              : original.answer,
+          questionText: '',
+        });
+        expect(answers[0]).not.toHaveProperty('questionSources');
+        expect(answers[0]).not.toHaveProperty('automaticSource');
+        const history = await createVisitQuestionRecordRepository(
+          reopened.database,
+        ).history('official');
+        expect(history.at(-1)).toEqual(answers[0]);
+        expect(history[0]?.answer).toEqual(original.answer);
+        expect(history).toHaveLength(scenario === 'historical answer' ? 2 : 1);
+        expect(
+          history.every(
+            revision => revision.sourceDeleted && !revision.questionText,
+          ),
+        ).toBe(true);
+        expect(
+          (await listRecentMaterial(reopened.database)).map(item => item.id),
+        ).not.toContain(id);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      if (open) f.close();
+      rmSync(dir, { force: true, recursive: true });
     }
   },
 );

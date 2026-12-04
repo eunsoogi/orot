@@ -52,7 +52,8 @@ export function createManualVisitRecords(database: SqlDatabase) {
       return Promise.all(
         questions.map(async item => {
           const selected = records.filter(
-            record => record.questionId === item.question.id,
+            record =>
+              !record.sourceDeleted && record.questionId === item.question.id,
           );
           const staleAutomaticIds: string[] = [];
           const visible: VisitQuestionRecord[] = [];
@@ -93,6 +94,11 @@ export function createManualVisitRecords(database: SqlDatabase) {
         }),
       );
     },
+    async loadDeletedSourceAnswers(appointmentId: string) {
+      return (await official.listForAppointment(appointmentId)).filter(
+        record => record.sourceDeleted,
+      );
+    },
     saveManual: official.saveManual,
     edit: official.edit,
   };
@@ -104,4 +110,9 @@ export async function openManualVisitRecords() {
   return createManualVisitRecords(await openLocalAgentMemoryDatabase());
 }
 
-export type ManualVisitRecords = ReturnType<typeof createManualVisitRecords>;
+type RecordService = ReturnType<typeof createManualVisitRecords>;
+export type ManualVisitRecords = Omit<
+  RecordService,
+  'loadDeletedSourceAnswers'
+> &
+  Partial<Pick<RecordService, 'loadDeletedSourceAnswers'>>;

@@ -4,7 +4,6 @@ import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
 import { canRemoveCatalogRow } from './otherCatalogExclusions';
-import { AuthoredVisitAnswerDeletionError } from './preserveAuthoredVisitAnswers';
 
 /** Swipe and accessibility actions share the same protected deletion prompt. */
 export function GeneratedReportCatalogRemoval({
@@ -81,14 +80,8 @@ export async function requestGeneratedReportCatalogRemoval(
 ) {
   if (!current()) return;
   const live = () => current() && !controller.signal.aborted;
-  const failed = (error?: unknown) => {
-    if (live())
-      Alert.alert(
-        copy.catalogRemoveFailed,
-        error instanceof AuthoredVisitAnswerDeletionError
-          ? copy.catalogRemoveAuthoredVisitAnswer
-          : undefined,
-      );
+  const failed = () => {
+    if (live()) Alert.alert(copy.catalogRemoveFailed);
   };
   let awaitingConfirmation = false;
   try {
@@ -142,8 +135,8 @@ export async function requestGeneratedReportCatalogRemoval(
       },
     );
     awaitingConfirmation = true;
-  } catch (error) {
-    failed(error);
+  } catch {
+    failed();
   } finally {
     if (!awaitingConfirmation) controller.abort();
   }

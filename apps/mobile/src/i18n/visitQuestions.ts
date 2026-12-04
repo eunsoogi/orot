@@ -115,6 +115,7 @@ export const visitQuestionsKo = {
   'visitQuestions.manual.instructions':
     '실제로 물어본 질문만 확인해 주세요. 답변은 비워 둘 수 있어요.',
   'visitQuestions.manual.questionAtConfirmation': '확인 당시 질문: {question}',
+  'visitQuestions.manual.source.deleted': '출처 삭제됨',
   'visitQuestions.manual.source.stale': '원본이 변경된 기록',
   'visitQuestions.manual.source.recordingAnalysis': '녹음 분석 결과',
   'visitQuestions.manual.answer.userEdited': '사용자가 수정한 답변',

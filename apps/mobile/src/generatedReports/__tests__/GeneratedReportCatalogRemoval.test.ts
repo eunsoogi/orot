@@ -1,9 +1,5 @@
 import { Alert } from 'react-native';
-import {
-  catalogRemovalAction,
-  requestGeneratedReportCatalogRemoval,
-} from '../GeneratedReportCatalogRemoval';
-import { AuthoredVisitAnswerDeletionError } from '../preserveAuthoredVisitAnswers';
+import { catalogRemovalAction } from '../GeneratedReportCatalogRemoval';
 import type { GeneratedReportRow } from '../types';
 
 const row: GeneratedReportRow = {
@@ -52,31 +48,4 @@ test('requires explicit confirmation and cancels the exact staged request', asyn
   await Promise.resolve();
   expect(commit).toHaveBeenCalledTimes(1);
   expect(removed).toHaveBeenCalledWith(row.key);
-});
-
-test('explains why an independently authored visit answer blocks deletion', async () => {
-  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const removed = jest.fn();
-  const open = async () => ({
-    list: async () => [],
-    read: async () => null,
-    prepareCatalogRemoval: async () => async () => {
-      throw new AuthoredVisitAnswerDeletionError();
-    },
-  });
-  await requestGeneratedReportCatalogRemoval(
-    row,
-    open,
-    () => true,
-    new AbortController(),
-    removed,
-  );
-  dialog.mock.calls[0]?.[2]
-    ?.find(button => button.style === 'destructive')
-    ?.onPress?.();
-  await Promise.resolve();
-  expect(dialog.mock.calls[1]?.[1]).toContain(
-    '직접 작성하거나 수정한 공식 답변',
-  );
-  expect(removed).not.toHaveBeenCalled();
 });

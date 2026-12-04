@@ -1,4 +1,3 @@
-import { AuthoredVisitAnswerDeletionError } from '../preserveAuthoredVisitAnswers';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { listGeneratedReports } from '../catalog';
 import { prepareOtherCatalogRemoval } from '../otherCatalogExclusions';
@@ -26,6 +25,8 @@ test('deletes copied visit candidates and AI answer revisions while preserving t
       questionId: 'question',
       sourceMethod: 'manual_confirmed',
       editOrigin: 'manual_confirmation',
+      answer: 'Saved independent answer',
+      questionText: 'Saved generated question',
       revision: 1,
     });
     const draft = (appointmentId: string, ids: readonly string[]) =>
@@ -55,20 +56,6 @@ test('deletes copied visit candidates and AI answer revisions while preserving t
       current: () => true,
       confirmProtected: async () => true,
     };
-    const blocked = await prepareOtherCatalogRemoval(f.db, row, authority);
-    await expect(blocked?.()).rejects.toBeInstanceOf(
-      AuthoredVisitAnswerDeletionError,
-    );
-    expect(
-      (await f.db.execute('SELECT id FROM conversation_artifacts')).rows,
-    ).toHaveLength(3);
-    expect(
-      (await f.db.execute('SELECT id FROM visit_question_records')).rows,
-    ).toHaveLength(2);
-    // This simulates the separate official-answer authorization.
-    await f.db.execute(
-      "DELETE FROM visit_question_records WHERE id='authored'",
-    );
     const remove = await prepareOtherCatalogRemoval(f.db, row, authority);
     expect(await remove?.()).toBe(true);
     await expect(
@@ -85,12 +72,24 @@ test('deletes copied visit candidates and AI answer revisions while preserving t
       { id: 'foreign', result_json: draft('another-visit', ['question']) },
       { id: 'mixed-copy', result_json: draft('visit', ['unsaved']) },
     ]);
+    expect((await f.db.execute('SELECT * FROM visit_questions')).rows).toEqual(
+      [],
+    );
     for (const table of [
-      'visit_questions',
       'visit_question_records',
       'visit_question_record_history',
-    ])
-      expect((await f.db.execute(`SELECT * FROM ${table}`)).rows).toEqual([]);
+    ]) {
+      const { rows } = await f.db.execute(`SELECT payload_json FROM ${table}`);
+      expect(rows).toHaveLength(1);
+      expect(JSON.parse(String(rows[0]?.payload_json))).toMatchObject({
+        sourceDeleted: true,
+        questionText: '',
+        answer: 'Saved independent answer',
+      });
+      expect(String(rows[0]?.payload_json)).not.toContain(
+        'Saved generated question',
+      );
+    }
     expect((await f.db.execute('SELECT id FROM appointments')).rows).toEqual([
       { id: 'visit' },
     ]);
