@@ -63,7 +63,10 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
     expect(displayed).toBeVisible();
 
-    await act(async () => app.move('active'));
+    await act(async () => {
+      app.move('active');
+      protection.phase();
+    });
     expect(screen.getByText(answer.observations, hidden)).toBe(displayed);
     expect(displayed).toBeVisible();
     expect(openDatabase).toHaveBeenCalledTimes(opened);

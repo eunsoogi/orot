@@ -60,17 +60,10 @@ const tick = (ms: number) =>
     jest.advanceTimersByTime(ms);
   });
 
-test('fast success retains the startup surface through 1999 ms and opens the app at 2000 ms', async () => {
+test('fast success opens the app as soon as preferences are ready', async () => {
   load.mockResolvedValue(configured);
   await render(tree);
   expect(load).toHaveBeenCalledTimes(1);
-  expect(screen.getByTestId('startup-surface')).toBeVisible();
-  expect(screen.queryByText(title)).toBeNull();
-  await tick(1999);
-  expect(screen.getByTestId('startup-surface')).toBeVisible();
-  expect(screen.queryByText(title)).toBeNull();
-  expect(enter).not.toHaveBeenCalled();
-  await tick(1);
   expect(screen.queryByTestId('startup-surface')).toBeNull();
   expect(screen.getByText(title)).toBeVisible();
   expect(enter).toHaveBeenCalledTimes(1);
@@ -89,7 +82,7 @@ test('startup that needs longer stays loading and opens immediately when ready',
   expect(enter).toHaveBeenCalledTimes(1);
 });
 
-test('failure displays immediately and a user retry does not restart the startup minimum', async () => {
+test('failure displays immediately and a user retry enters when preferences are ready', async () => {
   load
     .mockRejectedValueOnce(new Error('preferences'))
     .mockResolvedValueOnce(configured);
@@ -104,17 +97,11 @@ test('failure displays immediately and a user retry does not restart the startup
   expect(enter).toHaveBeenCalledTimes(1);
 });
 
-test('unmount cancels the pending minimum and never enters the later-ready app', async () => {
+test('unmount never enters the later-ready app', async () => {
   const pending = stagedAppearance();
   load.mockReturnValue(pending.preference);
-  const set = jest.spyOn(globalThis, 'setTimeout');
-  const clear = jest.spyOn(globalThis, 'clearTimeout');
   const ui = await render(tree);
-  const index = set.mock.calls.findIndex(call => call[1] === 2_000);
-  expect(index).toBeGreaterThanOrEqual(0);
-  const timer = set.mock.results[index]?.value;
   await ui.unmount();
-  expect(clear).toHaveBeenCalledWith(timer);
   await act(() => pending.complete(configured));
   await tick(2_500);
   expect(screen.queryByText(title)).toBeNull();

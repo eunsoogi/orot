@@ -5,7 +5,7 @@ import { watchSavedReportNativeProtection } from '../savedReportNativeProtection
 jest.mock('../../ragConversation/conversationExecutionNative');
 
 test('native window retirement stops a settled witness during its in-flight foreground check', async () => {
-  let phase: 'active' | 'background' = 'active';
+  let phase: 'active' | 'inactive' | 'background' = 'active';
   let emit: ((event: ConversationExecutionEvent) => void) | undefined;
   let answer!: (value: boolean) => void;
   const off = jest.fn();
@@ -33,10 +33,18 @@ test('native window retirement stops a settled witness during its in-flight fore
     () => true,
   );
   expect(watch).toBeDefined();
+  phase = 'inactive';
+  emit?.({ kind: 'phase' });
+  phase = 'active';
+  emit?.({ kind: 'phase' });
+  expect(onLost).not.toHaveBeenCalled();
   phase = 'background';
   emit?.({ kind: 'phase' });
   expect(onLost).not.toHaveBeenCalled();
   phase = 'active';
+  emit?.({ kind: 'phase' });
+  expect(onLost).not.toHaveBeenCalled();
+  expect(nativeProbe).not.toHaveBeenCalled();
   const pending = watch!.confirm();
   expect(nativeProbe).toHaveBeenCalledTimes(1);
   emit?.({ kind: 'overview-scene-retired' });

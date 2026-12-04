@@ -36,11 +36,12 @@ export function watchSavedReportNativeProtection(
     dispose();
     if (!cancelled) onLost();
   };
-  // Only an already admitted snapshot may park, not a new read.
-  const parked = () => {
+  // An admitted body keeps its watcher through ordinary phase changes.
+  // A pending read still retires, and lock or scene retirement always revokes.
+  const retainsPhase = () => {
     const phase = native.currentPhase?.();
     return (
-      (phase === 'inactive' || phase === 'background') &&
+      (phase === 'active' || phase === 'inactive' || phase === 'background') &&
       parkSettledSnapshot?.() === true
     );
   };
@@ -50,7 +51,7 @@ export function watchSavedReportNativeProtection(
   try {
     unsubscribe = native.subscribe(event => {
       if (
-        (event.kind === 'phase' && !parked()) ||
+        (event.kind === 'phase' && !retainsPhase()) ||
         (event.kind === 'overview-scene-retired' &&
           parkSettledSnapshot !== undefined) ||
         (event.kind === 'protectedData' && !event.available)
@@ -71,7 +72,7 @@ export function watchSavedReportNativeProtection(
     dispose,
     async confirm(mode?: 'retained') {
       if (!current()) {
-        if (mode !== 'retained' && !parked()) revoke();
+        if (mode !== 'retained' && !retainsPhase()) revoke();
         return false;
       }
       let positive: boolean | null = null;
@@ -86,7 +87,7 @@ export function watchSavedReportNativeProtection(
       if (positive === false && current()) {
         onOpeningDenied?.();
         revoke();
-      } else if (mode !== 'retained' && !parked()) revoke();
+      } else if (mode !== 'retained' && !retainsPhase()) revoke();
       return false;
     },
   };

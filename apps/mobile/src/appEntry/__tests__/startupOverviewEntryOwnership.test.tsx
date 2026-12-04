@@ -134,7 +134,6 @@ test('cold Records URL wins explicit entry once and retires an unfinished Overvi
       </>
     );
   }
-  const started = Date.now();
   const view = await render(
     <AssistantAppearanceProvider holdForInitialOverview>
       <AppointmentReminderProvider runtime={runtime}>
@@ -148,16 +147,6 @@ test('cold Records URL wins explicit entry once and retires an unfinished Overvi
       timeout: 1000,
     });
     const preparedController = prepare.mock.calls[0]![3];
-    await act(async () => {
-      jest.advanceTimersByTime(1999 - (Date.now() - started));
-    });
-    expect(screen.getByTestId('startup-surface')).toBeVisible();
-    expect(mounted).not.toHaveBeenCalled();
-    expect(rootURLBridge.peek).not.toHaveBeenCalled();
-    expect(consumeDailyReminderTarget).not.toHaveBeenCalled();
-    await act(async () => {
-      jest.advanceTimersByTime(1);
-    });
     await waitFor(() => expect(screen.getByText('records')).toBeVisible());
     expect(screen.queryByTestId('startup-surface')).toBeNull();
     expect(screen.getByTestId('startup-retained-scene')).toHaveProp(
@@ -171,6 +160,7 @@ test('cold Records URL wins explicit entry once and retires an unfinished Overvi
       'synthetic-cold-url',
     );
     expect(dailyReminderIntentStore.write).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(0));
     expect(preparedController.signal.aborted).toBe(true);
     await act(async () =>
       resolve({

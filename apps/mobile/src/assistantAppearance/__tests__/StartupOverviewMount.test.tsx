@@ -57,7 +57,7 @@ function MountedOverview() {
 }
 
 test.each(['completed', 'in flight', 'rejected'] as const)(
-  'the first mounted Overview retains the splash and handles the %s startup read',
+  'the first mounted Overview enters without a fixed delay and handles the %s startup read',
   async status => {
     jest.useFakeTimers();
     const previousPhase = AppState.currentState;
@@ -85,7 +85,6 @@ test.each(['completed', 'in flight', 'rejected'] as const)(
         current: () => true,
       };
     });
-    const started = Date.now();
     const view = await render(
       <AssistantAppearanceProvider>
         <MountedOverview />
@@ -95,17 +94,6 @@ test.each(['completed', 'in flight', 'rejected'] as const)(
       await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
       expect(prepare.mock.calls[0]?.[1]).toBe(owner);
       if (status !== 'in flight') await act(settle);
-      await act(() => {
-        jest.advanceTimersByTime(1999 - (Date.now() - started));
-      });
-      expect(screen.getByTestId('startup-surface')).toBeVisible();
-      expect(screen.queryByText('512')).toBeNull();
-      expect(screen.queryByText('waiting')).toBeNull();
-      expect(stock).not.toHaveBeenCalled();
-
-      await act(() => {
-        jest.advanceTimersByTime(1);
-      });
       expect(screen.queryByTestId('startup-surface')).toBeNull();
       if (status === 'in flight') {
         expect(screen.getByText('waiting')).toBeVisible();
@@ -116,7 +104,7 @@ test.each(['completed', 'in flight', 'rejected'] as const)(
         expect(screen.queryByText('512')).toBeNull();
         expect(screen.getByText('1024')).toBeVisible();
         expect(stock).toHaveBeenCalledTimes(1);
-        expect(+stock.mock.calls[0]![0]).toBeGreaterThan(
+        expect(+stock.mock.calls[0]![0]).toBeGreaterThanOrEqual(
           +prepare.mock.calls[0]![2],
         );
         return;

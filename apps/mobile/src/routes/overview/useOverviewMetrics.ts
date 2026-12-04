@@ -136,6 +136,9 @@ export function useOverviewMetrics() {
       if (!mayPublish()) return gate.accept(false);
       startupProtection.current.clear();
       accepted = true;
+      // The chart already has a display owner while the workout tail settles.
+      // Covering the root in this interval must not restart the chart query.
+      tabRead.current = mayPublish;
       publishChart(snapshot, selectionStart, continuity, traceAttempt);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);

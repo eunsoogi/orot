@@ -116,7 +116,9 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     () => coverRecentStream(settledOwner, reset, invalidate),
     [invalidate, reset, settledOwner],
   );
+  const protectionRefused = useRef(false);
   const refuse = useCallback(() => {
+    protectionRefused.current = true;
     invalidate();
     setState('refused');
   }, [invalidate]);
@@ -158,8 +160,12 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     return protection.subscribe(event => {
       // A warm SQLCipher handle is not evidence of the current lock state.
       if (event.kind !== 'protectedData') return;
-      if (event.available) invalidate();
-      else refuse();
+      if (!event.available) refuse();
+      else if (protectionRefused.current) {
+        // An availability signal recovers a denial, not a settled page.
+        protectionRefused.current = false;
+        invalidate();
+      }
     });
   }, [enabled, invalidate, refuse]);
   const request = useCallback(

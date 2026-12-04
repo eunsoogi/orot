@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,7 +13,6 @@ import type { ComponentType, ReactNode } from 'react';
 import type { SqlDatabase } from '@orot/storage';
 import { StartupRecoveryScreen } from '../appEntry/StartupRecoveryScreen';
 import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
-import { useStartupMinimumDisplay } from '../appEntry/useStartupMinimumDisplay';
 import { appearanceStore } from './appearanceStore';
 import type { AssistantAppearance } from './appearance';
 import { AppearanceEditor } from './AppearanceEditor';
@@ -69,11 +69,6 @@ export function AssistantAppearanceProvider({
   const [lastConfigured, setLastConfigured] =
     useState<AssistantAppearance | null>(null);
   const [revision, setRevision] = useState(0);
-  // Only the initial committed splash has a minimum; a failure is shown
-  // immediately and a user-initiated retry reuses the normal loading gate.
-  const holdingStartup = useStartupMinimumDisplay(
-    revision === 0 && state.status !== 'error',
-  );
   useEffect(() => {
     let current = true;
     let preparedOwner: SqlDatabase | undefined;
@@ -104,32 +99,25 @@ export function AssistantAppearanceProvider({
   const [startupOverview] = useState(createStartupOverviewHandoff);
   const ready = state.status === 'configured';
   useEffect(() => () => startupOverview.dispose(), [startupOverview]);
-  useEffect(() => {
-    if (!ready || revision !== 0) return;
-    if (holdingStartup) {
-      const owner = startupOwner;
-      if (!owner) return;
-      startupOverview.prepare((now, controller) => {
-        // The secure store is already initialized for this exact owner. Lazy
-        // imports here keep startup recovery and first-run flows independent.
-        const storage = require('../storage/secureDatabase');
-        const {
-          prepareStartupOverviewProjection,
-        } = require('../storage/startupOverviewProjection');
-        return prepareStartupOverviewProjection(
-          storage,
-          owner,
-          now,
-          controller,
-        );
-      });
-      return;
-    }
-    // Initial visible effects can adopt the pending job before the next tick.
-    // Later tab visits or deep-link destinations receive no speculative cache.
+  useLayoutEffect(() => {
+    if (!ready || revision !== 0 || !startupOwner) return;
+    // Offer the projection to the first route effect without a splash timer.
+    startupOverview.prepare((now, controller) => {
+      const storage = require('../storage/secureDatabase');
+      const {
+        prepareStartupOverviewProjection,
+      } = require('../storage/startupOverviewProjection');
+      return prepareStartupOverviewProjection(
+        storage,
+        startupOwner,
+        now,
+        controller,
+      );
+    });
+    // Explicit entry can win without ever claiming the speculative projection.
     const expiration = setTimeout(startupOverview.expireUnclaimed, 0);
     return () => clearTimeout(expiration);
-  }, [ready, revision, holdingStartup, startupOverview, startupOwner]);
+  }, [ready, revision, startupOverview, startupOwner]);
   const visibleValue =
     state.status === 'configured' ? state.value : lastConfigured;
   const canEnter = useCallback(() => readyRef.current, []);
@@ -155,8 +143,7 @@ export function AssistantAppearanceProvider({
         ),
     };
   }, [holdForInitialOverview, startupOwner]);
-  if (state.status === 'loading' || holdingStartup)
-    return <StartupLoadingScreen />;
+  if (state.status === 'loading') return <StartupLoadingScreen />;
   if (state.status === 'error')
     return (
       <StartupRecoveryScreen
