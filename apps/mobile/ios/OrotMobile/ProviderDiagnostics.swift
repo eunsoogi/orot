@@ -19,7 +19,7 @@ final class OrotProviderDiagnostics: NSObject {
     }
 
     @objc func report(_ feature: String, stage: String, outcome: String) {
-        guard !NavigationDockedKeyboardDiagnostics.reportJS(feature, stage, outcome), ProcessDiagnosticWitness.current?.acceptAndContinueJS(feature: feature, stage: stage, outcome: outcome) == true, !WorkoutPeriodDiagnostics.handleJS(feature, stage: stage, outcome: outcome) else { return }
+        guard !ColdOverviewTrace.handle(feature, lane: stage, payload: outcome), !NavigationDockedKeyboardDiagnostics.reportJS(feature, stage, outcome), ProcessDiagnosticWitness.current?.acceptAndContinueJS(feature: feature, stage: stage, outcome: outcome) == true, !WorkoutPeriodDiagnostics.handleJS(feature, stage: stage, outcome: outcome) else { return }
         if ["live_health", "report_calendar_daily", "report_calendar_conversation"].contains(feature) {
             // Never accept text, request identifiers, source identities, or provider/audio payloads.
             let liveStages = ["grant_lookup", "owner_reproof", "local_confirmation", "data_open", "stock_read", "evidence_lookup", "result_projection", "result_confirmation", "source_reproof", "native_handoff", "admission_queue"]

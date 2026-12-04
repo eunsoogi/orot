@@ -121,8 +121,8 @@ export function createReplyOpen(input: {
         if (!input.openConversationRoot?.(before.currentRoute.key))
           return 'deferred';
       } else if (
-        current.currentRoute.name !== 'rag-conversation' &&
-        !input.controller.push('rag-conversation')
+        current.currentRoute.name !== 'conversation-follow-up' &&
+        !input.controller.push('conversation-follow-up')
       )
         return 'deferred';
       // Navigation and selection publish synchronously and can replace this observer.

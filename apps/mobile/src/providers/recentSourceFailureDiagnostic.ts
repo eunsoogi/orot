@@ -1,3 +1,4 @@
+import { traceRecentReadAttempt } from './recentReadAttempt';
 import {
   BoundReadRevisionChanged,
   BoundReadWitnessUnavailable,
@@ -22,17 +23,16 @@ export function reportRecentSourceFailure(
   signal?: AbortSignal,
 ) {
   try {
-    providerDiagnostic(
-      'storage',
-      stage,
-      signal?.aborted
-        ? 'cancelled'
-        : error instanceof BoundReadRevisionChanged
-          ? 'stale_evidence'
-          : error === undefined || error instanceof BoundReadWitnessUnavailable
-            ? 'unavailable'
-            : 'failed',
-    );
+    const outcome = signal?.aborted
+      ? 'cancelled'
+      : error instanceof BoundReadRevisionChanged
+        ? 'stale_evidence'
+        : error === undefined || error instanceof BoundReadWitnessUnavailable
+          ? 'unavailable'
+          : 'failed';
+    if (stage === 'recent_records_agent_catalog')
+      traceRecentReadAttempt(signal, 'agent_catalog', outcome);
+    providerDiagnostic('storage', stage, outcome);
   } catch {
     // A missing or throwing diagnostic bridge must not change a source read.
   }

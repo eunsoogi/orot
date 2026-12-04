@@ -12,17 +12,38 @@ final class LiveCommonV3SourcePins: @unchecked Sendable {
     private struct Pending {
         let request: Request
         let ticket: Ticket
+        let manifest: LiveNativeToolManifest
+        var attested = false
         var digest: SHA256.Digest?
     }
 
     private var pending: Pending?
     private let lock = NSLock()
 
-    func arm(_ request: Request, _ ticket: Ticket) -> Bool {
+    func arm(_ request: Request, _ ticket: Ticket, manifest: LiveNativeToolManifest) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard pending == nil, request.owner.callID == ticket.call else { return false }
-        pending = Pending(request: request, ticket: ticket)
+        pending = Pending(request: request, ticket: ticket, manifest: manifest)
+        return true
+    }
+
+    /// The native challenge must still own this prepared catalog after parsing.
+    /// The receipt is one-shot and retires with the same source ticket.
+    func attest(call: String, session: String, delegation: String, response: String,
+                challenge: String, function: String, catalog: String) -> Bool
+    {
+        guard catalog.utf8.count <= 64 * 1024,
+              let tools = try? JSONSerialization.jsonObject(with: Data(catalog.utf8)) as? [[String: Any]]
+        else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let current = pending, !current.attested, current.ticket.challenge == challenge,
+              current.request.owner.callID == call, current.request.owner.sessionID == session,
+              current.request.delegationID == delegation, current.request.responseID == response,
+              current.request.functionID == function, current.manifest.attestsPreparedTurn(tools)
+        else { return false }
+        pending?.attested = true
         return true
     }
 
@@ -32,7 +53,7 @@ final class LiveCommonV3SourcePins: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let current = pending, current.ticket.call == call, current.ticket.challenge == challenge,
-              current.digest == nil, current.ticket.claim()
+              current.attested, current.digest == nil, current.ticket.claim()
         else { return false }
         pending?.digest = digest
         return true
@@ -91,6 +112,7 @@ struct LiveV3SerialTransitions {
     let stale: (String) -> Bool
     let allowsFreshSpeech: (Bool) -> Bool
     let rememberFunction: (String) -> Bool
+    let acknowledgeBatch: ([LiveResponsesAdmission.Request]) -> Void
 }
 
 @MainActor
@@ -217,33 +239,5 @@ extension RealtimeVoiceCall {
     }
 }
 
-/// Live optionally echoes the originating client command. Do not authorize any
-/// same-delegation response when the provider cannot positively associate it.
-extension LiveResponsesToolBridge {
-    static func foreignResponseCreated(_ envelope: [String: Any], _ delegation: String) -> Bool {
-        envelope["type"] as? String == "response.event" && envelope["delegation_id"] as? String != delegation && (envelope["event"] as? [String: Any])?["type"] as? String == "response.created"
-    }
-
-    static func successorResponse(_ envelope: [String: Any], _ delegation: String, _ previous: String) -> String? {
-        guard envelope["type"] as? String == "response.event", envelope["delegation_id"] as? String == delegation,
-              let event = envelope["event"] as? [String: Any], event["type"] as? String == "response.created",
-              let response = (event["response"] as? [String: Any])?["id"] as? String, response != previous
-        else { return nil }
-        return response
-    }
-
-    static func resultFrames(_ results: [(Request, String)], _ continuation: String) -> [[String: Any]] {
-        results.map { request, value in
-            ["type": "response.item.create", "event_id": UUID().uuidString,
-             "item": ["type": "function_call_output", "call_id": request.functionID, "output": value]]
-        } + [["type": "response.create", "event_id": continuation]]
-    }
-
-    static func matchesContinuation(_ envelope: [String: Any], _ delegation: String, _ continuation: String) -> Bool {
-        guard envelope["type"] as? String == "response.event",
-              let type = (envelope["event"] as? [String: Any])?["type"] as? String,
-              ["response.created", "response.output_item.done", "response.completed", "response.failed", "response.incomplete"].contains(type)
-        else { return true }
-        return envelope["delegation_id"] as? String == delegation && envelope["client_event_id"] as? String == continuation
-    }
-}
+// Live optionally echoes the originating client command. Do not authorize any
+// same-delegation response when the provider cannot positively associate it.

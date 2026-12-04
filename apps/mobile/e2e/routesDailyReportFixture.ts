@@ -12,12 +12,13 @@ export async function seedRoutesDailyReport(
   record: HealthObservation,
   runId: string,
   text: string,
-) {
-  const calendar = createDailyReportCalendarWindow({
+  day = {
     localDate: '2035-01-01',
     timeZone: 'UTC',
     requestedAt: '2035-01-01T12:00:00.000Z',
-  });
+  },
+) {
+  const calendar = createDailyReportCalendarWindow(day);
   if (calendar.status !== 'ready')
     throw new Error('Invalid synthetic calendar');
   const storage = createDailyReportStorage(database);
@@ -51,7 +52,9 @@ export async function seedRoutesDailyReport(
       report: {
         schemaVersion: 1,
         identity: context.identity,
-        generatedAt: '2035-01-01T12:01:00.000Z',
+        generatedAt: new Date(
+          Date.parse(day.requestedAt) + 60_000,
+        ).toISOString(),
         observations: [
           {
             text,

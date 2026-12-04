@@ -85,7 +85,13 @@ export function resumeUnavailableWorkout(
   publish: (receipt: OverviewHeartWorkoutSnapshot) => void,
   restoreOffset: (ownerCurrent: () => boolean) => void,
 ) {
-  receipt.recoverWorkoutOnForeground?.().then(
+  if (!receipt.recoverWorkoutOnForeground) {
+    restoreOffset(
+      () => current(receipt) && (receipt.recoveryOwnerCurrent?.() ?? true),
+    );
+    return;
+  }
+  receipt.recoverWorkoutOnForeground().then(
     next => {
       if (!next?.revalidate || !current(receipt)) return;
       publish(next);

@@ -1,3 +1,4 @@
+import { captureColdOverviewHostTrace } from '../../../test-support/coldOverviewHostTrace';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -39,7 +40,6 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import { StartupOverviewSelectedReportPreparation } from './StartupOverviewReportPreparation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
-
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
@@ -70,6 +70,9 @@ function ReportViews() {
 test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
   'owned saved reports close one committed startup frame: %s',
   async mode => {
+    const finishTrace = captureColdOverviewHostTrace(
+      'reports-' + mode.replaceAll(' ', '-'),
+    );
     const appState = AppState.currentState;
     const native = NativeModules.ConversationExecutionModule;
     AppState.currentState = 'active';
@@ -235,6 +238,7 @@ test.each(['possibility', 'summary', 'none', 'protected unavailable'] as const)(
         lease?.retire();
       }
     } finally {
+      finishTrace();
       controller.abort();
       store.dispose();
       AppState.currentState = appState;

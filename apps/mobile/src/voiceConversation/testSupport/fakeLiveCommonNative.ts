@@ -5,7 +5,6 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import type { LiveCommonRegistration } from '../nativeLiveCommonConversation';
-
 export const witness = {
   backendModel: 'gpt-6-sol',
   credentialEpoch: 'c'.repeat(64),
@@ -13,7 +12,6 @@ export const witness = {
   grantID: 'a'.repeat(64) + '-model',
   voiceGeneration: 'b'.repeat(64),
 };
-
 export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
   return {
     openLiveCall: jest.fn(
@@ -43,6 +41,17 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
         _tool: string,
       ) => true,
     ),
+    attestLiveCommonConversationTurn: jest.fn(
+      (
+        _1: string,
+        _2: string,
+        _3: string,
+        _4: string,
+        _5: string,
+        _6: string,
+        _catalog: string,
+      ) => true,
+    ),
     claimLiveCommonConversationResult: jest.fn(
       (_id: string, _challenge: string, _bytes: string) => true,
     ),
@@ -53,16 +62,17 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
     ),
   };
 }
-
 export function emitFakeLiveCommonBatch(
   callId: string,
   registration: LiveCommonRegistration,
   challengeId: string,
   sessionId = 'native-session',
+  callSocketEpoch = 'native-socket',
 ) {
   const owner = {
     callId,
     sessionId,
+    socketEpoch: 'native-socket',
     delegationId: 'delegation-' + challengeId,
     responseId: 'response-' + challengeId,
   };
@@ -72,6 +82,7 @@ export function emitFakeLiveCommonBatch(
     calls: [
       {
         ...owner,
+        socketEpoch: callSocketEpoch,
         name: 'local-health-context',
         challengeId,
         toolCallId: 'tool-' + challengeId,
@@ -80,7 +91,6 @@ export function emitFakeLiveCommonBatch(
     ],
   });
 }
-
 export async function assertFakeLiveCommonSuccessor(input: {
   mode: 'successor-before-promise' | 'successor-revoked' | 'predecessor-failed';
   callId: string;
@@ -228,6 +238,7 @@ export function emitFakeLiveReadyBatch(
   DeviceEventEmitter.emit('VoiceRealtimeCommonToolsReady', {
     callId,
     sessionId: 'native-session',
+    socketEpoch: 'native-socket',
     registration,
   });
   emitFakeLiveCommonBatch(callId, registration, challenge);

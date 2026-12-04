@@ -181,7 +181,7 @@ extension RealtimeVoiceLifecycleTests {
         @MainActor
         func testOwnedBatchUsesExactNetworklessSocketFIFO() async throws {
             for mode in ["allowed", "revoked", "replaced", "stopped", "socket-failed", "duplicate"] {
-                let owner = LiveNativeResultBatch.Owner(call: "call", session: "session", epoch: UUID(), delegation: "delegation", response: "response")
+                let owner = LiveNativeResultBatch.Owner(call: "call", session: "session", epoch: UUID(), delegation: "delegation", response: "response", recipient: fixtureBatchRecipient)
                 let task = HeldContinuationSocketTask(), next = HeldContinuationSocketTask()
                 let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { task.resumed ? next : task }))
                 defer { socket.close() }

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		AABB00000000000000000001 /* HealthScrollCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000002 /* HealthScrollCapture.swift */; };
 		AABB00000000000000000003 /* HealthScrollIndicatorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */; };
+		A49300000000000000000005 /* ConversationKeyboardTestTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */; };
 		3E3AB846279546FA949978C2 /* ScheduleAnchorCommitMarker.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */; };
 		978EEBD082DD4A17BA4A41D0 /* ScheduleTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */; };
 		D103952CF6D64458A4FB3235 /* ScheduleTimelineRangeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */; };
@@ -34,6 +35,8 @@
 		CB1180000000000000000005 /* RealtimeVoiceToolLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1180000000000000000006 /* RealtimeVoiceToolLifecycleTests.swift */; };
 		CB1180000000000000000015 /* RealtimeVoiceManagedResponsesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB1180000000000000000016 /* RealtimeVoiceManagedResponsesTests.swift */; };
 		5D210D3EEDB34790A76419EC /* RealtimeVoiceManagedTerminalResponseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF382CF5D9140CE808E4C54 /* RealtimeVoiceManagedTerminalResponseTests.swift */; };
+		C7A8C3EFD30D42D2A9EFF005 /* RealtimeVoiceV3BatchContinuationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EFF006 /* RealtimeVoiceV3BatchContinuationTests.swift */; };
+		C7A8C3EFD30D42D2A9EFF007 /* RealtimeVoiceBatchProofAdmissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EFF008 /* RealtimeVoiceBatchProofAdmissionTests.swift */; };
 		CE40B88A1C1A471D963A8A37 /* RealtimeVoiceResultDispatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7086AE11C5646CEB98BCAD8 /* RealtimeVoiceResultDispatchTests.swift */; };
 		06BD37CEE3AE4492AF36D225 /* RealtimeVoiceServerCommandDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E778E1859145A9A61F7822 /* RealtimeVoiceServerCommandDiagnosticsTests.swift */; };
 		33B4468852D9538FB3DF2E66 /* RealtimeVoiceCommonV3RepeatingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E96428728F555BAA21EA14C /* RealtimeVoiceCommonV3RepeatingTests.swift */; };
@@ -59,6 +62,7 @@
 		B6C8E7BDC20CD24E8395499B /* LiveNativeToolRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BF394607A18502B912271E /* LiveNativeToolRegistry.swift */; };
 		5C4F70F3EE4C4DBD93D0DCE0 /* RealtimeVoiceResultDispatchAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = B42B5940143246ACB22BCEC3 /* RealtimeVoiceResultDispatchAuthority.swift */; };
 		C7A8C3EFD30D42D2A9EFF001 /* RealtimeVoiceBatchTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EFF002 /* RealtimeVoiceBatchTransport.swift */; };
+		C7A8C3EFD30D42D2A9EFF003 /* RealtimeVoiceNativeResultBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */; };
 		234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */; };
 		6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */; };
 		A9BB0000000000000000000A /* LiveStockHealthAttestation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */; };
@@ -96,7 +100,7 @@
 		AC50F7116C46F4A96B65832CF /* AppointmentReminderFailureOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC50F7116C46F4A96B65832CF /* AppointmentReminderFailureOrigin.swift */; };
 		A68F00000000000000000002 /* AppointmentReminderTestObservation.m in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000002 /* AppointmentReminderTestObservation.m */; };
 		A68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift */; };
-		AA68F930CC4BC19132EDE890 /* VisitPreparationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100ADBCE1838497E2FCA388 /* VisitPreparationUITests.swift */; };
+		AA68F930CC4BC19132EDE890 /* OverviewRetiredEntriesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100ADBCE1838497E2FCA388 /* OverviewRetiredEntriesUITests.swift */; };
 		A68F00000000000000000004 /* ReminderJourneyObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000004 /* ReminderJourneyObservation.swift */; };
 		A68F00000000000000000005 /* ReminderJourneyForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68F00000000000000000005 /* ReminderJourneyForm.swift */; };
 		A93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */; };
@@ -137,6 +141,7 @@
 		33125F96DD23032175139352 /* RecordingExportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F894914E4F39E9162E577E /* RecordingExportUITests.swift */; };
 		332AA54B93E428EC915A3358 /* SafeAreaNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9FACEC716BCC3F92395DE35 /* SafeAreaNavigationUITests.swift */; };
 		3A75AFBE5AEA25C67C0B75F1 /* HealthImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */; };
+		97D84E5C6AFD47909CF74B1E /* HealthImportWorkoutUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */; };
 		3C2DFD796C9A4F21AC3A1BC9 /* ConversationHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 096C35CA6C954504BBDBCD04 /* ConversationHistoryView.swift */; };
 		403636589BB5F1697E88C9F7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DD0E61F7D56E61215372EFE /* Foundation.framework */; };
 		4D43610E1739E517D500E672 /* StorageMigrationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75895AA92B389B7625D33D96 /* StorageMigrationUITests.swift */; };
@@ -186,6 +191,7 @@
 		C0120A764E8F48AE9DA831A0 /* ConversationContinuousEntryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0120A764E8F48AE9DA831A1 /* ConversationContinuousEntryUITests.swift */; };
 		F186C37142B34DA58E9A1472 /* BackgroundCommitSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = F186C37142B34DA58E9A1473 /* BackgroundCommitSignal.swift */; };
 		A71D65500000000000000001 /* ConversationHealthSummaryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71D65500000000000000002 /* ConversationHealthSummaryUITests.swift */; };
+		219F7738B1914F689E5A78E3 /* ConversationHistoryTimestampUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219F7738B1914F689E5A78E4 /* ConversationHistoryTimestampUITests.swift */; };
 		4862D364459F4D0BB38EFE01 /* ConversationSavedA2UIUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4862D364459F4D0BB38EFE02 /* ConversationSavedA2UIUITests.swift */; };
 		CFBEEE703335489C92AFCE11 /* ConversationSavedReportSourceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFBEEE703335489C92AFCE12 /* ConversationSavedReportSourceUITests.swift */; };
 		A71D65500000000000000003 /* RecordsReadingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71D65500000000000000004 /* RecordsReadingUITests.swift */; };
@@ -300,6 +306,8 @@
 		3BC0C6193A458CD4C991A100 /* OverviewChartForegroundContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */; };
 		2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */; };
 		A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000006 /* RecordsSnapshotSurface.swift */; };
+		A7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift */; };
+		A7DE00000000000000000002 /* RecordsSnapshotCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DE00000000000000000002 /* RecordsSnapshotCover.swift */; };
 		A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000002 /* RecordsSnapshotShield.swift */; };
 		A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000003 /* ConversationContinuedProcessing.swift */; };
 		A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000002 /* ConversationExecutionModule.m */; };
@@ -307,6 +315,7 @@
 		A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */; };
 		A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */; };
 		A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000001 /* ProviderDiagnostics.swift */; };
+		A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */; };
 		A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */; };
 		A62F00000000000000000006 /* AppleFoundationModelsSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000006 /* AppleFoundationModelsSession.swift */; };
 		A62F00000000000000000007 /* AppleFoundationModelsMock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000007 /* AppleFoundationModelsMock.swift */; };
@@ -434,6 +443,8 @@
 		E16A00000000000000000003 /* HealthKitModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000012 /* HealthKitModule.swift */; };
 		E16A00000000000000000004 /* HealthKitModule.m in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000013 /* HealthKitModule.m */; };
 		E16A00000000000000000005 /* HealthKitSimulatorFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000014 /* HealthKitSimulatorFixture.swift */; };
+		C812E19817524E93A0000001 /* RecordsWorkoutHeartRateFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C812E19817524E93A0000002 /* RecordsWorkoutHeartRateFixture.swift */; };
+		E16A00000000000000000072 /* WorkoutPeriodSimulatorFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A00000000000000000071 /* WorkoutPeriodSimulatorFixture.swift */; };
 		E17A00000000000000000001 /* HealthKitMedicationQueries.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17A00000000000000000011 /* HealthKitMedicationQueries.swift */; };
 		E17A00000000000000000002 /* HealthKitSampleChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17A00000000000000000012 /* HealthKitSampleChanges.swift */; };
 		E17A00000000000000000022 /* HealthKitWorkoutChangeObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17A00000000000000000023 /* HealthKitWorkoutChangeObservation.swift */; };
@@ -442,12 +453,15 @@
 		E19800000000000000000002 /* ExportDismissalGeometryRegression.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19800000000000000000004 /* ExportDismissalGeometryRegression.swift */; };
 		A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */; };
 		12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */; };
+		C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */; };
 		FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */; };
 		195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */; };
 		F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */; };
 		7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */; };
 		62B49085F1DB7E53E1921644 /* ConversationSourceReturnUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D589ABD473CDC37522D6CD5D /* ConversationSourceReturnUITests.swift */; };
 		69CCDA09AD7D4D7B894E04FA /* EvidenceSourceDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 975D5F70DE3447D880CAFE1E /* EvidenceSourceDuoUITests.swift */; };
+		C93D82C142FBB482AD53A065 /* EvidenceSourceDuoComposerConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3371A6FAFD353C187913A6 /* EvidenceSourceDuoComposerConditions.swift */; };
+		A4A3317F3AB4616A6C02BA22 /* EvidenceSourceDuoRouteConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8355A2E39BE1D40C7D4BDD /* EvidenceSourceDuoRouteConditions.swift */; };
 		39E9AC8CE9104B0AA03A6885 /* HealthRecordsDetailDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 691FDED6409147479C1031F9 /* HealthRecordsDetailDuoUITests.swift */; };
 		1B699BBEBD964B2D81FCADDF /* HealthRecordsBoundaryUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC5C17CC7594C949E694656 /* HealthRecordsBoundaryUITestConditions.swift */; };
 		DD0E1503C5F659EDCF21AC66 /* SettingsPrivacyDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F753B608C8562A6590AEA483 /* SettingsPrivacyDuoUITests.swift */; };
@@ -539,6 +553,7 @@
 /* Begin PBXFileReference section */
 		AABB00000000000000000002 /* HealthScrollCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthScrollCapture.swift; path = OrotMobile/HealthScrollCapture.swift; sourceTree = "<group>"; };
 		AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScrollIndicatorUITests.swift; sourceTree = "<group>"; };
+		A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationKeyboardTestTrace.swift; path = OrotMobile/ConversationKeyboardTestTrace.swift; sourceTree = "<group>"; };
 		3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = ScheduleAnchorCommitMarker.mm; path = Navigation/ScheduleAnchorCommitMarker.mm; sourceTree = "<group>"; };
 		E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineView.swift; path = Navigation/ScheduleTimelineView.swift; sourceTree = "<group>"; };
 		5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineRangeReader.swift; path = OrotMobile/ScheduleTimelineRangeReader.swift; sourceTree = "<group>"; };
@@ -564,6 +579,8 @@
 		CB1180000000000000000006 /* RealtimeVoiceToolLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceToolLifecycleTests.swift; sourceTree = "<group>"; };
 		CB1180000000000000000016 /* RealtimeVoiceManagedResponsesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceManagedResponsesTests.swift; sourceTree = "<group>"; };
 		DAF382CF5D9140CE808E4C54 /* RealtimeVoiceManagedTerminalResponseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceManagedTerminalResponseTests.swift; sourceTree = "<group>"; };
+		C7A8C3EFD30D42D2A9EFF006 /* RealtimeVoiceV3BatchContinuationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceV3BatchContinuationTests.swift; sourceTree = "<group>"; };
+		C7A8C3EFD30D42D2A9EFF008 /* RealtimeVoiceBatchProofAdmissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceBatchProofAdmissionTests.swift; sourceTree = "<group>"; };
 		B7086AE11C5646CEB98BCAD8 /* RealtimeVoiceResultDispatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceResultDispatchTests.swift; sourceTree = "<group>"; };
 		39E778E1859145A9A61F7822 /* RealtimeVoiceServerCommandDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceServerCommandDiagnosticsTests.swift; sourceTree = "<group>"; };
 		0E96428728F555BAA21EA14C /* RealtimeVoiceCommonV3RepeatingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceCommonV3RepeatingTests.swift; sourceTree = "<group>"; };
@@ -589,6 +606,7 @@
 		74BF394607A18502B912271E /* LiveNativeToolRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveNativeToolRegistry.swift; sourceTree = "<group>"; };
 		B42B5940143246ACB22BCEC3 /* RealtimeVoiceResultDispatchAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/RealtimeVoiceResultDispatchAuthority.swift; sourceTree = "<group>"; };
 		C7A8C3EFD30D42D2A9EFF002 /* RealtimeVoiceBatchTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/RealtimeVoiceBatchTransport.swift; sourceTree = "<group>"; };
+		C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/RealtimeVoiceNativeResultBatch.swift; sourceTree = "<group>"; };
 		C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/VoiceRealtimeCommonV3Bridge.swift; sourceTree = "<group>"; };
 		ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCommonV3SourcePins.swift; sourceTree = "<group>"; };
 		A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveStockHealthAttestation.swift; sourceTree = "<group>"; };
@@ -625,7 +643,7 @@
 		BC50F7116C46F4A96B65832CF /* AppointmentReminderFailureOrigin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/AppointmentReminderFailureOrigin.swift; sourceTree = "<group>"; };
 		B68F00000000000000000002 /* AppointmentReminderTestObservation.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = AppointmentReminderTestObservation.m; path = OrotMobile/AppointmentReminderTestObservation.m; sourceTree = "<group>"; };
 		B68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppointmentReminderJourneyUITests.swift; path = AppointmentReminderJourneyUITests.swift; sourceTree = "<group>"; };
-		B100ADBCE1838497E2FCA388 /* VisitPreparationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VisitPreparationUITests.swift; path = VisitPreparationUITests.swift; sourceTree = "<group>"; };
+		B100ADBCE1838497E2FCA388 /* OverviewRetiredEntriesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OverviewRetiredEntriesUITests.swift; path = OverviewRetiredEntriesUITests.swift; sourceTree = "<group>"; };
 		B68F00000000000000000004 /* ReminderJourneyObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReminderJourneyObservation.swift; path = ReminderJourneyObservation.swift; sourceTree = "<group>"; };
 		B68F00000000000000000005 /* ReminderJourneyForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReminderJourneyForm.swift; path = ReminderJourneyForm.swift; sourceTree = "<group>"; };
 		B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderJourneyDiagnostic.swift; sourceTree = "<group>"; };
@@ -741,6 +759,7 @@
 		DA117E000000000000000002 /* DailyReportEntryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportEntryUITests.swift; sourceTree = "<group>"; };
 		DA117E000000000000000004 /* DailyReportLoadingUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportLoadingUITests.swift; sourceTree = "<group>"; };
 		A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportUITests.swift; sourceTree = "<group>"; };
+		E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportWorkoutUITestSupport.swift; sourceTree = "<group>"; };
 		EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsDisplayModeUITests.swift; sourceTree = "<group>"; };
 		A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RootSettingsNavigationUITests.swift; sourceTree = "<group>"; };
 		91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsVoiceCatalogUITests.swift; sourceTree = "<group>"; };
@@ -783,12 +802,15 @@
 		CA48CD63B8574397A72A3267 /* NavigationGeometryReservedRegionMatcher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationGeometryReservedRegionMatcher.swift; sourceTree = "<group>"; };
 		A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewMetricGeometryConditions.swift; sourceTree = "<group>"; };
 		12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewArtifactDuoUITests.swift; sourceTree = "<group>"; };
+		C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewUpgradeColdLaunchUITests.swift; sourceTree = "<group>"; };
 		FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewDuoUITests.swift; sourceTree = "<group>"; };
 		1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChartConsumerAcceptanceUITests.swift; sourceTree = "<group>"; };
 		0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportDuoUITests.swift; sourceTree = "<group>"; };
 		F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DiseaseHypothesesDuoUITests.swift; sourceTree = "<group>"; };
 		D589ABD473CDC37522D6CD5D /* ConversationSourceReturnUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSourceReturnUITests.swift; sourceTree = "<group>"; };
 		975D5F70DE3447D880CAFE1E /* EvidenceSourceDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EvidenceSourceDuoUITests.swift; sourceTree = "<group>"; };
+		2B3371A6FAFD353C187913A6 /* EvidenceSourceDuoComposerConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EvidenceSourceDuoComposerConditions.swift; sourceTree = "<group>"; };
+		5D8355A2E39BE1D40C7D4BDD /* EvidenceSourceDuoRouteConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EvidenceSourceDuoRouteConditions.swift; sourceTree = "<group>"; };
 		691FDED6409147479C1031F9 /* HealthRecordsDetailDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthRecordsDetailDuoUITests.swift; sourceTree = "<group>"; };
 		EFC5C17CC7594C949E694656 /* HealthRecordsBoundaryUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthRecordsBoundaryUITestConditions.swift; sourceTree = "<group>"; };
 		F753B608C8562A6590AEA483 /* SettingsPrivacyDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsPrivacyDuoUITests.swift; sourceTree = "<group>"; };
@@ -857,6 +879,8 @@
 		3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OverviewChartForegroundContinuity.swift; path = OrotMobile/OverviewChartForegroundContinuity.swift; sourceTree = "<group>"; };
 		AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationBackgroundFixture.swift; path = OrotMobile/ConversationBackgroundFixture.swift; sourceTree = "<group>"; };
 		A19740000000000000000006 /* RecordsSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotSurface.swift; path = OrotMobile/RecordsSnapshotSurface.swift; sourceTree = "<group>"; };
+		B7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppointmentPreparationSnapshotSurface.swift; path = OrotMobile/AppointmentPreparationSnapshotSurface.swift; sourceTree = "<group>"; };
+		B7DE00000000000000000002 /* RecordsSnapshotCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotCover.swift; path = OrotMobile/RecordsSnapshotCover.swift; sourceTree = "<group>"; };
 		A19740000000000000000002 /* RecordsSnapshotShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotShield.swift; path = OrotMobile/RecordsSnapshotShield.swift; sourceTree = "<group>"; };
 		B7F000000000000000000003 /* ConversationContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationContinuedProcessing.swift; path = OrotMobile/ConversationContinuedProcessing.swift; sourceTree = "<group>"; };
 		B7F000000000000000000002 /* ConversationExecutionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationExecutionModule.m; path = OrotMobile/ConversationExecutionModule.m; sourceTree = "<group>"; };
@@ -864,6 +888,7 @@
 		B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsRequestSlot.swift; path = OrotMobile/AppleFoundationModelsRequestSlot.swift; sourceTree = "<group>"; };
 		B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSupport.swift; path = OrotMobile/AppleFoundationModelsSupport.swift; sourceTree = "<group>"; };
 		B73D00000000000000000001 /* ProviderDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderDiagnostics.swift; path = OrotMobile/ProviderDiagnostics.swift; sourceTree = "<group>"; };
+		B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewTrace.swift; path = OrotMobile/ColdOverviewTrace.swift; sourceTree = "<group>"; };
 		B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessDiagnosticWitness.swift; path = OrotMobile/ProcessDiagnosticWitness.swift; sourceTree = "<group>"; };
 		B62F00000000000000000006 /* AppleFoundationModelsSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSession.swift; path = OrotMobile/AppleFoundationModelsSession.swift; sourceTree = "<group>"; };
 		B62F00000000000000000007 /* AppleFoundationModelsMock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsMock.swift; path = OrotMobile/AppleFoundationModelsMock.swift; sourceTree = "<group>"; };
@@ -970,6 +995,8 @@
 		E16A00000000000000000012 /* HealthKitModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitModule.swift; path = OrotMobile/HealthKitModule.swift; sourceTree = "<group>"; };
 		E16A00000000000000000013 /* HealthKitModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = HealthKitModule.m; path = OrotMobile/HealthKitModule.m; sourceTree = "<group>"; };
 		E16A00000000000000000014 /* HealthKitSimulatorFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitSimulatorFixture.swift; path = OrotMobile/HealthKitSimulatorFixture.swift; sourceTree = "<group>"; };
+		C812E19817524E93A0000002 /* RecordsWorkoutHeartRateFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsWorkoutHeartRateFixture.swift; path = OrotMobile/RecordsWorkoutHeartRateFixture.swift; sourceTree = "<group>"; };
+		E16A00000000000000000071 /* WorkoutPeriodSimulatorFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutPeriodSimulatorFixture.swift; path = OrotMobile/WorkoutPeriodSimulatorFixture.swift; sourceTree = "<group>"; };
 		E16A00000000000000000016 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		E17A00000000000000000011 /* HealthKitMedicationQueries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitMedicationQueries.swift; path = OrotMobile/HealthKitMedicationQueries.swift; sourceTree = "<group>"; };
 		E17A00000000000000000012 /* HealthKitSampleChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthKitSampleChanges.swift; path = OrotMobile/HealthKitSampleChanges.swift; sourceTree = "<group>"; };
@@ -1009,6 +1036,7 @@
 		C0120A764E8F48AE9DA831A1 /* ConversationContinuousEntryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationContinuousEntryUITests.swift; sourceTree = "<group>"; };
 		F186C37142B34DA58E9A1473 /* BackgroundCommitSignal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackgroundCommitSignal.swift; sourceTree = "<group>"; };
 		A71D65500000000000000002 /* ConversationHealthSummaryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationHealthSummaryUITests.swift; sourceTree = "<group>"; };
+		219F7738B1914F689E5A78E4 /* ConversationHistoryTimestampUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationHistoryTimestampUITests.swift; sourceTree = "<group>"; };
 		4862D364459F4D0BB38EFE02 /* ConversationSavedA2UIUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSavedA2UIUITests.swift; sourceTree = "<group>"; };
 		CFBEEE703335489C92AFCE12 /* ConversationSavedReportSourceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConversationSavedReportSourceUITests.swift; sourceTree = "<group>"; };
 		A71D65500000000000000004 /* RecordsReadingUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordsReadingUITests.swift; sourceTree = "<group>"; };
@@ -1110,6 +1138,7 @@
 				74BF394607A18502B912271E /* LiveNativeToolRegistry.swift */,
 				B42B5940143246ACB22BCEC3 /* RealtimeVoiceResultDispatchAuthority.swift */,
 				C7A8C3EFD30D42D2A9EFF002 /* RealtimeVoiceBatchTransport.swift */,
+				C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */,
 				C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */,
 				ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */,
 				A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */,
@@ -1137,6 +1166,8 @@
 				3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */,
 				AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */,
 				A19740000000000000000006 /* RecordsSnapshotSurface.swift */,
+				B7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift */,
+				B7DE00000000000000000002 /* RecordsSnapshotCover.swift */,
 				A19740000000000000000002 /* RecordsSnapshotShield.swift */,
 				B7F000000000000000000003 /* ConversationContinuedProcessing.swift */,
 				B7F000000000000000000002 /* ConversationExecutionModule.m */,
@@ -1144,6 +1175,7 @@
 				B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */,
 				B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */,
 				B73D00000000000000000001 /* ProviderDiagnostics.swift */,
+				B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */,
 				B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */,
 				B62F00000000000000000008 /* AppleFoundationModelsMock.m */,
 				B62F00000000000000000007 /* AppleFoundationModelsMock.swift */,
@@ -1188,6 +1220,8 @@
 				AAC7EA95F80AE2A7C829EC81 /* HealthKitAuthorizationPlan.swift */,
 				E16A00000000000000000013 /* HealthKitModule.m */,
 				E16A00000000000000000014 /* HealthKitSimulatorFixture.swift */,
+				C812E19817524E93A0000002 /* RecordsWorkoutHeartRateFixture.swift */,
+				E16A00000000000000000071 /* WorkoutPeriodSimulatorFixture.swift */,
 				E17A00000000000000000011 /* HealthKitMedicationQueries.swift */,
 				E17A00000000000000000013 /* MedicationDoseCursor.swift */,
 				E17A00000000000000000012 /* HealthKitSampleChanges.swift */,
@@ -1334,6 +1368,7 @@
 				A77400000000000000000008 /* AppointmentPageScrollObservation.swift */,
 				F94600000000000000000008 /* NavigationRailMountTestObservation.swift */,
 				A49300000000000000000004 /* ConversationHitTestObservation.swift */,
+				A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */,
 				E7D4A0000000000000000002 /* NavigationRotationProbe.swift */,
 				C3EE3BE523BD582B1201B757 /* EncounterInputObservation.m */,
 				1FBA5CF1F52655B5FCBEC22C /* EncounterInputObservationWindow.swift */,
@@ -1408,6 +1443,8 @@
 				CB1180000000000000000006 /* RealtimeVoiceToolLifecycleTests.swift */,
 				CB1180000000000000000016 /* RealtimeVoiceManagedResponsesTests.swift */,
 				DAF382CF5D9140CE808E4C54 /* RealtimeVoiceManagedTerminalResponseTests.swift */,
+				C7A8C3EFD30D42D2A9EFF006 /* RealtimeVoiceV3BatchContinuationTests.swift */,
+				C7A8C3EFD30D42D2A9EFF008 /* RealtimeVoiceBatchProofAdmissionTests.swift */,
 				B7086AE11C5646CEB98BCAD8 /* RealtimeVoiceResultDispatchTests.swift */,
 				39E778E1859145A9A61F7822 /* RealtimeVoiceServerCommandDiagnosticsTests.swift */,
 				0E96428728F555BAA21EA14C /* RealtimeVoiceCommonV3RepeatingTests.swift */,
@@ -1543,6 +1580,7 @@
 				AD8B9A20E1624C5FB92C7212 /* NavigationRootBoundaryUITestConditions.swift */,
 				AC917F6214CB458BAE72EAD2 /* NavigationMeasuredReservation.swift */,
 				12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */,
+				C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */,
 				FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */,
 				1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */,
 				A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */,
@@ -1552,6 +1590,8 @@
 				F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */,
 				D589ABD473CDC37522D6CD5D /* ConversationSourceReturnUITests.swift */,
 				975D5F70DE3447D880CAFE1E /* EvidenceSourceDuoUITests.swift */,
+				2B3371A6FAFD353C187913A6 /* EvidenceSourceDuoComposerConditions.swift */,
+				5D8355A2E39BE1D40C7D4BDD /* EvidenceSourceDuoRouteConditions.swift */,
 				691FDED6409147479C1031F9 /* HealthRecordsDetailDuoUITests.swift */,
 				EFC5C17CC7594C949E694656 /* HealthRecordsBoundaryUITestConditions.swift */,
 				F753B608C8562A6590AEA483 /* SettingsPrivacyDuoUITests.swift */,
@@ -1601,7 +1641,7 @@
 				9840C21D343A6892D0D28121 /* BackupPersistenceUITests.swift */,
 				75895AA92B389B7625D33D96 /* StorageMigrationUITests.swift */,
 				B68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift */,
-				B100ADBCE1838497E2FCA388 /* VisitPreparationUITests.swift */,
+				B100ADBCE1838497E2FCA388 /* OverviewRetiredEntriesUITests.swift */,
 				B68F00000000000000000004 /* ReminderJourneyObservation.swift */,
 				B68F00000000000000000005 /* ReminderJourneyForm.swift */,
 				B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */,
@@ -1619,6 +1659,7 @@
 				740703467F7A488F909E33F198B5E669 /* ScheduleCalendarAdaptiveLayoutUITestConditions.swift */,
 				FC32B0D5D9C44392BAD164E491F78A1F /* ScheduleCalendarUITests.swift */,
 				A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */,
+				E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */,
 				B7C259AAC16CCD6C7552AA96 /* UnifiedImportUITests.swift */,
 				703671F9B1FDE75159699BF7 /* AppointmentConsentUITests.swift */,
 				828EFA035C434AB29FEA60DF /* DisclosureLayoutUITestObservations.swift */,
@@ -1640,6 +1681,7 @@
 				C0120A764E8F48AE9DA831A1 /* ConversationContinuousEntryUITests.swift */,
 				F186C37142B34DA58E9A1473 /* BackgroundCommitSignal.swift */,
 				A71D65500000000000000002 /* ConversationHealthSummaryUITests.swift */,
+				219F7738B1914F689E5A78E4 /* ConversationHistoryTimestampUITests.swift */,
 				4862D364459F4D0BB38EFE02 /* ConversationSavedA2UIUITests.swift */,
 				CFBEEE703335489C92AFCE12 /* ConversationSavedReportSourceUITests.swift */,
 				A71D65500000000000000004 /* RecordsReadingUITests.swift */,
@@ -1994,6 +2036,7 @@
 				B6C8E7BDC20CD24E8395499B /* LiveNativeToolRegistry.swift in Sources */,
 				5C4F70F3EE4C4DBD93D0DCE0 /* RealtimeVoiceResultDispatchAuthority.swift in Sources */,
 				C7A8C3EFD30D42D2A9EFF001 /* RealtimeVoiceBatchTransport.swift in Sources */,
+				C7A8C3EFD30D42D2A9EFF003 /* RealtimeVoiceNativeResultBatch.swift in Sources */,
 				234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */,
 				6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */,
 				A9BB0000000000000000000A /* LiveStockHealthAttestation.swift in Sources */,
@@ -2022,6 +2065,7 @@
 				A77400000000000000000007 /* AppointmentPageScrollObservation.swift in Sources */,
 				F94600000000000000000007 /* NavigationRailMountTestObservation.swift in Sources */,
 				A49300000000000000000003 /* ConversationHitTestObservation.swift in Sources */,
+				A49300000000000000000005 /* ConversationKeyboardTestTrace.swift in Sources */,
 				E7D4A0000000000000000001 /* NavigationRotationProbe.swift in Sources */,
 				3C2DFD796C9A4F21AC3A1BC9 /* ConversationHistoryView.swift in Sources */,
 				A1810000A1810000A1810001 /* NavigationGlassComponents.swift in Sources */,
@@ -2048,6 +2092,8 @@
 				3BC0C6193A458CD4C991A100 /* OverviewChartForegroundContinuity.swift in Sources */,
 				2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */,
 				A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */,
+				A7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift in Sources */,
+				A7DE00000000000000000002 /* RecordsSnapshotCover.swift in Sources */,
 				A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */,
 				A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */,
 				A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */,
@@ -2055,6 +2101,7 @@
 				A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */,
 				A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */,
 				A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */,
+				A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */,
 				A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */,
 				A62F00000000000000000008 /* AppleFoundationModelsMock.m in Sources */,
 				A62F00000000000000000007 /* AppleFoundationModelsMock.swift in Sources */,
@@ -2099,6 +2146,8 @@
 				D3F6E2F9AEE7D2059B8FD74A /* HealthKitAuthorizationPlan.swift in Sources */,
 				E16A00000000000000000004 /* HealthKitModule.m in Sources */,
 				E16A00000000000000000005 /* HealthKitSimulatorFixture.swift in Sources */,
+				C812E19817524E93A0000001 /* RecordsWorkoutHeartRateFixture.swift in Sources */,
+				E16A00000000000000000072 /* WorkoutPeriodSimulatorFixture.swift in Sources */,
 				E17A00000000000000000001 /* HealthKitMedicationQueries.swift in Sources */,
 				E17A00000000000000000003 /* MedicationDoseCursor.swift in Sources */,
 				E17A00000000000000000002 /* HealthKitSampleChanges.swift in Sources */,
@@ -2261,6 +2310,7 @@
 				AD8B9A20E1624C5FB92C7211 /* NavigationRootBoundaryUITestConditions.swift in Sources */,
 				AC917F6214CB458BAE72EAD1 /* NavigationMeasuredReservation.swift in Sources */,
 				12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */,
+				C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */,
 				FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */,
 				195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */,
 				A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */,
@@ -2268,6 +2318,8 @@
 				7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */,
 				62B49085F1DB7E53E1921644 /* ConversationSourceReturnUITests.swift in Sources */,
 				69CCDA09AD7D4D7B894E04FA /* EvidenceSourceDuoUITests.swift in Sources */,
+				C93D82C142FBB482AD53A065 /* EvidenceSourceDuoComposerConditions.swift in Sources */,
+				A4A3317F3AB4616A6C02BA22 /* EvidenceSourceDuoRouteConditions.swift in Sources */,
 				39E9AC8CE9104B0AA03A6885 /* HealthRecordsDetailDuoUITests.swift in Sources */,
 				1B699BBEBD964B2D81FCADDF /* HealthRecordsBoundaryUITestConditions.swift in Sources */,
 				DD0E1503C5F659EDCF21AC66 /* SettingsPrivacyDuoUITests.swift in Sources */,
@@ -2300,7 +2352,7 @@
 				64739A39D7801CDD922F60E3 /* BackupPersistenceUITests.swift in Sources */,
 				4D43610E1739E517D500E672 /* StorageMigrationUITests.swift in Sources */,
 				A68F00000000000000000003 /* AppointmentReminderJourneyUITests.swift in Sources */,
-				AA68F930CC4BC19132EDE890 /* VisitPreparationUITests.swift in Sources */,
+				AA68F930CC4BC19132EDE890 /* OverviewRetiredEntriesUITests.swift in Sources */,
 				A68F00000000000000000004 /* ReminderJourneyObservation.swift in Sources */,
 				A68F00000000000000000005 /* ReminderJourneyForm.swift in Sources */,
 				A93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift in Sources */,
@@ -2318,6 +2370,7 @@
 				BCE683BFF6DE47F6B69A41AADB62634C /* ScheduleCalendarAdaptiveLayoutUITestConditions.swift in Sources */,
 				C588B7000ADF488292FE20DEF531275E /* ScheduleCalendarUITests.swift in Sources */,
 				3A75AFBE5AEA25C67C0B75F1 /* HealthImportUITests.swift in Sources */,
+				97D84E5C6AFD47909CF74B1E /* HealthImportWorkoutUITestSupport.swift in Sources */,
 				2617EEBD123782A50D4560DE /* UnifiedImportUITests.swift in Sources */,
 				9F3DBEE914E1BB9ECE8C8B62 /* AppointmentConsentUITests.swift in Sources */,
 				C5E2D6BA892C46F386A24093 /* DisclosureLayoutUITestObservations.swift in Sources */,
@@ -2339,6 +2392,7 @@
 				C0120A764E8F48AE9DA831A0 /* ConversationContinuousEntryUITests.swift in Sources */,
 				F186C37142B34DA58E9A1472 /* BackgroundCommitSignal.swift in Sources */,
 				A71D65500000000000000001 /* ConversationHealthSummaryUITests.swift in Sources */,
+				219F7738B1914F689E5A78E3 /* ConversationHistoryTimestampUITests.swift in Sources */,
 				4862D364459F4D0BB38EFE01 /* ConversationSavedA2UIUITests.swift in Sources */,
 				CFBEEE703335489C92AFCE11 /* ConversationSavedReportSourceUITests.swift in Sources */,
 				A71D65500000000000000003 /* RecordsReadingUITests.swift in Sources */,
@@ -2418,6 +2472,8 @@
 				CB1180000000000000000005 /* RealtimeVoiceToolLifecycleTests.swift in Sources */,
 				CB1180000000000000000015 /* RealtimeVoiceManagedResponsesTests.swift in Sources */,
 				5D210D3EEDB34790A76419EC /* RealtimeVoiceManagedTerminalResponseTests.swift in Sources */,
+				C7A8C3EFD30D42D2A9EFF005 /* RealtimeVoiceV3BatchContinuationTests.swift in Sources */,
+				C7A8C3EFD30D42D2A9EFF007 /* RealtimeVoiceBatchProofAdmissionTests.swift in Sources */,
 				CE40B88A1C1A471D963A8A37 /* RealtimeVoiceResultDispatchTests.swift in Sources */,
 				06BD37CEE3AE4492AF36D225 /* RealtimeVoiceServerCommandDiagnosticsTests.swift in Sources */,
 				33B4468852D9538FB3DF2E66 /* RealtimeVoiceCommonV3RepeatingTests.swift in Sources */,

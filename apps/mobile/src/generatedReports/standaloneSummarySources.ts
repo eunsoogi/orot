@@ -91,6 +91,7 @@ export function createStandaloneSummarySources(
       const { scope, reference } = source;
       return {
         reference,
+        ownerCurrent: () => isCurrentDatabase(database),
         // The original period survives numeric edits. Never promote it to a
         // current model input or expose a different saved summary's locator.
         read: async (

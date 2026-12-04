@@ -44,7 +44,7 @@ test.each([
       },
       getSnapshot: () => ({
         isTransitioning: transitioning,
-        currentRoute: { key: routeKey, name: 'rag-conversation' },
+        currentRoute: { key: routeKey, name: 'conversation-follow-up' },
       }),
     } as unknown as NavigationController<AppNavigationRoute>;
     const session = () => ({

@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import {
   readOverviewHeartWorkout,
   unavailableOverviewWorkout,
@@ -22,16 +23,10 @@ export function createOverviewHeartGeneration(
   signal: AbortSignal,
   current: () => boolean,
   now = new Date(),
+  compatibilityReady?: Promise<boolean>,
 ) {
-  let acceptOrdinary!: (value: boolean) => void;
-  const ordinaryReady = new Promise<boolean>(resolve => {
-    acceptOrdinary = resolve;
-  });
   const workoutOwner = new AbortController();
-  const retire = () => {
-    acceptOrdinary(false);
-    workoutOwner.abort();
-  };
+  const retire = () => workoutOwner.abort();
   const ownerRetired = new Promise<undefined>(resolve => {
     const cancel = () => {
       retire();
@@ -40,11 +35,23 @@ export function createOverviewHeartGeneration(
     if (signal.aborted) cancel();
     else signal.addEventListener('abort', cancel, { once: true });
   });
-  const workout = readOverviewHeartWorkout(
-    workoutOwner,
-    current,
-    ordinaryReady,
-    now,
+  const workout = observeColdOverview(
+    'workoutHeart',
+    'read',
+    () =>
+      readOverviewHeartWorkout(
+        workoutOwner,
+        current,
+        now,
+        undefined,
+        compatibilityReady,
+      ),
+    read =>
+      read.result.status === 'available'
+        ? 'ready'
+        : read.result.status === 'emptyVisible'
+          ? 'verified-empty'
+          : 'unavailable',
   );
   const snapshotOf = (
     result: Awaited<typeof workout>,
@@ -84,5 +91,15 @@ export function createOverviewHeartGeneration(
       clearTimeout(timeout);
     }
   };
-  return { now, acceptOrdinary, retire, settled: settle() };
+  return { now, retire, settled: settle() };
+}
+
+/** A compatibility projection sharing the writer connection can hold admission. */
+export function createCompatibilityWorkoutGate(signal: AbortSignal) {
+  let accept!: (selected: boolean) => void;
+  const ready = new Promise<boolean>(resolve => {
+    accept = resolve;
+    signal.addEventListener('abort', () => resolve(false), { once: true });
+  });
+  return { ready, accept };
 }

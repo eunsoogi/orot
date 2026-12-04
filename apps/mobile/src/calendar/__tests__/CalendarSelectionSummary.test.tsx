@@ -24,6 +24,7 @@ test('shows the saved visit with a shared title and countdown, without an action
         linkedAppointment: null,
         selectedEvent: null,
         saving: false,
+        canConfirm: true,
         confirmSelectedEvent: jest.fn(),
         clearSelection: jest.fn(),
       }}
@@ -59,6 +60,7 @@ test('shows the saved visit with a shared title and countdown, without an action
         linkedAppointment: null,
         selectedEvent: draft,
         saving: false,
+        canConfirm: true,
         confirmSelectedEvent,
         clearSelection: jest.fn(),
       }}

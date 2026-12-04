@@ -21,6 +21,16 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
+        // Cold fixture setup can still own the startup surface when XCTest launches.
+        let overview = node(app, "overview-title")
+        let seedError = node(app, "ai-feature-appearance-seed-error")
+        let launchReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            overview.exists || seedError.exists
+        }, object: nil)
+        guard XCTWaiter.wait(for: [launchReady], timeout: 45) == .completed else {
+            XCTFail("Synthetic setup did not reach Overview or report an appearance seed error")
+            throw RouteError.conditionUnsatisfied
+        }
         try requireOverview(app)
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["overview-overview-sections"], name: "overview-entry-content-boundary", testCase: self, navigationID: "navigation-tab-overview")
         try submitSourceQuestion(app)
@@ -103,148 +113,83 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(citation), app.debugDescription)
     }
 
-    /// Use real root tabs and the existing committed synthetic answer with the user's unsent draft.
+    /// Treat a real History navigation as committed dismissal, never as animation reversal.
     @MainActor
-    private func verifyKeyboardAfterRootTabReturn(_ app: XCUIApplication) throws {
-        let input = node(app, "rag-conversation-input")
+    func testCanonicalOverviewComposerReopensAfterHistoryDismissal() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-OROT_TEST_SCENARIO", "ai-feature-visit-questions",
+            "-OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE", "synthetic",
+            "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        ]
+        app.launch()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+
+        let overview = node(app, "overview-title")
+        let onboarding = node(app, "assistant-appearance-scroll")
+        try waitForSettledRoute("Overview or real appearance onboarding must open") {
+            overview.exists || onboarding.exists
+        }
+        if !overview.exists {
+            let star = app.descendants(matching: .any).matching(identifier: "별").firstMatch
+            let save = app.buttons["assistant-appearance-save"]
+            try waitForSettledRoute("The real appearance control is actionable") { star.exists && star.isHittable }
+            star.tap()
+            guard FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll") != nil else {
+                throw SettledRouteError.unsatisfied
+            }
+            XCTAssertTrue(save.isEnabled && save.isHittable)
+            save.tap()
+        }
+        let input = app.textViews["rag-conversation-input"].firstMatch
         let keyboard = app.keyboards.firstMatch
-        let send = app.buttons["rag-conversation-send"].firstMatch
-        input.tap()
-        input.typeText("draft")
-        try requireOverviewDraft(input, send: send, keyboard: keyboard)
-
-        try visitRootTab("records", marker: node(app, "records-title"), in: app)
-        try require("Leaving Overview dismisses its keyboard") { !keyboard.exists }
-        try visitRootTab("overview", marker: node(app, "overview-title"), in: app)
-        try requireOverview(app)
-        try require("Original draft returns to the Overview composer") {
-            input.exists && input.isHittable && (input.value as? String)?.lowercased() == "draft"
-        }
-        input.tap()
-        try requireOverviewDraft(input, send: send, keyboard: keyboard)
-        try openTranscript(app)
-        let answer = node(app, "rag-conversation-answer-body")
-        let citation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기")).firstMatch
-        try require("The saved answer and citation remain reachable after tab return") {
-            answer.exists && answer.isHittable && citation.exists && citation.isHittable
-        }
-        // Pair the first post-keyboard rail owner with the terminal AX and native samples.
-        try require("History dismisses the Overview keyboard") { !keyboard.exists }
-        _ = NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "history-back-after-keyboard")
-        guard app.buttons["navigation-back"].waitForExistence(timeout: 8) else {
-            // Preserve the rendered rail alongside the accessibility failure evidence.
-            _ = NavigationUITestConditions.observationSnapshot(app, testCase: self, attachmentName: "history-back-native-geometry")
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "history-back-rendered"
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
-            let hierarchy = XCTAttachment(string: app.debugDescription)
-            hierarchy.name = "history-back-accessibility"
-            hierarchy.lifetime = .keepAlways
-            add(hierarchy)
-            throw RouteError.historyBackUnavailable
-        }
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        try requireOverview(app)
-        let transcript = node(app, "conversation-read-only-transcript")
-        try require("Back closes the read-only History route") { !transcript.exists }
-        XCTAssertEqual((input.value as? String)?.lowercased(), "draft")
-    }
-
-    /// Overview owns the stock composer while its History action owns completed replies and citations.
-    @MainActor
-    private func openTranscript(_ app: XCUIApplication) throws {
+        let send = node(app, "rag-conversation-send")
         let history = node(app, "conversation-composer-history")
-        try require("Overview History is reachable") { history.exists && history.isHittable }
-        history.tap()
-        try requireTranscript(app)
-    }
+        try waitForSettledRoute("Canonical Overview composer is ready") { overview.exists && input.exists && input.isHittable }
+        let selected = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
+        XCTAssertTrue(selected.control.isSelected)
+        XCTAssertGreaterThan(selected.toolbar.frame.midX, app.frame.midX)
+        XCTAssertGreaterThan(selected.toolbar.frame.height, selected.toolbar.frame.width)
+        XCTAssertFalse(keyboard.exists)
 
-    @MainActor
-    private func requireSourceDetail(_ app: XCUIApplication) throws {
-        let detail = node(app, "ai-feature-source-detail")
-        try require("Citation opens source detail") { detail.exists }
-    }
-
-    /// The vertical indicator and horizontal menu can borrow rail space while their content owners stay inside the lane.
-    @MainActor
-    private func captureSourceContentBoundary(_ app: XCUIApplication, name: String) throws {
-        try NavigationGeometryUITestConditions.captureChildBoundary(
-            app,
-            viewportIDs: ["ai-feature-source-heading", "ai-feature-source-detail-columns-primary", "ai-feature-source-selection-owner", "ai-feature-source-content"],
-            name: name,
-            testCase: self,
-        )
-    }
-
-    @MainActor
-    private func requireTranscript(_ app: XCUIApplication) throws {
-        let transcript = node(app, "conversation-read-only-transcript")
-        try require("History opens the read-only transcript") { transcript.exists }
-    }
-
-    @MainActor
-    private func requireOverview(_ app: XCUIApplication) throws {
-        let overview = app.buttons["navigation-tab-overview"] // Native selection identifies the active route.
-        let input = FormUITestConditions.multilineInput(app, identifier: "rag-conversation-input")
-        let seedError = node(app, "ai-feature-appearance-seed-error")
-        try require("Selected Overview composer input did not become hittable after synthetic appearance setup") {
-            seedError.exists || (input.exists && input.isHittable && overview.exists && overview.isSelected)
-        }
-        if seedError.exists {
-            throw RouteError.appearanceSeedFailed
-        }
-    }
-
-    @MainActor
-    private func visitRootTab(_ tab: String, marker: XCUIElement, in app: XCUIApplication) throws {
-        let identifier = "navigation-tab-\(tab)"
-        let control = app.buttons[identifier]
-        try require("Root tab is available: \(tab). \(NavigationUITestConditions.captureUnavailableRootTab(app, identifier, testCase: self))") { control.exists }
-        try NavigationUITestConditions.tapNavigation(app, identifier)
-        try require("Root tab opened its own route: \(tab)") { marker.exists }
-    }
-
-    @MainActor
-    private func requireOverviewDraft(_ input: XCUIElement, send: XCUIElement, keyboard: XCUIElement) throws {
-        try require("Draft, input and Send are reachable with the keyboard") {
-            (input.value as? String)?.lowercased() == "draft" &&
-                input.isHittable && send.isHittable && send.isEnabled && keyboard.exists && keyboard.isHittable
-        }
-        let top = keyboard.frame.minY
-        XCTAssertLessThanOrEqual(input.frame.maxY, top + 1)
-        XCTAssertLessThanOrEqual(send.frame.maxY, top + 1)
-    }
-
-    @MainActor
-    private func submitSourceQuestion(_ app: XCUIApplication) throws {
-        let input = node(app, "rag-conversation-input")
         input.tap()
         input.typeText("source")
-        let send = node(app, "rag-conversation-send")
-        try require("Synthetic source question is ready to send") { send.exists && send.isHittable && send.isEnabled }
+        try diagnoseFirstSourceReadiness(input: input, send: send, keyboard: keyboard, app: app)
         send.tap()
-        let stop = node(app, "rag-conversation-cancel")
-        // The glass action swaps between Send and Stop. The caller checks the separate History control.
-        try require("Synthetic request leaves the composer before opening History") {
-            (input.value as? String)?.lowercased() != "source" && !stop.exists
+        try waitForSettledRoute("The synthetic source request has completed") {
+            !self.node(app, "rag-conversation-cancel").exists && (input.value as? String)?.lowercased() != "source"
         }
-    }
-
-    /// Keep stock route checks bounded independently of the rapid keyboard transition observer.
-    @MainActor
-    private func require(_ description: @autoclosure () -> String, _ condition: @escaping () -> Bool) throws {
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-        guard XCTWaiter.wait(for: [ready], timeout: 12) == .completed else {
-            XCTFail(description())
-            throw RouteError.conditionUnsatisfied
+        if !keyboard.exists {
+            input.tap()
         }
-    }
+        input.typeText("draft")
+        try waitForSettledRoute("Draft and History are reachable before dismissal") {
+            (input.value as? String)?.lowercased() == "draft" &&
+                self.controlsAboveSettledKeyboard([input, send, history], keyboard: keyboard, app: app)
+        }
+        history.tap()
 
-    private enum RouteError: Error { case appearanceSeedFailed, historyBackUnavailable, conditionUnsatisfied }
-
-    @MainActor
-    private func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        UITestConditions.element(app, id)
+        let citation = try settledHistoryCitation(app, keyboard: keyboard, name: "source-journey-read-only-history")
+        citation.tap()
+        try settledSourceDetail(app)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        _ = try settledHistoryCitation(app, keyboard: keyboard, name: "source-journey-history-returned-from-source")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        try waitForSettledRoute("Canonical Overview restores the same draft before reopening") {
+            overview.exists && input.exists && input.isHittable && !keyboard.exists &&
+                (input.value as? String)?.lowercased() == "draft"
+        }
+        input.tap()
+        let q = keyboard.keys.matching(NSPredicate(format: "label ==[c] %@", "q")).firstMatch
+        try waitForSettledRoute("The reopened system key and the actual Send are reachable") {
+            self.controlsAboveSettledKeyboard([input, send], keyboard: keyboard, app: app) &&
+                q.exists && q.isHittable && keyboard.frame.contains(q.frame)
+        }
+        q.tap()
+        try waitForSettledRoute("The real keyboard edits the restored draft in the same composer") {
+            (input.value as? String)?.lowercased() == "draftq" &&
+                send.isEnabled && self.controlsAboveSettledKeyboard([input, send], keyboard: keyboard, app: app)
+        }
     }
 }

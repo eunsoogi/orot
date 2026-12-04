@@ -39,6 +39,7 @@ public final class HealthKitModule: RCTEventEmitter {
         // The probe selection is isolated to Simulator builds and protects real HealthKit data.
         let fixtureLock = NSLock()
         var syntheticFixtureFeatures = Set<String>()
+        var didRefuseSyntheticWorkoutPeriod = false
     #endif
 
     @objc(getAvailability:rejecter:)
@@ -113,6 +114,7 @@ public final class HealthKitModule: RCTEventEmitter {
         }
 
         #if DEBUG && targetEnvironment(simulator)
+            RecordsWorkoutHeartRateFixture.reportAuthorizationPath(hasSyntheticFixtures(for: plan.requestedFeatures))
             if hasSyntheticFixtures(for: plan.requestedFeatures) {
                 resolve(HealthKitBatchAuthorization.result(
                     availability: "available",

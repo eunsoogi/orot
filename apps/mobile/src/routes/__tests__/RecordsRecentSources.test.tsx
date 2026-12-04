@@ -113,10 +113,8 @@ test('groups recordings and imported documents and preserves their destinations'
       discardDocument: jest.fn().mockResolvedValue(undefined),
     };
     const onOpenSavedRecordings = jest.fn();
-    const onOpenRecentRecords = jest.fn();
     await render(
       <RecordsRoute
-        onOpenRecentRecords={onOpenRecentRecords}
         recordings={[
           recording,
           recordingSource(
@@ -146,6 +144,9 @@ test('groups recordings and imported documents and preserves their destinations'
       />,
     );
 
+    expect(
+      screen.getByRole('header', { name: '최근 저장한 자료' }),
+    ).toBeVisible();
     expect(screen.getByText('11월 2일 (오늘)')).toBeTruthy();
     expect(screen.getByText('Clinic summary.pdf')).toBeTruthy();
     expect(screen.getByText('추가 상담 1')).toBeTruthy();
@@ -157,8 +158,6 @@ test('groups recordings and imported documents and preserves their destinations'
       screen.queryByTestId('records-recent-source-recording-recent-older'),
     ).toBeNull();
 
-    await fireEvent.press(screen.getByTestId('records-recent-view-all'));
-    expect(onOpenRecentRecords).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByTestId('records-recent-source-recording-recent-older'),
     ).toBeNull();

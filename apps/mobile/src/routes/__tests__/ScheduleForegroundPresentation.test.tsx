@@ -126,7 +126,7 @@ test('unchanged EventKit return keeps the selected month and reads again on a so
     expect(screen.getByText('Updated calendar event')).toBeTruthy();
     expect(screen.queryByText('Original calendar event')).toBeNull();
   } finally {
-    sync.stop();
+    await act(() => sync.stop());
     appState.mockRestore();
     AppState.currentState = originalPhase;
     jest.useRealTimers();

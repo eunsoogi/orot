@@ -15,20 +15,23 @@ type Admission = Readonly<{ signal: AbortSignal; proof: ReadProof }>;
 export function stageLiveResponsesResults(
   input: Admission & {
     readonly results: readonly ApprovedResult[];
+    readonly scope: {
+      readonly functionIds: readonly string[];
+      readonly current: () => boolean;
+    };
   },
 ) {
-  const { signal, proof } = input;
+  const { signal, proof, scope } = input;
+  const { current: ownerCurrent } = scope;
+  const functions = [...scope.functionIds];
   let staged: readonly ApprovedResult[] | undefined = Object.freeze(
     input.results.map(result => Object.freeze({ ...result })),
   );
   let consumed = false;
   let disposed = false;
-  const clear = () => {
+  const retire = () => {
     staged = undefined;
     signal.removeEventListener('abort', retire);
-  };
-  const retire = () => {
-    clear();
     if (disposed) return;
     disposed = true;
     proof.dispose();
@@ -37,11 +40,13 @@ export function stageLiveResponsesResults(
   else signal.addEventListener('abort', retire, { once: true });
   if (
     !staged?.length ||
+    staged.length > 8 ||
+    functions.length !== staged.length ||
+    staged.some((result, index) => result.id !== functions[index]) ||
     staged.some(
       ({ id, output }) =>
         typeof id !== 'string' ||
-        !id ||
-        id.length > 256 ||
+        !/^[A-Za-z0-9_-]{1,256}$/u.test(id) ||
         typeof output !== 'string' ||
         !output,
     ) ||
@@ -51,17 +56,24 @@ export function stageLiveResponsesResults(
   return {
     retire,
     async admit(
-      handoff: (approved: readonly StagedResult[]) => Promise<unknown>,
+      handoff: (
+        approved: readonly StagedResult[],
+        current: () => boolean,
+      ) => Promise<unknown>,
     ) {
       const candidate = staged;
       if (!candidate || consumed) return;
       consumed = true;
       const current = () =>
-        staged === candidate &&
+        !disposed &&
         !signal.aborted &&
+        ownerCurrent() &&
         proof.current() &&
         candidate.every(result => result.current()) &&
-        proof.current();
+        proof.current() &&
+        ownerCurrent() &&
+        !signal.aborted &&
+        !disposed;
       try {
         for (const result of candidate) {
           if (!current() || !(await result.reproveSource()) || !current())
@@ -72,8 +84,9 @@ export function stageLiveResponsesResults(
           candidate.map(({ id, output }) => Object.freeze({ id, output })),
         );
         if (!current()) return;
-        clear();
-        await handoff(approved);
+        // Retain the abort observer while the native handoff is pending.
+        staged = undefined;
+        await handoff(approved, current);
       } finally {
         retire();
       }
@@ -84,11 +97,16 @@ export function stageLiveResponsesResults(
 /** Current Live transport deliberately consumes the same local proof for one result. */
 export function stageLiveResponsesResult(input: ApprovedResult & Admission) {
   const { signal, proof, ...result } = input;
-  const batch = stageLiveResponsesResults({ signal, proof, results: [result] });
+  const batch = stageLiveResponsesResults({
+    signal,
+    proof,
+    scope: { functionIds: [result.id], current: result.current },
+    results: [result],
+  });
   return {
     admit: (handoff: (approved: string) => Promise<unknown>) =>
-      batch.admit(async ([approved]) => {
-        if (approved) await handoff(approved.output);
+      batch.admit(async ([approved], current) => {
+        if (approved && current()) await handoff(approved.output);
       }),
   };
 }

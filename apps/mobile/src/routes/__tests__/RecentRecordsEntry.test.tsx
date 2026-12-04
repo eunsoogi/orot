@@ -1,5 +1,5 @@
 import { rewindBeforeMemoryMetadata } from '../../../../../packages/storage/__tests__/historicalMigrationSupport';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
@@ -157,15 +157,6 @@ test('an indexed source failure leaves the verified report visible without banne
     expect(screen.queryByTestId('records-recent-sources-retry')).toBeNull();
     expect(screen.queryByText('Synthetic carried-forward file')).toBeNull();
     expect(jest.mocked(loadRecentSourceMaterial)).toHaveBeenCalledTimes(1);
-    await rewindBeforeMemoryMetadata(f.database, 17);
-    await runMigrations(f.database);
-    await fireEvent.press(screen.getByTestId('records-recent-view-all'));
-    expect(
-      await screen.findByText('Synthetic carried-forward file'),
-    ).toBeTruthy();
-    expect(screen.getByTestId('records-recent-source-visit:30')).toBeTruthy();
-    expect(screen.queryByTestId('records-recent-partial')).toBeNull();
-    expect(jest.mocked(loadRecentSourceMaterial)).toHaveBeenCalledTimes(2);
   } finally {
     await mounted?.unmount();
     f.close();

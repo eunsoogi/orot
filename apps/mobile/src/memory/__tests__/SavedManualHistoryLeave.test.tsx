@@ -4,6 +4,12 @@ import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import {
+  installReportAppState,
+  reportNativeWitness,
+} from '../../routes/testSupport/generatedReportPublicSourceFixture';
+import { bindSavedMemoryDatabase } from '../savedMemoryReturn';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import {
@@ -15,6 +21,20 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+jest.mock(
+  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () => ({
+    hasAppointmentPreparationSnapshotSurface: true,
+    AppointmentPreparationSnapshotSurface: ({
+      children,
+    }: {
+      children: import('react').ReactNode;
+    }) => children,
+  }),
+);
+jest.mock('../../ragConversation/conversationExecutionNative', () => ({
+  conversationExecutionNative: jest.fn(),
+}));
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: jest.fn(),
@@ -169,5 +189,51 @@ test('canceling route departure preserves the editor until the draft is discarde
   } finally {
     alert.mockRestore();
     appState.mockRestore();
+  }
+});
+
+test('normal app return keeps the manual correction input mounted until actual lock', async () => {
+  AppState.currentState = 'active';
+  const move = installReportAppState();
+  const witness = reportNativeWitness();
+  jest.mocked(conversationExecutionNative).mockReturnValue(witness.adapter);
+  jest.mocked(openLocalManualHistoryRepository).mockResolvedValue({
+    list: jest.fn(),
+    create: jest.fn(),
+    correct: jest.fn(),
+    delete: jest.fn(),
+    history: jest.fn().mockResolvedValue([original]),
+  });
+  const rows = await readFixtureRows();
+  bindSavedMemoryDatabase(rows, () => true);
+  const load = jest.fn().mockResolvedValue(rows);
+  const view = await render(
+    <SavedMemoryDetail
+      memoryId={'manual-history:' + original.id}
+      load={load}
+    />,
+  );
+  try {
+    await fireEvent.press(await screen.findByTestId('manual-history-correct'));
+    const input = screen.getByTestId('manual-history-title-input');
+    await fireEvent.changeText(input, 'Unsaved correction');
+    jest
+      .mocked(witness.adapter.protectedDataAvailable)
+      .mockResolvedValueOnce(null);
+    await move('background');
+    await move('active');
+    expect(screen.getByDisplayValue('Unsaved correction')).toBe(input);
+    expect(screen.getByTestId('manual-history-save')).toBeDisabled();
+    await fireEvent.changeText(input, 'Still editing');
+    await move('background');
+    await move('active');
+    expect(screen.getByDisplayValue('Still editing')).toBe(input);
+    expect(screen.getByTestId('manual-history-save')).toBeEnabled();
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(() => witness.set(false, true));
+    expect(screen.queryByDisplayValue('Still editing')).toBeNull();
+  } finally {
+    await view.unmount();
+    jest.restoreAllMocks();
   }
 });

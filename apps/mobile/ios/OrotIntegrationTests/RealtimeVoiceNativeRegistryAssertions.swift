@@ -34,6 +34,55 @@ enum RealtimeVoiceNativeRegistryAssertions {
         }
     }
 
+    static func assertManifestBindsExactCanonicalIDsAndSchemas() throws {
+        let read: [String: Any] = [
+            "name": "sample-read", "description": "Synthetic read",
+            "parameters": ["type": "object", "properties": ["query": ["type": "string"]]],
+        ]
+        let change: [String: Any] = [
+            "name": "orot_live_tool_1", "canonicalId": "sample.change",
+            "description": "Synthetic change", "parameters": ["type": "object"],
+        ]
+        let catalog = [read, change]
+        let manifest = try XCTUnwrap(LiveNativeToolManifest(requested: catalog, authorized: catalog))
+        XCTAssertEqual(manifest.canonicalID(for: "sample-read"), "sample-read")
+        XCTAssertEqual(manifest.canonicalID(for: "orot_live_tool_1"), "sample.change")
+        XCTAssertNil(manifest.canonicalID(for: "sample.change"))
+        XCTAssertNil(manifest.canonicalID(for: "unsupported"))
+        let responses = try XCTUnwrap(manifest.configuration(model: "synthetic")["responses"] as? [String: Any])
+        let tools = try XCTUnwrap(responses["tools"] as? [[String: Any]])
+        XCTAssertEqual(tools.compactMap { $0["name"] as? String }, ["sample-read", "orot_live_tool_1"])
+        XCTAssertNil(tools[1]["canonicalId"])
+
+        var changedIdentity = change
+        changedIdentity["canonicalId"] = "another.change"
+        var changedSchema = change
+        changedSchema["parameters"] = ["type": "object", "additionalProperties": false]
+        for invalid in [[read], [change, read], [read, changedIdentity], [read, changedSchema]] {
+            XCTAssertNil(LiveNativeToolManifest(requested: invalid, authorized: catalog))
+        }
+        var duplicateID = read
+        duplicateID["canonicalId"] = "sample.change"
+        var shadowing = read
+        shadowing["canonicalId"] = "orot_live_tool_1"
+        for invalid in [[read, read], [change, change], [change, duplicateID], [change, shadowing]] {
+            XCTAssertNil(LiveNativeToolManifest(requested: invalid, authorized: invalid))
+        }
+    }
+
+    static func preparedCatalog() throws -> String {
+        var entry = LiveCanonicalContextV3Transport.stock
+        entry["canonicalId"] = try XCTUnwrap(entry["name"] as? String)
+        return try String(decoding: JSONSerialization.data(withJSONObject: [entry]), as: UTF8.self)
+    }
+
+    static func attest(_ item: [String: String], pins: LiveCommonV3SourcePins) throws -> Bool {
+        try pins.attest(call: XCTUnwrap(item["callId"]), session: XCTUnwrap(item["sessionId"]),
+                        delegation: XCTUnwrap(item["delegationId"]), response: XCTUnwrap(item["responseId"]),
+                        challenge: XCTUnwrap(item["challengeId"]), function: XCTUnwrap(item["toolCallId"]),
+                        catalog: preparedCatalog())
+    }
+
     private static func admission(model: String, functionName: String, allowed: Bool) -> LiveResponsesAdmission {
         LiveResponsesAdmission(
             backendModel: model, functionName: functionName, backendAllowed: { allowed },
@@ -84,6 +133,15 @@ enum RealtimeVoiceNativeRegistryAssertions {
                 let ack = try XCTUnwrap(factory.acknowledge(owner))
                 XCTAssertEqual(ack["sessionId"] as? String, owner.sessionID)
                 XCTAssertNil(factory.acknowledge(owner))
+                let unsupported = LiveResponsesAdmission.Request(owner: owner, delegationID: request.delegationID,
+                                                                 responseID: request.responseID, functionID: request.functionID,
+                                                                 name: "save-past-health-history", canonicalArguments: "{}")
+                let stale = LiveResponsesAdmission.Request(owner: owner, delegationID: request.delegationID,
+                                                           responseID: "stale-response", functionID: request.functionID,
+                                                           name: request.name, canonicalArguments: "{}")
+                XCTAssertNil(factory.begin(unsupported))
+                XCTAssertNil(factory.begin(stale))
+                XCTAssertTrue(task.writes.isEmpty)
                 let body = try XCTUnwrap(factory.begin(request))
                 let item = try XCTUnwrap((body["calls"] as? [[String: Any]])?.first)
                 let challenge = try XCTUnwrap(item["challengeId"] as? String)

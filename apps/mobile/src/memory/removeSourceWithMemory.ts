@@ -143,6 +143,8 @@ export async function removeLocalSourceWithMemory(
                   rag.deleteChunks([], [normalizedSourceId], transaction),
                 ...(timingProbe ? [observeDelete] : []),
               ),
+            // A concurrent deletion can leave the source absent without this write committing a delete.
+            deleted => (deleted ? 'success' : 'unchanged'),
           );
         },
         deletionReferences,

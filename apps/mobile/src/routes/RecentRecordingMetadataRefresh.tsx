@@ -105,15 +105,15 @@ export function RecentRecordingMetadataRefresh({
     const read = async (): Promise<RecentRecordingMetadata> => {
       const native = conversationExecutionNative();
       if (!native?.bridgeAvailable) return { status: 'unavailable' };
-      if ((await native.protectedDataAvailable()) !== true)
-        return { status: 'protected' };
-      if (!still()) return { status: 'unavailable' };
+      const before = await native.protectedDataAvailable();
+      if (!still() || before == null) return { status: 'unavailable' };
+      if (!before) return { status: 'protected' };
       acceptGesture();
       const source = await readSelectedRecentRecording(id);
       if (!still()) return { status: 'unavailable' };
-      if ((await native.protectedDataAvailable()) !== true)
-        return { status: 'protected' };
-      if (!still()) return { status: 'unavailable' };
+      const after = await native.protectedDataAvailable();
+      if (!still() || after == null) return { status: 'unavailable' };
+      if (!after) return { status: 'protected' };
       return source?.id === id && source.sourceKind === 'audio_recording'
         ? { status: 'ready', durationMs: source.recordingDurationMs ?? null }
         : { status: 'missing' };

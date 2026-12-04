@@ -174,6 +174,7 @@ describe('CalendarAutoSyncController foreground authority', () => {
     const denial = { ...edited, access: 'denied' as const };
     const readEventSourceState = jest
       .fn()
+      .mockRejectedValueOnce(new Error('Temporary EventKit probe failure'))
       .mockResolvedValueOnce(edited)
       .mockResolvedValueOnce(denial);
     const listUpcomingEvents = jest
@@ -195,6 +196,15 @@ describe('CalendarAutoSyncController foreground authority', () => {
 
     try {
       await controller.start();
+      const settled = controller.getSnapshot();
+      const authority = settled.timelineAuthority!;
+      const oldRead = authority.captureRead();
+      returnToForeground();
+      await Promise.resolve();
+      expect(controller.getSnapshot()).toBe(settled);
+      expect(authority.canRead()).toBe(false);
+      expect(oldRead()).toBe(false);
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(1);
       const changed = waitForEvents(controller, 'edited');
       returnToForeground();
       await changed;

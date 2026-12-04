@@ -57,7 +57,7 @@ test('selects the matching existing session without attaching or sending another
   expect(await open(identity)).toBe('opened');
   expect(select).toHaveBeenCalledWith(2);
   expect(attachExisting).not.toHaveBeenCalled();
-  expect(push).toHaveBeenCalledWith('rag-conversation');
+  expect(push).toHaveBeenCalledWith('conversation-follow-up');
   expect(replyFocus.get()).toEqual({
     sessionId: 2,
     messageId: 'answer',

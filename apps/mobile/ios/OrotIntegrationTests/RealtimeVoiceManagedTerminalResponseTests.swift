@@ -161,9 +161,8 @@ extension RealtimeVoiceLifecycleTests {
         let challenge = try XCTUnwrap(item["challengeId"])
         XCTAssertTrue(pins.isCurrent(call: owner.callID, session: owner.sessionID, delegation: "delegation-a",
                                      response: "response-a", challenge: challenge, function: "function-a"))
-        XCTAssertFalse(pins.claim("other-call", challenge, output))
-        XCTAssertTrue(pins.claim(owner.callID, challenge, output))
-        XCTAssertFalse(pins.claim(owner.callID, challenge, output + " "))
+        try RealtimeVoiceNativeRegistryAssertions.assertPreparedAdmission(item, pins: pins, owner: owner,
+                                                                          challenge: challenge, output: output)
         let retired = expectation(description: "only the independent source retirement settles false")
         factory.settleBridge(callId: owner.callID, challenge: challenge, exact: output) {
             XCTAssertFalse($0)
@@ -174,6 +173,7 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertEqual((wire.first?["item"] as? [String: Any])?["output"] as? String, output)
         XCTAssertEqual(currentWire?(), true)
         pins.retire(call: owner.callID, challenge: challenge)
+        XCTAssertFalse(try RealtimeVoiceNativeRegistryAssertions.attest(item, pins: pins))
         XCTAssertEqual(currentWire?(), false)
         XCTAssertFalse(try XCTUnwrap(ticket).submit { XCTFail("Retired source cannot reach socket.") })
         await fulfillment(of: [retired], timeout: 1)
@@ -182,13 +182,13 @@ extension RealtimeVoiceLifecycleTests {
     #if OROT_TESTS && targetEnvironment(simulator)
         @MainActor
         func testManagedCompletedBatchRequiresAllProofsBeforeActualFIFO() async throws {
-            for mode in ["owned", "missing", "retired", "ordinary"] {
+            for mode in ["owned", "missing", "retired", "wrong-recipient", "replaced-recipient", "ordinary"] {
                 let task = HeldContinuationSocketTask()
                 let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { task }))
                 socket.open(model: "gpt-live-1.1", key: "synthetic")
                 defer { socket.close() }
                 socket.failed = { [weak socket] in socket?.close() }
-                var alive = true, released = 0, reads = 0
+                var alive = true, released = 0, reads = 0; var recipient = fixtureBatchRecipient
                 let ready = expectation(description: "actual wire or fail-closed queue decision")
                 let owner = LiveResponsesAdmission.Owner(callID: "fixture-call", sessionID: "fixture-session", epoch: UUID())
                 var admission = managedAdmission { _, finish in
@@ -197,15 +197,7 @@ extension RealtimeVoiceLifecycleTests {
                     return {}
                 }
                 if mode != "ordinary" {
-                    admission.batchProof = { request, text in
-                        let first = request.functionID == "function-a"
-                        guard first || mode != "missing" else { return nil }
-                        let scope = LiveNativeResultBatch.Owner(call: owner.callID, session: owner.sessionID, epoch: owner.epoch,
-                                                                delegation: request.delegationID, response: request.responseID)
-                        return .init(owner: scope, function: request.functionID, text: text, kind: .aggregate,
-                                     sourceCurrent: { $0 == scope && $1 == request.functionID && $2 == Data(text.utf8) && (first || alive) },
-                                     release: { released += 1 })
-                    }
+                    admission.useFixtureBatch(owner: owner, mode: mode, currentRecipient: { recipient }, sourceCurrent: { alive }, release: { released += 1 })
                 }
                 let bridge = try LiveResponsesToolBridge(admission: admission, registry: XCTUnwrap(LiveNativeToolRegistry(admission: admission)), sendBatch: {
                     let sent = socket.sendTicketedToolBatch($0)
@@ -227,22 +219,25 @@ extension RealtimeVoiceLifecycleTests {
                 }
                 await fulfillment(of: [ready], timeout: 1)
                 XCTAssertEqual(reads, mode == "ordinary" ? 0 : 2)
-                if mode == "missing" || mode == "ordinary" {
+                if ["missing", "ordinary", "wrong-recipient"].contains(mode) {
                     XCTAssertTrue(task.frames.isEmpty)
-                    XCTAssertEqual(released, mode == "missing" ? 1 : 0)
+                    XCTAssertEqual(released, mode == "ordinary" ? 0 : (mode == "missing" ? 1 : 2))
                     continue
                 }
                 XCTAssertEqual(task.frames, ["function-a"])
+                if mode == "replaced-recipient" {
+                    recipient = replacementBatchRecipient
+                }
                 alive = mode != "retired"
                 task.completions.removeFirst()(nil)
                 await drainContinuationCallbacks()
-                if alive {
+                if mode == "owned" {
                     task.completions.removeFirst()(nil)
                     await drainContinuationCallbacks()
                     task.completions.removeFirst()(nil)
                     await drainContinuationCallbacks()
                 }
-                XCTAssertEqual(task.frames, alive ? ["function-a", "function-b", "response.create"] : ["function-a"])
+                XCTAssertEqual(task.frames, mode == "owned" ? ["function-a", "function-b", "response.create"] : ["function-a"])
                 XCTAssertEqual(released, 2)
             }
         }

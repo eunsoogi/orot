@@ -22,6 +22,11 @@ class RecordsSnapshotSurface: RCTView {
         didSet { setNeedsLayout() }
     }
 
+    @objc var diagnosticPaintToken: NSNumber? {
+        didSet { setNeedsLayout() }
+    }
+
+    private var reportedDiagnosticPaint: Int?
     @objc var retireOnWindowRebind = false
     @objc var parkOnSameWindowDetach = false
     private var parkedGeneration: Int?
@@ -124,10 +129,21 @@ class RecordsSnapshotSurface: RCTView {
         _ = reconcileParkedWindow()
         shield?.keepLocalCoverInFront(of: self)
         attachIfCurrent()
-        guard !isHidden, let value = presentationGeneration,
-              value.intValue > 0, Double(value.intValue) == value.doubleValue
-        else { return }
-        _ = shield?.acknowledgePresented(owner: self, generation: value.intValue)
+        guard !isHidden else { return }
+        if let value = presentationGeneration,
+           value.intValue > 0, Double(value.intValue) == value.doubleValue
+        {
+            _ = shield?.acknowledgePresented(owner: self, generation: value.intValue)
+        }
+        if !isAppointmentPreparation, ProcessDiagnosticWitness.current != nil,
+           let token = diagnosticPaintToken?.intValue, token > 0,
+           token != reportedDiagnosticPaint,
+           shield?.isUncoveredPresentation(owner: self) == true,
+           let onRecordsCoverage
+        {
+            reportedDiagnosticPaint = token
+            onRecordsCoverage(["kind": "diagnostic_presented", "generation": token])
+        }
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -210,41 +226,5 @@ final class RecordsSnapshotSurfaceManager: RCTViewManager {
 
     override func view() -> UIView! {
         RecordsSnapshotSurface()
-    }
-}
-
-final class AppointmentPreparationSnapshotSurface: RecordsSnapshotSurface {
-    override var isAppointmentPreparation: Bool {
-        true
-    }
-}
-
-@objc(AppointmentPreparationSnapshotSurfaceManager)
-final class AppointmentPreparationSnapshotSurfaceManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool {
-        true
-    }
-
-    override func view() -> UIView! {
-        AppointmentPreparationSnapshotSurface()
-    }
-}
-
-@MainActor
-final class AppointmentSnapshotShields {
-    private let owners = NSMapTable<UIView, RecordsSnapshotShield>.weakToStrongObjects()
-    func shield(for owner: UIView) -> RecordsSnapshotShield {
-        if let existing = owners.object(forKey: owner) {
-            return existing
-        }
-        let shield = RecordsSnapshotShield(localOnly: true)
-        owners.setObject(shield, forKey: owner)
-        return shield
-    }
-
-    func apply(_ action: (RecordsSnapshotShield) -> Void) {
-        for case let shield as RecordsSnapshotShield in owners.objectEnumerator()?.allObjects ?? [] {
-            action(shield)
-        }
     }
 }

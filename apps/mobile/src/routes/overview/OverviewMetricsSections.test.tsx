@@ -26,7 +26,6 @@ test('keeps compact section separation independent of widget card spacing', asyn
         appointment={null}
         appointmentState="ready"
         onOpenSchedule={jest.fn()}
-        onPrepareVisit={jest.fn()}
       />
       <OverviewMetrics />
     </View>,

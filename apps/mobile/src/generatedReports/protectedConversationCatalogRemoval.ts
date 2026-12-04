@@ -3,6 +3,7 @@ import { prepareConversationCatalogRemoval } from './conversationCatalogExclusio
 import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 import { prepareOtherCatalogRemoval } from './otherCatalogExclusions';
 import type { GeneratedReportReader } from './types';
+import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
 
 export function protectedConversationCatalogRemoval(
   database: SqlDatabase,
@@ -28,7 +29,10 @@ export function protectedConversationCatalogRemoval(
       keep = true;
       return async () => {
         try {
-          return await run();
+          const deleted = await run();
+          // Observers may retire this prompt. Publish only after SQLite commits.
+          if (deleted) notifyLocalSourceDeleted();
+          return deleted;
         } finally {
           protection.dispose();
         }

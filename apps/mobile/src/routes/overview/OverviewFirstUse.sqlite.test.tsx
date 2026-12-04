@@ -33,11 +33,7 @@ test('confirmed empty Overview offers optional model settings, draft-only exampl
       screen
         .getAllByTestId(/^overview-(first-use|quick-actions|next-visit-panel)$/)
         .map(element => element.props.testID),
-    ).toEqual([
-      'overview-first-use',
-      'overview-quick-actions',
-      'overview-next-visit-panel',
-    ]);
+    ).toEqual(['overview-first-use', 'overview-next-visit-panel']);
     await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
     expect(f.openModel).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: example }));

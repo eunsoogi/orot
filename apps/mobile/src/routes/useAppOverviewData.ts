@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
@@ -28,7 +29,6 @@ export function useAppOverviewData(
   const [appointments, setAppointments] = useState<readonly Appointment[]>([]);
   const [appointmentState, setAppointmentState] =
     useState<LibraryLoadState>('loading');
-  const [appointmentRefreshing, setAppointmentRefreshing] = useState(false);
   const [recordings, setRecordings] = useState<
     readonly RecordingSourceRecord[]
   >([]);
@@ -79,16 +79,21 @@ export function useAppOverviewData(
       const request = ++appointmentRequest.current;
       appointmentPending.current = request;
       if (activeRef.current) {
-        setAppointmentRefreshing(true);
         setAppointmentState(current =>
           preserveSettled && current === 'ready' ? 'ready' : 'loading',
         );
       }
       try {
-        const repository = await loadAppointments();
+        const repository = await observeColdOverview(
+          'nextVisit',
+          'owner',
+          loadAppointments,
+        );
         if (!activeRef.current || request !== appointmentRequest.current)
           return;
-        const next = await repository.list();
+        const next = await observeColdOverview('nextVisit', 'read', () =>
+          repository.list(),
+        );
         if (!activeRef.current || request !== appointmentRequest.current)
           return;
         appointmentOwner.current = loadAppointments;
@@ -111,8 +116,6 @@ export function useAppOverviewData(
       } finally {
         if (appointmentPending.current === request) {
           appointmentPending.current = undefined;
-          if (activeRef.current && request === appointmentRequest.current)
-            setAppointmentRefreshing(false);
         }
       }
     },
@@ -164,7 +167,6 @@ export function useAppOverviewData(
           appointmentSettled.current = false;
           appointmentRequest.current += 1;
           appointmentPending.current = undefined;
-          setAppointmentRefreshing(false);
           setAppointments([]);
           setAppointmentState('loading');
           if (overviewVisible.current) refreshAppointments();
@@ -225,13 +227,6 @@ export function useAppOverviewData(
     appointmentState: currentAppointmentOwner
       ? appointmentState
       : ('loading' as const),
-    // Before the tab-return effect starts an unobserved source's reread,
-    // retained card data is visible but cannot authorize a quick visit action.
-    appointmentVerificationPending:
-      appointmentRefreshing ||
-      (!observedAppointments &&
-        overviewActive &&
-        !previousOverviewActive.current),
     nextAppointment: currentAppointmentOwner ? nextAppointment : null,
     recordings,
     recordingState,

@@ -44,46 +44,37 @@ beforeEach(() => {
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
 });
-test.each([false, true])(
-  'document detail is a native pop destination from full list=%s',
-  async full => {
-    const controller = await renderRoute();
-    await screen.findByTestId('medical-document-source-0');
-    if (full)
-      await fireEvent.press(screen.getByTestId('records-recent-view-all'));
-    const owner = controller.getSnapshot().currentRoute.key;
-    await fireEvent.press(
-      await screen.findByTestId('medical-document-source-0'),
-    );
-    await screen.findByTestId('medical-document-source-view');
-    expect(controller.getSnapshot().currentRoute.name).toBe(
-      'medical-document-detail',
-    );
-    expect(controller.getSnapshot().canGoBack).toBe(true);
-    expect(screen.queryByTestId('records-recent-sources')).toBeNull();
-    expect(screen.queryByTestId('records-hub-header')).toBeNull();
-    expect(screen.queryByTestId('records-section-tabs')).toBeNull();
-    expect(screen.getAllByTestId('medical-document-delete')).toHaveLength(1);
-    expect(
-      within(screen.getByTestId('navigation-page-action-surface')).getByTestId(
-        'medical-document-delete',
-      ),
-    ).toBeTruthy();
-    expect(
-      within(screen.getByTestId('medical-document-source-view')).queryByTestId(
-        'medical-document-delete',
-      ),
-    ).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
-    expect(controller.getSnapshot().currentRoute.key).toBe(owner);
-    await fireEvent.press(
-      await screen.findByTestId('medical-document-source-0'),
-    );
-    await screen.findByTestId('medical-document-source-view');
-    await fireEvent.press(screen.getByTestId('navigation-back'));
-    expect(controller.getSnapshot().currentRoute.key).toBe(owner);
-  },
-);
+test('document detail is a native pop destination from the summary', async () => {
+  const controller = await renderRoute();
+  await screen.findByTestId('medical-document-source-0');
+  const owner = controller.getSnapshot().currentRoute.key;
+  await fireEvent.press(await screen.findByTestId('medical-document-source-0'));
+  await screen.findByTestId('medical-document-source-view');
+  expect(controller.getSnapshot().currentRoute.name).toBe(
+    'medical-document-detail',
+  );
+  expect(controller.getSnapshot().canGoBack).toBe(true);
+  expect(screen.queryByTestId('records-recent-sources')).toBeNull();
+  expect(screen.queryByTestId('records-hub-header')).toBeNull();
+  expect(screen.queryByTestId('records-section-tabs')).toBeNull();
+  expect(screen.getAllByTestId('medical-document-delete')).toHaveLength(1);
+  expect(
+    within(screen.getByTestId('navigation-page-action-surface')).getByTestId(
+      'medical-document-delete',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByTestId('medical-document-source-view')).queryByTestId(
+      'medical-document-delete',
+    ),
+  ).toBeNull();
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(controller.getSnapshot().currentRoute.key).toBe(owner);
+  await fireEvent.press(await screen.findByTestId('medical-document-source-0'));
+  await screen.findByTestId('medical-document-source-view');
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(controller.getSnapshot().currentRoute.key).toBe(owner);
+});
 
 test('deletion invalidation clears excerpts while cleanup blocks Back, then returns to the owning list', async () => {
   let finish!: (value: { cleanupPending: boolean }) => void;

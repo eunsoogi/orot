@@ -63,7 +63,12 @@ export type EvidenceSourceDocument =
     };
 
 export type EvidenceSourceReadResult =
-  | { readonly status: 'available'; readonly document: EvidenceSourceDocument }
+  | {
+      readonly status: 'available';
+      readonly document: EvidenceSourceDocument;
+      /** Display-only owner witness for an already admitted archived citation. */
+      readonly retainedSourceCurrent?: () => boolean;
+    }
   | {
       readonly status: 'missing' | 'changed' | 'unavailable';
       readonly reason?: 'unverifiable_legacy_period';

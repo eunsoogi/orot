@@ -44,7 +44,8 @@ export type RecordingDeletionTimingSpan =
   | 'audio-cleanup'
   | 'list-summary-read';
 
-export type RecordingDeletionTimingOutcome = 'success' | 'failure';
+export type RecordingDeletionTimingOutcome =
+  'success' | 'failure' | 'unchanged';
 
 /** The opt-in observer records only deletion stage names and monotonic elapsed time. */
 export interface RecordingDeletionTimingProbe {
@@ -101,6 +102,7 @@ export function withRecordingDeletionTiming<T>(
   probe: RecordingDeletionTimingProbe | undefined,
   stage: RecordingDeletionTimingSpan,
   operation: () => Promise<T>,
+  classifyResult?: (value: T) => RecordingDeletionTimingOutcome,
 ): Promise<T> {
   if (!probe) return operation();
   beginRecordingDeletionTiming(probe, stage);
@@ -115,7 +117,11 @@ export function withRecordingDeletionTiming<T>(
 
   return result.then(
     value => {
-      endRecordingDeletionTiming(probe, stage, 'success');
+      endRecordingDeletionTiming(
+        probe,
+        stage,
+        classifyResult?.(value) ?? 'success',
+      );
       return value;
     },
     error => {

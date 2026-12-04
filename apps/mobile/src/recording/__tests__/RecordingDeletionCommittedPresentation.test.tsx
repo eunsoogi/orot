@@ -3,6 +3,11 @@ import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository } from '@orot/storage';
 import RecordingLibraryPanel from '../RecordingLibraryPanel';
 import { createRecordingLibraryService } from '../recordingLibraryService';
+import {
+  RecordingDeletionTimingContext,
+  withRecordingDeletionTiming,
+} from '../recordingDeletionTiming';
+import { RecordingDeletionTimingProbe } from '../recordingDeletionTimingProbe';
 import { savedSource } from '../recordingScreenSupport';
 import {
   confirmNativeDeletion,
@@ -18,6 +23,8 @@ test('hides the committed row before held cleanup while the audio queue and rout
   const reconcile = jest.fn(async () => {});
   const onSourceDeleted = jest.fn();
   const onBusyChange = jest.fn();
+  let now = 0;
+  const probe = new RecordingDeletionTimingProbe(() => now);
   let persisted = true;
   let queuedRead: Promise<unknown> | undefined;
   const service = createRecordingLibraryService({
@@ -28,9 +35,18 @@ test('hides the committed row before held cleanup while the audio queue and rout
       }) as unknown as RecordRepository,
     assertRecordingStopped: async () => {},
     openMemory: async () => ({}) as AgentMemoryService,
-    removeSource: async () => {
-      await database.wait();
-      persisted = false;
+    removeSource: async (_sourceId, _memory, timing) => {
+      await withRecordingDeletionTiming(
+        timing,
+        'database-delete-commit',
+        async () => {
+          await database.wait();
+          now = 5_000;
+          persisted = false;
+        },
+      );
+      // Model a distinct handoff from the committed write to the presentation receipt.
+      now += 7;
       return { sourceDeleted: true, memoriesDeleted: 0 };
     },
     audioDeletion: {
@@ -46,11 +62,13 @@ test('hides the committed row before held cleanup while the audio queue and rout
   // This fixture exercises the real deletion adapter and staged audio queue, without native storage.
   try {
     await render(
-      <RecordingLibraryPanel
-        service={{ ...service, listSummaries: undefined }}
-        onSourceDeleted={onSourceDeleted}
-        onBusyChange={onBusyChange}
-      />,
+      <RecordingDeletionTimingContext.Provider value={probe}>
+        <RecordingLibraryPanel
+          service={{ ...service, listSummaries: undefined }}
+          onSourceDeleted={onSourceDeleted}
+          onBusyChange={onBusyChange}
+        />
+      </RecordingDeletionTimingContext.Provider>,
     );
     const row = `recording-library-item-${savedSource.id}`;
     await requestLibraryRowDeletion(savedSource.id);
@@ -68,17 +86,28 @@ test('hides the committed row before held cleanup while the audio queue and rout
     expect(screen.queryByTestId('recording-delete-progress')).toBeNull();
     expect(onSourceDeleted).not.toHaveBeenCalled();
     expect(onBusyChange).toHaveBeenLastCalledWith(true);
+    expect(probe.snapshot().durationsMs).toMatchObject({
+      confirmationToDatabaseCommit: 5_000,
+      databaseCommitToListRefresh: 7,
+      confirmationToListRefresh: 5_007,
+      audioCleanup: null,
+    });
     queuedRead = service.list();
     // While cleanup is held, queued recovery cannot prematurely restore a staged file.
     expect(reconcile).toHaveBeenCalledTimes(1);
 
     await act(async () => {
+      now = 8_007;
       cleanup.release();
       await queuedRead;
     });
     await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(false));
     expect(onSourceDeleted).toHaveBeenCalledTimes(1);
     expect(reconcile).toHaveBeenLastCalledWith([]);
+    expect(probe.snapshot().durationsMs).toMatchObject({
+      audioCleanup: 3_000,
+      audioCleanupToListRefresh: null,
+    });
     expect(screen.queryByTestId(row)).toBeNull();
   } finally {
     await act(async () => {

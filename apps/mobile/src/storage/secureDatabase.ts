@@ -1,3 +1,5 @@
+import { beginColdOverviewSpan } from '../appEntry/coldOverviewTrace';
+import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
@@ -40,6 +42,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
     );
   }
   if (!opening) {
+    const timing = beginColdOverviewSpan('database', 'owner');
     const migration = startStartupMigrationObservation();
     let retireOpenedDatabase: (() => Promise<void>) | undefined;
     opening = (async () => {
@@ -104,10 +107,12 @@ export function openLocalStorage(): Promise<RecordRepository> {
       );
     })()
       .then(records => {
+        timing?.('completed');
         currentRepository = records;
         return records;
       })
       .catch(async error => {
+        timing?.('failed');
         reportSecureDatabaseOpenFailure(error);
         database = null;
         currentRepository = null;
@@ -160,7 +165,11 @@ export async function openLocalAppointmentRepository(): Promise<AppointmentRepos
   const records = await openLocalStorage();
   if (!database) throw new Error('The encrypted database is not open.');
   const repository = createAppointmentRepository(records, database);
-  return withAppointmentChangeEvents(repository);
+  return bindAppointmentRepositoryOwner(
+    withAppointmentChangeEvents(repository),
+    records,
+    () => isCurrentLocalRecordRepository(records),
+  );
 }
 export async function hasDatabaseKey(): Promise<boolean> {
   return (await keyStore.getSecret()) !== null;

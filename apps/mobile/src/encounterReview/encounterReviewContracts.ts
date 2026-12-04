@@ -1,0 +1,47 @@
+import type {
+  EncounterApproval,
+  EncounterGraphResult,
+  ExecutionConsentPort,
+} from '@orot/agent-runtime';
+import type { ReviewDiagnostics } from './diagnostics';
+
+export type ReviewResult =
+  | (EncounterGraphResult & {
+      readonly retireSignal?: AbortSignal;
+      readonly canPresent?: () => boolean;
+      readonly display?: Awaited<
+        ReturnType<
+          typeof import('./settledEncounterDisplay').settleEncounterDisplay
+        >
+      >;
+    })
+  | {
+      status:
+        | 'idle'
+        | 'no-transcript'
+        | 'selection-required'
+        | 'consent-denied'
+        | 'transcript-too-long'
+        | 'review-capacity'
+        | 'invalid-candidates';
+    };
+export interface EncounterReviewService {
+  diagnostics?: ReviewDiagnostics;
+  restore(
+    sourceId: string,
+    signal: AbortSignal,
+    lifetime?: AbortSignal,
+  ): Promise<ReviewResult>;
+  start(
+    sourceId: string,
+    consent: ExecutionConsentPort,
+    signal: AbortSignal,
+    lifetime?: AbortSignal,
+    progress?: (completed: number) => void,
+  ): Promise<ReviewResult>;
+  decide(
+    sourceId: string,
+    approval: EncounterApproval,
+    signal: AbortSignal,
+  ): Promise<ReviewResult>;
+}

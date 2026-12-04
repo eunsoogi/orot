@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   productionTestRun,
+  overviewUpgradeSelection,
   productionTestingEnvironment,
   verifyProductionTestSymbols,
   validateProductionInputs,
   verifyDailyReportResult,
 } from '../production-ui-contract.mjs';
+import { verifyIosTestResults } from '../ios-test-results.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
 
 const input = {
@@ -161,4 +163,59 @@ test('rejects fixture products, identity mismatches, malformed destinations and 
     { bundleId: '' },
   ])
     assert.throws(() => validateProductionInputs({ ...input, ...patch }));
+});
+
+test('Overview upgrade runner binds each exact XCTest to its matching seed receipt', () => {
+  const storage = overviewUpgradeSelection('--overview-upgrade-storage', {
+    OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT: 'ready-storage-only',
+  });
+  const workout = overviewUpgradeSelection('--overview-upgrade-workout', {
+    OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT: 'ready-with-native-workout',
+    OROT_TEST_OVERVIEW_WORKOUT_MEAN_BPM: '120',
+  });
+  const storageConfig = productionTestRun(input, undefined, false, storage).OrotUITests;
+  const workoutConfig = productionTestRun(input, undefined, false, workout).OrotUITests;
+  assert.deepEqual(storageConfig.OnlyTestIdentifiers, [
+    'OverviewUpgradeColdLaunchUITests/testStorageOnlyRestoresOverviewOnTwoColdLaunches',
+  ]);
+  assert.deepEqual(workoutConfig.OnlyTestIdentifiers, [
+    'OverviewUpgradeColdLaunchUITests/testNativeWorkoutAndSavedOverviewRestoreOnTwoColdLaunches',
+  ]);
+  assert.deepEqual(storageConfig.TestingEnvironmentVariables, {
+    OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT: 'ready-storage-only',
+  });
+  assert.deepEqual(workoutConfig.TestingEnvironmentVariables, {
+    OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT: 'ready-with-native-workout',
+    OROT_TEST_OVERVIEW_WORKOUT_MEAN_BPM: '120',
+  });
+  assert.throws(() =>
+    overviewUpgradeSelection(
+      '--overview-upgrade-workout',
+      storageConfig.TestingEnvironmentVariables,
+    ),
+  );
+  assert.throws(() =>
+    overviewUpgradeSelection('--overview-upgrade-workout', {
+      OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT: 'ready-with-native-workout',
+    }),
+  );
+  assert.throws(() => productionTestRun(input, undefined, true, storage));
+  assert.throws(() => verifyProductionTestSymbols('', '', false, false, workout));
+  const report = {
+    testNodes: [
+      {
+        nodeType: 'UI test bundle',
+        name: 'OrotUITests',
+        children: [
+          {
+            nodeType: 'Test Case',
+            nodeIdentifier: storageConfig.OnlyTestIdentifiers[0] + '()',
+            result: 'Passed',
+          },
+        ],
+      },
+    ],
+  };
+  assert.doesNotThrow(() => verifyIosTestResults(report, [storage.test]));
+  assert.throws(() => verifyIosTestResults(report, [workout.test]));
 });

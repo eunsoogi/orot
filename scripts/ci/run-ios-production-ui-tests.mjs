@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'nod
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
+  overviewUpgradeSelection,
   productionTestingEnvironment,
   verifyProductionTestSymbols,
   validateProductionInputs,
@@ -28,13 +29,16 @@ const [
   resultPath,
   ...extra
 ] = process.argv.slice(2);
+const overviewUpgrade = overviewUpgradeSelection(extra[0], process.env);
 if (
   !resultPath ||
   extra.length > 1 ||
-  (extra.length && !['--cancellation-probe', '--daily-report-entry'].includes(extra[0]))
+  (extra.length &&
+    !overviewUpgrade &&
+    !['--cancellation-probe', '--daily-report-entry'].includes(extra[0]))
 )
   throw new Error(
-    'Usage: run-ios-production-ui-tests.mjs <udid> <runner.app> <xctestrun> <production.app> <receipt.json> <settings.json> <build.log> <swift-response> <result.xcresult> [--cancellation-probe|--daily-report-entry]',
+    'Usage: run-ios-production-ui-tests.mjs <udid> <runner.app> <xctestrun> <production.app> <receipt.json> <settings.json> <build.log> <swift-response> <result.xcresult> [--cancellation-probe|--daily-report-entry|--overview-upgrade-storage|--overview-upgrade-workout]',
   );
 const cancellationProbe = extra[0] === '--cancellation-probe';
 const dailyReport = extra[0] === '--daily-report-entry';
@@ -88,6 +92,7 @@ try {
         command('strings', [testBinary]),
         cancellationProbe,
         dailyReport,
+        overviewUpgrade,
       );
       const app = realpathSync(appPath);
       const installed = installedApp();
@@ -217,6 +222,7 @@ try {
         },
         cancellationProbe,
         dailyReport,
+        overviewUpgrade,
       });
     },
     verifyAfter(context) {

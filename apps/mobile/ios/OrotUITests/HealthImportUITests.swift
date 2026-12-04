@@ -55,12 +55,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         try assertCompletedSyncStatus(app)
         try openHealthLibrary(app)
 
-        tap(app, "health-record-filter-heart_rate")
-        tap(app, "health-record-open-detail-heart_rate")
-        NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
-        UITestConditions.value(node(app, "health-record-row-0-value"), equals: "72 count/min")
-        tap(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["health-records-title"])
+        assertGeneralHeartRateDetail(app, bpm: 72)
         tap(app, "health-record-filter-steps")
         tap(app, "health-record-open-detail-steps")
         NavigationUITestConditions.route(app, markers: ["health-records-detail-title"])
@@ -69,18 +64,79 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func launch(_ app: XCUIApplication, scenario: String, updated: Bool = false) {
-        // This journey tests health import, not first-run appearance onboarding.
-        app.launchArguments = [
-            "-OROT_TEST_SCENARIO", scenario,
-            "-OROT_HEALTH_IMPORT_APPEARANCE", "synthetic",
-        ]
-        if updated {
-            app.launchArguments.append("-OROT_HEALTH_FIXTURE_UPDATED")
+    func testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays() throws {
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        // Both app launches must reproduce the same imported workout timestamps across UTC midnight.
+        let utcMidnight = Int64(floor(Date().timeIntervalSince1970 / 86400)) * 86400
+        for mode in ["linked", "empty"] {
+            print("OROT_HEALTH_FIXTURE_STAGE launch-start \(mode)")
+            launch(app, scenario: "common-observations", workoutFixture: (mode, utcMidnight))
+            print("OROT_HEALTH_FIXTURE_STAGE conversation-ready \(mode)")
+            if mode == "linked" {
+                print("OROT_HEALTH_FIXTURE_STAGE save-start")
+                try saveAutoSyncSelection(app, features: ["workouts", "heartRate"])
+                print("OROT_HEALTH_FIXTURE_STAGE save-complete")
+                try assertCompletedSyncStatus(app)
+                print("OROT_HEALTH_FIXTURE_STAGE sync-complete")
+            }
+            try openHealthLibrary(app)
+            if mode == "linked" {
+                assertGeneralHeartRateDetail(app, bpm: 195)
+            }
+            let owners: [HealthRecordsBoundaryUITestConditions.Owner] = [
+                .init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true),
+            ]
+            try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "health-record-filter-workouts", owners: owners, testCase: self)
+            print("OROT_HEALTH_FIXTURE_STAGE chart-entry \(mode)")
+            let chart = node(app, "health-records-workout-heart-rate-chart")
+            if mode == "linked" {
+                XCTAssertTrue(chart.waitForAppearance(), app.debugDescription)
+                // Measure visible plot geometry before VoiceOver independently tests focus and speech.
+                FormUITestConditions.reveal(chart, in: app, scrollID: "health-records-scroll", requireHittable: false)
+                let plot = assertWorkoutChartPlot(app)
+                try assertRenderedWorkoutChartScale(chart, in: app)
+                try assertWorkoutChartVoiceOver(plot, in: app, fixtureUTCMidnight: utcMidnight)
+            } else {
+                XCTAssertTrue(app.staticTexts["이 기간에 표시할 운동 심박수 기록이 없어요."].waitForAppearance(), app.debugDescription)
+                XCTAssertFalse(chart.exists)
+            }
+            capture(app, "records-workout-heart-rate-\(mode)")
+            app.terminate()
         }
-        app.launch()
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
-        DebugUITestConditions.dismissWarningToast(app)
+    }
+
+    @MainActor
+    func testOverviewWorkoutHeartRateRecoversOnForegroundAfterBusyBridge() throws {
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        launch(app, scenario: "common-observations", arguments: ["-OROT_HEALTH_FIXTURE_WORKOUT_RECOVERY", "YES"])
+        try saveAutoSyncSelection(app, features: ["heartRate", "workouts"])
+        try assertCompletedSyncStatus(app)
+        try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
+
+        let ordinary = node(app, "overview-fixture-ordinary-heart-value")
+        let workout = node(app, "overview-workout-heart-rate-result")
+        UITestConditions.value(workout, equals: "건강 기록을 불러오지 못했어요.")
+        XCTAssertTrue(ordinary.waitForAppearance())
+        FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll",
+                                    requireHittable: false, keyboardMayBeVisible: false)
+        XCTAssertTrue(ordinary.isHittable && workout.isHittable)
+        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        capture(app, "overview-workout-heart-before-foreground")
+
+        XCUIDevice.shared.press(.home)
+        let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.state == .runningBackground || app.state == .runningBackgroundSuspended
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        app.activate()
+        XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
+        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM")
+        XCTAssertTrue(ordinary.isHittable && workout.isHittable)
+        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        capture(app, "overview-workout-heart-after-foreground")
     }
 
     @MainActor
@@ -100,34 +156,16 @@ final class HealthImportUITests: OrotFailFastTestCase {
             tap(app, "health-data-feature-\(feature)")
         }
         tap(app, "health-data-save")
-        let saved = node(app, "health-data-status")
+        let status = node(app, "health-data-status")
+        // After selection loads, the status stays empty until the save reports its outcome.
+        var message = ""
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            saved.exists && UITestConditions.text(saved).contains("자동 동기화 설정을 저장했어요.")
+            message = status.exists ? UITestConditions.text(status) : ""
+            return !message.isEmpty
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [completed]), .completed, app.debugDescription)
-    }
-
-    @MainActor
-    private func assertCompletedSyncStatus(
-        _ app: XCUIApplication,
-        fromHealthDataSettings: Bool = true,
-    ) throws {
-        if fromHealthDataSettings {
-            tap(app, "navigation-back")
-            NavigationUITestConditions.route(app, markers: ["settings-title"])
-        } else {
-            try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        }
-        tap(app, "settings-open-sync-status")
-        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
-        XCTAssertTrue(node(app, "settings-sync-status-message").exists)
-        let message = node(app, "settings-sync-status-message")
-        XCTAssertTrue(
-            UITestConditions.text(message).contains("마지막 동기화에서 선택한 기록을 확인했어요."),
-            app.debugDescription,
-        )
-        tap(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        let result = UITestConditions.wait(for: [completed])
+        recordHealthImportSaveOutcome(app, completed: result == .completed, message: message)
+        XCTAssertEqual(result == .completed ? message : nil, "자동 동기화 설정을 저장했어요.")
     }
 
     @MainActor
@@ -199,18 +237,10 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func tap(_ app: XCUIApplication, _ id: String) {
+    func tap(_ app: XCUIApplication, _ id: String) {
         let target = node(app, id)
         XCTAssertTrue(target.waitForAppearance(), app.debugDescription)
         UITestConditions.scrollTo(target, in: app)
         target.tap()
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

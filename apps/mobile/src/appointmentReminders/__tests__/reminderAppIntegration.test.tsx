@@ -16,7 +16,6 @@ import {
 } from '../AppointmentReminderContext';
 import { AppointmentReminderControls } from '../AppointmentReminderControls';
 import { AppointmentReminderDeliveryHost } from '../AppointmentReminderDeliveryHost';
-import { AppointmentPreparationRoute } from '../AppointmentPreparationRoute';
 import {
   appointmentReminderPort,
   consumeAppointmentReminderTarget,
@@ -130,9 +129,7 @@ it('drains cold-start and foreground taps through a guarded route for the exact 
     </AppointmentReminderProvider>,
   );
   await waitFor(() =>
-    expect(controller.getSnapshot().currentRoute.name).toBe(
-      'appointment-preparation',
-    ),
+    expect(controller.getSnapshot().currentRoute.name).toBe('appointments'),
   );
   expect(guard).toHaveBeenCalledTimes(1);
   expect(
@@ -191,29 +188,4 @@ it('rejects a tap cancelled while the navigation confirmation is open', async ()
   await waitFor(() => expect(alert).toHaveBeenCalled());
   expect(controller.getSnapshot().currentRoute.name).toBe('root');
   alert.mockRestore();
-});
-
-it('reads reviewed preparation for the target visit and never loads another visit', async () => {
-  const { runtime, target } = setup();
-  runtime.targets.set('synthetic-route', target);
-  const load = jest.fn(async (appointmentId: string) => ({
-    status: 'ready' as const,
-    appointmentId,
-    questions: [],
-    caveats: [] as const,
-    restorationNotice: '',
-  }));
-  await render(
-    <AppointmentReminderProvider runtime={runtime}>
-      <AppointmentPreparationRoute
-        routeKey="synthetic-route"
-        loadSavedQuestions={load}
-      />
-    </AppointmentReminderProvider>,
-  );
-  await waitFor(() =>
-    expect(screen.getByText(appointment.clinicLabel!)).toBeTruthy(),
-  );
-  expect(load).toHaveBeenCalledWith(appointment.id);
-  expect(screen.queryByText('다른 합성 예약')).toBeNull();
 });

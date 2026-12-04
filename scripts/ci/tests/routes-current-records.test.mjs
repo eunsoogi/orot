@@ -4,7 +4,7 @@ import test from 'node:test';
 const read = (path) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 const ios = 'apps/mobile/ios/OrotUITests/';
 
-test('current Routes checks every real saved kind and the same appointment question without restoring history', () => {
+test('current Routes checks every real saved kind and keeps the retired Overview entries out of accessibility', () => {
   const source = read(`${ios}AiFeatureNavigationUITests.swift`);
   const body = source.slice(
     source.indexOf('func testAiScreensAndSeparateHistoriesAcrossAppearanceChanges'),
@@ -60,14 +60,10 @@ test('current Routes checks every real saved kind and the same appointment quest
     '"navigation-tab-records"',
     'XCTAssertTrue(records.isSelected)',
     'openTab(app, "overview", markers: ["overview-title", "overview-next-appointment-clinic"])',
-    'tap(UITestConditions.element(app, "overview-prepare-visit"), in: app)',
-    '"visit-day-questions"',
-    'app.staticTexts["visit-day-question-synthetic-routes-question"]',
-    `question.label.contains("${reports[3][2]}")`,
-    'XCTAssertTrue(question.isHittable)',
-    'assertReadOnly(app)',
-    'tapNavigation(app, "navigation-back")',
     'try revealOverviewTitle(app)',
+    'XCTAssertFalse(UITestConditions.element(app, "overview-quick-actions").exists',
+    'XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists',
+    'XCTAssertFalse(app.buttons[label].exists',
     'openTab(app, "conversation", markers: ["rag-conversation-screen"])',
   ]);
   assert.match(fixture, /questionId: 'synthetic-routes-question'/);

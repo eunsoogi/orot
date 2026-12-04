@@ -8,6 +8,7 @@ import {
 import { AppState } from 'react-native';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { renderRecordsRouteTest } from '../../routes/testSupport/renderRecordsRouteTest';
 import { GeneratedReportContent } from '../GeneratedReportContent';
 import { openGeneratedReportReader } from '../readers';
@@ -19,6 +20,15 @@ import {
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
 
+jest.mock(
+  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () => ({
+    ...jest.requireActual(
+      '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+    ),
+    hasAppointmentPreparationSnapshotSurface: true,
+  }),
+);
 jest.mock('../readers', () => ({
   ...jest.requireActual('../readers'),
   openGeneratedReportReader: jest.fn(),
@@ -125,10 +135,11 @@ test.each([83, 'beats/min'])(
   },
 );
 
-test.each(['Back', 'native lock'] as const)(
+test.each(['Back', 'native lock', 'database replacement'] as const)(
   'the visible Records source handles %s after loading the edited period',
   async action => {
     AppState.currentState = 'active';
+    const move = installReportAppState();
     const protection = nativeProtection();
     const f = await fixture();
     try {
@@ -148,11 +159,22 @@ test.each(['Back', 'native lock'] as const)(
       expect(navigation.getSnapshot().currentRoute.name).toBe(
         'generated-report-source',
       );
-      expect(
-        await screen.findByTestId('ai-feature-source-content'),
-      ).toBeVisible();
-      if (action === 'native lock') {
-        await act(async () => protection.lock());
+      const body = await screen.findByTestId('ai-feature-source-content');
+      expect(body).toBeVisible();
+      const proofCount = protection.verify.mock.calls.length;
+      await move('background');
+      await act(() => protection.phase());
+      await move('active');
+      expect(screen.getByTestId('ai-feature-source-content')).toBe(body);
+      expect(protection.verify).toHaveBeenCalledTimes(proofCount);
+      if (action !== 'Back') {
+        if (action === 'native lock') await act(async () => protection.lock());
+        else {
+          await move('background');
+          await act(() => protection.phase());
+          f.replaceOwner();
+          await move('active');
+        }
         expect(AppState.currentState).toBe('active');
         expect(
           screen.getByTestId('generated-report-source-unavailable'),
@@ -163,6 +185,7 @@ test.each(['Back', 'native lock'] as const)(
         await waitFor(() => expect(screen.getByText(original)).toBeVisible());
       }
     } finally {
+      jest.restoreAllMocks();
       f.close();
     }
   },

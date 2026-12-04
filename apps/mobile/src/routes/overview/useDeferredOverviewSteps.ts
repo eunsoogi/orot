@@ -1,3 +1,4 @@
+import { beginColdOverviewSteps } from '../../appEntry/coldOverviewTrace';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
@@ -79,6 +80,7 @@ export function useDeferredOverviewSteps(
         setResult({ request, status: 'unavailable' });
         return;
       }
+      const trace = beginColdOverviewSteps(request.plan);
       const transition = await settleDeferredStepDisplay<StepDisplay>({
         signal,
         current,
@@ -87,16 +89,40 @@ export function useDeferredOverviewSteps(
           let admission: DeferredStepAdmission<StepDisplay> = {
             kind: 'unavailable',
           };
-          const outcome = await reader(request.plan, signal, (steps, proof) => {
-            if (proof && current() && steps !== undefined)
-              admission = { kind: 'ready', steps, confirm: proof };
-          });
-          return outcome === 'published' ? admission : { kind: 'unavailable' };
+          trace?.mark('read', 'started');
+          try {
+            const outcome = await reader(
+              request.plan,
+              signal,
+              (steps, proof) => {
+                if (proof && current() && steps !== undefined)
+                  admission = { kind: 'ready', steps, confirm: proof };
+              },
+            );
+            trace?.mark(
+              'read',
+              outcome === 'published' ? 'completed' : outcome,
+            );
+            return outcome === 'published'
+              ? admission
+              : { kind: 'unavailable' };
+          } catch (error) {
+            trace?.mark('read', current() ? 'failed' : 'discarded');
+            throw error;
+          }
         },
         publish(metric) {
+          trace?.published(
+            metric && metric !== 'partial-empty' ? metric : undefined,
+          );
           setResult({ request, metric, status: 'ready' });
         },
       });
+      if (transition !== 'published')
+        trace?.mark(
+          'admission',
+          transition === 'retired' ? 'discarded' : transition,
+        );
       if (transition !== 'published' && current())
         setResult({ request, status: 'unavailable' });
     }, 0);

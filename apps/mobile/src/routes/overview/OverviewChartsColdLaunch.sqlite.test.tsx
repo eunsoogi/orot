@@ -20,8 +20,8 @@ import {
   readonlyOpen,
   seed,
   seedOverviewChartSamples,
+  captureColdChartTrace,
 } from './testSupport/overviewReadOnlySnapshotFixture';
-
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: () => true,
@@ -35,7 +35,6 @@ jest.mock('../../storage/secureDatabase', () => ({
   readIsolatedOverview: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
 }));
-
 test.each([
   'healthy',
   'startup-writer',
@@ -98,6 +97,7 @@ test.each([
       reader.readDisplaySteps,
     );
     Object.assign(isolated, { readDisplaySteps });
+    const finishTrace = captureColdChartTrace(mode);
     AppState.currentState = 'unknown';
     const view = await render(<OverviewMetrics onEdit={() => {}} />);
     try {
@@ -235,6 +235,7 @@ test.each([
         }
       }
     } finally {
+      finishTrace();
       writerReady.release();
       releaseStartupWriter.release();
       await Promise.allSettled([write]);

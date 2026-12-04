@@ -39,13 +39,15 @@ export type {
 } from './encounter/contracts';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
 export {
+  bindOwnedLiveFinalizedRequest,
   runOwnedLiveGraphTool,
   type OwnedLiveGraphToolOptions,
 } from './multiAgent/ownedLiveGraphTool';
-export type {
-  LiveDelegation,
-  LiveToolBatch,
-  LiveToolCall,
+export {
+  createLiveToolManifest,
+  type LiveDelegation,
+  type LiveToolBatch,
+  type LiveToolCall,
 } from './multiAgent/ownedLiveConversationTools';
 export { extractPartialJsonStringAtPath } from './multiAgent/streamProjection';
 export {
@@ -181,3 +183,4 @@ export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
 
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
+export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';

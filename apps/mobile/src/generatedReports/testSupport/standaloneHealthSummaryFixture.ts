@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { quarantinedHistoryFixture } from '../../aiFeatures/integration/testSupport/quarantinedHistoryFixture';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
@@ -12,13 +13,14 @@ export async function standaloneHealthSummaryFixture() {
     throw new Error('Historical display cannot open source readers.');
   });
   const protectedDatabase = guardedNativeDatabase(f.database);
+  let current = true;
   const reader = createGeneratedReportReader(
     protectedDatabase,
     {
       data: unexpectedSourceRead,
       records: async () => f.repository,
     },
-    owner => owner === protectedDatabase,
+    owner => current && owner === protectedDatabase,
   );
   const row = (await reader.list()).find(item => item.id === f.saved.id)!;
   const revise = (value: number | string) => {
@@ -37,7 +39,18 @@ export async function standaloneHealthSummaryFixture() {
     ).rows[0]?.result_json;
   const read = (signal = new AbortController().signal, onLost = jest.fn()) =>
     reader.read(row, signal, onLost);
-  return { ...f, row, revise, read, body, reader, unexpectedSourceRead };
+  return {
+    replaceOwner: () => {
+      current = false;
+    },
+    ...f,
+    row,
+    revise,
+    read,
+    body,
+    reader,
+    unexpectedSourceRead,
+  };
 }
 
 export async function recentSummary({
@@ -62,13 +75,16 @@ export function holdMockHealthSummaryProtection() {
   });
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
-    currentPhase: () => 'active',
+    currentPhase: () =>
+      AppState.currentState === 'background' ? 'background' : 'active',
     protectedDataAvailable: verify,
     subscribe: subscribed,
   } as unknown as Native);
   return {
     verify,
     subscribed,
+    phase: () =>
+      listeners.forEach(listener => listener({ kind: 'phase' } as Event)),
     lock: () =>
       listeners.forEach(listener =>
         listener({ kind: 'protectedData', available: false } as Event),

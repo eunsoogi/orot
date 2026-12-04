@@ -56,7 +56,7 @@ test('uses the feature route lane for Duo regions and preserves an active conver
   });
   await render(
     <AiFeatureRoute
-      initialRoute="rag-conversation"
+      initialRoute="conversation-follow-up"
       onBack={jest.fn()}
       serviceDependencies={{
         selectedAi: {

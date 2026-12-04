@@ -42,6 +42,8 @@ export const coreTests = [
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testAdmittedLiveCallExecutesOneTypedToolAndUsesOnlyItsSameSocket',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testManagedTerminalFailureOnlyRetiresItsExactResponse',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testManagedCompletedBatchRequiresAllProofsBeforeActualFIFO',
+  'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testPreparedBatchRejectsMissingDuplicateAndReorderedOutputs',
+  'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testV3BatchContinuationRequiresAllOwnedWireReceipts',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testManagedToolPortCannotBorrowAnotherLiveCallEpochOrResumeStaleQueue',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testManagedToolQueueRequiresExactFrameKindsAndFreshEgressPermit',
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testOwnedBatchUsesExactNetworklessSocketFIFO',
@@ -168,7 +170,7 @@ export const coreTests = [
   // Saved blood-pressure speech remains an explicitly selected Duo diagnostic.
   'OrotUITests/ChartConsumerAcceptanceUITests/testHomeLargeTextChartValuesRemainReachable',
   'OrotUITests/RootNavigationUITests/testBackRemainsReachableWithoutHomeButton',
-  'OrotUITests/RootNavigationUITests/testContextualBackRemainsAboveKeyboardAndDismissesIt',
+  'OrotUITests/RootNavigationUITests/testRootTabRemainsAboveKeyboardAndDismissesIt',
   'OrotUITests/RootNavigationUITests/testSettingsKeepsAccountsBackupAndPrivacyOnTheirOwnRoutes',
   'OrotUITests/TranscriptEvidenceUITests/testNativeReviewHistoryPlaybackAndDeleteConfirmation',
   'OrotUITests/RecordingExportUITests/testActualAudioShareDismissalCleansTemporaryFilesAndPreservesSource',

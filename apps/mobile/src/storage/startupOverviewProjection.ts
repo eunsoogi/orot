@@ -25,6 +25,7 @@ async function version(owner: SqlDatabase) {
 export type StartupOverviewLoan = {
   snapshot: SelectedOverviewSnapshot;
   continuity?: OverviewReadContinuity;
+  traceAttempt?: number;
   current(): boolean;
   confirm(): Promise<boolean>;
 };
@@ -74,14 +75,16 @@ export async function prepareStartupOverviewProjection(
 
     let snapshot: SelectedOverviewSnapshot | undefined;
     let continuity: OverviewReadContinuity | undefined;
+    let traceAttempt: number | undefined;
     const outcome = await storage.readIsolatedOverview(
       now,
       signal,
-      (value, proof) => {
+      (value, proof, attempt) => {
         if (!current()) return;
         snapshot = value;
         // Preserve the reader's optional proof; the startup loan never grants one.
         continuity = proof;
+        traceAttempt = attempt;
       },
     );
     if (outcome !== 'published' || !snapshot || !current()) return;
@@ -91,6 +94,8 @@ export async function prepareStartupOverviewProjection(
       current,
       confirm,
       ...(continuity ? { continuity } : {}),
+      // This ID belongs to the snapshot and grants no access to it.
+      ...(traceAttempt === undefined ? {} : { traceAttempt }),
     };
   } finally {
     if (!transferred) retire();

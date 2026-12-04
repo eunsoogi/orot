@@ -18,6 +18,7 @@ type CalendarSelection = Pick<
   | 'selectedEvent'
   | 'linkedAppointment'
   | 'saving'
+  | 'canConfirm'
   | 'confirmSelectedEvent'
   | 'clearSelection'
 >;
@@ -50,7 +51,7 @@ export function CalendarSelectionSummary({
       </Text>
       <Text>{formatCalendarEventRange(calendar.selectedEvent)}</Text>
       <Button
-        disabled={calendar.saving}
+        disabled={calendar.saving || !calendar.canConfirm}
         onPress={calendar.confirmSelectedEvent}
         testID="calendar-confirm-selected"
         title={

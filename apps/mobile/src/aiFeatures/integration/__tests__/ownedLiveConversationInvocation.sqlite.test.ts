@@ -36,7 +36,7 @@ test.each(['current', 'protection-revoked', 'selection-revoked'] as const)(
         return true;
       });
       const didRead = jest.fn();
-      const tools = bindOwnedLiveConversationInvocation({
+      const invocation = bindOwnedLiveConversationInvocation({
         data: { ...data, readHealthContext: read },
         registry,
         current,
@@ -44,7 +44,10 @@ test.each(['current', 'protection-revoked', 'selection-revoked'] as const)(
         beforeRead,
         didRead,
       });
-      expect(tools?.map(tool => tool.id)).toEqual(['local-health-context']);
+      if (!invocation) throw new Error('Missing owned Live invocation');
+      expect(invocation.tools.map(tool => tool.id)).toEqual([
+        'local-health-context',
+      ]);
       const call = {
         ...owner,
         challengeId: 'challenge',
@@ -69,9 +72,8 @@ test.each(['current', 'protection-revoked', 'selection-revoked'] as const)(
               toolCalling: true,
             },
           },
-          tools: tools ?? [],
-          revalidateEvidence: (references, signal) =>
-            registry.revalidateEvidence(references, signal),
+          tools: invocation.tools,
+          revalidateEvidence: invocation.revalidateEvidence,
         },
         owner,
         current,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
+import { hasAppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
@@ -10,6 +11,12 @@ import {
 import type { ConversationSessions } from './conversationSessions';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import type { ReportBookmarkVisibility } from './reportBookmarkOwnership';
+
+function ownsDisplayRoute(route: ReportBookmarkVisibility | undefined) {
+  return (
+    route?.route?.isCurrent() === true && (route.routeOwnsDraft?.() ?? route())
+  );
+}
 
 type Lease = Readonly<{ id: string; version: number }>;
 type Row = Readonly<{
@@ -55,9 +62,7 @@ export function usePreviousConversationDisplay(
   const id = lease?.id;
   const version = lease?.version;
   const read = store?.readPreviousDisplay;
-  const enabled = Boolean(
-    displayAdmitted && route?.route?.isCurrent() && route(),
-  );
+  const enabled = Boolean(displayAdmitted && ownsDisplayRoute(route));
   const [view, setView] = useState<{
     current: () => boolean;
     messages: readonly DisplayMessage[];
@@ -76,12 +81,14 @@ export function usePreviousConversationDisplay(
     let alive = true;
     let flight: AbortController | undefined;
     let stopWatch: (() => void) | undefined;
+    let settled: (() => boolean) | undefined;
+    const canPark = () =>
+      hasAppointmentPreparationSnapshotSurface && settled?.() === true;
     const owns = () => {
       const now = store.savedReportLease(sessionId);
       return (
         alive &&
-        route.route?.isCurrent() === true &&
-        route() &&
+        ownsDisplayRoute(route) &&
         store.getSnapshot().activeId === sessionId &&
         now?.id === id &&
         now.version === version
@@ -90,21 +97,25 @@ export function usePreviousConversationDisplay(
     const retire = () => {
       stopWatch?.();
       stopWatch = undefined;
+      settled = undefined;
       flight?.abort();
       flight = undefined;
       setView(undefined);
     };
     const load = () => {
       retire();
-      if (!owns()) return;
+      if (!owns() || !route()) return;
       const controller = new AbortController();
       flight = controller;
       const native = watchSavedReportNativeProtection(
         controller.signal,
         retire,
+        undefined,
+        canPark,
       );
       if (!native) return;
-      const current = () => flight === controller && owns() && native.current();
+      const current = () =>
+        flight === controller && owns() && route() && native.current();
       const loadBound = async () => {
         if (!current() || !(await native.confirm()) || !current()) return;
         const readback = await read({ id, version }, controller.signal);
@@ -123,6 +134,9 @@ export function usePreviousConversationDisplay(
           const shared = {
             restoredHistory: true,
             previousDisplayOnly: true,
+            onPreviousDisplayCovered: () => {
+              if (flight === controller) retire();
+            },
           } as const;
           return [
             { ...shared, role: 'user', content: row.question, id: base },
@@ -138,8 +152,15 @@ export function usePreviousConversationDisplay(
         const witness = readback.watch(retire);
         if (!witness) return;
         stopWatch = witness.stop;
-        if (current() && witness.current())
-          setView({ current: () => current() && witness.current(), messages });
+        if (current() && witness.current()) {
+          const present = () =>
+            flight === controller && owns() && witness.current();
+          settled = present;
+          setView({
+            current: () => present() && (canPark() || native.current()),
+            messages,
+          });
+        }
       };
       loadBound()
         .catch(() => undefined)
@@ -169,8 +190,10 @@ export function usePreviousConversationDisplay(
     const deletion = subscribeLocalSourceDeletion(rediscover);
     const clear = subscribeLocalDataClear(retire);
     const foreground = AppState.addEventListener('change', phase => {
-      if (phase === 'active') rediscover();
-      else retire();
+      if (phase === 'active') {
+        if (settled?.() === false) retire();
+        rediscover();
+      } else if (!canPark()) retire();
     });
     // Native unlock and JavaScript foreground are independent observations.
     // Stay subscribed while the route owns the display, not just while a read is live.

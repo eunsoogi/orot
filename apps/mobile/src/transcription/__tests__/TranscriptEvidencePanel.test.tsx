@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -96,13 +97,26 @@ test('shows review provenance and range, preserves correction history, and plays
     })),
   };
   const onInteractionChange = jest.fn();
-  await render(
+  const panel = (status?: 'complete') => (
     <TranscriptEvidencePanel
       recordingSourceId={source.id}
       service={service}
+      automaticTranscriptionStatus={status}
       onInteractionChange={onInteractionChange}
-    />,
+    />
   );
+  const ui = await render(panel());
+  const body = await screen.findByText(original.text);
+  let finish!: (next: TranscriptRecordingView) => void;
+  jest.mocked(service.load).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve;
+      }),
+  );
+  await ui.rerender(panel('complete'));
+  expect(screen.getByText(original.text)).toBe(body);
+  await act(() => finish(view));
 
   expect(screen.getByRole('header', { name: '전사 검토' })).toBeTruthy();
   expect(screen.getByTestId('transcript-local-notice')).toHaveTextContent(

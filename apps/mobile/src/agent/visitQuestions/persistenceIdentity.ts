@@ -1,3 +1,5 @@
+import type { SqlExecutor } from '@orot/storage';
+import { deletePreparedVisitQuestions } from '../../storage/deletePreparedVisitQuestions';
 import type { VisitQuestion } from '@orot/domain';
 import { localEvidenceFingerprint } from './evidence';
 import type {
@@ -71,4 +73,23 @@ export function sameQuestionContent(
     localEvidenceFingerprint(comparable(a)) ===
     localEvidenceFingerprint(comparable(b))
   );
+}
+
+/** The validated review snapshot gives the exact prior membership of this appointment. */
+export function deleteOmittedPreparedQuestions(
+  transaction: SqlExecutor | undefined,
+  {
+    appointmentId,
+    expectedSavedQuestions,
+  }: {
+    readonly appointmentId: string;
+    readonly expectedSavedQuestions: readonly SavedQuestionRevision[];
+  },
+  reviewed: readonly Pick<VisitQuestion, 'id'>[],
+) {
+  const retained = new Set(reviewed.map(question => question.id));
+  const removed = expectedSavedQuestions
+    .map(question => question.id)
+    .filter(id => !retained.has(id));
+  return deletePreparedVisitQuestions(transaction, appointmentId, removed);
 }

@@ -1,3 +1,7 @@
+import {
+  resolveAppointmentReminderTarget,
+  type AppointmentReminderTarget,
+} from '../appointmentReminders/reminderPlan';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import { t } from '../i18n';
@@ -10,25 +14,26 @@ import {
   toAppointmentTimestampForEdit,
   toLocalAppointmentDateTime,
 } from './dateTime';
-
 interface UseAppointmentsScreenStateOptions {
   active: boolean;
   now: number;
   repository: AppointmentRepository;
+  initialReminderTarget?: AppointmentReminderTarget;
   onAppointmentsChanged?: () => void;
 }
-
 /** Keeps explicit detail selection local and reloads its snapshot when a retained route regains focus. */
 export function useAppointmentsScreenState({
   active,
   now,
   repository,
   onAppointmentsChanged,
+  initialReminderTarget,
 }: UseAppointmentsScreenStateOptions) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [manualSelectionId, setManualSelectionId] = useState<string | null>(
     null,
   );
+  const pendingReminder = useRef(initialReminderTarget);
   const setSelectedAppointmentId = useCallback((id: string) => {
     setManualSelectionId(id);
   }, []);
@@ -46,7 +51,6 @@ export function useAppointmentsScreenState({
   const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
   const [inputRevision, setInputRevision] = useState(0);
-
   useNavigationLeaveStateRegistration({
     canLeave: !saving,
     hasUnsavedChanges: formOpen,
@@ -55,7 +59,6 @@ export function useAppointmentsScreenState({
     revision,
     inputRevision,
   } satisfies NavigationLeaveState);
-
   const reload = useCallback(
     async (preferredSelectionId?: string) => {
       const generation = ++readGeneration.current;
@@ -65,6 +68,13 @@ export function useAppointmentsScreenState({
         const nextAppointments = await repository.list();
         // A refocus or mutation can start a newer read before this one finishes.
         if (generation !== readGeneration.current) return;
+        // Resolve the notification against the first admitted list, which may differ from delivery.
+        const reminderSelection = resolveAppointmentReminderTarget(
+          pendingReminder.current,
+          nextAppointments,
+          Date.now(),
+        );
+        pendingReminder.current = undefined;
         setAppointments(nextAppointments);
         // Keep an explicit choice while present; only an empty choice may adopt the newly saved row.
         setManualSelectionId(current => {
@@ -82,7 +92,7 @@ export function useAppointmentsScreenState({
           ) {
             return preferredSelectionId;
           }
-          return null;
+          return reminderSelection?.id ?? null;
         });
       } catch {
         if (generation === readGeneration.current) setReadError(true);
@@ -92,27 +102,25 @@ export function useAppointmentsScreenState({
     },
     [repository],
   );
-
   const nextAppointment = useMemo(
     () => selectNextAppointment(appointments, now),
     [appointments, now],
   );
-  // The default detail uses the same selector as the list's next-visit marker.
+  // A stale reminder target must never fall through to a different appointment.
   const selectedAppointment = useMemo(
     () =>
-      (manualSelectionId
-        ? appointments.find(appointment => appointment.id === manualSelectionId)
-        : null) ?? nextAppointment,
-    [appointments, manualSelectionId, nextAppointment],
+      appointments.find(appointment => appointment.id === manualSelectionId) ??
+      (initialReminderTarget ? null : nextAppointment),
+    [appointments, initialReminderTarget, manualSelectionId, nextAppointment],
   );
   const selectedAppointmentId = selectedAppointment?.id ?? null;
-
   useEffect(() => {
     if (active) reload().catch(() => undefined);
   }, [active, reload]);
   useEffect(() => {
     const unsubscribe = subscribeLocalDataClear(() => {
       // A local wipe invalidates the selection even if the replacement read fails.
+      pendingReminder.current = undefined;
       setAppointments([]);
       setManualSelectionId(null);
       reload();

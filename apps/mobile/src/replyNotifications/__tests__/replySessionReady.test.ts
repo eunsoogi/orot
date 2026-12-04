@@ -58,8 +58,9 @@ test('a real target restoration settling before executor release retries once', 
     false,
   );
   await started;
-  const controller =
-    createNavigationController<AppNavigationRoute>('rag-conversation');
+  const controller = createNavigationController<AppNavigationRoute>(
+    'conversation-follow-up',
+  );
   controller.registerLeaveGuard(
     controller.getSnapshot().currentRoute.key,
     async () => true,
