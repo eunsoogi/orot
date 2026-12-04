@@ -63,3 +63,14 @@ export async function admitOverviewVisit(input: {
 }
 
 export { latestOverviewVisitMessage } from './overviewVisitDisplayReceipt';
+
+export function sameAdmittedOverviewVisit(
+  appointment: Appointment | null | undefined,
+  expected: Appointment,
+) {
+  return (
+    !!appointment &&
+    samePreparedVisit(appointment, expected) &&
+    !isIneligibleOverviewVisit(expected)
+  );
+}

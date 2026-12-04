@@ -3,10 +3,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import {
-  confirmRetainedNativeForeground,
-  useRetainedNativeUnlock,
-} from '../../navigation/confirmRetainedNativeForeground';
+import { useRetainedNativeUnlock } from '../../navigation/confirmRetainedNativeForeground';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -18,7 +15,6 @@ import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
 type Service = Pick<
   AiFeatureServices,
@@ -50,15 +46,12 @@ export function useOverviewDailyReportArtifact(
   const allowed = useRef(false);
   const settled = useRef(false);
   const ownerCurrent = useRef<(() => boolean) | undefined>(undefined);
-  const witness =
-    useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const abort = useCallback(() => {
     allowed.current = false;
     settled.current = false;
     ownerCurrent.current = undefined;
-    witness.current = undefined;
     displaying.current?.abort();
     displaying.current = undefined;
   }, []);
@@ -67,15 +60,6 @@ export function useOverviewDailyReportArtifact(
     setRead({ status: 'loading' });
     refresh();
   }, [abort]);
-  const confirmForeground = useCallback(() => {
-    const native = conversationExecutionNative();
-    const admitted = witness.current;
-    return confirmRetainedNativeForeground(
-      native,
-      displaying.current?.signal,
-      async () => (await admitted?.confirm('retained')) === true,
-    );
-  }, []);
   const {
     accessVersion,
     canAccess,
@@ -87,7 +71,6 @@ export function useOverviewDailyReportArtifact(
     invalidate,
     abort,
     () => settled.current && ownerCurrent.current?.() === true,
-    confirmForeground,
     actionsCurrent,
   );
   const canAct = () =>
@@ -136,7 +119,6 @@ export function useOverviewDailyReportArtifact(
       undefined,
       () => settled.current && ownerCurrent.current?.() === true,
     );
-    witness.current = native;
     const load = async () => {
       try {
         if (!native || !(await native.confirm()) || !current()) return;

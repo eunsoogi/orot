@@ -20,7 +20,6 @@ import { useAppointmentReminderRuntime } from '../../appointmentReminders/Appoin
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { reproveOverviewVisit } from './reproveOverviewVisit';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
@@ -90,24 +89,6 @@ export function useOverviewSavedVisitPreviewState({
     invalidate,
     retire,
     () => settled.current,
-    () => {
-      const held = epoch.current;
-      return reproveOverviewVisit(
-        held,
-        witness.current,
-        () =>
-          active &&
-          ownership?.isCurrent() !== false &&
-          settled.current &&
-          epoch.current === held &&
-          !!published &&
-          published.controller === held &&
-          !!displayed.current &&
-          samePreparedVisit(displayed.current, published.appointment),
-        nativeAnchor.current,
-        invalidate,
-      );
-    },
     actionsCurrent,
   );
   useOverviewVisitUnlock(active, canAccess, invalidate, settled);

@@ -53,6 +53,7 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     // are observed. Counting only the opener could miss a reread via a held DB.
     const opened = openDatabase.mock.calls.length;
     const transactions = tx.mock.calls.length;
+    const protectionChecks = protection.probe.mock.calls.length;
     expect(opened).toBeGreaterThan(0);
     expect(transactions).toBeGreaterThan(0);
     await act(async () => {
@@ -76,14 +77,12 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     expect(openDatabase).toHaveBeenCalledTimes(opened);
     expect(tx).toHaveBeenCalledTimes(transactions);
     expect(generate).toHaveBeenCalledTimes(1);
+    expect(protection.probe).toHaveBeenCalledTimes(protectionChecks);
     await act(async () => {
       scene.status('pending');
       app.move('background');
       protection.phase();
     });
-    protection.probe.mockRejectedValueOnce(
-      new Error('temporary bridge failure'),
-    );
     await act(async () => {
       app.move('active');
       scene.status('ready');

@@ -19,7 +19,6 @@ export function useOverviewSavedReportAccess(
     invalidate,
     retire,
     () => retained.current?.isRetained() === true,
-    () => retained.current?.confirmForeground() ?? Promise.resolve(false),
     actionsCurrent,
   );
 }

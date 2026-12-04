@@ -39,7 +39,7 @@ for (const retire of [
   'route replaced',
   'visit changed',
 ] as const) {
-  test(`settled Visit data survives an ordinary reproof without private paint; ${retire} retires the exact display`, async () => {
+  test(`settled Visit data survives ordinary return without rechecking protection; ${retire} retires the exact display`, async () => {
     const previous = AppState.currentState;
     AppState.currentState = 'active';
     const appListeners = new Set<(phase: AppStateStatus) => void>();
@@ -71,7 +71,6 @@ for (const retire of [
       },
     };
     const view = await render(<Mounted {...f.props} ownership={current} />);
-    let affirm: ((positive: boolean) => void) | undefined;
     let completeRead: (() => void) | undefined;
     try {
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
@@ -89,6 +88,7 @@ for (const retire of [
       if (typeof staleAction !== 'function')
         throw new Error('Rendered Visit regenerate action was not captured.');
       const reads = f.loadAppointment.mock.calls.length;
+      const checks = f.confirmProtection.mock.calls.length;
       await move('background');
       expect(screen.getByTestId(marker)).toBe(originalQuestion);
       expect(retained.props.pointerEvents).toBeUndefined();
@@ -98,36 +98,24 @@ for (const retire of [
           includeHiddenElements: true,
         }).props.accessibilityElementsHidden,
       ).toBeUndefined();
-      f.confirmProtection.mockImplementationOnce(
-        () =>
-          new Promise(resolve => {
-            affirm = resolve;
-          }),
-      );
       await move('active');
-      expect(affirm).toBeDefined();
+      expect(f.confirmProtection).toHaveBeenCalledTimes(checks);
       expect(
         screen.getByTestId(surfaceId, { includeHiddenElements: true }),
       ).toBe(retained);
       expect(screen.getByTestId(marker)).toBe(originalQuestion);
       expect(f.loadAppointment).toHaveBeenCalledTimes(reads);
-      // Even an already captured callback cannot act while foreground permission is pending.
+      // Even an already captured callback cannot act after its action lifetime has ended.
       await act(async () => staleAction());
       expect(f.prepare).toHaveBeenCalledTimes(1);
 
-      await act(async () => affirm?.(true));
       expect(screen.getByTestId(marker)).toBe(originalQuestion);
       expect(f.loadAppointment).toHaveBeenCalledTimes(reads);
       expect(screen.getByTestId(surfaceId)).toBe(retained);
       expect(retained.props.pointerEvents).toBeUndefined();
       await move('background');
-      f.confirmProtection.mockImplementationOnce(
-        () =>
-          new Promise(resolve => {
-            affirm = resolve;
-          }),
-      );
       await move('active');
+      expect(f.confirmProtection).toHaveBeenCalledTimes(checks);
       const newRead = new Promise<void>(resolve => {
         completeRead = resolve;
       });
@@ -174,13 +162,11 @@ for (const retire of [
       expect(
         screen.queryByTestId(marker, { includeHiddenElements: true }),
       ).toBeNull();
-      await act(async () => affirm?.(true));
       expect(
         screen.queryByTestId(marker, { includeHiddenElements: true }),
       ).toBeNull();
     } finally {
       completeRead?.();
-      await act(async () => affirm?.(false));
       await view.unmount();
       if (original) appState.mockImplementation(original);
       else appState.mockRestore();

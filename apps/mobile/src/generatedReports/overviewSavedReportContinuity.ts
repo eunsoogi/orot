@@ -1,7 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { OverviewReportSceneReceipt } from './overviewReportSceneReceipt';
-import { confirmRetainedNativeForeground } from '../navigation/confirmRetainedNativeForeground';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import { watchSavedReportNativeProtection } from './savedReportNativeProtection';
 
@@ -70,22 +68,6 @@ export function holdOverviewSavedReportContinuity({
       if (!(await confirm())) return false;
       admitted = true;
       return true;
-    },
-    async confirmForeground() {
-      return (
-        admitted &&
-        confirmRetainedNativeForeground(
-          conversationExecutionNative(),
-          controller.signal,
-          async () =>
-            admitted &&
-            current() &&
-            (await native.confirm('retained')) &&
-            (await scene.confirmRetained(() => lost('protection'))) &&
-            admitted &&
-            current(),
-        )
-      );
     },
     dispose,
   };

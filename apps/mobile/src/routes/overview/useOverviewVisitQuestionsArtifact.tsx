@@ -2,15 +2,13 @@ import type { OverviewNativeSceneIdentity } from '../../navigation/overviewNativ
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Appointment } from '@orot/domain';
-import { exactOverviewAppointment } from './overviewVisitAdmission';
+import {
+  exactOverviewAppointment,
+  sameAdmittedOverviewVisit,
+} from './overviewVisitAdmission';
 import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import type { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import {
-  ownsGeneratedVisitReproof,
-  reproveOverviewVisit,
-  sameAdmittedOverviewVisit,
-} from './reproveOverviewVisit';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { useOverviewVisitUnlock } from './useOverviewVisitUnlock';
@@ -75,29 +73,6 @@ export function useOverviewVisitQuestionsArtifact(
     invalidate,
     retire,
     () => settledRead.current,
-    () => {
-      const held = epoch.current;
-      return reproveOverviewVisit(
-        held,
-        nativeWitness.current,
-        () =>
-          active &&
-          ownership?.isCurrent() !== false &&
-          settledRead.current &&
-          epoch.current === held &&
-          ownsGeneratedVisitReproof(
-            store,
-            owner.current ?? null,
-            admittedAppointment,
-            admittedSession.current,
-            admittedReceipt,
-            !!held,
-          ),
-        nativeAnchor.current,
-        invalidate,
-        true,
-      );
-    },
     actionsCurrent,
   );
   const { canAccess, canPresent, accessVersion, actionVersion } = access;
