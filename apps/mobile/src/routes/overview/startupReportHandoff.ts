@@ -24,11 +24,12 @@ type Projection = {
 };
 
 /** The preview exposes no actions. Only a live widget with the exact opened
- * database, attached lease and original foreground stamp can take its read. */
+ * database and attached lease can take its read. If startup could sample a
+ * scene, reject a contradictory sample from the consumer. */
 export function createStartupReportHandoff(
   database: SqlDatabase,
   lease: StartupReportLease,
-  stamp: OverviewNativeSceneIdentity,
+  stamp: OverviewNativeSceneIdentity | undefined,
   current: () => boolean,
   confirm: () => Promise<boolean>,
   projection: Projection,
@@ -48,7 +49,7 @@ export function createStartupReportHandoff(
       return (
         owner === database &&
         matchesLease(expected) &&
-        scene.matchesInitial(stamp) &&
+        (!stamp || scene.matchesInitial(stamp)) &&
         owns() &&
         current() &&
         (await confirm()) &&

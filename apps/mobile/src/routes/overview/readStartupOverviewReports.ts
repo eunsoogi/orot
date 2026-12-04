@@ -90,8 +90,8 @@ export async function readStartupOverviewReports(
     checked.retire();
     dispose();
   };
-  // Stamp the same scene before and after the projection. Missing scene
-  // identity can still allow preview-only text, never a live handoff.
+  // Capture a scene only when available. Startup can already read the
+  // selected database while UIKit is still activating the window.
   const scene = await readOverviewNativeSceneIdentity();
   let summaryOriginal: ReadSummary | null | undefined;
   let possibilityOriginal: StartupPossibility | undefined;
@@ -190,21 +190,20 @@ export async function readStartupOverviewReports(
       retire();
       return failedReports();
     }
-    const handoff =
-      scene && last && current()
-        ? createStartupReportHandoff(
-            database,
-            checked.lease,
-            scene,
-            current,
-            confirm,
-            {
-              summary: summaryOriginal,
-              possibility: possibilityOriginal,
-              possibilityStamp,
-            },
-          )
-        : undefined;
+    const handoff = current()
+      ? createStartupReportHandoff(
+          database,
+          checked.lease,
+          scene,
+          current,
+          confirm,
+          {
+            summary: summaryOriginal,
+            possibility: possibilityOriginal,
+            possibilityStamp,
+          },
+        )
+      : undefined;
     return { summary, possibility, current, confirm, retire, handoff };
   } catch {
     retire();
