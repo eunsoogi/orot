@@ -89,7 +89,10 @@ export function fixture(extraEvents = false) {
       events: [],
     })),
     areScheduleTimelineSourceReceiptsCurrent: jest.fn(
-      async (_owner: string, _receipts: string[]) => true,
+      async (
+        _owner: string,
+        _receipts: string[],
+      ): Promise<boolean | 'denied'> => true,
     ),
     listScheduleEventsInRange: jest.fn(query),
   };

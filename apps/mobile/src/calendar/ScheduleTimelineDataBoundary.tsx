@@ -53,11 +53,19 @@ export function ScheduleTimelineDataBoundary({
       !rangeBridge.areScheduleTimelineSourceReceiptsCurrent
     )
       return false;
+    const verdict = await rangeBridge.areScheduleTimelineSourceReceiptsCurrent(
+      nativeSource.value,
+      [...window.sourceReceipts],
+    );
+    // A tap that finds Calendar access revoked withdraws the shown rows, the
+    // same as a store-change reread that reports denial. Stale receipts only
+    // refuse the sheet.
+    if (verdict === 'denied') {
+      sync.timelineAuthority?.invalidate();
+      return false;
+    }
     return (
-      (await rangeBridge.areScheduleTimelineSourceReceiptsCurrent(
-        nativeSource.value,
-        [...window.sourceReceipts],
-      )) === true &&
+      verdict === true &&
       admitted() &&
       window.source.current() &&
       nativeSource.current()

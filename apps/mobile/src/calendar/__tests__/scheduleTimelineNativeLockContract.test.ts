@@ -51,6 +51,10 @@ test('opening a prepared schedule detail is not refused by app protection', () =
   // Calendar access and the prepared receipts still decide.
   expect(receipts).toMatch(/currentAccess\(\) == "fullAccess"/);
   expect(receipts).toMatch(/receiptsCurrent\(owner: sourceOwner/);
+  // Revoked access is reported distinctly so the tapped rows are withdrawn.
+  expect(receipts).toMatch(
+    /guard EventKitCalendarSnapshot\.currentAccess\(\) == "fullAccess" else \{\s*resolve\("denied"\)/,
+  );
 });
 
 test('a stored conversation photo display read has no app-state guards', () => {

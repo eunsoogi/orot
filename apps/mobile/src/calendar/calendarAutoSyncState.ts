@@ -15,6 +15,8 @@ export interface CalendarAutoSyncState {
   readonly loading: boolean;
   readonly error: boolean;
   readonly updatedAt: string | null;
+  /** Window start the last read requested, fixed when the read began. */
+  readonly requestedFrom?: string;
   readonly timelineAuthority?: ScheduleUpcomingAuthority;
 }
 
@@ -52,10 +54,13 @@ export function calendarWindowStaleOnReturn(
     ? !query ||
       Date.parse(query.fromInclusive) !== Date.parse(window.from) ||
       Date.parse(query.toExclusive) !== Date.parse(window.to)
-    : // Without range metadata, the local day of the last settled read
-      // decides whether the window moved past midnight.
+    : // Without range metadata, the local day the last read began (not when
+      // it completed) decides whether the window moved past midnight.
       new Date(
-        query?.fromInclusive ?? snapshot.updatedAt ?? 0,
+        snapshot.requestedFrom ??
+          query?.fromInclusive ??
+          snapshot.updatedAt ??
+          0,
       ).toDateString() !== new Date(window.from).toDateString();
   return (
     windowChanged ||
@@ -67,9 +72,11 @@ export function calendarWindowStaleOnReturn(
 export function settledCalendarState(
   snapshot: CalendarAutoSyncState,
   result: UpcomingCalendarEvents,
+  requestedFrom?: string,
 ): CalendarAutoSyncState {
   return {
     ...snapshot,
+    ...(requestedFrom ? { requestedFrom } : {}),
     access: result.access,
     events: result.access === 'fullAccess' ? result.events : [],
     query: result.access === 'fullAccess' ? (result.query ?? null) : null,

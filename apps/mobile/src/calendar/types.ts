@@ -82,10 +82,12 @@ export interface ScheduleCalendarRangeEvents extends CalendarRangeEvents {
 }
 
 export interface CalendarRangeBridge {
+  /** `'denied'` means Calendar access is no longer full; `false` means the
+   * prepared receipts are stale while access remains. */
   readonly areScheduleTimelineSourceReceiptsCurrent?: (
     sourceOwner: string,
     receipts: string[],
-  ) => Promise<boolean>;
+  ) => Promise<boolean | 'denied'>;
   readonly listScheduleEventsInRange?: (
     fromInclusive: string,
     toExclusive: string,

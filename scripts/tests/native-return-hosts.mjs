@@ -1,44 +1,35 @@
-// Runs the shipping Swift resume and first-read paths on a macOS host with
-// test doubles for UIKit, EventKit and the file port (adapted from QA's host
-// scripts). Skipped where no Swift toolchain exists; Jest cannot load UIKit.
-declare const __dirname: string;
-declare const process: { platform: string };
-const { readFileSync, writeFileSync, mkdtempSync } = require('node:fs') as {
-  readFileSync(path: string, encoding: 'utf8'): string;
-  writeFileSync(path: string, data: string): void;
-  mkdtempSync(prefix: string): string;
-};
-const { join } = require('node:path') as { join(...parts: string[]): string };
-const { tmpdir } = require('node:os') as { tmpdir(): string };
-const { spawnSync } = require('node:child_process') as {
-  spawnSync(
-    cmd: string,
-    args: string[],
-    options?: { encoding: 'utf8' },
-  ): { status: number | null; stdout: string; stderr: string };
-};
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-const ios = (path: string) => join(__dirname, '../../../ios', path);
-const swift = spawnSync('xcrun', ['--find', 'swiftc'], { encoding: 'utf8' });
-const hostTest =
-  process.platform === 'darwin' && swift.status === 0 ? test : test.skip;
+// Runs the shipping Swift resume and first-read paths with deterministic
+// doubles for UIKit, EventKit and the file port. Each extracted member is
+// bounded by adjacent markers that fail closed if production structure moves.
+// Usage: node scripts/tests/native-return-hosts.mjs <scratch-directory>
+const scratch = process.argv[2];
+assert.ok(scratch, 'scratch directory required');
+mkdirSync(scratch, { recursive: true });
+const ios = (path) => `apps/mobile/ios/${path}`;
+const read = (path) => readFileSync(ios(path), 'utf8');
 
-function member(source: string, begin: string, end: string) {
+function member(source, begin, end) {
   const start = source.indexOf(begin);
-  return source.slice(start, source.indexOf(end, start));
+  assert.ok(start >= 0, `missing marker: ${begin}`);
+  assert.equal(source.split(begin).length, 2, `ambiguous marker: ${begin}`);
+  const stop = source.indexOf(end, start);
+  assert.ok(stop > start, `missing end marker: ${end}`);
+  return source.slice(start, stop);
 }
-function build(name: string, sources: string[], body: string) {
-  const dir = mkdtempSync(join(tmpdir(), 'orot-native-host-'));
-  const file = join(dir, name + '.swift');
+function build(name, sources, body) {
+  const file = join(scratch, `${name}.swift`);
   writeFileSync(file, body);
-  const binary = join(dir, name);
-  const out = spawnSync(
-    'xcrun',
-    ['swiftc', '-parse-as-library', ...sources, file, '-o', binary],
-    { encoding: 'utf8' },
-  );
-  if (out.status !== 0) throw new Error(out.stderr);
-  return (...args: string[]) => spawnSync(binary, args, { encoding: 'utf8' });
+  const binary = join(scratch, name);
+  const out = spawnSync('xcrun', ['swiftc', '-parse-as-library', ...sources, file, '-o', binary], {
+    encoding: 'utf8',
+  });
+  assert.equal(out.status, 0, out.stderr);
+  return (...args) => spawnSync(binary, args, { encoding: 'utf8' });
 }
 
 const scheduleStubs =
@@ -50,71 +41,53 @@ const thumbStubs =
 const thumbRunner =
   '\n}\n@main struct Probe {\n    @MainActor static func main() async {\n        let mode=CommandLine.arguments[1]\n        let tile=Host(); tile.phase(true)\n        while MedicalDocumentThumbnailReadPort.waiting==nil { await Task.yield() }\n        let flight=tile.work!\n        tile.phase(false)\n        if mode=="late" { tile.phase(true) }\n        MedicalDocumentThumbnailReadPort.finish(mode=="failed" ? .failed : .interrupted)\n        await flight.value\n        if mode != "late" { tile.phase(true) }\n        for _ in 0..<40 { await Task.yield() }\n        let expected=(mode=="failed" ? 1 : 2)\n        print(mode,"reads",MedicalDocumentThumbnailReadPort.reads,"expected",expected)\n        let actual=MedicalDocumentThumbnailReadPort.reads\n        MedicalDocumentThumbnailReadPort.finish(.failed)\n        if actual != expected { exit(1) }\n    }\n}\n';
 
-hostTest(
-  'an unchanged schedule return keeps the painted owner with 0 permission calls',
-  () => {
-    const view = readFileSync(
-      ios('Navigation/ScheduleTimelineView.swift'),
-      'utf8',
-    );
-    const act = readFileSync(
-      ios('Navigation/ScheduleTimelineViewActivity.swift'),
-      'utf8',
-    );
-    const body =
-      scheduleStubs +
-      member(
-        view,
-        '    func installPendingIfCurrent()',
-        '        if let pending, admits(pending)',
-      ) +
-      '    }\n' +
-      member(act, '    func admits(', '    func nativeSourceChanged()') +
-      member(act, '    func ensureDataSource()', '        // Fabric assigns') +
-      '    }\n' +
-      member(view, '    func resumeIfCurrent()', '    func retire()') +
-      scheduleMain;
-    const run = build(
-      'ScheduleProbe',
-      [ios('Navigation/ScheduleTimelineReadAuthority.swift')],
-      body,
-    );
-    const result = run();
-    expect(result.stdout).toContain('authorization calls 0');
-    expect(result.status).toBe(0);
-  },
-  120_000,
-);
+// An unchanged schedule return keeps the painted owner with 0 permission calls.
+const view = read('Navigation/ScheduleTimelineView.swift');
+const activity = read('Navigation/ScheduleTimelineViewActivity.swift');
+const schedule = build(
+  'ScheduleProbe',
+  [ios('Navigation/ScheduleTimelineReadAuthority.swift')],
+  scheduleStubs +
+    member(view, '    func installPendingIfCurrent()', '        if let pending, admits(pending)') +
+    '    }\n' +
+    member(activity, '    func admits(', '    func nativeSourceChanged()') +
+    member(activity, '    func ensureDataSource()', '        // Fabric assigns') +
+    '    }\n' +
+    member(view, '    func resumeIfCurrent()', '    func retire()') +
+    scheduleMain,
+)();
+assert.equal(schedule.status, 0, schedule.stdout + schedule.stderr);
+assert.match(schedule.stdout, /authorization calls 0/);
 
-hostTest(
-  'a first thumbnail read interrupted by deactivation retries in either order',
-  () => {
-    const view = readFileSync(
-      ios('OrotMobile/MedicalDocumentThumbnailView.swift'),
-      'utf8',
-    );
-    const method = view.slice(
-      view.indexOf('    private func evaluate()'),
-      view.lastIndexOf('\n}'),
-    );
-    const begin = view.indexOf('            parked = !active');
-    const phase = view.slice(
-      begin,
-      view.indexOf('\n        }\n        subscriptions.append', begin),
-    );
-    const run = build(
-      'ThumbProbe',
-      [],
-      thumbStubs + phase + '\n    }\n' + method + '\n' + thumbRunner,
-    );
-    const reads = (mode: string) => run(mode).stdout.trim();
-    // Interrupted before or after activation retries (2 reads); a real file
-    // failure stays terminal (1 read).
-    expect(reads('early')).toBe('early reads 2 expected 2');
-    expect(reads('late')).toBe('late reads 2 expected 2');
-    expect(reads('failed')).toBe('failed reads 1 expected 1');
-  },
-  180_000,
+// A first thumbnail read interrupted by deactivation retries in either order;
+// a real file failure stays terminal.
+const thumbnail = read('OrotMobile/MedicalDocumentThumbnailView.swift');
+const evaluate = thumbnail.slice(
+  thumbnail.indexOf('    private func evaluate()'),
+  thumbnail.lastIndexOf('\n}'),
 );
-
-export {};
+assert.ok(evaluate.startsWith('    private func evaluate()'));
+const phaseStart = thumbnail.indexOf('            parked = !active');
+assert.ok(phaseStart >= 0);
+const phase = thumbnail.slice(
+  phaseStart,
+  thumbnail.indexOf('\n        }\n        subscriptions.append', phaseStart),
+);
+const probe = build(
+  'ThumbProbe',
+  [],
+  thumbStubs + phase + '\n    }\n' + evaluate + '\n' + thumbRunner,
+);
+for (const [mode, expected] of [
+  ['early', 2],
+  ['late', 2],
+  ['failed', 1],
+]) {
+  const result = probe(mode);
+  assert.equal(
+    result.stdout.trim(),
+    `${mode} reads ${expected} expected ${expected}`,
+    result.stderr,
+  );
+}
+console.log('native return hosts: schedule 0 permission calls; thumbnail 2/2/1');

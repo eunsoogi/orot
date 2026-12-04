@@ -54,5 +54,10 @@ export function createScheduleUpcomingAuthority(bridge: CalendarBridge) {
 
 export type ScheduleUpcomingAuthority = Pick<
   ReturnType<typeof createScheduleUpcomingAuthority>,
-  'getSnapshot' | 'subscribe' | 'ownsBridge' | 'canRead' | 'captureRead'
+  | 'getSnapshot'
+  | 'subscribe'
+  | 'ownsBridge'
+  | 'canRead'
+  | 'captureRead'
+  | 'invalidate'
 >;

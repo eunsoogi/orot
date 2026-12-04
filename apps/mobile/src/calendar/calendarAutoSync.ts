@@ -169,7 +169,9 @@ export class CalendarAutoSyncController {
             : await listUpcomingEvents!();
           if (this.started && queryIntent === this.refreshIntent) {
             this.settledSource = result.sourceState;
-            this.update(settledCalendarState(this.snapshot, result));
+            this.update(
+              settledCalendarState(this.snapshot, result, window.from),
+            );
             if (
               this.started &&
               queryIntent === this.refreshIntent &&
