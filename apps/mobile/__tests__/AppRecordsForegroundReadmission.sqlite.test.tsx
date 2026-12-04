@@ -219,12 +219,14 @@ test.each([false, true])(
       } else {
         expect(samples).not.toHaveBeenCalled();
       }
-      // Observe a completed same-owner pair sampler, not an early visible frame.
-      await waitFor(() =>
-        expect(stamps).toBeGreaterThanOrEqual(beforeProof + 6),
-      );
+      await screen.findByText(mediaTitle);
+      await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+      await fireEvent.press(screen.getByTestId('navigation-tab-records'));
       await screen.findByText(mediaTitle);
       expect(media).toBe(baseline);
+      // The active writer shares this SQL stamp with other consumers. The
+      // writer-free run isolates return, and both runs count the media query.
+      if (!requested) expect(stamps).toBe(beforeProof);
       expect(
         (
           await mockRepository.getSyncCheckpoint(

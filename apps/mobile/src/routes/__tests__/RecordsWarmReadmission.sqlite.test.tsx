@@ -34,9 +34,12 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       return { remove: () => phases.delete(callback) };
     });
   const backing = openInterleavableRecentSourceDatabase();
+  const transaction = jest.fn(
+    backing.database.transaction.bind(backing.database),
+  );
   const database = guardedNativeDatabase<SqlDatabase>({
     execute: (sql, binds) => backing.database.execute(sql, binds),
-    transaction: task => backing.database.transaction(task),
+    transaction: transaction as SqlDatabase['transaction'],
   });
   let visible = true;
   let epoch = 0;
@@ -190,6 +193,8 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
         current.publishMaterial(materialReceipt);
         current.recordPaint(originalPaint, true, [mediaRow], [materialRow]);
       });
+      proof.mockClear();
+      transaction.mockClear();
       // Replacing the read lease is not a source mutation or an AppState event.
       await act(async () => {
         admit();
@@ -225,6 +230,8 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       await waitFor(() => expect(current.warm).toBe(originalPaint));
       expect(media).toHaveBeenCalledTimes(1);
       expect(material).toHaveBeenCalledTimes(1);
+      expect(proof).not.toHaveBeenCalled();
+      expect(transaction).not.toHaveBeenCalled();
       const oldAction = current.reproveWarm;
       await switchTab(false);
       await expect(oldAction?.()).resolves.toBe(false);

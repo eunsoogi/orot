@@ -56,6 +56,7 @@ function useProtectedLegacyMemoryMaintenance(
     let lastDeferredOwner: SqlDatabase | undefined;
     let stopDeferred: (() => void) | undefined;
     let ready: RecentMaterialReadyLease | undefined;
+    let settledOwner: SqlDatabase | undefined;
     const revokeReady = () => {
       if (!ready) return;
       ready = undefined;
@@ -151,8 +152,10 @@ function useProtectedLegacyMemoryMaintenance(
             (page.after === undefined || page.after === after)
           )
             return;
-          if (page.status === 'ready') grantReady(captured);
-          else revokeReady();
+          if (page.status === 'ready') {
+            settledOwner = captured;
+            grantReady(captured);
+          } else revokeReady();
           if (page.changed || page.status === 'ready')
             ports.publish(captured, page.status);
           if (page.status === 'pending') {
@@ -186,31 +189,38 @@ function useProtectedLegacyMemoryMaintenance(
         }
       }, ports.delayMs);
     };
+    const invalidate = () => {
+      settledOwner = undefined;
+      wakeAfterRetire = false;
+      revokeReady();
+      retire(true);
+    };
+    const restart = () => {
+      invalidate();
+      schedule();
+    };
     const remove = native.subscribe(event => {
-      if (
-        event.kind === 'phase' ||
-        (event.kind === 'protectedData' && !event.available)
-      ) {
+      if (event.kind === 'protectedData') {
+        if (event.available) schedule();
+        else invalidate();
+      } else if (event.kind === 'phase') {
+        // Retire in-flight work and action leases. A completed sweep belongs
+        // to the database owner and survives ordinary scene changes.
         wakeAfterRetire = false;
         revokeReady();
         retire(true);
-      } else if (
-        event.kind === 'foreground' ||
-        (event.kind === 'protectedData' && event.available)
-      ) {
-        schedule();
+        if (native.currentPhase?.() === 'unknown') settledOwner = undefined;
+      } else if (event.kind === 'foreground') {
+        if (active() && settledOwner && ports.stillCurrentOwner(settledOwner)) {
+          grantReady(settledOwner);
+        } else {
+          settledOwner = undefined;
+          schedule();
+        }
       }
     });
-    const removeClear = subscribeLocalDataClear(() => {
-      revokeReady();
-      retire(true);
-      schedule();
-    });
-    const removeDelete = subscribeLocalSourceDeletion(() => {
-      revokeReady();
-      retire(true);
-      schedule();
-    });
+    const removeClear = subscribeLocalDataClear(restart);
+    const removeDelete = subscribeLocalSourceDeletion(restart);
     schedule();
     return () => {
       disposed = true;

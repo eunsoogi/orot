@@ -59,7 +59,7 @@ export function useRetainedRecentReadmission<T>({
     const previous = previousLease.current;
     previousLease.current = freshLease;
     // Readiness can rotate without an AppState change. Retire the old cursor
-    // but reprove the settled pair instead of starting another payload read.
+    // and hold the settled pair instead of starting another payload read.
     if (
       previous &&
       previous !== freshLease &&
@@ -88,39 +88,34 @@ export function useRetainedRecentReadmission<T>({
       (ownership?.isCurrent() ?? true) &&
       paintOwner.isCurrent() &&
       freshLease.isCurrent();
+    if (!ready() || !admission.take()) return;
+    // Settled receipts already retire on mutation or loss of their owner.
+    // Display uses those live fences. An explicit open still checks native
+    // protection and the SQLite stamp under the fresh action lease.
+    if (!exact.media.receipt.current() || !exact.material.receipt.current()) {
+      clear();
+      return;
+    }
     const pair = recentPairForPaint(exact, () =>
       native.protectedDataAvailable(),
     );
-    const prove = (current: () => boolean, reveal: () => void) =>
-      readmitRetainedRecentPair(
-        {
-          ...pair,
-          paint: paintOwner,
-          freshLease: { database: freshLease.database, isCurrent: current },
-        },
-        reveal,
-      );
-    admission
-      .admit({
-        ready,
-        prove,
-        reveal: () => {
-          // A later press independently rechecks the same first-page source
-          // revision on its fresh lease; it never reuses an old action witness.
-          setWarm({
-            value: exact.value,
-            route: routeIdentity,
-            reprove: () =>
-              prove(
-                () => ready() && painted.current === exact,
-                () => {},
-              ),
-          });
-          setBlocked(false);
-        },
-        reject: clear,
-      })
-      .catch(() => undefined);
+    setWarm({
+      value: exact.value,
+      route: routeIdentity,
+      reprove: () =>
+        readmitRetainedRecentPair(
+          {
+            ...pair,
+            paint: paintOwner,
+            freshLease: {
+              database: freshLease.database,
+              isCurrent: () => ready() && painted.current === exact,
+            },
+          },
+          () => {},
+        ),
+    });
+    setBlocked(false);
   }, [
     admission,
     clear,

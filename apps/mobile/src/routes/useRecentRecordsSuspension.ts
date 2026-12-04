@@ -4,7 +4,6 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { RecordsTabAuthority } from './useAppRootTab';
-import { isProtectedDataReadable } from './requestRecentSavedMaterialPage';
 
 type HeldOffset = {
   readonly owner: () => boolean;
@@ -47,7 +46,7 @@ export function useRecentRecordsSuspension(
           held.current = {
             owner,
             ticket: ticket.current,
-            // A new touch on the returning route takes priority over late reproof.
+            // A new touch on the returning route takes priority over restoration.
             restore: position.capture(true),
           };
       } else if (
@@ -99,19 +98,15 @@ export function useRecentRecordsSuspension(
       if (!currentFeed.current) return;
       const value = held.current;
       if (!value) return;
-      const protection = conversationExecutionNative();
       const current = () =>
         ticket.current === value.ticket &&
         value.owner() &&
         AppState.currentState === 'active' &&
         currentFeed.current;
-      if (!current() || !protection?.bridgeAvailable) return;
+      if (!current()) return;
       held.current = undefined;
-      isProtectedDataReadable(protection)
-        .then(allowed => {
-          if (allowed && current()) value.restore(current);
-        })
-        .catch(() => undefined);
+      // Offset restoration uses the already admitted paint and never opens data.
+      value.restore(current);
     },
   };
 }
