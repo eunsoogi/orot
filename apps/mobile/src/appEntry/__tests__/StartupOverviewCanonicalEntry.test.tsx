@@ -59,9 +59,21 @@ test('a genuine entry failure offers Retry and the scene stays mounted', async (
       <Scene />
     </StartupOverviewCanonicalEntry>,
   );
+  const scene = screen.getByTestId('startup-retained-scene');
+  expect(scene).toHaveProp('accessibilityElementsHidden', false);
   await act(() => entry.classify('url', 'unavailable'));
   expect(screen.getByTestId('startup-recovery-surface')).toBeVisible();
+  // VoiceOver reads only the failure notice; the scene stays mounted.
+  expect(
+    screen.getByTestId('startup-retained-scene', {
+      includeHiddenElements: true,
+    }),
+  ).toBe(scene);
+  expect(screen.queryByText('retained local scene')).toBeNull();
+  expect(scene).toHaveProp('accessibilityElementsHidden', true);
+  expect(scene).toHaveProp('importantForAccessibility', 'no-hide-descendants');
   await fireEvent.press(screen.getByRole('button'));
+  expect(scene).toHaveProp('accessibilityElementsHidden', false);
   expect(screen.queryByTestId('startup-recovery-surface')).toBeNull();
   expect(screen.getByText('retained local scene')).toBeVisible();
   expect(mounted).toHaveBeenCalledTimes(1);

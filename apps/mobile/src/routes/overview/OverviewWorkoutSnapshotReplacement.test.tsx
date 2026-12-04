@@ -31,7 +31,7 @@ function onReproof(enter: (sequence: number) => void) {
   };
 }
 
-test.each(['unchanged', 'changed', 'locked'] as const)(
+test.each(['unchanged', 'changed', 'retimed', 'locked'] as const)(
   'replaces two cancelled predispatch epochs but never dispatches a changed workout cohort: %s',
   async outcome => {
     const lane = await setup();
@@ -44,12 +44,19 @@ test.each(['unchanged', 'changed', 'locked'] as const)(
       if (sequence !== 2) return;
       // A lock notification is not a source change.
       if (outcome === 'locked') lane.revoke();
+      const end = lane.second.endedAt;
       writes.push(
         outcome === 'changed'
           ? owner.execute('DELETE FROM health_observations WHERE id = ?', [
               lane.second.id,
             ])
-          : owner.execute(mutation),
+          : outcome === 'retimed' && end
+            ? // Same workout ID, edited end time.
+              lane.repository.put('health_observation', {
+                ...lane.second,
+                endedAt: new Date(Date.parse(end) + 1000).toISOString(),
+              })
+            : owner.execute(mutation),
       );
     });
     try {
@@ -70,13 +77,13 @@ test.each(['unchanged', 'changed', 'locked'] as const)(
         await waitFor(() => expect(writes).toHaveLength(2));
         await waitFor(() =>
           expect(result()).toHaveTextContent(
-            outcome === 'changed'
+            outcome === 'changed' || outcome === 'retimed'
               ? t('healthRecords.workoutHeartRate.periodUnavailable')
               : '120 BPM',
           ),
         );
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-          outcome === 'changed' ? 0 : 1,
+          outcome === 'changed' || outcome === 'retimed' ? 0 : 1,
         );
         expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       } finally {

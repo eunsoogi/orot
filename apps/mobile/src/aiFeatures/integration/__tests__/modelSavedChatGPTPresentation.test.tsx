@@ -104,9 +104,7 @@ function setup(modelId = 'gpt-6.2-sol') {
     catalog,
   };
 }
-
 afterEach(() => jest.restoreAllMocks());
-
 test('known saved ChatGPT identity shows while its catalog is held, including warm rerender', async () => {
   const f = setup();
   const view = await render(f.mount(0));
@@ -128,7 +126,6 @@ test('known saved ChatGPT identity shows while its catalog is held, including wa
   expect(screen.getByText('Verified catalog name')).toBeTruthy();
   expect(f.row().props.accessibilityState.busy).toBe(false);
 });
-
 test('late catalog cannot revive the saved label after credential rotation', async () => {
   const f = setup();
   let finish = () => {};
@@ -147,7 +144,6 @@ test('late catalog cannot revive the saved label after credential rotation', asy
     finish();
   }
 });
-
 test('a background keeps the saved label and lets its own catalog settle', async () => {
   const f = setup();
   await render(f.mount(0));
@@ -160,7 +156,6 @@ test('a background keeps the saved label and lets its own catalog settle', async
   expect(f.listModels).toHaveBeenCalledTimes(1);
   expect(f.load).toHaveBeenCalledTimes(1);
 });
-
 test('an unknown saved id is not rendered before verified catalog ownership', async () => {
   const f = setup('opaque-custom-label');
   await render(f.mount(0));
@@ -170,7 +165,6 @@ test('an unknown saved id is not rendered before verified catalog ownership', as
   await f.ready();
   expect(screen.getByText('Verified catalog name')).toBeTruthy();
 });
-
 test.each(['different-account', 'needs-sign-in'] as const)(
   'no early name or catalog lookup for %s',
   async variant => {
@@ -191,7 +185,6 @@ test.each(['different-account', 'needs-sign-in'] as const)(
     expect(screen.getByText('선택한 AI를 확인할 수 없어요.')).toBeTruthy();
   },
 );
-
 test.each(['local-first', 'offline-first', 'verified-first', 'no-credential'])(
   'handles saved-name and readiness results independently: %s',
   async scenario => {

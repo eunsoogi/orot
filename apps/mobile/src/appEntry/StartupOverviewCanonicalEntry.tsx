@@ -122,6 +122,7 @@ export function StartupOverviewCanonicalEntry({
       finishColdOverview('completed');
     }
   }, [active, scope]);
+  const failed = entry === 'failed' && settling;
   const recover = () => {
     setAttempt(value => value + 1);
     retry();
@@ -131,7 +132,15 @@ export function StartupOverviewCanonicalEntry({
       <View style={styles.layout}>
         <AppRuntimeActivation.Provider value={active}>
           <StartupOverviewViewReceipts.Provider value={scope}>
-            <View style={styles.layout} testID="startup-retained-scene">
+            <View
+              style={styles.layout}
+              testID="startup-retained-scene"
+              // The mounted scene stays, but assistive tech reads only the notice.
+              accessibilityElementsHidden={failed}
+              importantForAccessibility={
+                failed ? 'no-hide-descendants' : 'auto'
+              }
+            >
               <StartupOverviewSelectedReportPreparation
                 owner={entry === 'overview' ? reportOwner : undefined}
                 attempt={attempt}
@@ -141,7 +150,7 @@ export function StartupOverviewCanonicalEntry({
             </View>
           </StartupOverviewViewReceipts.Provider>
         </AppRuntimeActivation.Provider>
-        {entry === 'failed' && settling ? (
+        {failed ? (
           <View style={StyleSheet.absoluteFill}>
             <StartupRecoveryScreen onRetry={recover} />
           </View>

@@ -162,7 +162,6 @@ final class MedicalDocumentThumbnailView: UIView {
               window.isKeyWindow, !window.isHidden, window.alpha > 0,
               window.windowScene?.activationState == .foregroundActive,
               UIApplication.shared.applicationState == .active,
-              UIApplication.shared.isProtectedDataAvailable,
               !bounds.isEmpty, alpha > 0, !isHidden
         else { return false }
         var area = window.bounds.intersection(convert(bounds, to: window))
@@ -182,14 +181,14 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func owns(_ exact: Source) -> Bool {
-        return selected == exact && exact.owner > retiredThrough && visible()
+        selected == exact && exact.owner > retiredThrough && visible()
     }
 
     private func evaluate() {
         // A displayed image stays until a real file change, a new row or a
         // permanent presentation loss retires it. Returning never re-checks it.
-        if displayed != nil { return }
-        guard !parked, UIApplication.shared.applicationState == .active,
+        guard displayed == nil,
+              !parked, UIApplication.shared.applicationState == .active,
               window?.windowScene?.activationState == .foregroundActive
         else { return }
         guard let exact = selected, owns(exact) else { retire(); return }

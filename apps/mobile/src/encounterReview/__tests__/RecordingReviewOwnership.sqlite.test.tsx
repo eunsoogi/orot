@@ -72,7 +72,6 @@ jest.mock('../../agent/execution/useInferenceConsent', () => ({
     disclosureSheet: null,
   }),
 }));
-
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -83,7 +82,6 @@ jest.mock('../../aiFeatures/integration/provider', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
-
 test('retiring the recording route stops a held selected model lookup before extraction', async () => {
   const { calls, service } = await harness(9, 'local');
   const resolver = jest.mocked(resolveSelectedAiProvider);
@@ -129,7 +127,6 @@ test('retiring the recording route stops a held selected model lookup before ext
     await view.unmount();
   }
 });
-
 test('a current recording route gets reviewable proposals from the selected fake model and saves only on tap', async () => {
   const { calls, service } = await harness(9, 'local');
   const view = await render(
@@ -150,7 +147,6 @@ test('a current recording route gets reviewable proposals from the selected fake
     await view.unmount();
   }
 });
-
 test('app phase events neither cancel nor replay a held page, and the recording can restart by explicit tap', async () => {
   const { calls, service, listeners } = await harness(9, 'local');
   const resolver = jest.mocked(resolveSelectedAiProvider);
@@ -194,7 +190,6 @@ test('app phase events neither cancel nor replay a held page, and the recording 
     expect(
       await screen.findByTestId('encounter-batch-progress'),
     ).toHaveTextContent('전사 묶음 1개를 처리했어요.');
-
     expect(screen.getByTestId('encounter-status')).toHaveTextContent(
       reviewCopy.running,
     );
@@ -223,7 +218,6 @@ test('app phase events neither cancel nor replay a held page, and the recording 
     await view.unmount();
   }
 });
-
 test('a long saved recording distinguishes missing selection from unsupported transport and can start once selected', async () => {
   const { calls, service } = await harness(9, 'local');
   jest
@@ -242,12 +236,10 @@ test('a long saved recording distinguishes missing selection from unsupported tr
     expect(screen.queryByTestId('encounter-save')).toBeNull();
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
-
     await start();
     await screen.findByText(reviewCopy['transcript-too-long']);
     expect(calls()).toBe(0);
     expect(await fixture.rows()).toEqual([]);
-
     await start();
     expect(await screen.findByTestId('encounter-save')).toBeTruthy();
     expect(calls()).toBe(2);

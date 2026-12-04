@@ -32,7 +32,6 @@ public final class ScheduleTimelineView: UIView {
     var publishedSourceOwner: String?
     var sceneParked = false
     private var dataObserver: ScheduleTimelineStoreObserver?
-    var protectionPending = false
     var touched = false
     var entryWeek: Int?
     var placedEntryWeek: Int?
@@ -54,10 +53,8 @@ public final class ScheduleTimelineView: UIView {
         list.addGestureRecognizer(observesInitialTouch)
         dataObserver = ScheduleTimelineStoreObserver { [weak self] in self?.nativeSourceChanged() }
         geometry.viewportGeometryChanged = { [weak self] in self?.resizeVisibleCells() }
-        NotificationCenter.default.addObserver(self, selector: #selector(protectionLost),
-                                               name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(protectionRestored),
-                                               name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+        // A protected-data lock is not a deletion: no lock observer retires the
+        // session or clears painted days. Scene inactivity only parks.
         NotificationCenter.default.addObserver(self, selector: #selector(sceneSuspended(_:)),
                                                name: UIScene.willDeactivateNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(sceneActive(_:)),
@@ -104,7 +101,7 @@ public final class ScheduleTimelineView: UIView {
               (0 ..< ScheduleTimelineCalendar.weekCount).contains(Int(initialWeek)),
               let header = checkedInset(headerInset), let bottom = checkedInset(bottomInset),
               let trailing = checkedInset(trailingGutter),
-              !sceneParked, !protectionPending, UIApplication.shared.isProtectedDataAvailable,
+              !sceneParked,
               !hasAttached || window?.windowScene?.activationState == .foregroundActive
         else { return }
         if self.sessionRevision != sessionRevision {
@@ -133,9 +130,8 @@ public final class ScheduleTimelineView: UIView {
     }
 
     var isCurrentWindow: Bool {
-        activeForRoute && !sceneParked && !protectionPending && window?.isKeyWindow == true
+        activeForRoute && !sceneParked && window?.isKeyWindow == true
             && window?.windowScene?.activationState == .foregroundActive
-            && UIApplication.shared.isProtectedDataAvailable
     }
 
     func installPendingIfCurrent() {
@@ -209,8 +205,7 @@ public final class ScheduleTimelineView: UIView {
     }
 
     func resumeIfCurrent() {
-        guard window?.isKeyWindow == true, window?.windowScene?.activationState == .foregroundActive,
-              UIApplication.shared.isProtectedDataAvailable, !protectionPending else { return }
+        guard window?.isKeyWindow == true, window?.windowScene?.activationState == .foregroundActive else { return }
         sceneParked = false
         installPendingIfCurrent()
     }

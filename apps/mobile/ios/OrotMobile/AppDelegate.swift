@@ -108,18 +108,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     #endif
 
-    func sceneWillResignActive(_ scene: UIScene) {
+    func sceneWillResignActive(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
     }
 
-    func sceneDidEnterBackground(_ scene: UIScene) {
+    func sceneDidEnterBackground(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
         foregroundDiagnosticEpoch = nil
     }
 
-    func sceneDidDisconnect(_ scene: UIScene) {
+    func sceneDidDisconnect(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
     }

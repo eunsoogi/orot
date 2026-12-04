@@ -39,17 +39,18 @@ enum MedicalDocumentThumbnailReadPort {
         in window: UIWindow,
         _ lost: @escaping @MainActor () -> Void,
     ) -> [NSObjectProtocol] {
-        // A lock notification is not a presentation loss; the image stays.
+        // A lock or a temporary key-window loss is not a presentation loss; the
+        // image and its owner stay. Only scene disconnect or window replacement retire.
         let names = [
             UIApplication.didReceiveMemoryWarningNotification,
-            UIWindow.didResignKeyNotification, UIScene.didDisconnectNotification,
+            UIScene.didDisconnectNotification,
             ConversationNativeSceneOwnership.windowReplaced,
         ]
         return names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak window] note in
                 MainActor.assumeIsolated {
                     guard let window else { return }
-                    if name == UIWindow.didResignKeyNotification || name == ConversationNativeSceneOwnership.windowReplaced,
+                    if name == ConversationNativeSceneOwnership.windowReplaced,
                        note.object as? UIWindow !== window
                     {
                         return
@@ -97,8 +98,9 @@ enum MedicalDocumentThumbnailReadPort {
         let id = source.sourceID, hash = source.expectedHash, current = source.workerCurrent
         let fence = Fence()
         let center = NotificationCenter.default
-        let losses = [UIApplication.willResignActiveNotification, UIApplication.protectedDataWillBecomeUnavailableNotification]
-        // A lock/background ABA cannot re-admit work still waiting on the worker.
+        let losses = [UIApplication.willResignActiveNotification]
+        // A background ABA cannot re-admit work still waiting on the worker.
+        // A lock notification is not a loss; a real file read failure still fails.
         let tokens = losses.map { event in
             center.addObserver(forName: event, object: nil, queue: nil) { _ in fence.retire() }
         }
@@ -131,7 +133,6 @@ enum MedicalDocumentThumbnailReadPort {
     }
 
     private static func available(_ source: VisibleSource) -> Bool {
-        UIApplication.shared.applicationState == .active &&
-            UIApplication.shared.isProtectedDataAvailable && source.current() && source.workerCurrent()
+        UIApplication.shared.applicationState == .active && source.current() && source.workerCurrent()
     }
 }

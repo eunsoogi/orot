@@ -121,7 +121,6 @@ test.each(['logical', 'physical'] as const)(
       const consentChecks = consent.authorize.mock.calls.length;
       const { discovery } = await openEncounterReviewSessions(recordingId);
       expect((await discovery.read())?.threadId).toBe(thread);
-
       if (mode === 'logical') {
         await new SqlCipherAgentMemoryStorage(
           fixture.database(),
@@ -149,7 +148,6 @@ test.each(['logical', 'physical'] as const)(
       await f.controller.decide('approve');
       expect(f.controller.state.status).toBe('unavailable');
       expect(await fixture.rows()).toEqual([]);
-
       f.controller.dispose();
       fixture.reopen();
       jest
@@ -178,7 +176,6 @@ test.each(['logical', 'physical'] as const)(
     }
   },
 );
-
 test.each(['selected recording deletion', 'local clear'] as const)(
   'retires the same still-mounted long review after %s',
   async mode => {
@@ -190,7 +187,6 @@ test.each(['selected recording deletion', 'local clear'] as const)(
       notifyLocalSourceDeleted('healthkit', new Set([source]));
       notifyLocalSourceDeleted('local', new Set(['unrelated-recording']));
       expect(f.controller.state.status).toBe('pending');
-
       if (mode === 'selected recording deletion') {
         await f.repository.sourceRecords.delete(source);
         expect(await f.repository.get('source_record', source)).toBeNull();
@@ -210,7 +206,6 @@ test.each(['selected recording deletion', 'local clear'] as const)(
     }
   },
 );
-
 test('a held long review cannot borrow a later selection epoch with the same model', async () => {
   const f = await harness();
   let epoch = 0;

@@ -10,7 +10,7 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
-import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibilityEvents';
+import { useSavedMemoryCommitFollow } from './useSavedMemoryCommitFollow';
 import {
   isGeneratedReportMemory,
   loadUnifiedLocalMemories,
@@ -192,9 +192,6 @@ export function useSavedMemories(
   }, [close]);
   useEffect(() => {
     const unsubscribeClear = subscribeLocalDataClear(invalidate);
-    const unsubscribeMemory = subscribeRecentMaterialChanges(() => {
-      if (started.current && enabledNow.current && ownsData()) refreshQuietly();
-    });
     const unsubscribeSource = subscribeLocalSourceDeletion(invalidate);
     const unsubscribeOwner = ownership?.subscribe(() => {
       if (!ownsData()) close();
@@ -208,7 +205,6 @@ export function useSavedMemories(
       unsubscribeOwner?.();
       unsubscribeClear();
       unsubscribeSource();
-      unsubscribeMemory();
     };
   }, [
     refresh,
@@ -222,6 +218,12 @@ export function useSavedMemories(
   useEffect(() => {
     if (enabled && !started.current && state !== 'invalidated') refresh();
   }, [enabled, refresh, state]);
+  useSavedMemoryCommitFollow({
+    enabled,
+    started,
+    ownsData,
+    refreshQuietly,
+  });
   const readyRead =
     loadedSnapshot?.load === load &&
     loadedSnapshot.ownership === ownership &&

@@ -40,7 +40,6 @@ export function resultFor(period: {
   };
 }
 const original = NativeModules.HealthKitModule;
-
 function fixture(id: string, hoursAgo: number) {
   const start = new Date(Date.now() - hoursAgo * 3600000).toISOString();
   const end = new Date(Date.parse(start) + 60000).toISOString();
@@ -55,7 +54,6 @@ function fixture(id: string, hoursAgo: number) {
   if (mapped.status !== 'mapped') throw new Error('Broken synthetic workout.');
   return toCommonObservationRecord(mapped.observation, end);
 }
-
 export async function setup(
   adapter: {
     database: SqlDatabase;
@@ -244,7 +242,6 @@ export async function setup(
     },
   };
 }
-
 afterEach(() => {
   NativeModules.HealthKitModule = original;
   jest.clearAllMocks();

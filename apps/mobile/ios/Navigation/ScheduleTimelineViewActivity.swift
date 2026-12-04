@@ -2,15 +2,6 @@ import UIKit
 
 /// Native scene and gesture ownership does not depend on populated date rows.
 extension ScheduleTimelineView: UICollectionViewDelegate, UIGestureRecognizerDelegate {
-    @objc func protectionLost() {
-        protectionPending = true; retire()
-    }
-
-    @objc func protectionRestored() {
-        protectionPending = false
-        resumeIfCurrent()
-    }
-
     @objc func sceneSuspended(_ note: Notification) {
         if let scene = window?.windowScene, note.object as? UIWindowScene === scene {
             park()

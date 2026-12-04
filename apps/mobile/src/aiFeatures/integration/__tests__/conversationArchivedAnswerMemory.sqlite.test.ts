@@ -200,7 +200,6 @@ test.each(['save', 'source reproof', 'lock during consent'] as const)(
               [...listeners].forEach(listener =>
                 listener({ kind: 'protectedData', available }),
               );
-            // A lock notification during consent keeps the explicit save.
             expect(signal.aborted).toBe(false);
           }
           return true;

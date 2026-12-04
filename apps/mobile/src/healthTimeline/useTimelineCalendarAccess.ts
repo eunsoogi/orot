@@ -18,8 +18,9 @@ type CalendarAccess =
 const checking: CalendarAccess = { status: 'checking', grant: null };
 const restricted: CalendarAccess = { status: 'restricted', grant: null };
 
-/** A settled Calendar view survives tab moves and app returns: the probe runs
- * in the background and only a real permission or source change replaces it. */
+/** A settled Calendar view survives tab moves and app returns with no new
+ * EventKit lookup. Only a real EventKit change probes again; a lookup that
+ * could not start while away runs once on the next focused, active return. */
 export function useTimelineCalendarAccess(
   active: boolean,
   bridge: CalendarBridge,
@@ -34,6 +35,7 @@ export function useTimelineCalendarAccess(
   useLayoutEffect(() => {
     let revision = 0;
     let admitted = -1;
+    let issued = -1;
     let displayed: CalendarAccess = checking;
     let generation: string | undefined;
     let invalidated = false;
@@ -49,11 +51,14 @@ export function useTimelineCalendarAccess(
       revision++;
       setReady(false);
     };
-    const refresh = (keep = false) => {
-      // An unchanged return keeps the admitted grant usable while it re-probes.
-      if (!keep || !displayed.grant) retire();
+    const refresh = () => {
+      retire();
+      probe();
+    };
+    const probe = () => {
       const request = revision;
       if (!focused.current || AppState.currentState !== 'active') return;
+      issued = request;
       const lookup = async () => {
         if (bridge.readEventSourceState) return bridge.readEventSourceState();
         const result = await bridge.listUpcomingEvents?.();
@@ -64,8 +69,12 @@ export function useTimelineCalendarAccess(
       };
       lookup().then(
         result => {
-          if (request !== revision || AppState.currentState !== 'active')
+          if (request !== revision) return;
+          if (AppState.currentState !== 'active') {
+            // Not delivered while away; the next return still owes this lookup.
+            issued = -1;
             return;
+          }
           if (result.access !== 'fullAccess') {
             publish(restricted);
           } else if (
@@ -82,8 +91,8 @@ export function useTimelineCalendarAccess(
                 bridge,
                 current: owns,
                 capture() {
-                  const issued = revision;
-                  return () => issued === revision && owns();
+                  const at = revision;
+                  return () => at === revision && owns();
                 },
               },
             });
@@ -103,15 +112,19 @@ export function useTimelineCalendarAccess(
         },
       );
     };
+    // Only a lookup still owed for this revision runs on return.
+    const owed = () => {
+      if (admitted !== revision && issued !== revision) probe();
+    };
     const phase = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh(true);
+      if (state === 'active') owed();
     });
     const events = bridge.addEventStoreListener(() => {
       invalidated = true;
       publish(checking);
       refresh();
     });
-    reconcile.current = () => refresh(true);
+    reconcile.current = owed;
     return () => {
       reconcile.current = undefined;
       revision++;

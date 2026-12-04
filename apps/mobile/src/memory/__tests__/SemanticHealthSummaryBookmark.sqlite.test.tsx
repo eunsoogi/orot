@@ -27,9 +27,7 @@ import { createConversationSessionRetention } from '../../ragConversation/conver
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
-
 jest.mock('../openSavedGeneratedReportReferences');
-
 test.each(['contextual', 'exact-local'] as const)(
   'saves the completed Health Summary, never user-authored memory: %s',
   async mode => {

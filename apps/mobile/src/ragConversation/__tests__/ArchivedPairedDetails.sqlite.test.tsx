@@ -17,7 +17,6 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationSessions } from '../conversationSessions';
 import { ragConversationTask } from '../task';
-
 jest.mock('../conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));

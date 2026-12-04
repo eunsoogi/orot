@@ -78,7 +78,8 @@ test.each([
     const workoutHeld = new Promise<void>(resolve => {
       releaseWorkout = resolve;
     });
-    const nativeResult = lane.queryWorkoutPeriodHeartRate.getMockImplementation()!;
+    const nativeResult =
+      lane.queryWorkoutPeriodHeartRate.getMockImplementation()!;
     lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
       enterWorkout();
       await workoutHeld;

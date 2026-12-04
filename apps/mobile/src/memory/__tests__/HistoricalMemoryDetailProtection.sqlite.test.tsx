@@ -92,7 +92,6 @@ function gate() {
   });
   return { promise, release };
 }
-
 test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
   'selected Memory waits for a real uncommitted write: %s',
   async outcome => {
@@ -133,7 +132,6 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
       };
       view = await render(<SavedMemoryDetail memoryId={file.id} />);
       await confirmationEntered.promise;
-
       // Hold an actual write after its SQL statement runs but before SQLite commits.
       // Metadata changes exercise the same row without changing its retained bytes.
       writer = file.guarded.transaction(async tx => {
@@ -154,7 +152,6 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
       });
       expect(screen.queryByTestId('saved-memory-verbatim')).toBeNull();
       expect(screen.queryByText(unavailable)).toBeNull();
-
       if (outcome === 'replaced owner') {
         // The old handle cannot borrow a newly opened owner's protected proof.
         jest
@@ -165,7 +162,6 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
         commit.release();
         await writer;
       });
-
       if (outcome === 'same retained bytes') {
         const body = await screen.findByTestId('saved-memory-verbatim');
         expect(body).toHaveProp('children', file.retained.text);
@@ -196,7 +192,6 @@ test.each(['same retained bytes', 'deleted record', 'replaced owner'] as const)(
     }
   },
 );
-
 test('native synthetic seed reaches stock Memory detail and keeps the same body after foregrounding', async () => {
   const { mkdtempSync, rmSync } = require('node:fs');
   const { tmpdir } = require('node:os');

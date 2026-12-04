@@ -39,7 +39,7 @@ test.each([
   'silent lock',
   'replaced',
 ] as const)(
-  'an adopted sqlite snapshot stays bound to original protection, write and selection proof (%s)',
+  'an adopted sqlite snapshot stays bound to its owner and committed writes, not lock notifications (%s)',
   async outcome => {
     const old = NativeModules.ConversationExecutionModule;
     const phase = AppState.currentState;
@@ -151,11 +151,17 @@ test.each([
         });
         const confirming = loan!.confirm();
         await entered.reached;
-        unlocked = false; // Deliberately no event before the final native proof.
+        unlocked = false; // No app protection sample is asked.
         release.release();
-        await expect(confirming).resolves.toBe(false);
+        // A protection change with no data change keeps the prepared result.
+        await expect(confirming).resolves.toBe(true);
       }
-      const adopted = outcome === 'stable' || outcome === 'trace disabled';
+      const adopted = [
+        'stable',
+        'trace disabled',
+        'lock',
+        'silent lock',
+      ].includes(outcome);
       await expect(loan?.confirm()).resolves.toBe(adopted);
 
       const activeRead = { current: undefined };
@@ -194,7 +200,7 @@ test.each([
         receipt =>
           receipt.stage === 'publication' || receipt.stage === 'commit',
       );
-      if (outcome === 'stable') {
+      if (adopted && outcome !== 'trace disabled') {
         const startedRead = stages.find(
           receipt => receipt.stage === 'read' && receipt.outcome === 'started',
         );
