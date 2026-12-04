@@ -1,5 +1,6 @@
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import { useCommittedReportReread } from './useCommittedReportReread';
+import { catalogRowOwner } from './catalogRowOwner';
 import {
   useCallback,
   useEffect,
@@ -34,9 +35,9 @@ export function GeneratedReportDetailDestination({
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
   const dataOwner = useRef<(() => boolean) | undefined>(undefined);
-  // The first reader's database owner; every read and paint is bound to it.
-  const selectedOwner = useRef<(() => boolean) | undefined>(undefined);
-  // A data clear, route loss or replaced owner retires the selection for good.
+  // The listed (or first reader's) owner binds every read and paint; a clear,
+  // route loss or replaced owner retires the selection for good.
+  const selectedOwner = useRef(catalogRowOwner(row));
   const retired = useRef(false);
   const inFlightReread = useRef<AbortController | null>(null);
   const generation = useRef(0);
@@ -129,7 +130,6 @@ export function GeneratedReportDetailDestination({
       const verify = refresh?.verify;
       try {
         const reader = await openGeneratedReportReader();
-        // Never show another database's report with the same ID.
         selectedOwner.current ??= reader.catalogOwnerCurrent;
         if (ownerLost()) return invalidate();
         if (!current() || (verify && (!(await verify()) || !current()))) return;

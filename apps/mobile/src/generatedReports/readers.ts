@@ -1,4 +1,5 @@
 import { readSelected, openSummaryReader } from './readSelectedGeneratedReport';
+import { bindCatalogRowOwner } from './catalogRowOwner';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
@@ -69,7 +70,12 @@ export function createGeneratedReportReader(
         owns,
       ),
     }),
-    list: before => listGeneratedReports(database, before, Boolean(owns)),
+    async list(before) {
+      const rows = await listGeneratedReports(database, before, Boolean(owns));
+      if (owns)
+        for (const row of rows) bindCatalogRowOwner(row, () => owns(database));
+      return rows;
+    },
     async read(
       row,
       signal,

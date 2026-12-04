@@ -2,6 +2,7 @@ import type {
   GeneratedReportCitationSelection,
   GeneratedReportRow,
 } from '../generatedReports/types';
+import { carryCatalogRowOwner } from '../generatedReports/catalogRowOwner';
 import type { AppRouteContentProps } from './AppProps';
 import {
   createContext,
@@ -148,7 +149,14 @@ export function useRecordNav(
             const { key, id, origin, kind, createdAt, unavailable } = row;
             sources.selectReport({
               routeKey: route.key,
-              row: { key, id, origin, kind, createdAt, unavailable },
+              row: carryCatalogRowOwner(row, {
+                key,
+                id,
+                origin,
+                kind,
+                createdAt,
+                unavailable,
+              }),
             });
             return true;
           }
