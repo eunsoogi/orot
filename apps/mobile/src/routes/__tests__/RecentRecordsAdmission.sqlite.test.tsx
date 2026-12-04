@@ -1,4 +1,6 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
+import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { runMigrations } from '@orot/storage';
 import type { PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
@@ -35,7 +37,7 @@ const metadataRow = 'records-recent-source-memory:agent:admitted-memory';
 const retry = 'records-recent-sources-retry';
 
 test.each(['settles', 'native-lock'] as const)(
-  'Records Back waits for the same protected writer before first witness: %s',
+  'Records Back retains the settled page while a writer is still open: %s',
   async mode => {
     const oldAppState = AppState.currentState;
     AppState.currentState = 'active';
@@ -57,6 +59,11 @@ test.each(['settles', 'native-lock'] as const)(
       database: f.database,
       isCurrent: () => true,
     };
+    const loadMaterial = jest.mocked(loadRecentMaterial).mockClear();
+    loadMaterial.mockImplementation((before, options) => {
+      if (!options) throw new Error('Missing fixture page owner.');
+      return readProtectedRecentMaterialPage(lease, before, options);
+    });
     function Ownership({ children }: PropsWithChildren) {
       return (
         <RecentMaterialReadinessContext.Provider value={lease}>
@@ -110,32 +117,22 @@ test.each(['settles', 'native-lock'] as const)(
       await act(async () => {
         await controller.requestBack();
       });
-      await waitFor(() => expect(verify).toHaveBeenCalled());
-      await act(async () => {
-        await new Promise<void>(resolve => setImmediate(resolve));
-        await new Promise<void>(resolve => setImmediate(resolve));
-      });
-      expect(screen.queryByTestId(metadataRow)).toBeNull();
-      // This was the full-feed Retry on the old witness admission path.
+      const displayed = await screen.findByTestId(metadataRow);
+      expect(loadMaterial).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId(retry)).toBeNull();
-      expect(screen.getByTestId('records-recent-sources-loading')).toBeTruthy();
       if (mode === 'native-lock') protectedData = false;
       await act(async () => {
         release.resolve();
         await write;
       });
-      if (mode === 'native-lock') {
-        expect(await screen.findByTestId(retry)).toBeTruthy();
-        expect(screen.queryByTestId(metadataRow)).toBeNull();
-      } else {
-        expect(await screen.findByTestId(metadataRow)).toBeTruthy();
-        expect(screen.queryByTestId(retry)).toBeNull();
-        expect(
-          screen.queryByText(
-            'Synthetic protected text stays out of the Records feed',
-          ),
-        ).toBeNull();
-      }
+      expect(screen.getByTestId(metadataRow)).toBe(displayed);
+      expect(loadMaterial).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId(retry)).toBeNull();
+      expect(
+        screen.queryByText(
+          'Synthetic protected text stays out of the Records feed',
+        ),
+      ).toBeNull();
     } finally {
       release.resolve();
       await write?.catch(() => undefined);

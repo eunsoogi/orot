@@ -1,5 +1,17 @@
+import { subscribeConversationVisibility } from './conversationVisibilityEvents';
 import type { SqlDatabase } from '@orot/storage';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
+
+const recentMaterialListeners = new Set<() => void>();
+
+export function subscribeRecentMaterialChanges(listener: () => void) {
+  recentMaterialListeners.add(listener);
+  const stop = subscribeConversationVisibility(listener);
+  return () => {
+    recentMaterialListeners.delete(listener);
+    stop();
+  };
+}
 
 const listeners = new WeakMap<object, Set<() => void>>();
 
@@ -29,9 +41,9 @@ export function notifyCommittedAgentMemoryVisibility(
   const owner = protectedDatabaseOwnerIdentity(database);
   if (!owner) return;
   const group = listeners.get(owner);
-  if (!group) return;
-  for (const listener of [...group]) {
-    if (!group.has(listener)) continue;
+  for (const listener of [...(group ?? []), ...recentMaterialListeners]) {
+    if (!group?.has(listener) && !recentMaterialListeners.has(listener))
+      continue;
     try {
       listener();
     } catch {

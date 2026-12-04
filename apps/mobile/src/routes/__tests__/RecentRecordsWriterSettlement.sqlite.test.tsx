@@ -1,4 +1,6 @@
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
+import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
+import { act, screen } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { AppState, NativeModules, type AppStateStatus } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -83,12 +85,16 @@ test.each([
     });
     const writerQueued = holdRecentTestPage<void>();
     const writerFinish = holdRecentTestPage<void>();
-    const fixtureDb = openInterleavableRecentSourceDatabase(sql => {
-      if (sql !== 'UPDATE synthetic_foreground_contention SET value = 1')
-        return;
-      writerQueued.resolve();
-      return writerFinish.promise;
-    });
+    const statements: string[] = [];
+    const fixtureDb = openInterleavableRecentSourceDatabase(
+      sql => {
+        if (sql !== 'UPDATE synthetic_foreground_contention SET value = 1')
+          return;
+        writerQueued.resolve();
+        return writerFinish.promise;
+      },
+      sql => statements.push(sql),
+    );
     const { database } = fixtureDb;
     const lease = {
       database,
@@ -96,6 +102,15 @@ test.each([
         protectedDataAvailable && AppState.currentState === 'active',
     };
     const readiness = captureRecentReadiness(lease);
+    jest.mocked(loadRecentMaterial).mockImplementation((before, options) => {
+      if (!options) throw new Error('Missing fixture page owner.');
+      return readProtectedRecentMaterialPage(
+        { database, isCurrent: () => true },
+        before,
+        options,
+      );
+    });
+
     jest
       .mocked(loadRecentSourceMaterial)
       .mockImplementation(async (before, options) => {
@@ -151,87 +166,45 @@ test.each([
       );
       let write: Promise<unknown> | undefined;
       try {
-        expect(await screen.findByText(file)).toBeVisible();
-        expect(await screen.findByTestId(memory)).toBeVisible();
+        const displayedFile = await screen.findByText(file);
+        const displayedMemory = await screen.findByTestId(memory);
+        const reads = [loadRecentSourceMaterial, loadRecentMaterial].map(
+          loader => jest.mocked(loader).mock.calls.length,
+        );
         await act(async () => {
           write = database.execute(
             'UPDATE synthetic_foreground_contention SET value = 1',
           );
           await writerQueued.promise;
         });
+        const beforeReturn = statements.length;
         await act(async () => phase('inactive'));
         await readiness.suspend(phase, false, true);
-        expect(screen.queryByText(file)).toBeNull();
-        expect(screen.queryByTestId(memory)).toBeNull();
-        stage.mockClear();
-        await act(async () => {
-          phase('active');
-          readiness.set({ ...lease });
-        });
-        await waitFor(
-          () => {
-            expect(
-              stage.mock.calls.filter(
-                call =>
-                  call.join(':') ===
-                  'storage:recent_records_source_read:failed',
-              ),
-            ).toHaveLength(2);
-          },
-          { timeout: 4000 },
-        );
-        expect(stage).toHaveBeenCalledWith(
-          'records_media_admission',
-          'first_page',
-          'wait_expired',
-        );
-        expect(stage).toHaveBeenCalledWith(
-          'storage',
-          'recent_records_agent_witness',
-          'unavailable',
-        );
-        expect(screen.queryByText(file)).toBeNull();
-        expect(screen.queryByTestId(retry)).toBeNull();
-        if (journey === 'unsettled held writer') {
-          // Each failed reader can commit its notice independently to the same alert.
-          await waitFor(
-            () => {
-              expect(screen.getByTestId(error)).toHaveTextContent(
-                /대화에서 저장한 자료를 불러오지 못했어요\.\s+최근 기록을 불러오지 못했어요\./u,
-              );
-            },
-            { timeout: 4000 },
-          );
-          expect(screen.queryByText(file)).toBeNull();
-          return;
-        }
         await act(async () => {
           if (journey === 'locked held writer') {
             protectedDataAvailable = false;
             native({ kind: 'protectedData', available: false });
           }
-          writerFinish.resolve();
-          await write;
+          phase('active');
+          readiness.set({ ...lease });
         });
-        if (journey === 'locked held writer') {
-          expect(
-            screen.queryByText(file, { includeHiddenElements: true }),
-          ).toBeNull();
-          expect(
-            screen.queryByTestId(memory, { includeHiddenElements: true }),
-          ).toBeNull();
-          expect(
-            stage.mock.calls.filter(
-              call =>
-                call.join(':') === 'storage:recent_records_source_read:started',
-            ),
-          ).toHaveLength(2);
-          return;
-        }
-        expect(await screen.findByText(file)).toBeVisible();
-        expect(await screen.findByTestId(memory)).toBeVisible();
+        expect(statements.slice(beforeReturn)).toEqual([]);
+        expect(screen.getByText(file)).toBe(displayedFile);
+        expect(screen.getByTestId(memory)).toBe(displayedMemory);
+        expect(loadRecentSourceMaterial).toHaveBeenCalledTimes(reads[0]!);
+        expect(loadRecentMaterial).toHaveBeenCalledTimes(reads[1]!);
         expect(screen.queryByTestId(error)).toBeNull();
         expect(screen.queryByTestId(retry)).toBeNull();
+        if (journey !== 'unsettled held writer') {
+          await act(async () => {
+            writerFinish.resolve();
+            await write;
+          });
+          expect(screen.getByText(file)).toBe(displayedFile);
+          expect(screen.getByTestId(memory)).toBe(displayedMemory);
+          expect(loadRecentSourceMaterial).toHaveBeenCalledTimes(reads[0]!);
+          expect(loadRecentMaterial).toHaveBeenCalledTimes(reads[1]!);
+        }
       } finally {
         writerFinish.resolve();
         await write;

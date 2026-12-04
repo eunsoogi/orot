@@ -43,6 +43,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     invalidate: () => void,
   ) => () => void,
   warm?: RecentWarmPaintPort,
+  metadataOnly = false,
 ) {
   const route = useRef({ active, ownership });
   route.current = { active, ownership };
@@ -118,7 +119,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
   );
   const setRefused = useCallback(() => setState('refused'), []);
   const { refuse, admit } = useRecentPageProtection(
-    enabled,
+    enabled && !metadataOnly,
     invalidate,
     setRefused,
   );
@@ -128,8 +129,8 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     invalidate,
     abort,
     keepPages,
-    warmPublish ? reset : undefined,
-    settledOwner ? cover : undefined,
+    metadataOnly ? abort : warmPublish ? reset : undefined,
+    metadataOnly ? abort : settledOwner ? cover : undefined,
   );
   const previousScopedLoader = useRef(subscribeOwnedChanges ? load : undefined);
   useLayoutEffect(() => {
@@ -152,7 +153,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     () => (enabled ? subscribeChanges(invalidate) : undefined),
     [enabled, invalidate, subscribeChanges],
   );
-  useRecentTabCover(tabAuthority, cover);
+  useRecentTabCover(tabAuthority, metadataOnly ? abort : cover);
   const request = useCallback(
     (before?: Row, epoch?: RecentPageRefresh) =>
       requestRecentSavedMaterialPage(
@@ -162,6 +163,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
           captureCurrent,
           canAccess,
           requireBridge,
+          metadataOnly,
           awaitWriterSettlement,
           load,
           refuse,
@@ -186,6 +188,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       captureCurrent,
       forgetWitnesses,
       load,
+      metadataOnly,
       refuse,
       requireBridge,
       settledOwner,
@@ -214,7 +217,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       select,
       current,
       () => witnesses.current.get(row),
-      refuse,
+      metadataOnly ? () => {} : refuse,
     );
   }
   const pageGeneration = generation.current;

@@ -1,3 +1,5 @@
+import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
+import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { act, screen } from '@testing-library/react-native';
 import { runMigrations, type SqlDatabase } from '@orot/storage';
 import type { PropsWithChildren } from 'react';
@@ -32,11 +34,11 @@ jest.mock('../recentSourceReader', () => ({
 }));
 
 test.each([
-  ['settings Back', 1, 2],
-  ['ordinary foreground', 1, 2],
+  ['settings Back', 1, 0],
+  ['ordinary foreground', 1, 0],
   ['first open before publication', 5, 1],
 ] as const)(
-  'reopens a fresh protected snapshot: %s',
+  'reads a fresh revision during first publish and retains it on navigation: %s',
   async (journey, stamp, writeCount) => {
     AppState.currentState = 'active';
     jest
@@ -89,6 +91,11 @@ test.each([
       database,
       isCurrent: () => true,
     };
+    const loadMaterial = jest.mocked(loadRecentMaterial).mockClear();
+    loadMaterial.mockImplementation((before, options) => {
+      if (!options) throw new Error('Missing fixture page owner.');
+      return readProtectedRecentMaterialPage(lease, before, options);
+    });
     function Ownership({ children }: PropsWithChildren) {
       return (
         <RecentMaterialReadinessContext.Provider value={lease}>
@@ -133,7 +140,7 @@ test.each([
           } else {
             await act(async () => phase('background'));
           }
-          expect(screen.queryByTestId(row)).toBeNull();
+          const calls = loadMaterial.mock.calls.length;
           armed = true;
           if (journey === 'settings Back') {
             await act(async () => {
@@ -143,6 +150,7 @@ test.each([
             await act(async () => phase('active'));
           }
           expect(await screen.findByTestId(row)).toBeTruthy();
+          expect(loadMaterial).toHaveBeenCalledTimes(calls);
         }
         expect(conflicts).toBe(writeCount);
         expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();

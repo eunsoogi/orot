@@ -40,6 +40,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     readonly captureCurrent: () => () => boolean;
     readonly canAccess: () => boolean;
     readonly requireBridge: boolean;
+    readonly metadataOnly?: boolean;
     readonly awaitWriterSettlement?: boolean;
     readonly load: LoadRecentPage<Row>;
     readonly refuse: () => void;
@@ -61,6 +62,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     captureCurrent,
     canAccess,
     requireBridge,
+    metadataOnly,
     awaitWriterSettlement,
     load,
     refuse,
@@ -83,7 +85,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   pending.current = operation;
   startRecentReadAttempt(operation.signal);
   const current = () => ownsRead() && !operation.signal.aborted;
-  const protection = conversationExecutionNative();
+  const protection = metadataOnly ? null : conversationExecutionNative();
   let retained = false;
   let publishedWitness = false;
   let witness: RecentPageWitness | undefined;
@@ -103,10 +105,17 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   };
   const unlink = epoch && linkRecentRefresh(epoch, operation, release);
   const verify = () =>
-    verifyRecentReadAdmission(protection, current, refuse, operation.signal);
+    metadataOnly
+      ? Promise.resolve(current())
+      : verifyRecentReadAdmission(
+          protection,
+          current,
+          refuse,
+          operation.signal,
+        );
   try {
     setState('loading');
-    if (!protection?.bridgeAvailable) {
+    if (!metadataOnly && !protection?.bridgeAvailable) {
       reportRecentReadStage('recent_records_admission', 'failed');
       traceRecentReadAttempt(operation.signal, 'admission', 'unavailable');
       if (requireBridge || epoch) refuse();
@@ -127,6 +136,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
             canRetry: verify,
             isCurrent: current,
             ...settlement.options,
+            ...(metadataOnly && !before && !epoch && { settledOwner: current }),
           }),
         operation.signal,
       );
@@ -200,7 +210,9 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       current,
       signal: operation.signal,
       firstPage: !before,
-      canAwaitWriter: !epoch && !!publishSettled && !!awaitWriterSettlement,
+      canAwaitWriter:
+        !epoch &&
+        (metadataOnly || (!!publishSettled && !!awaitWriterSettlement)),
     });
     if (!result || !current()) return false;
     if (!pageIsCurrent()) {

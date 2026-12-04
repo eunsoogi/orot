@@ -71,6 +71,14 @@ jest.mock(
   '../src/storage/useLegacyMemoryMaintenance',
   () => require('../test-support/appRecordsForegroundAdapters').maintenance,
 );
+jest.mock('../src/generatedReports/recentMaterialReader', () => ({
+  loadRecentMaterial: (before: undefined, options: unknown) =>
+    require('../src/generatedReports/certifiedRecentMaterialPage').readProtectedRecentMaterialPage(
+      { database: mockDatabase, isCurrent: () => true },
+      before,
+      options,
+    ),
+}));
 jest.mock('../src/routes/RecordsSnapshotSurface');
 jest.mock(
   'react-native-safe-area-context',
@@ -130,7 +138,14 @@ test.each([false, true])(
     samples.mockClear().mockResolvedValue(page({ cursor: key }));
     let media = 0;
     let stamps = 0;
+    let materials = 0;
     db.observeSubmit(query => {
+      if (
+        query.includes(
+          'SELECT id, recent_created_at_ms AS clock FROM agent_memory_records',
+        )
+      )
+        materials++;
       if (
         query.includes('total_changes() AS local, schema_version, data_version')
       )
@@ -184,9 +199,12 @@ test.each([false, true])(
       await fireEvent.press(
         await screen.findByTestId('navigation-tab-records'),
       );
-      await screen.findByText(mediaTitle);
+      const shown = await screen.findByText(mediaTitle);
+      await screen.findByTestId(memoryRow);
       const baseline = media;
       const beforeProof = stamps;
+      const initialMaterials = materials;
+      const originalMemory = screen.getByTestId(memoryRow);
       expect(baseline).toBeGreaterThan(0);
       const initialStatus = (await mockRepository.getSyncCheckpoint(statusKey))
         ?.updatedAt;
@@ -214,8 +232,23 @@ test.each([false, true])(
       await screen.findByText(mediaTitle);
       await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
       await fireEvent.press(screen.getByTestId('navigation-tab-records'));
-      await screen.findByText(mediaTitle);
+      expect(screen.getByText(mediaTitle)).toBe(shown);
+      if (!requested) {
+        await act(async () => {
+          for (const notify of [...lifecycle])
+            notify({ kind: 'protectedData', available: false });
+        });
+        expect(screen.getByText(mediaTitle)).toBe(shown);
+        await act(async () => {
+          for (const notify of [...lifecycle])
+            notify({ kind: 'protectedData', available: true });
+        });
+      }
+      expect(screen.getByTestId(memoryRow)).toBe(originalMemory);
+      expect(screen.getByText(mediaTitle)).toBe(shown);
+      expect(screen.queryByTestId('records-recent-sources-loading')).toBeNull();
       expect(media).toBe(baseline);
+      expect(materials).toBe(initialMaterials);
       // The active writer shares this SQL stamp with other consumers. The
       // writer-free run isolates return, and both runs count the media query.
       if (!requested) expect(stamps).toBe(beforeProof);

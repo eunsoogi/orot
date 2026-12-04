@@ -139,6 +139,7 @@ export async function readCommittedRecentSourcePage(
   signal?: AbortSignal,
   canRetry?: () => Promise<boolean>,
   settled?: SettledMedia,
+  ownsInitialRead = settled?.owner,
 ): Promise<readonly RecentSourceRow[]> {
   if (signal?.aborted) return [];
   const initial = await tryPage(database, before, signal, settled);
@@ -171,9 +172,9 @@ export async function readCommittedRecentSourcePage(
       remaining,
       signal,
     );
-    if (settle === 'wait_expired' && settled?.owner() && !signal?.aborted) {
+    if (settle === 'wait_expired' && ownsInitialRead?.() && !signal?.aborted) {
       report(settle);
-      throw new RecentWriterStillSettling(database, settled.owner);
+      throw new RecentWriterStillSettling(database, ownsInitialRead);
     }
     if (settle !== 'settled') return stop(settle);
     if (signal?.aborted) return stop('cancelled');

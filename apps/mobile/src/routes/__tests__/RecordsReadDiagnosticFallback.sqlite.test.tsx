@@ -68,29 +68,19 @@ test.each([true, false])(
         { ...recentRouteProps(), documentImportService: undefined },
         true,
       );
-      if (allowed) {
-        expect(await screen.findByText(title)).toBeVisible();
-        expect(report).toHaveBeenCalledWith(
-          'source_read',
-          'completed',
-          expect.any(Number),
-          expect.any(Number),
-        );
-      } else {
-        expect(
-          await screen.findByTestId('records-recent-sources-retry'),
-        ).toBeVisible();
-        expect(screen.queryByText(title)).toBeNull();
-        expect(load).not.toHaveBeenCalled();
-        expect(report).toHaveBeenCalledWith(
-          'admission',
-          'unavailable',
-          expect.any(Number),
-          expect.any(Number),
-        );
-      }
-      expect(report.mock.calls.some(([stage]) => stage === 'first_row')).toBe(
-        false,
+      expect(await screen.findByText(title)).toBeVisible();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(report).toHaveBeenCalledWith(
+        'source_read',
+        'completed',
+        expect.any(Number),
+        expect.any(Number),
+      );
+      expect(report).toHaveBeenCalledWith(
+        'first_row',
+        'completed',
+        expect.any(Number),
+        expect.any(Number),
       );
     } finally {
       await view?.unmount();

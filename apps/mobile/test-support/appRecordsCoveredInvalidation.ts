@@ -33,10 +33,6 @@ export async function expectCoveredRecordsInvalidation({
   try {
     await phase('background');
     expect(screen.getByText(mediaTitle, hidden)).toBeOnTheScreen();
-    expect(screen.getByTestId('records-recent-sources', hidden)).toHaveProp(
-      'pointerEvents',
-      'none',
-    );
     expectNoReads();
     await act(async () => {
       await createRecordRepository(writer.database).put('source_record', {
@@ -72,24 +68,12 @@ export async function expectCoveredRecordsInvalidation({
         ),
       ).toBe(true);
     });
-    let releaseVersion!: () => void;
-    const pendingVersion = new Promise<void>(resolve => {
-      releaseVersion = resolve;
-    });
-    queue.delayWorker(async sql => {
-      if (sql === 'PRAGMA data_version') await pendingVersion;
-    });
-    try {
-      await phase('active');
-      const surface = screen.getByTestId('records-recent-sources', hidden);
-      expect(surface).toHaveProp('pointerEvents', 'none');
-      expect(screen.queryByText(editedTitle, hidden)).toBeNull();
-      await act(async () => releaseVersion());
-      expect(screen.queryByText(editedTitle, hidden)).toBeNull();
-    } finally {
-      releaseVersion();
-      queue.delayWorker();
-    }
+    // Independent writes must publish their commit event. Returning to the
+    // list itself neither probes SQLite nor replaces the prior snapshot.
+    await phase('active');
+    expect(screen.getByText(editedTitle, hidden)).toBeOnTheScreen();
+    await act(async () => notifyRecentSourceSaved());
+    expect(screen.queryByText(editedTitle, hidden)).toBeNull();
   } finally {
     writer.close();
   }

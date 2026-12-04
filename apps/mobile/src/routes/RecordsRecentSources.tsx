@@ -1,9 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
-import {
-  RecordsSnapshotSurface,
-  hasRecordsNativeSnapshotSurface,
-} from './RecordsSnapshotSurface';
-import { useRecentRecordsSuspension } from './useRecentRecordsSuspension';
+import { useLayoutEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { MedicalDocumentSourceRecord } from '../medicalDocuments/medicalDocumentImportService';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
@@ -13,7 +8,6 @@ import { appColors } from '../layout/appColors';
 import { RecordsRecentSourceEntry } from './RecordsRecentSourceEntry';
 import { RecordsRecentSkeleton } from './RecordsRecentSkeleton';
 import { RecordsRecentSourceState } from './RecordsRecentSourceState';
-import type { RecentMaterialReadyLease } from '../generatedReports/certifiedRecentMaterialPage';
 import type { GeneratedReportRow } from '../generatedReports/types';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { RecordsTabAuthority } from './useAppRootTab';
@@ -43,63 +37,21 @@ export interface RecordsRecentSourcesProps {
   readonly active?: boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly tabAuthority?: RecordsTabAuthority;
-  readonly recentMaterialReadyLease?: RecentMaterialReadyLease;
-  readonly retainedPaintOwner?: RecentMaterialReadyLease;
 }
 
 /** Renders actual local activity in one grouped timeline while preserving each existing destination. */
 export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const { documents, documentsOpening } = props;
-  const [shieldBound, setShieldBound] = useState(false);
-  const [nativeReturnGeneration, setNativeReturnGeneration] =
-    useState<number>();
-  const suspension = useRecentRecordsSuspension(
-    props.active ?? true,
-    props.ownership,
-    props.tabAuthority,
-  );
-  const {
-    records,
-    groups,
-    retrySources,
-    retryProtectedPaint,
-    openRecord,
-    isLoading,
-    isFresh,
-    warmPaint,
-    warmInteractive,
-    holdingMountedList,
-    retainedReadIsCurrent,
-    shieldRecords,
-    presentationRevision,
-    confirmedReturnGeneration,
-    loadErrors,
-  } = useRecordsRecentFeed(props, {
-    available: hasRecordsNativeSnapshotSurface,
-    bound: shieldBound,
-    nativeReturnGeneration,
-  });
+  const { records, groups, retrySources, openRecord, isLoading, loadErrors } =
+    useRecordsRecentFeed(props);
+  const inert = props.active === false;
   useLayoutEffect(() => {
-    suspension.update(
-      (isFresh && !isLoading) || warmPaint,
-      loadErrors.length > 0,
-      records.length > 0,
-    );
-  });
-  if (suspension.hidden && !holdingMountedList) return null;
-  const covered = suspension.hidden || holdingMountedList;
-  const inert = covered || (warmPaint && !warmInteractive);
-  // A retained, exactly bound native list remains painted for ordinary
-  // multitasking. The native shield still conceals real protected-data loss.
-  const hidePaint = covered && !(holdingMountedList && shieldBound);
-  // The focused native list stays readable to VoiceOver during reproof.
-  // Its row actions still wait for the live source lease.
-  const readableRetained =
-    !suspension.hidden &&
-    !hidePaint &&
-    holdingMountedList &&
-    retainedReadIsCurrent;
-  const hideAccessibility = inert && !readableRetained;
+    if (inert || !recentReadAttemptEnabled()) return;
+    for (const record of records) {
+      const row = record.material ?? record.source;
+      if (row) traceRecentFirstRow(row);
+    }
+  }, [inert, records]);
   // A source failure must not add an error banner to records that are already usable.
   const hasRecords = records.length > 0;
   const status = (
@@ -122,45 +74,9 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   );
 
   return (
-    <RecordsSnapshotSurface
-      active={shieldRecords}
-      onRowsCommitted={
-        recentReadAttemptEnabled() &&
-        !inert &&
-        (props.active ?? true) &&
-        !warmPaint
-          ? () => {
-              for (const group of groups) {
-                for (const record of group.records) {
-                  const row = record.material ?? record.source;
-                  if (row) traceRecentFirstRow(row);
-                }
-              }
-            }
-          : undefined
-      }
-      onBound={setShieldBound}
-      onReturnCover={setNativeReturnGeneration}
-      confirmedReturnGeneration={confirmedReturnGeneration}
-      terminal={!covered && loadErrors.length > 0}
-      neutralStyle={styles.container}
-      neutral={
-        <RecordsRecentSourceState
-          state="failed"
-          onRetry={retryProtectedPaint}
-        />
-      }
-      revision={
-        covered || (loadErrors.length > 0 && hasRecords)
-          ? undefined
-          : presentationRevision
-      }
+    <View
       pointerEvents={inert ? 'none' : 'auto'}
-      accessibilityElementsHidden={hideAccessibility}
-      importantForAccessibility={
-        hideAccessibility ? 'no-hide-descendants' : 'auto'
-      }
-      style={[styles.container, hidePaint && styles.covered]}
+      style={styles.container}
       testID="records-recent-sources"
     >
       <View style={styles.headingRow}>
@@ -168,11 +84,8 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           {t('records.recent.savedMaterialsTitle')}
         </Text>
       </View>
-      {!inert ? status : null}
-      {!inert &&
-      !isLoading &&
-      loadErrors.length === 0 &&
-      records.length === 0 ? (
+      {status}
+      {!isLoading && loadErrors.length === 0 && records.length === 0 ? (
         <RecordsRecentSourceState
           state="empty"
           showDocumentLibraryEmpty={documents.length === 0}
@@ -217,13 +130,12 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           {t('medicalDocument.source.opening')}
         </Text>
       ) : null}
-    </RecordsSnapshotSurface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { gap: hubSpacing.item, minWidth: 0 },
-  covered: { opacity: 0 },
   headingRow: {
     alignItems: 'center',
     flexDirection: 'row',

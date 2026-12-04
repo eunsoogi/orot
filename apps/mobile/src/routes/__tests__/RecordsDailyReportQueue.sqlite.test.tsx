@@ -1,3 +1,5 @@
+import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
+import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { act, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { PropsWithChildren } from 'react';
@@ -34,6 +36,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 // Avoid Jest's unsupported dynamic import; use the same real media reader on
 // the exact protected connection used by the Daily Report and material route.
+jest.mock('../../generatedReports/recentMaterialReader');
 jest.mock('../recentSourceReader', () => ({
   loadRecentSourceMaterial: jest.fn(),
   readSelectedRecentRecording: jest.fn(),
@@ -103,6 +106,15 @@ test('mounted Records waits only for the Daily transaction, not detached source 
     );
   // Stable identical owner, no snapshot or route witness substituted.
   const lease = { database, isCurrent: () => true };
+  jest.mocked(loadRecentMaterial).mockImplementation((before, options) => {
+    if (!options) throw new Error('Missing fixture page owner.');
+    return readProtectedRecentMaterialPage(
+      { database, isCurrent: () => true },
+      before,
+      options,
+    );
+  });
+
   const Owner = ({ children }: PropsWithChildren) => (
     <RecentMaterialReadinessContext.Provider value={lease}>
       {children}
@@ -195,10 +207,8 @@ test('mounted Records waits only for the Daily transaction, not detached source 
     await act(async () => {
       await controller.requestBack();
     });
-    expect(
-      await screen.findByTestId('records-recent-sources-retry'),
-    ).toBeTruthy();
-    expect(screen.queryByTestId(record)).toBeNull();
+    expect(await screen.findByTestId(record)).toBeVisible();
+    expect(screen.queryByTestId('records-recent-sources-retry')).toBeNull();
     expect(model.generate).toHaveBeenCalledTimes(1);
     releaseProvider.resolve();
     await daily;

@@ -1,5 +1,5 @@
 import { NavigationInlineTransition } from '../navigation/NavigationInlineTransition';
-import { useContext, useEffect } from 'react';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
@@ -9,11 +9,9 @@ import { useMedicalDocumentImport } from '../medicalDocuments/useMedicalDocument
 import type { MedicalDocumentImportService } from '../medicalDocuments/medicalDocumentImportService';
 import { useRecordsSourcePaging } from './RecordsSourcePagingContext';
 import { RecordsRecentSources } from './RecordsRecentSources';
-import { RecentMaterialReadinessContext } from './RecentMaterialReadinessContext';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import { RecordsHeading, RecordsRouteEntries } from './RecordsRouteEntries';
 import type { RecordsTabAuthority } from './useAppRootTab';
-import { useRecordsRootPaintOwner } from './useRecordsRootPaintOwner';
 import { useRootTabActionGuard } from './RetainedRootTabPresentation';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { GeneratedReportRow } from '../generatedReports/types';
@@ -88,18 +86,7 @@ export function RecordsRoute({
     stagedDocument,
   } = useMedicalDocumentImport(documentImportService, !pagedDocuments);
   const routeScrollPosition = useNavigationRouteScrollPosition();
-  const recentMaterialReadyLease = useContext(RecentMaterialReadinessContext);
-  const { retained, guard } = useRootTabActionGuard();
-  const retainsPaint = retained && pagedDocuments;
-  const paint = useRecordsRootPaintOwner(
-    retainsPaint,
-    recentMaterialReadyLease,
-  );
-  const feedActive =
-    active &&
-    (!retainsPaint ||
-      !recentMaterialReadyLease ||
-      paint?.database === recentMaterialReadyLease.database);
+  const { guard } = useRootTabActionGuard();
   useEffect(() => {
     if (activity === 'deleting' && !sourceDetail)
       routeScrollPosition?.restore();
@@ -165,8 +152,6 @@ export function RecordsRoute({
         <View testID="records-layout" style={styles.page}>
           <RecordsHeading />
           <RecordsRecentSources
-            recentMaterialReadyLease={recentMaterialReadyLease}
-            retainedPaintOwner={paint}
             pagedAudio={pagedAudio}
             pagedDocuments={pagedDocuments}
             recordings={recordings}
@@ -181,7 +166,7 @@ export function RecordsRoute({
             onOpenRecording={openRecentRecording}
             onOpenReport={openReport}
             onOpenMemory={openMemory}
-            active={feedActive}
+            active={active}
             ownership={ownership}
             tabAuthority={recordsTabAuthority}
             onOpenSavedRecordings={onOpenSavedRecordings}
