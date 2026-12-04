@@ -50,7 +50,6 @@ export const ko = {
   'records.importPhotos': '사진에서 가져오기',
   'records.newRecording': '새 상담 녹음',
   'records.myMaterials': '내 자료',
-  'records.recent.savedMaterialsTitle': '최근 저장한 자료',
   'records.recent.viewAll': '모두 보기',
   'records.recent.collapse': '접기',
   'records.recent.loading': '최근 기록을 불러오는 중…',

@@ -74,6 +74,9 @@ test('Recent Records and saved recording detail use the shared Back anchor acros
     await fireEvent.press(await screen.findByTestId('records-recent-view-all'));
     await verifyBack(openGeometry);
     expect(controller.getSnapshot().currentRoute.name).toBe('recent-records');
+    expect(
+      screen.getByRole('header', { name: '최근 저장한 자료' }),
+    ).toBeVisible();
 
     await fireEvent.press(
       await screen.findByTestId('records-recent-source-synthetic-4'),
