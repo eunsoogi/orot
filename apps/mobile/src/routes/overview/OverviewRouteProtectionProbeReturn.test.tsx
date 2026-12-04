@@ -75,7 +75,6 @@ test.each(['app-first', 'native-first'] as const)(
         <OverviewRoute
           appointment={null}
           appointmentState="ready"
-          onPrepareVisit={jest.fn()}
           onOpenSchedule={jest.fn()}
           onEditMetricSelection={jest.fn()}
         />
