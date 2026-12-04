@@ -60,7 +60,7 @@ test('keeps existing Records destinations without the header capture action', as
   const mine = screen.getByTestId('records-materials');
   const headings = screen.getAllByRole('header');
   expect(
-    headings.indexOf(screen.getByRole('header', { name: '최근 기록' })),
+    headings.indexOf(screen.getByRole('header', { name: '최근 저장한 자료' })),
   ).toBeLessThan(
     headings.indexOf(within(mine).getByRole('header', { name: '내 자료' })),
   );
