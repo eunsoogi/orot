@@ -5,6 +5,7 @@ type Lane =
   | 'database'
   | 'ordinary'
   | 'recentChanges'
+  | 'deferredSteps'
   | 'visitQuestions'
   | 'nextVisit'
   | 'workoutHeart'
@@ -44,6 +45,10 @@ type Sink = (receipt: Receipt) => void;
 let sink: Sink | undefined;
 let testSink: Sink | undefined;
 let closed = false;
+let revealed = false;
+let deferredPlans = new WeakSet<object>();
+let deferredResults = new WeakMap<object, number>();
+let hasDeferredPlan = false;
 let preferenceRead = false;
 let stopPhaseObservation: (() => void) | undefined;
 let attempt = 0;
@@ -85,7 +90,7 @@ function emit(
   outcome: Outcome,
   id: number,
 ) {
-  if (closed) return;
+  if (closed || (revealed && lane !== 'deferredSteps')) return;
   try {
     // A process-local receipt contains no source, statement, value, or path.
     const now = clock();
@@ -104,7 +109,7 @@ function emit(
 
 export function beginColdOverviewSpan(lane: Lane, stage: Stage) {
   const write = getSink();
-  if (!write) return;
+  if (!write || revealed) return;
   const id = ++attempt;
   emit(write, lane, stage, 'started', id);
   return Object.assign(
@@ -155,7 +160,12 @@ export function markColdOverview(
 export function finishColdOverview(
   outcome: 'completed' | 'bypassed' | 'discarded',
 ) {
-  markColdOverview('entry', 'reveal', outcome);
+  if (!revealed) markColdOverview('entry', 'reveal', outcome);
+  if (outcome === 'completed' && revealed) return;
+  if (outcome === 'completed' && hasDeferredPlan) {
+    revealed = true;
+    return;
+  }
   if (getSink()) closed = true;
   try {
     stopPhaseObservation?.();
@@ -166,14 +176,54 @@ export function finishColdOverview(
   }
 }
 
+/** Only the exact plan published by a traced initial chart may outlive reveal. */
+export function armColdOverviewSteps(plan: object) {
+  if (closed || revealed || !getSink()) return;
+  deferredPlans.add(plan);
+  hasDeferredPlan = true;
+}
+
+export function beginColdOverviewSteps(plan: object) {
+  if (!deferredPlans.delete(plan)) return;
+  const write = getSink();
+  if (!write) return;
+  const id = ++attempt;
+  const mark = (stage: Stage, outcome: Outcome) =>
+    emit(write, 'deferredSteps', stage, outcome, id);
+  return {
+    mark,
+    published(metric: object | undefined) {
+      if (metric) deferredResults.set(metric, id);
+      mark('publication', 'completed');
+    },
+  };
+}
+
+/** Compare the exact projected object that actually reached the comparison row. */
+export function markColdOverviewStepComparison(metric: object) {
+  const id = deferredResults.get(metric);
+  const write = getSink();
+  if (write && id !== undefined) {
+    deferredResults.delete(metric);
+    // Recent Changes is the committing surface for this deferred lane.
+    emit(write, 'deferredSteps', 'commit', 'ready', id);
+  }
+}
+
 export function observeColdOverviewForTest(write: Sink, now: () => number) {
   testSink = write;
   closed = false;
   attempt = 0;
+  revealed = false;
+  hasDeferredPlan = false;
+  deferredPlans = new WeakSet();
+  deferredResults = new WeakMap();
   origin = undefined;
   clock = now;
   return () => {
     testSink = undefined;
+    revealed = false;
+    hasDeferredPlan = false;
     closed = false;
     origin = undefined;
     clock = () => performance.now();

@@ -56,7 +56,7 @@ enum ColdOverviewTrace {
     }
 
     private static let lanes: Set<String> = [
-        "entry", "database", "ordinary", "recentChanges", "visitQuestions",
+        "entry", "database", "ordinary", "recentChanges", "deferredSteps", "visitQuestions",
         "nextVisit", "workoutHeart", "savedReports", "healthSummary", "possibility",
     ]
     private static let stages: Set<String> = [

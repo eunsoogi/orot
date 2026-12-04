@@ -1,4 +1,7 @@
-import { markColdOverview } from '../../appEntry/coldOverviewTrace';
+import {
+  armColdOverviewSteps,
+  markColdOverview,
+} from '../../appEntry/coldOverviewTrace';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -21,7 +24,6 @@ import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
-
 const retiredWorkout: OverviewHeartWorkoutSnapshot = {
   workout: unavailableOverviewWorkout,
   retire: () => undefined,
@@ -75,7 +77,6 @@ export function useOverviewDisplayState(
     revision: number;
     prove: OverviewReadContinuity;
   }>(undefined);
-
   const publishChart = useCallback(
     (
       snapshot: SelectedOverviewSnapshot,
@@ -87,9 +88,9 @@ export function useOverviewDisplayState(
       const plan = snapshot.chart.deferredSteps;
       const read = plan && prove ? { plan, confirm: prove } : undefined;
       if (selectionGeneration.current === revision) {
+        if (read && attempt !== undefined) armColdOverviewSteps(read.plan);
         setSelection(snapshot.selection);
-        // Even legacy defaults become an admitted configuration after this
-        // read. Clearing protected values must not drop the enabled slots.
+        // Admitted slots survive withdrawal of protected values.
         setWidgets(
           snapshot.widgets ??
             appendDefaultOverviewArtifacts(
@@ -192,8 +193,7 @@ export function useOverviewDisplayState(
         return true;
       if (!currentRead()) return false;
       let accepted = false;
-      // This lane only admits the independent SQLCipher chart receipt. It
-      // neither dispatches HealthKit workout work nor falls back to a writer.
+      // This path only admits the independent SQLCipher chart receipt.
       const outcome =
         await require('../../storage/secureDatabase').readIsolatedOverview?.(
           new Date(),
