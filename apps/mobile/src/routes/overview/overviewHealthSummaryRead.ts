@@ -34,6 +34,7 @@ type Storage = Pick<
   ReturnType<typeof createConversationArtifactStorage>,
   'readSessionPresentationMany'
 > & {
+  readonly databaseOwner?: SqlDatabase;
   readonly holdContinuity?: (
     input: Omit<
       Parameters<typeof holdOverviewSavedReportContinuity>[0],
@@ -67,6 +68,7 @@ export function createOverviewHealthSummaryStorage(
   current: (owner: SqlDatabase) => boolean,
 ): Storage {
   return {
+    databaseOwner: database,
     async holdContinuity(input) {
       const owns = () => current(database) && input.owns();
       if (input.signal.aborted || !owns()) return;

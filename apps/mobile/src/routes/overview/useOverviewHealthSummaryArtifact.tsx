@@ -27,6 +27,7 @@ import {
   openOverviewHealthSummaryStorage,
 } from './overviewHealthSummaryRead';
 import { readWithOverviewSummaryContinuity } from './readOverviewSummaryWithContinuity';
+import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { useRetainedNativeUnlock } from '../../navigation/confirmRetainedNativeForeground';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
@@ -53,6 +54,7 @@ export function useOverviewHealthSummaryArtifactState({
   openStorage = openOverviewHealthSummaryStorage,
   ...navigation
 }: OverviewHealthSummaryOwner) {
+  const startup = useStartupReportHandoff();
   const epoch = useRef<AbortController | undefined>(undefined);
   const failed = useRef<string | undefined>(undefined);
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
@@ -141,12 +143,13 @@ export function useOverviewHealthSummaryArtifactState({
               else deny();
             },
           },
+          startup(),
         );
         if (!(await native.confirm()) || !current()) return;
         if (!(await scene.confirmRead()) || !current()) return deny();
+        retained.current = continuity;
+        settled.current = continuity?.isRetained() === true;
         if (value?.status === 'saved') {
-          retained.current = continuity;
-          settled.current = continuity?.isRetained() === true;
           setState({ status: 'saved', value, key: asked.key });
         } else
           setState({
@@ -175,6 +178,7 @@ export function useOverviewHealthSummaryArtifactState({
     ownership,
     snapshot.activeId,
     store,
+    startup,
     ver,
   ]);
   const renderedEpoch = epoch.current;
@@ -231,7 +235,7 @@ export function useOverviewHealthSummaryArtifactState({
       />,
     );
   return startupSummaryFallbackPresentation(
-    !canAccess() ? { status: 'loading' } : state,
+    !canAccess() && !canPresent() ? { status: 'loading' } : state,
     Boolean(session?.restoring),
     current,
     Boolean(lease),

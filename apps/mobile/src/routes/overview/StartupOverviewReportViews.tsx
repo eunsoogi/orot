@@ -1,6 +1,7 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext, useRef } from 'react';
 import type { StartupOverviewReports } from './readStartupOverviewReports';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import type { StartupReportLease } from './startupReportHandoff';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 
 /** This phase carries only renderable data from the exact staged owner. A
@@ -12,10 +13,30 @@ export const StartupOverviewReportInputs = createContext<
   StartupOverviewReportInput | undefined
 >(undefined);
 
-const ignore = () => {};
-export function useStartupOverviewReportViews() {
+/** The acquisition effect follows its live session, not the preview's React
+ * lifetime. A retired preview must not reset an already adopted live card. */
+export function useStartupReportHandoff() {
   const input = useContext(StartupOverviewReportInputs);
-  if (!input) return {};
+  const live = useRef(input);
+  live.current = input;
+  return useCallback(() => {
+    const latest = live.current;
+    return latest?.state === 'checked' ? latest.reports.handoff : undefined;
+  }, []);
+}
+
+const ignore = () => {};
+export function useStartupOverviewReportViews(
+  liveLease?: StartupReportLease | null,
+) {
+  const input = useContext(StartupOverviewReportInputs);
+  if (
+    !input ||
+    (liveLease &&
+      input.state === 'checked' &&
+      input.reports.handoff?.matchesLease(liveLease) === false)
+  )
+    return {};
   const trusted = input.state === 'checked' && input.reports.current();
   const summary = trusted ? input.reports.summary : undefined;
   const possibility = trusted ? input.reports.possibility : undefined;

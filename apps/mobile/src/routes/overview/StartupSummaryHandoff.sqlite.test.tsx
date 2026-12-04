@@ -1,0 +1,168 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AppState, NativeModules } from 'react-native';
+import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
+import { createRecordRepository } from '@orot/storage';
+import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { createConversationSessions } from '../../ragConversation/conversationSessions';
+import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
+import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
+import { createConversationProjectionReaders } from '../../storage/conversationHistoryPresentation';
+import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
+import { readStartupOverviewReports } from './readStartupOverviewReports';
+import {
+  StartupOverviewReportInputs,
+  useStartupOverviewReportViews,
+} from './StartupOverviewReportViews';
+import {
+  useOverviewHealthSummaryArtifact,
+  type OverviewHealthSummaryOwner,
+} from './useOverviewHealthSummaryArtifact';
+import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
+import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import {
+  installProtection,
+  now,
+  openFixture,
+} from './testSupport/overviewPossibilityFixture';
+import * as overviewSummary from './overviewHealthSummaryRead';
+
+jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock('react-native-keychain', () => ({
+  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
+  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
+  getGenericPassword: jest.fn(),
+}));
+
+function Summary(props: OverviewHealthSummaryOwner) {
+  return useOverviewHealthSummaryArtifact(props) ?? null;
+}
+
+function Preview() {
+  return useStartupOverviewReportViews().summary ?? null;
+}
+
+test('startup Summary is read once and keeps its live source target through ordinary returns', async () => {
+  const originalPhase = AppState.currentState;
+  AppState.currentState = 'active';
+  const app = captureOverviewAppState();
+  const native = NativeModules.ConversationExecutionModule;
+  NativeModules.ConversationExecutionModule = {
+    protectedDataAvailable: async () => true,
+  };
+  const scene = installOverviewNativeSceneFixture();
+  const protection = installProtection(true);
+  const f = await overviewHealthSummaryFixture();
+  const { database, storage } = await openFixture(f);
+  const store = createConversationSessions(
+    f.services.conversationSessionOptions!(),
+  );
+  const controller = new AbortController();
+  const model = { providerId: apple.provider.id, modelId: apple.modelId };
+  const owner = { isCurrent: () => true, subscribe: () => () => {} };
+  const isCurrentDatabase = (candidate: typeof database) =>
+    candidate === database;
+  const resolveArchivedCitation = jest.fn(async () => undefined);
+  const props = {
+    active: true,
+    store,
+    ownership: owner,
+    services: { ...f.services, resolveArchivedCitation },
+    onOpenSource: jest.fn(),
+    onLinkError: jest.fn(),
+  };
+  const body = 'health-summary-card';
+  const citation = 'overview-artifact-health-summary-section-0-citation-0';
+  try {
+    jest.mocked(getGenericPassword).mockResolvedValue({
+      service: 'com.orot.mobile.provider-selection.v1',
+      username: 'provider-selection',
+      password: JSON.stringify(model),
+      storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
+    });
+    await completeCanonicalLocalStorageSetup(
+      database,
+      createRecordRepository(database),
+      () => true,
+    );
+    await store.synchronizeModel();
+    const seed = await render(
+      <Summary {...props} openStorage={f.openStorage} />,
+    );
+    await fireEvent.press(
+      screen.getByTestId('overview-artifact-health-summary-create'),
+    );
+    expect(await screen.findByTestId(body)).toBeVisible();
+    await seed.unmount();
+    await storage.continuousSession(
+      model,
+      'startup',
+      new Date(now).toISOString(),
+      controller.signal,
+    );
+    const openStorage = async () =>
+      createOverviewHealthSummaryStorage(
+        database,
+        createConversationProjectionReaders(database, async () => {}),
+        isCurrentDatabase,
+      );
+    // The fixture seeds through a second adapter. Refresh the canonical
+    // schema receipt before capturing the startup read's mutation epoch.
+    await ensureConversationArtifactSchema(database);
+    const reads = jest.spyOn(overviewSummary, 'readOverviewHealthSummary');
+    const reports = await readStartupOverviewReports({
+      database,
+      isCurrentDatabase,
+      signal: controller.signal,
+      selected: new Set(['summary']),
+    });
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reports.summary.status).toBe('ready');
+    const draw = (live: boolean) => (
+      <StartupOverviewReportInputs.Provider
+        value={{ state: 'checked', reports }}
+      >
+        {live ? <Summary {...props} openStorage={openStorage} /> : <Preview />}
+      </StartupOverviewReportInputs.Provider>
+    );
+    const view = await render(draw(false));
+    try {
+      expect(screen.getByTestId(body)).toBeVisible();
+      expect(screen.queryByTestId(citation)).toBeNull();
+      await view.rerender(draw(true));
+      const liveBody = await screen.findByTestId(body);
+      expect(liveBody).toBeVisible();
+      expect(reads).toHaveBeenCalledTimes(1);
+      const target = reports.handoff?.summary?.target;
+      expect(target?.turnId).toBeTruthy();
+      await fireEvent.press(screen.getByTestId(citation));
+      expect(resolveArchivedCitation).toHaveBeenCalledWith(
+        target,
+        0,
+        expect.anything(),
+      );
+      for (const phase of ['inactive', 'background', 'active'] as const) {
+        await act(async () => {
+          app.move(phase);
+          protection.phase();
+        });
+        expect(screen.getByTestId(body)).toBe(liveBody);
+        expect(liveBody).toBeVisible();
+      }
+      expect(reads).toHaveBeenCalledTimes(1);
+      await act(async () => protection.protect(false));
+      expect(screen.queryByTestId(body)).toBeNull();
+    } finally {
+      await view.unmount();
+      reads.mockRestore();
+    }
+  } finally {
+    controller.abort();
+    store.dispose();
+    scene.restore();
+    NativeModules.ConversationExecutionModule = native;
+    app.restore();
+    AppState.currentState = originalPhase;
+    f.close();
+  }
+});

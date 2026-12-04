@@ -10,6 +10,9 @@ type Input = SelectedPossibilityAdmission & {
   readonly signal: AbortSignal;
   readonly stamp:
     Readonly<{ artifactId: string; createdAt: string }> | undefined;
+  readonly observeExactOriginal?: Parameters<
+    typeof readLatestOwnedPossibility
+  >[5];
   readonly confirmProtected: () => Promise<boolean>;
 };
 
@@ -21,6 +24,7 @@ export async function readOverviewPossibilitySelection({
   signal,
   stamp,
   confirmProtected,
+  observeExactOriginal,
   ...admission
 }: Input) {
   if (
@@ -35,7 +39,7 @@ export async function readOverviewPossibilitySelection({
     signal,
     admission,
     stamp,
-    undefined,
+    observeExactOriginal,
     'overview',
   );
   return detail || stamp || !admission.isCurrentDatabase(database)
