@@ -2,8 +2,6 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
-import { useRetainedNativeUnlock } from '../../navigation/confirmRetainedNativeForeground';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -43,13 +41,11 @@ export function useOverviewDailyReportArtifact(
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
-  const allowed = useRef(false);
   const settled = useRef(false);
   const ownerCurrent = useRef<(() => boolean) | undefined>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const abort = useCallback(() => {
-    allowed.current = false;
     settled.current = false;
     ownerCurrent.current = undefined;
     displaying.current?.abort();
@@ -73,9 +69,7 @@ export function useOverviewDailyReportArtifact(
     () => settled.current && ownerCurrent.current?.() === true,
     actionsCurrent,
   );
-  const canAct = () =>
-    allowed.current && canUseRoute() && ownerCurrent.current?.() !== false;
-  useRetainedNativeUnlock(active, canAccess, invalidate, settled);
+  const canAct = () => canUseRoute() && ownerCurrent.current?.() !== false;
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const todayKey = todayIdentity()?.key;
@@ -107,22 +101,10 @@ export function useOverviewDailyReportArtifact(
       !signal.aborted &&
       canAccess() &&
       todayIdentity()?.key === identity.key;
-    const revoked = () => {
-      if (displaying.current !== controller || signal.aborted) return;
-      abort();
-      setRead({ status: 'error' });
-    };
     setRead({ status: 'loading' });
-    const native = watchSavedReportNativeProtection(
-      signal,
-      revoked,
-      undefined,
-      () => settled.current && ownerCurrent.current?.() === true,
-    );
     const load = async () => {
       try {
-        if (!native || !(await native.confirm()) || !current()) return;
-        allowed.current = true;
+        if (!current()) return;
         const next = await readOverviewDailyReport({
           identity,
           feature: dailyReport,
@@ -130,7 +112,7 @@ export function useOverviewDailyReportArtifact(
           signal,
           current,
         });
-        if (!next || !(await native.confirm()) || !current()) return;
+        if (!next || !current()) return;
         const owner = next.presentationOwner;
         const failed =
           (next.status === 'empty' && failedDate.current === identity.key) ||
@@ -160,11 +142,10 @@ export function useOverviewDailyReportArtifact(
 
   const canCreate =
     canAct() &&
-    allowed.current &&
     Boolean(todayKey) &&
     Boolean(session && canSelectConversationChoice(store, session));
   const start = () => {
-    if (!canCreate || creating.current || !canAct() || !allowed.current) return;
+    if (!canCreate || creating.current || !canAct()) return;
     const operation = startConversationReportTurn(
       store,
       canAct,
@@ -201,9 +182,7 @@ export function useOverviewDailyReportArtifact(
   const viewing = canAccess();
   if (!viewing && !(active && canPresent())) return undefined;
   const allowedBody =
-    allowed.current &&
-    read.status === 'saved' &&
-    read.value.context.identity.key === todayKey;
+    read.status === 'saved' && read.value.context.identity.key === todayKey;
   return (
     <OverviewRetainedDailyWidget
       read={

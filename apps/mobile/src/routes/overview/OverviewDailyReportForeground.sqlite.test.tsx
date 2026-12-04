@@ -26,7 +26,7 @@ function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
 
-test('Daily return does not reread the settled strict report but true lock withdraws it', async () => {
+test('Daily return and lock notifications keep the settled report without rereads', async () => {
   const fixture = await dailyArtifactFixture();
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
@@ -168,13 +168,15 @@ test('Daily return does not reread the settled strict report but true lock withd
       available = false;
       notify({ kind: 'protectedData', available });
     });
-    expect(screen.queryByTestId(body, hidden)).toBeNull();
+    expect(screen.getByTestId(body, hidden)).toBe(displayed);
     await act(async () => {
       available = true;
       notify({ kind: 'protectedData', available });
     });
-    expect(await screen.findByTestId(body)).toBeVisible();
-    expect(lookup.mock.calls.length).toBeGreaterThan(initial);
+    expect(screen.getByTestId(body, hidden)).toBe(displayed);
+    expect(lookup).toHaveBeenCalledTimes(initial);
+    expect(sources).toHaveBeenCalledTimes(initialSources);
+    expect(probe).toHaveBeenCalledTimes(initialChecks);
     const lastRead = lookup.mock.calls.length;
     // Active can drop while a still-current holder is parked behind a nested route.
     await view.rerender(dashboard(false));
