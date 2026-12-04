@@ -6,6 +6,10 @@ import { AppState, NativeModules } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
+import {
+  sourceDeletionDetailsInDispatch,
+  subscribeLocalSourceDeletion,
+} from '../../storage/localDataClearEvents';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   startedToolEvent,
@@ -34,7 +38,6 @@ const possibilityEmpty = '아직 이 대화에 저장된 질병 가능성 보고
 test.each([
   ['possibility', 'unrelated HealthKit deletion'],
   ['summary', 'unrelated HealthKit deletion'],
-  ['summary', 'unrelated HealthKit deletion, failed check'],
   ['possibility', 'cited HealthKit deletion'],
   ['summary', 'cited HealthKit deletion'],
   ['possibility', 'hide and undo'],
@@ -62,8 +65,6 @@ test.each([
   const seeded = await seedStartupSavedReport(mode, controller.signal, sql => {
     if (!checking || !presenceCheck.test(sql)) return;
     checks.push(sql);
-    if (event.endsWith('failed check'))
-      return Promise.reject(new Error('Synthetic check failure.'));
   });
   const { database, storage } = seeded;
   const repository = createRecordRepository(database);
@@ -116,9 +117,8 @@ test.each([
       const before = reads();
       const from = preview.states.length;
       if (event.startsWith('unrelated HealthKit deletion')) {
-        // A record outside every report, then its HealthKit deletion. Only
-        // a period-dependent Summary checks its own run row; a failed check
-        // keeps the display without loading or a re-read.
+        // A record outside every report, then its HealthKit deletion: the
+        // event alone decides, with no existence query, loading or re-read.
         checking = true;
         const record = healthObservation(
           'synthetic-unrelated-2012',
@@ -132,14 +132,23 @@ test.each([
         expect(shown()).toBeVisible();
         expect(preview.states.slice(from)).not.toContain('loading');
         expect(reads()).toBe(before);
-        expect(checks).toHaveLength(mode === 'summary' ? 1 : 0);
+        expect(checks).toEqual([]);
       } else if (event === 'cited HealthKit deletion') {
         // Summary: the fixture's in-period record. Possibility: the synthetic
         // record its saved report cites.
+        const reported: (ReadonlySet<string> | undefined)[] = [];
+        const stop = subscribeLocalSourceDeletion(() => {
+          reported.push(sourceDeletionDetailsInDispatch()?.summaryIds);
+        });
         await healthKitDelete(
           mode === 'summary' ? 'inside' : 'synthetic-cited',
         );
+        stop();
         await waitFor(() => expect(shown()).toBeNull());
+        // The committing transaction names the Summary run it removed.
+        expect(reported.map(ids => ids?.size)).toEqual([
+          mode === 'summary' ? 1 : 0,
+        ]);
         if (mode === 'summary') {
           const { rows } = await database.execute(
             'SELECT COUNT(*) AS n FROM symptom_summary_runs',

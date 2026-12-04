@@ -65,10 +65,7 @@ export async function readStartupOverviewReports(
     abort();
   };
   let selectionRetired = false;
-  const shown = startupShownReportPresence(
-    database,
-    () => !selectionRetired && !signal.aborted,
-  );
+  const shown = startupShownReportPresence(database);
   const checked = await observeColdOverview(
     'savedReports',
     'admission',

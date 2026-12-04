@@ -7,6 +7,7 @@ import { subscribeConversationVisibility } from './conversationVisibilityEvents'
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
+  sourceDeletionDetailsInDispatch,
   type LocalSourceDeletionOrigin,
 } from './localDataClearEvents';
 
@@ -94,13 +95,15 @@ export async function readStartupOverviewSavedSession({
   /** A committed deletion, clear or visibility change of this session.
    * The displayed startup result may be stale and should be read again. */
   onChanged?: () => void;
-  /** Whether a committed source deletion removed a displayed report. When it
-   * resolves false (for example an unrelated HealthKit record) nothing is
-   * read again. Without it every source deletion counts as a change. */
+  /** Whether a committed source deletion removed a displayed report, from
+   * the event alone (deleted record IDs and removed Summary runs). When it
+   * returns false nothing is read again. Without it every source deletion
+   * counts as a change. */
   sourceDeletionAffects?: (
     origin: LocalSourceDeletionOrigin,
     ids: ReadonlySet<string> | undefined,
-  ) => Promise<boolean>;
+    removedSummaries: ReadonlySet<string> | undefined,
+  ) => boolean;
 }): Promise<DisplayRead> {
   const unavailable = { status: 'unavailable' } as const;
   if (signal.aborted || !isCurrentDatabase(database)) return unavailable;
@@ -162,14 +165,15 @@ export async function readStartupOverviewSavedSession({
     };
     register(
       subscribeLocalSourceDeletion((origin, ids) => {
-        if (!sourceDeletionAffects) return mark();
-        // The check never blocks handoff: until #3108 the live widgets
-        // re-read on every source deletion themselves.
-        sourceDeletionAffects(origin, ids)
-          .catch(() => false)
-          .then(affected => {
-            if (affected) mark();
-          });
+        if (
+          !sourceDeletionAffects ||
+          sourceDeletionAffects(
+            origin,
+            ids,
+            sourceDeletionDetailsInDispatch()?.summaryIds,
+          )
+        )
+          mark();
       }),
     );
     register(subscribeLocalDataClear(mark));
