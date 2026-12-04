@@ -207,7 +207,10 @@ export function useRecordsRecentFeed(
     holdingMountedList: holding || checkingReturn,
     retainedReadIsCurrent: mounted.retainedReadIsCurrent,
     shieldRecords: presentationEligible && shield?.available === true,
-    presentationRevision: checkingReturn ? undefined : revision,
+    presentationRevision:
+      !checkingReturn && revision !== undefined
+        ? [revision, painted.returnRevision ?? 0].join(':')
+        : undefined,
     isFresh,
     warmPaint: Boolean(warm),
     warmInteractive: Boolean(warm && painted.reproveWarm),

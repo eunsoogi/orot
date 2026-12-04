@@ -219,6 +219,7 @@ export function useSettledRecentPaint<T>(
       ownership,
     ),
     reproveWarm: currentWarm?.reprove,
+    returnRevision: currentWarm?.returnRevision,
     publishMedia,
     publishMaterial,
     recordPaint(

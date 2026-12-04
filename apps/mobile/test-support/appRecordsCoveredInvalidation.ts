@@ -5,9 +5,10 @@ import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqli
 import { agentMemoryDatabaseFacade } from '../src/storage/agentMemoryDatabaseFacade';
 import { notifyRecentSourceSaved } from '../src/storage/recentSourceEvents';
 import { SqlCipherAgentMemoryStorage } from '../src/storage/agentMemoryStorage';
+import type { openOpSqliteFileQueue } from './opSqliteFileQueueFixture';
 
 export async function expectCoveredRecordsInvalidation({
-  filename,
+  queue,
   database,
   phase,
   source,
@@ -16,7 +17,7 @@ export async function expectCoveredRecordsInvalidation({
   memoryRow,
   expectNoReads,
 }: {
-  filename: string;
+  queue: ReturnType<typeof openOpSqliteFileQueue>;
   database: SqlDatabase;
   phase: (phase: 'active' | 'background') => Promise<unknown>;
   source: SourceRecord;
@@ -27,7 +28,7 @@ export async function expectCoveredRecordsInvalidation({
 }) {
   await screen.findByTestId(memoryRow);
   const hidden = { includeHiddenElements: true };
-  const writer = openSqliteTestDatabase(filename);
+  const writer = openSqliteTestDatabase(queue.filename);
   const editedTitle = 'Synthetic revised foreground document';
   try {
     await phase('background');
@@ -71,8 +72,24 @@ export async function expectCoveredRecordsInvalidation({
         ),
       ).toBe(true);
     });
-    await phase('active');
-    expect(screen.queryByText(editedTitle, hidden)).toBeNull();
+    let releaseVersion!: () => void;
+    const pendingVersion = new Promise<void>(resolve => {
+      releaseVersion = resolve;
+    });
+    queue.delayWorker(async sql => {
+      if (sql === 'PRAGMA data_version') await pendingVersion;
+    });
+    try {
+      await phase('active');
+      const surface = screen.getByTestId('records-recent-sources', hidden);
+      expect(surface).toHaveProp('pointerEvents', 'none');
+      expect(screen.queryByText(editedTitle, hidden)).toBeNull();
+      await act(async () => releaseVersion());
+      expect(screen.queryByText(editedTitle, hidden)).toBeNull();
+    } finally {
+      releaseVersion();
+      queue.delayWorker();
+    }
   } finally {
     writer.close();
   }

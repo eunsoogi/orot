@@ -1,5 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules, Text } from 'react-native';
+import {
+  AppState,
+  NativeModules,
+  Text,
+  type AppStateStatus,
+} from 'react-native';
 import { RecordsSnapshotSurface } from '../RecordsSnapshotSurface';
 import {
   bindRecentDiagnosticPage,
@@ -124,5 +129,71 @@ test('records only rendered top-five contributors after the exact native release
   } finally {
     NativeModules.OrotProviderDiagnostics = previous;
     AppState.currentState = phase;
+  }
+});
+
+test('native return cover waits for delayed JS and a certified frame', async () => {
+  const original = AppState.currentState;
+  let appStateChanged: ((phase: AppStateStatus) => void) | undefined;
+  const appState = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_, listener) => {
+      appStateChanged = listener;
+      return { remove: () => {} };
+    });
+  AppState.currentState = 'active';
+  const onBound = jest.fn();
+  const frame = (revision?: string, row = 'Old synthetic card') => (
+    <RecordsSnapshotSurface
+      testID="return-surface"
+      active
+      revision={revision}
+      onBound={onBound}
+      neutral={<Text>Neutral retry</Text>}
+      terminal={false}
+    >
+      <Text>{row}</Text>
+    </RecordsSnapshotSurface>
+  );
+  const mounted = await render(frame('published:0'));
+  const surface = () =>
+    screen.getByTestId('return-surface', { includeHiddenElements: true });
+  const concealed = () => {
+    expect(surface().props.presentationGeneration).toBeUndefined();
+    expect(surface()).toHaveProp('pointerEvents', 'none');
+    expect(surface()).toHaveProp('accessibilityElementsHidden', true);
+    expect(
+      screen.queryByText('Old synthetic card', { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(
+      screen.queryByText('Neutral retry', { includeHiddenElements: true }),
+    ).toBeNull();
+  };
+  try {
+    for (const kind of ['covered', 'localized']) {
+      await fireEvent(surface(), 'recordsCoverage', {
+        nativeEvent: { kind, generation: 2, ordinaryReturn: true },
+      });
+    }
+    // UIKit is active with the old JS frame still current.
+    concealed();
+    await act(async () => {
+      AppState.currentState = 'background';
+      appStateChanged?.('background');
+      AppState.currentState = 'active';
+      appStateChanged?.('active');
+    });
+    await mounted.rerender(frame());
+    concealed();
+    // The version witness has now admitted the same rows under a new revision.
+    await mounted.rerender(frame('published:1'));
+    expect(surface()).toHaveProp('presentationGeneration', 2);
+    expect(screen.getByText('Old synthetic card')).toBeVisible();
+    await mounted.rerender(frame('published:1'));
+    expect(screen.getByText('Old synthetic card')).toBeVisible();
+  } finally {
+    await mounted.unmount();
+    appState.mockRestore();
+    AppState.currentState = original;
   }
 });

@@ -17,6 +17,7 @@ export type WarmRecentPaint<T> = Readonly<{
   value: T;
   route: object;
   reprove?: () => Promise<boolean>;
+  returnRevision?: number;
 }>;
 
 export function useRetainedRecentReadmission<T>({
@@ -61,6 +62,7 @@ export function useRetainedRecentReadmission<T>({
   const live = useRef({ visible, freshLease });
   live.current = { visible, freshLease };
   const previousLease = useRef(freshLease);
+  const returnRevision = useRef(0);
   useLayoutEffect(() => {
     const previous = previousLease.current;
     previousLease.current = freshLease;
@@ -123,6 +125,7 @@ export function useRetainedRecentReadmission<T>({
       setWarm({
         value: exact.value,
         route: routeIdentity,
+        returnRevision: ++returnRevision.current,
         reprove: () =>
           readmitRetainedRecentPair(
             {

@@ -207,7 +207,7 @@ class RecordsSnapshotSurface: RCTView {
         if !local {
             presentationGeneration = nil
         }
-        onRecordsCoverage(["kind": kind, "generation": generation])
+        onRecordsCoverage(["kind": kind, "generation": generation, "ordinaryReturn": shield?.ordinaryReturnCover == true])
     }
 
     private func stopObserving() {

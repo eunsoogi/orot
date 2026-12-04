@@ -228,7 +228,7 @@ test.each([false, true])(
       ).toBe(requested ? key : undefined);
       if (!requested)
         await expectCoveredRecordsInvalidation({
-          filename: db.filename,
+          queue: db,
           database: mockDatabase,
           phase,
           source,

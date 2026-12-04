@@ -136,7 +136,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           : undefined
       }
       onBound={setShieldBound}
-      terminal={loadErrors.length > 0}
+      terminal={!covered && loadErrors.length > 0}
       neutralStyle={styles.container}
       neutral={
         <RecordsRecentSourceState
@@ -163,7 +163,10 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
         </Text>
       </View>
       {!inert ? status : null}
-      {!isLoading && loadErrors.length === 0 && records.length === 0 ? (
+      {!inert &&
+      !isLoading &&
+      loadErrors.length === 0 &&
+      records.length === 0 ? (
         <RecordsRecentSourceState
           state="empty"
           showDocumentLibraryEmpty={documents.length === 0}
