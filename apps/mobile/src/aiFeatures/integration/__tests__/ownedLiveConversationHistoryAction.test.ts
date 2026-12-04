@@ -58,6 +58,8 @@ test.each([
   'unissued',
   'model-substitution',
   'different-turn',
+  'different-execution-socket',
+  'different-execution-input',
   'replaced-before-issuance',
   'denied',
   'replaced-during-approval',
@@ -149,26 +151,44 @@ test.each([
       nativeChallengeCurrent: () => true,
       select,
     };
+    const mismatchedField =
+      mode === 'different-execution-socket'
+        ? 'socketEpoch'
+        : mode === 'different-execution-input'
+          ? 'inputId'
+          : undefined;
+    if (mismatchedField) {
+      expect(receipt?.current()).toBe(true);
+      expect(
+        await runOwnedLiveGraphTool({
+          ...options,
+          owner: { ...owner, [mismatchedField]: 'replacement' },
+        }),
+      ).toBeUndefined();
+      expect(select).not.toHaveBeenCalled();
+      expect(f.confirmHistorySave).not.toHaveBeenCalled();
+      expect(f.saveConversationHistory).not.toHaveBeenCalled();
+    }
     const result = await runOwnedLiveGraphTool(options);
     if (mode === 'replaced-before-issuance')
       expect(select).not.toHaveBeenCalled();
-    const eligible = [
-      'confirmed',
-      'denied',
-      'replaced-during-approval',
-      'cancelled-during-approval',
-    ].includes(mode);
+    const saved = mode === 'confirmed' || mismatchedField !== undefined;
+    const eligible =
+      saved ||
+      [
+        'confirmed',
+        'denied',
+        'replaced-during-approval',
+        'cancelled-during-approval',
+      ].includes(mode);
     expect(f.confirmHistorySave).toHaveBeenCalledTimes(eligible ? 1 : 0);
     if (eligible)
       expect(f.confirmHistorySave).toHaveBeenCalledWith(
         question,
         expect.anything(),
       );
-    expect(f.saveConversationHistory).toHaveBeenCalledTimes(
-      mode === 'confirmed' ? 1 : 0,
-    );
-    if (mode === 'confirmed')
-      expect(result).toEqual({ status: 'local_action', call });
+    expect(f.saveConversationHistory).toHaveBeenCalledTimes(saved ? 1 : 0);
+    if (saved) expect(result).toEqual({ status: 'local_action', call });
     else expect(result).toBeUndefined();
     if (eligible) {
       expect(await runOwnedLiveGraphTool(options)).toBeUndefined();

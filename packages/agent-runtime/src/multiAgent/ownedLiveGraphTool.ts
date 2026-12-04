@@ -17,18 +17,24 @@ import type { WorkflowState } from './state';
 type FinalizedRequestIdentity = LiveDelegation &
   Readonly<{ socketEpoch: string; inputId: string }>;
 
-function sameDelegation(first: LiveDelegation, second: LiveDelegation) {
+// Only the context-free path may omit the finalized input identity.
+type ExecutionOwner = LiveDelegation &
+  Partial<Pick<FinalizedRequestIdentity, 'socketEpoch' | 'inputId'>>;
+
+function sameFinalizedRequest(first: FinalizedRequestIdentity, second: ExecutionOwner) {
   return (
     first.callId === second.callId &&
     first.sessionId === second.sessionId &&
     first.delegationId === second.delegationId &&
-    first.responseId === second.responseId
+    first.responseId === second.responseId &&
+    first.socketEpoch === second.socketEpoch &&
+    first.inputId === second.inputId
   );
 }
 
 type FinalizedRequest = Readonly<{
   kind: 'app-finalized';
-  owner: LiveDelegation;
+  owner: FinalizedRequestIdentity;
   request: string;
   current(): boolean;
 }>;
@@ -53,9 +59,7 @@ export function bindOwnedLiveFinalizedRequest(input: {
     return (
       !signal.aborted &&
       active !== undefined &&
-      sameDelegation(owner, active) &&
-      owner.socketEpoch === active.socketEpoch &&
-      owner.inputId === active.inputId
+      sameFinalizedRequest(owner, active)
     );
   };
   if (
@@ -78,7 +82,7 @@ export function bindOwnedLiveFinalizedRequest(input: {
 
 export interface OwnedLiveGraphToolOptions<TResult> {
   readonly workflow: MultiAgentWorkflowOptions<TResult>;
-  readonly owner: LiveDelegation;
+  readonly owner: ExecutionOwner;
   readonly signal: AbortSignal;
   /** Deltas and model tool arguments cannot stand in for a finalized user request. */
   readonly utterance: { readonly kind: 'context-free'; current(): boolean } | FinalizedRequest;
@@ -103,7 +107,7 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     utterance.current() === true &&
     (finalized
       ? utterance.request === workflow.request &&
-        sameDelegation(utterance.owner, input.owner)
+        sameFinalizedRequest(utterance.owner, input.owner)
       : utterance.kind === 'context-free' && !workflow.actions?.length);
   if (
     input.signal.aborted ||
