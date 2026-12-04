@@ -176,6 +176,8 @@ final class RecordingDeletionLatencyUITests: OrotFailFastTestCase {
             "memoryProvenanceScan",
             "derivedDataCleanup",
             "databaseDeleteCommit",
+            "confirmationToDatabaseCommit",
+            "databaseCommitToListRefresh",
             "audioCleanup",
             "audioCleanupToListRefresh",
             "confirmationToListRefresh",

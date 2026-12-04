@@ -92,6 +92,8 @@ export class RecordingDeletionTimingProbe implements RecordingDeletionTimingProb
       const end = findEvent(endStage, 'mark');
       return start && end ? end.elapsedMs - start.elapsedMs : null;
     };
+    const confirmation = findEvent('confirmation-tap', 'mark');
+    const databaseEnd = findEvent('database-delete-commit', 'end');
     const audioEnd = findEvent('audio-cleanup', 'end');
     const listRefresh = findEvent('list-refresh', 'mark');
     const audioCleanupToListRefresh =
@@ -185,6 +187,14 @@ export class RecordingDeletionTimingProbe implements RecordingDeletionTimingProb
       memoryProvenanceScan: duration('memory-provenance-scan'),
       derivedDataCleanup: duration('derived-data-cleanup'),
       databaseDeleteCommit: duration('database-delete-commit'),
+      confirmationToDatabaseCommit:
+        confirmation && databaseEnd?.outcome === 'success'
+          ? databaseEnd.elapsedMs - confirmation.elapsedMs
+          : null,
+      databaseCommitToListRefresh:
+        databaseEnd?.outcome === 'success' && listRefresh
+          ? listRefresh.elapsedMs - databaseEnd.elapsedMs
+          : null,
       audioCleanup: duration('audio-cleanup'),
       audioCleanupToListRefresh,
       confirmationToListRefresh: markDelta('confirmation-tap', 'list-refresh'),

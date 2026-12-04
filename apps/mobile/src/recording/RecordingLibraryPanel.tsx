@@ -92,7 +92,7 @@ export default function RecordingLibraryPanel({
       setSourceCommitted(true);
       setDeleteTarget(null);
       deletedIds.add(target.id);
-      deletionTiming.markListRefreshPending();
+      deletionTiming.markListRefreshPending(target.id);
       setRecordings(current =>
         current.filter(item => item.source.id !== target.id),
       );

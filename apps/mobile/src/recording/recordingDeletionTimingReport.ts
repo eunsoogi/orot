@@ -32,6 +32,9 @@ export interface RecordingDeletionTimingReport {
     readonly memoryProvenanceScan?: number | null;
     readonly derivedDataCleanup: number | null;
     readonly databaseDeleteCommit: number | null;
+    /** Successful durable deletion, timed separately from the React list commit. */
+    readonly confirmationToDatabaseCommit?: number | null;
+    readonly databaseCommitToListRefresh?: number | null;
     readonly audioCleanup: number | null;
     readonly audioCleanupToListRefresh: number | null;
     readonly confirmationToListRefresh: number | null;
