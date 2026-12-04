@@ -78,3 +78,29 @@ export function holdSelectedPossibilityAdmission(
     retain: async () => true,
   };
 }
+
+/** At a Glance display owner. It answers only whether the exact database
+ * and session selection still own the widget. It holds no read epoch and
+ * subscribes to no writes: a committed write is not a read failure, and
+ * deletions reach the widget through the explicit local deletion, clear and
+ * conversation visibility events instead of a per-write re-read. */
+export function holdOverviewPossibilityDisplayOwner(
+  database: SqlDatabase,
+  signal: AbortSignal,
+  admission: SelectedPossibilityAdmission & {
+    readonly overviewContinuity: { owns: (database: SqlDatabase) => boolean };
+  },
+) {
+  const owns = () =>
+    !signal.aborted &&
+    admission.overviewContinuity.owns(database) &&
+    admission.isCurrentDatabase(database);
+  if (!owns()) return;
+  return {
+    current: owns,
+    renderCurrent: owns,
+    confirm: async () => owns(),
+    dispose: () => {},
+    retain: async () => owns(),
+  };
+}

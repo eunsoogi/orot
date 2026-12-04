@@ -1,3 +1,4 @@
+import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import {
   overviewPossibilityStamp,
@@ -70,6 +71,8 @@ export function useOverviewPossibilityArtifact({
       () => settledLease.current === displayKey,
       actionsCurrent,
     );
+  // Hidden or deleted conversations announce themselves; re-read then.
+  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     if (
@@ -87,11 +90,12 @@ export function useOverviewPossibilityArtifact({
     settledLease.current = undefined;
     const owner = new AbortController();
     operation.current = owner;
+    // Data ownership is the exact session selection and this operation.
+    // Covering or leaving the route retires actions, not an admitted read;
+    // unmount and selection changes abort it through the effect cleanup.
     const owns = () =>
       operation.current === owner &&
       !owner.signal.aborted &&
-      ownership?.isCurrent() !== false &&
-      isCurrent() &&
       ownsOverviewPossibilitySelection(store, {
         sessionId,
         leaseId,
@@ -109,9 +113,6 @@ export function useOverviewPossibilityArtifact({
         state: 'error',
       });
     };
-    const release = store.subscribe(() => {
-      if (!owns()) retire();
-    });
     setDisplay({ state: 'loading' });
     const read = async () => {
       const database = await openDatabase(owner.signal);
@@ -142,7 +143,6 @@ export function useOverviewPossibilityArtifact({
       if (current()) retire();
     });
     return () => {
-      release();
       if (operation.current === owner) retireOperation();
       else owner.abort();
     };

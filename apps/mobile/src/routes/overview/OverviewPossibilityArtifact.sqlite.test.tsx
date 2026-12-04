@@ -1,3 +1,4 @@
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -162,6 +163,8 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
           'health_observation',
           f.inside.id,
         );
+        // Product source deletion notifies after commit.
+        notifyLocalSourceDeleted();
       });
       expect(screen.queryByText(answer.observations)).toBeNull();
       expect(

@@ -11,6 +11,7 @@ import {
   projectTypedPossibilityReport,
 } from './conversationReportEvidence';
 import {
+  holdOverviewPossibilityDisplayOwner,
   holdSelectedPossibilityAdmission,
   type SelectedPossibilityAdmission,
 } from './selectedPossibilityAdmission';
@@ -92,7 +93,16 @@ export async function readLatestOwnedPossibility(
   ) => void,
   presentation: 'strict' | 'overview' = 'strict',
 ) {
-  const proof = holdSelectedPossibilityAdmission(database, signal, admission);
+  const continuity = admission.overviewContinuity;
+  // At a Glance reads one committed transaction under its display owner.
+  // Strict callers keep the epoch proof and the two-pass comparison.
+  const display = presentation === 'overview' && continuity !== undefined;
+  const proof = display
+    ? holdOverviewPossibilityDisplayOwner(database, signal, {
+        ...admission,
+        overviewContinuity: continuity,
+      })
+    : holdSelectedPossibilityAdmission(database, signal, admission);
   if (!proof) throw new Error('Report owner is unavailable.');
   const selected = async () => {
     const result: {
@@ -136,8 +146,9 @@ export async function readLatestOwnedPossibility(
     if (!(await proof.confirm()))
       throw new Error('Report owner is unavailable.');
     const first = await selected();
-    if (!(await proof.confirm())) throw new Error('Report owner was retired.');
-    const last = await selected();
+    if (!display && !(await proof.confirm()))
+      throw new Error('Report owner was retired.');
+    const last = display ? first : await selected();
     if (!proof.renderCurrent()) throw new Error('Report owner was retired.');
     if (!first.located && !last.located) return null;
     if (!last.value || !first.value || first.value.raw !== last.value.raw)

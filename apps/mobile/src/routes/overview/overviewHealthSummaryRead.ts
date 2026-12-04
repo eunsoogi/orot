@@ -1,4 +1,3 @@
-import { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
@@ -35,13 +34,8 @@ type Storage = Pick<
   'readSessionPresentationMany'
 > & {
   readonly databaseOwner?: SqlDatabase;
-  readonly holdContinuity?: (
-    input: Omit<
-      Parameters<typeof holdOverviewSavedReportContinuity>[0],
-      'database'
-    >,
-    reuseRead?: boolean,
-  ) => Promise<ReturnType<typeof holdOverviewSavedReportContinuity>>;
+  /** Archive setup, reused while SQLite's schema version is unchanged. */
+  readonly prepare?: () => Promise<void>;
   readonly newestSummaryId?: (lease: Lease) => Promise<string | null>;
 };
 
@@ -70,14 +64,9 @@ export function createOverviewHealthSummaryStorage(
 ): Storage {
   return {
     databaseOwner: database,
-    async holdContinuity(input, reuseRead) {
-      const owns = () => current(database) && input.owns();
-      if (input.signal.aborted || !owns()) return;
-      // Archive setup can replay DDL after a schema change. Do that under the
-      // same owner before arming the read's synchronous writer retirement.
-      if (!reuseRead) await ensureConversationArtifactSchema(database);
-      if (input.signal.aborted || !owns()) return;
-      return holdOverviewSavedReportContinuity({ ...input, database, owns });
+    async prepare() {
+      // Archive setup can replay DDL after a schema change.
+      if (current(database)) await ensureConversationArtifactSchema(database);
     },
     async newestSummaryId(lease) {
       if (!current(database))
@@ -218,7 +207,7 @@ export async function readOverviewHealthSummary(
     saved?.status !== 'saved'
   )
     return;
-  if (discover && ((await locate(lease)) !== selected || !current())) return;
+  if (!current()) return;
   // The archive already admitted the exact committed body. Source freshness
   // affects later evidence use, not whether the stored report is readable.
   const target: ArchivedCitationTarget = {

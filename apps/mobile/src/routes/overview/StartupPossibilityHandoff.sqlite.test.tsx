@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
@@ -166,8 +173,12 @@ test.each([
             'DELETE FROM conversation_artifacts WHERE id = ?',
             [handoff.possibilityStamp!.artifactId],
           );
+          // Product report deletion notifies after commit.
+          notifyLocalSourceDeleted();
         });
-        expect(screen.queryByText(answer.observations)).toBeNull();
+        await waitFor(() =>
+          expect(screen.queryByText(answer.observations)).toBeNull(),
+        );
         expect(reads.mock.calls.length).toBeGreaterThan(stagedReads);
         expect(screen.queryByTestId(citation)).toBeNull();
       } finally {

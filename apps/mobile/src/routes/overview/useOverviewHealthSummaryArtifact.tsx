@@ -84,10 +84,11 @@ export function useOverviewHealthSummaryArtifactState({
     if (asked.key !== key) return;
     const controller = new AbortController();
     epoch.current = controller;
+    // Data ownership is the exact selection and this read. Covering the
+    // route retires actions only; cleanup aborts on unmount or a new key.
     const owns = () =>
       epoch.current === controller &&
       !controller.signal.aborted &&
-      (ownership?.isCurrent() ?? true) &&
       currentOverviewHealthSummaryKey(store) === asked.key &&
       ownsOverviewHealthSummarySelection(store, snapshot.activeId, asked.lease);
     const current = () => owns();
@@ -112,15 +113,6 @@ export function useOverviewHealthSummaryArtifactState({
           asked.lease,
           asked.candidate,
           current,
-          {
-            signal: controller.signal,
-            owns,
-            retire: () => {
-              if (epoch.current !== controller || controller.signal.aborted)
-                return;
-              invalidate();
-            },
-          },
           startup(),
         );
         if (!current()) return;

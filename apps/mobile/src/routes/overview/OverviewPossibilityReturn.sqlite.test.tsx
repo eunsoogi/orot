@@ -93,7 +93,8 @@ test.each(['ordinary return', 'with lock events'] as const)(
         nativeScene().status('ready');
       });
       expect(openDatabase).not.toHaveBeenCalled();
-      expect(screen.queryByText(answer.observations)).toBeNull();
+      // An in-flight unrelated write neither hides nor re-reads the report.
+      expect(screen.getByText(answer.observations)).toBeVisible();
       expect(screen.queryByRole('button', { name: '다시 확인' })).toBeNull();
       if (mode === 'with lock events') {
         await act(async () => {
