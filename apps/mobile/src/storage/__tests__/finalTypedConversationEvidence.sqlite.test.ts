@@ -1,10 +1,4 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
-import { createConversationArtifactStorage } from '../conversationArtifactStorage';
-import { openFinalSaveSqlite } from '../testSupport/finalSaveSqlite';
+import { setupFinalSaveEvidence } from '../testSupport/finalSaveEvidenceFixture';
 
 const amend =
   "UPDATE health_observations SET payload_json = json_set(payload_json, '$.value.amount', 999)";
@@ -13,79 +7,11 @@ const typedRead =
 const authorityRead =
   /^SELECT generation, version FROM conversation_artifact_sessions/;
 
-async function setup(owned = true, aliases = 8, count = 1) {
-  const host = openFinalSaveSqlite(owned);
-  const { database } = host;
-  try {
-    await runMigrations(database);
-    const records = createRecordRepository(database);
-    const selected: SavedRecordSummarySource['records'][number][] = [];
-    for (let index = 0; index < count; index++) {
-      const row = healthObservation(
-        'synthetic-health-' + index,
-        'heart_rate',
-        '2026-10-01T00:00:00Z',
-      );
-      await records.put('health_observation', row);
-      selected.push({
-        kind: 'health_observation' as const,
-        id: row.id,
-        revision: fingerprint(row),
-      });
-    }
-    const artifact = {
-      id: 'synthetic-turn',
-      sessionId: 'synthetic-session',
-      createdAt: '2026-10-05T00:00:00.000Z',
-      providerId: 'synthetic',
-      modelId: 'synthetic',
-      status: 'complete' as const,
-      question: 'Synthetic question',
-      answer: 'Synthetic answer',
-      sources: Array.from({ length: aliases }, (_, index) => ({
-        reference: {
-          ...reference,
-          sourceId: 'synthetic-source-' + index,
-          evidenceId: 'synthetic-reference-' + index,
-        },
-        records: selected,
-      })),
-    };
-    const store = createConversationArtifactStorage(database);
-    await store.createSession(
-      artifact.sessionId,
-      await store.currentGeneration(),
-    );
-    await store.startRequest({
-      id: artifact.id,
-      sessionId: artifact.sessionId,
-      sessionVersion: 0,
-      question: artifact.question,
-      createdAt: artifact.createdAt,
-    });
-    const assertRolledBack = async () => {
-      const read = async (table: string) =>
-        (await database.execute('SELECT 1 FROM ' + table)).rows;
-      expect(await read('conversation_artifacts')).toEqual([]);
-      expect(await read('conversation_artifact_sources')).toEqual([]);
-      expect(await read('conversation_completions')).toEqual([]);
-      expect(
-        (await database.execute('SELECT status FROM conversation_requests'))
-          .rows,
-      ).toEqual([{ status: 'active' }]);
-    };
-    return { ...host, artifact, store, assertRolledBack };
-  } catch (error) {
-    host.close();
-    throw error;
-  }
-}
-
 test.each([1, 8, 32])(
   'materializes overlapping rows once for %i retained references',
   async aliases => {
     for (const owned of [false, true]) {
-      const host = await setup(owned, aliases, 100);
+      const host = await setupFinalSaveEvidence(owned, aliases, 100);
       try {
         const reads: number[] = [];
         host.hooks.afterStatement = (sql, count) => {
@@ -105,7 +31,7 @@ test.each([1, 8, 32])(
 );
 
 test('parks same-handle mutation through SQLite commit and excludes a second WAL writer', async () => {
-  const host = await setup();
+  const host = await setupFinalSaveEvidence();
   try {
     let directWrite: Promise<unknown> | undefined;
     let dispatched = false;
@@ -151,7 +77,7 @@ test('parks same-handle mutation through SQLite commit and excludes a second WAL
 test.each(['commit', 'rollback'] as const)(
   'a second WAL writer can %s before promotion to writer',
   async outcome => {
-    const host = await setup();
+    const host = await setupFinalSaveEvidence();
     try {
       let ran = false;
       host.hooks.afterStatement = sql => {
@@ -193,7 +119,7 @@ test.each([
 ])(
   'reproves %s after own statements and rolls back failed proof',
   async (_label, mutate) => {
-    const host = await setup();
+    const host = await setupFinalSaveEvidence();
     try {
       await host.database.execute(
         'CREATE TRIGGER synthetic_mutation AFTER INSERT ON conversation_completions BEGIN ' +
@@ -216,7 +142,7 @@ test.each([
 );
 
 test('checks each alias revision and cancellation even after a typed row was reused', async () => {
-  const host = await setup();
+  const host = await setupFinalSaveEvidence();
   try {
     const [first, second] = host.artifact.sources;
     await expect(
@@ -247,7 +173,7 @@ test('checks each alias revision and cancellation even after a typed row was reu
 });
 
 test('an idempotent legacy save holds the writer lock through the reused proof', async () => {
-  const host = await setup();
+  const host = await setupFinalSaveEvidence();
   try {
     // A legacy artifact has no request row or permanent request identity.
     await host.database.execute('DELETE FROM conversation_requests');
@@ -272,7 +198,7 @@ test('an idempotent legacy save holds the writer lock through the reused proof',
 });
 
 test('an alias-specific tombstone still rejects the entire save', async () => {
-  const host = await setup();
+  const host = await setupFinalSaveEvidence();
   try {
     await host.database.execute(
       'INSERT INTO source_deletion_tombstones (source_id) VALUES (?)',
@@ -286,7 +212,7 @@ test('an alias-specific tombstone still rejects the entire save', async () => {
 });
 
 test('failed settlement rolls back the answer and a retry loads fresh rows', async () => {
-  const host = await setup();
+  const host = await setupFinalSaveEvidence();
   try {
     host.hooks.beforeCommit = () => {
       throw new Error('Synthetic rollback before commit');
