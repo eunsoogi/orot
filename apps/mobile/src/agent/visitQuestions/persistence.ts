@@ -1,9 +1,13 @@
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { markCurrentVisitPeriod } from '../../storage/legacyVisitPeriodQuarantine';
 import { captureQuestionGeneration } from './generationMetadata';
-import type { VisitQuestionCaveat } from '@orot/domain';
+import {
+  VisitQuestionCreateSchema,
+  type VisitQuestionCaveat,
+  type VisitQuestionCreate,
+} from '@orot/domain';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
-import type { VisitQuestionCreate } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type {
@@ -12,10 +16,10 @@ import type {
   SavedQuestionRevision,
 } from './taskContract';
 import {
+  deleteOmittedPreparedQuestions,
   sameQuestionContent,
   validateQuestionIdentities,
 } from './persistenceIdentity';
-import { VisitQuestionCreateSchema } from '@orot/domain';
 import {
   assertCurrentVisitQuestionRecord,
   assertReviewedVisitQuestions,
@@ -198,14 +202,7 @@ export async function saveReviewedVisitQuestions(
           : {}),
       }),
     );
-    const retained = new Set(reviewed.map(question => question.id));
-    for (const question of previous) {
-      if (
-        question.appointmentId === input.appointmentId &&
-        !retained.has(question.id)
-      )
-        await writer.delete('visit_question', question.id);
-    }
+    const deleted = await deleteOmittedPreparedQuestions(sql, input, reviewed);
     for (let index = 0; index < reviewed.length; index += 1) {
       const question = reviewed[index]!;
       const prior = existing.get(question.id);
@@ -229,8 +226,9 @@ export async function saveReviewedVisitQuestions(
         await appendVisitQuestionPeriod(sql, question.id, source);
       }
     }
-    return { appointment, questions: reviewed };
+    return { appointment, questions: reviewed, deleted };
   });
+  if (saved.deleted) notifyLocalSourceDeleted();
   notifyReviewedQuestionCommit(input.appointmentId);
 
   // A restored legacy row has no verifiable source location; do not promote it

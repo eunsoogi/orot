@@ -1,7 +1,8 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readCatalog } from './catalog';
 import type { GeneratedReportRow } from './types';
-import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
+import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
+import { deletePreparedVisitQuestions } from '../storage/deletePreparedVisitQuestions';
 
 /** A swipe never grants authority: only exact, available catalog rows enter confirmation. */
 export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
@@ -75,12 +76,14 @@ export async function prepareOtherCatalogRemoval(
           !authority.current()
         )
           return;
-        deleted = await preserveAuthoredVisitAnswers(tx, async () => {
-          if (!authority.current()) return false;
-          return row.origin === 'summary'
-            ? deleteSummary(tx, row)
-            : deleteVisitQuestionGroup(tx, row.id);
-        });
+        deleted =
+          row.origin === 'summary'
+            ? await preserveAuthoredVisitAnswers(tx, () =>
+                authority.current()
+                  ? deleteSummary(tx, row)
+                  : Promise.resolve(false),
+              )
+            : await deleteVisitQuestionGroup(tx, row.id, authority.current);
         if (!authority.current()) throw revoked;
       });
     } catch (error) {
@@ -117,63 +120,20 @@ async function hasConversationArchive(tx: SqlExecutor) {
   return rows.length === 1;
 }
 
-// Visit rows own the prepared questions. Their appointment and independently
-// authored official answers are separate records. A chat draft is a copy only
-// when its candidate identities belong to this exact appointment group.
 async function deleteVisitQuestionGroup(
   tx: SqlExecutor,
   appointmentId: string,
+  current: () => boolean,
 ) {
-  const group = `SELECT id FROM visit_questions WHERE CASE WHEN json_valid(payload_json)
-    THEN json_extract(payload_json,'$.appointmentId') END = ?`;
-  const { rows } = await tx.execute(group, [appointmentId]);
-  const ids = JSON.stringify(rows.map(row => row.id));
-  const selected = 'SELECT value FROM json_each(?)';
-  // Keep only opaque IDs. An older open review cannot save these candidates
-  // again after the deletion commits, even when it still holds the draft.
-  await tx.execute(`CREATE TABLE IF NOT EXISTS deleted_generated_visit_questions (
-    id TEXT PRIMARY KEY NOT NULL
-  )`);
-  for (const event of ['INSERT', 'UPDATE OF id'] as const)
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS deleted_generated_visit_question_${event === 'INSERT' ? 'insert' : 'update'}
-      BEFORE ${event} ON visit_questions
-      WHEN EXISTS (SELECT 1 FROM deleted_generated_visit_questions WHERE id=NEW.id)
-      BEGIN SELECT RAISE(ABORT, 'Deleted generated question cannot be restored.'); END`);
-  await tx.execute(
-    `INSERT INTO deleted_generated_visit_questions(id) ${selected}`,
-    [ids],
+  const { rows } = await tx.execute(
+    `SELECT id FROM visit_questions WHERE CASE WHEN json_valid(payload_json)
+      THEN json_extract(payload_json,'$.appointmentId') END=?`,
+    [appointmentId],
   );
-  const result = await tx.execute(
-    `DELETE FROM visit_questions WHERE id IN (${selected})`,
-    [ids],
+  if (!current()) return false;
+  return deletePreparedVisitQuestions(
+    tx,
+    appointmentId,
+    rows.map(row => String(row.id)),
   );
-  if (!rows.length || result.rowsAffected !== rows.length)
-    throw new Error('The prepared question group changed during deletion.');
-  if (await hasConversationArchive(tx)) {
-    const draft = `CASE WHEN json_valid(result_json)
-      THEN json_extract(result_json,'$.visitQuestions.appointmentId') END = ?`;
-    const candidates = "json_each(result_json,'$.visitQuestions.candidates')";
-    const matches = `EXISTS (
-      SELECT 1 FROM json_each(?) q
-      WHERE q.value=json_extract(c.value,'$.identity.id')
-    )`;
-    await tx.execute(
-      `DELETE FROM conversation_artifacts WHERE ${draft}
-        AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})
-        AND NOT EXISTS (SELECT 1 FROM ${candidates} c WHERE NOT ${matches})`,
-      [appointmentId, ids, ids],
-    );
-    // A single draft can include unsaved candidates. Erase only the archived
-    // copies we own and let the existing mutation fence retire the old render.
-    await tx.execute(
-      `UPDATE conversation_artifacts
-        SET result_json=json_set(result_json,'$.visitQuestions.candidates',
-          json((SELECT json_group_array(json(c.value))
-            FROM ${candidates} c WHERE NOT ${matches})))
-        WHERE ${draft}
-          AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})`,
-      [ids, appointmentId, ids],
-    );
-  }
-  return true;
 }

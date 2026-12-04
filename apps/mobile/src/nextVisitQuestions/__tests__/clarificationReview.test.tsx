@@ -1,7 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NextVisitQuestionsScreen } from '../NextVisitQuestionsScreen';
 import { clarificationQuestions } from '../../agent/visitQuestions/clarificationQuestions';
 import { appointment, makeProps, questions } from '../testSupport/fixtures';
+
+afterEach(() => jest.restoreAllMocks());
 
 test('keeps saved questions separate while selecting and saving a mixed review', async () => {
   const clarification = {
@@ -37,7 +40,13 @@ test('keeps saved questions separate while selecting and saving a mixed review',
   expect(props.onSaveReviewedQuestions).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('next-visit-question-details-2'));
   await fireEvent.press(screen.getByTestId('next-visit-question-remove-2'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
+  await act(async () => {
+    alert.mock.calls[0]?.[2]
+      ?.find(button => button.style === 'destructive')
+      ?.onPress?.();
+  });
   expect(props.onSaveReviewedQuestions).toHaveBeenCalledWith(
     appointment,
     [
@@ -95,7 +104,13 @@ test('allows editing and removing a restored legacy question without relabeling 
   );
   await fireEvent.press(screen.getByTestId('next-visit-question-details-1'));
   await fireEvent.press(screen.getByTestId('next-visit-question-remove-1'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
+  await act(async () => {
+    alert.mock.calls[0]?.[2]
+      ?.find(button => button.style === 'destructive')
+      ?.onPress?.();
+  });
   expect(onSaveReviewedQuestions).toHaveBeenCalledWith(
     appointment,
     [{ ...legacy, questionText: '수정한 이전 질문을 확인할까요?' }],

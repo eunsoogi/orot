@@ -1,6 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { GeneratedReportRow } from './types';
-import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
+import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
 
 // Older app versions used this table to hide an item. Overview still honors
 // those choices while the material library exposes the original for deletion.

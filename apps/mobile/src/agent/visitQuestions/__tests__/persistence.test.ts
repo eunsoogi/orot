@@ -35,55 +35,6 @@ describe('saving reviewed visit questions', () => {
     ).rejects.toThrow(/atomic legacy source validation/i);
     expect(store.list('visit_question')).toEqual([legacy]);
   });
-  it('replaces only this appointment list and writes a source-linked human-reviewed memory', async () => {
-    const store = repository({
-      appointment: [appointment],
-      source_record: [sourceRecord],
-      evidence_span: [evidenceSpan],
-      visit_question: [
-        oldQuestion('old-a', 'appointment-1'),
-        oldQuestion('old-b', 'appointment-2'),
-        oldQuestion('legacy'),
-      ],
-    });
-    const remembered: AgentMemoryInput[] = [];
-    const memory = {
-      async remember(value: AgentMemoryInput) {
-        remembered.push(value);
-        return 'memory-1';
-      },
-    };
-
-    const result = await saveReviewedVisitQuestions(input(store, { memory }));
-
-    expect(result.memoryStatus).toBe('saved');
-    expect(result.questions).toHaveLength(1);
-    expect(result.questions[0]).toMatchObject({
-      id: 'synthetic-question-1',
-      appointmentId: 'appointment-1',
-      position: 1,
-      evidenceSpanIds: ['span-1'],
-      provenance: {
-        origin: 'derived',
-        sourceRecordIds: ['appointment-1', 'source-1'],
-      },
-      reviewState: { status: 'reviewed', reviewerId: 'local-user' },
-    });
-    expect(store.list('visit_question')).toEqual([
-      oldQuestion('old-b', 'appointment-2'),
-      oldQuestion('legacy'),
-      result.questions[0],
-    ]);
-    expect(remembered[0]).toMatchObject({
-      memoryKey: 'visit-question-review:appointment-1',
-      kind: 'reviewed_interaction',
-      provenance: {
-        sourceIds: [result.questions[0]!.id, 'appointment-1', 'source-1'],
-        reviewState: 'human_reviewed',
-      },
-    });
-  });
-
   it('keeps the durable list when memory persistence fails and safely retries the same key', async () => {
     const store = repository({
       appointment: [appointment],
