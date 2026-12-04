@@ -1,5 +1,8 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
-import { hasConversationMemoryCommand } from '../../manualHistory/conversationHistoryIntent';
+import {
+  currentStatementReminder,
+  hasConversationMemoryCommand,
+} from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { proposeConversationTemplate } from '../../ragConversation/conversationTemplateProposal';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -118,6 +121,30 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
+      // This newly recognized cue is about current authored text, never about
+      // the selected summary or a report left attached to a previous turn.
+      const reminder = protectedLocalInput
+        ? currentStatementReminder(question)
+        : undefined;
+      if (reminder) {
+        if (!reminder.statement || operationSignal.aborted)
+          return {
+            status: 'failure',
+            kind: operationSignal.aborted
+              ? 'cancelled'
+              : 'protected_memory_not_saved',
+            discardUnverifiedDraft: true,
+          } as const;
+        return input.sendRagMessage(question, [], signal, {
+          ...originalObserver,
+          reportBookmark: undefined,
+          possibilityBookmark: undefined,
+          retainedHistory: undefined,
+          archivedAnswerMemoryTarget: null,
+          protectedLocalInput: true,
+          suppressContextualOpening: true,
+        });
+      }
       const scopedMemory = await rememberHealthSummarySection({
         question,
         protectedRequest: protectedLocalInput,

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
+import { AppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import {
@@ -48,6 +49,7 @@ function VerifiedSourceGroups({
         setOtherExpanded={setOtherExpanded}
         onSelect={onSelect}
         busy={false}
+        sourceActionsDisabled={panel.blocked}
         transcript
         testIDPrefix={testIDPrefix}
       />
@@ -70,6 +72,7 @@ export function DailyReportConversationSourceLinks({
     disabled,
   } = useDailyReportConversationSourcePanel(input);
   const testStatus = useContext(DailyReportSourceSheetTestStatus);
+  const [coverage, setCoverage] = useState<number>();
   return (
     <>
       <DailyReportCitationStrip
@@ -98,24 +101,34 @@ export function DailyReportConversationSourceLinks({
           onDismiss={() => dismissed(panel.slot)}
           testID="conversation-daily-report-source-sheet"
         >
-          {testStatus}
-          {panel.state === 'available' ? (
-            <VerifiedSourceGroups
-              panel={panel}
-              onSelect={select}
-              testIDPrefix={testIDPrefix}
-            />
-          ) : (
-            <PersonalSourceSheetStatus
-              unavailable={panel.state === 'unavailable'}
-              onLayout={panel.slot.presented}
-            />
-          )}
+          <AppointmentPreparationSnapshotSurface
+            style={styles.protectedContent}
+            onLocalized={generation => {
+              dismiss();
+              setCoverage(generation);
+            }}
+            presentationGeneration={coverage}
+          >
+            {testStatus}
+            {panel.state === 'available' ? (
+              <VerifiedSourceGroups
+                panel={panel}
+                onSelect={select}
+                testIDPrefix={testIDPrefix}
+              />
+            ) : (
+              <PersonalSourceSheetStatus
+                unavailable={panel.state === 'unavailable'}
+                onLayout={panel.slot.presented}
+              />
+            )}
+          </AppointmentPreparationSnapshotSurface>
         </PersonalSourceSheet>
       ) : null}
     </>
   );
 }
 const styles = StyleSheet.create({
+  protectedContent: { flex: 1 },
   sourceList: { alignItems: 'flex-start', gap: 8, paddingBottom: 48 },
 });

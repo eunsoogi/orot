@@ -1,3 +1,4 @@
+import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { nextVisitQuestionsCopy as copy } from './copy';
@@ -52,6 +53,7 @@ export function useQuestionPersistence<
   } = inputs;
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const operationId = useRef(0);
+  const confirmRemoval = usePreparedQuestionRemovalConfirmation(draftQuestions);
   const invalidate = useCallback(() => {
     operationId.current += 1;
   }, []);
@@ -72,6 +74,16 @@ export function useQuestionPersistence<
     }
     const saveAppointmentKey = appointmentKey;
     const saveVisitRevision = contextKeys.current.appointmentRevision;
+    const baseline = savedBaseline.current;
+    const beforeConfirmation = operationId.current;
+    if (
+      !(await confirmRemoval(baseline, draftQuestions)) ||
+      operationId.current !== beforeConfirmation ||
+      contextKeys.current.appointment !== saveAppointmentKey ||
+      contextKeys.current.appointmentRevision !== saveVisitRevision ||
+      savedBaseline.current !== baseline
+    )
+      return;
     const saveOperationId = ++operationId.current;
     const isCurrentSave = () =>
       operationId.current === saveOperationId &&
@@ -85,11 +97,11 @@ export function useQuestionPersistence<
         appointment.appointment,
         copyQuestions(draftQuestions),
         [...caveats],
-        savedBaseline.current,
+        baseline,
       ] as const;
       const questionIds = draftQuestions.flatMap(question =>
         question.identity &&
-        !savedBaseline.current!.some(row => row.id === question.identity!.id)
+        !baseline.some(row => row.id === question.identity!.id)
           ? [question.identity.id]
           : [],
       );
@@ -125,6 +137,7 @@ export function useQuestionPersistence<
     caveats,
     savedBaseline,
     contextKeys,
+    confirmRemoval,
     draftQuestions,
     onSaveReviewedQuestions,
     setDraftQuestions,

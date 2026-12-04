@@ -6,15 +6,17 @@ import { conversationMessageTimestamp } from './conversationMessageTimestamp';
 export function ConversationAnswerTimestamp({
   timestamp,
   now,
+  testID = 'conversation-answer-timestamp',
 }: {
   readonly timestamp?: string;
   readonly now?: number;
+  readonly testID?: string;
 }) {
   const label = timestamp && conversationMessageTimestamp(timestamp, now);
   if (!label) return null;
   return (
     <AppText
-      testID="conversation-answer-timestamp"
+      testID={testID}
       style={styles.timestamp}
       accessibilityLabel={label}
     >

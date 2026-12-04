@@ -35,13 +35,14 @@ test('Daily return does not reread the settled strict report but true lock withd
   const listeners = new Set<(event: ConversationExecutionEvent) => void>();
   let phase: 'active' | 'background' = 'active';
   let available = true;
+  const probe = jest.fn(async () => available);
   const notify = (event: ConversationExecutionEvent) => {
     for (const listener of [...listeners]) listener(event);
   };
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => phase,
-    protectedDataAvailable: async () => available,
+    protectedDataAvailable: probe,
     begin: async () => true,
     isActive: async () => true,
     end: jest.fn(),
@@ -51,6 +52,7 @@ test('Daily return does not reread the settled strict report but true lock withd
     },
   });
   const lookup = jest.spyOn(fixture.services.dailyReport!, 'lookup');
+  const sources = jest.spyOn(fixture.services, 'dailyReportSources');
   let owns = true;
   const ownerChanges = new Set<() => void>();
   const ownership = {
@@ -62,12 +64,14 @@ test('Daily return does not reread the settled strict report but true lock withd
       };
     },
   };
+  const openSource = jest.fn();
   const dashboard = (active: boolean) => (
     <Mounted
       active={active}
       ownership={ownership}
       store={fixture.store}
       services={fixture.services}
+      onOpenSource={openSource}
     />
   );
   const view = await render(dashboard(true));
@@ -87,7 +91,7 @@ test('Daily return does not reread the settled strict report but true lock withd
       app.move('background');
     });
     await act(async () => app.move('active'));
-    expect(screen.queryByText(empty, hidden)).toBeNull();
+    expect(screen.getByText(empty)).toBeVisible();
     expect(screen.queryByText(loading, hidden)).toBeNull();
     expect(lookup).toHaveBeenCalledTimes(emptyReads);
     await act(async () => {
@@ -99,11 +103,22 @@ test('Daily return does not reread the settled strict report but true lock withd
 
     await fireEvent.press(screen.getByTestId(create));
     expect(await screen.findByTestId(body)).toBeVisible();
+    const displayed = screen.getByTestId(body);
     const shell = screen.getByTestId('overview-artifact-daily-report');
-    await fireEvent(shell, 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 240 } },
-    });
+    await fireEvent.press(
+      screen.getByTestId('overview-daily-report-source-sources'),
+    );
+    const statistic = screen.queryByTestId(
+      'overview-daily-report-source-statistic-0',
+    );
+    if (statistic) await fireEvent.press(statistic);
+    const source = screen.getAllByTestId(
+      /overview-daily-report-source-.*-member-0$/u,
+    )[0]!;
+    const sourceID = source.props.testID;
+    expect(source).toBeEnabled();
     const initial = lookup.mock.calls.length;
+    const initialSources = sources.mock.calls.length;
     expect(initial).toBeGreaterThan(0);
     for (const order of ['native-first', 'react-first'] as const) {
       await act(async () => {
@@ -111,7 +126,10 @@ test('Daily return does not reread the settled strict report but true lock withd
         notify({ kind: 'phase' });
         app.move('background');
       });
-      expect(screen.queryByTestId(body, hidden)).toBeNull();
+      expect(screen.getByTestId(body, hidden)).toBe(displayed);
+      expect(displayed).toBeVisible();
+      expect(screen.getByTestId(sourceID)).toBe(source);
+      expect(source).toBeDisabled();
       expect(lookup).toHaveBeenCalledTimes(initial);
       await act(async () => {
         if (order === 'native-first') {
@@ -125,18 +143,28 @@ test('Daily return does not reread the settled strict report but true lock withd
           shell,
         );
         expect(shell).toBeVisible();
-        expect(shell).toHaveStyle({ minHeight: 240 });
-        expect(screen.queryByTestId(create, hidden)).toBeNull();
-        expect(screen.queryByTestId(body, hidden)).toBeNull();
+        expect(screen.getByTestId(create, hidden)).toBeDisabled();
+        expect(source).toBeDisabled();
+        if (statistic) expect(statistic).toBeEnabled();
+        await fireEvent.press(source);
+        expect(openSource).not.toHaveBeenCalled();
+        expect(screen.getByTestId(body, hidden)).toBe(displayed);
+        expect(displayed).toBeVisible();
         expect(screen.queryByText(loading, hidden)).toBeNull();
         expect(lookup).toHaveBeenCalledTimes(initial);
+        probe.mockRejectedValueOnce(new Error('temporary bridge failure'));
         await act(async () => {
           phase = 'active';
           notify({ kind: 'foreground' });
         });
       }
-      expect(await screen.findByTestId(body)).toBeVisible();
+      expect(await screen.findByTestId(body)).toBe(displayed);
+      expect(screen.getByTestId(sourceID)).toBe(source);
+      if (order === 'native-first') expect(source).toBeEnabled();
+      else expect(source).toBeDisabled();
+      expect(displayed).toBeVisible();
       expect(lookup).toHaveBeenCalledTimes(initial);
+      expect(sources).toHaveBeenCalledTimes(initialSources);
     }
     await act(async () => {
       available = false;
@@ -157,6 +185,32 @@ test('Daily return does not reread the settled strict report but true lock withd
     await view.rerender(dashboard(true));
     expect(await screen.findByTestId(body)).toBeVisible();
     expect(lookup).toHaveBeenCalledTimes(lastRead);
+
+    const replacement = await dailyArtifactFixture();
+    try {
+      await act(async () => {
+        phase = 'background';
+        notify({ kind: 'phase' });
+        app.move('background');
+        fixture.selectDatabase(replacement.database);
+      });
+      await act(async () => {
+        phase = 'active';
+        notify({ kind: 'foreground' });
+        app.move('active');
+      });
+      expect(screen.queryByTestId(body, hidden)).toBeNull();
+      expect(await replacement.reportStorage.lookup(identity)).toEqual({
+        status: 'missing',
+      });
+      await waitFor(() =>
+        expect(lookup.mock.calls.length).toBeGreaterThan(lastRead),
+      );
+      expect(screen.queryByTestId(body, hidden)).toBeNull();
+      expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      replacement.close();
+    }
 
     await act(async () => {
       owns = false;

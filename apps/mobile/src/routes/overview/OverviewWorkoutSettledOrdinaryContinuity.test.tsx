@@ -126,7 +126,6 @@ test.each([
       <OverviewRoute
         appointment={null}
         appointmentState="ready"
-        onPrepareVisit={jest.fn()}
         onOpenSchedule={jest.fn()}
         onEditMetricSelection={jest.fn()}
       />,

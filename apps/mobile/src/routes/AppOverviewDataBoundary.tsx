@@ -9,6 +9,8 @@ import type { NavigationController } from '../navigation/navigationController';
 import type { AppRootTab } from '../navigation/rootTabs';
 import { RecordsHubSection } from './RecordsHubSection';
 import { AppRouteContent } from './AppRouteContent';
+import { OverviewImportFeedbackProvider } from './overview/OverviewImportFeedback';
+import { MedicalDocumentImportRoute } from './MedicalDocumentImportRoute';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
 import { useAppOverviewData } from './useAppOverviewData';
@@ -26,7 +28,6 @@ type AppointmentData = Pick<
   OwnerData,
   | 'appointmentRepository'
   | 'appointmentState'
-  | 'appointmentVerificationPending'
   | 'nextAppointment'
   | 'refreshAppointments'
 >;
@@ -57,7 +58,6 @@ export function AppOverviewDataBoundary({
   const {
     appointmentRepository,
     appointmentState,
-    appointmentVerificationPending,
     nextAppointment,
     recordings,
     recordingState,
@@ -75,14 +75,12 @@ export function AppOverviewDataBoundary({
     () => ({
       appointmentRepository,
       appointmentState,
-      appointmentVerificationPending,
       nextAppointment,
       refreshAppointments,
     }),
     [
       appointmentRepository,
       appointmentState,
-      appointmentVerificationPending,
       nextAppointment,
       refreshAppointments,
     ],
@@ -103,7 +101,9 @@ export function AppOverviewDataBoundary({
       <Appointments.Provider value={appointmentData}>
         <Recordings.Provider value={recordingData}>
           <RecordsSourcePaging.Provider value={useIndexForRecords}>
-            {children}
+            <OverviewImportFeedbackProvider>
+              {children}
+            </OverviewImportFeedbackProvider>
           </RecordsSourcePaging.Provider>
         </Recordings.Provider>
       </Appointments.Provider>
@@ -115,7 +115,6 @@ type RouteProps = Omit<AppRouteContentProps, keyof OwnerData>;
 const idleAppointments: AppointmentData = {
   appointmentRepository: null,
   appointmentState: 'loading',
-  appointmentVerificationPending: true,
   nextAppointment: null,
   refreshAppointments: async () => {},
 };
@@ -130,6 +129,13 @@ export function AppOverviewDataRouteContent(props: RouteProps) {
   const route = props.actions.route.name;
   if (route === 'overview-metric-selection')
     return <OverviewMetricSelectionRoute actions={props.actions} />;
+  if (route === 'medical-document-import')
+    return (
+      <MedicalDocumentImportRoute
+        service={props.documentImportService}
+        actions={props.actions}
+      />
+    );
   const root = route === 'root' ? props.activeTab : undefined;
   if (root === 'overview') return <OverviewRouteContent {...props} />;
   if (root === 'records')
@@ -140,7 +146,6 @@ export function AppOverviewDataRouteContent(props: RouteProps) {
     );
   if (route === 'appointments' || route === 'schedule')
     return <AppointmentRouteContent {...props} />;
-  if (route === 'recent-records') return <RecordingRouteContent {...props} />;
   return (
     <AppRouteContent {...props} {...idleAppointments} {...idleRecordings} />
   );

@@ -14,7 +14,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
 
     /// Keep the scheduled case in this suite while its fixture journey lives separately.
     @MainActor
-    func testContextualBackRemainsAboveKeyboardAndDismissesIt() throws {
+    func testRootTabRemainsAboveKeyboardAndDismissesIt() throws {
         try verifyContextualConversationKeyboard()
     }
 

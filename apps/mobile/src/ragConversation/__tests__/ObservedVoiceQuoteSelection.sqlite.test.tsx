@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -8,6 +8,14 @@ import { ConversationObservedVoiceQuote } from '../ConversationObservedVoiceQuot
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { conversationHistoryRecoveryProps } from '../conversationHistoryRecoveryProps';
 import { createConversationSessions } from '../conversationSessions';
+
+jest.mock(
+  '../../appointmentReminders/AppointmentPreparationSnapshotSurface',
+  () => ({
+    hasAppointmentPreparationSnapshotSurface: true,
+    AppointmentPreparationSnapshotSurface: require('react-native').View,
+  }),
+);
 
 const stamp = '2030-01-01T00:00:00.000Z';
 const callId = 'live-12345-42';
@@ -148,3 +156,41 @@ test.each(['stay', 'session-round-trip'] as const)(
   },
   20_000,
 );
+
+test('keeps settled captions mounted over an ordinary app round trip until the native lock cover retires them', async () => {
+  const previous = AppState.currentState;
+  let phase!: (value: AppStateStatus) => void;
+  const subscription = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, receive) => {
+      phase = value => {
+        AppState.currentState = value;
+        receive(value);
+      };
+      return { remove: jest.fn() };
+    });
+  AppState.currentState = 'active';
+  const read = jest.fn(async () => ({
+    source: 'live_observed_captions' as const,
+    coverage: 'observed_incomplete' as const,
+    usage: 'quoted_fragments_only' as const,
+    lines: [{ order: 1, role: 'user' as const, text }],
+  }));
+  const view = await render(<ConversationObservedVoiceQuote read={read} />);
+  try {
+    await fireEvent.press(view.getByRole('button'));
+    const caption = await view.findByText(new RegExp(text));
+    await act(() => phase('inactive'));
+    await act(() => phase('background'));
+    await act(() => phase('active'));
+    expect(view.getByText(new RegExp(text))).toBe(caption);
+    expect(read).toHaveBeenCalledTimes(1);
+    const cover = view.getByTestId('conversation-observed-voice-caption-body');
+    await fireEvent(cover, 'localized', 1);
+    expect(view.queryByText(new RegExp(text))).toBeNull();
+  } finally {
+    await view.unmount();
+    AppState.currentState = previous;
+    subscription.mockRestore();
+  }
+});

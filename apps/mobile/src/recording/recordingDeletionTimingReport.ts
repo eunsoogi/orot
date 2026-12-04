@@ -32,9 +32,35 @@ export interface RecordingDeletionTimingReport {
     readonly memoryProvenanceScan?: number | null;
     readonly derivedDataCleanup: number | null;
     readonly databaseDeleteCommit: number | null;
+    /** Successful durable deletion, timed separately from the React list commit. */
+    readonly confirmationToDatabaseCommit?: number | null;
+    readonly databaseCommitToListRefresh?: number | null;
     readonly audioCleanup: number | null;
     readonly audioCleanupToListRefresh: number | null;
     readonly confirmationToListRefresh: number | null;
     readonly listSummaryRead: number | null;
   };
 }
+
+/** Required service spans in execution order for a complete sample. */
+export const orderedRecordingDeletionStageEvents: ReadonlyArray<
+  readonly [
+    RecordingDeletionTimingEvent['stage'],
+    RecordingDeletionTimingEvent['phase'],
+  ]
+> = [
+  ['source-read', 'begin'],
+  ['source-read', 'end'],
+  ['stop-check', 'begin'],
+  ['stop-check', 'end'],
+  ['audio-staging', 'begin'],
+  ['audio-staging', 'end'],
+  ['memory-open', 'begin'],
+  ['memory-open', 'end'],
+  ['derived-data-cleanup', 'begin'],
+  ['derived-data-cleanup', 'end'],
+  ['database-delete-commit', 'begin'],
+  ['database-delete-commit', 'end'],
+  ['audio-cleanup', 'begin'],
+  ['audio-cleanup', 'end'],
+];

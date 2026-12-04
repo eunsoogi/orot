@@ -22,8 +22,7 @@ const row = (id: string): GeneratedReportRow => ({
 const first = row('first');
 const second = row('second');
 
-const visibleAction = () =>
-  screen.queryAllByRole('button', { name: '이 목록에서 삭제' });
+const visibleAction = () => screen.queryAllByRole('button', { name: '삭제' });
 const clip = (item: GeneratedReportRow) =>
   StyleSheet.flatten(
     screen.getByTestId(`generated-report-swipe-${item.key}-action-clip`, {
@@ -152,7 +151,7 @@ test.each([false, true])(
     expect(prepare).not.toHaveBeenCalled();
     await fireEvent.press(visibleAction()[0]!);
     expect(dialog).toHaveBeenCalledTimes(1);
-    expect(dialog.mock.calls[0]?.[1]).toContain('원래 대화와 답변은 남아요');
+    expect(dialog.mock.calls[0]?.[1]).toContain('영구 삭제');
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(commit).not.toHaveBeenCalled();
     current.mockReturnValue(false);
@@ -189,7 +188,7 @@ test('closed row exposes Delete as an accessibility action without changing its 
   const rowID = `generated-report-${first.key}`;
   const closedRow = await screen.findByTestId(rowID);
   expect(closedRow.props.accessibilityActions).toEqual([
-    { name: 'remove-catalog-material', label: '이 목록에서 삭제' },
+    { name: 'remove-catalog-material', label: '삭제' },
   ]);
   expect(
     screen.getByTestId(`generated-report-${second.key}`).props

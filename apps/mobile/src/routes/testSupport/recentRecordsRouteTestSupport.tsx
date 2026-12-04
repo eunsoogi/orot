@@ -1,5 +1,7 @@
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useNavigationLeaveStateRegistration } from '../../navigation/useNavigationLeaveStateRegistration';
+import type { AppRootTab } from '../../navigation/rootTabs';
 import type { ComponentType, PropsWithChildren } from 'react';
 import type { ConversationExecutionAdapter } from '../../ragConversation/conversationExecutionLease';
 import type { RecordRepository } from '@orot/storage';
@@ -65,7 +67,6 @@ export function recentRouteProps(): Omit<AppRouteContentProps, 'actions'> {
     openProviderSettings: jest.fn(),
     openVisitQuestions: jest.fn(),
     openDiseaseHypotheses: jest.fn(),
-    openRagConversation: jest.fn(),
     openExternalEvidence: jest.fn(),
     openRecording: jest.fn(),
     loadHealthObservations: async () => ({ records: [], nextCursor: null }),
@@ -78,6 +79,17 @@ export function recentRouteProps(): Omit<AppRouteContentProps, 'actions'> {
   };
 }
 
+function FixtureTabLeaveState() {
+  useNavigationLeaveStateRegistration({
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
+    revision: 0,
+    inputRevision: 0,
+  });
+  return null;
+}
+
 export function renderRecords(
   controller: ReturnType<typeof createNavigationController<AppNavigationRoute>>,
   props: ReturnType<typeof recentRouteProps>,
@@ -87,36 +99,46 @@ export function renderRecords(
   bindActions: (
     actions: NavigationRouteActions<AppNavigationRoute>,
   ) => NavigationRouteActions<AppNavigationRoute> = actions => actions,
+  initialTab: AppRootTab = 'records',
 ) {
-  const routes = (
-    <RecordSourceNavigationProvider>
-      <NavigationRouteAdapter
-        controller={controller}
-        contentLayoutOwner={appContentLayoutOwner}
-        scrollable={route =>
-          route.name !== 'root' && route.name !== 'medical-documents'
-        }
-        rootTabs={route =>
-          route.name === 'root'
-            ? { activeTab: 'records', onSelect: jest.fn() }
-            : undefined
-        }
-      >
-        {actions =>
-          actions.route.name === 'root' ? (
-            <RecordsHubSection>
-              <AppRouteContent {...props} actions={actions} />
-            </RecordsHubSection>
-          ) : (
-            <>
-              <AppRouteContent {...props} actions={bindActions(actions)} />
-              {renderAdditional?.(actions.route.name)}
-            </>
-          )
-        }
-      </NavigationRouteAdapter>
-    </RecordSourceNavigationProvider>
-  );
+  function Routes() {
+    const [tab, setTab] = useState(initialTab);
+    return (
+      <RecordSourceNavigationProvider>
+        <NavigationRouteAdapter
+          controller={controller}
+          contentLayoutOwner={appContentLayoutOwner}
+          scrollable={route =>
+            route.name !== 'root' && route.name !== 'medical-documents'
+          }
+          rootTabs={route =>
+            route.name === 'root'
+              ? { activeTab: tab, onSelect: setTab }
+              : undefined
+          }
+        >
+          {actions =>
+            actions.route.name === 'root' ? (
+              <>
+                {initialTab !== 'records' && <FixtureTabLeaveState key={tab} />}
+                {tab === 'records' ? (
+                  <RecordsHubSection>
+                    <AppRouteContent {...props} actions={actions} />
+                  </RecordsHubSection>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <AppRouteContent {...props} actions={bindActions(actions)} />
+                {renderAdditional?.(actions.route.name)}
+              </>
+            )
+          }
+        </NavigationRouteAdapter>
+      </RecordSourceNavigationProvider>
+    );
+  }
+  const routes = <Routes />;
   return render(
     indexed === 'app-default' ? (
       <AppOverviewDataBoundary

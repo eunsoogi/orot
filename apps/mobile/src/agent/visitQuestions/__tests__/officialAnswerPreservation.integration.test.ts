@@ -30,7 +30,7 @@ const review = (question: typeof a, row: VisitQuestionCreate) => ({
   identity: { id: row.id, expectedRevision: localEvidenceFingerprint(row) },
 });
 
-test('retains official answer history on preparation updates and removes it on explicit deletion', async () => {
+test('retains official answer history on preparation updates and detaches its deleted source on confirmed removal', async () => {
   const opened = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(opened.database);
@@ -134,8 +134,17 @@ test('retains official answer history on preparation updates and removes it on e
       questions: [review(b, amended.questions[0]!)],
       expectedSavedQuestions: snapshot(amended.questions),
     });
-    expect(await official.listForAppointment(appointment.id)).toEqual([]);
-    expect(await official.history(confirmed.id)).toEqual([]);
+    const expectedDetached = expectedHistory.map(record => ({
+      ...record,
+      questionSources: undefined,
+      questionText: '',
+      sourceDeleted: true,
+      provenance: { origin: 'user_reported', sourceRecordIds: [] },
+    }));
+    expect(await official.listForAppointment(appointment.id)).toEqual([
+      expectedDetached[1],
+    ]);
+    expect(await official.history(confirmed.id)).toEqual(expectedDetached);
   } finally {
     opened.close();
   }

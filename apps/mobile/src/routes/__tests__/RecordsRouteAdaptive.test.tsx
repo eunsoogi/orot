@@ -32,7 +32,6 @@ function source(
 
 function props(overrides: Partial<RecordsRouteProps> = {}): RecordsRouteProps {
   return {
-    onOpenRecentRecords: jest.fn(),
     onOpenSchedule: jest.fn(),
     recordings: [],
     recordingState: 'ready',
@@ -162,7 +161,7 @@ test('shows the newest loaded sources and opens their existing saved-recordings 
   expect(routeProps.onOpenSavedRecordings).toHaveBeenCalledTimes(1);
 });
 
-test('groups actual recent recordings by local day and navigates from the complete timeline', async () => {
+test('groups actual recent recordings by local day and keeps the compact summary', async () => {
   jest.useFakeTimers().setSystemTime(new Date(2026, 10, 2, 12));
   try {
     const recordings = [
@@ -208,13 +207,11 @@ test('groups actual recent recordings by local day and navigates from the comple
     expect(screen.getByText('다섯 번째 상담', { exact: true })).toBeTruthy();
     expect(screen.queryByText('여섯 번째 상담')).toBeNull();
 
-    await fireEvent.press(screen.getByTestId('records-recent-view-all'));
     expect(
       screen.queryByTestId(
         'records-recent-source-123e4567-e89b-12d3-a456-426614174106',
       ),
     ).toBeNull();
-    expect(routeProps.onOpenRecentRecords).toHaveBeenCalledTimes(1);
     expect(routeProps.onOpenSavedRecordings).not.toHaveBeenCalled();
   } finally {
     jest.useRealTimers();

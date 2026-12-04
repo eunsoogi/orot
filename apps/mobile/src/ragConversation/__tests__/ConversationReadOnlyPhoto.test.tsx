@@ -15,6 +15,7 @@ import { createConversationSessions } from '../conversationSessions';
 import * as sessions from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { conversationExecutionNative } from '../conversationExecutionNative';
+import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
 jest.mock(
@@ -33,9 +34,26 @@ jest.mock('../conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['confirmed', 'missing', 'lost-ack'] as const)(
-  'History verifies the exact committed photo before and after a fresh store attach (%s)',
-  async outcome => {
+test.each([
+  { label: 'one photo', outcome: 'confirmed', previews: [syntheticDirectJPEG] },
+  {
+    label: 'two photos',
+    outcome: 'confirmed',
+    previews: [syntheticDirectJPEG, '/9j/C//Z'],
+  },
+  {
+    label: 'missing file',
+    outcome: 'missing',
+    previews: [syntheticDirectJPEG],
+  },
+  {
+    label: 'lost acknowledgement',
+    outcome: 'lost-ack',
+    previews: [syntheticDirectJPEG],
+  },
+] as const)(
+  'History verifies the exact committed photo group before and after a fresh store attach ($label)',
+  async ({ outcome, previews }) => {
     const motion = jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
@@ -77,7 +95,7 @@ test.each(['confirmed', 'missing', 'lost-ack'] as const)(
     const files = {
       save,
       read: jest.fn(async (reply: string) =>
-        reply === storedReply ? [syntheticDirectJPEG] : undefined,
+        reply === storedReply ? [...previews] : undefined,
       ),
       reconcile: jest.fn(async () => {}),
     };
@@ -87,6 +105,7 @@ test.each(['confirmed', 'missing', 'lost-ack'] as const)(
       withWorkspace: true,
       storeDirectPhoto: (...args) => local.store(...args),
     });
+    jest.mocked(ports.pick).mockResolvedValue([...previews]);
     jest.mocked(ports.grant).mockResolvedValue({
       current: () => true,
       subscribe: () => () => {},
@@ -132,14 +151,16 @@ test.each(['confirmed', 'missing', 'lost-ack'] as const)(
       await view.rerender(history());
       expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
       expect(screen.queryByTestId('rag-conversation-send')).toBeNull();
-      expect(
-        screen.getByText('Synthetic owned attachment caption'),
-      ).toBeVisible();
-      expect(
-        await screen.findByTestId('conversation-sent-photo-image'),
-      ).toBeVisible();
+      const expectPhoto = () =>
+        expectOutgoingPhotoSequence(
+          'Synthetic owned attachment caption',
+          previews,
+        );
+      await waitFor(expectPhoto);
       await fireEvent.press(
-        screen.getByRole('button', { name: '첨부 사진 전체 화면으로 보기' }),
+        screen.getAllByRole('button', {
+          name: '첨부 사진 전체 화면으로 보기',
+        })[0]!,
       );
       expect(
         await screen.findByTestId('conversation-photo-viewer'),
@@ -166,12 +187,7 @@ test.each(['confirmed', 'missing', 'lost-ack'] as const)(
             screen.queryByTestId('conversation-sent-photo-image'),
           ).toBeNull();
         } else {
-          const image = await screen.findByTestId(
-            'conversation-sent-photo-image',
-          );
-          expect(image.props.source).toEqual({
-            uri: 'data:image/jpeg;base64,' + syntheticDirectJPEG,
-          });
+          await waitFor(expectPhoto);
         }
       };
       await expectResult();

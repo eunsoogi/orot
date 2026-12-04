@@ -52,7 +52,7 @@ export function conversationIntentForRoute(
 ): ConversationIntent | null {
   switch (route) {
     case 'entry':
-    case 'rag-conversation':
+    case 'conversation-follow-up':
       return 'conversation';
     case 'health-summary':
       return 'health-summary';

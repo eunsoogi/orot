@@ -1,3 +1,4 @@
+import { reportHealthImportDiagnostic } from '../healthkit/healthImportDiagnostic';
 import {
   isRecordRepositoryForDatabase,
   type RecordRepository,
@@ -33,9 +34,11 @@ function bindKnownStepAnchorRepository<T extends RecordRepository>(
   if (advance)
     repositories.set(repository, (write, operationCurrent) => {
       const ownsWrite = () => current() && operationCurrent();
-      return ownsWrite()
-        ? advance(write, ownsWrite)
-        : Promise.reject(new Error('HealthKit metadata owner expired.'));
+      if (ownsWrite()) return advance(write, ownsWrite);
+      // The repository can retire before the writer is reached.
+      if (write.kind === 'auto-sync-status')
+        reportHealthImportDiagnostic('status_write_owner');
+      return Promise.reject(new Error('HealthKit metadata owner expired.'));
     });
   return repository;
 }

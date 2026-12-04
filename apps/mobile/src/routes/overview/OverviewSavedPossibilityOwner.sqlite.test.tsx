@@ -31,6 +31,12 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
+import {
+  expectLegacyCatalogIdentity,
+  legacyObservation,
+  seedMixedOverviewPossibilityReports,
+} from './testSupport/overviewSavedPossibilityFixtures';
+
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
@@ -38,15 +44,17 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 
 const empty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
-const unavailable = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 const modes = [
   'strict',
   'overview receipt',
+  'latest legacy',
+  'latest receipt',
   'catalog only',
-  'catalog removed',
+  'material deleted',
   'true empty',
   'unrelated owner',
   'revoked source',
+  'revoked legacy source',
 ] as const;
 
 test.each(modes)(
@@ -65,7 +73,10 @@ test.each(modes)(
     let unmount: (() => Promise<void>) | undefined;
     try {
       const first = await openFixture(seed);
-      const onlyCatalog = mode === 'catalog only' || mode === 'catalog removed';
+      const onlyCatalog =
+        mode === 'catalog only' ||
+        mode === 'material deleted' ||
+        mode === 'revoked legacy source';
       const { send, generate } = stockSender(
         seed,
         onlyCatalog,
@@ -91,12 +102,18 @@ test.each(modes)(
         await unmount();
         unmount = undefined;
       }
+      if (mode === 'latest legacy' || mode === 'latest receipt')
+        await seedMixedOverviewPossibilityReports(
+          first.storage,
+          chosen,
+          mode === 'latest legacy',
+        );
       if (chosen === 'unrelated')
         await first.storage.createSession(
           chosen,
           await first.storage.currentGeneration(),
         );
-      if (mode === 'catalog removed') {
+      if (mode === 'material deleted') {
         const catalogRow = (await listGeneratedReports(first.database)).find(
           item =>
             item.origin === 'conversation' && item.kind === 'possibilities',
@@ -111,9 +128,9 @@ test.each(modes)(
           },
         );
         expect(await remove?.()).toBe(true);
-        expect(await first.storage.read(catalogRow!.id)).not.toBeNull();
+        expect(await first.storage.read(catalogRow!.id)).toBeNull();
       }
-      if (mode === 'revoked source')
+      if (mode === 'revoked source' || mode === 'revoked legacy source')
         await seed.repository.delete('health_observation', seed.inside.id);
 
       seed.close();
@@ -159,6 +176,7 @@ test.each(modes)(
           expect(artifact?.possibilityOriginal).toBeUndefined();
           expect(artifact?.possibilityOverviewOriginal).toBeUndefined();
           expect(artifact?.answer).toContain(answer.observations);
+          await expectLegacyCatalogIdentity(cold.database, row!, chosen);
         }
       }
       const owner = {
@@ -172,20 +190,27 @@ test.each(modes)(
         return useOverviewOwnedHealthWidgets(owner).possibility;
       }
       ({ unmount } = await render(<Home />));
-      if (mode === 'strict' || mode === 'overview receipt') {
-        expect(await screen.findByText(answer.observations)).toBeVisible();
+      if (
+        mode === 'strict' ||
+        mode === 'overview receipt' ||
+        mode === 'catalog only' ||
+        mode === 'latest legacy' ||
+        mode === 'latest receipt'
+      ) {
+        const expected =
+          mode === 'latest legacy' ? legacyObservation : answer.observations;
+        const unexpected =
+          mode === 'latest legacy' ? answer.observations : legacyObservation;
+        expect(await screen.findByText(expected)).toBeVisible();
+        expect(screen.queryByText(unexpected)).toBeNull();
         expect(screen.queryByText(empty)).toBeNull();
         await act(() => {
           currentDatabase = {} as typeof cold.database;
           protection.protect(false);
         });
-        expect(screen.queryByText(answer.observations)).toBeNull();
-      } else if (mode === 'catalog only') {
-        expect(await screen.findByText(unavailable)).toBeTruthy();
-        expect(screen.queryByText(empty)).toBeNull();
-        expect(screen.queryByText(answer.observations)).toBeNull();
+        expect(screen.queryByText(expected)).toBeNull();
       } else {
-        if (mode === 'revoked source') {
+        if (mode === 'revoked source' || mode === 'revoked legacy source') {
           // A privacy/tombstone outcome may settle to absence or error, never to a report.
           await screen.findByText(
             /저장된 질병 가능성 보고서가 없어요|질병 가능성 보고서를 불러오지 못했어요/,

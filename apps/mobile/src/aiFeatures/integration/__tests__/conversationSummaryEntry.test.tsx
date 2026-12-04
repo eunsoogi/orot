@@ -27,7 +27,6 @@ test('an edited summary entry is consumed on its first turn, while follow-up sta
         onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
-        onOpenRagConversation={jest.fn()}
         onOpenExternalEvidence={jest.fn()}
         onOpenProviderSelection={jest.fn()}
         onOpenSource={jest.fn()}
@@ -99,7 +98,6 @@ test('renders a validated summary in the existing conversation', async () => {
         onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
-        onOpenRagConversation={jest.fn()}
         onOpenExternalEvidence={jest.fn()}
         onOpenProviderSelection={jest.fn()}
         onOpenSource={jest.fn()}
@@ -144,7 +142,6 @@ test.each([
           onRouteStateChange={jest.fn()}
           onBack={jest.fn()}
           onOpenDiseaseHypotheses={jest.fn()}
-          onOpenRagConversation={jest.fn()}
           onOpenExternalEvidence={jest.fn()}
           onOpenProviderSelection={jest.fn()}
           onOpenSource={jest.fn()}

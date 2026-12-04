@@ -12,7 +12,9 @@ const AutomaticVisitQuestionSourceSchema = RecapResultSchema.omit({
 export const VisitQuestionRecordSchema = RecordMetadataSchema.safeExtend({
   appointmentId: RecordIdSchema,
   questionId: RecordIdSchema,
-  questionText: z.string().trim().min(1),
+  questionText: z.string().trim(),
+  // A retained authored answer carries no restorable content from a deleted question.
+  sourceDeleted: z.literal(true).optional(),
   questionRevision: RecordIdSchema,
   // Keep the original typed evidence even if the prepared question is later amended.
   questionSources: z
@@ -31,6 +33,30 @@ export const VisitQuestionRecordSchema = RecordMetadataSchema.safeExtend({
   automaticSource: AutomaticVisitQuestionSourceSchema.optional(),
   analysisKey: z.string().min(1).optional(),
 }).superRefine((record, context) => {
+  if (record.sourceDeleted) {
+    // The retained authored answer cannot carry any restorable source content.
+    if (
+      record.editOrigin === 'ai_analysis' ||
+      record.questionText !== '' ||
+      record.questionSources !== undefined ||
+      record.automaticSource !== undefined ||
+      record.analysisKey !== undefined ||
+      record.provenance.origin !== 'user_reported' ||
+      record.provenance.sourceRecordIds.length !== 0 ||
+      record.provenance.source !== undefined
+    )
+      context.addIssue({
+        code: 'custom',
+        message: 'A deleted source can retain only the authored official answer.',
+      });
+    return;
+  }
+  if (!record.questionText)
+    context.addIssue({
+      code: 'custom',
+      path: ['questionText'],
+      message: 'An available question requires its saved text.',
+    });
   const automatic = record.sourceMethod === 'ai_generated';
   if (
     automatic !== Boolean(record.automaticSource) ||

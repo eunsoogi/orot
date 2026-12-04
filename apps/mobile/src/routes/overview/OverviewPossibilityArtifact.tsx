@@ -27,7 +27,12 @@ export function OverviewPossibilityArtifact({
   readonly artifact: (
     | { state: 'ready'; detail: GeneratedReportDetail }
     | { state: 'loading' | 'empty' | 'error' }
-  ) & { canCreate: boolean; create: () => void; readonly actionBusy?: boolean };
+  ) & {
+    canCreate: boolean;
+    create: () => void;
+    readonly actionBusy?: boolean;
+    readonly retainedPresentationCurrent?: () => boolean;
+  };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
   >['onOpenCitation'];
@@ -54,6 +59,7 @@ export function OverviewPossibilityArtifact({
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}
             controlsDisabled={artifact.actionBusy}
+            retainedPresentationCurrent={artifact.retainedPresentationCurrent}
           />
         </View>
       ) : (

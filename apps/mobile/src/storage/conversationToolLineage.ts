@@ -178,11 +178,9 @@ export async function assertToolLineage(
       await readFilteredToolPeriod(tx, source, requireGeneration);
 }
 
-/** Index every dependency in the owning transaction, without a bridge call per
- * sensor member. Bound JSON retains typed identities and precise period keys;
- * INSERT OR IGNORE preserves the existing duplicate/deletion semantics. */
-export async function indexToolLineage(
-  tx: SqlExecutor,
+/** Prepare immutable SQL bindings before the writer owns the queue. The caller
+ * must reprove the source revisions and apply the bindings in its own transaction. */
+export function prepareToolLineageIndex(
   sessionId: string,
   event: ConversationToolEvent,
   sources: ToolLineage,
@@ -214,16 +212,24 @@ export async function indexToolLineage(
         records.push([record.kind, record.id]);
     }
   }
-  if (records.length)
-    await tx.execute(
-      `INSERT OR IGNORE INTO conversation_tool_dependencies
-       SELECT ?, ?, ?, ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)`,
-      [...prefix, JSON.stringify(records)],
-    );
-  if (periods.length)
-    await tx.execute(
-      `INSERT OR IGNORE INTO conversation_tool_periods
-       SELECT ?, ?, ?, ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)`,
-      [...prefix, JSON.stringify(periods)],
-    );
+  const recordBindings = records.length
+    ? [...prefix, JSON.stringify(records)]
+    : undefined;
+  const periodBindings = periods.length
+    ? [...prefix, JSON.stringify(periods)]
+    : undefined;
+  return async (tx: SqlExecutor) => {
+    if (recordBindings)
+      await tx.execute(
+        `INSERT OR IGNORE INTO conversation_tool_dependencies
+         SELECT ?, ?, ?, ?, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)`,
+        recordBindings,
+      );
+    if (periodBindings)
+      await tx.execute(
+        `INSERT OR IGNORE INTO conversation_tool_periods
+         SELECT ?, ?, ?, ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)`,
+        periodBindings,
+      );
+  };
 }

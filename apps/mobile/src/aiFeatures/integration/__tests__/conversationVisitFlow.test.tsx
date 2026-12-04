@@ -85,7 +85,6 @@ test('the explicit visit action shows prepared questions in chat and keeps ordin
         onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
-        onOpenRagConversation={jest.fn()}
         onOpenExternalEvidence={jest.fn()}
         onOpenProviderSelection={jest.fn()}
         onOpenSource={jest.fn()}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -22,6 +22,7 @@ import type {
   readProtectedTimeline,
   useTimelineReadAccess,
 } from './timelineReadAccess';
+import { useTimelineDates } from './useTimelineDates';
 import { useTimelineResults } from './useTimelineResults';
 
 const filters = [null, ...timelineFilters];
@@ -29,10 +30,13 @@ const label = (kind: TimelineFilter | null) =>
   t(`healthTimeline.kind.${kind ?? 'all'}`);
 
 export function TimelineResults({
+  active,
   access,
+  ready,
   calendarStatus,
   detailNotice,
   onDetailState,
+  onProtectionCover,
   dates,
   kind,
   onDatesChange,
@@ -40,10 +44,13 @@ export function TimelineResults({
   range,
   read,
 }: {
+  readonly active: boolean;
   readonly access: ReturnType<typeof useTimelineReadAccess>['access'];
+  readonly ready: boolean;
   readonly calendarStatus: 'checking' | 'allowed' | 'restricted';
   readonly detailNotice: boolean;
   readonly onDetailState: (state: 'opened' | 'closed' | 'retired') => void;
+  readonly onProtectionCover: () => void;
   readonly dates: { start: string; end: string };
   readonly kind: TimelineFilter | null;
   readonly onDatesChange: (dates: { start: string; end: string }) => void;
@@ -53,24 +60,24 @@ export function TimelineResults({
 }) {
   const calendarAllowed = calendarStatus === 'allowed';
   const includesVisits = !kind || kind === 'appointment';
-  const { page, detail, loadMore, openRecord, closeDetail, retry } =
-    useTimelineResults(
-      access,
-      read,
-      range,
-      kind,
-      calendarAllowed,
-      onDetailState,
-    );
-  const [picker, setPicker] = useState({ id: 0, date: dates.start });
-  const dateTarget = useRef<'start' | 'end' | null>(null);
-  const [dateError, setDateError] = useState(false);
-  function openDate(target: 'start' | 'end') {
-    if (dateTarget.current) return;
-    dateTarget.current = target;
-    setDateError(false);
-    setPicker(previous => ({ id: previous.id + 1, date: dates[target] }));
-  }
+  const {
+    page,
+    detail,
+    loadMore,
+    openRecord,
+    closeDetail,
+    retry,
+    captureOwner,
+  } = useTimelineResults(
+    access,
+    ready,
+    read,
+    range,
+    kind,
+    calendarAllowed,
+    onDetailState,
+  );
+  const picker = useTimelineDates(dates, ready, onDatesChange, captureOwner);
 
   const restricted = access === 'restricted' || page.status === 'restricted';
   const sections = useMemo(
@@ -116,6 +123,7 @@ export function TimelineResults({
               formatRecordedAt(timelineRecordTime(item))
             }
             summary={timelinePreview(item)}
+            disabled={!ready || page.status === 'loading'}
             testID="health-timeline-source"
             onPress={() => openRecord(item)}
           />
@@ -128,16 +136,22 @@ export function TimelineResults({
             <AppButton
               variant="secondary"
               title={t('healthTimeline.start', { day: dates.start })}
-              onPress={() => openDate('start')}
+              disabled={!picker.canOpen}
+              onPress={() => picker.open('start')}
             />
             <AppButton
               variant="secondary"
               title={t('healthTimeline.end', { day: dates.end })}
-              onPress={() => openDate('end')}
+              disabled={!picker.canOpen}
+              onPress={() => picker.open('end')}
             />
-            {dateError ? (
+            {picker.dateError ? (
               <AppText accessibilityRole="alert">
-                {t('manualHistory.form.datePickerError')}
+                {t(
+                  picker.dateError === 'range'
+                    ? 'healthTimeline.invalidRange'
+                    : 'manualHistory.form.datePickerError',
+                )}
               </AppText>
             ) : null}
             <View style={styles.filters}>
@@ -147,7 +161,10 @@ export function TimelineResults({
                   title={label(filter)}
                   variant={kind === filter ? 'neutral' : 'secondary'}
                   accessibilityState={{ selected: kind === filter }}
-                  onPress={() => onFilterChange(filter)}
+                  disabled={!ready}
+                  onPress={() => {
+                    if (ready) onFilterChange(filter);
+                  }}
                 />
               ))}
             </View>
@@ -177,6 +194,7 @@ export function TimelineResults({
               <AppButton
                 title={t('healthRecords.retry')}
                 variant="secondary"
+                disabled={!ready}
                 onPress={retry}
               />
             ) : null}
@@ -188,7 +206,8 @@ export function TimelineResults({
                     : t('healthTimeline.more')
                 }
                 variant="secondary"
-                busy={page.status === 'loading'}
+                disabled={!ready}
+                busy={page.status === 'loading' && ready}
                 onPress={loadMore}
               />
             ) : null}
@@ -196,16 +215,15 @@ export function TimelineResults({
         }
       />
       <ManualHistoryDatePicker
-        request={picker}
-        onResult={result => {
-          const target = dateTarget.current;
-          dateTarget.current = null;
-          if (target && result.error) setDateError(true);
-          if (target && result.date)
-            onDatesChange({ ...dates, [target]: result.date });
-        }}
+        request={picker.request}
+        onResult={picker.complete}
       />
-      <HealthTimelineDetailSheet detail={detail} closeDetail={closeDetail} />
+      <HealthTimelineDetailSheet
+        active={active}
+        detail={detail}
+        closeDetail={closeDetail}
+        onProtectionCover={onProtectionCover}
+      />
     </>
   );
 }

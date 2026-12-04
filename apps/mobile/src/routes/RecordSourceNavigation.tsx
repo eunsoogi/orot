@@ -140,10 +140,7 @@ export function useRecordNav(
           }
         : undefined,
     openReport:
-      sources &&
-      ['generated-reports', 'root', 'recent-records'].includes(
-        actions.route.name,
-      )
+      sources && ['generated-reports', 'root'].includes(actions.route.name)
         ? (row: GeneratedReportRow) => {
             if (!isCurrent()) return false;
             const route = actions.push('generated-report-detail');

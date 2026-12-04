@@ -20,6 +20,7 @@ const cohorts = ['health-observations', 'health-recovery'];
 const original = [
   'OrotUITests/HealthImportUITests/testSyntheticBloodPressurePersistsAndReplaysAfterProcessRestart',
   'OrotUITests/HealthImportUITests/testCommonObservationsUseEncryptedStorageAndIdempotentReplay',
+  'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
   'OrotUITests/UnifiedImportUITests/testSyntheticConsentMeasurementsAndExplicitCalendarConfirmation',
   'OrotUITests/UnifiedImportUITests/testCancellationPreventsQueriesAndPersistenceBeforeSameSelectionRetry',
 ];
@@ -48,7 +49,7 @@ function report(cohort) {
   };
 }
 
-test('Health cohorts retain their four cases while both import profiles cover documents', () => {
+test('Health cohorts retain their five cases while both import profiles cover documents', () => {
   // The six picker journeys belong to both broad profiles; focused Health cohorts remain Health-only.
   assert.deepEqual(iosTestInventory('health-import'), [...original, ...documentJourneys]);
   assert.deepEqual(
@@ -58,8 +59,12 @@ test('Health cohorts retain their four cases while both import profiles cover do
     documentJourneys,
   );
   // Keep the observed long storage journeys in different budgets without cutting either method.
-  assert.deepEqual(iosTestCohortTasks(cohorts[0])[0].identifiers, [original[1], original[2]]);
-  assert.deepEqual(iosTestCohortTasks(cohorts[1])[0].identifiers, [original[0], original[3]]);
+  assert.deepEqual(iosTestCohortTasks(cohorts[0])[0].identifiers, [
+    original[1],
+    original[2],
+    original[3],
+  ]);
+  assert.deepEqual(iosTestCohortTasks(cohorts[1])[0].identifiers, [original[0], original[4]]);
   const full = iosTestExecutionPlan();
   assert.deepEqual(
     full.filter(({ cohort }) => cohorts.includes(cohort)).map(({ cohort }) => cohort),
@@ -87,7 +92,7 @@ test('Health cohorts retain their four cases while both import profiles cover do
       assert.equal(task.profile, 'health-import');
       assert.equal(task.suite, 'all');
       assert.equal(task.mode, 'fixture');
-      assert.equal(task.identifiers.length, 2);
+      assert.equal(task.identifiers.length, cohort === cohorts[0] ? 3 : 2);
       return task.identifiers;
     });
     assert.deepEqual(actual.slice().sort(), original.slice().sort());
@@ -130,7 +135,10 @@ test('each Health leaf has its own capped job, diagnostics and Simulator ownersh
 
 for (const cohort of cohorts) {
   test(`${cohort} accepts only its complete independent first-execution result`, () => {
-    assert.equal(verifyIosTestCohortResults(report(cohort), cohort, context).length, 2);
+    assert.equal(
+      verifyIosTestCohortResults(report(cohort), cohort, context).length,
+      cohort === cohorts[0] ? 3 : 2,
+    );
     const cleanupFailure = report(cohort);
     cleanupFailure.passed = false;
     assert.throws(() => verifyIosTestCohortResults(cleanupFailure, cohort, context));

@@ -193,7 +193,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
           isEntryCurrent={() => true}
           onOpenArticle={jest.fn()}
           navigation={{
-            route: { name: 'rag-conversation', key: 'root' },
+            route: { name: 'conversation-follow-up', key: 'root' },
             push: jest.fn(),
             replace: jest.fn(),
             onBack: jest.fn(),

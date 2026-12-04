@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { runMigrations } from '@orot/storage';
 import { useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
@@ -31,7 +31,7 @@ jest.mock('../recentSourceReader', () => ({
   readSelectedRecentRecording: jest.fn(),
 }));
 
-test('owned readiness reveals saved Memory in both Records routes and a commit removes it', async () => {
+test('owned readiness reveals saved Memory in the Records summary and a commit removes it', async () => {
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
   const f = openInterleavableRecentSourceDatabase();
@@ -82,8 +82,6 @@ test('owned readiness reveals saved Memory in both Records routes and a commit r
       expect(await screen.findByTestId(rowKey)).toBeTruthy();
       expect(screen.queryByText('Synthetic private memory text')).toBeNull();
 
-      await fireEvent.press(screen.getByTestId('records-recent-view-all'));
-      expect(controller.getSnapshot().currentRoute.name).toBe('recent-records');
       expect(await screen.findByTestId(rowKey)).toBeTruthy();
 
       await act(async () => {

@@ -121,6 +121,7 @@ export function MedicalDocumentLibraryGrid({
                 document.contentHash &&
                 admitted?.scope.admits(document) ? (
                   <MedicalDocumentThumbnailHost
+                    allowRead={!disabled}
                     sourceId={document.id}
                     expectedContentHash={document.contentHash}
                     ownerRevision={admitted.revision}

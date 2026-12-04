@@ -175,6 +175,21 @@ export async function renderScreen(
     onOpenManual,
     onOpenCalendarSettings,
     onOpenProviderSelection,
+    updateProvider: async (
+      next: ProviderSelectionOption,
+      executionAllowed: boolean,
+    ) => {
+      await view.rerender(
+        withRootSafeArea(
+          <MedicalAppointmentClassificationScreen
+            {...screenProps}
+            calendarSync={calendarSync}
+            selectedProvider={next}
+            executionAllowed={executionAllowed}
+          />,
+        ),
+      );
+    },
     updateCalendarSync: async (next: CalendarAutoSyncState) => {
       await act(async () => {
         view.rerender(

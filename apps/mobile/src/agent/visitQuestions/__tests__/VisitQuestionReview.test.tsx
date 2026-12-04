@@ -99,3 +99,21 @@ describe('VisitQuestionReview', () => {
     );
   });
 });
+
+test('removing a question from the draft and cancelling never saves the removal', async () => {
+  const onConfirm = jest.fn();
+  const onCancel = jest.fn();
+  await render(
+    <VisitQuestionReview
+      appointmentLabel="Synthetic outpatient visit"
+      memoryStatus="no_matching_current_memory"
+      questions={questions}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />,
+  );
+  await fireEvent.press(screen.getByTestId('visit-question-remove-0'));
+  await fireEvent.press(screen.getByTestId('visit-question-cancel'));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(onConfirm).not.toHaveBeenCalled();
+});

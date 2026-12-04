@@ -1,10 +1,12 @@
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
 import { commitRecordingTitle } from './recordingTitleCommit';
 import { TranscriptEvidenceSegmentSchema } from '@orot/domain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import type {
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
+import type { LanguageModelRequest } from '@orot/model-runtime';
+import { responseTitle } from './recordingTitleResponse';
 import {
   createRecordRepository,
   requireLiveCheckpointSource,
@@ -64,32 +66,6 @@ async function snapshot(
   if (!segments.length || !current()) return;
   return { source, segments };
 }
-function responseTitle(response: LanguageModelResponse) {
-  if (response.finishReason !== 'complete' || response.toolCalls.length) return;
-  let content: unknown = response.structuredOutput;
-  if (content === undefined) {
-    try {
-      content = JSON.parse(response.text);
-    } catch {
-      return;
-    }
-  }
-  if (
-    !content ||
-    typeof content !== 'object' ||
-    Object.keys(content).length !== 1 ||
-    !('title' in content) ||
-    typeof content.title !== 'string'
-  )
-    return;
-  const title = content.title.trim();
-  return title &&
-    Array.from(title).length <= 40 &&
-    /^[\p{L}\p{M}\p{N} ()·.,-]+$/u.test(title)
-    ? title
-    : undefined;
-}
-
 /** Explicit proposal only. No fallback selection; no data leaves the device. */
 export function createRecordingTitleGeneration({
   resolve = resolveSelectedAiProvider,
@@ -111,20 +87,24 @@ export function createRecordingTitleGeneration({
     id: string,
     signal: AbortSignal,
     ownerCurrent: () => boolean,
+    keepSettled = false,
   ) => {
+    let offered = false;
+    let used = false;
+    const nativeProtection = native();
     const protection = watchEncounterNativeAdmission(
-      native(),
+      nativeProtection,
       signal,
       ownerCurrent,
+      () => keepSettled && offered && !used && ownerCurrent(),
     );
-    if (!protection) return;
+    if (!nativeProtection || !protection) return;
     let unsubscribe: (() => void) | undefined;
     const dispose = () => {
       unsubscribe?.();
       unsubscribe = undefined;
       protection.dispose();
     };
-    let offered = false;
     try {
       if (!(await protection.confirm())) return;
       const choice = await readSelection();
@@ -207,11 +187,32 @@ export function createRecordingTitleGeneration({
         !(await confirm())
       )
         return;
+      if (keepSettled) {
+        const clear = subscribeLocalDataClear(dispose);
+        const remove = subscribeLocalSourceDeletion(dispose);
+        protection.signal.addEventListener(
+          'abort',
+          () => {
+            clear();
+            remove();
+          },
+          { once: true },
+        );
+      }
       offered = true;
-      let used = false;
       return {
         title,
         signal: protection.signal,
+        async recheck(latest = () => true) {
+          if (!latest() || used) return false;
+          if (!current()) {
+            dispose();
+            return false;
+          }
+          const ready = await protection.recheck(latest);
+          if (latest() && !current()) dispose();
+          return latest() && ready && current();
+        },
         discard() {
           used = true;
           dispose();

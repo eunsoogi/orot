@@ -3,10 +3,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Appointment } from '@orot/domain';
 import { exactOverviewAppointment } from './overviewVisitAdmission';
-import {
-  OverviewVisitQuestionsEditor,
-  canShieldRetainedVisit,
-} from './OverviewVisitQuestionsEditor';
+import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import type { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import {
@@ -97,6 +94,7 @@ export function useOverviewVisitQuestionsArtifact(
             !!held,
           ),
         nativeAnchor.current,
+        invalidate,
         true,
       );
     },
@@ -172,7 +170,6 @@ export function useOverviewVisitQuestionsArtifact(
   });
   const retained =
     active &&
-    canShieldRetainedVisit &&
     canPresent() &&
     appointment === admittedAppointment &&
     admittedSession.current === snapshot.activeId;
@@ -182,8 +179,6 @@ export function useOverviewVisitQuestionsArtifact(
     settled && session && message && appointment ? (
       <OverviewVisitQuestionsEditor
         message={message}
-        enabled={available && access.canAct()}
-        showBody={available}
         onCovered={() => {
           if (epoch.current === controller) invalidate();
         }}

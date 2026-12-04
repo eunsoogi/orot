@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { ActionSheetIOS } from 'react-native';
+import { ActionSheetIOS, AppState } from 'react-native';
 import { EncounterReviewActions } from '../../encounterReview/EncounterReviewActions';
+import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { t } from '../../i18n';
 import { generateRecordingTitle } from '../recordingTitleGeneration';
 import { useRecordingTitleProposal } from '../useRecordingTitleProposal';
@@ -9,9 +10,16 @@ jest.mock('../recordingTitleGeneration', () => ({
   generateRecordingTitle: jest.fn(),
 }));
 
-test.each(['save', 'retire'] as const)(
+test.each(['save', 'retire', 'return'] as const)(
   'only an explicit AI menu choice starts a title and a current draft can be saved: %s',
   async scenario => {
+    const phase = AppState.currentState;
+    AppState.currentState = 'active';
+    const move = installReportAppState();
+    const recheck = jest
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
     let active = true;
     const listeners = new Set<() => void>();
     const owner = {
@@ -33,6 +41,7 @@ test.each(['save', 'retire'] as const)(
     model.mockResolvedValue({
       title: '운동 상담',
       signal: generation.signal,
+      recheck,
       save,
       discard: () => generation.abort(),
     });
@@ -84,6 +93,18 @@ test.each(['save', 'retire'] as const)(
       ).toHaveTextContent('운동 상담');
       expect(analyze).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
+      if (scenario === 'return') {
+        const title = screen.getByTestId('recording-title-proposal');
+        await move('inactive');
+        await move('active');
+        expect(screen.getByTestId('recording-title-proposal')).toBe(title);
+        expect(screen.getByTestId('recording-title-save')).toBeDisabled();
+        expect(save).not.toHaveBeenCalled();
+        await move('background');
+        await move('active');
+        expect(screen.getByTestId('recording-title-proposal')).toBe(title);
+        expect(screen.getByTestId('recording-title-save')).toBeEnabled();
+      }
       if (scenario === 'retire') {
         await act(async () => {
           active = false;
@@ -99,7 +120,8 @@ test.each(['save', 'retire'] as const)(
         expect(saved).toHaveBeenCalledWith('운동 상담');
       }
     } finally {
-      show.mockRestore();
+      AppState.currentState = phase;
+      jest.restoreAllMocks();
     }
   },
 );

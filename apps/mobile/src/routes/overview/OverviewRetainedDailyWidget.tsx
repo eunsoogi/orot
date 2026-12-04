@@ -7,7 +7,6 @@ import type { OverviewDailyReportState } from './readOverviewDailyReport';
 
 export function OverviewRetainedDailyWidget({
   read,
-  covered,
   busy,
   disabled,
   onCreate,
@@ -17,7 +16,6 @@ export function OverviewRetainedDailyWidget({
   invalidate,
 }: {
   read: OverviewDailyReportState;
-  covered: boolean;
   busy: boolean;
   disabled: boolean;
   onCreate: () => void;
@@ -33,35 +31,33 @@ export function OverviewRetainedDailyWidget({
       disabled={disabled}
       actionBusy={busy}
       state={
-        covered
-          ? { status: 'covered' }
-          : read.status === 'saved'
-            ? {
-                status: 'settled',
-                artifact: {
-                  report: {
-                    ...dailyReportPresentation(read.value),
-                    introduction: undefined,
-                  },
-                  reportDate: read.value.context.identity.localDate,
-                  sources:
-                    onOpenSource && dailyReportSources ? (
-                      <DailyReportSourceLinks
-                        transcript
-                        identity={read.value.context.identity}
-                        runId={read.value.runId}
-                        revision={read.value.revision}
-                        resolve={dailyReportSources}
-                        allowAction={canAct}
-                        controlsDisabled={busy}
-                        onOpen={onOpenSource}
-                        onStale={invalidate}
-                        testIDPrefix="overview-daily-report-source"
-                      />
-                    ) : undefined,
+        read.status === 'saved'
+          ? {
+              status: 'settled',
+              artifact: {
+                report: {
+                  ...dailyReportPresentation(read.value),
+                  introduction: undefined,
                 },
-              }
-            : { status: read.status }
+                reportDate: read.value.context.identity.localDate,
+                sources:
+                  onOpenSource && dailyReportSources ? (
+                    <DailyReportSourceLinks
+                      transcript
+                      identity={read.value.context.identity}
+                      runId={read.value.runId}
+                      revision={read.value.revision}
+                      resolve={dailyReportSources}
+                      allowAction={canAct}
+                      controlsDisabled={busy}
+                      onOpen={onOpenSource}
+                      onStale={invalidate}
+                      testIDPrefix="overview-daily-report-source"
+                    />
+                  ) : undefined,
+              },
+            }
+          : { status: read.status }
       }
     />
   );

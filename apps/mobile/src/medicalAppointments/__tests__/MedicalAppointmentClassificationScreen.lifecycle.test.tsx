@@ -1,5 +1,8 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { CalendarEvent } from '../../calendar/types';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import * as nativeExecution from '../../ragConversation/conversationExecutionNative';
+import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import * as workflow from '../classificationWorkflow';
 import { medicalAppointmentCopy as copy } from '../copy.ko';
 import {
@@ -8,6 +11,7 @@ import {
   renderScreen,
   repository,
   result,
+  selectedProvider,
 } from '../MedicalAppointmentClassificationScreenTestFixtures';
 
 const importAction = () => screen.getByTestId('medical-appointment-import');
@@ -141,4 +145,72 @@ test('does not save a medical event whose current snapshot changed', async () =>
   expect(await screen.findByText(copy.stale)).toBeTruthy();
   expect(appointments.confirmCalendarEvent).not.toHaveBeenCalled();
   expect(appointments.reconfirmCalendarEvent).not.toHaveBeenCalled();
+});
+
+test('keeps settled results for the same local model while execution is rechecked', async () => {
+  const candidate = event('settled', '완료된 진료', '2035-06-02');
+  const appointments = repository();
+  const classify = jest
+    .spyOn(workflow, 'classifyCalendarEvents')
+    .mockResolvedValue(result([candidate]));
+  const provider = selectedProvider();
+  const { updateProvider } = await renderScreen(
+    [[candidate]],
+    appointments,
+    provider,
+  );
+  await fireEvent.press(importAction());
+  const row = await screen.findByText('완료된 진료');
+  await waitFor(() => expect(importAction()).toBeEnabled());
+  await updateProvider(provider, false);
+  expect(screen.getByText('완료된 진료')).toBe(row);
+  await updateProvider(selectedProvider(), true);
+  expect(screen.getByText('완료된 진료')).toBe(row);
+  expect(classify).toHaveBeenCalledTimes(1);
+  await act(async () => notifyLocalDataCleared());
+  expect(screen.queryByText('완료된 진료')).toBeNull();
+  await fireEvent.press(importAction());
+  await screen.findByText('완료된 진료');
+  await updateProvider({ ...provider, modelId: 'different-model' }, true);
+  expect(screen.queryByText('완료된 진료')).toBeNull();
+});
+
+test('retires visible classification and rejects a late completion after protection loss', async () => {
+  const candidate = event('protected', '보호된 진료 결과', '2035-06-02');
+  const appointments = repository();
+  let emit!: (event: ConversationExecutionEvent) => void;
+  jest.spyOn(nativeExecution, 'conversationExecutionNative').mockReturnValue({
+    begin: async () => true,
+    end: () => {},
+    isActive: async () => true,
+    protectedDataAvailable: async () => true,
+    subscribe(listener) {
+      emit = listener;
+      return () => {};
+    },
+  });
+  let finish!: (value: workflow.ClassificationRunResult) => void;
+  const classify = jest
+    .spyOn(workflow, 'classifyCalendarEvents')
+    .mockResolvedValueOnce(result([candidate]))
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        }),
+    );
+  await renderScreen([[candidate]], appointments);
+  await fireEvent.press(importAction());
+  await screen.findByText('보호된 진료 결과');
+  await act(async () => emit({ kind: 'protectedData', available: false }));
+  expect(screen.queryByText('보호된 진료 결과')).toBeNull();
+  await act(async () => emit({ kind: 'protectedData', available: true }));
+  await fireEvent.press(importAction());
+  await waitFor(() => expect(classify).toHaveBeenCalledTimes(2));
+  const saves = jest.mocked(appointments.confirmCalendarEvent).mock.calls
+    .length;
+  await act(async () => emit({ kind: 'protectedData', available: false }));
+  await act(async () => finish(result([candidate])));
+  expect(screen.queryByText('보호된 진료 결과')).toBeNull();
+  expect(appointments.confirmCalendarEvent).toHaveBeenCalledTimes(saves);
 });

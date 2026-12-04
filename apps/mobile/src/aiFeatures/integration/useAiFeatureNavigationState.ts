@@ -111,7 +111,7 @@ function isStatefulFeatureRoute(
   | 'health-summary'
   | 'visit-questions'
   | 'disease-hypotheses'
-  | 'rag-conversation'
+  | 'conversation-follow-up'
   | 'external-evidence'
   | 'source-detail' {
   return (
@@ -121,7 +121,7 @@ function isStatefulFeatureRoute(
     route === 'visit-questions' ||
     route === 'saved-analysis' ||
     route === 'disease-hypotheses' ||
-    route === 'rag-conversation' ||
+    route === 'conversation-follow-up' ||
     route === 'external-evidence' ||
     route === 'source-detail'
   );

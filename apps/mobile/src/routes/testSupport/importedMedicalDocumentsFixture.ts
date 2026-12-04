@@ -60,7 +60,9 @@ export async function seedImportedMedicalDocuments(
   return { service, pick, repository };
 }
 
-export function protection(available: () => boolean | Promise<boolean>) {
+export function protection(
+  available: () => boolean | null | Promise<boolean | null>,
+) {
   type Listener = Parameters<
     NonNullable<ReturnType<typeof conversationExecutionNative>>['subscribe']
   >[0];

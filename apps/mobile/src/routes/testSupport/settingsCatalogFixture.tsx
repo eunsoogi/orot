@@ -33,6 +33,7 @@ export function settingsCatalogFixture() {
   let revision = 1;
   const accountListeners = new Set<() => void>();
   const chatListeners = new Set<() => void>();
+  const chatSettledListeners = new Set<() => void>();
   jest.mocked(chatGPTCredentialMutation.capture).mockImplementation(() => {
     const exact = epoch;
     return () => epoch === exact;
@@ -45,10 +46,12 @@ export function settingsCatalogFixture() {
   });
   jest
     .mocked(chatGPTCredentialMutation.subscribe)
-    .mockImplementation(listener => {
+    .mockImplementation((listener, onSettled) => {
       chatListeners.add(listener);
+      if (onSettled) chatSettledListeners.add(onSettled);
       return () => {
         chatListeners.delete(listener);
+        if (onSettled) chatSettledListeners.delete(onSettled);
       };
     });
   jest.mocked(readChatGPTConsentCredential).mockImplementation(async () => {
@@ -169,6 +172,7 @@ export function settingsCatalogFixture() {
       invalidateGrant?.();
       for (const listener of accountListeners) listener();
       for (const listener of chatListeners) listener();
+      for (const listener of chatSettledListeners) listener();
     },
   };
 }

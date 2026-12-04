@@ -28,7 +28,7 @@ test('keeps Duo actions contextual when its small window requires bottom navigat
   });
   await render(
     <AiFeatureRoute
-      initialRoute="rag-conversation"
+      initialRoute="conversation-follow-up"
       onBack={jest.fn()}
       serviceDependencies={{
         selectedAi: {
@@ -91,7 +91,7 @@ test('keeps the Duo side placement under full keyboard occlusion and restores pa
     });
     await render(
       <AiFeatureRoute
-        initialRoute="rag-conversation"
+        initialRoute="conversation-follow-up"
         onBack={jest.fn()}
         serviceDependencies={{
           selectedAi: {

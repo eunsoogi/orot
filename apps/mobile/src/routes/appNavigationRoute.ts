@@ -5,7 +5,7 @@ export type AppNavigationRoute =
   | 'overview-metric-selection'
   | 'recording'
   | 'saved-recordings'
-  | 'recent-records'
+  | 'medical-document-import'
   | 'medical-documents'
   | 'medical-document-detail'
   | 'saved-memory-detail'
@@ -19,8 +19,6 @@ export type AppNavigationRoute =
   | 'manual-history'
   | 'schedule'
   | 'appointments'
-  | 'appointment-preparation'
-  | 'visit-day-questions'
   | 'medical'
   | 'medical-manual'
   | 'settings-provider'
@@ -33,3 +31,13 @@ export type AppNavigationRoute =
   | 'settings-health-data'
   | 'settings-sync-status';
 import type { AiFeatureRouteName } from '../aiFeatures/integration/aiFeatureNavigation';
+
+/** Reject retired names before a stale caller can add a scene to the stack. */
+export function allowsAppNavigationRoute(name: string): boolean {
+  return ![
+    'appointment-preparation',
+    'visit-day-questions',
+    'recent-records',
+    'rag-conversation',
+  ].includes(name);
+}
