@@ -16,6 +16,8 @@ import type { HealthObservationPageLoader } from '@orot/storage';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { HealthRecordsDetailScreen } from '../HealthRecordsDetailScreen';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
@@ -37,7 +39,7 @@ test.each([
   'raw heart source',
   'retired',
 ] as const)(
-  'retains workout month only when its original evidence is current (%s)',
+  'keeps a workout month on return and updates on committed events (%s)',
   async mode => {
     const connection = openOpSqliteFileQueue();
     const execute = connection.database.execute.bind(connection.database);
@@ -134,7 +136,11 @@ test.each([
           ['healthkit:workouts:' + one],
         );
       }
-      if (mode === 'retired') lane.replaceOwner();
+      if (mode === 'retired')
+        await act(() => {
+          lane.replaceOwner();
+          notifyLocalDataCleared();
+        });
       if (mode === 'version unreadable')
         lane.statements.mockImplementation((sql, bindings) =>
           sql === 'PRAGMA data_version'
@@ -148,26 +154,18 @@ test.each([
           listeners.get('focus')?.();
         });
       } else await act(async () => phase('active'));
-      expect(loader).toHaveBeenCalledTimes(records);
-      if (mode === 'retired' || mode === 'version unreadable') {
+      if (mode !== 'retired') expect(loader).toHaveBeenCalledTimes(records);
+      expect(lane.statements.mock.calls.slice(beforeSql)).toEqual([]);
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      if (mode === 'retired') {
         expect(screen.queryByLabelText(/120 BPM|125 BPM/)).toBeNull();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      } else if (mode === 'external') {
-        await waitFor(() =>
-          expect(screen.getByLabelText(/125 BPM/)).toBeTruthy(),
-        );
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
       } else {
-        await waitFor(() =>
-          expect(screen.getByLabelText(/120 BPM/)).toBeTruthy(),
-        );
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-        if (mode !== 'unrelated')
-          expect(
-            lane.statements.mock.calls
-              .slice(beforeSql)
-              .filter(([sql]) => sql !== 'PRAGMA data_version'),
-          ).toEqual([]);
+        expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      }
+      if (mode === 'external') {
+        await act(() => notifyWorkoutImportCommitted());
+        expect(await screen.findByLabelText(/125 BPM/)).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
       }
     } finally {
       await view.unmount();

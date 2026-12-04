@@ -120,7 +120,7 @@ test('workout category selection supplies one owned month read without replacing
       focused = false;
       listeners.get('blur')?.();
     });
-    expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+    expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
     await act(() => {
       focused = true;
       listeners.get('focus')?.();
@@ -128,7 +128,7 @@ test('workout category selection supplies one owned month read without replacing
     await waitFor(() => expect(screen.getByLabelText(/120 BPM/)).toBeTruthy());
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await act(() => lane.revoke());
-    expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+    expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
     await view.unmount();
   } finally {
     AppState.currentState = prior;
@@ -136,7 +136,7 @@ test('workout category selection supplies one owned month read without replacing
   }
 });
 
-test('a late native protection restore retries a previously unavailable Workout read', async () => {
+test('a lock event does not retry a failed Workout read', async () => {
   const prior = AppState.currentState;
   AppState.currentState = 'active';
   const lane = await setup();
@@ -164,8 +164,11 @@ test('a late native protection restore retries a previously unavailable Workout 
     );
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await act(() => lane.restoreProtection());
-    await waitFor(() => expect(screen.getByLabelText(/120 BPM/)).toBeTruthy());
-    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(/운동과 연결된 심박수를 확인할 수 없어요/),
+    ).toBeVisible();
     expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     await view.unmount();
   } finally {

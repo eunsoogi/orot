@@ -1,15 +1,6 @@
 import type { HealthObservationMonthWindow } from '@orot/storage';
 import { createRecordRepository } from '@orot/storage';
-import { NavigationContext } from '@react-navigation/native';
-import { useContext, useLayoutEffect, useState } from 'react';
-import { AppState } from 'react-native';
-import {
-  bindRecordsWorkoutMonthVisibility,
-  createRecordsWorkoutMonthProof,
-  recordsWorkoutDataVersion,
-  type RecordsWorkoutMonthReceipt,
-} from './recordsWorkoutMonthReturn';
-import { watchSavedReportNativeProtection } from '../generatedReports/savedReportNativeProtection';
+import { useLayoutEffect, useState } from 'react';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -24,7 +15,6 @@ import {
   subscribeWorkoutImportCommitted,
 } from './workoutImportEvents';
 import * as workoutTrace from './workoutReadDiagnostics';
-import { createWorkoutProtectionProbe } from './workoutProtectionProbe';
 import { loadWorkoutPeriodCohort } from './workoutPeriodCohort';
 import {
   readWorkoutPeriodHeartRate,
@@ -41,25 +31,20 @@ export function useRecordsWorkoutMonthHeartRate({
   fromInclusive,
   toInclusive,
 }: HealthObservationMonthWindow): State {
-  const navigation = useContext(NavigationContext);
   const [state, setState] = useState<State>({ status: 'idle' });
   useLayoutEffect(() => {
     let mounted = true;
     let active: AbortController | undefined;
     let epoch: ReturnType<typeof acquireWorkoutReadEpoch>;
-    let accepted: RecordsWorkoutMonthReceipt | undefined;
-    const visible = () =>
-      AppState.currentState === 'active' && navigation?.isFocused() !== false;
     function retire() {
       active?.abort();
       active = undefined;
-      accepted = undefined;
       epoch?.dispose();
       epoch = undefined;
       if (mounted) setState({ status: 'idle' });
     }
     async function read(cause: workoutTrace.WorkoutReadCause) {
-      if (!mounted || active || !visible()) return;
+      if (!mounted || active) return;
       trace.report('route', 'started');
       const end = Date.parse(toInclusive);
       const from = Date.parse(fromInclusive);
@@ -78,29 +63,10 @@ export function useRecordsWorkoutMonthHeartRate({
       const current = () =>
         owns() &&
         !abort.signal.aborted &&
-        visible() &&
         Intl.DateTimeFormat().resolvedOptions().timeZone === timeZone;
-      const protection = watchSavedReportNativeProtection(
-        abort.signal,
-        () => owns() && retire(),
-        createWorkoutProtectionProbe(),
-        () => accepted !== undefined,
-      );
-      if (!protection) {
-        trace.report('protection', 'missing');
-        if (owns()) retire();
-        if (mounted && visible()) setState({ status: 'unavailable' });
-        return;
-      }
-      if (!current()) return;
       setState({ status: 'reading' });
       let next: State = { status: 'unavailable' };
       try {
-        if (
-          !(await trace.observe('protection', protection.confirm)) ||
-          !current()
-        )
-          return;
         const storage = require('../storage/secureDatabase');
         const database = await trace.observe(
           'database',
@@ -119,8 +85,6 @@ export function useRecordsWorkoutMonthHeartRate({
           if (
             !(await awaitWriter()) ||
             !current() ||
-            !(await protection.confirm()) ||
-            !current() ||
             !storage.isCurrentLocalAgentMemoryDatabase(database)
           )
             return trace.report('epoch', 'failed');
@@ -130,8 +94,6 @@ export function useRecordsWorkoutMonthHeartRate({
           current() && storage.isCurrentLocalAgentMemoryDatabase(database);
         const admitted = () => ownerCurrent() && epoch?.current() === true;
         if (!admitted()) return trace.report('epoch', 'cancelled');
-        const version = await recordsWorkoutDataVersion(database);
-        if (version === undefined || !admitted()) return;
         const cohort = await trace.observe(
           'cohort',
           () =>
@@ -143,13 +105,7 @@ export function useRecordsWorkoutMonthHeartRate({
           admitted,
         );
         if (cohort?.length === 0) trace.report('cohort', 'empty');
-        if (
-          !cohort ||
-          !admitted() ||
-          !(await trace.observe('reproof', protection.confirm, admitted)) ||
-          !admitted()
-        )
-          return;
+        if (!cohort || !admitted()) return;
         const value = await readWorkoutPeriodHeartRate(
           period,
           cohort,
@@ -159,34 +115,7 @@ export function useRecordsWorkoutMonthHeartRate({
         while (admitted() && hasPendingWorkoutMetadata(database)) {
           if (!(await awaitWriter())) return;
         }
-        if (
-          admitted() &&
-          (await protection.confirm()) &&
-          admitted() &&
-          (await recordsWorkoutDataVersion(database)) === version &&
-          admitted()
-        ) {
-          next = value;
-          if (value.status === 'available' || value.status === 'emptyVisible')
-            accepted = {
-              state: value,
-              confirm: protection.confirm,
-              revalidate: createRecordsWorkoutMonthProof({
-                database,
-                period,
-                cohort,
-                version,
-                current: ownerCurrent,
-                epochCurrent: () => epoch?.current() === true,
-                awaitWriter,
-                confirm: protection.confirm,
-                adopt(freshEpoch) {
-                  epoch?.dispose();
-                  epoch = freshEpoch;
-                },
-              }),
-            };
-        }
+        if (admitted()) next = value;
       } catch {
         // An unreadable sample set is unavailable, not zero.
       } finally {
@@ -194,24 +123,13 @@ export function useRecordsWorkoutMonthHeartRate({
           if (owns()) retire();
         } else {
           setState(next);
-          if (!accepted) {
-            active = undefined;
-            abort.abort();
-            epoch?.dispose();
-            epoch = undefined;
-          }
+          active = undefined;
+          abort.abort();
+          epoch?.dispose();
+          epoch = undefined;
         }
       }
     }
-    const stopVisibility = bindRecordsWorkoutMonthVisibility({
-      navigation,
-      snapshot: () => accepted,
-      visible,
-      retire,
-      hide: () => setState({ status: 'idle' }),
-      publish: setState,
-      read,
-    });
     const clear = subscribeLocalDataClear(retire);
     const remove = subscribeLocalSourceDeletion(retire);
     const sourceCommitted = () => {
@@ -226,12 +144,11 @@ export function useRecordsWorkoutMonthHeartRate({
     return () => {
       mounted = false;
       retire();
-      stopVisibility();
       clear();
       remove();
       importCommitted();
       heartCommitted();
     };
-  }, [fromInclusive, toInclusive, navigation]);
+  }, [fromInclusive, toInclusive]);
   return state;
 }

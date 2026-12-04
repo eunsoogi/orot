@@ -9,6 +9,7 @@ import {
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { healthKit, page } from '../commonObservations/testSyncSupport';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 
 jest.mock('../../storage/secureDatabase', () => ({
@@ -42,7 +43,7 @@ async function openWorkoutFilter() {
 }
 
 test.each([false, true])(
-  'a committed SQLite startup writer permits one fresh workout read unless protection is revoked: %s',
+  'a committed SQLite startup writer permits one fresh workout read even when a lock event occurs: %s',
   async revoked => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
@@ -55,18 +56,11 @@ test.each([false, true])(
       expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
       if (revoked) await act(() => lane.revoke());
       await act(() => writer.release());
-      if (revoked) {
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        expect(state()).not.toHaveTextContent(/120 BPM/);
-      } else {
-        await waitFor(() =>
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
-        );
-        await waitFor(() =>
-          expect(state()).not.toHaveTextContent(/불러오는 중/),
-        );
-        expect(state()).not.toHaveTextContent(unavailable);
-      }
+      await waitFor(() =>
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
+      );
+      await waitFor(() => expect(state()).not.toHaveTextContent(/불러오는 중/));
+      expect(state()).not.toHaveTextContent(unavailable);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {
@@ -147,60 +141,28 @@ test.each(['unavailable', 'emptyVisible'] as const)(
   },
 );
 
-test.each(['restored', 'unchanged', 'revoked'] as const)(
-  'an older negative protection reply cannot discard a newer restoration: %s',
-  async outcome => {
-    const prior = AppState.currentState;
-    AppState.currentState = 'active';
-    const lane = await setup();
-    const probe = lane.holdFirstProtectionProbe();
-    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
-      const result = resultFor(request);
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).formatToParts(new Date(result.firstSampleAtMs));
-      const date = ['year', 'month', 'day']
-        .map(type => parts.find(part => part.type === type)?.value)
-        .join('-');
-      const { sampleCount, minimum, mean, maximum } = result;
-      return {
-        ...result,
-        timeZone,
-        days: [{ date, sampleCount, minimum, mean, maximum }],
-      };
-    });
-    try {
-      const view = await openWorkoutFilter();
-      await probe.entered;
-      expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-      await act(async () => {
-        if (outcome !== 'unchanged') lane.restoreProtection();
-        if (outcome === 'revoked') lane.revoke();
-        probe.release(false);
-      });
-      if (outcome === 'restored') {
-        await waitFor(() =>
-          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
-        );
-        await waitFor(() =>
-          expect(
-            screen.getByLabelText(/최근 한 달 심박수, 120 BPM/),
-          ).toBeTruthy(),
-        );
-        expect(probe.probes()).toBeGreaterThan(1);
-      } else {
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
-        expect(probe.probes()).toBe(1);
-      }
-      expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
-      await view.unmount();
-    } finally {
-      lane.close();
-      AppState.currentState = prior;
-    }
-  },
-);
+test('an actual late native query result cannot restore a deleted selection', async () => {
+  const prior = AppState.currentState;
+  AppState.currentState = 'active';
+  const lane = await setup();
+  let finish: (() => void) | undefined;
+  lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
+    request =>
+      new Promise(resolve => {
+        finish = () => resolve(resultFor(request));
+      }),
+  );
+  try {
+    const view = await openWorkoutFilter();
+    await waitFor(() => expect(finish).toBeDefined());
+    await act(() => notifyLocalDataCleared());
+    await act(() => finish?.());
+    expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  } finally {
+    finish?.();
+    lane.close();
+    AppState.currentState = prior;
+  }
+});
