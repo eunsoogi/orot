@@ -33,6 +33,8 @@ export type StartupSeedMode =
 export async function seedStartupSavedReport(
   mode: StartupSeedMode,
   signal: AbortSignal,
+  /** Observe (or fail by returning a rejection) each base SQL statement. */
+  onSql?: (sql: string) => Promise<never> | void,
 ) {
   const possibility = mode === 'possibility' || mode === 'predecessor';
   const summaryFixture =
@@ -49,7 +51,15 @@ export async function seedStartupSavedReport(
     password: JSON.stringify(model),
     storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
   });
-  const { database, storage, newStore, Screen } = await openFixture(f);
+  const base = f.database;
+  const { database, storage, newStore, Screen } = await openFixture({
+    ...f,
+    database: {
+      ...base,
+      execute: (sql: string, args?: never) =>
+        onSql?.(sql) ?? base.execute(sql, args),
+    } as typeof base,
+  });
   const store = newStore();
   await completeCanonicalLocalStorageSetup(
     database,

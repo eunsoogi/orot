@@ -152,7 +152,6 @@ export async function readStartupOverviewSavedSession({
     // asks the startup preview to read again, so a removed report is not
     // left on screen.
     let changed = false;
-    let pending = 0;
     let leaseId: string | undefined;
     const watched = new Set<string>();
     const seen = new Set<string>();
@@ -164,11 +163,11 @@ export async function readStartupOverviewSavedSession({
     register(
       subscribeLocalSourceDeletion((origin, ids) => {
         if (!sourceDeletionAffects) return mark();
-        pending += 1;
+        // The check never blocks handoff: until #3108 the live widgets
+        // re-read on every source deletion themselves.
         sourceDeletionAffects(origin, ids)
-          .catch(() => true)
+          .catch(() => false)
           .then(affected => {
-            pending -= 1;
             if (affected) mark();
           });
       }),
@@ -198,7 +197,7 @@ export async function readStartupOverviewSavedSession({
       status: 'admitted',
       lease,
       current,
-      unchanged: () => current() && !changed && pending === 0,
+      unchanged: () => current() && !changed,
       confirm: async () => current(),
       watchSession: sessionId => {
         watched.add(sessionId);

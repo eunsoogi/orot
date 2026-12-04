@@ -23,6 +23,9 @@ jest.mock('react-native-keychain', () => ({
 
 const summaryError = '결과를 준비하지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
+// Any per-event existence query: a Summary run or a report artifact row.
+const presenceCheck =
+  /FROM symptom_summary_runs WHERE id|FROM conversation_artifacts a\s+WHERE a\.id/;
 const possibilityEmpty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
 
 /** Committed product events on a displayed cold-launch preview. Events that
@@ -31,7 +34,9 @@ const possibilityEmpty = '아직 이 대화에 저장된 질병 가능성 보고
 test.each([
   ['possibility', 'unrelated HealthKit deletion'],
   ['summary', 'unrelated HealthKit deletion'],
+  ['summary', 'unrelated HealthKit deletion, failed check'],
   ['possibility', 'cited HealthKit deletion'],
+  ['summary', 'cited HealthKit deletion'],
   ['possibility', 'hide and undo'],
   ['predecessor', 'predecessor hidden'],
   ['predecessor', 'tool event during read'],
@@ -52,7 +57,14 @@ test.each([
     possibilityRead,
     'readLatestOwnedPossibility',
   );
-  const seeded = await seedStartupSavedReport(mode, controller.signal);
+  const checks: string[] = [];
+  let checking = false;
+  const seeded = await seedStartupSavedReport(mode, controller.signal, sql => {
+    if (!checking || !presenceCheck.test(sql)) return;
+    checks.push(sql);
+    if (event.endsWith('failed check'))
+      return Promise.reject(new Error('Synthetic check failure.'));
+  });
   const { database, storage } = seeded;
   const repository = createRecordRepository(database);
   const healthKitDelete = (id: string) =>
@@ -78,6 +90,20 @@ test.each([
         return actualPossibilityRead(...args);
       });
     }
+    if (event === 'cited HealthKit deletion' && mode !== 'summary') {
+      // The saved report cites a synthetic record from creation on.
+      await repository.put(
+        'health_observation',
+        healthObservation(
+          'synthetic-cited',
+          'heart_rate',
+          '2012-06-01T00:00:00Z',
+        ),
+      );
+      await database.execute(
+        "INSERT INTO conversation_artifact_sources SELECT id, 'health_observation', 'synthetic-cited' FROM conversation_artifacts",
+      );
+    }
     const preview = await mountStartupPreview(database);
     try {
       const shown = () =>
@@ -89,8 +115,11 @@ test.each([
         summaryReads.mock.calls.length + possibilityReads.mock.calls.length;
       const before = reads();
       const from = preview.states.length;
-      if (event === 'unrelated HealthKit deletion') {
-        // A record outside every report, then its HealthKit deletion.
+      if (event.startsWith('unrelated HealthKit deletion')) {
+        // A record outside every report, then its HealthKit deletion. Only
+        // a period-dependent Summary checks its own run row; a failed check
+        // keeps the display without loading or a re-read.
+        checking = true;
         const record = healthObservation(
           'synthetic-unrelated-2012',
           'heart_rate',
@@ -103,22 +132,23 @@ test.each([
         expect(shown()).toBeVisible();
         expect(preview.states.slice(from)).not.toContain('loading');
         expect(reads()).toBe(before);
+        expect(checks).toHaveLength(mode === 'summary' ? 1 : 0);
       } else if (event === 'cited HealthKit deletion') {
-        // A synthetic record cited by the displayed report.
-        const record = healthObservation(
-          'synthetic-cited',
-          'heart_rate',
-          '2026-10-01T00:00:00Z',
+        // Summary: the fixture's in-period record. Possibility: the synthetic
+        // record its saved report cites.
+        await healthKitDelete(
+          mode === 'summary' ? 'inside' : 'synthetic-cited',
         );
-        await act(async () => {
-          await repository.put('health_observation', record);
-          await database.execute(
-            "INSERT INTO conversation_artifact_sources SELECT id, 'health_observation', ? FROM conversation_artifacts",
-            [record.id],
-          );
-        });
-        await healthKitDelete(record.id);
         await waitFor(() => expect(shown()).toBeNull());
+        if (mode === 'summary') {
+          const { rows } = await database.execute(
+            'SELECT COUNT(*) AS n FROM symptom_summary_runs',
+          );
+          expect(Number(rows[0]?.n)).toBe(0);
+          // A removed Summary's surviving turn is not readable: actual error.
+          expect(await screen.findByText(summaryError)).toBeVisible();
+          return;
+        }
         expect(screen.getByText(possibilityEmpty)).toBeVisible();
       } else if (event === 'hide and undo') {
         let version = 0;

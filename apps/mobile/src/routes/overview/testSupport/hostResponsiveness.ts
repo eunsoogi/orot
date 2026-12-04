@@ -34,11 +34,13 @@ export async function measureWritesResponsiveness(
   }
   const totalMs = performance.now() - started;
   stopped = true;
+  // Close the last interval too, so a workload shorter than one timer tick
+  // still yields a sample of how long JS was busy.
+  lateness.push(Math.max(0, performance.now() - last - 1));
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
   const round = (value: number) => Math.round(value * 10) / 10;
   return {
     totalMs: round(totalMs),
-    // Zero samples means the timer never ran, not zero lag.
     lagSamples: lateness.length,
     lagMaxMs: round(Math.max(0, ...lateness)),
     lagSumMs: round(sum(lateness)),

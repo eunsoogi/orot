@@ -135,7 +135,7 @@ export async function readStartupOverviewReports(
     }
     if (value?.status !== 'saved') return unavailable;
     summaryOriginal = value;
-    shown.show(value.target.turnId);
+    shown.show(value.target.turnId, value.target.summary?.id);
     // Omit archived source actions from the preview. The private projection
     // below can only be used by the canonically admitted widget.
     const { reference, analysis } = value.result;
@@ -199,7 +199,9 @@ export async function readStartupOverviewReports(
           ).catch(() => unavailable)
         : unavailable,
     ]);
-    shown.settle();
+    // Learn the shown reports' sources off the display path. Until then a
+    // deletion counts as a change; a failure leaves it that way.
+    shown.settle().catch(() => {});
     if (!(await confirm())) {
       retire();
       return failedReports();
