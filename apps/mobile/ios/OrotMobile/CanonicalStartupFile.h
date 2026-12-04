@@ -30,7 +30,7 @@ inline std::optional<FileIdentity> regularFile(const std::string &path) {
     return FileIdentity{info.st_dev, info.st_ino};
 }
 
-inline std::optional<FileIdentity> requireComplete(const std::string &path) {
+inline std::optional<FileIdentity> requireComplete(const std::string &path, [[maybe_unused]] const char *target) {
     const auto original = regularFile(path);
     if (!original)
         return std::nullopt;
@@ -40,24 +40,50 @@ inline std::optional<FileIdentity> requireComplete(const std::string &path) {
 #elif TARGET_OS_IOS
     NSFileManager *manager = [NSFileManager defaultManager];
     NSString *file = @(path.c_str());
+#if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+    NSError *queryError = nil;
+    id observedGrade = nil;
+    const char *branch = "attributes";
+#endif
     auto isComplete = [&](bool repairMissingMetadata) {
+#if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+        queryError = nil;
+        observedGrade = nil;
+        branch = "attributes";
+        NSDictionary *attributes = [manager attributesOfItemAtPath:file error:&queryError];
+#else
         NSDictionary *attributes = [manager attributesOfItemAtPath:file error:nullptr];
+#endif
         if (!attributes)
             return false;
         id raw = attributes[NSFileProtectionKey];
+#if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+        observedGrade = raw;
+#endif
         if (raw && ![raw isEqual:NSFileProtectionComplete])
             return false;
         // Foundation may omit the FileManager attribute on Simulator. Its
         // URL metadata must then independently report the exact protection.
-        auto readProtection = [&]() -> id {
+        auto readProtection = [&]([[maybe_unused]] const char *queryBranch) -> id {
+#if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+            queryError = nil;
+            branch = queryBranch;
+            id observed = nil;
+            const BOOL read = [[NSURL fileURLWithPath:file] getResourceValue:&observed
+                                                                    forKey:NSURLFileProtectionKey
+                                                                     error:&queryError];
+            observedGrade = read ? observed : nil;
+            return observedGrade;
+#else
             id observed = nil;
             return [[NSURL fileURLWithPath:file] getResourceValue:&observed
                                                            forKey:NSURLFileProtectionKey
                                                             error:nullptr]
                        ? observed
                        : nil;
+#endif
         };
-        id observed = readProtection();
+        id observed = readProtection("url");
         if ([observed isEqual:NSURLFileProtectionComplete] || (raw && !observed))
             return true;
         if (raw || !repairMissingMetadata)
@@ -68,7 +94,7 @@ inline std::optional<FileIdentity> requireComplete(const std::string &path) {
             traceStartup(StartupEvent::protectionSetFailed);
             throw std::runtime_error("Canonical database file protection unavailable");
         }
-        return [readProtection() isEqual:NSURLFileProtectionComplete];
+        return [readProtection("url-after-repair") isEqual:NSURLFileProtectionComplete];
     };
     if (!isComplete(false)) {
         if (![manager setAttributes:@{NSFileProtectionKey : NSFileProtectionComplete}
@@ -80,6 +106,9 @@ inline std::optional<FileIdentity> requireComplete(const std::string &path) {
         traceStartup(StartupEvent::protectionSet);
         if (!isComplete(true)) {
             traceStartup(StartupEvent::protectionReadbackFailed);
+#if defined(OROT_TESTS) && TARGET_OS_SIMULATOR
+            traceProtectionReadback(target, branch, observedGrade, queryError);
+#endif
             throw std::runtime_error("Canonical database file protection unavailable");
         }
     }
@@ -110,12 +139,12 @@ inline void reserveFreshFile(const std::string &path) {
 }
 
 inline FileIdentity protectPendingFiles(const std::string &path) {
-    const auto main = requireComplete(path);
+    const auto main = requireComplete(path, "db");
     if (!main)
         throw std::runtime_error("Canonical pending database file is unavailable");
-    requireComplete(path + "-wal");
-    requireComplete(path + "-shm");
-    requireComplete(path + "-journal");
+    requireComplete(path + "-wal", "wal");
+    requireComplete(path + "-shm", "shm");
+    requireComplete(path + "-journal", "journal");
     return *main;
 }
 } // namespace orot::startup
