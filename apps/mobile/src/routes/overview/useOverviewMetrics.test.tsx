@@ -7,15 +7,23 @@ import type { OverviewMetricProjection } from './metricProjection';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 let mockFocused = true;
+let mockCheckpoint: { value: string } | null = null;
+beforeEach(() => {
+  mockCheckpoint = null;
+});
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockFocused,
 }));
 jest.mock('../../storage/secureDatabase', () => ({
   readIsolatedOverview: jest.fn(async () => 'unavailable'),
   openLocalStorage: async () => ({
-    getSyncCheckpoint: async () => null,
+    getSyncCheckpoint: async () => mockCheckpoint,
     transaction: async (operation: (writer: unknown) => Promise<void>) =>
-      operation({ putSyncCheckpoint: async () => undefined }),
+      operation({
+        putSyncCheckpoint: async (entry: { value: string }) => {
+          mockCheckpoint = entry;
+        },
+      }),
   }),
   openLocalAgentMemoryDatabase: async () => ({}),
 }));

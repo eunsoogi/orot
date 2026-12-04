@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
+import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -27,11 +28,13 @@ export function useRetainedReportCatalog(
     });
     const clear = subscribeLocalDataClear(invalidate);
     const deleted = subscribeLocalSourceDeletion(invalidate);
+    const conversation = subscribeConversationVisibility(invalidate);
     return () => {
       abort();
       leave?.();
       clear();
       deleted();
+      conversation();
     };
   }, [abort, invalidate, ownership]);
   const admit = useCallback((current?: () => boolean) => {

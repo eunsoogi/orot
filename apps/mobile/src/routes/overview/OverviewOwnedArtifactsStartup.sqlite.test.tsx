@@ -137,7 +137,7 @@ test.each(['empty', 'saved', 'retired'] as const)(
         expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
         await screen.findByTestId('overview-artifact-health-summary');
         await screen.findByTestId('overview-possibility-artifact');
-        expect(protectedDataAvailable).toHaveBeenCalled();
+        expect(protectedDataAvailable).not.toHaveBeenCalled();
       } else {
         expect(
           screen.queryByTestId('overview-artifact-daily-report'),

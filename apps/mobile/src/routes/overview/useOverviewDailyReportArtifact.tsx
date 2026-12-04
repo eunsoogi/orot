@@ -66,7 +66,7 @@ export function useOverviewDailyReportArtifact(
     ownership,
     invalidate,
     abort,
-    () => settled.current && ownerCurrent.current?.() === true,
+    () => settled.current && ownerCurrent.current?.() !== false,
     actionsCurrent,
   );
   const canAct = () => canUseRoute() && ownerCurrent.current?.() !== false;
@@ -118,7 +118,7 @@ export function useOverviewDailyReportArtifact(
           (next.status === 'empty' && failedDate.current === identity.key) ||
           owner?.() === false;
         ownerCurrent.current = owner;
-        settled.current = !failed && owner?.() === true;
+        settled.current = !failed && next.status !== 'error';
         setRead(failed ? { status: 'error' } : next);
       } catch {
         if (current()) setRead({ status: 'error' });

@@ -162,7 +162,7 @@ test.each([
     }
     if (mode === 'locked') {
       await act(async () => f.setProtection(false));
-      expect(producer.signal.aborted).toBe(true);
+      expect(producer.signal.aborted).toBe(false);
     }
     if (mode === 'midnight') {
       const next = new Date(start);

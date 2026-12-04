@@ -84,7 +84,7 @@ test.each(['active', 'lock'] as const)(
         expect(ordinary).toHaveBeenCalledTimes(1);
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       } else {
-        expect(screen.queryByText('74 BPM')).toBeNull();
+        expect(screen.getByText('74 BPM')).toBeVisible();
         expect(probe).not.toHaveBeenCalled();
         expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
       }

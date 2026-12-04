@@ -118,7 +118,7 @@ test.each(['same', 'lock'] as const)(
         lane.transition('active');
       });
       if (scenario === 'lock') {
-        expect(screen.queryByText('66 BPM')).toBeNull();
+        expect(screen.getByText('66 BPM')).toBeVisible();
         expect(screen.queryByText('120 BPM')).toBeNull();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       } else {

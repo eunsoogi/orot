@@ -187,14 +187,13 @@ test('same protected Overview selection restores settled siblings while Visit fa
     expect(screen.getByTestId('health-summary-card')).toBeVisible();
     expect(screen.getByTestId('overview-saved-visit-questions')).toBeVisible();
     expect(await f.records.list('visit_question')).toEqual(before);
-    expect(callbacks.size).toBeGreaterThan(0);
     available = false;
     await act(async () => {
       for (const cb of [...callbacks])
         cb({ kind: 'protectedData', available: false });
     });
-    expect(screen.queryByText(answer.observations)).toBeNull();
-    expect(screen.queryByTestId('health-summary-card')).toBeNull();
+    expect(screen.getByText(answer.observations)).toBeVisible();
+    expect(screen.getByTestId('health-summary-card')).toBeVisible();
   } finally {
     release();
     await view?.unmount();

@@ -49,9 +49,9 @@ export function useRetainedRouteDataAccess(
     [ownsData],
   );
   useLayoutEffect(() => {
-    let visible = false;
-    let actionVisible = false;
     admittedOwner.current = ownership;
+    let visible = canAccess();
+    let actionVisible = visible && live.current.isSelected();
     const sync = () => {
       const next = canAccess();
       const nextAction = next && live.current.isSelected();

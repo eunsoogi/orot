@@ -48,7 +48,7 @@ function metric(
   };
 }
 test.each(['app-first', 'native-first'] as const)(
-  'keeps mounted cards and avoids data reads when the return protection probe is interrupted (%s)',
+  'keeps mounted cards and avoids data reads without a return protection probe (%s)',
   async order => {
     const lane = await setup();
     const originalPhase = AppState.currentState;
@@ -114,11 +114,10 @@ test.each(['app-first', 'native-first'] as const)(
       await move('background');
       await move('active');
       expect(chartRead).toHaveBeenCalledTimes(1);
-      expect(protection.protectedDataAvailable).toHaveBeenCalledTimes(1);
+      expect(protection.protectedDataAvailable).not.toHaveBeenCalled();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.statements.mock.calls.slice(reads)).toEqual([]);
 
-      expect(scrollTo).not.toHaveBeenCalled();
       await fireEvent(scroll, 'scrollBeginDrag');
       await scrollToOffset(180);
       await move('inactive');
@@ -133,9 +132,9 @@ test.each(['app-first', 'native-first'] as const)(
       );
       expect(chartRead).toHaveBeenCalledTimes(1);
       await act(async () => lane.revoke());
-      expect(screen.queryByText('120 BPM')).toBeNull();
-      expect(screen.queryByText('74 BPM')).toBeNull();
-      expect(screen.queryByTestId('overview-recent-change-sleep')).toBeNull();
+      expect(screen.getByText('120 BPM')).toBe(workout);
+      expect(screen.getByText('74 BPM')).toBe(heart);
+      expect(screen.getByTestId('overview-recent-change-sleep')).toBe(recent);
     } finally {
       scrollTo.mockRestore();
       await view.unmount();

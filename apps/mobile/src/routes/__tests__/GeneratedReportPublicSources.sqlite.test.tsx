@@ -170,3 +170,25 @@ test('a browser trip retains the report and an actual visibility event invalidat
     f.close();
   }
 });
+
+test.each(['active', 'background'] as const)(
+  'catalog drops a committed hidden conversation report even when %s',
+  async phase => {
+    const move = installReportAppState();
+    const { f } = await openReport();
+    const row = 'generated-report-conversation:public-report';
+    try {
+      await fireEvent.press(screen.getByTestId('navigation-back'));
+      expect(await screen.findByTestId(row)).toBeVisible();
+      if (phase === 'background') await move('background');
+      await act(async () => {
+        expect(await f.storage.hideSession('selected', 0)).toBeDefined();
+      });
+      expect(screen.queryByTestId(row)).toBeNull();
+      await move('active');
+      expect(screen.queryByTestId(row)).toBeNull();
+    } finally {
+      f.close();
+    }
+  },
+);

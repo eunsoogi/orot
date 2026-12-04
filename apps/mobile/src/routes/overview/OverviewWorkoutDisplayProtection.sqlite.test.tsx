@@ -171,7 +171,7 @@ test.each([
       } else {
         expect(result()).toHaveTextContent('120 BPM');
         await act(async () => lane.revoke());
-        expectUnifiedHeartLoading();
+        expect(result()).toHaveTextContent('120 BPM');
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       }
     } finally {

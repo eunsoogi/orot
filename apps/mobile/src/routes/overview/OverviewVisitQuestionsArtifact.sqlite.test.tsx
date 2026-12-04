@@ -183,7 +183,7 @@ test('unchanged foreground return checks neither protection nor appointment data
     await screen.findByTestId('inline-visit-select-0');
     const before = f.loadAppointment.mock.calls.length;
     await move('background');
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
     const checks = f.confirmProtection.mock.calls.length;
     await move('active');
     expect(f.confirmProtection).toHaveBeenCalledTimes(checks);

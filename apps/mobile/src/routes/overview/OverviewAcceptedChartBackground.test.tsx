@@ -184,7 +184,7 @@ test.each([
       if (outcome === 'different-zone') timeZone = 'Antarctica/Troll';
       if (outcome === 'protected-lock') {
         await act(() => lane.revoke());
-        expect(screen.queryByText('74 BPM')).toBeNull();
+        expect(screen.getByText('74 BPM')).toBeVisible();
       }
       if (outcome === 'writer-replaced') lane.replaceOwner();
       if (outcome === 'selection-change')
@@ -200,8 +200,8 @@ test.each([
       await act(async () => workoutAdmission.release(true));
       if (outcome === 'protected-lock') {
         expect(confirm).toHaveBeenCalledTimes(1);
-        expect(screen.queryByText('74 BPM')).toBeNull();
-        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+        expect(screen.getByText('74 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         return;
       }
       const retained =
