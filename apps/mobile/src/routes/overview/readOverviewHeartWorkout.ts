@@ -12,7 +12,10 @@ import {
   hasPendingWorkoutMetadata,
 } from '../../storage/protectedReadEpoch';
 import { awaitOverviewWorkoutStartupPhase } from './awaitOverviewWorkoutStartupPhase';
-import { bindAcceptedOverviewWorkoutDisplay } from './acceptedOverviewWorkoutDisplay';
+import {
+  bindAcceptedOverviewWorkoutDisplay,
+  revalidateAcceptedOverviewWorkout,
+} from './acceptedOverviewWorkoutDisplay';
 import type { OverviewWorkoutReadOwner } from './overviewWorkoutForeground';
 import {
   bindOverviewWorkoutReadScope,
@@ -30,12 +33,7 @@ type Read = {
   result: WorkoutPeriodResult;
   recoveryOwnerCurrent?: () => boolean;
   recoverWorkoutOnForeground?: () => Promise<Read | undefined>;
-  revalidate?: () => Promise<
-    | Awaited<
-        ReturnType<NonNullable<OverviewWorkoutReadOwner['revalidateDisplay']>>
-      >
-    | 'retired'
-  >;
+  revalidate?: ReturnType<typeof revalidateAcceptedOverviewWorkout>;
 };
 type PreviousWorkoutOwner = Readonly<{
   database: SqlDatabase;
@@ -229,14 +227,11 @@ export async function readOverviewHeartWorkout(
         return {
           result,
           recoveryOwnerCurrent,
-          revalidate: async () => {
-            // A retired owner must not be retried as a transient native proof.
-            if (!liveOwner()) return 'retired';
-            const verdict = (await confirm())
-              ? ((await target.revalidateDisplay?.()) ?? 'unavailable')
-              : 'unavailable';
-            return liveOwner() ? verdict : 'retired';
-          },
+          revalidate: revalidateAcceptedOverviewWorkout(
+            target,
+            liveOwner,
+            confirm,
+          ),
         };
       } finally {
         if (!retained) target.epoch?.dispose();

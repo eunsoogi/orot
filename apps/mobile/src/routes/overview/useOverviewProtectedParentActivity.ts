@@ -134,35 +134,25 @@ export function useOverviewProtectedParentActivity(
           markResumed();
         } else if (parked && receipt?.revalidate) {
           markResumed();
+          const validReceipt = () => receipt.recoveryOwnerCurrent?.() === true;
           const finish = (verdict: WorkoutProofVerdict) => {
             if (!phaseCurrent()) return;
+            if (verdict === 'protection-unconfirmed' && validReceipt()) return;
             if (verdict === 'unchanged')
-              return restoreOffset(
-                () =>
-                  receipt === heartReceipt.current &&
-                  receipt.recoveryOwnerCurrent?.() === true,
-              );
-            if (
-              verdict !== 'unavailable' ||
-              receipt.recoveryOwnerCurrent?.() !== true
-            ) {
+              return restoreOffset(() => phaseCurrent() && validReceipt());
+            if (verdict !== 'unavailable' || !validReceipt()) {
               offset = undefined;
               clearSnapshot();
               if (verdict === 'changed') retry();
               return;
             }
             retireWorkout(true);
-            const current = () =>
-              ownerCurrent() && receipt.recoveryOwnerCurrent?.() === true;
+            const current = () => ownerCurrent() && validReceipt();
             recovery.request({
               current,
               async confirm(signal) {
                 const accepted = await readOrdinary(signal, current);
-                if (
-                  !signal.aborted &&
-                  ownerCurrent() &&
-                  receipt.recoveryOwnerCurrent?.() !== true
-                )
+                if (!signal.aborted && ownerCurrent() && !validReceipt())
                   clearSnapshot();
                 return accepted;
               },
