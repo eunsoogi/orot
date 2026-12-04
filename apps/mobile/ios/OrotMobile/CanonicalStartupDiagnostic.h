@@ -41,35 +41,41 @@ inline void traceStartup([[maybe_unused]] StartupEvent event) {
 
 #if defined(OROT_TESTS) || defined(OROT_STARTUP_DIAGNOSTIC_HOST_TEST)
 inline NSString *protectionGrade(id value) {
-    if (!value || value == NSNull.null) return @"missing";
-    if ([value isEqual:NSFileProtectionComplete] ||
-        [value isEqual:NSURLFileProtectionComplete]) return @"complete";
+    if (!value || value == NSNull.null)
+        return @"missing";
+    if ([value isEqual:NSFileProtectionComplete] || [value isEqual:NSURLFileProtectionComplete])
+        return @"complete";
     if ([value isEqual:NSFileProtectionCompleteUnlessOpen] ||
-        [value isEqual:NSURLFileProtectionCompleteUnlessOpen]) return @"unless-open";
+        [value isEqual:NSURLFileProtectionCompleteUnlessOpen])
+        return @"unless-open";
     if ([value isEqual:NSFileProtectionCompleteUntilFirstUserAuthentication] ||
         [value isEqual:NSURLFileProtectionCompleteUntilFirstUserAuthentication])
         return @"until-first-authentication";
-    if ([value isEqual:NSFileProtectionNone] ||
-        [value isEqual:NSURLFileProtectionNone]) return @"none";
+    if ([value isEqual:NSFileProtectionNone] || [value isEqual:NSURLFileProtectionNone])
+        return @"none";
     return @"other";
 }
 
 inline NSString *protectionErrorDomain(NSError *error) {
-    if (!error) return @"none";
+    if (!error)
+        return @"none";
     NSString *domain = error.domain;
-    if ([domain isEqualToString:NSCocoaErrorDomain]) return @"cocoa";
-    if ([domain isEqualToString:NSPOSIXErrorDomain]) return @"posix";
+    if ([domain isEqualToString:NSCocoaErrorDomain])
+        return @"cocoa";
+    if ([domain isEqualToString:NSPOSIXErrorDomain])
+        return @"posix";
     return @"other";
 }
 
-inline NSString *protectionReadbackDetails(const char *target, const char *branch,
-                                           id observed, NSError *error) {
-    NSString *result = error ? @"query-error"
-                             : (observed && observed != NSNull.null ? @"mismatch" : @"missing");
-    return [NSString stringWithFormat:
-        @"target=%s expected=complete observed=%@ branch=%s result=%@ error_domain=%@ error_code=%@",
-        target, protectionGrade(observed), branch, result, protectionErrorDomain(error),
-        error ? @(error.code).stringValue : @"none"];
+inline NSString *protectionReadbackDetails(const char *target, const char *branch, id observed,
+                                           NSError *error) {
+    NSString *result =
+        error ? @"query-error" : (observed && observed != NSNull.null ? @"mismatch" : @"missing");
+    return [NSString stringWithFormat:@"target=%s expected=complete observed=%@ branch=%s "
+                                      @"result=%@ error_domain=%@ error_code=%@",
+                                      target, protectionGrade(observed), branch, result,
+                                      protectionErrorDomain(error),
+                                      error ? @(error.code).stringValue : @"none"];
 }
 #endif
 

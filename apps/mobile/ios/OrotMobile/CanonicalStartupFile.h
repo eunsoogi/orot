@@ -30,7 +30,8 @@ inline std::optional<FileIdentity> regularFile(const std::string &path) {
     return FileIdentity{info.st_dev, info.st_ino};
 }
 
-inline std::optional<FileIdentity> requireComplete(const std::string &path, [[maybe_unused]] const char *target) {
+inline std::optional<FileIdentity> requireComplete(const std::string &path,
+                                                   [[maybe_unused]] const char *target) {
     const auto original = regularFile(path);
     if (!original)
         return std::nullopt;
@@ -70,8 +71,8 @@ inline std::optional<FileIdentity> requireComplete(const std::string &path, [[ma
             branch = queryBranch;
             id observed = nil;
             const BOOL read = [[NSURL fileURLWithPath:file] getResourceValue:&observed
-                                                                    forKey:NSURLFileProtectionKey
-                                                                     error:&queryError];
+                                                                      forKey:NSURLFileProtectionKey
+                                                                       error:&queryError];
             observedGrade = read ? observed : nil;
             return observedGrade;
 #else
