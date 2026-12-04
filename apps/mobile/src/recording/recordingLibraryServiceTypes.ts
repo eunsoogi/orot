@@ -1,3 +1,4 @@
+import type { RecordRepository } from '@orot/storage';
 import type { RecordingDeletionTimingProbe } from './recordingDeletionTiming';
 import type { RecordingSourceRecord } from './recordingTypes';
 
@@ -26,6 +27,13 @@ export interface RecordingAudioDeletion {
 export interface RecordingLibraryService {
   list(): Promise<readonly RecordingSourceRecord[]>;
   readonly listSummaries?: () => Promise<readonly RecordingLibrarySummary[]>;
+  readonly listOwnedSummaries?: () => Promise<{
+    readonly owner: RecordRepository;
+    readonly summaries: readonly RecordingLibrarySummary[];
+  }>;
+  readonly deleteRecordingFromDetail?: (
+    sourceId: string,
+  ) => Promise<RecordingDeletionResult>;
   deleteRecording(
     sourceId: string,
     timingProbe?: RecordingDeletionTimingProbe,

@@ -27,6 +27,7 @@ export default function RecordingLibraryPanel({
   fallbackExportSourceId,
   refreshKey,
   onSourceDeleted,
+  observeDetailDeletion = false,
   actionsDisabled = false,
   onBusyChange,
   onTranscriptEditingChange,
@@ -59,6 +60,7 @@ export default function RecordingLibraryPanel({
     automaticTranscription,
     refreshKey,
     deletionBusy: busy,
+    observeDetailDeletion,
     onReconciled: notice.reconciled,
   });
 

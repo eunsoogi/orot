@@ -6,6 +6,7 @@ import type {
   RecordingAudioDeletion,
   RecordingLibraryService,
 } from './recordingLibraryServiceTypes';
+import { notifySavedRecordingDetailDeleted } from './savedRecordingDetailDeletion';
 import { performRecordingDeletion } from './recordingDeletionOperation';
 import {
   readRecordingSummarySnapshot,
@@ -94,10 +95,11 @@ async function removeLocalSource(
   sourceId: string,
   memory: AgentMemoryService,
   timingProbe?: RecordingDeletionTimingProbe,
+  repository?: RecordRepository,
 ): Promise<SourceMemoryDeletionResult> {
   const { removeLocalSourceWithMemory } =
     await import('../memory/removeSourceWithMemory');
-  return removeLocalSourceWithMemory(sourceId, memory, timingProbe);
+  return removeLocalSourceWithMemory(sourceId, memory, timingProbe, repository);
 }
 
 /** Lists saved audio sources and coordinates reversible file staging with the existing dependent-data cascade. */
@@ -145,7 +147,7 @@ export function createRecordingLibraryService(
   function deleteQueued(
     sourceId: string,
     timingProbe?: RecordingDeletionTimingProbe,
-    onCommitted?: () => void,
+    onCommitted?: (repository: RecordRepository) => void,
   ) {
     // Confirmation can arrive during a library read; measure that wait before source I/O starts.
     // Queue acquisition succeeds even when the preceding read failed; recovery exclusion is unchanged.
@@ -161,6 +163,19 @@ export function createRecordingLibraryService(
     });
   }
 
+  async function listOwnedSummaries() {
+    const owner = await loadRepository();
+    const snapshot = await readRecordingSummarySnapshot(owner);
+    return serializeAudioOperation(async () => {
+      // Fresh source identities and crash recovery stay mutually exclusive with live audio deletion.
+      const { recordings } = await loadRecordings(owner);
+      return {
+        owner,
+        summaries: recordingLibrarySummaries(recordings, snapshot),
+      };
+    });
+  }
+
   return {
     list() {
       return serializeAudioOperation(async () => {
@@ -168,18 +183,21 @@ export function createRecordingLibraryService(
         return recordings;
       });
     },
+    listOwnedSummaries,
     async listSummaries() {
-      const repository = await loadRepository();
-      const snapshot = await readRecordingSummarySnapshot(repository);
-      return serializeAudioOperation(async () => {
-        // Fresh source identities and crash recovery stay mutually exclusive with live audio deletion.
-        const { recordings } = await loadRecordings(repository);
-        return recordingLibrarySummaries(recordings, snapshot);
+      return (await listOwnedSummaries()).summaries;
+    },
+    async deleteRecordingFromDetail(sourceId) {
+      let owner: RecordRepository | undefined;
+      const result = await deleteQueued(sourceId, undefined, repository => {
+        owner = repository;
       });
+      if (owner) notifySavedRecordingDetailDeleted(owner, sourceId);
+      return result;
     },
     deleteRecording: deleteQueued,
     deleteRecordingWithCommit(sourceId, onCommitted, timingProbe) {
-      return deleteQueued(sourceId, timingProbe, onCommitted);
+      return deleteQueued(sourceId, timingProbe, () => onCommitted());
     },
   };
 }

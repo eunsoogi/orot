@@ -25,6 +25,7 @@ export interface RecordingLibraryPanelProps {
   readonly automaticTranscription?: AutomaticTranscriptionSnapshot | null;
   readonly fallbackExportSourceId?: string | null;
   readonly refreshKey?: string | null;
+  readonly observeDetailDeletion?: boolean;
   readonly onSourceDeleted?: (sourceId: string) => void;
   readonly actionsDisabled?: boolean;
   readonly onBusyChange?: (busy: boolean) => void;
