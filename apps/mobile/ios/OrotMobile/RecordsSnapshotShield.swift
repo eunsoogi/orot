@@ -51,7 +51,9 @@ final class RecordsSnapshotShield {
         parkedGeneration = generation
         return generation
     }
+
     enum ParkedResume { case waitingForActivation, resumed, retired }
+
     func resumeParkedOwner(_ view: UIView, generation stamp: Int) -> ParkedResume {
         guard parkedGeneration == stamp, generation == stamp,
               owner === view, let window, view.window === window,
@@ -70,7 +72,7 @@ final class RecordsSnapshotShield {
         else { return }
         generation += 1
         hideAccessibility()
-        let blanket = cover ?? makeCover()
+        let blanket = cover ?? makeRecordsSnapshotCover()
         cover = blanket
         guard let target = localOnly ? owner : window else { return }
         blanket.frame = target.bounds
@@ -91,6 +93,7 @@ final class RecordsSnapshotShield {
             conceal(in: window, scene: scene)
         }
     }
+
     func sceneResumed(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene else { return }
         suspended = false
@@ -105,6 +108,7 @@ final class RecordsSnapshotShield {
         }
         conceal(in: window, scene: scene)
     }
+
     func protectionDidUnlock(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene else { return }
         locked = false
@@ -126,9 +130,11 @@ final class RecordsSnapshotShield {
             !suspended && !locked && scene.activationState == .foregroundActive &&
             UIApplication.shared.isProtectedDataAvailable
     }
+
     func isUncoveredPresentation(owner: UIView) -> Bool {
         ownsActivePresentation(owner) && cover == nil && parkedGeneration == nil
     }
+
     func acknowledgePresented(owner: UIView, generation: Int) -> Bool {
         guard ownsActivePresentation(owner), let window, generation == self.generation,
               cover?.superview === window || cover?.superview === owner
@@ -234,17 +240,5 @@ final class RecordsSnapshotShield {
             owner?.accessibilityElementsHidden = previousAccessibilityHidden
         }
         previousAccessibilityHidden = nil
-    }
-
-    private func makeCover() -> UIView {
-        let result = UIView()
-        result.backgroundColor = .systemBackground
-        result.isOpaque = true
-        result.layer.zPosition = 1024
-        result.isUserInteractionEnabled = true
-        result.accessibilityViewIsModal = true
-        result.isAccessibilityElement = false
-        result.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        return result
     }
 }

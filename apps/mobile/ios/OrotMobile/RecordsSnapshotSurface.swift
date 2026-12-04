@@ -131,14 +131,16 @@ class RecordsSnapshotSurface: RCTView {
         attachIfCurrent()
         guard !isHidden else { return }
         if let value = presentationGeneration,
-           value.intValue > 0, Double(value.intValue) == value.doubleValue {
+           value.intValue > 0, Double(value.intValue) == value.doubleValue
+        {
             _ = shield?.acknowledgePresented(owner: self, generation: value.intValue)
         }
         if !isAppointmentPreparation, ProcessDiagnosticWitness.current != nil,
            let token = diagnosticPaintToken?.intValue, token > 0,
            token != reportedDiagnosticPaint,
            shield?.isUncoveredPresentation(owner: self) == true,
-           let onRecordsCoverage {
+           let onRecordsCoverage
+        {
             reportedDiagnosticPaint = token
             onRecordsCoverage(["kind": "diagnostic_presented", "generation": token])
         }
