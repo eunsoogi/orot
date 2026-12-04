@@ -167,13 +167,14 @@ test('same-ID/date/type REPLACE and byte-for-byte ABA reject stale summary confi
       expect(
         (await reopened.database.execute(`SELECT result_json FROM ${table}`))
           .rows,
-      ).toEqual([{ result_json: body('a') }]);
-      await reopened.database.execute(
-        `INSERT OR REPLACE INTO ${table} SELECT * FROM ${table} WHERE id='a'`,
-      );
+      ).toEqual([]);
       expect(
-        await listGeneratedReports(reopened.database, undefined, true),
-      ).toMatchObject([{ id: 'a', removalVersion: '4' }]);
+        (
+          await reopened.database.execute(
+            "SELECT revision FROM generated_summary_catalog_revisions WHERE summary_id='a'",
+          )
+        ).rows,
+      ).toEqual([{ revision: 4 }]);
     } finally {
       reopened.close();
     }

@@ -9,6 +9,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appointmentTimeLabel } from './nextAppointment';
+import { ManualVisitRecords } from '../ragConversation/ManualVisitRecords';
 
 /** This read-only grouping does not reinterpret a saved date as the appointment's current date. */
 export function VisitDayQuestionsContent({
@@ -101,6 +102,13 @@ export function VisitDayQuestionsContent({
             <QuestionCards questions={questions} numbered={showsMetadata} />
           </View>
         ))}
+      {showsMetadata ? (
+        <ManualVisitRecords
+          key={appointment.id}
+          appointmentId={appointment.id}
+          onlyDeletedSources
+        />
+      ) : null}
       {showsMetadata && saved.restorationNotice ? (
         <View
           style={[styles.surface, styles.withIcon]}

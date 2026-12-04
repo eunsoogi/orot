@@ -1,11 +1,14 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { GeneratedReportRow } from './types';
+import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
 
+// Older app versions used this table to hide an item. Overview still honors
+// those choices while the material library exposes the original for deletion.
 export const conversationCatalogExclusions =
   'generated_conversation_catalog_exclusions';
 
-// The same physical row is also the Conversation answer. The exclusion is
-// intentionally local to this catalog and cannot consume its global tombstone.
+// This catalog material is the persistent answer itself. Use the archive's
+// deletion triggers to revoke its dependents and fence replay of the same ID.
 export const conversationCatalogArtifactPredicate = `
   json_valid(a.result_json) AND json_extract(a.result_json,'$.status')='complete'
   AND json_extract(a.result_json,'$.entryIntent')='possibilities'
@@ -64,37 +67,28 @@ export async function prepareConversationCatalogRemoval(
     if (consumed) return false;
     consumed = true;
     if (!authority.current()) return false;
-    let inserted = false;
+    let deleted = false;
     const revoked = new Error('Generated materials removal lost its owner.');
     try {
       await database.transaction(async tx => {
         if (!(await authority.confirmProtected()) || !authority.current())
           return;
-        // An additive app-owned table is ignored by older readers. The foreign
-        // key prevents a removed answer from leaving a catalog-only orphan.
-        await tx.execute(`CREATE TABLE IF NOT EXISTS ${conversationCatalogExclusions} (
-          artifact_id TEXT PRIMARY KEY NOT NULL REFERENCES conversation_artifacts(id) ON DELETE CASCADE
-        )`);
+        deleted = await preserveAuthoredVisitAnswers(tx, async () => {
+          if (!authority.current()) return false;
+          const result = await tx.execute(
+            `DELETE FROM conversation_artifacts WHERE id IN (
+              SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?
+            )`,
+            args,
+          );
+          return result.rowsAffected === 1;
+        });
         if (!authority.current()) throw revoked;
-        // Native SQLite can have foreign_keys disabled, but original deletion
-        // must still retire the catalog metadata in the same transaction.
-        await tx.execute(`CREATE TRIGGER IF NOT EXISTS generated_catalog_retire_artifact
-          AFTER DELETE ON conversation_artifacts BEGIN
-            DELETE FROM ${conversationCatalogExclusions} WHERE artifact_id=OLD.id;
-          END`);
-        if (!authority.current()) throw revoked;
-        const result = await tx.execute(
-          `INSERT OR IGNORE INTO ${conversationCatalogExclusions}(artifact_id)
-           SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?`,
-          args,
-        );
-        if (!authority.current()) throw revoked;
-        inserted = result.rowsAffected === 1;
       });
     } catch (error) {
       if (error !== revoked) throw error;
       return false;
     }
-    return inserted;
+    return deleted;
   };
 }

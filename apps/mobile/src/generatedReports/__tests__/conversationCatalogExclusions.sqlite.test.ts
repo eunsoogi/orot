@@ -29,16 +29,19 @@ async function fixture(databasePath?: string) {
   }
 }
 
-test('confirmed removal excludes the exact catalog entry without deleting its answer or peers', async () => {
+test('confirmed deletion removes the exact answer and its projections, preserving peers and sources', async () => {
   const { f, row } = await fixture();
   try {
     await f.db.execute('PRAGMA foreign_keys = OFF');
-    const schemaVersion = await f.db.execute('PRAGMA user_version');
-    const snapshot = await f.db.execute(
-      'SELECT * FROM conversation_artifacts ORDER BY id',
+    const peer = await f.db.execute(
+      "SELECT * FROM conversation_artifacts WHERE id='other'",
     );
-    const sources = await f.db.execute(
-      'SELECT * FROM conversation_artifact_sources ORDER BY artifact_id',
+    const observations = await f.db.execute(
+      'SELECT * FROM health_observations',
+    );
+    expect((await f.display(['target']))[0]).not.toBeNull();
+    expect((await listRecentMaterial(f.db)).map(item => item.id)).toContain(
+      'target',
     );
     const confirm = await prepareConversationCatalogRemoval(f.db, row, {
       current: () => true,
@@ -46,31 +49,54 @@ test('confirmed removal excludes the exact catalog entry without deleting its an
     });
     expect(await confirm?.()).toBe(true);
     expect(await confirm?.()).toBe(false);
-    expect(
-      (await listGeneratedReports(f.db)).map(item => item.id),
-    ).not.toContain('target');
-    expect((await listGeneratedReports(f.db)).map(item => item.id)).toContain(
+    expect((await listGeneratedReports(f.db)).map(item => item.id)).toEqual([
       'other',
+    ]);
+    expect((await listRecentMaterial(f.db)).map(item => item.id)).toEqual([
+      'other',
+    ]);
+    expect(await f.display(['target'])).toEqual([null]);
+    expect(
+      await f.db.execute('SELECT * FROM conversation_artifacts'),
+    ).toMatchObject({
+      rows: peer.rows,
+    });
+    expect(await f.db.execute('SELECT * FROM health_observations')).toEqual(
+      observations,
     );
+    expect(
+      await f.db.execute(
+        "SELECT id FROM conversation_requests WHERE id='target'",
+      ),
+    ).toMatchObject({ rows: [] });
+    expect(
+      await f.db.execute(
+        "SELECT id FROM conversation_deleted_artifacts WHERE id='target'",
+      ),
+    ).toMatchObject({ rows: [{ id: 'target' }] });
+  } finally {
+    f.close();
+  }
+});
+
+test('rolls back the original and the deletion fence if a dependent cleanup fails', async () => {
+  const { f, row } = await fixture();
+  try {
+    await f.db
+      .execute(`CREATE TRIGGER fail_material_cleanup BEFORE DELETE ON conversation_requests
+      WHEN OLD.id='target' BEGIN SELECT RAISE(ABORT, 'synthetic cleanup failure'); END`);
+    const confirm = await prepareConversationCatalogRemoval(f.db, row, {
+      current: () => true,
+      confirmProtected: async () => true,
+    });
+    await expect(confirm?.()).rejects.toThrow('synthetic cleanup failure');
+    expect((await f.display(['target']))[0]).not.toBeNull();
     expect((await listRecentMaterial(f.db)).map(item => item.id)).toContain(
       'target',
     );
     expect(
-      await f.db.execute('SELECT * FROM conversation_artifacts ORDER BY id'),
-    ).toEqual(snapshot);
-    expect(
       await f.db.execute(
-        'SELECT * FROM conversation_artifact_sources ORDER BY artifact_id',
-      ),
-    ).toEqual(sources);
-    expect(
-      await f.db.execute('SELECT * FROM conversation_deleted_artifacts'),
-    ).toMatchObject({ rows: [] });
-    expect(await f.db.execute('PRAGMA user_version')).toEqual(schemaVersion);
-    await f.db.execute("DELETE FROM conversation_artifacts WHERE id='target'");
-    expect(
-      await f.db.execute(
-        'SELECT * FROM generated_conversation_catalog_exclusions',
+        "SELECT id FROM conversation_deleted_artifacts WHERE id='target'",
       ),
     ).toMatchObject({ rows: [] });
   } finally {
@@ -116,7 +142,7 @@ test('cancel, denied proof and stale session version cannot remove a row', async
   }
 });
 
-test('keeps the removal after reopening the same file without changing the old reader contract', async () => {
+test('keeps deletion after reopening the same file', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-generated-catalog-'));
   const path = join(directory, 'records.sqlite');
   try {
@@ -135,13 +161,14 @@ test('keeps the removal after reopening the same file without changing the old r
       expect(
         (await listGeneratedReports(reopened.database)).map(item => item.id),
       ).toEqual(['other']);
-      // The original assistant artifact remains readable by an older reader
-      // that knows nothing about the optional catalog-only table.
       const oldReader = await reopened.database.execute(
         "SELECT json_extract(result_json,'$.answer') AS answer FROM conversation_artifacts WHERE id=?",
         [row.id],
       );
-      expect(oldReader.rows).toEqual([{ answer: syntheticAnswer }]);
+      expect(oldReader.rows).toEqual([]);
+      expect(
+        (await listRecentMaterial(reopened.database)).map(item => item.id),
+      ).toEqual(['other']);
     } finally {
       reopened.close();
     }

@@ -13,10 +13,7 @@ import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import type { GeneratedReportRow } from './types';
 import { visitCatalogProjection } from './visitCatalogProjection';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
-import {
-  conversationCatalogArtifactPredicate,
-  conversationCatalogExclusions,
-} from './conversationCatalogExclusions';
+import { conversationCatalogArtifactPredicate } from './conversationCatalogExclusions';
 
 export type RecentMaterialRow =
   | GeneratedReportRow
@@ -26,10 +23,6 @@ export type RecentMaterialRow =
       readonly origin: 'memory';
       readonly createdAt: string;
     };
-// The catalog-only exclusion never changes the underlying saved output.
-export const materialCatalogExclusions =
-  'generated_material_catalog_exclusions';
-
 export type CatalogCursor = Pick<GeneratedReportRow, 'createdAt' | 'key'>;
 
 /** Discover typed saved outputs, not conversation wording. SQL returns metadata only.
@@ -78,7 +71,6 @@ export async function readCatalog(
   // An already-running native read can finish, but a retired page cannot start its content query.
   if (signal?.aborted) return [];
   const queries: string[] = [];
-  const exclusions = !feed && tables.has(materialCatalogExclusions);
   if (tables.has('symptom_summary_runs')) {
     const daily = tables.has('daily_report_revisions');
     const versioned = !feed && tables.has(summaryCatalogRevisions);
@@ -162,8 +154,7 @@ export async function readCatalog(
     FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
     JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
     WHERE (${conversationCatalogArtifactPredicate})
-      AND NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
-      ${!feed && tables.has(conversationCatalogExclusions) ? `AND NOT EXISTS(SELECT 1 FROM ${conversationCatalogExclusions} e WHERE e.artifact_id=a.id)` : ''}`);
+      AND NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)`);
   const includeNotes = feed && tables.has('manual_history_entries');
   if (includeNotes) {
     // Match the shared protected Memory reader's current manual-history identities
@@ -192,13 +183,6 @@ export async function readCatalog(
     WHERE julianday(createdAt) IS NOT NULL AND createdAt GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'
       ${feed ? 'AND unavailable=0' : ''}
       ${exact ? 'AND key=? AND createdAt=?' : ''}
-      ${
-        exclusions
-          ? `AND NOT EXISTS(SELECT 1 FROM ${materialCatalogExclusions} e
-        WHERE e.row_key=material.key AND e.created_at=material.createdAt AND
-          e.kind=material.kind AND e.version=material.removalVersion)`
-          : ''
-      }
       AND (? IS NULL OR ${clock}<? OR (${clock}=? AND key COLLATE BINARY<?))
     ORDER BY ${clock} DESC,key COLLATE BINARY DESC LIMIT ${limit}`,
     [

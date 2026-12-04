@@ -10,7 +10,8 @@ import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { listGeneratedReports } from '../../generatedReports/catalog';
+import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
 import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
@@ -129,13 +130,19 @@ test('Home Create and cold Home reselection use the same canonical saved Summary
     await view.rerender(<Mounted {...props} store={reopened} />);
     await screen.findByTestId(body);
     expect(f.synthesize).toHaveBeenCalledTimes(1);
+    const rows = await listGeneratedReports(f.database, undefined, true);
+    const row = rows.find(
+      item => item.id === persisted!.healthSummary!.summaryId,
+    );
+    if (!row) throw new Error('Missing synthetic health summary');
+    const remove = await protectedConversationCatalogRemoval(
+      f.database,
+      owner => owner === f.database,
+    )(row, new AbortController().signal, () => true);
     await act(async () => {
-      await f.database.execute(
-        'DELETE FROM symptom_summary_runs WHERE id = ?',
-        [message!.healthSummary!.reference.summaryId],
-      );
-      notifyLocalSourceDeleted();
+      expect(await remove?.()).toBe(true);
     });
+    expect(await f.artifactStorage.read(message!.retainedTurnId!)).toBeNull();
     await screen.findByRole('alert');
     expect(screen.queryByTestId(body)).toBeNull();
   } finally {

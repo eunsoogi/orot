@@ -50,7 +50,7 @@ const modes = [
   'latest legacy',
   'latest receipt',
   'catalog only',
-  'catalog removed',
+  'material deleted',
   'true empty',
   'unrelated owner',
   'revoked source',
@@ -75,7 +75,7 @@ test.each(modes)(
       const first = await openFixture(seed);
       const onlyCatalog =
         mode === 'catalog only' ||
-        mode === 'catalog removed' ||
+        mode === 'material deleted' ||
         mode === 'revoked legacy source';
       const { send, generate } = stockSender(
         seed,
@@ -113,7 +113,7 @@ test.each(modes)(
           chosen,
           await first.storage.currentGeneration(),
         );
-      if (mode === 'catalog removed') {
+      if (mode === 'material deleted') {
         const catalogRow = (await listGeneratedReports(first.database)).find(
           item =>
             item.origin === 'conversation' && item.kind === 'possibilities',
@@ -128,7 +128,7 @@ test.each(modes)(
           },
         );
         expect(await remove?.()).toBe(true);
-        expect(await first.storage.read(catalogRow!.id)).not.toBeNull();
+        expect(await first.storage.read(catalogRow!.id)).toBeNull();
       }
       if (mode === 'revoked source' || mode === 'revoked legacy source')
         await seed.repository.delete('health_observation', seed.inside.id);
