@@ -52,9 +52,11 @@ export function calendarWindowStaleOnReturn(
     ? !query ||
       Date.parse(query.fromInclusive) !== Date.parse(window.from) ||
       Date.parse(query.toExclusive) !== Date.parse(window.to)
-    : query !== null &&
-      new Date(query.fromInclusive).toDateString() !==
-        new Date(window.from).toDateString();
+    : // Without range metadata, the local day of the last settled read
+      // decides whether the window moved past midnight.
+      new Date(
+        query?.fromInclusive ?? snapshot.updatedAt ?? 0,
+      ).toDateString() !== new Date(window.from).toDateString();
   return (
     windowChanged ||
     snapshot.error ||

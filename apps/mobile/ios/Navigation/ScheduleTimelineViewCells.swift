@@ -18,7 +18,14 @@ extension ScheduleTimelineView: UICollectionViewDataSource {
                   presentation: presentation, days: days)
         { [weak self] action in
             guard let self, let revision, let presentation, revision == presentation.revision,
-                  isCurrentWindow, admits(presentation) else { return }
+                  isCurrentWindow else { return }
+            // An explicit open is a real read: denied or restricted access
+            // clears the rows instead of opening stale data.
+            guard timelineReadPermitted else {
+                retireDataSource()
+                return
+            }
+            guard ownsReceipts(presentation) else { return }
             markInteraction()
             switch action {
             case let .date(date):

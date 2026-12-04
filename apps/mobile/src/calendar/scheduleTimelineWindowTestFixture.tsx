@@ -1,7 +1,7 @@
 import { CalendarAutoSyncController } from './calendarAutoSync';
 import { event, bridge, repository } from './calendarLinkingTestFixtures';
 import { ScheduleTimelineDataBoundary } from './ScheduleTimelineDataBoundary';
-import type { ScheduleTimelineProtection } from './useScheduleTimelineProtectedScope';
+import type { ConversationExecutionEvent } from '../ragConversation/conversationExecutionLease';
 import { scheduleWeekIndex } from './scheduleWeekLayout';
 import { type ScheduleTimelineHostProps } from './ScheduleTimelineBridge';
 import { CalendarSelectionSummary } from './CalendarSelectionSummary';
@@ -96,20 +96,12 @@ export function fixture(extraEvents = false) {
   const range = calendarBridge;
   const owner = new CalendarAutoSyncController(calendarBridge);
   const scope = { current: () => true, subscribe: () => () => undefined };
+  // The Schedule boundary no longer takes a protection port. A lock event
+  // fired here reaches no subscriber, and no protection sample exists.
   const nativeListeners = new Set<
-    Parameters<ScheduleTimelineProtection['subscribe']>[0]
+    (event: ConversationExecutionEvent) => void
   >();
   const protectionProbe = jest.fn(async () => true);
-  const projectionProtection: ScheduleTimelineProtection = {
-    bridgeAvailable: true,
-    protectedDataAvailable: protectionProbe,
-    subscribe(notify) {
-      nativeListeners.add(notify);
-      return () => {
-        nativeListeners.delete(notify);
-      };
-    },
-  };
   const repo = repository(async () => []);
   let native: ScheduleTimelineHostProps;
   const Host = (props: ScheduleTimelineHostProps) => {
@@ -132,7 +124,6 @@ export function fixture(extraEvents = false) {
           sync={owner.getSnapshot()}
           rangeBridge={range}
           routeScope={scope}
-          protection={projectionProtection}
           linkedAppointment={calendar.nextVisitAppointment}
           snapshot={{
             initialWeek: initial,

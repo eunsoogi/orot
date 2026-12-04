@@ -5,7 +5,6 @@ import {
   useState,
   type ComponentType,
 } from 'react';
-import type { ScheduleTimelineProtection } from './useScheduleTimelineProtectedScope';
 import { ScheduleEventSheet } from './ScheduleEventSheet';
 import {
   createScheduleTimelineAdmission,
@@ -34,7 +33,6 @@ interface Props {
   readonly source: ScheduleTimelineSourceLease | null;
   readonly onNativeSource?: (source: NativeScheduleSource) => void;
   readonly reproveRows?: ScheduleTimelineRowReproof;
-  readonly protection?: ScheduleTimelineProtection | null;
   readonly routeScope?: ScheduleTimelineSourceLease | null;
   readonly snapshot: Omit<ScheduleTimelineInput, 'revision'>;
   readonly headerInset: number;

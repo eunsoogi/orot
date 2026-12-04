@@ -1,25 +1,19 @@
 import type { ScheduleTimelineSourceLease } from './scheduleTimelineProjection';
-import { useMemo, useState, type ComponentProps } from 'react';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import { useState, type ComponentProps } from 'react';
 import type { NativeScheduleSource } from './useScheduleTimelineNativeSource';
 import type { Appointment } from '@orot/storage';
 import type { CalendarAutoSyncState } from './calendarAutoSync';
 import type { CalendarRangeBridge } from './types';
 import { ScheduleTimelineBridge } from './ScheduleTimelineBridge';
 import { useScheduleTimelineWindow } from './useScheduleTimelineWindow';
-import {
-  useScheduleTimelineProtectedScope,
-  type ScheduleTimelineProtection,
-} from './useScheduleTimelineProtectedScope';
 
 type Timeline = ComponentProps<typeof ScheduleTimelineBridge>;
 type Props = Omit<
   Timeline,
-  'source' | 'snapshot' | 'onNativeSource' | 'reproveRows' | 'protection'
+  'source' | 'snapshot' | 'onNativeSource' | 'reproveRows'
 > & {
   readonly sync: CalendarAutoSyncState;
   readonly rangeBridge: CalendarRangeBridge;
-  readonly protection?: ScheduleTimelineProtection;
   readonly routeScope: ScheduleTimelineSourceLease | null;
   readonly linkedAppointment: Appointment | null;
   readonly snapshot: Omit<
@@ -35,20 +29,13 @@ export function ScheduleTimelineDataBoundary({
   sync,
   rangeBridge,
   routeScope,
-  protection,
   linkedAppointment,
   snapshot,
   ...rest
 }: Props) {
   const [nativeSource, setNativeSource] = useState<NativeScheduleSource>();
-  const protectionPort = useMemo(
-    () => protection ?? conversationExecutionNative(),
-    [protection],
-  );
-  const scope = useScheduleTimelineProtectedScope(
-    rest.active ? routeScope : null,
-    protectionPort,
-  );
+  // The route's own ownership is the source lease; no protection sample.
+  const scope = rest.active ? routeScope : null;
   const window = useScheduleTimelineWindow({
     authority: sync.timelineAuthority,
     bridge: rangeBridge,
@@ -80,7 +67,6 @@ export function ScheduleTimelineDataBoundary({
     <ScheduleTimelineBridge
       {...rest}
       routeScope={routeScope}
-      protection={protectionPort}
       onNativeSource={setNativeSource}
       reproveRows={reproveRows}
       source={window?.source ?? null}

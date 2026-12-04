@@ -216,9 +216,11 @@ final class MedicalDocumentThumbnailView: UIView {
             case let .read(value):
                 thumbnail = value
             case .interrupted:
-                // Deactivation cancelled the first read; the next activation retries it.
+                // Deactivation cancelled the first read. If activation already
+                // arrived, retry now; otherwise the next activation retries it.
                 demand = nil
                 attempted = false
+                evaluate()
                 return
             case .failed:
                 return

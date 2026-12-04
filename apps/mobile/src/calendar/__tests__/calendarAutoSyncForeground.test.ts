@@ -215,8 +215,28 @@ describe('CalendarAutoSyncController foreground authority', () => {
       expect(controller.getSnapshot()).toMatchObject({
         access: 'denied',
         events: [],
+        query: null,
+        loading: false,
       });
-      expect(readEventSourceState).not.toHaveBeenCalled();
+      expect(
+        controller.getSnapshot().timelineAuthority?.getSnapshot(),
+      ).toBeNull();
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(3);
+      // With nothing shown under access, a return only probes the status;
+      // a still-denied source reopens nothing and reads no payload.
+      readEventSourceState.mockResolvedValue({ ...edited, access: 'denied' });
+      returnToForeground();
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
+      expect(controller.getSnapshot()).toMatchObject({
+        access: 'denied',
+        events: [],
+        query: null,
+      });
+      expect(
+        controller.getSnapshot().timelineAuthority?.getSnapshot(),
+      ).toBeNull();
+      expect(readEventSourceState).toHaveBeenCalledTimes(1);
+      expect(listUpcomingEvents).toHaveBeenCalledTimes(3);
     } finally {
       controller.stop();
       subscribe.mockRestore();

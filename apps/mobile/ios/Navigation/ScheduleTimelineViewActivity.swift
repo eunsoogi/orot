@@ -27,7 +27,12 @@ extension ScheduleTimelineView: UICollectionViewDelegate, UIGestureRecognizerDel
     }
 
     func admits(_ packet: ScheduleTimelinePresentation) -> Bool {
-        guard let sourceOwner, timelineReadPermitted else { return false }
+        timelineReadPermitted && ownsReceipts(packet)
+    }
+
+    /// The retained owner's in-memory receipts, without a permission sample.
+    func ownsReceipts(_ packet: ScheduleTimelinePresentation) -> Bool {
+        guard let sourceOwner else { return false }
         let days = packet.days.compactMap { ScheduleTimelineCalendar.dayIndex($0.date) }
         return days.count == packet.days.count
             && ScheduleTimelineReadAuthority.shared.admits(owner: sourceOwner, receipts: packet.sourceReceipts, days: days)
@@ -52,8 +57,10 @@ extension ScheduleTimelineView: UICollectionViewDelegate, UIGestureRecognizerDel
     }
 
     func ensureDataSource() {
-        guard isCurrentWindow, timelineReadPermitted else { return }
+        guard isCurrentWindow else { return }
         if sourceOwner == nil {
+            // Only a new owner needs full access; an existing one already had it.
+            guard timelineReadPermitted else { return }
             sourceOwner = ScheduleTimelineReadAuthority.shared.issueOwner()
         }
         guard let owner = sourceOwner, publishedSourceOwner != owner else { return }

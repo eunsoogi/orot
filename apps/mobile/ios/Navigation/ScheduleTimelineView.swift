@@ -137,12 +137,16 @@ public final class ScheduleTimelineView: UIView {
     func installPendingIfCurrent() {
         guard isCurrentWindow else { return }
         list.isScrollEnabled = pinch?.isPinching != true
+        // A retained owner was issued under full access. Activation and return
+        // ask no permission sample. Revocation is applied by reads that already
+        // happen: a store-change reread, a day change, or an explicit open or
+        // refresh that finds denied access clears the rows. iOS usually ends the
+        // app process when a privacy permission is revoked in Settings; that is
+        // not guaranteed and this behavior does not depend on it.
         if let sourceOwner {
-            if !timelineReadPermitted
-                || !ScheduleTimelineReadAuthority.shared.resume(sourceOwner)
-            {
+            if !ScheduleTimelineReadAuthority.shared.resume(sourceOwner) {
                 retireDataSource()
-            } else if let presentation, !admits(presentation) {
+            } else if let presentation, !ownsReceipts(presentation) {
                 retirePreparedDays()
             }
         }

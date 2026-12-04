@@ -72,5 +72,47 @@ test('a first thumbnail read cancelled by deactivation is retried', () => {
   expect(port).toMatch(/case interrupted/);
   expect(port).toMatch(/guard let thumbnail else \{ return \.failed \}/);
   expect(view).toMatch(/case \.interrupted:[\s\S]*?attempted = false/);
+  // A late interrupted reply after activation retries at once.
+  expect(view).toMatch(
+    /case \.interrupted:[\s\S]*?attempted = false\s*evaluate\(\)\s*return/,
+  );
   expect(view).toMatch(/case \.failed:\s*return/);
+});
+
+test('an automatic schedule return asks no permission sample', () => {
+  const view = native('Navigation/ScheduleTimelineView.swift');
+  const activity = native('Navigation/ScheduleTimelineViewActivity.swift');
+  const install = view.slice(
+    view.indexOf('func installPendingIfCurrent()'),
+    view.indexOf(
+      'ensureDataSource()',
+      view.indexOf('func installPendingIfCurrent()'),
+    ),
+  );
+  expect(install).not.toMatch(/timelineReadPermitted|admits\(/);
+  expect(install).toMatch(/ownsReceipts\(presentation\)/);
+  const ensure = activity.slice(activity.indexOf('func ensureDataSource()'));
+  // Only issuing a new owner samples access.
+  expect(ensure).toMatch(
+    /if sourceOwner == nil \{[^}]*guard timelineReadPermitted else \{ return \}/,
+  );
+  expect(ensure.slice(0, ensure.indexOf('if sourceOwner == nil'))).not.toMatch(
+    /timelineReadPermitted/,
+  );
+});
+
+test('a real read under revoked access clears schedule rows', () => {
+  const cells = native('Navigation/ScheduleTimelineViewCells.swift');
+  // An explicit tap is a real read: denied access retires the rows.
+  expect(cells).toMatch(
+    /guard timelineReadPermitted else \{\s*retireDataSource\(\)\s*return\s*\}/,
+  );
+  const activity = native('Navigation/ScheduleTimelineViewActivity.swift');
+  // A store-change reread retires first and reissues only under full access.
+  expect(activity).toMatch(
+    /func nativeSourceChanged\(\) \{\s*retireDataSource\(\)\s*ensureDataSource\(\)/,
+  );
+  // No activation-time permission comparison anywhere.
+  const module = native('OrotMobile/EventKitCalendarModule.swift');
+  expect(module).not.toMatch(/didBecomeActiveNotification/);
 });
