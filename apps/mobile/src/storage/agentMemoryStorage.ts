@@ -31,6 +31,8 @@ import {
   referencesAnySource,
 } from './agentMemoryStorageRecords';
 
+const schemaReady = new WeakMap<SqlDatabase, Promise<void>>();
+
 /** Persists only Rememori records inside the app's existing SQLCipher database. */
 export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   private tableReady: Promise<void> | null = null;
@@ -209,20 +211,33 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
 
   private async ensureTable(): Promise<void> {
     if (!this.tableReady) {
-      this.tableReady = this.database
-        .execute(
-          'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
-        )
-        .then(async () => {
-          await this.database.execute(
-            'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
-          );
-          await ensureTypedDeletionMarkers(this.database);
-        })
-        .catch(error => {
-          this.tableReady = null;
-          throw error;
+      // Each list read builds a new adapter. Schema setup (tables and marker
+      // triggers, including DROP/CREATE TRIGGER writes) runs once per open
+      // connection instead of once per read: repeating it made every saved
+      // memory read queue several extra statements behind active writers.
+      let ready = schemaReady.get(this.database);
+      if (!ready) {
+        ready = this.database
+          .execute(
+            'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
+          )
+          .then(async () => {
+            await this.database.execute(
+              'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
+            );
+            await ensureTypedDeletionMarkers(this.database);
+          });
+        schemaReady.set(this.database, ready);
+        ready.catch(() => {
+          // A failed setup is retried by the next read, not remembered.
+          if (schemaReady.get(this.database) === ready)
+            schemaReady.delete(this.database);
         });
+      }
+      this.tableReady = ready.catch(error => {
+        this.tableReady = null;
+        throw error;
+      });
     }
     await this.tableReady;
   }

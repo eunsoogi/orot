@@ -5,16 +5,6 @@ export type OverviewReadOutcome = 'published' | 'discarded' | 'unavailable';
 
 type OverviewReadOnlyHandle = SqlDatabase & { close(): void | Promise<void> };
 
-async function dataVersion(executor: SqlExecutor) {
-  const { rows } = await executor.execute('PRAGMA data_version');
-  const result = rows[0]?.data_version;
-  return rows.length === 1 &&
-    typeof result === 'number' &&
-    Number.isSafeInteger(result)
-    ? result
-    : undefined;
-}
-
 /** No raw executor leaves this snapshot. The writer remains untouched and the
  * protected owner owns publication after this exact read-only lease is closed. */
 export async function readIndependentOverviewSnapshot<T>(
@@ -43,33 +33,29 @@ export async function readIndependentOverviewSnapshot<T>(
     // Connection-local only: never spill a derived health sort to disk.
     await reader.execute('PRAGMA temp_store = MEMORY');
     check();
-    const before = await dataVersion(reader);
-    if (before !== undefined) {
+    // One read transaction is one committed snapshot. A commit by another
+    // connection while it runs does not make that snapshot wrong; the screen
+    // learns of real changes from committed-change invalidators instead.
+    await reader.transaction(async nativeTx => {
       check();
-      await reader.transaction(async nativeTx => {
-        check();
-        const tx: SqlExecutor = {
-          async execute(sql, bindings) {
-            check();
-            const rows = await nativeTx.execute(sql, bindings);
-            check();
-            return rows;
-          },
-        };
-        // The writer installs this schema and its guards before exposing storage;
-        // a missing/replaced singleton stays on the original writer setup path.
-        const ready = await tx.execute(
-          'SELECT 1 AS ready FROM health_context_generation WHERE singleton = 1',
-        );
-        if (ready.rows[0]?.ready !== 1) return;
-        result = { value: await project(tx) };
-      });
-      check();
-      if (result) {
-        outcome =
-          before === (await dataVersion(reader)) ? 'published' : 'discarded';
-      }
-    }
+      const tx: SqlExecutor = {
+        async execute(sql, bindings) {
+          check();
+          const rows = await nativeTx.execute(sql, bindings);
+          check();
+          return rows;
+        },
+      };
+      // The writer installs this schema and its guards before exposing storage;
+      // a missing/replaced singleton stays on the original writer setup path.
+      const ready = await tx.execute(
+        'SELECT 1 AS ready FROM health_context_generation WHERE singleton = 1',
+      );
+      if (ready.rows[0]?.ready !== 1) return;
+      result = { value: await project(tx) };
+    });
+    check();
+    if (result) outcome = 'published';
   } catch {
     outcome = current() && !result ? 'unavailable' : 'discarded';
   }
@@ -92,8 +78,8 @@ export async function readIndependentOverviewSnapshot<T>(
   } catch {
     outcome = 'discarded';
   }
-  // Never yield between this final
-  // writer/owner epoch check and delivering the projection to the route.
+  // Never yield between this final owner check and delivering the
+  // projection to the route.
   if (!current()) return 'discarded';
   if (outcome === 'published' && result) publish(result.value);
   return outcome;

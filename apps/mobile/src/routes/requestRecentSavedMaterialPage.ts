@@ -35,7 +35,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     captureCurrent,
     canAccess,
     metadataOnly,
-    awaitWriterSettlement,
     load,
     refuse,
     forgetWitnesses,
@@ -165,9 +164,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       current,
       signal: operation.signal,
       firstPage: !before,
-      canAwaitWriter:
-        !epoch &&
-        (metadataOnly || (!!publishSettled && !!awaitWriterSettlement)),
     });
     if (!result || !current()) return false;
     if (!pageIsCurrent()) {

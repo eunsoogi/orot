@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { open, type DB } from '@op-engineering/op-sqlite';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { AppState, NativeModules, type AppStateStatus } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -174,8 +174,15 @@ test.each(['healthy', 'native lock', 'terminal settlement'] as const)(
       await held.reached;
       await act(() => phase('active'));
       await act(async () => {});
-      expect(open).not.toHaveBeenCalled();
-      expect(screen.queryByTestId('overview-metric-summary-steps')).toBeNull();
+      // The chart reads its own committed snapshot while the foreground
+      // writer is still held: no writer-settlement wait gates it.
+      expect(
+        await screen.findByTestId('overview-metric-summary-steps'),
+      ).toBeVisible();
+      expect(
+        await screen.findByTestId('overview-metric-summary-sleep'),
+      ).toBeVisible();
+      expect(open).toHaveBeenCalledTimes(1);
       // A native lock report is not a display gate for the first chart.
       available = mode !== 'native lock';
       await act(async () => {
@@ -183,42 +190,26 @@ test.each(['healthy', 'native lock', 'terminal settlement'] as const)(
         await writerResult;
         f.observeControl();
       });
-      if (mode !== 'terminal settlement') {
-        expect(
-          await screen.findByTestId('overview-metric-summary-steps'),
-        ).toBeVisible();
-        expect(
-          await screen.findByTestId('overview-metric-summary-sleep'),
-        ).toBeVisible();
-        expect(open).toHaveBeenCalledTimes(1);
-        expect(screen.queryByTestId('overview-recent-change-steps')).toBeNull();
-        // A settled chart must enrich Steps without borrowing the writer.
-        const writerConnections = jest.mocked(openLocalAgentMemoryDatabase).mock
-          .calls.length;
-        const submitted = writerQueries;
-        await act(async () => releaseSteps.release());
-        expect(
-          await screen.findByTestId('overview-recent-change-steps'),
-        ).toBeVisible();
-        expect(jest.mocked(readIsolatedOverview)).toHaveBeenCalledTimes(2);
-        expect(readDisplaySteps).toHaveBeenCalledTimes(1);
-        expect(open).toHaveBeenCalledTimes(2);
-        expect(openLocalAgentMemoryDatabase).toHaveBeenCalledTimes(
-          writerConnections,
-        );
-        expect(writerQueries).toBe(submitted);
-      } else {
-        await waitFor(() =>
-          expect(isolatedFailure).toEqual(
-            new Error('Protected Overview read unavailable.'),
-          ),
-        );
-        expect(open).not.toHaveBeenCalled();
-        expect(readDisplaySteps).not.toHaveBeenCalled();
-        expect(
-          screen.queryByTestId('overview-metric-summary-steps'),
-        ).toBeNull();
-      }
+      // A lost writer commit acknowledgement is that writer's failure; it
+      // neither hides nor rechecks the snapshot already shown.
+      expect(screen.getByTestId('overview-metric-summary-steps')).toBeVisible();
+      expect(isolatedFailure).toBeUndefined();
+      expect(screen.queryByTestId('overview-recent-change-steps')).toBeNull();
+      // A settled chart must enrich Steps without borrowing the writer.
+      const writerConnections = jest.mocked(openLocalAgentMemoryDatabase).mock
+        .calls.length;
+      const submitted = writerQueries;
+      await act(async () => releaseSteps.release());
+      expect(
+        await screen.findByTestId('overview-recent-change-steps'),
+      ).toBeVisible();
+      expect(jest.mocked(readIsolatedOverview)).toHaveBeenCalledTimes(2);
+      expect(readDisplaySteps).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(openLocalAgentMemoryDatabase).toHaveBeenCalledTimes(
+        writerConnections,
+      );
+      expect(writerQueries).toBe(submitted);
       expect(admittedFallbackQueries).toBe(0);
       await view.unmount();
     } finally {

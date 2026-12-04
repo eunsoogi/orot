@@ -8,12 +8,6 @@ import {
 } from './attestedRecentMemoryProjection';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import { settleRecentPublication } from '../storage/settledRecentPublication';
-import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
-import { awaitIndependentReadSettlementResult } from '../storage/protectedReadEpoch';
-import {
-  recentInitialReadBudgetMs,
-  RecentWriterStillSettling,
-} from '../storage/recentReadWriterSettlement';
 
 type Position = { readonly key: string; readonly clock: string };
 type Row = { readonly key: string; readonly createdAt: string };
@@ -124,43 +118,9 @@ export async function readProtectedRecentMaterialPage(
       throw error;
     }
   };
-  const deadline = performance.now() + recentInitialReadBudgetMs;
-  let probe: ReturnType<typeof enter>;
-  // The native protection round trip can admit another same-owner writer
-  // between settlement and reacquisition. Keep the first-page budget, not a stale witness.
-  for (let retries = 0; ; retries++) {
-    try {
-      probe = enter();
-      break;
-    } catch (error) {
-      // Never retry a catalog/SQLite error or move a protected pagination cursor.
-      const remaining = deadline - performance.now();
-      if (
-        before ||
-        !(error instanceof BoundReadWitnessUnavailable) ||
-        !options.canRetry ||
-        !current() ||
-        retries >= 4 ||
-        remaining <= 0
-      )
-        throw error;
-      const settlement = await awaitIndependentReadSettlementResult(
-        lease.database,
-        remaining,
-        options.signal,
-      );
-      if (settlement === 'wait_expired' && options.settledOwner && current())
-        throw new RecentWriterStillSettling(lease.database, current);
-      if (
-        settlement !== 'settled' ||
-        !current() ||
-        !(await options.canRetry()) ||
-        !current() ||
-        performance.now() >= deadline
-      )
-        throw error;
-    }
-  }
+  // The probe asks no writer-settlement admission: a concurrent writer can
+  // neither refuse nor delay this page. Only a lost owner refuses entry.
+  const probe = enter();
   const witness = { ...probe.witness, dispose: probe.close };
   const width = 20;
   type Step =
@@ -216,26 +176,28 @@ export async function readProtectedRecentMaterialPage(
         const more = result.rows.length > width;
         const rows = result.rows.slice(0, width);
         const settledOwner = options.settledOwner;
+        const request = probe.requestWitness;
         return {
           kind: 'complete',
           witness,
           rows,
           more,
-          ...(settledOwner && {
-            settle: () =>
-              settleRecentPublication(
-                lease.database,
-                probe.requestWitness,
-                'material',
-                rows,
-                more,
-                // The guarded request still must be current to fork the stamp.
-                // Only its paint lifetime can be independent of that request.
-                options.paintOwner?.database === lease.database
-                  ? options.paintOwner.isCurrent
-                  : () => lease.isCurrent() && settledOwner(),
-              ),
-          }),
+          ...(settledOwner &&
+            request && {
+              settle: () =>
+                settleRecentPublication(
+                  lease.database,
+                  request,
+                  'material',
+                  rows,
+                  more,
+                  // The guarded request still must be current to fork the stamp.
+                  // Only its paint lifetime can be independent of that request.
+                  options.paintOwner?.database === lease.database
+                    ? options.paintOwner.isCurrent
+                    : () => lease.isCurrent() && settledOwner(),
+                ),
+            }),
         };
       }
       state = result.state;

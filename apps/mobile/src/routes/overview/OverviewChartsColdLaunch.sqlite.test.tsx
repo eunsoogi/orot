@@ -117,11 +117,12 @@ test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
       }
       await act(async () => writerReady.release());
       if (mode === 'startup-writer') {
-        // A foreground startup writer can outlast the previous chart timeout.
-        await act(
-          async () => new Promise(resolve => setTimeout(resolve, 2700)),
+        // The chart reads its own committed snapshot while a foreground
+        // startup writer is still held; it does not wait for that writer.
+        await waitFor(() =>
+          expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled(),
         );
-        expect(open).not.toHaveBeenCalled();
+        expect(open).toHaveBeenCalledTimes(1);
         expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
         await act(async () => {
           releaseStartupWriter.release();

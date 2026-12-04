@@ -1,4 +1,5 @@
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
+import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibilityEvents';
 import {
   useCallback,
   useEffect,
@@ -144,6 +145,29 @@ export function GeneratedReportDetailDestination({
   readRef.current = () => {
     read().catch(() => undefined);
   };
+  // A displayed report is not rechecked on every database write. Source
+  // deletions and data clears reach it through useRetainedRouteDataAccess. A
+  // committed saved-material or memory change, which can cascade into this
+  // report, rereads it in place: a removed report becomes unavailable, a kept
+  // one stays visible, and a genuine read failure still shows as a failure.
+  const rereadRef = useRef<() => void>(() => {});
+  rereadRef.current = () => {
+    if (!started.current) return;
+    if (stateRef.current.status !== 'ready') {
+      if (request.current) readRef.current();
+      return;
+    }
+    read({
+      keepVisible: true,
+      verify: async () => true,
+      claim: () => {},
+    }).catch(() => undefined);
+  };
+  useEffect(() => {
+    // Conversation reports already invalidate on conversation visibility.
+    if (row.origin === 'conversation') return;
+    return subscribeRecentMaterialChanges(() => rereadRef.current());
+  }, [row.origin]);
   useEffect(() => {
     if (started.current || !active || !ownsData()) return;
     started.current = true;

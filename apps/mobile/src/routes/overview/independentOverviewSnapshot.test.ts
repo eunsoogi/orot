@@ -66,7 +66,11 @@ test.each(['delete', 'wal'])(
   },
 );
 
-test('drift, cancellation across close, and loss of protection cannot publish or authorize fallback', async () => {
+// A commit by another connection during the read transaction no longer
+// discards the snapshot (no data_version recheck); At a Glance rereads on its
+// committed source-deletion invalidator. Owner loss and refused protection
+// still discard.
+test('a concurrent commit publishes the snapshot; owner loss and refused protection cannot publish', async () => {
   const f = openOpSqliteFileQueue();
   try {
     await f.database.execute('PRAGMA journal_mode=WAL');
@@ -85,7 +89,9 @@ test('drift, cancellation across close, and loss of protection cannot publish or
         },
         publish,
       ),
-    ).resolves.toBe('discarded');
+    ).resolves.toBe('published');
+    expect(publish).toHaveBeenCalledTimes(1);
+    publish.mockClear();
     let current = true;
     await expect(
       readIndependentOverviewSnapshot(

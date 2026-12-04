@@ -3,22 +3,18 @@ import {
   runMigrations,
   type SqlDatabase,
 } from '@orot/storage';
-import { reportRecentMediaAdmission } from '../../providers/recentMediaAdmissionDiagnostic';
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { openInterleavableRecentSourceDatabase } from '../testSupport/interleavableRecentSourceDatabase';
 
-jest.mock('../../providers/recentMediaAdmissionDiagnostic', () => ({
-  reportRecentMediaAdmission: jest.fn(),
-}));
-
 const sqlWrite = 'UPDATE synthetic_media_epoch SET revision=revision+1';
-const cursor = { id: 'fixture-before', createdAt: '2026-11-25T01:00:00Z' };
 
-test.each(['first missing', 'next missing', 'next revision changed'] as const)(
-  'emits exactly one fixed outcome for %s without publishing a retired page',
+// Replaces the former witness-refusal outcomes: a page read in one committed
+// transaction is shown even when a writer follows it before JavaScript
+// resumes, and an unguarded owner no longer turns the page into a failure.
+test.each(['unguarded owner', 'writer after native settlement'] as const)(
+  'publishes the committed media page with %s',
   async mode => {
-    jest.mocked(reportRecentMediaAdmission).mockClear();
     const f = openInterleavableRecentSourceDatabase();
     try {
       await runMigrations(f.database);
@@ -26,8 +22,7 @@ test.each(['first missing', 'next missing', 'next revision changed'] as const)(
         'CREATE TABLE synthetic_media_epoch(revision INTEGER)',
       );
       await f.database.execute('INSERT INTO synthetic_media_epoch VALUES(0)');
-      const repository = createRecordRepository(f.database);
-      await repository.put('source_record', {
+      await createRecordRepository(f.database).put('source_record', {
         id: 'synthetic-private-id',
         sourceKind: 'medical_document',
         ingestedAt: '2026-11-25T00:00:00Z',
@@ -35,35 +30,30 @@ test.each(['first missing', 'next missing', 'next revision changed'] as const)(
         provenance: { origin: 'imported', sourceRecordIds: [] },
         reviewState: { status: 'unreviewed' },
       });
-      const database =
-        mode === 'next revision changed'
+      const database: SqlDatabase =
+        mode === 'writer after native settlement'
           ? guardedNativeDatabase<SqlDatabase>({
               execute: (sql, binds) => f.database.execute(sql, binds),
               async transaction(operation) {
                 await f.database.transaction(operation);
-                // The catalog fetched a real page, but this native-settlement
-                // interleave retires the witness before JavaScript publication.
                 await database.execute(sqlWrite);
               },
             })
           : { ...f.database };
-      await expect(
-        readCommittedRecentSourcePage(
-          database,
-          mode === 'first missing' ? undefined : cursor,
-        ),
-      ).rejects.toThrow();
-      expect(reportRecentMediaAdmission).toHaveBeenCalledTimes(1);
-      expect(reportRecentMediaAdmission).toHaveBeenCalledWith(
-        mode === 'first missing' ? 'first_page' : 'next_page',
-        mode === 'first missing'
-          ? 'owner_missing'
-          : mode === 'next missing'
-            ? 'missing_witness'
-            : 'revision_changed',
-      );
+      const rows = await readCommittedRecentSourcePage(database);
+      expect(rows.map(row => row.id)).toEqual(['synthetic-private-id']);
     } finally {
       f.close();
     }
   },
 );
+
+test('a genuine SQLite failure still rejects the media page', async () => {
+  const f = openInterleavableRecentSourceDatabase();
+  try {
+    // No migrations: the source table is missing.
+    await expect(readCommittedRecentSourcePage(f.database)).rejects.toThrow();
+  } finally {
+    f.close();
+  }
+});

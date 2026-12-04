@@ -1,5 +1,4 @@
 import type { SqlDatabase } from '@orot/storage';
-import { independentReadMutation } from './protectedReadEpoch';
 
 export type OverviewReadContinuity = () => Promise<boolean>;
 export type OverviewProjectionPublication<T> = (
@@ -7,9 +6,12 @@ export type OverviewProjectionPublication<T> = (
   continuity?: OverviewReadContinuity,
   traceAttempt?: number,
 ) => void;
-/** A chart publication may be kept across an interrupted workout read only
- * while the same writer owner has made no write. No native lock generation,
- * scene stamp or protection witness takes part in this decision. */
+/** A chart publication may be kept across an interrupted workout read and
+ * enriched by deferred Steps while the same database owner is current. No
+ * writer stamp decides it: a write such as a Conversation tool event does not
+ * make the shown chart wrong, and real deletions reach At a Glance through its
+ * committed-change invalidators. No native lock generation, scene stamp or
+ * protection witness takes part in this decision. */
 export function bindOverviewReadContinuity<T>(
   input: {
     owner: SqlDatabase;
@@ -19,15 +21,9 @@ export function bindOverviewReadContinuity<T>(
   },
   confirm: () => Promise<boolean>,
 ) {
-  const writerStamp = input.protectedChart
-    ? independentReadMutation(input.owner)
+  const reprove: OverviewReadContinuity | undefined = input.protectedChart
+    ? async () => input.ownerIsCurrent()
     : undefined;
-  const reprove: OverviewReadContinuity | undefined =
-    writerStamp === undefined
-      ? undefined
-      : async () =>
-          input.ownerIsCurrent() &&
-          independentReadMutation(input.owner) === writerStamp;
   return {
     confirm,
     publish: (value: T, traceAttempt?: number) => {

@@ -1,7 +1,6 @@
 import { IOS_LIBRARY_PATH, open } from '@op-engineering/op-sqlite';
 import { AppState } from 'react-native';
 import { projectOverviewMetricSnapshot } from '../../routes/overview/metricLoader';
-import { awaitIndependentReadSettlementResult } from '../protectedReadEpoch';
 import {
   fixture,
   preferenceValue,
@@ -64,7 +63,10 @@ test('production adapter opens the same existing owner and publishes only after 
   expect(f.protectedDataAvailable).not.toHaveBeenCalled();
 });
 
-test('production adapter rejects writer revocation at synchronous close', async () => {
+// The snapshot was one committed read transaction; a later write on the
+// shared connection does not retire it. Real deletions reach At a Glance
+// through its committed source-deletion invalidator, which rereads.
+test('a shared-connection write during reader close keeps the committed snapshot', async () => {
   const f = fixture();
   let nativeWrite: ReturnType<typeof f.writer.execute> | undefined;
   f.close.mockImplementation(() => {
@@ -72,10 +74,10 @@ test('production adapter rejects writer revocation at synchronous close', async 
   });
   const publish = jest.fn();
   expect(await f.read(new Date(), new AbortController().signal, publish)).toBe(
-    'discarded',
+    'published',
   );
   await nativeWrite;
-  expect(publish).not.toHaveBeenCalled();
+  expect(publish).toHaveBeenCalledTimes(1);
 });
 
 test('a lock notification during the first read does not discard the chart', async () => {
@@ -172,77 +174,37 @@ test('legacy reader close does not authorize a protected projection', async () =
   expect(f.readerExecute).not.toHaveBeenCalled();
   expect(f.close).toHaveBeenCalledTimes(1);
   expect(publish).not.toHaveBeenCalled();
-  expect(await awaitIndependentReadSettlementResult(f.writer, 25)).toBe(
-    'settlement_failed',
-  );
 });
 
-test.each(['visible', 'covered'] as const)(
-  'a held chart with same-owner writer retirement reborrows only while %s',
-  async visibility => {
-    const f = fixture();
-    const route = new AbortController();
-    const publish = jest.fn(() => f.events.push('publish'));
-    const latch = () => {
-      let release!: () => void;
-      const pending = new Promise<void>(resolve => {
-        release = resolve;
-      });
-      return { release, pending };
-    };
-    const sqlGate = latch();
-    const reading = latch();
-    const writer = latch();
-    const dispatched = latch();
-    let first = true;
-    const execute = f.readerExecute.getMockImplementation()!;
-    f.readerExecute.mockImplementation(async (sql, bindings) => {
-      const rows = await execute(sql, bindings);
-      if (first && sql.includes('health_context_generation')) {
-        first = false;
-        reading.release();
-        await sqlGate.pending;
-      }
-      return rows;
-    });
-    f.rawWriter.execute.mockImplementationOnce(async () => {
-      dispatched.release();
-      await writer.pending;
-      f.events.push('writer-settled');
-      return { rows: [] };
-    });
-    const result = f.read(
-      new Date(),
-      new AbortController().signal,
-      publish,
-      undefined,
-      () => ({ signal: route.signal, current: () => !route.signal.aborted }),
-    );
-    let mutating: ReturnType<typeof f.writer.execute> | undefined;
-    try {
-      await reading.pending;
-      mutating = f.writer.execute('DELETE FROM health_observations');
-      sqlGate.release();
-      await dispatched.pending;
-      expect(f.close).toHaveBeenCalledTimes(1);
-      expect(publish).not.toHaveBeenCalled();
-      if (visibility === 'covered') {
-        route.abort();
-        await expect(result).resolves.toBe('discarded');
-        expect(f.close).toHaveBeenCalledTimes(1);
-      } else {
-        writer.release();
-        await mutating;
-        await expect(result).resolves.toBe('published');
-        expect(f.events.join(',')).toBe(
-          'begin,close,writer-settled,begin,settled,close,publish',
-        );
-        expect(publish).toHaveBeenCalledTimes(1);
-      }
-    } finally {
-      sqlGate.release();
-      writer.release();
-      await mutating;
+test('a held chart publishes its committed snapshot once while a shared-connection writer runs', async () => {
+  const f = fixture();
+  const publish = jest.fn(() => f.events.push('publish'));
+  let releaseSql!: () => void;
+  let reached!: () => void;
+  const sqlGate = new Promise<void>(resolve => {
+    releaseSql = resolve;
+  });
+  const reading = new Promise<void>(resolve => {
+    reached = resolve;
+  });
+  let first = true;
+  const execute = f.readerExecute.getMockImplementation()!;
+  f.readerExecute.mockImplementation(async (sql, bindings) => {
+    const rows = await execute(sql, bindings);
+    if (first && sql.includes('health_context_generation')) {
+      first = false;
+      reached();
+      await sqlGate;
     }
-  },
-);
+    return rows;
+  });
+  const result = f.read(new Date(), new AbortController().signal, publish);
+  await reading;
+  const mutating = f.writer.execute('DELETE FROM health_observations');
+  releaseSql();
+  await mutating;
+  await expect(result).resolves.toBe('published');
+  // One reader connection, no writer wait, no reborrow.
+  expect(f.events.join(',')).toBe('begin,settled,close,publish');
+  expect(publish).toHaveBeenCalledTimes(1);
+});

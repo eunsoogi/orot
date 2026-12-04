@@ -36,9 +36,9 @@ jest.mock('../recentSourceReader', () => ({
 test.each([
   ['settings Back', 1, 0],
   ['ordinary foreground', 1, 0],
-  ['first open before publication', 5, 1],
+  ['first open before publication', 1, 1],
 ] as const)(
-  'reads a fresh revision during first publish and retains it on navigation: %s',
+  'publishes the first page across a concurrent write and retains it on navigation: %s',
   async (journey, stamp, writeCount) => {
     AppState.currentState = 'active';
     jest
@@ -67,16 +67,12 @@ test.each([
             ...tx,
             async execute(sql, binds) {
               const result = await tx.execute(sql, binds);
-              if (
-                armed &&
-                sql.startsWith('SELECT total_changes() AS local') &&
-                ++samples === stamp
-              ) {
+              if (armed && sql.startsWith('SELECT') && ++samples === stamp) {
                 conflicts++;
                 samples = 0;
                 armed = conflicts < writeCount;
-                // An ordinary guarded write crosses the read witness without
-                // changing the eligible row, protected owner, or permission.
+                // An ordinary guarded write lands inside the first page read
+                // without changing the eligible row, owner, or permission.
                 await database.execute('UPDATE lifecycle_fixture SET used = 1');
               }
               return result;

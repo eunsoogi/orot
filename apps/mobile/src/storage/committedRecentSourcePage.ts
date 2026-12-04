@@ -3,7 +3,6 @@ import { settleRecentPublication } from './settledRecentPublication';
 import {
   createBoundReadResultWitness,
   type BoundReadResultWitness,
-  BoundReadRevisionChanged,
 } from './boundReadResultWitness';
 import {
   listRecentSourcePage,
@@ -12,17 +11,6 @@ import {
   type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
-import {
-  acquireIndependentReadEpoch,
-  awaitIndependentReadSettlementResult,
-} from './protectedReadEpoch';
-import { reportRecentMediaAdmission } from '../providers/recentMediaAdmissionDiagnostic';
-
-import {
-  recentInitialReadBudgetMs,
-  RecentWriterStillSettling,
-} from './recentReadWriterSettlement';
-const maxInitialContentionRetries = 4;
 
 type SettledMedia = Readonly<{
   owner: () => boolean;
@@ -31,20 +19,20 @@ type SettledMedia = Readonly<{
   ): void;
 }>;
 
-/** A single indexed read takes a turn on the same queue as protected writes.
- * Return no candidate, rather than a mixed snapshot, when a direct mutation
- * interleaves. Genuine SQL/transaction errors still reject without retry. */
-async function tryPage(
+/** One indexed read takes a single turn on the shared connection. Exclusive
+ * transaction admission already keeps any other statement out of it, so its
+ * rows are one committed snapshot: no app-side epoch decides whether they may
+ * be shown, and an unrelated concurrent writer (for example a Conversation
+ * tool event) cannot turn them into a failure. Genuine SQL or transaction
+ * errors still reject. The optional settled-paint sensor only decides whether
+ * a retained-paint receipt is issued; losing it never hides the rows. */
+async function readPage(
   database: SqlDatabase,
   before: RecentSourceCursor | undefined,
   signal?: AbortSignal,
   settled?: SettledMedia,
-): Promise<
-  | { readonly rows: readonly RecentSourceRow[] }
-  | { readonly missing: 'missing_witness' | 'revision_changed' }
-> {
+): Promise<readonly RecentSourceRow[]> {
   const snapshot: {
-    epoch?: ReturnType<typeof acquireIndependentReadEpoch>;
     rows?: readonly RecentSourceRow[];
     queryFailed?: boolean;
     witness?: BoundReadResultWitness;
@@ -54,7 +42,6 @@ async function tryPage(
       await snapshot.witness?.sample(tx);
     } catch {
       // Optional paint authorization is not the ordinary media query verdict.
-      // Its epoch still controls the existing retry path after settlement.
       snapshot.witness?.dispose();
       snapshot.witness = undefined;
     }
@@ -63,8 +50,6 @@ async function tryPage(
     await database
       .transaction(async tx => {
         if (signal?.aborted) return;
-        snapshot.epoch = acquireIndependentReadEpoch(database);
-        if (!snapshot.epoch) return;
         if (settled) {
           snapshot.witness = createBoundReadResultWitness(
             database,
@@ -97,100 +82,43 @@ async function tryPage(
       });
     if (snapshot.queryFailed)
       throw new Error('Committed recent sources are unavailable.');
-    if (!signal?.aborted && snapshot.epoch?.current() && snapshot.rows) {
-      if (settled && snapshot.witness) {
-        const receipt = settleRecentPublication(
-          database,
-          snapshot.witness,
-          'media',
-          snapshot.rows.map(row => ({ key: row.id, createdAt: row.createdAt })),
-          snapshot.rows.length === 20,
-          settled.owner,
-        );
-        if (receipt) {
-          try {
-            settled.onSettled(receipt);
-          } catch (error) {
-            receipt.dispose();
-            throw error;
-          }
+    if (signal?.aborted || !snapshot.rows) return [];
+    if (settled && snapshot.witness) {
+      const receipt = settleRecentPublication(
+        database,
+        snapshot.witness,
+        'media',
+        snapshot.rows.map(row => ({ key: row.id, createdAt: row.createdAt })),
+        snapshot.rows.length === 20,
+        settled.owner,
+      );
+      if (receipt) {
+        try {
+          settled.onSettled(receipt);
+        } catch (error) {
+          receipt.dispose();
+          throw error;
         }
       }
-      return { rows: snapshot.rows };
     }
-    reportRecentSourceFailure(
-      'recent_records_media_witness',
-      snapshot.epoch ? new BoundReadRevisionChanged() : undefined,
-      signal,
-    );
-    return { missing: snapshot.epoch ? 'revision_changed' : 'missing_witness' };
+    return snapshot.rows;
   } finally {
     snapshot.witness?.dispose();
-    snapshot.epoch?.dispose();
   }
 }
 
-/** Read a fresh first page after bounded startup contention; every admission
- * rechecks the same route. Never reuse a snapshot, retry SQLite errors, or outlive the
- * owning tab/route's cancellation. Other metadata streams remain independent. */
+/** Read one committed page of recent sources for the owning tab or route.
+ * Cancellation returns no rows; SQLite errors reject without retry. The
+ * `canRetry` and `ownsInitialRead` arguments remain for callers that used to
+ * gate writer-settlement retries; a read no longer waits for writers. */
 export async function readCommittedRecentSourcePage(
   database: SqlDatabase,
   before?: RecentSourceCursor,
   signal?: AbortSignal,
-  canRetry?: () => Promise<boolean>,
+  _canRetry?: () => Promise<boolean>,
   settled?: SettledMedia,
-  ownsInitialRead = settled?.owner,
+  _ownsInitialRead = settled?.owner,
 ): Promise<readonly RecentSourceRow[]> {
   if (signal?.aborted) return [];
-  const initial = await tryPage(database, before, signal, settled);
-  if ('rows' in initial) return initial.rows;
-  let missing = initial.missing;
-  const deadline = performance.now() + recentInitialReadBudgetMs;
-  const report = (outcome: Parameters<typeof reportRecentMediaAdmission>[1]) =>
-    reportRecentMediaAdmission(before ? 'next_page' : 'first_page', outcome);
-  const stop = (
-    outcome: Parameters<typeof reportRecentMediaAdmission>[1],
-  ): readonly RecentSourceRow[] => {
-    if (signal?.aborted) {
-      report('cancelled');
-      return [];
-    }
-    report(outcome);
-    throw new Error('Committed recent sources are unavailable.');
-  };
-  // A cursor from an earlier page cannot be moved on a replacement epoch.
-  if (before) return stop(missing);
-  for (
-    let attempt = 0;
-    attempt < maxInitialContentionRetries && !signal?.aborted;
-    attempt++
-  ) {
-    const remaining = deadline - performance.now();
-    if (remaining <= 0) return stop('budget_expired');
-    const settle = await awaitIndependentReadSettlementResult(
-      database,
-      remaining,
-      signal,
-    );
-    if (settle === 'wait_expired' && ownsInitialRead?.() && !signal?.aborted) {
-      report(settle);
-      throw new RecentWriterStillSettling(database, ownsInitialRead);
-    }
-    if (settle !== 'settled') return stop(settle);
-    if (signal?.aborted) return stop('cancelled');
-    if (canRetry && !(await canRetry())) return stop('readmission_refused');
-    if (signal?.aborted) return stop('cancelled');
-    if (performance.now() >= deadline) return stop('budget_expired');
-    const fresh = await tryPage(database, before, signal, settled);
-    if ('rows' in fresh) {
-      report('recovered');
-      return fresh.rows;
-    }
-    missing = fresh.missing;
-  }
-  return stop(
-    missing === 'revision_changed'
-      ? 'cap_revision_changed'
-      : 'cap_missing_witness',
-  );
+  return readPage(database, before, signal, settled);
 }

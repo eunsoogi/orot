@@ -86,7 +86,7 @@ function mountRecords() {
   );
 }
 
-test('first Records entry after v17 upgrade waits for both first pages without an error flash during direct startup contention', async () => {
+test('first Records entry after v17 upgrade shows both committed first pages without an error flash during direct startup contention', async () => {
   const entered = holdRecentTestPage<void>();
   const startup = holdRecentTestPage<void>();
   const f = openInterleavableRecentSourceDatabase(query => {
@@ -110,16 +110,22 @@ test('first Records entry after v17 upgrade waits for both first pages without a
       await new Promise<void>(resolve => setImmediate(resolve));
       await new Promise<void>(resolve => setImmediate(resolve));
     });
-    expect(screen.queryByTestId('records-recent-source-visit:30')).toBeNull();
+    // Display admission no longer holds the saved report behind the writer.
+    expect(
+      await screen.findByTestId('records-recent-source-visit:30'),
+    ).toBeTruthy();
     expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
     expect(screen.queryByTestId('records-recent-sources-retry')).toBeNull();
-    expect(screen.getByTestId('records-recent-sources-loading')).toBeTruthy();
+    // The held direct startup PRAGMA neither defers nor fails the media page.
+    expect(
+      await screen.findByText('Synthetic carried-forward file'),
+    ).toBeTruthy();
     // Keep the same startup writer held beyond the old one-second failure edge.
     await act(async () => {
       await new Promise<void>(resolve => setTimeout(resolve, 1_150));
     });
     expect(screen.queryByTestId('records-recent-sources-retry')).toBeNull();
-    expect(screen.getByTestId('records-recent-sources-loading')).toBeTruthy();
+    expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
     await act(async () => {
       startup.resolve();
       await operation;
@@ -163,7 +169,7 @@ test('an indexed source failure leaves the verified report visible without banne
   }
 });
 
-test('settles the deferred media read based on SQLite after startup contention', async () => {
+test('publishes the media page read from SQLite during startup contention without a native re-admission', async () => {
   const startup = holdRecentTestPage<void>();
   let allowed = true;
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -182,12 +188,16 @@ test('settles the deferred media read based on SQLite after startup contention',
     await waitFor(() =>
       expect(loadRecentSourceMaterial).toHaveBeenCalledTimes(1),
     );
-    expect(screen.queryByTestId('records-recent-source-visit:30')).toBeNull();
+    expect(
+      await screen.findByTestId('records-recent-source-visit:30'),
+    ).toBeTruthy();
     await act(async () => {
       await new Promise<void>(resolve => setImmediate(resolve));
       await new Promise<void>(resolve => setImmediate(resolve));
     });
-    expect(screen.getByTestId('records-recent-sources-loading')).toBeTruthy();
+    expect(
+      await screen.findByText('Synthetic carried-forward file'),
+    ).toBeVisible();
     allowed = false;
     await act(async () => {
       startup.resolve();

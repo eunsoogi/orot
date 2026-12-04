@@ -75,7 +75,11 @@ test.each(['rollback', 'commit'] as const)(
   },
 );
 
-test('a deferred direct startup PRAGMA must not settle the first media page as failed', async () => {
+// A held direct startup statement neither fails the first media page nor
+// makes it wait for writer settlement and an owner recheck: the page is one
+// committed transaction and shows its rows. (Replaces the former deferral,
+// owner-recheck and 2.5 s budget cases, whose writer waits were removed.)
+test('a held direct startup PRAGMA does not fail or defer the first media page', async () => {
   let entered!: () => void;
   let release!: () => void;
   const dispatched = new Promise<void>(done => {
@@ -90,27 +94,16 @@ test('a deferred direct startup PRAGMA must not settle the first media page as f
     return held;
   });
   let drainStartup: Promise<unknown> | undefined;
-  let drainPage: Promise<unknown> | undefined;
   try {
     await runMigrations(f.database);
     await createRecordRepository(f.database).put('source_record', fixture);
     const startup = f.database.execute('PRAGMA temp_store = MEMORY');
     drainStartup = startup;
     await dispatched;
-    const settled = jest.fn();
-    const page = readCommittedRecentSourcePage(f.database).then(
-      settled,
-      settled,
-    );
-    drainPage = page;
-    // Let the first queued read execute and its native callback settle.
-    await new Promise<void>(resolve => setImmediate(resolve));
-    await new Promise<void>(resolve => setImmediate(resolve));
-    expect(settled).not.toHaveBeenCalled();
-    release();
-    await startup;
-    await page;
-    expect(settled).toHaveBeenCalledWith([
+    const check = jest.fn(async () => true);
+    await expect(
+      readCommittedRecentSourcePage(f.database, undefined, undefined, check),
+    ).resolves.toEqual([
       {
         id: fixture.id,
         kind: fixture.sourceKind,
@@ -118,127 +111,25 @@ test('a deferred direct startup PRAGMA must not settle the first media page as f
         title: fixture.title,
       },
     ]);
+    expect(check).not.toHaveBeenCalled();
   } finally {
     release();
-    await Promise.allSettled([drainStartup, drainPage]);
+    await Promise.allSettled([drainStartup]);
     f.close();
   }
 });
 
-test('changing owners cancels the queued first-page deferral without issuing the second query', async () => {
-  let release!: () => void;
-  const held = new Promise<void>(done => {
-    release = done;
-  });
-  const f = openInterleavableRecentSourceDatabase(query =>
-    query === 'PRAGMA temp_store = MEMORY' ? held : undefined,
-  );
+test('a cancelled owner reads no media page', async () => {
+  const f = openInterleavableRecentSourceDatabase();
   const owner = new AbortController();
-  let startup: Promise<unknown> | undefined;
   try {
     await runMigrations(f.database);
     await createRecordRepository(f.database).put('source_record', fixture);
-    startup = f.database.execute('PRAGMA temp_store = MEMORY');
-    const check = jest.fn(async () => true);
-    const page = readCommittedRecentSourcePage(
-      f.database,
-      undefined,
-      owner.signal,
-      check,
-    );
-    await new Promise<void>(resolve => setImmediate(resolve));
-    await new Promise<void>(resolve => setImmediate(resolve));
     owner.abort();
-    // Resolve before the old startup call, not at the full timeout.
-    await expect(page).resolves.toEqual([]);
-    expect(check).not.toHaveBeenCalled();
+    await expect(
+      readCommittedRecentSourcePage(f.database, undefined, owner.signal),
+    ).resolves.toEqual([]);
   } finally {
-    owner.abort();
-    release();
-    await startup?.catch(() => undefined);
     f.close();
   }
 });
-
-test.each(['current', 'revoked', 'deadline'] as const)(
-  'two separate settled startup crossings recheck the same first-page owner: %s',
-  async owner => {
-    function deferred() {
-      let resolve!: () => void;
-      const promise = new Promise<void>(done => {
-        resolve = done;
-      });
-      return { promise, resolve };
-    }
-    const crossings = [
-      { started: deferred(), settle: deferred() },
-      { started: deferred(), settle: deferred() },
-    ];
-    let next = 0;
-    const f = openInterleavableRecentSourceDatabase(query => {
-      if (query !== 'PRAGMA temp_store = MEMORY') return;
-      const crossing = crossings[next++]!;
-      crossing.started.resolve();
-      return crossing.settle.promise;
-    });
-    const result = jest.fn();
-    const flushQueue = async () => {
-      await new Promise<void>(resolve => setImmediate(resolve));
-      await new Promise<void>(resolve => setImmediate(resolve));
-    };
-    let first: Promise<unknown> | undefined;
-    let another: Promise<unknown> | undefined;
-    let page: Promise<unknown> | undefined;
-    let elapsed = 0;
-    const clock = jest
-      .spyOn(performance, 'now')
-      .mockImplementation(() => elapsed);
-    const check = jest.fn(async () => true);
-    check
-      .mockImplementationOnce(async () => {
-        // A different startup owner can submit while the route revalidates
-        // its first fresh attempt; this second mutation is real SQLite.
-        another = f.database.execute('PRAGMA temp_store = MEMORY');
-        await crossings[1]!.started.promise;
-        return true;
-      })
-      .mockImplementationOnce(async () => {
-        // A slow owner read does not extend the original startup window.
-        if (owner === 'deadline') elapsed = 2_501;
-        return owner !== 'revoked';
-      });
-    try {
-      await runMigrations(f.database);
-      await createRecordRepository(f.database).put('source_record', fixture);
-      first = f.database.execute('PRAGMA temp_store = MEMORY');
-      await crossings[0]!.started.promise;
-      page = readCommittedRecentSourcePage(
-        f.database,
-        undefined,
-        undefined,
-        check,
-      ).then(result, result);
-      await flushQueue();
-      expect(result).not.toHaveBeenCalled();
-      crossings[0]!.settle.resolve();
-      await first;
-      await crossings[1]!.started.promise;
-      await flushQueue();
-      crossings[1]!.settle.resolve();
-      await another;
-      await page;
-      expect(result).toHaveBeenCalledTimes(1);
-      if (owner === 'current')
-        expect(result).toHaveBeenCalledWith([
-          expect.objectContaining({ id: fixture.id }),
-        ]);
-      else expect(result).toHaveBeenCalledWith(expect.any(Error));
-      expect(check).toHaveBeenCalledTimes(2);
-    } finally {
-      clock.mockRestore();
-      for (const crossing of crossings) crossing.settle.resolve();
-      await Promise.allSettled([first, another, page]);
-      f.close();
-    }
-  },
-);

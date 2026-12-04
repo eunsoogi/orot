@@ -1,5 +1,4 @@
 import { readSelected, openSummaryReader } from './readSelectedGeneratedReport';
-import { holdOverviewSavedReportContinuity } from './overviewSavedReportContinuity';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
@@ -87,16 +86,19 @@ export function createGeneratedReportReader(
       if (prepareHistorical)
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
       if (signal.aborted) return null;
+      // A retained detail is owned by its exact database owner and request
+      // only. No display-time writer epoch is held, so an unrelated write
+      // (such as a Conversation tool event) cannot retire a displayed body.
+      // Committed deletions reach the destination through change events.
       const dataOwner =
-        retainedDisplay && owns && onHistoricalProtectionLost
-          ? holdOverviewSavedReportContinuity({
-              database,
-              signal,
-              owns: () => owns(database),
-              retire: onHistoricalProtectionLost,
-            })
+        retainedDisplay && owns
+          ? {
+              current: () => !signal.aborted && owns(database),
+              confirm: async () => !signal.aborted && owns(database),
+              dispose: () => {},
+            }
           : undefined;
-      if (retainedDisplay && owns && !dataOwner) return null;
+      if (dataOwner && !dataOwner.current()) return null;
       let displayed = false;
       try {
         const result = await readSelected(

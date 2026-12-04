@@ -9,11 +9,10 @@ import {
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import {
-  BoundReadRevisionChanged,
   BoundReadWitnessUnavailable,
   createBoundReadResultWitness,
-  guardedBoundTransaction,
 } from '../storage/boundReadResultWitness';
+import { protectedSqlRead } from '../storage/guardedMutationBoundary';
 
 const agentKeyPrefix = 'memory:agent:';
 const probeSize = 8;
@@ -147,47 +146,67 @@ export function openAttestedMemoryProbe(
   signal: AbortSignal,
 ) {
   const currentOwner = () => !signal.aborted && isRouteCurrent();
-  // Do not queue a new catalog behind a writer already known to be dirty.
-  // Its next statement could invalidate a same-connection witness before the
-  // queued catalog even starts. Wait for native settlement at first admission.
-  const sensor = createBoundReadResultWitness(database, currentOwner, {
+  if (!currentOwner()) throw new BoundReadWitnessUnavailable();
+  // Optional: only decides whether a retained-paint receipt can be issued.
+  // A concurrent writer (such as a Conversation tool event) may retire it;
+  // that drops the receipt but never refuses or fails the page itself.
+  let sensor = createBoundReadResultWitness(database, currentOwner, {
     requireSettledOwner: true,
   });
-  if (!sensor || !currentOwner()) {
+  const dropSensor = () => {
     sensor?.dispose();
-    throw new BoundReadWitnessUnavailable();
-  }
+    sensor = undefined;
+  };
+  const sampleOptional = async (tx: SqlExecutor) => {
+    if (!sensor) return;
+    try {
+      await sensor.sample(tx);
+    } catch {
+      dropSensor();
+    }
+  };
+  const requireOwner = () => {
+    if (!currentOwner()) throw new BoundReadWitnessUnavailable();
+  };
+  /** Each step is one exclusive transaction: a committed snapshot that no
+   * other statement can interleave with. Only SELECT-class statements run. */
+  const readTransaction = (work: (tx: SqlExecutor) => Promise<void>) =>
+    database.transaction(async native => {
+      await sampleOptional(native);
+      await work({
+        async execute(sql, binds) {
+          requireOwner();
+          if (!protectedSqlRead(sql)) throw new BoundReadWitnessUnavailable();
+          return native.execute(sql, binds);
+        },
+      });
+      await sampleOptional(native);
+    });
   const close = () => {
-    sensor.dispose();
+    dropSensor();
     signal.removeEventListener('abort', close);
   };
   signal.addEventListener('abort', close, { once: true });
   return {
     close,
-    requestWitness: sensor,
+    get requestWitness() {
+      return sensor;
+    },
     witness: {
-      isCurrent: sensor.current,
-      requireCurrent: sensor.requireCurrent,
-      async verify(rethrowRevision?: true) {
-        try {
-          await guardedBoundTransaction(database, sensor, async () => {});
-          sensor.requireCurrent();
-          return true;
-        } catch (error) {
-          if (rethrowRevision && error instanceof BoundReadRevisionChanged)
-            throw error;
-          return false;
-        }
+      // Ownership only: the route, owner and cancellation. No database
+      // revision or writer epoch decides whether a page may stay visible.
+      isCurrent: currentOwner,
+      requireCurrent: requireOwner,
+      async verify() {
+        return currentOwner();
       },
     },
     async ordinary(before?: CatalogCursor, limit?: number) {
       let rows: readonly RecentMaterialRow[] = [];
-      await guardedBoundTransaction(database, sensor, async tx => {
+      await readTransaction(async tx => {
         rows = await readCatalog(tx, before, true, signal, limit);
       });
-      // Native settlement can yield to a writer after the final sample.
-      // Keep the typed revision error so only a fresh first page can restart.
-      sensor.requireCurrent();
+      requireOwner();
       return rows;
     },
     async read(before?: CatalogCursor, resume?: AgentProbeCursor) {
@@ -198,7 +217,7 @@ export function openAttestedMemoryProbe(
         | 'recent_records_agent_schema'
         | 'recent_records_agent_legacy' = 'recent_records_agent_slice';
       try {
-        await guardedBoundTransaction(database, sensor, async tx => {
+        await readTransaction(async tx => {
           phase = 'recent_records_agent_schema';
           const schema = await tx.execute(
             "SELECT name,sql FROM sqlite_master WHERE name IN ('" +
@@ -231,7 +250,7 @@ export function openAttestedMemoryProbe(
             schema.rows.some(row => row.name === 'memory_parent_quarantine'),
           );
         });
-        sensor.requireCurrent();
+        requireOwner();
         if (!result) throw new BoundReadWitnessUnavailable();
         return result;
       } catch (error) {

@@ -63,11 +63,11 @@ test.each([
         );
       if (phase === 'slice')
         await f.database.execute('DROP INDEX agent_memory_recent_metadata_idx');
-      // A spread connection is the same methods, but not the admitted owner.
-      const database = phase === 'witness' ? { ...f.database } : f.database;
+      // A lost owner is the only remaining refusal before the first read.
+      const database = f.database;
       await expect(
         readProtectedRecentMaterialPage(
-          { database, isCurrent: () => true },
+          { database, isCurrent: () => phase !== 'witness' },
           undefined,
           options(),
         ),
@@ -121,8 +121,10 @@ test('only fixed dispositions distinguish revision, cancellation and driver text
   ]);
 });
 
+// Display-time revision checks were removed: a committed writer between the
+// native settlement and React publication no longer fails the page.
 test.each(['catalog', 'slice'] as const)(
-  'a real SQLite writer between native settlement and React keeps a retryable %s revision failure',
+  'a real SQLite writer after the %s read keeps the committed page and reports nothing',
   async phase => {
     const f = openInterleavableRecentSourceDatabase();
     let remaining = phase === 'catalog' ? 1 : 2;
@@ -141,30 +143,24 @@ test.each(['catalog', 'slice'] as const)(
         'CREATE TABLE recent_late_write(changed INTEGER)',
       );
       await f.database.execute('INSERT INTO recent_late_write VALUES(0)');
-      const lease = { database, isCurrent: () => true };
-      await expect(
-        readProtectedRecentMaterialPage(lease, undefined, options()),
-      ).rejects.toBeInstanceOf(BoundReadRevisionChanged);
-      expect(
-        (await database.execute('SELECT changed FROM recent_late_write')).rows,
-      ).toEqual([{ changed: 1 }]);
-      expect(report.mock.calls).toEqual([
-        ['storage', 'recent_records_agent_' + phase, 'stale_evidence'],
-      ]);
-      const fresh = await readProtectedRecentMaterialPage(
-        lease,
+      const page = await readProtectedRecentMaterialPage(
+        { database, isCurrent: () => true },
         undefined,
         options(),
       );
       try {
-        expect(fresh.kind).toBe('complete');
-        if (fresh.kind === 'complete')
-          expect(fresh.rows.map(row => row.key)).toContain(
+        expect(page.kind).toBe('complete');
+        if (page.kind === 'complete')
+          expect(page.rows.map(row => row.key)).toContain(
             'memory:agent:synthetic-failure-fixture',
           );
       } finally {
-        fresh.witness.dispose();
+        page.witness.dispose();
       }
+      expect(
+        (await database.execute('SELECT changed FROM recent_late_write')).rows,
+      ).toEqual([{ changed: 1 }]);
+      expect(report).not.toHaveBeenCalled();
     } finally {
       f.close();
     }
