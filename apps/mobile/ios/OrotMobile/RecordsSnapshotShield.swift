@@ -51,9 +51,7 @@ final class RecordsSnapshotShield {
         parkedGeneration = generation
         return generation
     }
-
     enum ParkedResume { case waitingForActivation, resumed, retired }
-
     func resumeParkedOwner(_ view: UIView, generation stamp: Int) -> ParkedResume {
         guard parkedGeneration == stamp, generation == stamp,
               owner === view, let window, view.window === window,
@@ -93,7 +91,6 @@ final class RecordsSnapshotShield {
             conceal(in: window, scene: scene)
         }
     }
-
     func sceneResumed(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene else { return }
         suspended = false
@@ -108,7 +105,6 @@ final class RecordsSnapshotShield {
         }
         conceal(in: window, scene: scene)
     }
-
     func protectionDidUnlock(in window: UIWindow, scene: UIWindowScene) {
         guard self.window === window, self.scene === scene else { return }
         locked = false
@@ -123,22 +119,18 @@ final class RecordsSnapshotShield {
         return generation
     }
 
-    /// Diagnostic observation of the same owner after layout, independent of JS cover delivery.
-    func isUncoveredPresentation(owner: UIView) -> Bool {
+    /// Require the exact active owner before observing or acknowledging a frame.
+    private func ownsActivePresentation(_ view: UIView) -> Bool {
         guard let window, let scene else { return false }
-        return self.owner === owner && owner.window === window && window.windowScene === scene &&
-            !suspended && !locked && cover == nil && parkedGeneration == nil &&
-            scene.activationState == .foregroundActive && UIApplication.shared.isProtectedDataAvailable
+        return owner === view && view.window === window && window.windowScene === scene &&
+            !suspended && !locked && scene.activationState == .foregroundActive &&
+            UIApplication.shared.isProtectedDataAvailable
     }
-
-    /// Call only from the exact native owner after a newly admitted commit.
-    /// A generic JS foreground flag is never sufficient.
+    func isUncoveredPresentation(owner: UIView) -> Bool {
+        ownsActivePresentation(owner) && cover == nil && parkedGeneration == nil
+    }
     func acknowledgePresented(owner: UIView, generation: Int) -> Bool {
-        guard let window, let scene, self.owner === owner, owner.window === window,
-              generation == self.generation, window.windowScene === scene,
-              !suspended, !locked,
-              scene.activationState == .foregroundActive,
-              UIApplication.shared.isProtectedDataAvailable,
+        guard ownsActivePresentation(owner), let window, generation == self.generation,
               cover?.superview === window || cover?.superview === owner
         else { return false }
         cover?.removeFromSuperview()

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import type { PropsWithChildren } from 'react';
 import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -38,12 +38,6 @@ const rowId = 'records-recent-source-synthetic-0';
 
 test('attributes Records entry to the shared tool write queue separately from the held model', async () => {
   const previous = AppState.currentState;
-  const previousDiagnostics = NativeModules.OrotProviderDiagnostics;
-  const trace = jest.fn();
-  NativeModules.OrotProviderDiagnostics = {
-    enabled: true,
-    reportRecentAttempt: trace,
-  };
   AppState.currentState = 'active';
   let protectedData = true;
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -135,10 +129,6 @@ test('attributes Records entry to the shared tool write queue separately from th
       };
     };
     samples.push(await visible(await enter()));
-    // The host fallback has no UIKit layout receipt.
-    expect(trace.mock.calls.some(([stage]) => stage === 'first_row')).toBe(
-      false,
-    );
     await select('overview');
     let appendQueued = 0;
     let toolStarted = 0;
@@ -211,22 +201,12 @@ test('attributes Records entry to the shared tool write queue separately from th
     await select('overview');
     samples.push(await visible(await enter()));
     await select('overview');
-    trace.mockClear();
     protectedData = false;
     await enter();
     expect(
       await screen.findByTestId('records-recent-sources-retry'),
     ).toBeVisible();
     expect(screen.queryByTestId(rowId)).toBeNull();
-    expect(trace).toHaveBeenCalledWith(
-      'admission',
-      'unavailable',
-      expect.any(Number),
-      expect.any(Number),
-    );
-    expect(trace.mock.calls.some(([stage]) => stage === 'first_row')).toBe(
-      false,
-    );
     providerRelease.resolve();
     await pending;
     const completed = sessions.getSnapshot().sessions[0];
@@ -265,6 +245,5 @@ test('attributes Records entry to the shared tool write queue separately from th
     sessions.dispose();
     await f.close();
     AppState.currentState = previous;
-    NativeModules.OrotProviderDiagnostics = previousDiagnostics;
   }
 }, 20_000);

@@ -49,7 +49,6 @@ function comparePosition(left: Position, right: Position): number {
   if (left.clock !== right.clock) return left.clock > right.clock ? -1 : 1;
   return compareBinary(right.key, left.key);
 }
-
 /**
  * Certify only a full visible material prefix or an actually exhausted merge.
  * A raw, even denied slot proves that every unseen attested row is older.

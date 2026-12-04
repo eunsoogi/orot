@@ -6,7 +6,7 @@ import {
 import { createRecentPublicationStage } from './recentPublicationStage';
 import {
   reportRecentReadStage,
-  reportRecentReadCompletion,
+  verifyRecentReadAdmission,
   observeRecentReadStage,
   enterRecentReadGate,
 } from './recentSavedMaterialReadDiagnostics';
@@ -28,14 +28,11 @@ export type {
 } from './recentSavedMaterialPageTypes';
 import type { Dispatch, SetStateAction } from 'react';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { isProtectedDataReadable } from './recentDataProtection';
 export { isProtectedDataReadable } from './recentDataProtection';
 import { BoundReadRevisionChanged } from '../storage/boundReadResultWitness';
 import { recentPageSize } from './RecordsRecentTimeline';
 import { linkRecentRefresh, type RecentPageRefresh } from './recentPageRefresh';
-
 import { recoverRecentRead } from './recentReadRecovery';
-
 export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   ports: {
     readonly publishSettled?: (receipt?: SettledRecentReceipt) => void;
@@ -105,26 +102,8 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       setState(previous => (previous === 'loading' ? 'ready' : previous));
   };
   const unlink = epoch && linkRecentRefresh(epoch, operation, release);
-  const verify = async () => {
-    if (!current() || !protection?.bridgeAvailable) return false;
-    reportRecentReadStage('recent_records_admission', 'started');
-    traceRecentReadAttempt(operation.signal, 'admission', 'started');
-    const admitted = await isProtectedDataReadable(protection);
-    const outcome = reportRecentReadCompletion(
-      'recent_records_admission',
-      current,
-      admitted,
-    );
-    if (outcome)
-      traceRecentReadAttempt(
-        operation.signal,
-        'admission',
-        outcome === 'failed' ? 'unavailable' : outcome,
-      );
-    if (!current()) return false;
-    if (!admitted) refuse();
-    return admitted;
-  };
+  const verify = () =>
+    verifyRecentReadAdmission(protection, current, refuse, operation.signal);
   try {
     setState('loading');
     if (!protection?.bridgeAvailable) {
