@@ -64,10 +64,10 @@ test('reads the labeled visit in saved order and refreshes after a source deleti
     ]),
   );
   await render(f.view());
-  expect(await screen.findByText('Synthetic question')).toBeTruthy();
-  expect(
-    screen.getByTestId('visit-day-question-synthetic-0'),
-  ).toHaveTextContent('Synthetic question');
+  const questions = await screen.findAllByTestId(/^visit-day-question-/);
+  expect(questions).toHaveLength(2);
+  expect(questions[0]).toHaveTextContent('Synthetic question');
+  expect(questions[1]).toHaveTextContent('Second saved question');
   expect(f.load).toHaveBeenCalledTimes(1);
   expect(f.load).toHaveBeenCalledWith('visit');
   f.load.mockResolvedValue(savedOverviewQuestions('visit'));
